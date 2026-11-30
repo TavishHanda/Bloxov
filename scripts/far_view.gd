@@ -1,11 +1,19 @@
 class_name FarView
-## Far versions of the building models (World art 0.17, outdoor step 10: far view and speed pass). Once a building's
-## middle is FROM metres away it's drawn from its far mesh instead (assets/models/far/<model>.res, made by
-## tools/far_bake.gd): the same outside and what shows through its windows and doors, without the rooms nobody can see
-## from there. Up close (and from inside) it's the full model. Looks only: collision is the map's boxes.
+## Far versions of the building models (World art 0.17, outdoor step 10: far view and speed pass). A building is drawn
+## from its far mesh (assets/models/far/<model>.res, made by tools/far_bake.gd: its outside shell and what shows
+## through its windows and doors, without the rooms nobody can see from there) once you're NEAR metres past its sides
+## (0.39.37; it was 70 m from its middle). Up close (and from inside) it's the full model, insides and all. Looks
+## only: collision is the map's boxes.
 
-const FROM := 70.0      # (on HIGH graphics; lower settings switch closer, GameSettings.FAR_SCALE)
-const MARGIN := 5.0     # (so standing right at the switch doesn't flicker between the two)
+## Metres beyond a building's sides where its insides stop being drawn (on HIGH graphics; lower settings switch closer,
+## GameSettings.FAR_SCALE). The switch is measured to the model's middle, so each model adds half its width.
+const NEAR := 30.0
+const FROM := 70.0      # (the most any building switches at, on HIGH)
+## Only the full model has a margin (so standing at the switch doesn't flicker), and the far mesh starts MARGIN
+## sooner: with a margin on both, a raid that began with you within MARGIN of the switch drew neither until you'd
+## walked MARGIN away (0.39.37). In between both may draw; the far mesh is the full one's own outside triangles, so
+## nothing changes on screen.
+const MARGIN := 5.0
 const MODELS := "res://assets/models/buildings/"
 ## Models with no far version (Riptide art step 1, 0.35.31): the switch is by distance to a model's middle, and the
 ## Leviathan's hull is 214 m long with its hold and Site Zero inside it, so you can stand in it 100 m from its
@@ -25,15 +33,17 @@ static func attach(model: Node3D) -> void:
 	var full := model if model is MeshInstance3D else model.find_children("*", "MeshInstance3D", true, false).front() as MeshInstance3D
 	if full == null:
 		return
-	var from := distance()
+	var box := full.mesh.get_aabb()
+	full.set_meta(&"far_half", Vector2(box.size.x, box.size.z).length() * 0.5)
+	var from := distance(full)
 	full.visibility_range_end = from
 	full.visibility_range_end_margin = MARGIN
 	full.add_to_group(&"far_view_full")
 	var far := MeshInstance3D.new()
 	far.name = "Far"
 	far.mesh = load(path)
-	far.visibility_range_begin = from
-	far.visibility_range_begin_margin = MARGIN
+	far.visibility_range_begin = from - MARGIN
+	far.set_meta(&"far_half", full.get_meta(&"far_half"))
 	far.add_to_group(&"far_view_far")
 	if full == model:
 		model.add_child(far)
@@ -42,15 +52,18 @@ static func attach(model: Node3D) -> void:
 		far.transform = full.transform
 
 
-## Where buildings switch to their far mesh with the current graphics setting.
-static func distance() -> float:
-	return FROM * GameSettings.FAR_SCALE[GameSettings.graphics]
+## Where buildings switch to their far mesh with the current graphics setting: the most, or, given one of a model's
+## two meshes, that model's switch (NEAR past its sides, measured from its middle as the engine does).
+static func distance(mesh: GeometryInstance3D = null) -> float:
+	var scale: float = GameSettings.FAR_SCALE[GameSettings.graphics]
+	if mesh == null:
+		return FROM * scale
+	return minf(NEAR * scale + float(mesh.get_meta(&"far_half", 0.0)), FROM * scale)
 
 
 ## Moves every building's switch to the current graphics setting's distance (after the setting changes).
 static func refresh(tree: SceneTree) -> void:
-	var from := distance()
 	for full: GeometryInstance3D in tree.get_nodes_in_group(&"far_view_full"):
-		full.visibility_range_end = from
+		full.visibility_range_end = distance(full)
 	for far: GeometryInstance3D in tree.get_nodes_in_group(&"far_view_far"):
-		far.visibility_range_begin = from
+		far.visibility_range_begin = distance(far) - MARGIN

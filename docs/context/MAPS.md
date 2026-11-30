@@ -19,9 +19,12 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
   (composite props inside `with group():`); see `docs/MAP_PLAN.md` "Ground".
   After changing the map's geometry, re-bake the enemy navigation: `godot --headless -s tools/nav_bake.gd` (0.29.3;
   the smoke test checks the bake matches, otherwise every raid bakes it at the start, ~1.3 s).
-- Far view (0.17 world art, outdoor step 10): buildings switch to a baked far mesh 70 m out (`scripts/far_view.gd`,
-  `assets/models/far/`), trees to cheap far cards 110 m out (`scripts/trees.gd`). After rebuilding a building model,
-  re-bake it: `xvfb-run -a godot --rendering-driver opengl3 -s tools/far_bake.gd -- <model>` (the smoke test checks one exists).
+- Far view (0.17 world art, outdoor step 10): buildings switch to a baked far mesh (their outside shell and what shows
+  through the windows) 30 m past their sides since 0.39.37 (was 70 m from their middle; `scripts/far_view.gd`,
+  `assets/models/far/`), trees to cheap far cards 80 m out (`scripts/trees.gd`). After rebuilding a building model,
+  re-bake it: `xvfb-run -a godot --rendering-driver opengl3 -s tools/far_bake.gd -- <model>` (~2 min a model; the
+  smoke test checks one exists), then check it with `tools/far_compare.gd -- <model>` (far mesh vs full model from
+  just past the switch, side-by-side pictures of the worst view).
 - Enemy navigation: `scripts/nav_baker.gd` bakes the walkable area at raid start from nodes in the `nav_source`
   group (CSG boxes + world-layer box colliders). New solid map pieces must be under `Level`/`Loot` (or in that group).
 - Ladders (0.35.27): the origin is the foot, it leans on what's at -Z (`into()`), the climber is at +Z. After adding or moving one, run `godot --headless -s tools/ladder_audit.gd` (the floor it leads to must be on the side it leans on; the barn's was backwards until 0.35.27).
