@@ -2,8 +2,9 @@ extends SceneTree
 ## Far versions of the building models (World art 0.17, outdoor step 10: far view and speed pass).
 ## Looks at each model from all round (32 directions x 8 heights, plus straight down) and keeps only the triangles
 ## that can be seen from outside, through its windows and doors included: rooms you can't see into, floor undersides,
-## the vault and so on are dropped. Writes assets/models/far/<model>.res; scripts/far_view.gd shows it instead of the
-## full model once you're FarView.FROM metres away. Re-run after rebuilding a building model:
+## the vault and so on are dropped. Since 0.39.37 it also looks from rings round it at about the distance it switches
+## (FarView.NEAR past its sides), in perspective, so every bit of room seen through a window from there is kept.
+## Writes assets/models/far/<model>.res; scripts/far_view.gd shows it instead of the full model from there out. Re-run after rebuilding a building model:
 ##     xvfb-run -a godot --rendering-driver opengl3 -s tools/far_bake.gd [-- school motel ...]
 ## Only the opaque atlas/ground surfaces are trimmed; glass, decals and the rest are kept whole (they're small).
 
@@ -12,6 +13,11 @@ const OUT := "res://assets/models/far/"
 const SIZE := 1536
 const HEIGHTS := [-6.0, 0.0, 8.0, 18.0, 30.0, 45.0, 65.0]
 const TURNS := 32
+## The near rings (0.39.37): metres out from the model's sides (FarView.NEAR on HIGH and on LOW graphics), heights
+## above its foot, and views round each ring.
+const NEAR_RINGS := [19.0, 30.0]
+const RING_HEIGHTS := [1.6, 9.0]
+const RING_TURNS := 40
 
 const ID_SHADER := """
 shader_type spatial;
@@ -107,9 +113,31 @@ func _bake(model: String) -> Array:
 		for k in TURNS:
 			views.append(Vector2(deg_to_rad(360.0 * k / TURNS + (7.0 if int(h) % 2 else 0.0)), deg_to_rad(h)))
 	views.append(Vector2(0.0, deg_to_rad(89.0)))
+	var spots := []   # [camera position, up]: first the far views (orthographic), then the near rings (perspective)
 	for v: Vector2 in views:
 		var dir := Vector3(cos(v.y) * sin(v.x), sin(v.y), cos(v.y) * cos(v.x))
-		_camera.look_at_from_position(centre + dir * radius * 3.0, centre, Vector3.UP if absf(v.y) < 1.5 else Vector3.FORWARD)
+		spots.append([centre + dir * radius * 3.0, Vector3.UP if absf(v.y) < 1.5 else Vector3.FORWARD])
+	# (0.39.37: the far mesh is shown from FarView.NEAR metres beyond the model's sides, so also look from rings at
+	# about that distance, from eye height and a little above, as a person standing there sees it in perspective)
+	var half := Vector2(box.size.x, box.size.z).length() * 0.5
+	var rings := 0
+	for near: float in NEAR_RINGS:
+		for h: float in RING_HEIGHTS:
+			for k in RING_TURNS:
+				var a := TAU * (k + 0.5 * (rings % 2)) / RING_TURNS
+				var at := Vector3(centre.x + sin(a) * (half + near), box.position.y + h, centre.z + cos(a) * (half + near))
+				spots.append([at, Vector3.UP])
+			rings += 1
+	var orthographic := views.size()
+	for i in spots.size():
+		if i < orthographic:
+			_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+			_camera.size = radius * 2.0
+		else:
+			_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+			var d: float = (spots[i][0] as Vector3).distance_to(centre)
+			_camera.fov = rad_to_deg(2.0 * asin(clampf(radius / d, 0.05, 0.99)))
+		_camera.look_at_from_position(spots[i][0], centre, spots[i][1])
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
 		var image := _viewport.get_texture().get_image()

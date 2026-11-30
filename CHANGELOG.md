@@ -7,6 +7,23 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.39.37 (Building insides drawn only up close)
+The owner (2026-11-30, on a speed study: Frontlines has about twice Riptide's triangles): split each Frontlines
+building into its outside and its insides and draw the insides only within about 30 m, looking the same.
+- Each building already had an outside-only version (its far mesh: the outside and whatever shows through its
+  windows and doors). It is now used from 30 m past the building's sides (was 70 m from its middle), so the rooms you
+  can't see from out there aren't drawn. From inside or up close it's the full model, as before. On lower graphics
+  settings it switches sooner, as before.
+- The far meshes are re-baked from the 0.39.36 buildings (they were still the older, heavier ones), and the bake
+  now also looks from where you'd stand at the switch, in perspective, so every bit of room seen through a window
+  from there is kept. Checked with the new `tools/far_compare.gd` (every building, 32 views just past its switch,
+  outside-only vs full model): the only differences are swaying leaves and water.
+- Fixed: a building could be missing entirely if a raid started with you within 5 m of its switch distance (both
+  versions waited for you to move 5 m). The outside-only version now starts a little early instead.
+- Measured (`tools/perf_view.gd web`, 32 views round town): 1,287k -> 1,252k triangles a frame on average (-2.7%);
+  frame times were within the run-to-run noise. Building insides turned out to be a small part of the frame: hiding
+  every inside on the map would only reach -5.4%.
+
 ## 0.39.36 (Lighter Frontlines: fewer triangles, same look)
 The owner (2026-11-22): "is there anything we can do to clean up the triangles while keeping quality or stuff to do
 to increase performance?" ("Yesss do these things").

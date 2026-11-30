@@ -4014,6 +4014,19 @@ func _section_settings() -> void:
 	_check(sun.shadow_enabled and is_equal_approx(sun.directional_shadow_max_distance, 60.0) and
 		is_equal_approx(root.scaling_3d_scale, 1.0) and is_equal_approx(FarView.distance(), FarView.FROM),
 		"HIGH graphics: shadows to 60 m, full render scale, far meshes from %d m" % FarView.FROM)
+	# 0.39.37: each building's insides go NEAR metres past its sides (half its width added to the distance to its
+	# middle), never further than FROM; LOW switches sooner.
+	var probe := MeshInstance3D.new()
+	probe.set_meta(&"far_half", 10.0)
+	var big := MeshInstance3D.new()
+	big.set_meta(&"far_half", 60.0)
+	_check(is_equal_approx(FarView.distance(probe), FarView.NEAR + 10.0) and is_equal_approx(FarView.distance(big), FarView.FROM),
+		"a building 20 m across drops its insides %d m from its middle (a huge one at %d m)" % [FarView.NEAR + 10.0, FarView.FROM])
+	GameSettings.set_graphics(GameSettings.LOW)
+	_check(FarView.distance(probe) < FarView.NEAR + 10.0, "...sooner on LOW graphics")
+	GameSettings.set_graphics(GameSettings.HIGH)
+	probe.free()
+	big.free()
 	# Shader warm-up (0.29.5): the stand-in lists tools/gen_shader_warm.gd makes load, each stand-in has a material,
 	# and nothing starts on a headless run (or a server). 0.34.13: the hideout's are listed first (the title waits for
 	# those), the raid's after.

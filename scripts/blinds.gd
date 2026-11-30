@@ -47,7 +47,7 @@ func _ready() -> void:
 		mi.mesh = _sheet(_width[i], _drop[i], data[i * STRIDE + 6])
 		mi.material_override = material
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.visibility_range_end = 80.0   # (the building's far mesh, from 70 m, has none)
+		mi.visibility_range_end = 80.0   # (the motel's far mesh, from about 60 m, has none)
 		mi.transform = _rail[i]
 		add_child(mi)
 		_meshes.append(mi)

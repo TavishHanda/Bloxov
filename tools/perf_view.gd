@@ -5,6 +5,7 @@ extends SceneTree
 ## at a time). Frame times under xvfb are the CPU drawing (llvmpipe): compare them with each other, not with a GPU.
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 -s tools/perf_view.gd
 ## map=riptide measures Riptide instead (its spots below, Godot metres).
+## Each view prints draw calls/thousand triangles/ms.
 ## look=res://assets/looks/<name>.tres measures with that look, graphics=0/1/2 with that graphics setting, web as in a browser (render scale 1). Not part of the smoke test.
 
 ## Map metres (Godot + 175): the town square, the busy main street, the train station, a field looking at town.
@@ -55,15 +56,20 @@ func _run() -> void:
 	player.get("health").max_health = 1000000
 	player.get("health").heal(1000000)
 	var worst: Array = [0, Vector2.ZERO, 0.0]
+	var sums := [0, 0.0, 0]   # (triangles, ms, views: the averages printed at the end)
 	for spot: String in spots:
 		var line := "%-8s" % spot
 		for i in YAWS:
 			var yaw := TAU * i / YAWS
 			var info := await _view(spots[spot], yaw)
-			line += "  %4d/%5.1fms" % [info[0], info[3]]
+			line += "  %4d/%4dk/%5.1fms" % [info[0], info[2] / 1000, info[3]]
+			sums[0] += info[2]
+			sums[1] += info[3]
+			sums[2] += 1
 			if info[0] > worst[0]:
 				worst = [info[0], spots[spot], yaw]
 		print(line)
+	print("average view: %dk triangles, %.1f ms" % [sums[0] / sums[2] / 1000, sums[1] / sums[2]])
 	var at: Variant = worst[1]
 	var base := await _view(at, worst[2])
 	print("busiest view %s yaw %d: %d draw calls, %d objects, %dk triangles, %.1f ms" % [at, roundi(rad_to_deg(worst[2])),
