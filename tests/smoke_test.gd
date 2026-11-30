@@ -6711,6 +6711,12 @@ func _section_online_loot() -> void:
 	_check(Profile._read_stack(Profile._write_stack(saved)).title() == "Rival's Dog Tag", "a dog tag keeps its name in your stash")
 
 	# A Raider's body on the server: announced to everyone. A scav in a backpack leaves only the backpack (0.17.12).
+	# Scavs wait to spawn while a player is still loading (0.39.34), so give one time to appear (test only).
+	await _until(func() -> bool:
+		for e: Node in RaidScope.nodes(world.raid, &"enemies"):
+			if not e.is_in_group(&"pmc_bots") and e.has_node("Model/Hips/Spine/Backpack"):
+				return true
+		return false, 15.0)
 	var raider: Node = null
 	var scav: Node = null
 	for enemy: Node in RaidScope.nodes(world.raid, &"enemies"):
