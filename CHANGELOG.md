@@ -7,6 +7,19 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.39.41 (Outdoor pieces drawn in squares, lighter far building meshes)
+The owner (2026-12-01, Frontlines speed, next step: cut the triangles of building outsides and outdoor pieces). Looks
+the same: same triangles, the engine just skips more of them. Nothing changes for collision, cover or the AI.
+- The big outdoor pieces (ruins, walls, containers, trucks, rocks, berms, the train, kerbs and the rest that doesn't
+  sway) were one mesh per 100 m chunk, so any bit of a chunk in view or in the sun's shadow range drew all of it. They
+  are now `Cell_x_z` nodes, one per 30 m square (art_source/scripts/make_outdoor.py `CELL`), like the small clutter's
+  `Small_x_z`. What sways in the wind (wires, tents, nets) stays in the chunk's own mesh.
+- Building far meshes get levels of detail like an imported model (tools/far_bake.gd `with_lods`; `-- lods` adds them
+  to the baked meshes without re-baking): a lighter one is drawn only where the difference is under about a pixel.
+- Measured (perf_view, web, xvfb): average view 1,163k -> 1,021k triangles (-12%), busiest view 1,742k -> 1,570k.
+  Draw calls go up a little (busiest view 1,311 -> 1,452): more, smaller pieces. Pictures:
+  project files frontlines-speed/outdoor-cells-0.39.41-before-after.png. perf_view's parts now print triangles too.
+
 ## 0.39.40 (Small outdoor clutter hidden when far)
 The owner (2026-12-01, Frontlines speed idea 4): the small outdoor clutter (sandbags, junk, rubble, litter, drums, tank
 traps, crates, hesco, barriers, road burns and skid marks, dumpsters, stones, logs, benches, hay, planters) isn't drawn

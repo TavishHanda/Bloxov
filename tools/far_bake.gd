@@ -7,6 +7,9 @@ extends SceneTree
 ## Writes assets/models/far/<model>.res; scripts/far_view.gd shows it instead of the full model from there out. Re-run after rebuilding a building model:
 ##     xvfb-run -a godot --rendering-driver opengl3 -s tools/far_bake.gd [-- school motel ...]
 ## Only the opaque atlas/ground surfaces are trimmed; glass, decals and the rest are kept whole (they're small).
+## Each far mesh gets lighter levels of detail (0.39.41), as Godot gives an imported model: the engine picks a lighter
+## one when the difference would be under about a pixel on screen. `-- lods` only adds them to the far meshes already
+## baked (seconds, no re-bake).
 
 const MODELS := "res://assets/models/buildings/"
 const OUT := "res://assets/models/far/"
@@ -43,6 +46,14 @@ func _initialize() -> void:
 	var names := []
 	for a in OS.get_cmdline_user_args():
 		names.append(a)
+	if names == ["lods"]:
+		for f in DirAccess.get_files_at(OUT):
+			if f.ends_with(".res"):
+				var mesh := load(OUT + f) as ArrayMesh
+				ResourceSaver.save(with_lods(mesh), OUT + f, ResourceSaver.FLAG_COMPRESS)
+				print("FAR LODS %s" % f)
+		quit()
+		return
 	if names.is_empty():
 		for f in DirAccess.get_files_at(MODELS):
 			if f.ends_with(".glb"):
@@ -179,10 +190,21 @@ func _bake(model: String) -> Array:
 		after += (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
 		far.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		far.surface_set_material(far.get_surface_count() - 1, mesh.surface_get_material(s))
-	ResourceSaver.save(far, OUT + model + ".res", ResourceSaver.FLAG_COMPRESS)
+	ResourceSaver.save(with_lods(far), OUT + model + ".res", ResourceSaver.FLAG_COMPRESS)
 	print("FAR BAKE %s: %d -> %d triangles (%d%%)" % [model, before, after, 100 * after / maxi(before, 1)])
 	scene.free()
 	return [before, after]
+
+
+## The mesh again with lighter levels of detail on each surface (the import's own settings: normals merged under
+## 25 degrees). A mesh that already has them is rebuilt from its full detail.
+static func with_lods(mesh: ArrayMesh) -> ArrayMesh:
+	var im := ImporterMesh.new()
+	for s in mesh.get_surface_count():
+		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, mesh.surface_get_arrays(s), [], {}, mesh.surface_get_material(s),
+			mesh.surface_get_name(s))
+	im.generate_lods(25.0, 60.0, [])
+	return im.get_mesh()
 
 
 func _trimmable(material: Material) -> bool:

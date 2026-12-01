@@ -3643,6 +3643,12 @@ def border():
 SMALL_KINDS = {"sandbags", "junk", "rubble", "litter", "drums", "tanktrap", "crates", "hesco", "barrier", "roadburn",
                "skid", "dumpster", "stones", "log", "bench", "logseat", "hay", "planter"}
 SMALL_CELL = 30.0
+# The kinds that sway in the wind (their faces must stay in the chunk's own mesh, which gets the wind shader).
+SWAY_KINDS = {"wire", "wire_down", "tent", "camptent", "net"}
+# Everything else that doesn't sway (0.39.41, Frontlines speed): drawn as "Cell_x_z" nodes, one per CELL m square of a
+# chunk, not one mesh per 100 m chunk. Same triangles, same look: the engine just skips the cells out of view or out of
+# the sun's shadow range, and draws a far cell lighter (its levels of detail), instead of all of the chunk or none.
+CELL = float(os.environ.get("CELL", 30))
 
 
 def main():
@@ -3678,14 +3684,20 @@ def main():
         b = Builder()
         SWAY.clear()
         small = {}   # (0.39.39) the small clutter, in cells: no sun shadow, hidden when far (tools/building_import.gd)
+        cell = {}    # (0.39.41) the rest that doesn't sway, in cells
         for piece in data["pieces"]:
             _SHAPE_KEY[0] = f"{piece['kind']} {piece['seed']}"
             pb = b
+            at = piece["boxes"][0]["pos"] if piece["boxes"] else None
             if piece["kind"] in SMALL_KINDS:
-                at = piece["boxes"][0]["pos"]
                 pb = small.setdefault((math.floor(at[0] / SMALL_CELL), math.floor(at[2] / SMALL_CELL)), Builder())
+            elif piece["kind"] not in SWAY_KINDS and at is not None:
+                pb = cell.setdefault((math.floor(at[0] / CELL), math.floor(at[2] / CELL)), Builder())
             f0 = len(pb.faces)
+            sway0 = len(SWAY)
             DRAW[piece["kind"]](pb, piece, random.Random(f"{piece['kind']} {piece['seed']}"))
+            if len(SWAY) != sway0 and pb is not b:
+                raise SystemExit(f"{piece['kind']} sways: add it to SWAY_KINDS")
             if piece["kind"] in SEE_THROUGH:
                 see_through(pb, f0, piece)
         if os.environ.get("BLOXOV_KERBS") != "0":   # (off for the options sheets' "today" pictures)
@@ -3694,6 +3706,13 @@ def main():
         out = os.path.join(OUT_DIR, name + ".glb")
         parts = [{"name": f"Small_{ix}_{iz}", "builder": sb, "origin": ((ix + 0.5) * SMALL_CELL, 0.0, (iz + 0.5) * SMALL_CELL)}
                  for (ix, iz), sb in sorted(small.items()) if sb.faces]
+        parts += [{"name": f"Cell_{ix}_{iz}", "builder": cb, "origin": ((ix + 0.5) * CELL, 0.0, (iz + 0.5) * CELL)}
+                  for (ix, iz), cb in sorted(cell.items()) if cb.faces]
+        if not b.faces and parts:   # (nothing left in the chunk's own mesh: a cell becomes it; same chunk-space corners)
+            main_part = next((p for p in parts if p["name"].startswith("Cell_")), parts[0])
+            parts.remove(main_part)
+            b = main_part["builder"]
+            b.sway = {}
         mb.write_glb(out, b, textures, mat_info, atlas=cells, parts=parts)
         mb.set_import_script(out)
         tris = sum(len(f) - 2 for bb in [b] + [p["builder"] for p in parts] for f in bb.faces)

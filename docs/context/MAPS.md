@@ -21,7 +21,8 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
   the smoke test checks the bake matches, otherwise every raid bakes it at the start, ~1.3 s).
 - Far view (0.17 world art, outdoor step 10): buildings switch to a baked far mesh (their outside shell and what shows
   through the windows) 30 m past their sides since 0.39.37 (was 70 m from their middle; `scripts/far_view.gd`,
-  `assets/models/far/`), trees to cheap far cards 80 m out (`scripts/trees.gd`). After rebuilding a building model,
+  `assets/models/far/`), trees to cheap far cards 80 m out (`scripts/trees.gd`). Far meshes carry levels of detail (0.39.41, `far_bake.gd -- lods`);
+  outdoor pieces are drawn in 30 m squares (`Cell_x_z`, `Small_x_z`) so far ones and their shadows get skipped. After rebuilding a building model,
   re-bake it: `xvfb-run -a godot --rendering-driver opengl3 -s tools/far_bake.gd -- <model>` (~2 min a model; the
   smoke test checks one exists), then check it with `tools/far_compare.gd -- <model>` (far mesh vs full model from
   just past the switch, side-by-side pictures of the worst view).
