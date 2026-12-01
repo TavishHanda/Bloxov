@@ -7,6 +7,14 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.39.38 (Ladders catch you at a gapped edge)
+Found by the Riptide audit: climbing a ladder up, turning round at the top and walking back off the edge over it, the
+ladder didn't catch you and you fell (14 m from the tower, which kills).
+- **Walking off the top edge over a ladder catches you even when the ladder is set a little out from the deck.** The
+  catch only fired within 0.25 m of the ladder's line, but with the deck's edge further back than that you were on the
+  floor right up to the drop and never got that close. Now it also fires within a metre of the ladder when there's no
+  floor just ahead of you. A bug fix (it restores the catch you were meant to get), no new numbers.
+
 ## 0.39.37 (Building insides drawn only up close)
 The owner (2026-11-30, on a speed study: Frontlines has about twice Riptide's triangles): split each Frontlines
 building into its outside and its insides and draw the insides only within about 30 m, looking the same.
