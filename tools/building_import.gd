@@ -23,6 +23,8 @@ func _post_import(scene: Node) -> Object:
 		var mesh_instance := node as MeshInstance3D
 		if mesh_instance == null or mesh_instance.mesh == null:
 			continue
+		if String(mesh_instance.name).begins_with("Small_"):   # (0.39.39: the outdoor kit's small clutter: no sun shadow)
+			mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for i in mesh_instance.mesh.get_surface_count():
 			var surface := mesh_instance.mesh.surface_get_material(i)
 			if surface != null and surface.resource_name == "kit_atlas":

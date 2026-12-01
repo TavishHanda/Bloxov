@@ -3637,6 +3637,14 @@ def border():
     return b
 
 
+# Small outdoor clutter (0.39.39, owner: lighter sun shadows): drawn as separate "Small_x_z" nodes (one per SMALL_CELL m
+# square of a chunk) that cast no sun shadow (tools/building_import.gd), and from 0.39.40 are hidden beyond 80 m. Looks only:
+# the boxes collide as before. Nothing that sways in the wind (SWAY) goes here.
+SMALL_KINDS = {"sandbags", "junk", "rubble", "litter", "drums", "tanktrap", "crates", "hesco", "barrier", "roadburn",
+               "skid", "dumpster", "stones", "log", "bench", "logseat", "hay", "planter"}
+SMALL_CELL = 30.0
+
+
 def main():
     names = sys.argv[1:]
     os.makedirs(OUT_DIR, exist_ok=True)
@@ -3669,19 +3677,26 @@ def main():
         ORIGIN[:] = data["origin"]
         b = Builder()
         SWAY.clear()
+        small = {}   # (0.39.39) the small clutter, in cells: no sun shadow, hidden when far (tools/building_import.gd)
         for piece in data["pieces"]:
             _SHAPE_KEY[0] = f"{piece['kind']} {piece['seed']}"
-            f0 = len(b.faces)
-            DRAW[piece["kind"]](b, piece, random.Random(f"{piece['kind']} {piece['seed']}"))
+            pb = b
+            if piece["kind"] in SMALL_KINDS:
+                at = piece["boxes"][0]["pos"]
+                pb = small.setdefault((math.floor(at[0] / SMALL_CELL), math.floor(at[2] / SMALL_CELL)), Builder())
+            f0 = len(pb.faces)
+            DRAW[piece["kind"]](pb, piece, random.Random(f"{piece['kind']} {piece['seed']}"))
             if piece["kind"] in SEE_THROUGH:
-                see_through(b, f0, piece)
+                see_through(pb, f0, piece)
         if os.environ.get("BLOXOV_KERBS") != "0":   # (off for the options sheets' "today" pictures)
             draw_road_edges(b, random.Random("road edges " + name))
         b.sway = {fi: [weight(b.verts[i]) for i in b.faces[fi]] for f0, f1, weight in SWAY for fi in range(f0, f1)}
         out = os.path.join(OUT_DIR, name + ".glb")
-        mb.write_glb(out, b, textures, mat_info, atlas=cells)
+        parts = [{"name": f"Small_{ix}_{iz}", "builder": sb, "origin": ((ix + 0.5) * SMALL_CELL, 0.0, (iz + 0.5) * SMALL_CELL)}
+                 for (ix, iz), sb in sorted(small.items()) if sb.faces]
+        mb.write_glb(out, b, textures, mat_info, atlas=cells, parts=parts)
         mb.set_import_script(out)
-        tris = sum(len(f) - 2 for f in b.faces)
+        tris = sum(len(f) - 2 for bb in [b] + [p["builder"] for p in parts] for f in bb.faces)
         total += tris
         print(f"{name}: {len(data['pieces'])} pieces, {tris} triangles")
     if not names or "outdoor_border" in names:

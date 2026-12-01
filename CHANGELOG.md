@@ -7,6 +7,20 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.39.39 (Lighter sun shadows)
+The owner (2026-12-01, Frontlines speed idea 3, OK'd a small look change): fewer things cast sun shadows. The sun's
+shadow pass drew about 100 ms of a busy Frontlines frame (measured on the web build under xvfb).
+- **Bushes, the far versions of trees and small outdoor clutter no longer cast sun shadows** (sandbags, junk, rubble,
+  litter, drums, tank traps, crates, hesco, barriers, road burns and skid marks, dumpsters, stones, logs, benches, hay,
+  planters). Big pieces (ruins, walls, containers, trucks, rocks, berms), buildings, near trees and characters keep
+  theirs. Tufts already had none.
+- The outdoor models draw that small clutter as separate pieces (30 m squares of each chunk, named `Small_x_z`), which
+  the import script (`tools/building_import.gd`) switches shadow-less; step 4 will hide them when far. Same
+  triangles, same textures, same collision (`collision.json` and the border model are unchanged).
+- Measured (perf_view, web, xvfb): average view 1,252k -> 1,175k triangles (-6%), busiest view 1,876k -> 1,775k.
+  Draw calls in the busiest view went up (1,362 -> 1,451) because of the separate clutter pieces; frame times there
+  are too noisy to compare.
+
 ## 0.39.38 (Ladders catch you at a gapped edge)
 Found by the Riptide audit: climbing a ladder up, turning round at the top and walking back off the edge over it, the
 ladder didn't catch you and you fell (14 m from the tower, which kills).

@@ -35,6 +35,7 @@ func _ready() -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = (cells[key] as SurfaceTool).commit()
 		mi.material_override = material
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # (0.39.39: bushes cast no sun shadow)
 		add_child(mi)
 
 

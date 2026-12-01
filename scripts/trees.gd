@@ -94,6 +94,7 @@ func _ready() -> void:
 		mi.material_override = material
 		mi.position = part[1]
 		if part[2]:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # (0.39.39: far trees cast no sun shadow)
 			mi.visibility_range_begin = FAR_FROM
 			mi.visibility_range_begin_margin = FAR_MARGIN
 		else:
