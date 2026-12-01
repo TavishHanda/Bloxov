@@ -93,8 +93,8 @@ func _run() -> void:
 		var without := await _view(at, worst[2])
 		for n: Node3D in nodes:
 			n.visible = true
-		print("  %-14s -%4d draw calls  -%5.1f ms  (%d nodes)" % [part, base[0] - without[0], base[3] - without[3],
-			nodes.size()])
+		print("  %-14s -%4d draw calls  -%5dk tris  -%5.1f ms  (%d nodes)" % [part, base[0] - without[0],
+			(base[2] - without[2]) / 1000, base[3] - without[3], nodes.size()])
 	quit(0)
 
 
