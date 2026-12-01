@@ -16,6 +16,8 @@ the same: same triangles, the engine just skips more of them. Nothing changes fo
   `Small_x_z`. What sways in the wind (wires, tents, nets) stays in the chunk's own mesh.
 - Building far meshes get levels of detail like an imported model (tools/far_bake.gd `with_lods`; `-- lods` adds them
   to the baked meshes without re-baking): a lighter one is drawn only where the difference is under about a pixel.
+- Smoke test: the online loot part no longer waits 15 s of real time for a scav in a backpack that may never come
+  (it timed the whole test out on CI); if none spawned at the start, the test brings one in at a spawner spot.
 - Measured (perf_view, web, xvfb): average view 1,163k -> 1,021k triangles (-12%), busiest view 1,742k -> 1,570k.
   Draw calls go up a little (busiest view 1,311 -> 1,452): more, smaller pieces. Pictures:
   project files frontlines-speed/outdoor-cells-0.39.41-before-after.png. perf_view's parts now print triangles too.

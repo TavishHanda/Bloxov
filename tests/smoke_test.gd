@@ -6768,12 +6768,23 @@ func _section_online_loot() -> void:
 	_check(Profile._read_stack(Profile._write_stack(saved)).title() == "Rival's Dog Tag", "a dog tag keeps its name in your stash")
 
 	# A Raider's body on the server: announced to everyone. A scav in a backpack leaves only the backpack (0.17.12).
-	# Scavs wait to spawn while a player is still loading (0.39.34), so give one time to appear (test only).
-	await _until(func() -> bool:
+	# Scavs wait to spawn while a player is still loading (0.39.34), so give one time to appear (test only). The
+	# Sometimes none spawned at the start (every spot was near or in sight of the test's players), and none ever would:
+	# waiting 15 s of real time for one then used up the whole test's game-time watchdog on CI. So the test brings one
+	# in itself, at one of the spawner's spots, the way the spawner does (0.39.41).
+	var spawner := world.raid.find_child("EnemySpawner", true, false)
+	var has_scav := func() -> bool:
 		for e: Node in RaidScope.nodes(world.raid, &"enemies"):
 			if not e.is_in_group(&"pmc_bots") and e.has_node("Model/Hips/Spine/Backpack"):
 				return true
-		return false, 15.0)
+		return false
+	await _until(has_scav, 2.0)
+	if not has_scav.call() and spawner != null:
+		var spots := spawner.get_children().filter(func(m: Node) -> bool: return m is Marker3D and not m.get_meta("perch", false))
+		var brought := spawner.enemy_scene.instantiate() as Node3D
+		spawner.get_parent().add_child(brought)
+		brought.global_position = spawner.on_floor((spots.pick_random() as Marker3D).global_position)
+		await _until(has_scav)
 	var raider: Node = null
 	var scav: Node = null
 	for enemy: Node in RaidScope.nodes(world.raid, &"enemies"):
