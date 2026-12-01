@@ -12,6 +12,10 @@ const SWAY_MATERIAL := "res://assets/materials/kit_sway.tres"
 ## Riptide's models (art_source/scripts/make_riptide.py): the same shader on Riptide's own sheet, so Frontlines' atlas
 ## never changes for them.
 const RIPTIDE_MATERIAL := "res://assets/materials/riptide_atlas.tres"
+## The outdoor kit's small clutter ("Small_x_z" pieces, make_outdoor.py SMALL_KINDS): not drawn beyond this many metres
+## from the camera (measured to each 30 m square's middle, each piece is up to ~20 m off that; the margin keeps it from flickering).
+const SMALL_FAR := 80.0
+const SMALL_FAR_MARGIN := 8.0
 
 
 func _post_import(scene: Node) -> Object:
@@ -25,6 +29,9 @@ func _post_import(scene: Node) -> Object:
 			continue
 		if String(mesh_instance.name).begins_with("Small_"):   # (0.39.39: the outdoor kit's small clutter: no sun shadow)
 			mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			# (0.39.40: and not drawn at all past 80 m, the margin keeps a piece from flickering at the edge)
+			mesh_instance.visibility_range_end = SMALL_FAR
+			mesh_instance.visibility_range_end_margin = SMALL_FAR_MARGIN
 		for i in mesh_instance.mesh.get_surface_count():
 			var surface := mesh_instance.mesh.surface_get_material(i)
 			if surface != null and surface.resource_name == "kit_atlas":
