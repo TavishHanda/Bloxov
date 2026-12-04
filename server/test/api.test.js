@@ -5,7 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const http = require('node:http');
-const { StashApi, checkPassword } = require('../src/api');
+const { StashApi, checkPassword, steamFromEnvironment } = require('../src/api');
 const { makeServer, migrate, makePool } = require('../src/index');
 
 const URL = process.env.TEST_DATABASE_URL;
@@ -160,6 +160,54 @@ test('stash api', { skip: !URL && 'TEST_DATABASE_URL not set' }, async (t) => {
     const swept = await api.sweep();
     assert.deepEqual(swept, { deleted: 1, marked: 1 });
     assert.equal((await pool.query('select 1 from profiles where account_id = $1', [made.account_id])).rowCount, 0);
+  });
+
+  await t.test('Steam: sign in, a new account, linking, unlinking (0.39.43)', async () => {
+    // A stand-in for Steam's Web API: ticket 'aa..' + the Steam ID's last digits; 'ff..' is refused.
+    const steam = async (ticket) => (ticket.startsWith('ff') ? null : `7656119800000${ticket.slice(-4)}`);
+    const sapi = new StashApi(pool, { now: () => clock, steam });
+    const ticket = (n) => `${'aa'.repeat(20)}${n}`;
+    await fails(api.steamLogin({ ticket: ticket('0001') }), 'steam_off');
+    await fails(sapi.steamLogin({ ticket: 'not hex' }), 'bad_steam');
+    await fails(sapi.steamLogin({ ticket: `${'ff'.repeat(20)}0001` }), 'bad_steam');
+    await fails(sapi.steamLogin({ ticket: ticket('0001') }), 'steam_not_linked');
+    const made = await sapi.steamSignup({ ticket: ticket('0001'), username: 'SteamPal', display_name: 'Pal', profile: PROFILE });
+    assert.equal(made.username, 'SteamPal');
+    assert.equal(made.steam_linked, true);
+    assert.match(made.recovery_code, /^[A-Z2-9]{4}-/);
+    await fails(sapi.steamSignup({ ticket: ticket('0001'), username: 'SteamPal2', profile: PROFILE }), 'steam_taken');
+    await fails(sapi.steamSignup({ ticket: ticket('0002'), username: 'steampal', profile: PROFILE }), 'username_taken');
+    const back = await sapi.steamLogin({ ticket: ticket('0001') });
+    assert.equal(back.account_id, made.account_id);
+    await fails(sapi.resume({ token: made.token }), 'bad_session'); // (one session per account)
+    // A password account links its Steam: Steam then signs in to it; one Steam ID can't go on two accounts.
+    const pw = await sapi.login({ username: 'tavish', password: 'correct horse' });
+    assert.equal(pw.steam_linked, false);
+    await fails(sapi.steamLink({ account_id: pw.account_id, ticket: ticket('0001') }), 'steam_taken');
+    assert.deepEqual(await sapi.steamLink({ account_id: pw.account_id, ticket: ticket('0003') }), { steam_linked: true });
+    assert.deepEqual(await sapi.steamLink({ account_id: pw.account_id, ticket: ticket('0003') }), { steam_linked: true });
+    assert.equal((await sapi.steamLogin({ ticket: ticket('0003') })).username, 'Tavish');
+    const data = await sapi.exportData({ account_id: pw.account_id });
+    assert.deepEqual(data.linked_accounts.map((c) => [c.kind, c.external_id]), [['steam', '76561198000000003']]);
+    await sapi.steamUnlink({ account_id: pw.account_id });
+    await fails(sapi.steamLogin({ ticket: ticket('0003') }), 'steam_not_linked');
+    // Steam unreachable: 'unavailable', not a wrong-ticket answer.
+    const down = new StashApi(pool, { steam: async () => { throw new Error('timeout'); } });
+    await fails(down.steamLogin({ ticket: ticket('0001') }), 'unavailable');
+  });
+
+  await t.test('Steam: the Web API check reads Steam\'s answer', async () => {
+    assert.equal(steamFromEnvironment({}), null);
+    assert.equal(steamFromEnvironment({ STEAM_WEB_API_KEY: 'k', STEAM_APP_ID: 'x' }), null);
+    let asked = '';
+    const answer = (body) => async (url) => { asked = url; return { json: async () => body }; };
+    const ok = steamFromEnvironment({ STEAM_WEB_API_KEY: 'key1', STEAM_APP_ID: '480' },
+      answer({ response: { params: { result: 'OK', steamid: '76561198000000001' } } }));
+    assert.equal(await ok('abcdef'), '76561198000000001');
+    assert.match(asked, /^https:\/\/partner\.steam-api\.com\/ISteamUserAuth\/AuthenticateUserTicket\/v1\/\?key=key1&appid=480&ticket=abcdef&identity=bloxov$/);
+    const refused = steamFromEnvironment({ STEAM_WEB_API_KEY: 'key1', STEAM_APP_ID: '480' },
+      answer({ response: { error: { errorcode: 101, errordesc: 'Invalid ticket' } } }));
+    assert.equal(await refused('abcdef'), null);
   });
 
   await t.test('the HTTP side checks the service token and maps errors', async () => {

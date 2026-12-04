@@ -73,6 +73,28 @@ func handle(peer: int, action: String, fields: Dictionary) -> void:
 				"cancel_delete": fields.get("cancel_delete") == true})
 		"resume":
 			reply = await api.request("resume", {"token": text.call("token", 100)})
+		"steam_sign_in":
+			# SIGN IN WITH STEAM (0.39.43): the Stash API checks the ticket with Steam and finds the linked account.
+			reply = await api.request("steam_login", {"ticket": text.call("ticket", 4096),
+				"cancel_delete": fields.get("cancel_delete") == true})
+		"steam_sign_up":
+			var steam_name: String = text.call("username", 20)
+			if NameFilter.is_blocked(steam_name) or BotNames.is_bot_name(steam_name):
+				_answer(peer, action, {"error": "bad_username"})
+				return
+			reply = await api.request("steam_signup", {"ticket": text.call("ticket", 4096), "username": steam_name,
+				"display_name": _name(peer), "profile": OnlineProfile.fresh()})
+		"steam_link", "steam_unlink":
+			# LINK STEAM / UNLINK STEAM on the account page: signed in; Steam then signs in to this account.
+			var record: Dictionary = by_peer.get(peer, {})
+			if record.is_empty():
+				return
+			var body := {"account_id": record["account_id"]}
+			if action == "steam_link":
+				body["ticket"] = text.call("ticket", 4096)
+			reply = await api.request("steam_link" if action == "steam_link" else "steam_unlink", body)
+			_answer(peer, action, reply)
+			return
 		"recover":
 			reply = await api.request("recover", {"username": text.call("username", 20),
 				"recovery_code": text.call("code", 20), "new_password": text.call("password", 128)})
@@ -151,7 +173,8 @@ func handle(peer: int, action: String, fields: Dictionary) -> void:
 		sign_out(peer)
 	_bind(peer, reply)
 	var record: Dictionary = by_peer[peer]
-	var out := {"username": reply["username"], "token": reply["token"], "profile": record["profile"]}
+	var out := {"username": reply["username"], "token": reply["token"], "profile": record["profile"],
+		"steam_linked": reply.get("steam_linked") == true}
 	if reply.has("recovery_code"):
 		out["recovery_code"] = reply["recovery_code"]
 	_answer(peer, action, out)

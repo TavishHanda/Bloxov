@@ -20,7 +20,7 @@ const SECTIONS: Array[String] = [
 	"shoot", "reload", "ads", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "hud", "touch", "free_cam",
 	"movement", "stealth", "jump", "reacts", "vault", "window_vault", "bushes_bars", "fall", "stuck", "ladder", "prone", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
-	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "online_loot", "anticheat", "pvp_accounts", "pvp_hideout", "old_bloxov", "riptide", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
+	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "online_loot", "anticheat", "pvp_accounts", "steam", "pvp_hideout", "old_bloxov", "riptide", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
 	"sound", "netlock", "web_packs", "web_engine", "raid_prep",
 ]
 ## Sections that build on what an earlier one left behind. Running one also runs these (recursively).
@@ -4972,6 +4972,64 @@ func _section_net() -> void:
 	for n in [server, c1, c2, c3]:
 		n.get_parent().queue_free()
 	_check(not Network.main.is_online(), "solo raids stay offline")
+
+
+func _section_steam() -> void:
+	# The Steam version (0.39.43). Without GodotSteam, or on a headless run, SteamBuild is a harmless no everywhere.
+	_check(not SteamBuild.start() and not SteamBuild.running() and SteamBuild.status in ["not the Steam build", "headless"],
+		"no Steam on a headless run (%s): the plain desktop and web game" % SteamBuild.status)
+	_check(await SteamBuild.web_ticket() == "" and SteamBuild.cloud_read() == "" and SteamBuild.persona_name() == "",
+		"without Steam: no ticket, no cloud save, no Steam name")
+	SteamBuild.cloud_write("{}")   # (does nothing, and doesn't fail)
+	_check(SteamBuild.ticket_hex(PackedByteArray([0, 15, 255])) == "000fff" and SteamBuild.ticket_hex([1, 171]) == "01ab",
+		"a Steam ticket goes to the server as hex")
+	_check(SteamBuild.APP_ID == 480 or SteamBuild.APP_ID > 1000, "the Steam app id is set (480 = Valve's test app until Bloxov's exists)")
+	_check(Profile.newer_save(Profile.newer_save('{"saved_at": 5}', ""), '{"saved_at": 9}') == '{"saved_at": 9}'
+		and Profile.newer_save(Profile.newer_save('{"saved_at": 9}', ""), '{"saved_at": 5}') == '{"saved_at": 9}',
+		"the PvE save loads whichever of this computer's and Steam Cloud's copies was saved last")
+	# SIGN IN WITH STEAM: the Stash API (FakeStash here) checks the ticket with Steam and finds the linked account.
+	var server := _net_peer("SteamServer")
+	var a := _net_peer("SteamA")
+	var fake := FakeStash.new()
+	server.start_server(19094)
+	server.use_stash(fake)
+	var said := []
+	a.account_result.connect(func(action: String, ok: bool, data: Dictionary) -> void: said.append([action, ok, data]))
+	var ask := func(action: String, fields: Dictionary) -> Array:
+		var before := said.size()
+		server.guard.forget(a.multiplayer.get_unique_id())   # (faster than anyone would)
+		a.account(action, fields)
+		await _until(func() -> bool: return said.size() > before)
+		return said[-1] if said.size() > before else ["", false, {}]
+	var ticket := func(n: String) -> String: return "aa".repeat(20) + n
+	a.go_online("localhost:19094", "Steamy")
+	await _until(func() -> bool: return a.is_client())
+	_check((await ask.call("steam_sign_in", {"ticket": ticket.call("0001")}))[2].get("error") == "steam_not_linked"
+		and (await ask.call("steam_sign_in", {"ticket": "ff".repeat(20) + "0001"}))[2].get("error") == "bad_steam" and not a.signed_in(),
+		"SIGN IN WITH STEAM with no linked account says so; a ticket Steam refuses is refused")
+	_check((await ask.call("steam_sign_up", {"ticket": ticket.call("0001"), "username": BotNames.LIST[0]}))[2].get("error") == "bad_username",
+		"a Steam account's username follows the same rules (no bot names, NameFilter)")
+	var made: Array = await ask.call("steam_sign_up", {"ticket": ticket.call("0001"), "username": "steam_pal"})
+	_check(made[1] and a.signed_in() and a.account_name == "steam_pal" and made[2].get("steam_linked") == true
+		and str(made[2].get("recovery_code", "")) != "", "CREATE ACCOUNT WITH STEAM makes a PvP account linked to Steam, with a recovery code")
+	await ask.call("sign_out", {})
+	var back: Array = await ask.call("steam_sign_in", {"ticket": ticket.call("0001")})
+	_check(back[1] and a.account_name == "steam_pal" and back[2].get("steam_linked") == true, "SIGN IN WITH STEAM opens it again")
+	# A password account links its Steam on the account page.
+	await ask.call("sign_out", {})
+	await ask.call("sign_up", {"username": "pw_pal", "password": "long password 9"})
+	_check(a.account_name == "pw_pal" and said[-1][2].get("steam_linked") == false, "a password account starts with no Steam linked")
+	_check((await ask.call("steam_link", {"ticket": ticket.call("0001")}))[2].get("error") == "steam_taken",
+		"a Steam account linked to another PvP account can't be linked again")
+	_check((await ask.call("steam_link", {"ticket": ticket.call("0002")}))[2].get("steam_linked") == true, "LINK STEAM links it")
+	await ask.call("sign_out", {})
+	_check((await ask.call("steam_sign_in", {"ticket": ticket.call("0002")}))[1] and a.account_name == "pw_pal",
+		"then SIGN IN WITH STEAM opens the password account")
+	_check((await ask.call("steam_unlink", {}))[2].get("steam_linked") == false and fake.steam_ids.size() == 1, "UNLINK STEAM unlinks it")
+	a.go_offline()
+	server.multiplayer.multiplayer_peer.close()
+	for n in [server, a]:
+		n.get_parent().queue_free()
 
 
 func _section_pvp_accounts() -> void:

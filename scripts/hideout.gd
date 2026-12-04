@@ -1634,6 +1634,10 @@ const ACCOUNT_ERRORS := {
 	"bad_session": "Please sign in again.",
 	"bad_password": "Wrong password.",
 	"same_username": "That's already your username.",
+	"steam_off": "Steam sign-in isn't switched on yet. Use your username and password.",
+	"bad_steam": "Steam couldn't confirm who you are. Try again.",
+	"no_steam": "Steam isn't answering. Is Steam running?",
+	"steam_taken": "That Steam account is already linked to another Bloxov account.",
 }
 
 var _signin_page := "sign_in"
@@ -1644,6 +1648,8 @@ var _signin_title: Label
 var _signin_box: VBoxContainer
 ## The last sign-in sent (for TAKE OVER HERE / CANCEL DELETION, which send it again with a flag).
 var _last_account := []
+## The signed-in PvP account has a Steam account linked (0.39.43: LINK STEAM or UNLINK STEAM on the account page).
+var _steam_linked := false
 
 
 ## The sign-in panel: signed in, it's the account page (sign out, delete).
@@ -1658,7 +1664,7 @@ func open_signin() -> void:
 ## Sends a sign-in action, connecting first if need be (the name in the ONLINE panel is the name others see).
 func _account_action(action: String, fields: Dictionary) -> void:
 	var net := Network.main
-	if action in ["sign_in", "sign_up", "resume", "recover"]:
+	if action in ["sign_in", "sign_up", "resume", "recover", "steam_sign_in", "steam_sign_up"]:
 		_last_account = [action, fields]
 	if signin_panel != null and action != "resume":
 		_signin_note.text = "Connecting..." if not net.is_client() else "..."
@@ -1674,6 +1680,16 @@ func _on_account(action: String, ok: bool, data: Dictionary) -> void:
 	if ok and action == "export":
 		var name := "bloxov-pvp-data-%s.json" % Network.main.account_name
 		SaveBackup.save_text(self, JSON.stringify(data, "  "), name, func(line: String) -> void: _signin_note.text = line)
+		return
+	if ok and data.has("steam_linked"):
+		_steam_linked = data["steam_linked"] == true
+	if action in ["steam_link", "steam_unlink"]:
+		_show_signin_page("account")
+		_signin_note.text = str(ACCOUNT_ERRORS.get(str(data.get("error", "")), "Something went wrong (%s)." % data.get("error", ""))) \
+			if not ok else ("Steam is linked: SIGN IN WITH STEAM now opens this account." if _steam_linked else "Steam is unlinked.")
+		return
+	if not ok and data.get("error") == "steam_not_linked":
+		_show_signin_page("steam_new")
 		return
 	if ok and data.get("token") is String and SessionStore.wants_remember():
 		SessionStore.save(data["token"], str(data.get("username", "")))
@@ -1692,6 +1708,8 @@ func _on_account(action: String, ok: bool, data: Dictionary) -> void:
 	if action == "rename":
 		_on_renamed(ok, data)
 		return
+	if ok and action in ["sign_out", "delete"]:
+		_steam_linked = false
 	if ok and action == "sign_out":
 		SessionStore.clear()
 		_show_signin_page("sign_in")
@@ -1748,7 +1766,7 @@ func _show_recovery_code(code: String) -> void:
 
 
 ## Lays out one page of the sign-in panel: "sign_in", "recover", "code" (the recovery code, once), "account",
-## "rename" (CHANGE USERNAME).
+## "rename" (CHANGE USERNAME), "steam_new" (the Steam version: a Steam account with no PvP account linked yet).
 func _show_signin_page(page: String) -> void:
 	_signin_page = page
 	for child in _signin_box.get_children():
@@ -1784,6 +1802,8 @@ func _show_signin_page(page: String) -> void:
 		"sign_in":
 			_signin_title.text = "PvP · SIGN IN"
 			hint.call("PvP is online and uses a separate stash saved on the server. Your current stash is now your PvE stash. PvP starts fresh with a starter kit.")
+			if SteamBuild.running():   # (the Steam version, 0.39.43)
+				button.call("Steam", "SIGN IN WITH STEAM", true, _press_steam.bind("steam_sign_in"))
 			var user: LineEdit = edit.call("Username", "Username", false, 20)
 			user.text = str(SessionStore.read().get("username", ""))
 			var password: LineEdit = edit.call("Password", "Password (10+ characters)", true, 128)
@@ -1823,6 +1843,17 @@ func _show_signin_page(page: String) -> void:
 			remember.toggled.connect(SessionStore.set_remember)
 			_signin_box.add_child(remember)
 			button.call("Create", "CREATE ACCOUNT", true, _press_sign_in.bind("sign_up", false))
+			button.call("Back", "BACK", false, func() -> void:
+				_signin_note.text = ""
+				_show_signin_page("sign_in"))
+		"steam_new":
+			# SIGN IN WITH STEAM found no account for this Steam account (0.39.43).
+			_signin_title.text = "PvP · STEAM"
+			hint.call("This Steam account isn't linked to a Bloxov PvP account yet. Pick a username to make a new one. You'll get a recovery code: with it you can set a password and play on the website too.")
+			var steam_user: LineEdit = edit.call("Username", "Username (3-20 letters, numbers, _ . -)", false, 20)
+			steam_user.text_submitted.connect(func(_t: String) -> void: _press_steam("steam_sign_up"))
+			button.call("Create", "CREATE ACCOUNT WITH STEAM", true, _press_steam.bind("steam_sign_up"))
+			hint.call("Already have a PvP account? Sign in with your username and password, then press LINK STEAM on your account page.")
 			button.call("Back", "BACK", false, func() -> void:
 				_signin_note.text = ""
 				_show_signin_page("sign_in"))
@@ -1871,12 +1902,36 @@ func _show_signin_page(page: String) -> void:
 			button.call("ChangeName", "CHANGE USERNAME", false, func() -> void:
 				_signin_note.text = ""
 				_show_signin_page("rename"))
+			if SteamBuild.running():
+				if _steam_linked:
+					button.call("SteamLink", "UNLINK STEAM", false, func() -> void: _account_action("steam_unlink", {}))
+				else:
+					button.call("SteamLink", "LINK STEAM", false, _press_steam.bind("steam_link"))
 			hint.call("Deleting your PvP account removes its stash, money, loadout, stats, traders and quests after 30 days (sign in before then to cancel). Your PvE stash stays. Type DELETE to confirm.")
 			var confirm: LineEdit = edit.call("Confirm", "DELETE", false, 6)
 			var delete: Button = button.call("Delete", "DELETE PvP ACCOUNT", false, func() -> void:
 				_account_action("delete", {}))
 			delete.disabled = true
 			confirm.text_changed.connect(func(text: String) -> void: delete.disabled = text != "DELETE")
+
+
+## SIGN IN WITH STEAM, CREATE ACCOUNT WITH STEAM, LINK STEAM (0.39.43): asks Steam for a ticket the server checks.
+func _press_steam(action: String) -> void:
+	var fields := {}
+	if action == "steam_sign_up":
+		fields["username"] = (_signin_fields["Username"] as LineEdit).text.strip_edges() if _signin_fields.has("Username") else ""
+		if fields["username"] == "":
+			_signin_note.text = "Pick a username."
+			return
+	_signin_note.text = "Asking Steam..."
+	var ticket: String = await SteamBuild.web_ticket()
+	if not is_inside_tree():
+		return
+	if ticket == "":
+		_signin_note.text = ACCOUNT_ERRORS["no_steam"]
+		return
+	fields["ticket"] = ticket
+	_account_action(action, fields)
 
 
 ## SIGN IN / CREATE ACCOUNT / SET NEW PASSWORD with what's in the boxes.

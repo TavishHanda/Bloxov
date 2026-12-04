@@ -27,7 +27,8 @@ const BUTTON_FACE := Color(0.13, 0.14, 0.15, 0.92)
 const PRIVACY := """WHAT BLOXOV KEEPS ABOUT YOU
 
 PvE (solo): your progress (stash, loadout, traders, record, character) and your settings stay on this device. No
-account. OPTIONS > SAVE TO FILE gives you a copy of them as a file to keep; it goes only to you.
+account. OPTIONS > SAVE TO FILE gives you a copy of them as a file to keep; it goes only to you. In the Steam version,
+Steam Cloud also keeps a copy (stored by Valve) so it follows you to other computers; you can turn that off in Steam.
 
 Online play: the server is sent the name you type and your connection's IP address, which it needs to put you in a
 raid. Other players in your raid see that name and your character. Online raids can also include AI-controlled PMCs, which collect nothing. The server's log keeps names, IP addresses and
@@ -36,7 +37,9 @@ anti-cheat catches for a short time, to keep play fair.
 PvP account (only if you make one): your username, your password scrambled so it can't be read back, your PvP stash,
 money, loadout, stats, traders and quests, your raid results, and when you last played. No email and no real name.
 It's kept in a database hosted by Heroku until you delete it; accounts not used for 12 months are deleted. A ban for
-cheating is kept with the account. ONLINE > PvP ACCOUNT > DOWNLOAD MY PvP DATA gives you all of it as a file.
+cheating is kept with the account. Signing in with Steam or linking Steam keeps your Steam ID (a number) so Steam can
+sign you in; we never see your Steam password or friends, and UNLINK STEAM removes it. ONLINE > PvP ACCOUNT >
+DOWNLOAD MY PvP DATA gives you all of it as a file.
 
 On bloxov.com only: Cloudflare Web Analytics counts visits to the page (which page, browser, country, how fast it
 loaded). It uses no cookies and keeps nothing that identifies you. The phone and computer versions don't have it.
@@ -87,6 +90,7 @@ var _setup_marked := false
 func _ready() -> void:
 	get_tree().paused = false
 	GameSettings.load_settings()
+	SteamBuild.start()   # (the Steam version: the overlay and Steam Cloud from here on; nothing elsewhere, 0.39.43)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_build_ui()
 	_drift()

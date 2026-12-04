@@ -7,6 +7,26 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.39.43 (The Steam version)
+The owner (2026-12-04, "We can start steam build"): the desktop build becomes the Steam version, on Valve's free test
+app (480) until Bloxov's own Steam app exists after the $100 fee. Gameplay is unchanged.
+- **GodotSteam** (4.24, the GDExtension plugin) goes in the Windows build only: `tools/get_godotsteam.sh` downloads it
+  (pinned version and checksum) into `addons/godotsteam/`, which isn't committed. CI's desktop job runs it, checks the
+  Steam libraries ship next to the .exe, and starts the game. The web game and the server never have it.
+- `scripts/steam_build.gd` (SteamBuild) starts Steam from the title screen and is a harmless no everywhere without it.
+  **The app id is one line there (`APP_ID := 480`)**; the server's check reads `STEAM_APP_ID`.
+- **The Steam overlay** (Shift+Tab) works once Steam starts (GodotSteam runs Steam's callbacks every frame).
+- **SIGN IN WITH STEAM** on the PvP sign-in page: the game gets a ticket from Steam, the server's Stash API checks it
+  with Steam's Web API and signs in to the linked account. No linked account: CREATE ACCOUNT WITH STEAM (a username,
+  no password, a recovery code that can set one for the website), or sign in with a password and press **LINK STEAM**
+  on the account page (UNLINK STEAM undoes it). One Steam account per PvP account. Needs `STEAM_WEB_API_KEY` and
+  `STEAM_APP_ID` on the server (Steamworks gives the key once the app exists); without them it says Steam sign-in
+  isn't on yet. DOWNLOAD MY PvP DATA lists the linked Steam ID.
+- **Steam Cloud for the PvE save**: every save also goes to Steam Cloud, and the game loads whichever copy (this
+  computer's or the cloud's) was saved last.
+- The privacy page (in game and on bloxov.com) says what Steam adds: the Steam ID for Steam sign-in, the cloud copy.
+- Smoke test `steam`; Stash API tests for Steam sign-in, sign-up, linking and the Web API answer.
+
 ## 0.39.42 (Lighter far detail sooner)
 The owner (2026-12-01, Frontlines speed: "yes as long as it doesn't look bad for player"): far models switch to their
 lighter levels of detail sooner. Godot's default allows 1 pixel of difference on screen; now HIGH allows 4, MEDIUM 6
