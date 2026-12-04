@@ -23,7 +23,11 @@ if [ "$got" != "$SHA256" ]; then
   exit 1
 fi
 rm -rf addons/godotsteam
-unzip -q "$tmp/gs.zip" "addons/godotsteam/*" -d .
+# (the whole archive, then the folder moved over: Git Bash's unzip skipped the library folders when given a pattern)
+unzip -q "$tmp/gs.zip" -d "$tmp/out"
+mkdir -p addons
+mv "$tmp/out/addons/godotsteam" addons/godotsteam
+test -f addons/godotsteam/win64/steam_api64.dll && test -f addons/godotsteam/linux64/libsteam_api.so
 if [ "${1:-}" != "--keep-all" ]; then
   rm -rf addons/godotsteam/{androidarm64,linux32,linuxarm64,osx,win32}
   # (the plugin's .gdextension lists every platform; the missing ones are only looked for when exporting to them)
