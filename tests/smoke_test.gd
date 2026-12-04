@@ -3408,6 +3408,8 @@ func _section_hideout_world() -> void:
 	_check(cat_ok and cat_walks > 5 and hcat.walked > 5.0 and cat_home.distance_to(crew_level.get_node("Life").get_meta(&"fire")) < 2.5,
 		"the cat starts by the stove and walks round on the floor (%d strolls, %.1f m)" % [cat_walks, hcat.walked])
 	hcat._start("sit", 30.0)
+	# (Back by the stove for the petting check: a stroll could end beside the sink, whose own prompt then wins.)
+	hcat.position = cat_home
 	walker.global_position = hcat.global_position + Vector3(0.0, 0.0, 1.2)
 	walker.rotation.y = 0.0   # (facing -z: at the cat)
 	var reach_facing := hcat.in_reach()
