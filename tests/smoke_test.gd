@@ -6063,7 +6063,17 @@ func _section_online_ai() -> void:
 		"a scav's shot and bash reach the player's game (the server's copy of them never dies)")
 	# (0.16.9, owner: a friend took no damage from scav bursts online) A server scav's real shots hit the proxy.
 	var shooter: Node = scavs1[1]
-	shooter.global_position = proxy.global_position + Vector3(0, 0, 8)
+	# (0.39.43: held still and placed on a side with a clear line, as the players'-shots check below does. It stood
+	# 8 m to one side whatever was there, and its AI kept thinking between shots: on CI it sometimes hit 1-4 of 5.)
+	shooter.process_mode = Node.PROCESS_MODE_DISABLED
+	var shoot_side := Vector3(0, 0, 8)
+	for try_side: Vector3 in [Vector3(0, 0, 8), Vector3(0, 0, -8), Vector3(8, 0, 0), Vector3(-8, 0, 0)]:
+		var probe := PhysicsRayQueryParameters3D.create(proxy.global_position + try_side + Vector3(0, 1.3, 0),
+			proxy.global_position + Vector3(0, 1.0, 0), 1)
+		if w1.find_world_3d().direct_space_state.intersect_ray(probe).is_empty():
+			shoot_side = try_side
+			break
+	shooter.global_position = proxy.global_position + shoot_side
 	shooter.accuracy_near = 1.0
 	shooter.accuracy_far = 1.0
 	shooter.point_blank_accuracy = 1.0
@@ -6074,10 +6084,12 @@ func _section_online_ai() -> void:
 	var hits_before: int = got["hits"].size()
 	shooter._target = proxy   # (again: in those frames its AI may have picked the other player's proxy)
 	shooter._flinch_left = 0.0
+	shooter._snap_shot = false   # (a fresh sighting's rushed first shot is checked on its own)
 	for i in 5:
 		shooter._fire_at_target(8.0)
 	await _until(func() -> bool: return got["hits"].size() >= hits_before + 5)
 	_check(got["hits"].size() - hits_before == 5, "online, a server scav's shots hit the player (%d of 5)" % (got["hits"].size() - hits_before))
+	shooter.process_mode = Node.PROCESS_MODE_INHERIT
 
 	# Players' shots hit server scavs (and make noise they hear).
 	var target: Node3D = scavs1[0]
