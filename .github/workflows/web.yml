@@ -196,7 +196,9 @@ jobs:
 
       # The Steam version (0.39.43): GodotSteam goes in this build only (the web game and the server never have it).
       - name: Add GodotSteam
-        run: tools/get_godotsteam.sh
+        run: |
+          tools/get_godotsteam.sh
+          find addons/godotsteam -type f | sort
 
       - name: Import project
         run: |
