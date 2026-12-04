@@ -3,14 +3,15 @@
 // checks the service token, runs the migrations at start, and does the daily sweep.
 //
 // Settings (environment): DATABASE_URL (Heroku Postgres sets it), STASH_API_TOKEN (shared with the game server;
-// server/start.sh makes a random one per boot when unset), STASH_API_PORT (default 9091).
+// server/start.sh makes a random one per boot when unset), STASH_API_PORT (default 9091), and for Steam sign-in
+// STEAM_WEB_API_KEY + STEAM_APP_ID (the Steam app's publisher key and id; both unset = Steam sign-in off).
 
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { Pool } = require('pg');
-const { StashApi, ApiError } = require('./api');
+const { StashApi, ApiError, steamFromEnvironment } = require('./api');
 
 const ROUTES = {
   '/v1/signup': 'signup',
@@ -23,6 +24,10 @@ const ROUTES = {
   '/v1/delete': 'remove',
   '/v1/ban': 'ban',
   '/v1/export': 'exportData',
+  '/v1/steam_login': 'steamLogin',
+  '/v1/steam_signup': 'steamSignup',
+  '/v1/steam_link': 'steamLink',
+  '/v1/steam_unlink': 'steamUnlink',
 };
 const MAX_BODY = 300000;
 
@@ -109,7 +114,9 @@ async function main() {
   }
   const pool = makePool(url);
   await migrate(pool);
-  const api = new StashApi(pool);
+  const steam = steamFromEnvironment();
+  if (!steam) console.log('stash-api: Steam sign-in is off (no STEAM_WEB_API_KEY / STEAM_APP_ID)');
+  const api = new StashApi(pool, { steam });
   const port = Number(process.env.STASH_API_PORT || 9091);
   makeServer(api, token).listen(port, '127.0.0.1', () => console.log(`stash-api: listening on 127.0.0.1:${port}`));
   const sweep = () => api.sweep().then((r) => {

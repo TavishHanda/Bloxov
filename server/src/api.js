@@ -85,10 +85,52 @@ function checkProfile(profile) {
   if (JSON.stringify(profile).length > 200000) throw new ApiError('bad_profile');
 }
 
+// Steam sign-in (0.39.43): a ticket from the Steam build (ISteamUser::GetAuthTicketForWebApi, identity STEAM_IDENTITY)
+// is checked with Steam's Web API, which answers with the player's Steam ID. Needs the publisher Web API key of the
+// game's Steam app (STEAM_WEB_API_KEY, from Steamworks once the app exists) and its app id (STEAM_APP_ID). Without a
+// key, Steam sign-in answers 'steam_off' and nothing else changes.
+const STEAM_IDENTITY = 'bloxov';
+
+function steamFromEnvironment(env = process.env, fetchImpl = globalThis.fetch) {
+  const key = String(env.STEAM_WEB_API_KEY || '').trim();
+  const appId = String(env.STEAM_APP_ID || '').trim();
+  if (!key || !/^\d+$/.test(appId)) return null;
+  return async (ticket) => {
+    const url = 'https://partner.steam-api.com/ISteamUserAuth/AuthenticateUserTicket/v1/'
+      + `?key=${encodeURIComponent(key)}&appid=${appId}&ticket=${ticket}&identity=${STEAM_IDENTITY}`;
+    const reply = await fetchImpl(url, { signal: AbortSignal.timeout(10000) });
+    const body = await reply.json().catch(() => ({}));
+    const params = body && body.response && body.response.params;
+    if (!params || params.result !== 'OK' || !/^\d{17}$/.test(String(params.steamid || ''))) return null;
+    return String(params.steamid);
+  };
+}
+
 class StashApi {
-  constructor(pool, { now = () => new Date() } = {}) {
+  // `steam`: async (ticket hex) -> Steam ID string, or null for a ticket Steam refused; leave it out for no Steam.
+  constructor(pool, { now = () => new Date(), steam = null } = {}) {
     this.pool = pool;
     this.now = now;
+    this.steam = steam;
+  }
+
+  async _steamId(ticket) {
+    if (!this.steam) throw new ApiError('steam_off', 503);
+    if (typeof ticket !== 'string' || !/^[0-9a-fA-F]{20,4096}$/.test(ticket)) throw new ApiError('bad_steam', 401);
+    let id;
+    try {
+      id = await this.steam(ticket);
+    } catch {
+      throw new ApiError('unavailable', 503);
+    }
+    if (!id) throw new ApiError('bad_steam', 401);
+    return id;
+  }
+
+  async _steamAccount(db, steamId) {
+    const found = await db.query(`select a.* from credentials c join accounts a on a.id = c.account_id
+      where c.kind = 'steam' and c.external_id = $1 and c.revoked_at is null for update of a`, [steamId]);
+    return found.rows[0] || null;
   }
 
   async _tx(work) {
@@ -120,7 +162,9 @@ class StashApi {
     const profile = await db.query('select * from profiles where account_id = $1', [account.id]);
     await db.query('update accounts set last_seen_at = now() where id = $1', [account.id]);
     const row = profile.rows[0];
+    const steam = await db.query(`select 1 from credentials where account_id = $1 and kind = 'steam' and revoked_at is null`, [account.id]);
     return {
+      steam_linked: steam.rowCount > 0,
       account_id: account.id,
       username: account.username,
       display_name: account.display_name,
@@ -194,6 +238,79 @@ class StashApi {
       const token = await this._newSession(db, account.id);
       return this._signedIn(db, account, token);
     });
+  }
+
+  // SIGN IN WITH STEAM (0.39.43): the account linked to this Steam ID. None yet: 'steam_not_linked' (the game then
+  // offers linking it to an account they sign in to, or a new account).
+  async steamLogin({ ticket, cancel_delete = false }) {
+    const steamId = await this._steamId(ticket);
+    return this._tx(async (db) => {
+      const account = await this._steamAccount(db, steamId);
+      if (!account) throw new ApiError('steam_not_linked', 404);
+      if (account.deleted_at) {
+        if (!cancel_delete) {
+          throw new ApiError('deleted', 403, { delete_on: new Date(new Date(account.deleted_at).getTime() + DELETE_GRACE_DAYS * 86400000).toISOString() });
+        }
+        await db.query('update accounts set deleted_at = null where id = $1', [account.id]);
+      }
+      this._gate(account);
+      const token = await this._newSession(db, account.id);
+      return this._signedIn(db, account, token);
+    });
+  }
+
+  // A new account made from the Steam build: a username, no password (a random one nobody knows). The recovery code
+  // it gets sets a password later, for playing on the website too.
+  async steamSignup({ ticket, username, display_name = '', profile }) {
+    if (typeof username !== 'string' || !USERNAME_RE.test(username)) throw new ApiError('bad_username');
+    checkProfile(profile);
+    const steamId = await this._steamId(ticket);
+    const code = newRecoveryCode();
+    const hash = hashPassword(crypto.randomBytes(24).toString('base64'));
+    try {
+      return await this._tx(async (db) => {
+        if (await this._steamAccount(db, steamId)) throw new ApiError('steam_taken', 409);
+        const taken = await db.query('select 1 from accounts where lower(username) = lower($1)', [username]);
+        if (taken.rowCount) throw new ApiError('username_taken', 409);
+        const made = await db.query(
+          `insert into accounts (username, display_name, password_hash, recovery_hash) values ($1, $2, $3, $4) returning *`,
+          [username, String(display_name).slice(0, 16), hash, sha256(cleanCode(code))]);
+        const account = made.rows[0];
+        await db.query('insert into profiles (account_id, data) values ($1, $2)', [account.id, profile]);
+        await db.query(`insert into credentials (account_id, kind, external_id) values ($1, 'steam', $2)`, [account.id, steamId]);
+        const token = await this._newSession(db, account.id);
+        return this._signedIn(db, account, token, { recovery_code: code });
+      });
+    } catch (err) {
+      if (err.code === '23505') throw new ApiError('steam_taken', 409); // (two at once: the index decides)
+      throw err;
+    }
+  }
+
+  // LINK STEAM on the account page: a signed-in account takes this Steam ID (one Steam ID per account, and the other
+  // way round). Linking again replaces an older Steam ID on the account.
+  async steamLink({ account_id, ticket }) {
+    const steamId = await this._steamId(ticket);
+    try {
+      return await this._tx(async (db) => {
+        const owner = await this._steamAccount(db, steamId);
+        if (owner && owner.id !== account_id) throw new ApiError('steam_taken', 409);
+        if (!owner) {
+          await db.query(`update credentials set revoked_at = now() where account_id = $1 and kind = 'steam' and revoked_at is null`, [account_id]);
+          await db.query(`insert into credentials (account_id, kind, external_id) values ($1, 'steam', $2)`, [account_id, steamId]);
+        }
+        return { steam_linked: true };
+      });
+    } catch (err) {
+      if (err.code === '23505') throw new ApiError('steam_taken', 409);
+      throw err;
+    }
+  }
+
+  // UNLINK STEAM: the account goes back to username and password only.
+  async steamUnlink({ account_id }) {
+    await this.pool.query(`update credentials set revoked_at = now() where account_id = $1 and kind = 'steam' and revoked_at is null`, [account_id]);
+    return { steam_linked: false };
   }
 
   // Remember me: the token from an earlier sign-in. The 30 days start again each time it's used.
@@ -346,6 +463,8 @@ class StashApi {
       where account_id = $1 order by created_at desc limit 500`, [account_id]);
     const sessions = await this.pool.query(`select created_at, last_seen_at, expires_at from sessions
       where account_id = $1 and revoked_at is null`, [account_id]);
+    const linked = await this.pool.query(`select kind, external_id, created_at from credentials
+      where account_id = $1 and revoked_at is null`, [account_id]);
     return {
       format: 'bloxov-pvp-data',
       exported_at: this.now().toISOString(),
@@ -353,6 +472,7 @@ class StashApi {
       profile: profile.rowCount ? profile.rows[0] : null,
       raid_results: raids.rows,
       signed_in_sessions: sessions.rows,
+      linked_accounts: linked.rows,
     };
   }
 
@@ -366,4 +486,4 @@ class StashApi {
   }
 }
 
-module.exports = { StashApi, ApiError, hashPassword, checkPassword, newRecoveryCode, USERNAME_RE, RENAME_DAYS };
+module.exports = { StashApi, ApiError, steamFromEnvironment, STEAM_IDENTITY, hashPassword, checkPassword, newRecoveryCode, USERNAME_RE, RENAME_DAYS };

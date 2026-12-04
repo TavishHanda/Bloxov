@@ -11,6 +11,7 @@ var sessions := {}   # token -> id
 var results: Array = []
 var saves := 0
 var _next := 0
+var steam_ids := {}   # Steam ID -> account id (0.39.43). A test ticket is hex; its last 4 digits make the Steam ID.
 
 
 func request(action: String, body: Dictionary) -> Dictionary:
@@ -49,7 +50,8 @@ func _signed_in(account: Dictionary) -> Dictionary:
 	sessions[token] = account["id"]
 	var profile: Dictionary = profiles[account["id"]]
 	return {"account_id": account["id"], "username": account["username"], "display_name": account["display_name"],
-		"token": token, "profile": profile["data"], "revision": profile["revision"], "raid": profile["raid"]}
+		"token": token, "profile": profile["data"], "revision": profile["revision"], "raid": profile["raid"],
+		"steam_linked": steam_ids.values().has(account["id"])}
 
 
 func _login(body: Dictionary) -> Dictionary:
@@ -159,3 +161,64 @@ func _ban(body: Dictionary) -> Dictionary:
 			account["banned"] = "2099-01-01T00:00:00Z"
 	_logout(body)
 	return {"until": "2099-01-01T00:00:00Z", "permanent": false}
+
+
+## Steam's check, faked: hex tickets pass ("ff..." ones are refused) and stand for Steam ID 7656119800000 + last 4.
+func _steam_id(ticket: Variant) -> String:
+	var text := str(ticket)
+	if text.length() < 20 or not text.is_valid_hex_number() or text.begins_with("ff"):
+		return ""
+	return "7656119800000" + text.right(4)
+
+
+func _account_by_id(id: String) -> Dictionary:
+	for account: Dictionary in accounts.values():
+		if account["id"] == id:
+			return account
+	return {}
+
+
+func _steam_login(body: Dictionary) -> Dictionary:
+	var steam_id := _steam_id(body.get("ticket"))
+	if steam_id == "":
+		return {"error": "bad_steam"}
+	var account := _account_by_id(steam_ids.get(steam_id, ""))
+	if account.is_empty():
+		return {"error": "steam_not_linked"}
+	if account["banned"] != "":
+		return {"error": "banned", "until": account["banned"], "reason": "test"}
+	return _signed_in(account)
+
+
+func _steam_signup(body: Dictionary) -> Dictionary:
+	var steam_id := _steam_id(body.get("ticket"))
+	if steam_id == "":
+		return {"error": "bad_steam"}
+	if steam_ids.has(steam_id):
+		return {"error": "steam_taken"}
+	body["password"] = "steam-%d-unknown" % randi()
+	var made := _signup(body)
+	if not made.has("error"):
+		steam_ids[steam_id] = made["account_id"]
+		made["steam_linked"] = true
+	return made
+
+
+func _steam_link(body: Dictionary) -> Dictionary:
+	var steam_id := _steam_id(body.get("ticket"))
+	if steam_id == "":
+		return {"error": "bad_steam"}
+	if steam_ids.has(steam_id) and steam_ids[steam_id] != body.get("account_id"):
+		return {"error": "steam_taken"}
+	for key: String in steam_ids.keys():
+		if steam_ids[key] == body.get("account_id"):
+			steam_ids.erase(key)
+	steam_ids[steam_id] = body.get("account_id")
+	return {"steam_linked": true}
+
+
+func _steam_unlink(body: Dictionary) -> Dictionary:
+	for key: String in steam_ids.keys():
+		if steam_ids[key] == body.get("account_id"):
+			steam_ids.erase(key)
+	return {"steam_linked": false}

@@ -34,6 +34,14 @@ Accounts and the PvP stash: `docs/archive/STASH_UPDATE_PLAN.md`.
   (smoke `web_engine` names what's missing).
   Extend the smoke test when adding gameplay.
 
+## The Steam version (0.39.43)
+`scripts/steam_build.gd` (APP_ID there; 480 = Valve's test app until Bloxov's exists). GodotSteam is downloaded by
+`tools/get_godotsteam.sh` (desktop CI only; never committed, excluded from the Web and Server presets). Steam sign-in:
+the game sends a Web API ticket (identity `bloxov`) through the `_account` RPC (`steam_sign_in`, `steam_sign_up`,
+`steam_link`, `steam_unlink`); the Stash API checks it with Steam (`server/src/api.js`, env `STEAM_WEB_API_KEY` +
+`STEAM_APP_ID` on Heroku; unset = `steam_off`) and keeps the Steam ID in `credentials` (kind `steam`). Steam Cloud
+holds the PvE save (`Profile._write` / `load_profile`).
+
 ## The net version (0.35.14)
 `config/net_version` in `project.godot` is a whole number, separate from `config/version`. A client sends it in `_hello`
 (as text); the server lets in the same number, tells a lower one (or an old game's "0.35.1") "update" and a higher one

@@ -168,7 +168,7 @@ jobs:
           npm ci --no-audit --no-fund
           npm test
 
-  # The desktop (Windows) game, for Steam later (owner, 2026-10-25: don't let the Steam build rot). Every update
+  # The desktop (Windows) game, the Steam version (owner, 2026-10-25: don't let the Steam build rot; GodotSteam since 0.39.43). Every update
   # runs the gameplay test on Windows, exports the .exe and starts it. Runs beside the web build and doesn't hold
   # up its deploy; a red X here means the desktop build broke. The .exe is kept for a week (Actions > Artifacts).
   desktop:
@@ -193,6 +193,10 @@ jobs:
           mv tpl/templates/* "$tpl_dir/"
           rm templates.tpz
           echo "GODOT=/c/godot/Godot_v${GODOT_VERSION}-stable_win64_console.exe" >> "$GITHUB_ENV"
+
+      # The Steam version (0.39.43): GodotSteam goes in this build only (the web game and the server never have it).
+      - name: Add GodotSteam
+        run: tools/get_godotsteam.sh
 
       - name: Import project
         run: |
@@ -219,6 +223,8 @@ jobs:
           "$GODOT" --headless --export-release "Windows Desktop" build/windows/Bloxov.exe 2>&1 | tee export.log
           test -f build/windows/Bloxov.exe
           test -f build/windows/Bloxov.pck
+          ls build/windows | grep -q "^libgodotsteam.*\.dll$"   # (GodotSteam and Steam's own library go with the .exe)
+          test -f build/windows/steam_api64.dll
           # The console copy of the game prints its log here (the normal .exe has no console window).
           build/windows/Bloxov.console.exe --headless --quit-after 300 2>&1 | tee run.log
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" run.log | grep -v "still in use at exit"; then

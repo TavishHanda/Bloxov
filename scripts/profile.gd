@@ -86,7 +86,7 @@ static func load_profile() -> void:
 		return
 	_loaded = true
 	TabLock.start()
-	var text := newer_save(_read_file(), _web_read())
+	var text := newer_save(newer_save(_read_file(), _web_read()), SteamBuild.cloud_read())   # (Steam Cloud, 0.39.43)
 	if text == "":
 		reset()
 		return
@@ -442,6 +442,7 @@ static func _write(text: String) -> void:
 	if file != null:
 		file.store_string(text)
 	_web_write(text)
+	SteamBuild.cloud_write(text)   # (the Steam version: the PvE save follows the player to other computers)
 
 
 ## On web, user:// only reaches the browser's storage when the engine copies it there a frame later, and if the

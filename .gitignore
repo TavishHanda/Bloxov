@@ -42,5 +42,8 @@ __pycache__/
 assets/models/guns/*_[abc].glb
 assets/models/hands/hands_[abc].glb
 
+# GodotSteam, for the Steam version only (tools/get_godotsteam.sh downloads it; CI's desktop job does)
+addons/godotsteam/
+
 # The Stash API's packages (server/, installed by npm ci)
 server/node_modules/
