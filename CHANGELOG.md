@@ -10,7 +10,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 ## 0.40.0 (The wallet: tokens, gems and the battle pass)
 The owner (2026-12-08): start what earns money, without spending any yet. Two new currencies on top of earned money:
 **tokens** (free, from the battle pass) and **gems** (bought; not on sale yet), and **Season 1's battle pass**. No paid
-random boxes, and every skin in the game today stays free. The numbers are proposals until the owner OKs them.
+random boxes, and every skin in the game today stays free. The owner OK'd the numbers below.
 - **SHOP** on the menu bar (and the phone tabs): your tokens and gems, the gem packs and their prices (shown, not on
   sale until the Steam release), the battle pass's 50 tiers with CLAIM REWARDS and UNLOCK PAID TRACK (950 gems), the
   skins shop (empty until the new skins are made) and the PvP stash's next upgrade for gems (150 / 350 / 700, the same
@@ -20,6 +20,8 @@ random boxes, and every skin in the game today stays free. The numbers are propo
   Paid track: 70 gems every 5th tier (700 a season), 60 tokens on the rest.
 - **The wallet is account-wide** and kept by the server's database apart from the PvP stash, so an expedition never
   wipes it. Every change is checked and made by the server, writes a history line, and counts once even if retried.
+- **A tidier top bar** (owner: "the top bar is so cluttered"): OPTIONS, CRAFT, LOADOUTS and the free kit move into a
+  MENU drop-down by AS / MAP / START RAID; SHOP becomes a purple gem counter beside your money ("1250 GEMS").
 - **Test gems** for playtesting: accounts named in the server's `BLOXOV_TEST_WALLET` setting get a TEST button.
 - DOWNLOAD MY PvP DATA includes the wallet and its history; the privacy page says what's kept.
 - **Net version 34** (new account actions; `scripts/wallet_rules.gd` is a shared rule file). `docs/context/WALLET.md`.

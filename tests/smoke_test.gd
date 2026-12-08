@@ -4001,7 +4001,7 @@ func _section_tutorial() -> void:
 	# OPTIONS in the hideout menu (0.24.1): the main screen's settings; REPLAY TUTORIAL starts it there and then.
 	await process_frame
 	world.open_menu()
-	var options_button: Button = world.menu._top_row.get_node("OptionsButton")
+	var options_button: Button = world.menu.find_child("OptionsButton", true, false)
 	options_button.pressed.emit()
 	await process_frame
 	var rows: Node = world.menu._options_scroll.get_child(0)

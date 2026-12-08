@@ -9,16 +9,16 @@ extends RefCounted
 ## None of the three ever turns into another. Store rules (docs/STORE_RULES.md §5): prices shown before buying, no
 ## cash-out, no trading, nothing random sold (no paid skin boxes, owner 2026-12-08), the paid pass is looks only.
 ## The game server works every change out with these rules; players only ask. A shared rule file (the netlock test).
-## Numbers marked PROPOSED wait for the owner's OK.
+## The numbers were OK'd by the owner on 2026-12-08.
 
 ## The season. The pass starts over when the id changes.
 const SEASON := {"id": "s1", "name": "SEASON 1", "ends": "2027-03-21"}
 const TIERS := 50
-## PROPOSED: pass XP per tier.
+## (owner OK, 2026-12-08) pass XP per tier.
 const XP_PER_TIER := 1000
-## PROPOSED (owner OK'd "about 950", 2026-12-08): the paid pass.
+## The paid pass (owner OK, 2026-12-08).
 const PASS_GEMS := 950
-## PROPOSED: pass XP from a PvP raid, counted by the server: for playing it, for extracting, and per kill (a PMC,
+## (owner OK, 2026-12-08) pass XP from a PvP raid, counted by the server: for playing it, for extracting, and per kill (a PMC,
 ## real or AI, counts as a player: owner 2026-11-20), up to KILLS_COUNTED kills.
 const XP_RAID := 100
 const XP_EXTRACT := 300
@@ -26,7 +26,7 @@ const XP_KILL := 50
 const XP_PMC_KILL := 100
 const XP_BOSS_KILL := 150
 const KILLS_COUNTED := 10
-## PROPOSED: gems for each PvP stash upgrade (OnlineProfile.STASH_ROWS levels; level 1 is the start). The same
+## (owner OK, 2026-12-08) gems for each PvP stash upgrade (OnlineProfile.STASH_ROWS levels; level 1 is the start). The same
 ## upgrades earned money buys (Profile.STASH_UPGRADE_COST): gems only skip the grind (owner 2026-12-08).
 const STASH_GEMS: Array[int] = [0, 150, 350, 700]
 ## The shop: id -> {name, char, skin, and "tokens" or "gems"}. Empty until the new skins are made; the 18 skins in the
@@ -73,7 +73,7 @@ static func tier_of(xp: int) -> int:
 	return mini(xp / XP_PER_TIER, TIERS)
 
 
-## PROPOSED: what a tier gives on a track ("free" or "paid"): {"tokens": n}, {"gems": n} or {"money": n} (earned
+## (owner OK, 2026-12-08) what a tier gives on a track ("free" or "paid"): {"tokens": n}, {"gems": n} or {"money": n} (earned
 ## money, into the PvP stash). Free track: money on odd tiers, 40 tokens on even ones, 150 on every 10th (1,550
 ## tokens and $125,000 a season). Paid track: 70 gems every 5th tier (700, most of the next pass), 60 tokens on the
 ## rest (2,400); the gem-only skins go on it once they're made.

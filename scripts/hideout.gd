@@ -50,6 +50,8 @@ var _message_label: Label
 var hand_in_window: HandInWindow
 var _message_tween: Tween
 const MESSAGE_MAX_WIDTH := 800.0
+## The SHOP button's colour: a gem purple beside the brass money tag (0.40.0).
+const GEM_FACE := Color(0.42, 0.31, 0.62)
 var _online_button: Button
 ## START RAID: solo in PvE; in PvP it opens the queue and party panel (owner, 2026-11-07: no separate ONLINE button).
 var _raid_button: Button
@@ -63,6 +65,14 @@ var map_select: MapSelect
 var warm_picked_map := true
 ## Next to the switch in PvP: the account page (sign in, or sign out / download / delete) (owner, 2026-11-07).
 var _account_button: Button
+## The top bar's MENU (0.40.0, owner: the bar was "so cluttered"): OPTIONS, CRAFT, LOADOUTS and the free kit drop down
+## from it. `_menu_layer` covers the screen while it's open (a click outside closes it); `_menu_box` holds the buttons.
+var _menu_layer: Control
+var _menu_panel: PanelContainer
+var _menu_box: VBoxContainer
+var _menu_button: Button
+## SHOP as a gem counter by the money (0.40.0).
+var _shop_button: Button
 ## PvP and not signed in: covers the stash, loadout and traders (owner, 2026-11-07: no playing with a stash that
 ## isn't yours yet), under the top bar and the sign-in panel.
 var _pvp_cover: Control
@@ -1223,6 +1233,7 @@ func _build_top_bar() -> void:
 	row.add_theme_constant_override("separation", 18)
 	margin.add_child(row)
 	_top_row = row
+	_build_menu_dropdown()
 
 	# 0.21.8 (owner: the bar got "too busy"): just the way back and your money on the left, the raid buttons on the
 	# right ending in START RAID. Your record is on the money tag's tooltip (and the stats board in the 3D hideout),
@@ -1267,7 +1278,7 @@ func _build_top_bar() -> void:
 			close_options()
 		else:
 			open_options())
-	row.add_child(options_button)
+	_menu_box.add_child(options_button)
 	_build_options_window()
 	# CRAFT (0.38.8, owner: "more accessible"): the workbench from the menu, not only by walking to it. Phones have
 	# their own CRAFT tab in the nav.
@@ -1283,21 +1294,25 @@ func _build_top_bar() -> void:
 			close_trader_screen()
 		else:
 			open_craft())
-	row.add_child(craft_button)
-	# SHOP (0.40.0): tokens, gems and the battle pass (account-wide, so it needs the PvP account).
-	var shop_button := Button.new()
-	shop_button.name = "ShopButton"
-	shop_button.text = "SHOP"
-	shop_button.tooltip_text = "The battle pass, skins, tokens and gems"
-	shop_button.focus_mode = Control.FOCUS_NONE
-	shop_button.visible = not GameSettings.is_phone()
-	LootUI.style_button(shop_button)
-	shop_button.pressed.connect(func() -> void:
+	_menu_box.add_child(craft_button)
+	# SHOP (0.40.0): your gems beside your money; pressing it opens the battle pass and the shop (account-wide, so it
+	# needs the PvP account).
+	_shop_button = Button.new()
+	_shop_button.name = "ShopButton"
+	_shop_button.text = "SHOP"
+	_shop_button.tooltip_text = "The battle pass, skins, tokens and gems"
+	_shop_button.focus_mode = Control.FOCUS_NONE
+	_shop_button.visible = not GameSettings.is_phone()
+	_shop_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	LootUI.style_button(_shop_button, 20, GEM_FACE)
+	_shop_button.pressed.connect(func() -> void:
 		if shop_screen.visible:
 			close_trader_screen()
 		else:
 			show_screen("shop"))
-	row.add_child(shop_button)
+	row.add_child(_shop_button)
+	Network.main.account_result.connect(func(_a: String, _ok: bool, _d: Dictionary) -> void: update_shop_button())
+	update_shop_button()
 	if GameSettings.pvp_stash_on():
 		mode_button = Button.new()
 		mode_button.name = "ModeButton"
@@ -1368,14 +1383,28 @@ func _build_top_bar() -> void:
 			_loadouts_panel.visible = false
 		else:
 			open_loadouts())
-	row.add_child(loadouts_button)
+	_menu_box.add_child(loadouts_button)
 	_free_kit_button = Button.new()
 	_free_kit_button.text = "RAID WITH FREE KIT"
 	_free_kit_button.tooltip_text = FREE_KIT_HINT
 	_free_kit_button.focus_mode = Control.FOCUS_NONE
 	_free_kit_button.pressed.connect(start_with_free_kit)
 	LootUI.style_button(_free_kit_button)
-	row.add_child(_free_kit_button)
+	_menu_box.add_child(_free_kit_button)
+	for item: Node in _menu_box.get_children():
+		(item as Button).pressed.connect(close_menu_dropdown)
+	_menu_button = Button.new()
+	_menu_button.name = "MenuButton"
+	_menu_button.text = "MENU"
+	_menu_button.tooltip_text = "Options, the workbench, saved loadouts and the free kit"
+	_menu_button.focus_mode = Control.FOCUS_NONE
+	LootUI.style_button(_menu_button)
+	_menu_button.pressed.connect(func() -> void:
+		if _menu_layer.visible:
+			close_menu_dropdown()
+		else:
+			open_menu_dropdown())
+	row.add_child(_menu_button)
 	# Who you raid as (0.39, owner: pick your character before the raid, like an agent): a button by START RAID.
 	character_button = Button.new()
 	character_button.name = "CharacterButton"
@@ -1406,6 +1435,50 @@ func _build_top_bar() -> void:
 	_raid_button.pressed.connect(press_start_raid)
 	row.add_child(_raid_button)
 	_update_raid_button()
+
+
+## The top bar's MENU list: built empty, filled by _build_top_bar, shown under the MENU button.
+func _build_menu_dropdown() -> void:
+	_menu_layer = Control.new()
+	_menu_layer.name = "MenuDropdown"
+	_menu_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_menu_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	_menu_layer.visible = false
+	_menu_layer.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed:
+			close_menu_dropdown())
+	_menu_panel = PanelContainer.new()
+	LootUI.skin_panel(_menu_panel, 3.0)
+	_menu_layer.add_child(_menu_panel)
+	var margin := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 8)
+	_menu_panel.add_child(margin)
+	_menu_box = VBoxContainer.new()
+	_menu_box.add_theme_constant_override("separation", 6)
+	margin.add_child(_menu_box)
+	add_child.call_deferred(_menu_layer)   # (after the bar and the screens, so it draws over them)
+
+
+func open_menu_dropdown() -> void:
+	_refresh()
+	_menu_layer.visible = true
+	_menu_panel.reset_size()
+	var x := minf(_menu_button.global_position.x, get_viewport_rect().size.x - _menu_panel.size.x - 4.0)
+	_menu_panel.position = Vector2(maxf(x, 4.0), _menu_button.global_position.y + _menu_button.size.y + 6.0)
+
+
+func close_menu_dropdown() -> void:
+	if _menu_layer != null:
+		_menu_layer.visible = false
+
+
+## The gem counter by the money: your gems when signed in to PvP, else SHOP.
+func update_shop_button() -> void:
+	if _shop_button == null:
+		return
+	var wallet: Dictionary = Network.main.wallet
+	_shop_button.text = "%d GEMS" % int(wallet.get("gems", 0)) if Network.main.signed_in() and not wallet.is_empty() else "SHOP"
 
 
 ## The character button's text: who you raid as.
