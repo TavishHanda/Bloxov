@@ -7,6 +7,15 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.1 (Faster raid starts online)
+The owner (2026-12-08): "loading into an online raid on frontlines it took me 30+ seconds ... on the loading screen".
+The server built the whole Frontlines map (loading it and its ~300k-triangle collision shape) while everyone waited,
+whenever no Frontlines raid was already running, and every other raid on the server froze meanwhile. Measured in the
+sandbox: 7.5 s, slower on the real server. Gameplay is unchanged.
+- The real server now loads every map and builds its collision shape once, when it starts (`Network.warm_maps`, about
+  5 s before anyone can join), and keeps them. Starting a Frontlines raid: 7.5 s -> 0.24 s (Riptide 0.3 s -> 0.03 s).
+- The server log says how long each raid's map took ("map ready in N s"), and when the maps are ready.
+
 ## 0.40.0 (The wallet: tokens, gems and the battle pass)
 The owner (2026-12-08): start what earns money, without spending any yet. Two new currencies on top of earned money:
 **tokens** (free, from the battle pass) and **gems** (bought; not on sale yet), and **Season 1's battle pass**. No paid
