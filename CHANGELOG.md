@@ -7,6 +7,30 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.2 (Map 3: the park, gray box)
+The owner (2026-12-08): map 3 is an abandoned amusement park with a sniper boss, Volt, and it ships before the Steam
+release. This is its gray box (layout draft 2, which the owner approved): every building, ride and path in plain
+blocks, playable solo from the hideout's MAP button and online. Names other than Volt are placeholders. Volt and his
+spotters are the next step; his four perches are already built.
+- **The park** (`tools/gen_park.py` writes `scenes/maps/park.tscn`, 360 x 360 m, 12-minute raids): no wall round it.
+  The elevated highway and a staff yard on the north, the resort hotel (four storeys, roof plant) and the monorail on
+  the west, the lake on the east, the parking lots and bus loop on the south. Inside: the Main Gate and its clock
+  tower, Frontier Street (saloon, sheriff, arcade, photo studio, candy shop), the Midway's game booths, prize shop,
+  bumper cars and swings, the Hub with its carousel and food courts, the theater, the coaster round the Drop Tower
+  (45 m), the Sky Wheel, the stunt arena, the Haunted House (spooky, not gory), go-karts, kiddie land, the spinner,
+  the pirate ship, mini golf, the Splash Zone (slide tower, wave pool, the flume to the lake) and the Backlot (control
+  room, float warehouse, workshop, staff offices).
+- **Extracts** (6): Main Gate, Bus Lot, Service Gate, the Monorail (needs the power switch in the Backlot's control
+  room), the Flume Outflow (swim out across the lake) and the Staff Tunnel (under the park; a key door comes later).
+- **Sightlines** (the Riptide rule): shop rows along every path, kiosks along them, themed rockwork in the lawns,
+  vans and buses in the parking lots, containers in the staff yard, boathouses on the lake walk and high roof
+  parapets. 13% of open spots are seen from far away (Riptide 11%, the target was under 15%). Collision about
+  49,500 triangles (budget 60,000).
+- AI uses placeholder zone numbers (Scavs round the zones, the Raiders' base in the Backlot) until the owner sets them.
+- `config/net_version` 35: the map list is shared between client and server.
+- Tools: `riptide_audit.gd`, `riptide_swim.gd` and `riptide_sight.gd` take `-- map=park`; `tools/park_view.gd` takes
+  pictures of the park.
+
 ## 0.40.1 (Faster raid starts online)
 The owner (2026-12-08): "loading into an online raid on frontlines it took me 30+ seconds ... on the loading screen".
 The server built the whole Frontlines map (loading it and its ~300k-triangle collision shape) while everyone waited,

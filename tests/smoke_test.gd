@@ -20,7 +20,7 @@ const SECTIONS: Array[String] = [
 	"shoot", "reload", "ads", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "hud", "touch", "free_cam",
 	"movement", "stealth", "jump", "reacts", "vault", "window_vault", "bushes_bars", "fall", "stuck", "ladder", "prone", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
-	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "old_bloxov", "riptide", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
+	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
 	"sound", "netlock", "web_packs", "web_engine", "raid_prep",
 ]
 ## Sections that build on what an earlier one left behind. Running one also runs these (recursively).
@@ -7367,6 +7367,36 @@ func _section_riptide() -> void:
 	for n in [server, c1]:
 		n.get_parent().queue_free()
 	await process_frame
+
+
+func _section_park() -> void:
+	# Map 3 (0.40.2): the amusement park, a gray box built by tools/gen_park.py (owner, 2026-12-08: it ships before
+	# Steam). Last in the map list; Volt and his spotters come in a later step.
+	const MAP := "res://scenes/maps/park.tscn"
+	_check(RaidMap.MAPS.size() == 3 and RaidMap.MAPS[2][1] == MAP and RaidMap.MAPS[0][1] == RaidMap.FRONTLINES,
+		"the park is map 3, at the end of the map list")
+	var map := (load(MAP) as PackedScene).instantiate()
+	_check(map.get_meta("map_name", "") == "The Park" and map.get_node("Extracts").get_child_count() == 6
+		and map.get_node("PlayerSpawns").get_child_count() == 8, "the park: 6 extracts and 8 player spawns")
+	var short := []
+	for spawn: Node3D in map.get_node("PlayerSpawns").get_children():
+		var far := map.get_node("Extracts").get_children().filter(func(e: Node3D) -> bool:
+			return Vector2(e.position.x - spawn.position.x, e.position.z - spawn.position.z).length() >= Raid.CLOSED_NEAR_SPAWN)
+		if far.size() < 3:
+			short.append(spawn.name)
+	_check(short.is_empty(), "every park spawn has 3+ extracts far enough away to be open for it (%s)" % [short])
+	var untagged := map.get_node("Loot").get_children().filter(func(c: Node) -> bool: return c.get_meta("place", "") == "")
+	_check(map.get_node("Loot").get_child_count() > 100 and untagged.is_empty(), "the park's loot spots are tagged by place")
+	var needs_power := map.get_node("Extracts").get_children().filter(func(e: Node) -> bool:
+		return String(e.get("needs_power")) == "monorail")
+	var switch := map.find_child("MonorailPower", true, false)
+	_check(needs_power.size() == 1 and switch != null and String(switch.get("switch_id")) == "monorail",
+		"the monorail extract needs the power switch in the Backlot's control room")
+	var perches := map.get_node("EnemySpawns").get_children().filter(func(m: Node) -> bool: return m.get_meta("perch", false))
+	_check(perches.size() == 4, "the park has Volt's four perches (Drop Tower, Sky Wheel, lift hill, clock tower)")
+	_check(map.find_children("*", "Area3D", true, false).any(func(a: Node) -> bool: return a is SwimZone),
+		"the park's lake is swimmable")
+	map.free()
 
 
 func _section_old_bloxov() -> void:
