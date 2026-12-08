@@ -31,6 +31,15 @@ spotters are the next step; his four perches are already built.
 - Tools: `riptide_audit.gd`, `riptide_swim.gd` and `riptide_sight.gd` take `-- map=park`; `tools/park_view.gd` takes
   pictures of the park.
 
+## 0.40.1 (Faster raid starts online)
+The owner (2026-12-08): "loading into an online raid on frontlines it took me 30+ seconds ... on the loading screen".
+The server built the whole Frontlines map (loading it and its ~300k-triangle collision shape) while everyone waited,
+whenever no Frontlines raid was already running, and every other raid on the server froze meanwhile. Measured in the
+sandbox: 7.5 s, slower on the real server. Gameplay is unchanged.
+- The real server now loads every map and builds its collision shape once, when it starts (`Network.warm_maps`, about
+  5 s before anyone can join), and keeps them. Starting a Frontlines raid: 7.5 s -> 0.24 s (Riptide 0.3 s -> 0.03 s).
+- The server log says how long each raid's map took ("map ready in N s"), and when the maps are ready.
+
 ## 0.40.0 (The wallet: tokens, gems and the battle pass)
 The owner (2026-12-08): start what earns money, without spending any yet. Two new currencies on top of earned money:
 **tokens** (free, from the battle pass) and **gems** (bought; not on sale yet), and **Season 1's battle pass**. No paid

@@ -248,6 +248,9 @@ var _last_stats := ""
 ## online... just a number"). The STATS_URL setting on the host (Heroku config var), e.g. a Google Sheet's Apps Script
 ## web app; unset = nothing is sent. Only counts go out: never names or addresses.
 var _stats_url := ""
+## (0.39.45) The real server keeps every map loaded and its collision shape built (`warm_maps`), so starting a raid
+## doesn't load and build them again whenever no raid on that map was running.
+var _warm := []
 var _stats_http: HTTPRequest
 
 
@@ -277,6 +280,8 @@ func _ready() -> void:
 		get_tree().unload_current_scene.call_deferred()
 		if start_server(port) != OK:
 			get_tree().quit(1)
+		else:
+			warm_maps.call_deferred()
 
 
 func is_online() -> bool:
@@ -331,6 +336,23 @@ func start_server(port: int) -> Error:
 		use_stash(api)
 	_log("v%s (net %d) listening on port %d%s" % [version(), net_version(), port, " (player history on)" if _stats_url != "" else ""])
 	return OK
+
+
+## Server (0.39.45, owner: an online Frontlines raid sat on the loading screen 30+ s): load the raid scene and every
+## map once, and build each map's collision shape (BoxMap.prebuild), and hold them for as long as the server runs.
+## Before, the first raid on a map (and every one after the last raid on it closed) loaded the map and built its
+## ~300k-triangle shape while everyone waited, and every raid on the server froze meanwhile. Costs memory only
+## while idle: a running raid holds the same things. Not in start_server: the tests start many servers.
+## (By path: this autoload mustn't name the map scripts, see the top.)
+func warm_maps() -> void:
+	var started := Time.get_ticks_msec()
+	_warm.append(load("res://scenes/main.tscn"))
+	var box_map_script: Script = load("res://scripts/box_map.gd")
+	for entry: Array in load("res://scripts/raid_map.gd").get_script_constant_map()["MAPS"]:
+		var scene: PackedScene = load(String(entry[1]))
+		_warm.append(scene)
+		_warm.append(box_map_script.call("prebuild", scene))
+	_log("maps ready in %.1f s" % ((Time.get_ticks_msec() - started) / 1000.0))
 
 
 ## Server: keep PvP accounts and the online stash through `api` (the Stash API; the tests pass a FakeStash).
@@ -1198,9 +1220,11 @@ func _send_raid_start(id: int) -> void:
 	# ("" = the built-in test map, which the smoke test's raids keep for map 0)
 	if int(raid.get("map", 0)) != 0 or String(raid_map_script.get("scene_path")) != "":
 		raid_map_script.set("scene_path", maps[clampi(int(raid.get("map", 0)), 0, maps.size() - 1)][1])
+	var world_started := Time.get_ticks_msec()
 	var world := RaidWorld.new()
 	world.name = "Raid%d" % id
 	add_child(world)
+	var world_ms := Time.get_ticks_msec() - world_started
 	_worlds[id] = world
 	world.player_hit.connect(func(peer: int, amount: int, from: Vector3, head: bool, burst: int) -> void:
 		if _peer_open(peer):
@@ -1244,7 +1268,7 @@ func _send_raid_start(id: int) -> void:
 		_in_extract.erase(peer)
 		_health.erase(peer)
 		guard.reset_moves(peer)
-	_log("raid %d started: %s" % [id, ", ".join(raid_names.values())])
+	_log("raid %d started: %s (map ready in %.1f s)" % [id, ", ".join(raid_names.values()), world_ms / 1000.0])
 	# (0.38.10) the AI keeps away from where the squads start: it comes in before any of them is in the raid world
 	world.set_player_starts(raid["spawns"].values().map(func(spawn: Array) -> int: return int(spawn[0])), int(raid["seed"]))
 	# AI PMCs (0.36.2; Matchmaker.bots is 0 unless the map has bots on): at the spawn points the real squads didn't take.
