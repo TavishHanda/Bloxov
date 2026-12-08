@@ -28,6 +28,8 @@ const ROUTES = {
   '/v1/steam_signup': 'steamSignup',
   '/v1/steam_link': 'steamLink',
   '/v1/steam_unlink': 'steamUnlink',
+  '/v1/wallet': 'wallet',
+  '/v1/wallet_apply': 'walletApply',
 };
 const MAX_BODY = 300000;
 

@@ -222,3 +222,40 @@ func _steam_unlink(body: Dictionary) -> Dictionary:
 		if steam_ids[key] == body.get("account_id"):
 			steam_ids.erase(key)
 	return {"steam_linked": false}
+
+
+## The wallet (0.40.0), as server/src/api.js keeps it: account id -> {tokens, gems, owned, pass}; refs seen once.
+var wallets := {}
+var wallet_refs := {}
+
+
+func _wallet_of(id: String) -> Dictionary:
+	if not wallets.has(id):
+		wallets[id] = {"tokens": 0, "gems": 0, "owned": [], "pass": {}}
+	return wallets[id]
+
+
+func _wallet(body: Dictionary) -> Dictionary:
+	return {"wallet": _wallet_of(str(body.get("account_id", ""))).duplicate(true)}
+
+
+func _wallet_apply(body: Dictionary) -> Dictionary:
+	var wallet := _wallet_of(str(body.get("account_id", "")))
+	var ref := str(body.get("ref", ""))
+	if ref == "":
+		return {"error": "bad_wallet"}
+	if wallet_refs.has(ref):
+		return {"wallet": wallet.duplicate(true), "repeat": true}
+	var tokens := int(wallet["tokens"]) + int(body.get("tokens", 0))
+	var gems := int(wallet["gems"]) + int(body.get("gems", 0))
+	if tokens < 0 or gems < 0:
+		return {"error": "not_enough", "wallet": wallet.duplicate(true)}
+	wallet_refs[ref] = true
+	wallet["tokens"] = tokens
+	wallet["gems"] = gems
+	for id: Variant in body.get("own", []):
+		if not wallet["owned"].has(id):
+			wallet["owned"].append(id)
+	if body.get("pass") is Dictionary:
+		wallet["pass"] = body["pass"]
+	return {"wallet": wallet.duplicate(true)}

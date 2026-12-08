@@ -33,6 +33,8 @@ var _points_before := 0
 var _who := ""
 ## The characters (0.37.0): pick, unlock, upgrade.
 var character_screen: CharacterScreen
+## The SHOP (0.40.0): tokens, gems, the battle pass.
+var shop_screen: ShopScreen
 var phone_nav: HBoxContainer
 var _nav_buttons := {}
 var _version_label: Label
@@ -160,6 +162,9 @@ func _ready() -> void:
 	character_screen = CharacterScreen.new(self)
 	character_screen.visible = false
 	add_child(character_screen)
+	shop_screen = ShopScreen.new(self)
+	shop_screen.visible = false
+	add_child(shop_screen)
 	wardrobe.on_characters = open_characters
 	Network.main.set_look(Operators.to_text(Profile.look) + Characters.net_tag(Profile.characters))
 
@@ -1279,6 +1284,20 @@ func _build_top_bar() -> void:
 		else:
 			open_craft())
 	row.add_child(craft_button)
+	# SHOP (0.40.0): tokens, gems and the battle pass (account-wide, so it needs the PvP account).
+	var shop_button := Button.new()
+	shop_button.name = "ShopButton"
+	shop_button.text = "SHOP"
+	shop_button.tooltip_text = "The battle pass, skins, tokens and gems"
+	shop_button.focus_mode = Control.FOCUS_NONE
+	shop_button.visible = not GameSettings.is_phone()
+	LootUI.style_button(shop_button)
+	shop_button.pressed.connect(func() -> void:
+		if shop_screen.visible:
+			close_trader_screen()
+		else:
+			show_screen("shop"))
+	row.add_child(shop_button)
 	if GameSettings.pvp_stash_on():
 		mode_button = Button.new()
 		mode_button.name = "ModeButton"
@@ -1677,6 +1696,8 @@ func _on_account(action: String, ok: bool, data: Dictionary) -> void:
 	if signin_panel == null:
 		return
 	_update_raid_button.call_deferred()   # (ACCOUNT / SIGN IN by the switch)
+	if action in ["wallet", "pass_buy", "pass_claim", "shop_buy", "stash_gems", "test_gems"]:
+		return   # (the SHOP's own, ShopScreen)
 	if ok and action == "export":
 		var name := "bloxov-pvp-data-%s.json" % Network.main.account_name
 		SaveBackup.save_text(self, JSON.stringify(data, "  "), name, func(line: String) -> void: _signin_note.text = line)
@@ -2455,6 +2476,7 @@ func close_trader_screen() -> void:
 	expedition_screen.visible = false
 	locker_screen.visible = false
 	character_screen.visible = false
+	shop_screen.visible = false
 
 
 ## The wardrobe (0.21.6) is the CHARACTERS screen since 0.39 (owner: the wardrobe has all the characters and their
@@ -2491,6 +2513,8 @@ func current_screen() -> String:
 		return "locker"
 	if character_screen.visible:
 		return "characters"
+	if shop_screen.visible:
+		return "shop"
 	return "gear"
 
 
@@ -2501,7 +2525,7 @@ func _build_phone_nav() -> void:
 	phone_nav.name = "PhoneNav"
 	phone_nav.add_theme_constant_override("separation", 4)
 	phone_nav.visible = GameSettings.is_phone()
-	for spec: Array in [["gear", "GEAR"], ["traders", "TRADERS"], ["characters", "CHARS"], ["craft", "CRAFT"], ["record", "RECORD"]]:
+	for spec: Array in [["gear", "GEAR"], ["traders", "TRADERS"], ["characters", "CHARS"], ["craft", "CRAFT"], ["shop", "SHOP"], ["record", "RECORD"]]:
 		var id: String = spec[0]
 		var button := Button.new()
 		button.name = id
@@ -2533,6 +2557,9 @@ func show_screen(id: String) -> void:
 			open_locker()
 		"characters":
 			open_characters()
+		"shop":
+			close_trader_screen()
+			shop_screen.open()
 		_:
 			close_trader_screen()
 

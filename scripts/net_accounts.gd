@@ -35,12 +35,18 @@ var by_account := {}
 ## ban: 24 hours, then 7 days, then for good (the Stash API counts the bans).
 var kicks := {}
 const KICKS_TO_BAN := 2
+## The wallet (0.40.0, WalletRules): usernames (lower case) that may give themselves test gems, from the host's
+## BLOXOV_TEST_WALLET setting ("name1,name2"). Empty on a normal server.
+var test_wallet: Array[String] = []
+var _wallet_n := 0
 
 
 func _init(owner: Node, stash_api: StashClient) -> void:
 	net = owner
 	api = stash_api
 	boot = "%x" % (int(Time.get_unix_time_from_system()) % 0xFFFFFF)
+	for who in OS.get_environment("BLOXOV_TEST_WALLET").split(",", false):
+		test_wallet.append(who.strip_edges().to_lower())
 
 
 func signed_in(peer: int) -> bool:
@@ -136,6 +142,9 @@ func handle(peer: int, action: String, fields: Dictionary) -> void:
 			reply = await api.request("logout" if action == "sign_out" else "delete", {"account_id": record["account_id"]})
 			_answer(peer, action, reply if reply.has("error") else {"done": true, "delete_on": reply.get("delete_on", "")})
 			return
+		"wallet", "pass_buy", "pass_claim", "shop_buy", "stash_gems", "test_gems":
+			_wallet_action(peer, action, fields)
+			return
 		_:
 			return
 	if not net.matchmaker.players.has(peer):
@@ -172,6 +181,7 @@ func handle(peer: int, action: String, fields: Dictionary) -> void:
 	if by_peer.has(peer):
 		sign_out(peer)
 	_bind(peer, reply)
+	_load_wallet(peer)
 	var record: Dictionary = by_peer[peer]
 	var out := {"username": reply["username"], "token": reply["token"], "profile": record["profile"],
 		"steam_linked": reply.get("steam_linked") == true}
@@ -197,7 +207,8 @@ func _bind(peer: int, reply: Dictionary) -> void:
 	var record := {"account_id": reply["account_id"], "username": reply["username"], "profile": profile,
 		"revision": int(reply.get("revision", 1)), "raid": {"state": IDLE, "id": null, "snapshot": null},
 		"results": [], "busy": false, "dirty": false, "kit": {}, "final": null, "extracted": false,
-		"ending": "", "until": 0.0, "carried": null, "display_name": _name(peer), "kills": []}
+		"ending": "", "until": 0.0, "carried": null, "display_name": _name(peer), "kills": [],
+		"wallet": WalletRules.clean({}), "wallet_ready": false, "wallet_busy": false, "pass_xp_due": 0}
 	by_peer[peer] = record
 	by_account[record["account_id"]] = peer
 	net._log("%s signed in (peer %d)" % [record["username"], peer])
@@ -422,6 +433,8 @@ func tick(now: float) -> void:
 
 
 func _finish(record: Dictionary, result: String, value: int) -> void:
+	record["pass_xp_due"] = int(record.get("pass_xp_due", 0)) + WalletRules.raid_xp(result, record.get("kills", []))
+	_flush_pass_xp(record)
 	var stats: Dictionary = record["profile"]["stats"]
 	stats["raids"] = int(stats.get("raids", 0)) + 1
 	if result == "extracted":
@@ -477,3 +490,174 @@ func _persist(record: Dictionary) -> void:
 		if not record["dirty"] and record["results"].is_empty():
 			break
 	record["busy"] = false
+
+
+# --- The wallet (0.40.0, WalletRules) -------------------------------------------------------------------------------
+## Tokens, gems, owned cosmetics and the battle pass live in the Stash API's wallet, apart from the PvP stash. The
+## server loads it as they sign in and makes every change: one at a time per account, each with its own ref, so a
+## retried call never counts twice. Players only ask (Net.account with these actions); answers come back as
+## Net._account_result(action, ok, {"wallet": ...}).
+
+## Loads their wallet and sends it to their game.
+func _load_wallet(peer: int) -> void:
+	var record: Dictionary = by_peer.get(peer, {})
+	if record.is_empty():
+		return
+	var reply: Dictionary = await api.request("wallet", {"account_id": record["account_id"]})
+	if reply.has("error") or by_peer.get(peer) != record:
+		return
+	record["wallet"] = WalletRules.clean(reply.get("wallet"))
+	record["wallet_ready"] = true
+	_send_wallet(record, "wallet")
+	_flush_pass_xp(record)
+
+
+func _tester(record: Dictionary) -> bool:
+	return test_wallet.has(str(record["username"]).to_lower())
+
+
+## Sends their game the wallet, as the answer to `action` (with `extra` in it).
+func _send_wallet(record: Dictionary, action: String, extra := {}) -> void:
+	var peer: int = by_account.get(record["account_id"], 0)
+	if peer != 0 and by_peer.get(peer) == record:
+		var data := {"wallet": record["wallet"], "test": _tester(record)}
+		data.merge(extra)
+		_answer(peer, action, data)
+
+
+## A wallet action from their game: "wallet" (send it again), "pass_buy" (the paid pass, for gems), "pass_claim"
+## (every reached tier not yet claimed, both tracks), "shop_buy" {id}, "stash_gems" (the next PvP stash upgrade, for
+## gems) and "test_gems" (test accounts only).
+func _wallet_action(peer: int, action: String, fields: Dictionary) -> void:
+	var record: Dictionary = by_peer.get(peer, {})
+	if record.is_empty():
+		return
+	if action == "wallet":
+		if record["wallet_ready"]:
+			_send_wallet(record, action)
+		else:
+			_load_wallet(peer)
+		return
+	if not record["wallet_ready"] or record["wallet_busy"]:
+		_answer(peer, action, {"error": "busy"})
+		return
+	if record["raid"]["state"] == IN_RAID:
+		_answer(peer, action, {"error": "in_raid"})
+		return
+	var wallet: Dictionary = record["wallet"]
+	var bp: Dictionary = wallet["pass"].duplicate(true)
+	var change := {"tokens": 0, "gems": 0, "own": [], "pass": null, "detail": {}}
+	var money := 0
+	var rows := 0
+	match action:
+		"pass_buy":
+			if bp["paid"]:
+				_answer(peer, action, {"error": "owned"})
+				return
+			change["gems"] = -WalletRules.PASS_GEMS
+			bp["paid"] = true
+			change["pass"] = bp
+			change["detail"] = {"season": bp["season"]}
+		"pass_claim":
+			var got: Array = []
+			for tier in range(1, WalletRules.tier_of(int(bp["xp"])) + 1):
+				for track: String in ["free", "paid"]:
+					if WalletRules.claim_problem(bp, track, tier) != "":
+						continue
+					var reward := WalletRules.reward(track, tier)
+					change["tokens"] += int(reward.get("tokens", 0))
+					change["gems"] += int(reward.get("gems", 0))
+					money += int(reward.get("money", 0))
+					(bp["free"] if track == "free" else bp["paid_got"]).append(tier)
+					got.append([track, tier])
+			if got.is_empty():
+				_answer(peer, action, {"error": "nothing"})
+				return
+			change["pass"] = bp
+			change["detail"] = {"tiers": got.size(), "money": money}
+		"shop_buy":
+			var id := str(fields.get("id", "")).left(64)
+			var item: Dictionary = WalletRules.SHOP.get(id, {})
+			if item.is_empty():
+				_answer(peer, action, {"error": "bad_item"})
+				return
+			if wallet["owned"].has(id):
+				_answer(peer, action, {"error": "owned"})
+				return
+			change["tokens"] = -int(item.get("tokens", 0))
+			change["gems"] = -int(item.get("gems", 0))
+			change["own"] = [id]
+		"stash_gems":
+			var now_rows := int(record["profile"]["stash_size"][1])
+			var price := WalletRules.stash_gems(now_rows)
+			if price <= 0:
+				_answer(peer, action, {"error": "max"})
+				return
+			for r: int in OnlineProfile.STASH_ROWS:
+				if r > now_rows:
+					rows = r
+					break
+			change["gems"] = -price
+			change["detail"] = {"rows": rows}
+		"test_gems":
+			if not _tester(record):
+				_answer(peer, action, {"error": "not_tester"})
+				return
+			change["gems"] = WalletRules.TEST_GEMS
+			change["tokens"] = WalletRules.TEST_TOKENS
+	if int(wallet["tokens"]) + int(change["tokens"]) < 0 or int(wallet["gems"]) + int(change["gems"]) < 0:
+		_answer(peer, action, {"error": "not_enough"})
+		return
+	var reply := await _wallet_apply(record, action, change)
+	if reply.has("error"):
+		_send_wallet(record, action, {"error": reply["error"]})
+		return
+	if (money > 0 or rows > 0) and by_peer.get(peer) == record:
+		if money > 0:
+			record["profile"]["money"] = int(record["profile"]["money"]) + money
+		if rows > 0:
+			record["profile"]["stash_size"] = [OnlineProfile.STASH_WIDTH, maxi(rows, int(record["profile"]["stash_size"][1]))]
+		_persist(record)
+		if net._peer_open(peer):
+			net._profile_sync.rpc_id(peer, record["profile"])
+	net._log("%s: %s (tokens %+d, gems %+d)" % [record["username"], action, int(change["tokens"]), int(change["gems"])])
+	_send_wallet(record, action, {"money": money})
+	_flush_pass_xp(record)
+
+
+## One change through the Stash API: {tokens, gems, own, pass, detail}. Retried with the same ref when the API can't
+## be reached, so it counts once. Keeps the record's wallet as the API answered.
+func _wallet_apply(record: Dictionary, reason: String, change: Dictionary) -> Dictionary:
+	record["wallet_busy"] = true
+	_wallet_n += 1
+	var ref := "%s:%d:%d" % [record["account_id"], int(Time.get_unix_time_from_system() * 1000.0), _wallet_n]
+	var body := {"account_id": record["account_id"], "ref": ref, "reason": reason, "tokens": int(change["tokens"]),
+		"gems": int(change["gems"]), "own": change["own"], "pass": change["pass"], "detail": change["detail"]}
+	var reply: Dictionary = {}
+	for attempt in 3:
+		reply = await api.request("wallet_apply", body)
+		if reply.get("error") != "unavailable":
+			break
+		await net.get_tree().create_timer(1.0 + attempt).timeout
+	if reply.get("wallet") is Dictionary:
+		record["wallet"] = WalletRules.clean(reply["wallet"])
+	record["wallet_busy"] = false
+	if reply.has("error"):
+		net._log("%s: wallet %s refused (%s)" % [record["username"], reason, reply["error"]])
+	return reply
+
+
+## Pass XP their finished raids earned, added once their wallet is loaded and free.
+func _flush_pass_xp(record: Dictionary) -> void:
+	var due := int(record.get("pass_xp_due", 0))
+	if due <= 0 or not record.get("wallet_ready", false) or record.get("wallet_busy", false):
+		return
+	record["pass_xp_due"] = 0
+	var bp: Dictionary = record["wallet"]["pass"].duplicate(true)
+	bp["xp"] = int(bp["xp"]) + due
+	var reply := await _wallet_apply(record, "raid_xp", {"tokens": 0, "gems": 0, "own": [], "pass": bp, "detail": {"xp": due}})
+	if reply.has("error"):
+		record["pass_xp_due"] = int(record["pass_xp_due"]) + due
+		return
+	_send_wallet(record, "wallet", {"xp_gained": due})
+	_flush_pass_xp(record)

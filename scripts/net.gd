@@ -154,6 +154,10 @@ var my_look := ""
 var accounts_on := false
 var account_name := ""
 var online_profile := {}
+## Client: the signed-in account's wallet (0.40.0, WalletRules.clean's shape; {} until the server sends it), and
+## whether the server lets this account give itself test gems.
+var wallet := {}
+var wallet_tester := false
 var issued_kit := {}
 var _pending_account: Array = []
 ## Client: where and as whom we went online, and the session token, for coming back after a dropped connection.
@@ -1390,6 +1394,7 @@ func go_offline() -> void:
 	mode = Mode.OFFLINE
 	in_raid = false
 	account_name = ""
+	wallet = {}
 	if _rejoin_until <= 0.0:
 		issued_kit = {}   # (kept while getting back into the raid: it's still what we went in with)
 	queued = false
@@ -1674,6 +1679,9 @@ func _account(action: String, fields: Dictionary) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _account_result(action: String, ok: bool, data: Dictionary) -> void:
+	if data.get("wallet") is Dictionary:
+		wallet = data["wallet"]
+		wallet_tester = data.get("test") == true
 	if ok and data.get("username") is String and data.get("profile") is Dictionary:
 		account_name = data["username"]
 		online_profile = data["profile"]
@@ -1689,6 +1697,8 @@ func _account_result(action: String, ok: bool, data: Dictionary) -> void:
 	elif action in ["sign_out", "delete", "signed_out"]:
 		account_name = ""
 		online_profile = {}
+		wallet = {}
+		wallet_tester = false
 		_token = ""
 	account_result.emit(action, ok, data)
 

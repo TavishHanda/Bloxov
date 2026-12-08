@@ -38,7 +38,9 @@ PvP account (only if you make one): your username, your password scrambled so it
 money, loadout, stats, traders and quests, your raid results, and when you last played. No email and no real name.
 It's kept in a database hosted by Heroku until you delete it; accounts not used for 12 months are deleted. A ban for
 cheating is kept with the account. Signing in with Steam or linking Steam keeps your Steam ID (a number) so Steam can
-sign you in; we never see your Steam password or friends, and UNLINK STEAM removes it. ONLINE > PvP ACCOUNT >
+sign you in; we never see your Steam password or friends, and UNLINK STEAM removes it. Your wallet (tokens, gems,
+skins owned, battle pass) is kept with it, with a history of each change; that history stays after the account is
+deleted, without your username, as purchases are money records. ONLINE > PvP ACCOUNT >
 DOWNLOAD MY PvP DATA gives you all of it as a file.
 
 On bloxov.com only: Cloudflare Web Analytics counts visits to the page (which page, browser, country, how fast it
