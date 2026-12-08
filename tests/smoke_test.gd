@@ -4060,6 +4060,14 @@ func _section_settings() -> void:
 	_check(sun.shadow_enabled and is_equal_approx(sun.directional_shadow_max_distance, 60.0) and
 		is_equal_approx(root.scaling_3d_scale, 1.0) and is_equal_approx(FarView.distance(), FarView.FROM),
 		"HIGH graphics: shadows to 60 m, full render scale, far meshes from %d m" % FarView.FROM)
+	var map_was := RaidMap.scene_path
+	RaidMap.scene_path = RaidMap.FRONTLINES
+	GameSettings.shadows_on(sun)
+	var frontlines_reach := sun.directional_shadow_max_distance
+	RaidMap.scene_path = map_was
+	GameSettings.shadows_on(sun)
+	_check(is_equal_approx(frontlines_reach, GameSettings.FRONTLINES_SHADOW_MAX) and is_equal_approx(sun.directional_shadow_max_distance, 60.0),
+		"on Frontlines HIGH's shadows stop at %d m (0.40.3), elsewhere 60 m" % GameSettings.FRONTLINES_SHADOW_MAX)
 	# 0.39.37: each building's insides go NEAR metres past its sides (half its width added to the distance to its
 	# middle), never further than FROM; LOW switches sooner.
 	var probe := MeshInstance3D.new()
