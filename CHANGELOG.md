@@ -25,6 +25,14 @@ random boxes, and every skin in the game today stays free. The numbers are propo
 - **Net version 34** (new account actions; `scripts/wallet_rules.gd` is a shared rule file). `docs/context/WALLET.md`.
 - Smoke test `wallet`; Stash API tests for the wallet.
 
+## 0.39.44 (Playtest settings off)
+The owner (2026-12-08, polish for Steam: "Riptide raids should be 15 mins, we can make AI normal in it again too"):
+the friends' playtest settings from 0.35.18-0.35.29 are switched off.
+- Riptide raids last 15 minutes again (were 60), online and solo (`Network.PLAYTEST_RAID_TIME` 0).
+- Riptide has its full AI again (were about half; `Network.playtest_ai_scale` 1.0).
+- The free camera (F2) is back to solo raids only, leashed and stopped by walls; it no longer works in the hideout
+  (`FreeCam.playtest_anywhere` false).
+
 ## 0.39.43 (The Steam version)
 The owner (2026-12-04, "We can start steam build"): the desktop build becomes the Steam version, on Valve's free test
 app (480) until Bloxov's own Steam app exists after the $100 fee. Gameplay is unchanged.
