@@ -7,6 +7,26 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.0 (The wallet: tokens, gems and the battle pass)
+The owner (2026-12-08): start what earns money, without spending any yet. Two new currencies on top of earned money:
+**tokens** (free, from the battle pass) and **gems** (bought; not on sale yet), and **Season 1's battle pass**. No paid
+random boxes, and every skin in the game today stays free. The owner OK'd the numbers below.
+- **SHOP** on the menu bar (and the phone tabs): your tokens and gems, the gem packs and their prices (shown, not on
+  sale until the Steam release), the battle pass's 50 tiers with CLAIM REWARDS and UNLOCK PAID TRACK (950 gems), the
+  skins shop (empty until the new skins are made) and the PvP stash's next upgrade for gems (150 / 350 / 700, the same
+  upgrades earned money buys). Spending gems asks once more on the button, with the price. Needs the PvP account.
+- **Pass XP** from PvP raids, counted by the server: 100 for playing, 300 more for extracting, 50 a kill (100 a PMC,
+  150 the boss), up to 10 kills. 1,000 XP a tier. Free track: $5,000 or 40 tokens a tier, 150 tokens every 10th.
+  Paid track: 70 gems every 5th tier (700 a season), 60 tokens on the rest.
+- **The wallet is account-wide** and kept by the server's database apart from the PvP stash, so an expedition never
+  wipes it. Every change is checked and made by the server, writes a history line, and counts once even if retried.
+- **A tidier top bar** (owner: "the top bar is so cluttered"): OPTIONS, CRAFT, LOADOUTS and the free kit move into a
+  MENU drop-down by AS / MAP / START RAID; SHOP becomes a purple gem counter beside your money ("1250 GEMS").
+- **Test gems** for playtesting: accounts named in the server's `BLOXOV_TEST_WALLET` setting get a TEST button.
+- DOWNLOAD MY PvP DATA includes the wallet and its history; the privacy page says what's kept.
+- **Net version 34** (new account actions; `scripts/wallet_rules.gd` is a shared rule file). `docs/context/WALLET.md`.
+- Smoke test `wallet`; Stash API tests for the wallet.
+
 ## 0.39.44 (Playtest settings off)
 The owner (2026-12-08, polish for Steam: "Riptide raids should be 15 mins, we can make AI normal in it again too"):
 the friends' playtest settings from 0.35.18-0.35.29 are switched off.

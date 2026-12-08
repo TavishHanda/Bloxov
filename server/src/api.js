@@ -106,6 +106,12 @@ function steamFromEnvironment(env = process.env, fetchImpl = globalThis.fetch) {
   };
 }
 
+function walletOut(row) {
+  if (!row) return { tokens: 0, gems: 0, owned: [], pass: {} };
+  return { tokens: Number(row.tokens), gems: Number(row.gems), owned: Array.isArray(row.owned) ? row.owned : [],
+    pass: row.pass && typeof row.pass === 'object' ? row.pass : {} };
+}
+
 class StashApi {
   // `steam`: async (ticket hex) -> Steam ID string, or null for a ticket Steam refused; leave it out for no Steam.
   constructor(pool, { now = () => new Date(), steam = null } = {}) {
@@ -465,6 +471,9 @@ class StashApi {
       where account_id = $1 and revoked_at is null`, [account_id]);
     const linked = await this.pool.query(`select kind, external_id, created_at from credentials
       where account_id = $1 and revoked_at is null`, [account_id]);
+    const wallet = await this.pool.query('select tokens, gems, owned, pass, updated_at from wallets where account_id = $1', [account_id]);
+    const ledger = await this.pool.query(`select reason, tokens_delta, gems_delta, tokens_after, gems_after, created_at
+      from wallet_ledger where account_id = $1 order by created_at desc limit 1000`, [account_id]);
     return {
       format: 'bloxov-pvp-data',
       exported_at: this.now().toISOString(),
@@ -473,7 +482,52 @@ class StashApi {
       raid_results: raids.rows,
       signed_in_sessions: sessions.rows,
       linked_accounts: linked.rows,
+      wallet: wallet.rowCount ? wallet.rows[0] : null,
+      wallet_history: ledger.rows,
     };
+  }
+
+  // The wallet (0.40.0, docs/context/WALLET.md): tokens, gems, owned cosmetics and the battle pass. The game server
+  // works out each change (WalletRules); this keeps it atomic, never below zero, and once per `ref`.
+  async wallet({ account_id }) {
+    const found = await this.pool.query('select tokens, gems, owned, pass from wallets where account_id = $1', [account_id]);
+    return { wallet: found.rowCount ? walletOut(found.rows[0]) : walletOut(null) };
+  }
+
+  // `tokens`/`gems`: how much to add (negative spends). `own`: cosmetic ids to add. `pass`: the whole new pass state
+  // (or null to keep it). The same `ref` twice answers with the wallet as it is, `repeat: true`, and changes nothing.
+  async walletApply({ account_id, ref, reason, tokens = 0, gems = 0, own = [], pass = null, detail = {} }) {
+    if (typeof ref !== 'string' || ref.length < 1 || ref.length > 120) throw new ApiError('bad_wallet');
+    if (typeof reason !== 'string' || !/^[a-z_]{1,40}$/.test(reason)) throw new ApiError('bad_wallet');
+    const dt = Number(tokens);
+    const dg = Number(gems);
+    if (!Number.isInteger(dt) || !Number.isInteger(dg) || Math.abs(dt) > 1e7 || Math.abs(dg) > 1e7) throw new ApiError('bad_wallet');
+    if (!Array.isArray(own) || own.length > 20 || own.some((id) => typeof id !== 'string' || !/^[a-z0-9_:/.-]{1,64}$/.test(id))) {
+      throw new ApiError('bad_wallet');
+    }
+    if (pass !== null && (typeof pass !== 'object' || Array.isArray(pass) || JSON.stringify(pass).length > 20000)) {
+      throw new ApiError('bad_wallet');
+    }
+    if (typeof detail !== 'object' || detail === null || JSON.stringify(detail).length > 2000) throw new ApiError('bad_wallet');
+    return this._tx(async (db) => {
+      const known = await db.query('select 1 from accounts where id = $1', [account_id]);
+      if (!known.rowCount) throw new ApiError('no_account', 404);
+      await db.query('insert into wallets (account_id) values ($1) on conflict (account_id) do nothing', [account_id]);
+      const row = (await db.query('select tokens, gems, owned, pass from wallets where account_id = $1 for update', [account_id])).rows[0];
+      const seen = await db.query('select 1 from wallet_ledger where ref = $1', [ref]);
+      if (seen.rowCount) return { wallet: walletOut(row), repeat: true };
+      const newTokens = Number(row.tokens) + dt;
+      const newGems = Number(row.gems) + dg;
+      if (newTokens < 0 || newGems < 0) throw new ApiError('not_enough', 409, { wallet: walletOut(row) });
+      const owned = Array.isArray(row.owned) ? row.owned.slice() : [];
+      for (const id of own) if (!owned.includes(id)) owned.push(id);
+      const newPass = pass === null ? row.pass : pass;
+      await db.query(`update wallets set tokens = $2, gems = $3, owned = $4, pass = $5, updated_at = now() where account_id = $1`,
+        [account_id, newTokens, newGems, JSON.stringify(owned), JSON.stringify(newPass)]);
+      await db.query(`insert into wallet_ledger (account_id, ref, reason, tokens_delta, gems_delta, tokens_after, gems_after, detail)
+        values ($1, $2, $3, $4, $5, $6, $7, $8)`, [account_id, ref, reason, dt, dg, newTokens, newGems, JSON.stringify({ ...detail, own })]);
+      return { wallet: { tokens: newTokens, gems: newGems, owned, pass: newPass } };
+    });
   }
 
   // The daily clean-up: accounts past their 30-day grace go for good; accounts unused for 12 months start the grace.

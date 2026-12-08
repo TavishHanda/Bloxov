@@ -33,3 +33,6 @@ Phases so far: 0.5 guns, 0.6 scavs, 0.7 multiplayer (to 0.7.11), 0.8 HUD & inven
   `_hideout_look` (leader only, 4 KB cap), `_hideout_act` ("shot"/"punch") relayed by the server to party members not
   in a raid; looks only, nothing saved or judged, the hideout still never runs on the server. Stations always open your
   own stash/traders/bench; your corner can't be decorated while visiting. No chat, no player-written text (store rules).
+0.40 **The wallet** (owner 2026-12-08: tokens free, gems bought, a battle pass; no paid boxes): `docs/context/WALLET.md`.
+  `scripts/wallet_rules.gd` (numbers, rewards, shared rule file), `scripts/shop_screen.gd` (SHOP), the wallet half of
+  `scripts/net_accounts.gd`, `server/migrations/0003_wallet.sql` + `walletApply` in `server/src/api.js`. No real sales yet.

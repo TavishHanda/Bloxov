@@ -15,6 +15,7 @@ area, read its notes (and nothing else):
 | A map, a building or outdoor model, collision, navigation, the far view | `docs/context/MAPS.md` |
 | A control, a button, a key hint | `docs/context/CONTROLS.md` |
 | Anything players pay for, write, or that touches privacy, violence or accounts | `docs/STORE_RULES.md` |
+| Tokens, gems, the shop, the battle pass | `docs/context/WALLET.md` |
 | Art and models | `docs/ART_SPEC.md` |
 | UI and visual design (the owner's separate designer session) | `docs/DESIGN_HANDOFF.md` |
 | How the owner works, art taste, why things were built this way | `docs/CLAUDE_HANDOFF.md`, `docs/DEV_HANDOFF.md` §1, §4, §6 (their "where things stand" parts are old) |

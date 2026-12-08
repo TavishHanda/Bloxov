@@ -20,7 +20,7 @@ const SECTIONS: Array[String] = [
 	"shoot", "reload", "ads", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "hud", "touch", "free_cam",
 	"movement", "stealth", "jump", "reacts", "vault", "window_vault", "bushes_bars", "fall", "stuck", "ladder", "prone", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
-	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "online_loot", "anticheat", "pvp_accounts", "steam", "pvp_hideout", "old_bloxov", "riptide", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
+	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "old_bloxov", "riptide", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
 	"sound", "netlock", "web_packs", "web_engine", "raid_prep",
 ]
 ## Sections that build on what an earlier one left behind. Running one also runs these (recursively).
@@ -2936,7 +2936,7 @@ func _section_hideout_world() -> void:
 	_check(world.menu.screen.find_child("Worth", true, false) != null, "the stash shows what it's worth")
 	# Phones (0.21.10): every screen you'd walk to has a tab on the menu.
 	var menu_node = world.menu
-	_check(menu_node.phone_nav != null and menu_node.phone_nav.get_child_count() == 5, "the menu has phone tabs: gear, traders, characters, craft, record")
+	_check(menu_node.phone_nav != null and menu_node.phone_nav.get_child_count() == 6, "the menu has phone tabs: gear, traders, characters, craft, shop, record")
 	menu_node.show_screen("wardrobe")
 	_check(menu_node.current_screen() == "characters", "the wardrobe is the CHARACTERS screen (0.39)")
 	menu_node.show_screen("record")
@@ -4001,7 +4001,7 @@ func _section_tutorial() -> void:
 	# OPTIONS in the hideout menu (0.24.1): the main screen's settings; REPLAY TUTORIAL starts it there and then.
 	await process_frame
 	world.open_menu()
-	var options_button: Button = world.menu._top_row.get_node("OptionsButton")
+	var options_button: Button = world.menu.find_child("OptionsButton", true, false)
 	options_button.pressed.emit()
 	await process_frame
 	var rows: Node = world.menu._options_scroll.get_child(0)
@@ -5259,6 +5259,103 @@ func _section_pvp_accounts() -> void:
 	_check(server.accounts.by_peer.is_empty(), "everyone gone: no one left signed in")
 	server.multiplayer.multiplayer_peer.close()
 	for n in [server, a, b]:
+		n.get_parent().queue_free()
+
+
+func _section_wallet() -> void:
+	# The wallet (0.40.0, WalletRules): tokens, gems and the battle pass, kept by the Stash API (FakeStash here) and
+	# changed only by the server. Pass XP from PvP raids, CLAIM, the paid pass, the gem stash upgrade, test gems.
+	var free_tokens := 0
+	var free_money := 0
+	var paid_gems := 0
+	for tier in range(1, WalletRules.TIERS + 1):
+		free_tokens += int(WalletRules.reward("free", tier).get("tokens", 0))
+		free_money += int(WalletRules.reward("free", tier).get("money", 0))
+		paid_gems += int(WalletRules.reward("paid", tier).get("gems", 0))
+	_check(free_tokens == 1550 and free_money == 125000 and paid_gems == 700 and paid_gems < WalletRules.PASS_GEMS,
+		"a season's free track gives 1,550 tokens and $125,000; the paid track gives back 700 gems, less than a pass")
+	_check(WalletRules.pass_of({"season": "s0", "xp": 9000, "paid": true})["xp"] == 0
+		and not WalletRules.pass_of({"season": "s0", "paid": true})["paid"], "last season's pass starts over")
+	_check(WalletRules.raid_xp("extracted", [["scav", "", []], ["player", "", []], ["boss", "", []]]) == 100 + 300 + 50 + 100 + 150
+		and WalletRules.raid_xp("killed", []) == 100 and WalletRules.raid_xp("crash", [["scav", "", []]]) == 0,
+		"pass XP: playing, extracting and kills (a PMC and the boss count more); a server crash gives none")
+	var all_free := true
+	for id: String in Characters.SKINS:
+		for skin: String in Characters.SKINS[id]:
+			all_free = all_free and not WalletRules.skin_locked(id, skin, [])
+	_check(all_free, "every skin in the game today stays free")
+	var server := _net_peer("WalletServer")
+	var a := _net_peer("WalletA")
+	var fake := FakeStash.new()
+	server.start_server(19095)
+	server.use_stash(fake)
+	var said: Array = []
+	a.account_result.connect(func(action: String, ok: bool, data: Dictionary) -> void: said.append([action, ok, data]))
+	var answer := func(action: String, fields := {}) -> Dictionary:
+		var before := said.size()
+		server.guard.forget(a.multiplayer.get_unique_id())
+		a.account(action, fields)
+		await _until(func() -> bool: return said.slice(before).any(func(e: Array) -> bool: return e[0] == action))
+		var mine := said.slice(before).filter(func(e: Array) -> bool: return e[0] == action)
+		return mine[-1][2] if not mine.is_empty() else {"error": "no answer"}
+	a.go_online("localhost:19095", "Wally")
+	a.account("sign_up", {"username": "walleta", "password": "long password 1"})
+	await _until(func() -> bool: return a.signed_in() and not a.wallet.is_empty())
+	_check(a.wallet.get("gems") == 0 and a.wallet.get("tokens") == 0 and a.wallet["pass"]["season"] == WalletRules.SEASON["id"]
+		and not a.wallet_tester, "signing in sends the account's wallet: no tokens, no gems, this season's pass")
+	_check((await answer.call("test_gems")).get("error") == "not_tester", "test gems are refused for a normal account")
+	server.accounts.test_wallet.append("walleta")
+	var got: Dictionary = await answer.call("test_gems")
+	_check(int(got.get("wallet", {}).get("gems", 0)) == WalletRules.TEST_GEMS and a.wallet_tester,
+		"a test account can give itself test gems")
+	_check((await answer.call("pass_claim")).get("error") == "nothing", "nothing to claim before any pass XP")
+	var a_id: int = a.multiplayer.get_unique_id()
+	var record: Dictionary = server.accounts.by_peer[a_id]
+	var account: String = record["account_id"]
+	for kills: Array in [[["scav", "", []], ["player", "", []]], [["scav", "", []], ["player", "", []]]]:
+		record["kills"] = kills
+		server.accounts._finish(record, "extracted", 0)
+		await _until(func() -> bool: return not record["wallet_busy"] and int(record["pass_xp_due"]) == 0)
+	await _until(func() -> bool: return int(a.wallet["pass"]["xp"]) == 1100)
+	_check(int(fake.wallets[account]["pass"]["xp"]) == 1100 and int(a.wallet["pass"]["xp"]) == 1100,
+		"two extracts with a scav and a PMC each: 1,100 pass XP, saved and sent to the game")
+	var money_before := int(record["profile"]["money"])
+	got = await answer.call("pass_claim")
+	await _until(func() -> bool: return int(a.online_profile.get("money", 0)) == money_before + 5000)
+	_check(got.get("wallet", {}).get("pass", {}).get("free") == [1] and int(a.online_profile["money"]) == money_before + 5000
+		and int(got["wallet"]["tokens"]) == WalletRules.TEST_TOKENS, "CLAIM takes tier 1's free reward: $5,000 to the PvP stash")
+	got = await answer.call("pass_buy")
+	_check(got.get("wallet", {}).get("pass", {}).get("paid") == true
+		and int(got["wallet"]["gems"]) == WalletRules.TEST_GEMS - WalletRules.PASS_GEMS, "the paid pass costs 950 gems")
+	_check((await answer.call("pass_buy")).get("error") == "owned", "the pass can't be bought twice")
+	got = await answer.call("pass_claim")
+	_check(int(got.get("wallet", {}).get("tokens", 0)) == WalletRules.TEST_TOKENS + 60, "then tier 1's paid reward: 60 tokens")
+	_check((await answer.call("stash_gems")).get("error") == "not_enough", "the stash upgrade needs its gems")
+	await answer.call("test_gems")
+	got = await answer.call("stash_gems")
+	await _until(func() -> bool: return int(a.online_profile.get("stash_size", [0, 0])[1]) == 30)
+	_check(int(a.online_profile["stash_size"][1]) == 30 and int(record["profile"]["stash_size"][1]) == 30
+		and int(got.get("wallet", {}).get("gems", 0)) == 2 * WalletRules.TEST_GEMS - WalletRules.PASS_GEMS - WalletRules.STASH_GEMS[1],
+		"the next PvP stash upgrade for 150 gems: 30 rows")
+	_check((await answer.call("shop_buy", {"id": "skin:nobody/none"})).get("error") == "bad_item", "the shop sells only what it lists")
+	var rich := a.online_profile.duplicate(true)
+	rich["stash_size"] = [8, 50]
+	a.save_online(rich)
+	await _until(func() -> bool: return said.any(func(e: Array) -> bool: return e[0] == "notice") or int(record["profile"]["stash_size"][1]) != 30, 1.0)
+	_check(int(record["profile"]["stash_size"][1]) == 30, "the game can't grow the stash on its own")
+	# The SHOP screen: covered until signed in.
+	var stand_in := Control.new()
+	var shop := ShopScreen.new(stand_in)
+	root.add_child(shop)
+	shop.open()
+	_check(shop._cover.visible and shop._cover_text.text.contains("Sign in"), "the SHOP asks you to sign in to your PvP account")
+	shop.queue_free()
+	stand_in.free()
+	a.go_offline()
+	await _until(func() -> bool: return server.matchmaker.players.is_empty())
+	_check(a.wallet.is_empty(), "going offline forgets the wallet")
+	server.multiplayer.multiplayer_peer.close()
+	for n in [server, a]:
 		n.get_parent().queue_free()
 
 

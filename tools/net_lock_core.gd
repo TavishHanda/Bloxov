@@ -9,6 +9,7 @@ const LOCK_PATH := "res://tests/net_lock.txt"
 const RULE_FILES: Array[String] = [
 	"scripts/item_db.gd", "scripts/online_profile.gd", "scripts/net_guard.gd", "scripts/net_accounts.gd",
 	"scripts/matchmaker.gd", "scripts/traders.gd", "scripts/quests.gd", "scripts/crafting.gd", "scripts/health.gd",
+	"scripts/wallet_rules.gd",
 ]
 
 
