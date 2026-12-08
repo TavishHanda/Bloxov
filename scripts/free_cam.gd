@@ -41,7 +41,7 @@ const WALL_GAP := 0.25
 enum TimeMode { NORMAL, SLOW, FROZEN }
 
 ## TEMP (see the header): free camera in the hideout too, flying anywhere. false = solo raids only, leashed, stopped by walls.
-static var playtest_anywhere := true
+static var playtest_anywhere := false
 
 const STAND_IN_SCENE := preload("res://scenes/remote_player.tscn")
 
