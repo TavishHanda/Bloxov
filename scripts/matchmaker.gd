@@ -36,17 +36,19 @@ const CODE_LETTERS := "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 var queue_countdown := 60.0
 ## The AI PMC fill rule on every map (the server's --bots, for testing).
 var bots_on := false
-## Maps whose raids get AI PMCs (0.36.26, owner 2026-11-19: Frontlines; Riptide too since 0.36.35, owner 2026-11-19).
-var bot_maps: Array[int] = [0, 1]
+## Maps whose raids get AI PMCs (0.36.26, owner 2026-11-19: Frontlines; Riptide too since 0.36.35, owner 2026-11-19;
+## the park, map 3, from its gray box: the plan has AI PMCs fill its PvP raids like the others).
+var bot_maps: Array[int] = [0, 1, 2]
 var bot_wait := BOT_WAIT
 ## PMCs a raid is filled to, real players counted (0.38.13, owner 2026-11-21: fill the lobby to MAX_PLAYERS).
 ## 0 = the old rule (BOTS_PER_RAID, 4 in 1 raid in BOTS_FOUR_IN).
 var bots_fill := MAX_PLAYERS
 var raid_time := 600.0
-## Maps a raid can be on (0.33.8: 0 Frontlines, 1 Riptide; the same order as RaidMap.MAPS, which this script can't
-## name because Network is an autoload) and the ones whose raids run longer (owner: Riptide 15 minutes).
-var map_count := 2
-var map_times := {1: 900.0}
+## Maps a raid can be on (0.33.8: 0 Frontlines, 1 Riptide, 2 the park (map 3, 0.40.2); the same order as RaidMap.MAPS,
+## which this script can't name because Network is an autoload) and the ones whose raids aren't 10 minutes (owner:
+## Riptide 15 minutes; the park 12, from its plan).
+var map_count := 3
+var map_times := {1: 900.0, 2: 720.0}
 
 ## peer -> {name, party (code), raid (id, 0 = in the hideout)}
 var players := {}

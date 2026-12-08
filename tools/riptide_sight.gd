@@ -4,6 +4,7 @@ extends SceneTree
 ## (FAR_MIN..FAR_MAX metres, standing eye to chest, through walls, cover and doors). A spot seen from many far spots
 ## is a place you get shot from across the map. Prints a report by area and writes a heat map (red = seen a lot).
 ##   godot --headless -s tools/riptide_sight.gd -- out=/tmp/sight
+## The park (map 3, 0.40.2): `-- map=park` (from the Hub, ground at 0; the areas are reported as "all" only).
 
 const STEP := 5.0
 const FAR_MIN := 60.0
@@ -24,6 +25,13 @@ func _run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("out="): out = a.substr(4)
 	RaidMap.scene_path = "res://scenes/maps/riptide.tscn"
+	var from := FROM
+	var floor_y := 0.6
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("map="):
+			RaidMap.scene_path = "res://scenes/maps/%s.tscn" % a.substr(4)
+			from = Vector3(0, 0, -10)
+			floor_y = -0.5
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 	var baker: NavBaker = null
@@ -39,6 +47,7 @@ func _run() -> void:
 	var size := 440.0
 	var offset := -220.0
 	var level := main.find_child("Riptide", true, false)
+	if level == null: level = main.find_child("Park", true, false)
 	if level != null and level.has_meta("minimap"):
 		size = float(level.get_meta("minimap")["size"])
 		offset = float(level.get_meta("minimap")["offset"])
@@ -51,12 +60,12 @@ func _run() -> void:
 		while z <= offset + size:
 			var q := PhysicsRayQueryParameters3D.create(Vector3(x, 60, z), Vector3(x, -40, z), 1)
 			var hit := space.intersect_ray(q)
-			if not hit.is_empty() and hit.position.y > 0.6:
+			if not hit.is_empty() and hit.position.y > floor_y:
 				var p: Vector3 = hit.position
 				var near := NavigationServer3D.map_get_closest_point(map_rid, p)
 				if absf(near.y - p.y) < 0.6 and Vector2(near.x - p.x, near.z - p.z).length() < 1.5:
 					# only spots you can walk to (not roofs or the tops of stacks): a path from the plaza gets there
-					var path := _path(map_rid, FROM, near)
+					var path := _path(map_rid, from, near)
 					if path.size() > 0 and path[path.size() - 1].distance_to(near) < 1.0:
 						pts.append(p)
 			z += STEP

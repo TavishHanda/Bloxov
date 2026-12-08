@@ -1,0 +1,93 @@
+extends SceneTree
+## Pictures of map 3, the park (gray box, 2026-12-08): a top-down view of the whole map and views from the sky and
+## from head height, for showing Tavish the layout. No player view, no AI.
+##   xvfb-run -a godot --rendering-driver opengl3 -s tools/park_view.gd -- out=/tmp/park [only=top,gate,...]
+## Views: top (whole map, north up), then the named ones in VIEWS.
+
+## name -> [camera position (layout metres u, height, v), look-at point (u, height, v), field of view]
+const VIEWS := {
+	"sky_south": [Vector3(180, 110, 350), Vector3(180, 0, 170), 55.0],
+	"sky_west": [Vector3(5, 90, 180), Vector3(170, 0, 180), 55.0],
+	"sky_east": [Vector3(355, 90, 160), Vector3(180, 0, 160), 55.0],
+	"sky_north": [Vector3(180, 90, 5), Vector3(180, 0, 190), 55.0],
+	"gate": [Vector3(180, 1.7, 345), Vector3(180, 6, 300), 70.0],
+	"hub": [Vector3(166, 1.7, 214), Vector3(180, 6, 170), 70.0],
+	"frontier": [Vector3(165, 1.7, 296), Vector3(118, 3, 250), 70.0],
+	"midway": [Vector3(196, 1.7, 296), Vector3(248, 3, 240), 70.0],
+	"drop_tower": [Vector3(180, 1.7, 160), Vector3(180, 20, 80), 70.0],
+	"coaster": [Vector3(140, 1.7, 160), Vector3(80, 10, 80), 70.0],
+	"sky_wheel": [Vector3(220, 1.7, 200), Vector3(268, 18, 168), 70.0],
+	"backlot": [Vector3(244, 1.7, 67), Vector3(320, 3, 67), 70.0],
+	"hotel": [Vector3(60, 1.7, 175), Vector3(15, 8, 175), 70.0],
+	"haunted": [Vector3(90, 1.7, 242), Vector3(56, 4, 228), 70.0],
+	"splash": [Vector3(250, 1.7, 290), Vector3(310, 6, 250), 70.0],
+	"perch_tower": [Vector3(180, 43.7, 94), Vector3(180, 0, 220), 70.0],
+	"perch_wheel": [Vector3(292, 25.7, 156), Vector3(160, 0, 160), 70.0],
+}
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var out := "/tmp/park"
+	var only: Array = []
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("out="): out = a.substr(4)
+		if a.begins_with("only="): only = a.substr(5).split(",")
+	DirAccess.make_dir_recursive_absolute(out)
+	RaidMap.scene_path = "res://scenes/maps/park.tscn"
+	root.size = Vector2i(1600, 900)
+	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	root.add_child(main)
+	current_scene = main
+	for i in 60:
+		await process_frame
+	for n in get_nodes_in_group("enemies"):
+		n.queue_free()
+	var spawner := main.get_node_or_null("EnemySpawner")
+	if spawner != null:
+		spawner.process_mode = Node.PROCESS_MODE_DISABLED
+	var player := main.get_node("Player") as Node3D
+	player.process_mode = Node.PROCESS_MODE_DISABLED
+	player.global_position = Vector3(0, -300, 0)
+	for c in main.get_children():
+		if c is CanvasLayer: c.visible = false
+	var hud := main.find_child("HUD", true, false)
+	if hud: hud.visible = false
+	var env := main.find_child("WorldEnvironment", true, false) as WorldEnvironment
+	if env and env.environment:
+		env.environment.fog_enabled = false
+	var cam := Camera3D.new()
+	cam.far = 1500.0
+	main.add_child(cam)
+	cam.make_current()
+	if only.is_empty() or only.has("top"):
+		root.size = Vector2i(1500, 1500)
+		cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+		cam.size = 362.0
+		cam.global_position = Vector3(0, 300, 0)
+		cam.rotation_degrees = Vector3(-90, 0, 0)
+		await _shot(out + "/top.png")
+	root.size = Vector2i(1600, 900)
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	for name: String in VIEWS:
+		if not only.is_empty() and not only.has(name):
+			continue
+		var v: Array = VIEWS[name]
+		var from: Vector3 = v[0]
+		var at: Vector3 = v[1]
+		cam.fov = v[2]
+		cam.global_position = Vector3(from.x - 180, from.y, from.z - 180)
+		cam.look_at(Vector3(at.x - 180, at.y, at.z - 180))
+		await _shot("%s/%s.png" % [out, name])
+	quit(0)
+
+
+func _shot(path: String) -> void:
+	for i in 12:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(path)
+	print("park_view: ", path)

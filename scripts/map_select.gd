@@ -15,6 +15,9 @@ const INFO := [
 		"facts": ["10 MINUTE RAIDS", "UP TO 6 PLAYERS", "BOSS: BON"]},
 	{"at": Vector2(0.71, 0.33), "tag": "The Landing, the drillship Leviathan, and Site Zero under the sea.",
 		"facts": ["15 MINUTE RAIDS", "UP TO 6 PLAYERS", "BOSSES: RAIJIN, ACE, ORBIT", "THE HARDEST RAID", "", "EARLY TEST MAP: GRAY BOXES, NO ART YET"]},
+	# (0.40.2, map 3) an abandoned amusement park inland, by the lake and the highway
+	{"at": Vector2(0.27, 0.27), "tag": "An abandoned amusement park: tall rides, the hotel, the lake.",
+		"facts": ["12 MINUTE RAIDS", "UP TO 6 PLAYERS", "BOSS: VOLT (COMING SOON)", "", "EARLY TEST MAP: GRAY BOXES, NO ART YET"]},
 ]
 const SEA := Color("1b2b36")
 const LAND := Color("3a3d33")

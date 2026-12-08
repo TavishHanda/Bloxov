@@ -4,12 +4,13 @@ extends SceneTree
 ## (navigation), that every player spawn and AI spawn stands on a floor in free space, that every ladder has free
 ## room at its foot and a floored, free spot at its top, and that nothing a player stands on is under the kill height.
 ##   godot --headless --fixed-fps 60 -s tools/riptide_audit.gd
+## Another map (0.40.2, the park): `-- map=park` (scenes/maps/<name>.tscn).
 ## Prints one line per problem and "AUDIT: OK" or "AUDIT: n to look at". Then climbs every dry ladder as a player would
 ## (up only: coming back down is the ladder code's business, not the map's).
 
 
 ## Places you only reach by a ladder (the AI doesn't climb): no walking route is expected. Sniper perches too.
-const LADDER_ONLY: Array[String] = []   # (0.38.7: the stern ladder is no longer an extract)
+const LADDER_ONLY: Array[String] = ["FlumeOut"]   # the park's flume pontoon (0.40.2): you swim out to it
 
 
 func _initialize() -> void:
@@ -33,6 +34,8 @@ func _floor(space: PhysicsDirectSpaceState3D, at: Vector3, reach := 0.8) -> bool
 
 func _run() -> void:
 	RaidMap.scene_path = "res://scenes/maps/riptide.tscn"
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("map="): RaidMap.scene_path = "res://scenes/maps/%s.tscn" % arg.substr(4)
 	var main: Node3D = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 	var spawner := main.get_node_or_null("EnemySpawner")

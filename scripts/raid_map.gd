@@ -13,8 +13,9 @@ static var scene_path := FRONTLINES
 const FRONTLINES := "res://scenes/maps/old_bloxov.tscn"
 ## The maps a raid can be on (map 2, Riptide: a gray box for now). Solo: the hideout's MAP button. Online (0.33.8):
 ## the party leader picks, the server runs each raid on its map. The order is the map's number on the network:
-## only add to the end.
-const MAPS := [["FRONTLINES", FRONTLINES], ["RIPTIDE", "res://scenes/maps/riptide.tscn"]]
+## only add to the end. (Map 3, 0.40.2: the amusement park, a gray box; "THE PARK" is a working name.)
+const MAPS := [["FRONTLINES", FRONTLINES], ["RIPTIDE", "res://scenes/maps/riptide.tscn"],
+		["THE PARK", "res://scenes/maps/park.tscn"]]
 
 ## Nodes of the raid scene whose contents come from the map.
 const SLOTS := ["Level", "Loot", "Extracts", "PlayerSpawns"]
