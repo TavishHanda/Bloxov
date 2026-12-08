@@ -187,7 +187,9 @@ static func shadows_on(sun: DirectionalLight3D) -> void:
 		return
 	var reach: float = SHADOW_DISTANCE[graphics]
 	var scene := sun.get_tree().current_scene if sun.is_inside_tree() else null
-	if scene != null and scene.scene_file_path == "res://scenes/main.tscn" and RaidMap.scene_path == RaidMap.FRONTLINES:
+	# (RaidMap by path: naming it here makes a fresh import fail, it pulls in scripts that preload sounds)
+	if (scene != null and scene.scene_file_path == "res://scenes/main.tscn"
+			and String(load("res://scripts/raid_map.gd").get("scene_path")) == "res://scenes/maps/old_bloxov.tscn"):
 		reach = minf(reach, FRONTLINES_SHADOW_MAX)
 	sun.shadow_enabled = reach > 0.0
 	sun.directional_shadow_max_distance = maxf(reach, 1.0)
