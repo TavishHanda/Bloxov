@@ -38,11 +38,13 @@ func refresh(menu: Control) -> void:
 			_list.add_child(_label("%s can level up: press LEVEL UP at the trader." % Traders.title(trader), 15, HudStyle.EXTRACT))
 	if open.is_empty():
 		_list.add_child(_label("No open quests right now.", 15, HudStyle.INK_DIM))
+	var entries: Array[Control] = []
 	for id in open:
 		var quest: Dictionary = Quests.LIST[id]
 		var entry := VBoxContainer.new()
 		entry.add_theme_constant_override("separation", 0)
 		_list.add_child(entry)
+		entries.append(entry)
 		var row := HBoxContainer.new()
 		entry.add_child(row)
 		var title := _label(quest["name"].to_upper(), 20, HudStyle.BRASS, true)
@@ -62,8 +64,32 @@ func refresh(menu: Control) -> void:
 		elif quest["kind"] == "hand_in":
 			about += " (At the trader.)"
 		entry.add_child(_label(about, 14, HudStyle.INK_DIM))
+	_fit(entries)
 	reset_size()
 	_place()
+
+
+## (0.40.4) With many quests open the plate ran off the bottom of the screen: drop the last ones until it fits under
+## the pause menu's top, and say how many more there are.
+func _fit(entries: Array[Control]) -> void:
+	if _menu == null or not is_instance_valid(_menu) or not is_inside_tree():
+		return
+	await get_tree().process_frame   # (wrapped labels know their height once laid out)
+	if not is_inside_tree() or entries.any(func(e: Control) -> bool: return not is_instance_valid(e)):
+		return   # (refreshed again meanwhile)
+	var room := get_viewport_rect().size.y - _menu.position.y - 12.0
+	var more: Label = null
+	var hidden := 0
+	while get_combined_minimum_size().y > room and entries.size() > 1:
+		var last: Control = entries.pop_back()
+		_list.remove_child(last)
+		last.queue_free()
+		hidden += 1
+		if more == null:
+			more = _label("", 15, HudStyle.INK_DIM)
+			_list.add_child(more)
+		more.text = "+%d more (the traders list them all)" % hidden
+	reset_size()
 
 
 func _process(_delta: float) -> void:

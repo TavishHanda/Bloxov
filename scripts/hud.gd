@@ -266,7 +266,10 @@ func _process(delta: float) -> void:
 		row.visible = TouchInput.active
 	# (the keyboard list and hold-or-tap lean are for keys: the touch rows take their place)
 	lean_toggle.visible = not TouchInput.active
-	menu.get_node("Margin/VBox/Controls").visible = not TouchInput.active
+	var controls := menu.get_node("Margin/VBox/Controls") as Label
+	controls.visible = not TouchInput.active
+	if menu.visible and controls.visible:
+		controls.text = controls_text()
 	if not menu.visible:
 		cancel_leave()
 	if not resume_pending:
@@ -741,3 +744,18 @@ func _update_debug(delta: float) -> void:
 		_worst_frame = 0.0
 		_shown_update_gap = _worst_update_gap
 		_worst_update_gap = 0
+
+
+## The pause menu's list of controls, with the player's own keys (0.40.4: it was written out with the default keys, so
+## it was wrong after rebinding in OPTIONS).
+static func controls_text() -> String:
+	var k := func(action: String) -> String:
+		return {"Left mouse": "Click", "Right mouse": "Right-click"}.get(Keybinds.key_of(action), Keybinds.key_of(action))
+	var move := "%s%s%s%s" % [k.call("move_forward"), k.call("move_left"), k.call("move_back"), k.call("move_right")]
+	var line1 := "%s move · Mouse look · %s shoot · %s aim · %s reload · %s knife" % [
+		move, k.call("shoot"), k.call("aim"), k.call("reload"), k.call("melee")]
+	var line2 := "%s sprint · %s jump · %s crouch · %s prone · %s/%s lean · %s search/loot · %s backpack" % [
+		k.call("sprint"), k.call("jump"), k.call("crouch"), k.call("prone"), k.call("lean_left"), k.call("lean_right"),
+		k.call("interact"), k.call("inventory")]
+	var line3 := "%s heal · %s map · %s extracts · Esc menu · F3 debug" % [k.call("heal"), k.call("map"), k.call("extracts")]
+	return "\n".join([line1, line2, line3, "Find loot, then get to an open extract (green beam) before the timer runs out."])

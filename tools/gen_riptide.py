@@ -2556,7 +2556,9 @@ def write_scene():
            '[ext_resource type="PackedScene" path="res://scenes/extract_zone.tscn" id="2_extract"]',
            '[ext_resource type="Script" path="res://scripts/map_switch.gd" id="9_switch"]',
            '[ext_resource type="Script" path="res://scripts/swim_zone.gd" id="10_swim"]',
-           '[ext_resource type="Script" path="res://scripts/sea_fill.gd" id="11_seafill"]']
+           '[ext_resource type="Script" path="res://scripts/sea_fill.gd" id="11_seafill"]',
+           # (0.40.4, polish sweep: the port's ground was plain sand colour; now paved concrete slabs)
+           '[ext_resource type="Material" path="res://assets/materials/port_ground.tres" id="12_ground"]']
     ids = {}
     for n, (kind, path) in enumerate(scenes.items(), start=3):
         ids[kind] = f"{n}_{kind}"
@@ -2586,6 +2588,7 @@ def write_scene():
             "window_panes = PackedFloat32Array(" + ", ".join(fmt(v) for p in window_panes for v in p) + ")",
             "colour_names = PackedStringArray(" + ", ".join(f'"{name}"' for name, _ in COLOURS) + ")",
             f"terrain_colour = {C['sand']}",
+            'ground_material = ExtResource("12_ground")',
             "terrain_xs = PackedFloat32Array(" + ", ".join(fmt(x) for x in xs) + ")",
             "terrain_zs = PackedFloat32Array(" + ", ".join(fmt(z) for z in zs) + ")",
             "terrain_heights = PackedFloat32Array(" + ", ".join(fmt(h) for h in hs) + ")",

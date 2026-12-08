@@ -4297,6 +4297,8 @@ func _section_keybinds() -> void:
 	press.pressed = true
 	press.shift_pressed = true
 	_check(press.is_action_pressed("interact"), "G works as use, even with Shift held (sprinting)")
+	_check("G search/loot" in (load("res://scripts/hud.gd") as Script).call("controls_text"),
+		"the pause menu's controls list shows the rebound key (G search/loot, 0.40.4)")
 	var r := InputEventKey.new()
 	r.physical_keycode = KEY_R
 	var swap := Keybinds.bind("interact", r)
