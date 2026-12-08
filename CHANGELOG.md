@@ -7,6 +7,12 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.3 (Frontlines shadows to 40 m)
+The owner (2026-12-08, raise Frontlines' average FPS; picked "Shadows to 40 m now" from before/after pictures): on
+Frontlines the sun's shadows reach 40 m on HIGH graphics (were 60 m; MEDIUM was already 40). Measured (perf_view, web):
+about 7% fewer triangles drawn on average, busiest view 1,353k -> 1,251k. Far-off shadows fade a little sooner.
+Riptide and the hideout keep 60 m (`GameSettings.FRONTLINES_SHADOW_MAX`). Smoke test `settings`.
+
 ## 0.40.2 (Map 3: the park, gray box)
 The owner (2026-12-08): map 3 is an abandoned amusement park with a sniper boss, Volt, and it ships before the Steam
 release. This is its gray box (layout draft 2, which the owner approved): every building, ride and path in plain
