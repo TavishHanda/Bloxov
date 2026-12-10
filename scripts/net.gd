@@ -1589,7 +1589,7 @@ func _look(text: String) -> void:
 
 
 ## Server: a player's look text, checked: real parts, a possible character tag, and a shop skin only if their account
-## owns it (0.40.5; else that character's first skin). The text as sent is kept, to check again once the wallet loads.
+## owns it (0.40.6; else that character's first skin). The text as sent is kept, to check again once the wallet loads.
 func _set_look(peer: int, text: String) -> void:
 	var tag := Characters.clean_tag(text.substr(Operators.SLOTS.size()))
 	if tag.length() == 4:

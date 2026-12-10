@@ -48,7 +48,7 @@ const FILES: Array[String] = ["nine_file_1", "nine_file_2", "nine_file_3"]
 const STARTER_PRICE := 50000
 ## Each character's skins (0.39, looks only, free to change), the first its default. The models' slot options
 ## (PlayableModels, make_character.py) are these names.
-## The first three of each are free for everyone; the rest are the launch shop skins (0.40.5, WalletRules.SHOP), worn
+## The first three of each are free for everyone; the rest are the launch shop skins (0.40.6, WalletRules.SHOP), worn
 ## only by an account that owns them. New skins go on the END of a list (the look tag sends the skin's index).
 const SKINS := {"vega": ["nova", "dusk", "night", "storm", "aurora", "polar"],
 	"voss": ["officer", "parade", "field", "ash", "emerald", "commander"],
@@ -119,7 +119,7 @@ const SPEND_KEYS: Array[String] = ["u0", "u1", "p"]
 ## This device's player in a raid (set by the player as it spawns): stat -> multiplier, and the passive and its rank.
 ## Empty on the server and for everyone else, so nothing changes there.
 static var active := {}
-## The shop skins this device's account owns (0.40.5, from the server's wallet; kept on the device so solo raids
+## The shop skins this device's account owns (0.40.6, from the server's wallet; kept on the device so solo raids
 ## still show them). Ids as WalletRules.skin_id.
 static var owned: Array = []
 const OWNED_PATH := "user://owned_skins.json"

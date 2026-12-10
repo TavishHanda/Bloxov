@@ -7,7 +7,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.40.5 (Launch skins)
+## 0.40.6 (Launch skins)
 The owner (2026-12-10): skins by rarity, including whole new outfits; skins stay in the shop for good, and each new
 season adds some. 17 launch skins, every one a straight buy with its rarity and price shown (no boxes, no luck).
 - **Uncommon** (new colour, 300 tokens): VEGA Storm, VOSS Ash, SABLE Urban, PATCH Forest, NINE Rust, KORR Navy.
@@ -22,6 +22,14 @@ season adds some. 17 launch skins, every one a straight buy with its rarity and 
   Owned skins are remembered on the device, so solo raids show them too. First-person sleeves and gloves for each.
 - No skin changes a hitbox (all use the same body). **Net version 36.**
 - Smoke test `wallet` covers prices, buying, ownership and the look check.
+## 0.40.5 (Map 3: the park's outside)
+The owner (2026-12-10) asked for something outside the park, easy to draw, since it's a sniping map and you can see
+out from the high ground. `tools/gen_park.py` `outside()` adds the land round the fence (a ring road, fields), the lake
+going on east past the fence, the highway going on both ways (piers over the water), a town of plain blocks round the
+park (warehouses north, houses west and south, the far shore east), a city skyline about 1 km west and low stepped hills
+all round about 1.4 km out, softened by the fog. All of it is looks only (box flag 0): no collision, nothing for the
+server or the AI, about 3,300 plain boxes in the map's one box mesh. An invisible wall (flag 2) over the fence, up to
+80 m, keeps players from dropping out of the map from a roof. Navigation re-baked.
 
 ## 0.40.4 (Polish sweep: pause menu, Riptide ground)
 The owner (2026-12-08) asked for a sweep of the HUD, inventory, both maps and the hideout for see-through spots, odd

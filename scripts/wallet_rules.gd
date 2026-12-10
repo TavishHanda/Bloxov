@@ -38,7 +38,7 @@ const RARITY := {
 	"epic": {"name": "EPIC", "color": Color(0.74, 0.45, 0.92), "gems": 900},
 	"legendary": {"name": "LEGENDARY", "color": Color(0.95, 0.75, 0.3), "gems": 1500},
 }
-## The shop: skin id -> {name, char, skin, rarity}. The launch skins (0.40.5); every season adds some. Skins stay for
+## The shop: skin id -> {name, char, skin, rarity}. The launch skins (0.40.6); every season adds some. Skins stay for
 ## good. The first three skins of each character are free for everyone (Characters.SKINS).
 const SHOP := {
 	"skin:vega/storm": {"name": "VEGA STORM", "char": "vega", "skin": "storm", "rarity": "uncommon"},
