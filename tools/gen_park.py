@@ -23,6 +23,7 @@ y up, the ground at y 0.
 
 import math
 import os
+import random
 
 # Checks after a re-run: godot --headless -s tools/nav_bake.gd (the AI's paths), then
 # godot --headless -s tools/riptide_audit.gd -- map=park and tools/riptide_swim.gd -- map=park (spawns, extracts,
@@ -64,6 +65,10 @@ COLOURS = [
     ("pool", (0.35, 0.62, 0.72)),
     ("rock", (0.56, 0.45, 0.36)),     # themed rockwork
     ("hedge", (0.28, 0.45, 0.25)),    # a solid clipped hedge (not the walk-through bush colour)
+    ("field", (0.56, 0.54, 0.43)),    # (0.40.5) the land outside the fence
+    ("hill", (0.6, 0.62, 0.52)),       # (0.40.5) the far hills
+    ("far_wall", (0.68, 0.66, 0.63)), # (0.40.5) the town outside: walls...
+    ("far_roof", (0.46, 0.43, 0.42)), # ...and roofs
 ]
 C = {name: i for i, (name, _) in enumerate(COLOURS)}
 
@@ -1744,6 +1749,105 @@ def lift_ground_floors():
 LAKE = (330.6, 120.0, M, 307.5)     # u0, v0, u1, v1 of the water
 
 
+# ---------------------------------------------------------------- the outside (0.40.5, owner: "something for the outside")
+
+OUT_R = 1700.0                      # how far the outside reaches past the fence (fog hides the end)
+FAR_WATER = (360.0, -140.0, 1050.0, 560.0)   # the lake goes on east, past the fence
+
+
+def town(u0, v0, u1, v1, rng, block, street, h0, h1, tall=0.0, tall_h=(0, 0), keep_out=()):
+    """Looks-only town blocks in a rectangle: streets on a grid, 1-4 plain buildings a block, each a wall box and a
+    roof box. Nothing here collides: it's scenery seen over the fence and from the rides' tops."""
+    colours = ["far_wall", "far_wall", "wall", "concrete", "red", "yellow", "teal"]
+    v = v0
+    while v + block <= v1:
+        u = u0
+        while u + block <= u1:
+            if not any(a0 < u + block / 2 < a1 and b0 < v + block / 2 < b1 for a0, b0, a1, b1 in keep_out):
+                n = rng.choice((1, 2, 2, 3, 4))
+                cells = [(0, 0, 1, 1)] if n == 1 else [(0, 0, 0.5, 1), (0.5, 0, 1, 1)] if n == 2 else \
+                    [(0, 0, 0.5, 1), (0.5, 0, 1, 0.5), (0.5, 0.5, 1, 1)] if n == 3 else \
+                    [(0, 0, 0.5, 0.5), (0.5, 0, 1, 0.5), (0, 0.5, 0.5, 1), (0.5, 0.5, 1, 1)]
+                for a, b, c, d in cells:
+                    bu0, bu1 = u + a * block + 2, u + c * block - 2
+                    bv0, bv1 = v + b * block + 2, v + d * block - 2
+                    h = rng.uniform(tall_h[0], tall_h[1]) if rng.random() < tall else rng.uniform(h0, h1)
+                    box(bu0, 0, bv0, bu1, h, bv1, rng.choice(colours), solid=False)
+                    box(bu0 + 0.6, h, bv0 + 0.6, bu1 - 0.6, h + 0.8, bv1 - 0.6, "far_roof", solid=False)
+            u += block + street
+        v += block + street
+
+
+def outside():
+    """What the park sits in, seen over the fence and from the high ground (drop tower, sky wheel, hotel roof):
+    the land, the lake going on east, the highway going on both ways, the town round it, a city skyline to the
+    west and low hills all round. All looks only (flag 0): no collision, nothing for the server or the AI, and a
+    handful of plain boxes so it costs next to nothing to draw. An invisible wall over the fence keeps players in."""
+    rng = random.Random(11)
+    # The land: a ring of flat ground round the map, with a hole for the lake that goes on past the fence.
+    us = sorted({-OUT_R, 0.0, M, FAR_WATER[2], M + OUT_R})
+    vs = sorted({-OUT_R, FAR_WATER[1], 0.0, M, FAR_WATER[3], M + OUT_R})
+    for j in range(len(vs) - 1):
+        for i in range(len(us) - 1):
+            a0, a1, b0, b1 = us[i], us[i + 1], vs[j], vs[j + 1]
+            cu, cv = (a0 + a1) / 2, (b0 + b1) / 2
+            if 0 < cu < M and 0 < cv < M:
+                continue
+            if FAR_WATER[0] < cu < FAR_WATER[2] and FAR_WATER[1] < cv < FAR_WATER[3]:
+                box(a0, LAKE_BED, b0, a1, LAKE_Y, b1, "water", solid=False)
+            else:
+                box(a0, -0.4, b0, a1, -0.02, b1, "field", solid=False)
+    # A road round the fence (the park's ring road), and the bus loop's road going on south.
+    box(-20, -0.3, -20, -6, 0.0, M + 20, "asphalt", solid=False)                 # west
+    box(-20, -0.3, M + 6, FAR_WATER[0], 0.0, M + 20, "asphalt", solid=False)    # south
+    box(-20, -0.3, -20, FAR_WATER[0], 0.0, -6, "asphalt", solid=False)           # north, under the highway
+    box(150, -0.3, M + 20, 164, 0.0, M + 700, "asphalt", solid=False)            # the road south into town
+    box(-700, -0.3, 160, -20, 0.0, 174, "asphalt", solid=False)                   # the road west to the city
+    # The highway goes on both ways (deck, parapets, piers; over the water on the east).
+    for a0, a1 in ((-OUT_R, 0.0), (M, M + OUT_R)):
+        box(a0, 7.0, 2.0, a1, 8.0, 20.0, "concrete", solid=False)
+        box(a0, 8.0, 2.0, a1, 9.0, 2.6, "concrete", solid=False)
+        box(a0, 8.0, 19.4, a1, 9.0, 20.0, "concrete", solid=False)
+        u = a0 + 12
+        while u < a1:
+            low = LAKE_BED if FAR_WATER[0] < u < FAR_WATER[2] else 0.0
+            for v in (3.5, 16.5):
+                box(u - 0.8, low, v - 0.8, u + 0.8, 7.0, v + 0.8, "concrete", solid=False)
+            u += 36
+    for u, v, col in ((-60, 6, "car_a"), (-210, 14, "car_b"), (420, 13, "car_b"), (700, 7, "car_a"), (-480, 8, "yellow")):
+        box(u - 4, 9.0, v - 1.3, u + 4, 11.8, v + 1.3, col, solid=False)
+    # The town round the park: warehouses north of the highway, houses west and south, the far shore east.
+    town(-420, -330, M, -40, rng, 46, 14, 6, 13)
+    town(-480, -40, -40, M + 30, rng, 34, 12, 5, 10, tall=0.15, tall_h=(16, 30), keep_out=((-700, 150, -20, 184),))
+    town(-480, M + 40, FAR_WATER[0], M + 520, rng, 28, 12, 4, 8, keep_out=((140, M + 20, 174, M + 700),))
+    town(FAR_WATER[2] + 30, -300, FAR_WATER[2] + 420, 700, rng, 32, 12, 4, 9)
+    # The city skyline far to the west: a cluster of towers that reads from the drop tower.
+    for k in range(26):
+        u = rng.uniform(-1050, -780)
+        v = rng.uniform(-260, 520)
+        w = rng.uniform(22, 44)
+        h = rng.uniform(45, 150)
+        box(u - w / 2, 0, v - w / 2, u + w / 2, h, v + w / 2, rng.choice(("far_wall", "concrete", "steel", "far_wall")), solid=False)
+        box(u - w / 2 + 2, h, v - w / 2 + 2, u + w / 2 - 2, h + 4, v + w / 2 - 2, "far_roof", solid=False)
+    # Low hills all round, stepped like the rest of the game's blocks, far enough for the fog to soften them.
+    cu, cv = HALF, HALF
+    for k in range(28):
+        ang = k / 28 * math.tau + rng.uniform(-0.05, 0.05)
+        dist = rng.uniform(1350, 1550)
+        hu, hv = cu + math.sin(ang) * dist, cv + math.cos(ang) * dist
+        width = rng.uniform(420, 640)
+        height = rng.uniform(40, 95)
+        yaw = math.degrees(ang) + 90
+        for step in range(3):
+            f = 1 - step * 0.3
+            obox(hu, height * step / 3 + height / 6, hv, width * f, height / 3, 260 * f, yaw, "hill", solid=False)
+    # Keep players in: an invisible wall over the fence, up past anything they can climb (not drawn, flag 2).
+    for u0, v0, u1, v1 in ((-0.4, -0.4, 0.2, M + 0.4), (M - 0.2, -0.4, M + 0.4, M + 0.4),
+                           (-0.4, -0.4, M + 0.4, 0.2), (-0.4, M - 0.2, M + 0.4, M + 0.4)):
+        x, z = G((u0 + u1) / 2, (v0 + v1) / 2)
+        boxes.append((x, (LAKE_BED + 80) / 2, z, u1 - u0, 80 - LAKE_BED, v1 - v0, 0.0, 0.0, C["fence"], 2))
+
+
 def terrain():
     """The ground grid: flat at 0, the lake bed sunk to LAKE_BED, holes cut for stairs down to the tunnel."""
     us = {0.0, M, 329.0, 331.0}
@@ -1875,6 +1979,7 @@ def main():
     splash_zone()
     fillers()
     dress()
+    outside()
     ai()
     settle_tops()
     lift_ground_floors()
