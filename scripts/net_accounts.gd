@@ -245,6 +245,12 @@ func kicked(peer: int, reason: String) -> void:
 		net._log("BANNED %s %s" % [record["username"], "for good" if reply.get("permanent") == true else "until " + str(reply.get("until", ""))])
 
 
+## The shop skins `peer`'s account owns ([] when not signed in or not loaded yet).
+func owned_skins(peer: int) -> Array:
+	var record: Dictionary = by_peer.get(peer, {})
+	return record["wallet"]["owned"] if not record.is_empty() and record.get("wallet_ready", false) else []
+
+
 ## Signed out, taken over, or gone: a raid they're in counts as left (gear lost).
 func sign_out(peer: int) -> void:
 	var record: Dictionary = by_peer.get(peer, {})
@@ -256,6 +262,7 @@ func sign_out(peer: int) -> void:
 	by_peer.erase(peer)
 	if by_account.get(record["account_id"]) == peer:
 		by_account.erase(record["account_id"])
+	net.recheck_look(peer)
 
 
 ## The hideout's whole PvP profile from the client (until the server runs the hideout, plan Phase 3). Not during a
@@ -508,6 +515,7 @@ func _load_wallet(peer: int) -> void:
 		return
 	record["wallet"] = WalletRules.clean(reply.get("wallet"))
 	record["wallet_ready"] = true
+	net.recheck_look(peer)   # (shop skins they own can be worn now)
 	_send_wallet(record, "wallet")
 	_flush_pass_xp(record)
 
@@ -568,6 +576,8 @@ func _wallet_action(peer: int, action: String, fields: Dictionary) -> void:
 					change["tokens"] += int(reward.get("tokens", 0))
 					change["gems"] += int(reward.get("gems", 0))
 					money += int(reward.get("money", 0))
+					if reward.has("own") and not change["own"].has(reward["own"]):
+						change["own"].append(reward["own"])
 					(bp["free"] if track == "free" else bp["paid_got"]).append(tier)
 					got.append([track, tier])
 			if got.is_empty():
@@ -584,8 +594,9 @@ func _wallet_action(peer: int, action: String, fields: Dictionary) -> void:
 			if wallet["owned"].has(id):
 				_answer(peer, action, {"error": "owned"})
 				return
-			change["tokens"] = -int(item.get("tokens", 0))
-			change["gems"] = -int(item.get("gems", 0))
+			var price := WalletRules.price_of(id)
+			change["tokens"] = -int(price.get("tokens", 0))
+			change["gems"] = -int(price.get("gems", 0))
 			change["own"] = [id]
 		"stash_gems":
 			var now_rows := int(record["profile"]["stash_size"][1])
@@ -621,6 +632,8 @@ func _wallet_action(peer: int, action: String, fields: Dictionary) -> void:
 		if net._peer_open(peer):
 			net._profile_sync.rpc_id(peer, record["profile"])
 	net._log("%s: %s (tokens %+d, gems %+d)" % [record["username"], action, int(change["tokens"]), int(change["gems"])])
+	if not change["own"].is_empty():
+		net.recheck_look(peer)   # (a skin they now own can be worn)
 	_send_wallet(record, action, {"money": money})
 	_flush_pass_xp(record)
 

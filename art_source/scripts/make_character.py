@@ -1245,6 +1245,12 @@ PLAY_SKINS = {
     "v_polar_red": ("a8452e", [("9a3f2a", 0.05)]), "v_lens_amber": ("f0b04a", [("ffd080", 0.15)]),
     "v_star_suit": ("1c2238", [("192034", 0.05)]), "v_star_suit_dk": ("121628", []), "v_star_plate": ("3a4466", [("36405f", 0.06)]),
     "v_star_glow": ("6ff0ff", [("b8faff", 0.15)]), "v_star_gold": ("e0b850", [("f2d27a", 0.12)]), "v_cape": ("2a1f4a", [("251c42", 0.05)]),
+    "o_great": ("3a4250", [("363d4a", 0.05)]), "o_great_dk": ("272d37", []), "o_gold": ("d6b04a", [("ecc964", 0.12)]),
+    "o_fur": ("5a4a3a", [("4e4032", 0.25), ("6a5846", 0.2)]),
+    "p_hazmat": ("d8772e", [("cc6f2a", 0.05)]), "p_hazmat_dk": ("a85a22", []), "p_visor": ("bfe6e0", [("dff4f0", 0.15)]),
+    "p_filter": ("4a4d52", [("3f4246", 0.1)]),
+    "s_moss": ("3d5a2c", [("466832", 0.25), ("2f4722", 0.2)]), "s_moss_dk": ("2a3d1f", []), "s_bark": ("4a3a28", [("433423", 0.1)]),
+    "s_antler": ("d6ccb2", [("c4b99e", 0.12)]), "s_spirit_glow": ("8cff7a", [("c8ffb8", 0.15)]),
     "k_coat_plum": ("4e2a4a", [("472644", 0.05)]), "k_coat_plum_dk": ("361d33", []), "k_cap_gold": ("c9a23a", [("e0bc56", 0.12)]),
 }
 for _name, (_base, _noise) in PLAY_SKINS.items():
@@ -1258,11 +1264,11 @@ for _name, _base, _dark in (("v_scarf_sky_k", "v_scarf_sky", "v_nova_dk"), ("p_b
 
 # Which skins each character has, in order (the first is its default look).
 PLAYABLE_SKINS = {
-    "vega": ["nova", "dusk", "night", "storm", "aurora", "polar", "starfall"],
-    "voss": ["officer", "parade", "field", "ash", "emerald"],
-    "sable": ["woodland", "desert", "snow", "urban", "autumn"],
-    "patch": ["field", "city", "winter", "forest", "hivis"],
-    "nine": ["subject", "escaped", "lab", "rust", "void"],
+    "vega": ["nova", "dusk", "night", "storm", "aurora", "polar"],
+    "voss": ["officer", "parade", "field", "ash", "emerald", "commander"],
+    "sable": ["woodland", "desert", "snow", "urban", "autumn", "wildwood"],
+    "patch": ["field", "city", "winter", "forest", "hivis", "hazmat"],
+    "nine": ["subject", "escaped", "lab", "rust", "void", "starfall"],
     "korr": ["quartermaster", "scrounger", "frost", "navy", "plum"],
 }
 
@@ -1286,15 +1292,14 @@ def build_vega(b):
     looks = {"nova": ("v_nova", "v_nova_dk", "v_scarf_sky"), "dusk": ("v_dusk", "v_dusk_dk", "v_scarf_orange"),
              "night": ("v_night", "v_night_dk", "v_scarf_teal"),
              "storm": ("v_storm", "v_storm_dk", "v_scarf_yellow"), "aurora": ("v_aurora", "v_aurora_dk", "v_scarf_cyan"),
-             "polar": ("v_polar", "v_polar_dk", "v_polar_red"), "starfall": ("v_star_suit", "v_star_suit_dk", "v_star_glow")}
+             "polar": ("v_polar", "v_polar_dk", "v_polar_red")}
     c_legs(b, {k: (s, d, ("belt", "pockets")) for k, (s, d, _) in looks.items()},
-           {k: ("v_star_plate" if k == "starfall" else "t_boot_black" if k in ("night", "polar") else "c_boot_coyote", "t_sole", "t_leather_dk") for k in looks})
+           {k: ("t_boot_black" if k in ("night", "polar") else "c_boot_coyote", "t_sole", "t_leather_dk") for k in looks})
     c_tops(b, {k: (s, d, ("zip", "patch", "cuffs")) for k, (s, d, _) in looks.items()})
-    c_gloves(b, {k: ("t_tan" if k == "dusk" else "v_star_plate" if k == "starfall" else "t_black", "t_black_dk") for k in looks})
+    c_gloves(b, {k: ("t_tan" if k == "dusk" else "t_black", "t_black_dk") for k in looks})
     _vega_polar(b)
-    _vega_starfall(b)
     for k, (s, d, scarf) in looks.items():
-        if k in ("polar", "starfall"):
+        if k == "polar":
             continue
         _face(b, k, "t_skin_pale", "t_hair_brown")
         _scarf(b, k, scarf, d)
@@ -1357,8 +1362,8 @@ def _vega_polar(b):
     b.finish(p, "Vest__" + k, "Spine")
 
 
-def _vega_starfall(b):
-    """VEGA Starfall (legendary sample): a star-pilot's suit: a full helmet with a glowing visor, glowing seams,
+def _nine_starfall(b):
+    """NINE Starfall (legendary): a star-pilot's suit: a full helmet with a glowing visor, glowing seams,
     gold shoulder plates and a short cape with the Nova star."""
     k = "starfall"
     p = b.part().box((-H - 0.02, -H - 0.02, HEAD_Z - 0.01), (H + 0.02, H + 0.02, HEAD_Z + HEAD + 0.03), "v_star_plate")
@@ -1391,9 +1396,118 @@ def _vega_starfall(b):
         b.finish(p, "Vest__%s__Knee%s" % (k, side), "Knee" + side)
 
 
+def _voss_commander(b, k):
+    """VOSS Commander (epic): a long double-breasted greatcoat to the knees with a fur collar, gold buttons and
+    epaulettes, a gold-trimmed peaked cap and a sash."""
+    p = b.part().box((-H - 0.05, -H - 0.05, HEAD_Z + HEAD * 0.86), (H + 0.05, H + 0.08, HEAD_Z + HEAD + 0.09), "o_great")
+    p.box((-H - 0.02, -H - 0.02, HEAD_Z + HEAD * 0.76), (H + 0.02, H + 0.02, HEAD_Z + HEAD * 0.86), "o_gold")
+    p.box((-0.17, H + 0.02, HEAD_Z + HEAD * 0.76), (0.17, H + 0.14, HEAD_Z + HEAD * 0.78), "t_black")
+    p.box((-0.06, H + 0.08, HEAD_Z + HEAD * 0.9), (0.06, H + 0.09, HEAD_Z + HEAD + 0.04), "o_gold")           # badge
+    b.finish(p, "Hat__" + k, "Neck")
+    p = b.part().box((-0.15, H + 0.001, HEAD_Z + HEAD * 0.3), (-0.13, H + 0.012, HEAD_Z + HEAD * 0.62), "o_scar")
+    b.finish(p, "Eyes__" + k, "Neck")
+    p = b.part()
+    p.box((-TORSO_W / 2 - 0.03, -D - 0.05, SHOULDER_Z - 0.1), (TORSO_W / 2 + 0.03, D + 0.06, SHOULDER_Z + 0.08), "o_fur")  # collar
+    for z in range(4):
+        zz = WAIST_Z + 0.16 + z * 0.15
+        for x in (-0.16, 0.12):
+            p.box((x, D, zz), (x + 0.04, D + 0.02, zz + 0.04), "o_gold")
+    p.box((0.0, D, WAIST_Z + 0.05), (0.03, D + 0.012, SHOULDER_Z - 0.1), "o_great_dk")                     # the overlap
+    for sx in (-1, 1):
+        p.box((sx * (TORSO_W / 2 - 0.14), -D - 0.03, SHOULDER_Z + 0.0), (sx * (TORSO_W / 2 + 0.08), D + 0.03, SHOULDER_Z + 0.05), "o_gold")
+    for kk in range(10):                                               # a sash from the right shoulder to the left hip
+        x = 0.24 - kk * 0.052
+        z = SHOULDER_Z - 0.12 - kk * 0.065
+        p.box((x - 0.06, D + 0.012, z - 0.065), (x, D + 0.03, z), "o_emerald")
+    b.finish(p, "Vest__" + k, "Spine")
+    p = b.part().box((-TORSO_W / 2 - 0.03, -D - 0.03, KNEE_Z - 0.02), (TORSO_W / 2 + 0.03, D + 0.03, WAIST_Z + 0.06), "o_great")
+    p.box((-0.015, D + 0.03, KNEE_Z - 0.02), (0.015, D + 0.035, WAIST_Z + 0.06), "o_great_dk")
+    p.box((-TORSO_W / 2 - 0.035, -D - 0.035, WAIST_Z - 0.02), (TORSO_W / 2 + 0.035, D + 0.035, WAIST_Z + 0.06), "t_leather_dk")
+    p.box((-0.05, D + 0.035, WAIST_Z - 0.01), (0.05, D + 0.04, WAIST_Z + 0.05), "o_gold")
+    b.finish(p, "Vest__%s__Hips" % k, "Hips")
+
+
+def _patch_hazmat(b, k):
+    """PATCH Hazmat (epic): an orange hazmat suit, a hood with a big clear visor, a twin-filter respirator, taped
+    wrists and the green plus on the chest."""
+    p = b.part().box((-H - 0.04, -H - 0.04, HEAD_Z - 0.02), (H + 0.04, H - 0.06, HEAD_Z + HEAD + 0.08), "p_hazmat")
+    for sx in (-1, 1):
+        p.box((sx * (H + 0.0), -H - 0.04, HEAD_Z - 0.02), (sx * (H + 0.04), H + 0.04, HEAD_Z + HEAD + 0.08), "p_hazmat")
+    p.box((-H - 0.04, H - 0.06, HEAD_Z + HEAD * 0.9), (H + 0.04, H + 0.04, HEAD_Z + HEAD + 0.08), "p_hazmat")
+    p.box((-H, H - 0.06, HEAD_Z - 0.02), (H, H + 0.04, HEAD_Z + HEAD * 0.12), "p_hazmat")
+    p.box((-H + 0.0, H + 0.03, HEAD_Z + HEAD * 0.12), (H - 0.0, H + 0.05, HEAD_Z + HEAD * 0.9), "p_visor")
+    p.box((-H - 0.0, H + 0.04, HEAD_Z + HEAD * 0.86), (H, H + 0.055, HEAD_Z + HEAD * 0.92), "p_hazmat_dk")
+    b.finish(p, "Hat__" + k, "Neck")
+    p = b.part().box((-0.13, H + 0.05, HEAD_Z + HEAD * 0.14), (0.13, H + 0.1, HEAD_Z + HEAD * 0.42), "p_filter")
+    for sx in (-1, 1):
+        p.box((sx * 0.09, H + 0.06, HEAD_Z + HEAD * 0.12), (sx * 0.2, H + 0.13, HEAD_Z + HEAD * 0.3), "t_black")
+        p.box((sx * 0.1, H + 0.13, HEAD_Z + HEAD * 0.14), (sx * 0.19, H + 0.14, HEAD_Z + HEAD * 0.28), "p_plus")
+    b.finish(p, "Mask__" + k, "Neck")
+    b.empty("Eyes__" + k, "Neck")
+    p = b.part()
+    p.box((-0.1, D, CHEST_Z + 0.36), (0.1, D + 0.02, CHEST_Z + 0.42), "p_plus")
+    p.box((-0.03, D, CHEST_Z + 0.29), (0.03, D + 0.02, CHEST_Z + 0.49), "p_plus")
+    p.box((-0.02, D, WAIST_Z + 0.05), (0.02, D + 0.012, CHEST_Z + 0.26), "p_hazmat_dk")                    # zip
+    b.finish(p, "Vest__" + k, "Spine")
+    a = ARM_W / 2
+    for side, sx in (("L", -1), ("R", 1)):
+        cx = sx * ARM_X
+        p = b.part().box((cx - a - 0.015, -a - 0.015, WRIST_Z + 0.02), (cx + a + 0.015, a + 0.015, WRIST_Z + 0.08), "t_black")
+        b.finish(p, "Vest__%s__Elbow%s" % (k, side), "Elbow" + side)
+    p = b.part().box((-TORSO_W / 2 - 0.1, -0.12, HIP_Z - 0.02), (-TORSO_W / 2 - 0.0, 0.14, WAIST_Z + 0.2), "p_filter")
+    p.box((-TORSO_W / 2 - 0.105, -0.025, WAIST_Z + 0.02), (-TORSO_W / 2 - 0.1, 0.045, WAIST_Z + 0.16), "p_plus")
+    p.box((-TORSO_W / 2 - 0.105, -0.08, WAIST_Z + 0.06), (-TORSO_W / 2 - 0.1, 0.1, WAIST_Z + 0.12), "p_plus")
+    b.finish(p, "Vest__%s__Hips" % k, "Hips")
+
+
+def _sable_wildwood(b, k):
+    """SABLE Wildwood (legendary): a forest spirit: a moss ghillie hood with antlers, glowing green eyes behind a bark
+    mask, moss hanging from the shoulders and a long bark-brown coat with glowing runes."""
+    p = b.part().box((-H - 0.012, -H - 0.012, HEAD_Z - 0.01), (H + 0.012, H + 0.025, HEAD_Z + HEAD * 0.75), "s_bark")
+    p.box((-0.15, H + 0.025, HEAD_Z + HEAD * 0.5), (-0.05, H + 0.035, HEAD_Z + HEAD * 0.6), "s_spirit_glow")
+    p.box((0.05, H + 0.025, HEAD_Z + HEAD * 0.5), (0.15, H + 0.035, HEAD_Z + HEAD * 0.6), "s_spirit_glow")
+    p.box((-0.02, H + 0.025, HEAD_Z + HEAD * 0.2), (0.02, H + 0.035, HEAD_Z + HEAD * 0.45), "s_moss_dk")
+    b.finish(p, "Mask__" + k, "Neck")
+    b.empty("Eyes__" + k, "Neck")
+    p = b.part().box((-H - 0.04, -H - 0.07, HEAD_Z + HEAD * 0.72), (H + 0.04, H + 0.02, HEAD_Z + HEAD + 0.08), "s_moss")
+    p.box((-H - 0.04, -H - 0.07, HEAD_Z + HEAD * 0.1), (H + 0.04, -H + 0.08, HEAD_Z + HEAD * 0.72), "s_moss")
+    rng = random.Random(21)
+    for _ in range(18):
+        x, y = rng.uniform(-H, H), rng.uniform(-H - 0.05, H - 0.02)
+        z = HEAD_Z + HEAD + rng.uniform(-0.02, 0.07)
+        p.box((x - 0.035, y - 0.035, z), (x + 0.035, y + 0.035, z + rng.uniform(0.04, 0.1)), "s_moss")
+    for sx in (-1, 1):                                                 # antlers: a beam, then tines
+        bx = sx * 0.16
+        top = HEAD_Z + HEAD + 0.08
+        p.box((bx - 0.03, -0.03, top), (bx + 0.03, 0.03, top + 0.16), "s_antler")
+        p.box((bx, -0.025, top + 0.14), (bx + sx * 0.2, 0.025, top + 0.19), "s_antler")
+        p.box((bx + sx * 0.17, -0.025, top + 0.19), (bx + sx * 0.21, 0.025, top + 0.34), "s_antler")
+        p.box((bx + sx * 0.06, -0.025, top + 0.19), (bx + sx * 0.1, 0.025, top + 0.3), "s_antler")
+        p.box((bx - 0.025, -0.025, top + 0.16), (bx + 0.025, 0.025, top + 0.3), "s_antler")
+    b.finish(p, "Hat__" + k, "Neck")
+    p = b.part()
+    for sx in (-1, 1):                                                 # moss hanging off the shoulders
+        for i in range(4):
+            x = sx * (TORSO_W / 2 - 0.05 - i * 0.07)
+            p.box((x - 0.04, -D - 0.02, SHOULDER_Z - 0.12 - (i % 2) * 0.1), (x + 0.04, D + 0.03, SHOULDER_Z + 0.05), "s_moss")
+    for cz in (0.2, 0.36, 0.52):                                       # glowing runes down the front
+        p.box((-0.04, D, CHEST_Z + cz), (0.04, D + 0.015, CHEST_Z + cz + 0.02), "s_spirit_glow")
+        p.box((-0.01, D, CHEST_Z + cz - 0.04), (0.01, D + 0.015, CHEST_Z + cz + 0.06), "s_spirit_glow")
+    for kk in range(10):
+        x = -0.26 + kk * 0.055
+        z = SHOULDER_Z - 0.04 - kk * 0.07
+        p.box((x, D, z - 0.07), (x + 0.06, D + 0.02, z), "s_sling")
+    b.finish(p, "Vest__" + k, "Spine")
+    p = b.part().box((-TORSO_W / 2 - 0.01, -D - 0.01, KNEE_Z - 0.04), (TORSO_W / 2 + 0.01, D + 0.005, WAIST_Z + 0.04), "s_bark")
+    for i in range(7):                                                 # ragged moss hem
+        x = -TORSO_W / 2 + 0.02 + i * 0.11
+        p.box((x, -D - 0.015, KNEE_Z - 0.1 - (i % 3) * 0.03), (x + 0.09, D + 0.012, KNEE_Z + 0.02), "s_moss")
+    b.finish(p, "Vest__%s__Hips" % k, "Hips")
+
+
 def build_voss(b):
     looks = {"officer": ("o_slate", "o_slate_dk"), "parade": ("o_parade", "o_parade_dk"), "field": ("o_field", "o_field_dk"),
-             "ash": ("o_ash", "o_ash_dk"), "emerald": ("o_emerald", "o_emerald_dk")}
+             "ash": ("o_ash", "o_ash_dk"), "emerald": ("o_emerald", "o_emerald_dk"), "commander": ("o_great", "o_great_dk")}
     c_legs(b, {k: (s, d, ("belt", "stripe")) for k, (s, d) in looks.items()},
            {k: ("t_boot_brown" if k == "field" else "t_boot_black", "t_sole", "t_black_dk") for k in looks})
     c_tops(b, {k: (s, d, ("collar", "cuffs")) for k, (s, d) in looks.items()})
@@ -1401,6 +1515,9 @@ def build_voss(b):
     for k, (s, d) in looks.items():
         _face(b, k, "t_skin_tan", "t_hair_dark")
         b.empty("Mask__" + k, "Neck")
+        if k == "commander":
+            _voss_commander(b, k)
+            continue
         # The scar down the left cheek.
         p = b.part().box((-0.15, H + 0.001, HEAD_Z + HEAD * 0.3), (-0.13, H + 0.012, HEAD_Z + HEAD * 0.62), "o_scar")
         b.finish(p, "Eyes__" + k, "Neck")
@@ -1432,13 +1549,17 @@ def build_voss(b):
 def build_sable(b):
     looks = {"woodland": ("s_coat_olive", "s_coat_olive_dk", "s_tuft_a"), "desert": ("s_coat_sand", "s_coat_sand_dk", "s_tuft_b"),
              "snow": ("s_coat_snow", "s_coat_snow_dk", "s_tuft_c"),
-             "urban": ("s_coat_urban", "s_coat_urban_dk", "s_tuft_d"), "autumn": ("s_coat_autumn", "s_coat_autumn_dk", "s_tuft_e")}
+             "urban": ("s_coat_urban", "s_coat_urban_dk", "s_tuft_d"), "autumn": ("s_coat_autumn", "s_coat_autumn_dk", "s_tuft_e"),
+             "wildwood": ("s_bark", "s_moss_dk", "s_moss")}
     c_legs(b, {k: (s, d, ("pads",)) for k, (s, d, _) in looks.items()},
            {k: ("t_boot_brown", "t_sole", "t_leather_dk") for k in looks})
     c_tops(b, {k: (s, d, ("collar", "pockets", "cuffs")) for k, (s, d, _) in looks.items()})
     c_gloves(b, {k: ("c_glove_olive" if k == "woodland" else "c_glove_tan", "c_canvas_olive_dk") for k in looks})
     for k, (s, d, tuft) in looks.items():
         _face(b, k, "t_skin_tan", "t_hair_dark")
+        if k == "wildwood":
+            _sable_wildwood(b, k)
+            continue
         # The face wrap up to the eyes.
         p = b.part().box((-H - 0.012, -H - 0.012, HEAD_Z - 0.01), (H + 0.012, H + 0.025, HEAD_Z + HEAD * 0.5), "s_wrap")
         p.box((-H - 0.012, -H - 0.012, HEAD_Z + HEAD * 0.46), (H + 0.012, H + 0.03, HEAD_Z + HEAD * 0.5), d)
@@ -1477,7 +1598,8 @@ def build_patch(b):
     looks = {"field": ("p_jacket", "p_jacket_dk", "p_trousers", "p_beanie"), "city": ("p_jacket_grey", "p_jacket_grey_dk", "t_denim", "p_beanie_teal"),
              "winter": ("p_jacket_white", "p_jacket_white_dk", "c_shirt_black", "p_beanie_grey"),
              "forest": ("p_jacket_forest", "p_jacket_forest_dk", "p_trousers", "p_beanie_brown"),
-             "hivis": ("p_jacket_hivis", "p_jacket_hivis_dk", "c_shirt_black", "p_beanie_orange")}
+             "hivis": ("p_jacket_hivis", "p_jacket_hivis_dk", "c_shirt_black", "p_beanie_orange"),
+             "hazmat": ("p_hazmat", "p_hazmat_dk", "p_hazmat", "p_hazmat")}
     c_legs(b, {k: (t, "p_trousers_dk" if k == "field" else "t_black_dk", ("belt", "pockets")) for k, (s, d, t, _) in looks.items()},
            {})
     for k in looks:                                                    # one brown boot and one black (his look)
@@ -1493,6 +1615,9 @@ def build_patch(b):
     c_gloves(b, {k: ("t_black", "t_black_dk") for k in looks})
     for k, (s, d, t, beanie) in looks.items():
         _face(b, k, "t_skin_dark", "t_hair_black", beard=True)
+        if k == "hazmat":
+            _patch_hazmat(b, k)
+            continue
         b.empty("Mask__" + k, "Neck")
         b.empty("Eyes__" + k, "Neck")
         p = b.part().box((-H - 0.015, -H - 0.015, HEAD_Z + HEAD * 0.8), (H + 0.015, H + 0.015, HEAD_Z + HEAD + 0.05), beanie)
@@ -1518,11 +1643,16 @@ def build_patch(b):
 def build_nine(b):
     looks = {"subject": ("n_suit", "n_suit_dk", "n_glow_teal"), "escaped": ("n_suit_dark", "n_suit_dark_dk", "n_glow_amber"),
              "lab": ("n_suit_white", "n_suit_white_dk", "n_glow_green"),
-             "rust": ("n_suit_rust", "n_suit_rust_dk", "n_glow_white"), "void": ("n_suit_void", "n_suit_void_dk", "n_glow_magenta")}
-    c_legs(b, {k: (s, d, ()) for k, (s, d, _) in looks.items()}, {k: ("n_plate", "t_sole", "t_black_dk") for k in looks})
+             "rust": ("n_suit_rust", "n_suit_rust_dk", "n_glow_white"), "void": ("n_suit_void", "n_suit_void_dk", "n_glow_magenta"),
+             "starfall": ("v_star_suit", "v_star_suit_dk", "v_star_glow")}
+    c_legs(b, {k: (s, d, ()) for k, (s, d, _) in looks.items()},
+           {k: ("v_star_plate" if k == "starfall" else "n_plate", "t_sole", "t_black_dk") for k in looks})
     c_tops(b, {k: (s, d, ("cuffs",)) for k, (s, d, _) in looks.items()})
-    c_gloves(b, {k: (d, "n_plate") for k, (s, d, _) in looks.items()})
+    c_gloves(b, {k: ("v_star_plate" if k == "starfall" else d, "n_plate") for k, (s, d, _) in looks.items()})
+    _nine_starfall(b)
     for k, (s, d, glow) in looks.items():
+        if k == "starfall":
+            continue
         # A smooth helmet-head with a glowing visor slit (no face showing).
         p = b.part().box((-H, -H, HEAD_Z), (H, H, HEAD_Z + HEAD), s)
         p.box((-H - 0.01, -H - 0.01, HEAD_Z + HEAD * 0.6), (H + 0.01, H + 0.01, HEAD_Z + HEAD + 0.02), d)

@@ -29,4 +29,13 @@ or `server/migrations/0003_wallet.sql`. The owner's plan: project file `money/pl
   it 2026-12-08: it's the merchant of record and handles sales tax), Apple / Google billing on phones. Each goes in as
   a server-checked purchase that credits gems through `walletApply` with the provider's transaction id as the `ref`,
   plus refund reversals.
-- New skins (art: `art_source/scripts/make_character.py`) and the server's check that a worn skin is owned.
+
+## Skins (0.40.5)
+- Rarity and prices in `WalletRules.RARITY`, the shop in `WalletRules.SHOP` (id `skin:<character>/<skin>`). The first
+  three skins of each character are free; shop skins go on the END of `Characters.SKINS` (the look tag sends the index)
+  and of `PLAYABLE_SKINS` in `art_source/scripts/make_character.py`; then re-run it, `make_hand_skins.py` and
+  `tools/playable_sheet.gd`.
+- Ownership: the server's `Net._set_look` swaps a shop skin the account doesn't own for the free first one (rechecked
+  when the wallet loads or changes). The client keeps owned ids in `Characters.owned` (+ `user://owned_skins.json`);
+  `Characters.skin_of` falls back for unowned ones. AI PMCs pick from `Characters.free_skins`.
+- Each season: add skins to SHOP and a new `SEASON` id. Skins never leave the shop (owner).

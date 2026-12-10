@@ -29,9 +29,45 @@ const KILLS_COUNTED := 10
 ## (owner OK, 2026-12-08) gems for each PvP stash upgrade (OnlineProfile.STASH_ROWS levels; level 1 is the start). The same
 ## upgrades earned money buys (Profile.STASH_UPGRADE_COST): gems only skip the grind (owner 2026-12-08).
 const STASH_GEMS: Array[int] = [0, 150, 350, 700]
-## The shop: id -> {name, char, skin, and "tokens" or "gems"}. Empty until the new skins are made; the 18 skins in the
-## game today stay free (Characters.SKINS).
-const SHOP := {}
+## Skin rarities (owner 2026-12-10): uncommon = a new colour, rare = a bolder colour, epic = a whole new outfit,
+## legendary = a whole outfit with glow and extras. Each has one price; uncommon and rare for tokens, epic and
+## legendary only for gems. Straight buys, rarity and price shown: nothing random.
+const RARITY := {
+	"uncommon": {"name": "UNCOMMON", "color": Color(0.45, 0.8, 0.45), "tokens": 300},
+	"rare": {"name": "RARE", "color": Color(0.4, 0.62, 0.95), "tokens": 600},
+	"epic": {"name": "EPIC", "color": Color(0.74, 0.45, 0.92), "gems": 900},
+	"legendary": {"name": "LEGENDARY", "color": Color(0.95, 0.75, 0.3), "gems": 1500},
+}
+## The shop: skin id -> {name, char, skin, rarity}. The launch skins (0.40.5); every season adds some. Skins stay for
+## good. The first three skins of each character are free for everyone (Characters.SKINS).
+const SHOP := {
+	"skin:vega/storm": {"name": "VEGA STORM", "char": "vega", "skin": "storm", "rarity": "uncommon"},
+	"skin:vega/aurora": {"name": "VEGA AURORA", "char": "vega", "skin": "aurora", "rarity": "rare"},
+	"skin:vega/polar": {"name": "VEGA POLAR", "char": "vega", "skin": "polar", "rarity": "epic"},
+	"skin:voss/ash": {"name": "VOSS ASH", "char": "voss", "skin": "ash", "rarity": "uncommon"},
+	"skin:voss/emerald": {"name": "VOSS EMERALD", "char": "voss", "skin": "emerald", "rarity": "rare"},
+	"skin:voss/commander": {"name": "VOSS COMMANDER", "char": "voss", "skin": "commander", "rarity": "epic"},
+	"skin:sable/urban": {"name": "SABLE URBAN", "char": "sable", "skin": "urban", "rarity": "uncommon"},
+	"skin:sable/autumn": {"name": "SABLE AUTUMN", "char": "sable", "skin": "autumn", "rarity": "rare"},
+	"skin:sable/wildwood": {"name": "SABLE WILDWOOD", "char": "sable", "skin": "wildwood", "rarity": "legendary"},
+	"skin:patch/forest": {"name": "PATCH FOREST", "char": "patch", "skin": "forest", "rarity": "uncommon"},
+	"skin:patch/hivis": {"name": "PATCH HI-VIS", "char": "patch", "skin": "hivis", "rarity": "rare"},
+	"skin:patch/hazmat": {"name": "PATCH HAZMAT", "char": "patch", "skin": "hazmat", "rarity": "epic"},
+	"skin:nine/rust": {"name": "NINE RUST", "char": "nine", "skin": "rust", "rarity": "uncommon"},
+	"skin:nine/void": {"name": "NINE VOID", "char": "nine", "skin": "void", "rarity": "rare"},
+	"skin:nine/starfall": {"name": "NINE STARFALL", "char": "nine", "skin": "starfall", "rarity": "legendary"},
+	"skin:korr/navy": {"name": "KORR NAVY", "char": "korr", "skin": "navy", "rarity": "uncommon"},
+	"skin:korr/plum": {"name": "KORR PLUM", "char": "korr", "skin": "plum", "rarity": "rare"},
+}
+## The paid pass's last tier also gives this legendary (owner: one legendary is the top pass reward).
+const PASS_TOP_SKIN := "skin:nine/starfall"
+
+
+## A shop item's price: {"tokens": n} or {"gems": n}.
+static func price_of(id: String) -> Dictionary:
+	var item: Dictionary = SHOP.get(id, {})
+	var rarity: Dictionary = RARITY.get(item.get("rarity", ""), {})
+	return {"tokens": int(rarity["tokens"])} if rarity.has("tokens") else {"gems": int(rarity.get("gems", 0))}
 ## Gem packs: [gems, price in US cents]. Shown, not sold yet. Same price on every platform (owner).
 const GEM_PACKS := [[500, 499], [1100, 999], [2400, 1999], [6500, 4999]]
 ## Gems a test account may give itself (the server's BLOXOV_TEST_WALLET list): playtesting before real sales.
@@ -85,6 +121,8 @@ static func reward(track: String, tier: int) -> Dictionary:
 			return {"tokens": 150}
 		return {"tokens": 40} if tier % 2 == 0 else {"money": 5000}
 	if track == "paid":
+		if tier == TIERS:
+			return {"gems": 70, "own": PASS_TOP_SKIN}
 		return {"gems": 70} if tier % 5 == 0 else {"tokens": 60}
 	return {}
 

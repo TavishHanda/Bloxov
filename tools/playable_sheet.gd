@@ -3,9 +3,12 @@ extends SceneTree
 ## skin from the back, and one PNG of all six side by side in their first skin.
 ##   xvfb-run -a godot --rendering-driver opengl3 -s tools/playable_sheet.gd -- [out=/some/dir]
 var out := "/tmp/playable_sheet/"
-const CHARACTERS := {"vega": ["nova", "dusk", "night"], "voss": ["officer", "parade", "field"],
-	"sable": ["woodland", "desert", "snow"], "patch": ["field", "city", "winter"], "nine": ["subject", "escaped", "lab"],
-	"korr": ["quartermaster", "scrounger", "frost"]}
+const CHARACTERS := {"vega": ["nova", "dusk", "night", "storm", "aurora", "polar"],
+	"voss": ["officer", "parade", "field", "ash", "emerald", "commander"],
+	"sable": ["woodland", "desert", "snow", "urban", "autumn", "wildwood"],
+	"patch": ["field", "city", "winter", "forest", "hivis", "hazmat"],
+	"nine": ["subject", "escaped", "lab", "rust", "void", "starfall"],
+	"korr": ["quartermaster", "scrounger", "frost", "navy", "plum"]}
 
 
 func _initialize() -> void:

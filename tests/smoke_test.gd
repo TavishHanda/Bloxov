@@ -5291,9 +5291,9 @@ func _section_wallet() -> void:
 		"pass XP: playing, extracting and kills (a PMC and the boss count more); a server crash gives none")
 	var all_free := true
 	for id: String in Characters.SKINS:
-		for skin: String in Characters.SKINS[id]:
+		for skin: String in (Characters.SKINS[id] as Array).slice(0, 3):
 			all_free = all_free and not WalletRules.skin_locked(id, skin, [])
-	_check(all_free, "every skin in the game today stays free")
+	_check(all_free, "the 18 skins from before the shop stay free")
 	var server := _net_peer("WalletServer")
 	var a := _net_peer("WalletA")
 	var fake := FakeStash.new()
@@ -5348,6 +5348,31 @@ func _section_wallet() -> void:
 		and int(got.get("wallet", {}).get("gems", 0)) == 2 * WalletRules.TEST_GEMS - WalletRules.PASS_GEMS - WalletRules.STASH_GEMS[1],
 		"the next PvP stash upgrade for 150 gems: 30 rows")
 	_check((await answer.call("shop_buy", {"id": "skin:nobody/none"})).get("error") == "bad_item", "the shop sells only what it lists")
+	# Shop skins (0.40.5): locked until owned; the server only lets an owner wear one; AI PMCs wear free skins.
+	_check(WalletRules.SHOP.size() == 17 and WalletRules.price_of("skin:vega/storm") == {"tokens": 300}
+		and WalletRules.price_of("skin:vega/polar") == {"gems": 900} and WalletRules.price_of("skin:nine/starfall") == {"gems": 1500},
+		"17 launch skins: uncommon 300 and rare 600 tokens, epic 900 and legendary 1,500 gems")
+	var ai_free := true
+	for n in 60:
+		var pick := Characters.ai_pick(n)
+		ai_free = ai_free and not WalletRules.SHOP.has(WalletRules.skin_id(pick["id"], pick["skin"]))
+	_check(ai_free, "AI PMCs only wear free skins")
+	var tag_polar := "0505"   # VEGA, steps, skin 5 (polar)
+	a.set_look(Operators.to_text(Profile.look) + tag_polar)
+	await _until(func() -> bool: return str(server.matchmaker.players[a_id]["look_sent"]).ends_with(tag_polar))
+	_check(str(server.matchmaker.players[a_id]["look"]).ends_with("0"), "wearing a shop skin you don't own shows the free one to others")
+	var tokens_before := int(a.wallet["tokens"])
+	got = await answer.call("shop_buy", {"id": "skin:vega/storm"})
+	_check(got.get("wallet", {}).get("owned", []).has("skin:vega/storm") and int(got["wallet"]["tokens"]) == tokens_before - 300
+		and Characters.owned.has("skin:vega/storm"), "buying an uncommon skin for 300 tokens; the game remembers it")
+	_check((await answer.call("shop_buy", {"id": "skin:vega/storm"})).get("error") == "owned", "a skin can't be bought twice")
+	got = await answer.call("shop_buy", {"id": "skin:vega/polar"})
+	await _until(func() -> bool: return str(server.matchmaker.players[a_id]["look"]).ends_with("5"))
+	_check(got.get("wallet", {}).get("owned", []).has("skin:vega/polar") and str(server.matchmaker.players[a_id]["look"]).ends_with("5"),
+		"buying the epic for gems: now others see it")
+	_check(Characters.skin_of({"skins": {"voss": "commander"}}, "voss") == "officer" and Characters.skin_of({"skins": {"vega": "polar"}}, "vega") == "polar",
+		"a skin not owned falls back to the first one; an owned one is worn")
+	_check(WalletRules.reward("paid", WalletRules.TIERS).get("own") == "skin:nine/starfall", "the paid pass's last tier gives NINE STARFALL")
 	var rich := a.online_profile.duplicate(true)
 	rich["stash_size"] = [8, 50]
 	a.save_online(rich)
@@ -5364,6 +5389,8 @@ func _section_wallet() -> void:
 	a.go_offline()
 	await _until(func() -> bool: return server.matchmaker.players.is_empty())
 	_check(a.wallet.is_empty(), "going offline forgets the wallet")
+	Characters.owned.clear()
+	DirAccess.remove_absolute(Characters.OWNED_PATH)
 	server.multiplayer.multiplayer_peer.close()
 	for n in [server, a]:
 		n.get_parent().queue_free()
@@ -5535,7 +5562,7 @@ func _section_playables() -> void:
 	Characters.char_of(shared_after["characters"], "sable")["spent"]["u0"] = 1
 	_check(Characters.changes(shared, shared_after)["error"] != "", "but not on a locked one")
 	# Online tags: steps can't be made quieter than VEGA's quietest.
-	_check(Characters.clean_tag("000") == "0050" and Characters.clean_tag("1203") == "1200" and Characters.clean_tag("1202") == "1202" and Characters.clean_tag("x") == "" and Characters.clean_tag("975") == "",
+	_check(Characters.clean_tag("000") == "0050" and Characters.clean_tag("1209") == "1200" and Characters.clean_tag("1202") == "1202" and Characters.clean_tag("x") == "" and Characters.clean_tag("975") == "",
 		"a made-up character tag is cleaned or dropped")
 	var tagged := Operators.to_text(Profile.look) + Characters.net_tag(Characters.fresh())
 	_check(Characters.steps_of_look(tagged, Operators.SLOTS.size()) < 1.0, "VEGA's footsteps carry less far online")
