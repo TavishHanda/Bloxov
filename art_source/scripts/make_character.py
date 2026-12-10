@@ -1226,6 +1226,26 @@ PLAY_SKINS = {
     "k_skin": ("d9a07a", [("cf9670", 0.04)]), "k_cheek": ("c8735a", []), "k_nose": ("c27a5c", []),
     "k_beard": ("b5652a", [("a65b26", 0.12), ("c47434", 0.08)]), "k_beard_dk": ("8a4a1e", []),
     "k_brow": ("7a3f1a", []), "k_lens": ("cfe4ee", [("e8f4fa", 0.2)]),
+    # Shop skins (0.41): each character gets a tokens skin (the regular shop) and a gems skin (gem-only).
+    "v_storm": ("5d6166", [("575b60", 0.05)]), "v_storm_dk": ("43474b", []), "v_scarf_yellow": ("d8b23a", [("cca834", 0.06)]),
+    "v_aurora": ("4a3d6b", [("443862", 0.05)]), "v_aurora_dk": ("322a4a", []), "v_scarf_cyan": ("3fd6c6", [("4ae6d6", 0.08)]),
+    "o_ash": ("6e6a62", [("66625a", 0.05)]), "o_ash_dk": ("4f4c46", []),
+    "o_emerald": ("1f4a3a", [("1c4435", 0.05)]), "o_emerald_dk": ("153328", []),
+    "s_coat_urban": ("5b5f62", [("55595c", 0.05)]), "s_coat_urban_dk": ("404346", []),
+    "s_tuft_d": ("6f7377", [("7e8286", 0.2), ("5a5e62", 0.2)]),
+    "s_coat_autumn": ("6a4228", [("623d25", 0.05)]), "s_coat_autumn_dk": ("4a2e1c", []),
+    "s_tuft_e": ("b5652a", [("c97a34", 0.2), ("8a4a1e", 0.2)]),
+    "p_jacket_forest": ("34452f", [("30402b", 0.05)]), "p_jacket_forest_dk": ("243020", []), "p_beanie_brown": ("6a4a2e", [("62442a", 0.07)]),
+    "p_jacket_hivis": ("d6c23a", [("ccb836", 0.05)]), "p_jacket_hivis_dk": ("a89530", []), "p_beanie_orange": ("e0752a", [("d46d26", 0.07)]),
+    "n_suit_rust": ("8a5a3a", [("815436", 0.05)]), "n_suit_rust_dk": ("613e28", []), "n_glow_white": ("f4f4ea", [("ffffff", 0.15)]),
+    "n_suit_void": ("1e1f26", [("1a1b22", 0.05)]), "n_suit_void_dk": ("121318", []), "n_glow_magenta": ("f04ad8", [("ff8af0", 0.15)]),
+    "k_coat_navy": ("2b3550", [("273049", 0.05)]), "k_coat_navy_dk": ("1c2338", []), "k_cap_yellow": ("d8b23a", [("cca834", 0.07)]),
+    # Rarity samples (0.41, owner: whole new outfits, not only colours). VEGA Polar (epic), VEGA Starfall (legendary).
+    "v_polar": ("d9dcd8", [("cfd2ce", 0.05)]), "v_polar_dk": ("a7aba8", []), "v_fur": ("c9b48e", [("b8a37e", 0.25), ("dccaa4", 0.2)]),
+    "v_polar_red": ("a8452e", [("9a3f2a", 0.05)]), "v_lens_amber": ("f0b04a", [("ffd080", 0.15)]),
+    "v_star_suit": ("1c2238", [("192034", 0.05)]), "v_star_suit_dk": ("121628", []), "v_star_plate": ("3a4466", [("36405f", 0.06)]),
+    "v_star_glow": ("6ff0ff", [("b8faff", 0.15)]), "v_star_gold": ("e0b850", [("f2d27a", 0.12)]), "v_cape": ("2a1f4a", [("251c42", 0.05)]),
+    "k_coat_plum": ("4e2a4a", [("472644", 0.05)]), "k_coat_plum_dk": ("361d33", []), "k_cap_gold": ("c9a23a", [("e0bc56", 0.12)]),
 }
 for _name, (_base, _noise) in PLAY_SKINS.items():
     PALETTE[_name] = _base
@@ -1238,12 +1258,12 @@ for _name, _base, _dark in (("v_scarf_sky_k", "v_scarf_sky", "v_nova_dk"), ("p_b
 
 # Which skins each character has, in order (the first is its default look).
 PLAYABLE_SKINS = {
-    "vega": ["nova", "dusk", "night"],
-    "voss": ["officer", "parade", "field"],
-    "sable": ["woodland", "desert", "snow"],
-    "patch": ["field", "city", "winter"],
-    "nine": ["subject", "escaped", "lab"],
-    "korr": ["quartermaster", "scrounger", "frost"],
+    "vega": ["nova", "dusk", "night", "storm", "aurora", "polar", "starfall"],
+    "voss": ["officer", "parade", "field", "ash", "emerald"],
+    "sable": ["woodland", "desert", "snow", "urban", "autumn"],
+    "patch": ["field", "city", "winter", "forest", "hivis"],
+    "nine": ["subject", "escaped", "lab", "rust", "void"],
+    "korr": ["quartermaster", "scrounger", "frost", "navy", "plum"],
 }
 
 H = HEAD / 2
@@ -1264,12 +1284,18 @@ def _scarf(b, option, skin, dark):
 
 def build_vega(b):
     looks = {"nova": ("v_nova", "v_nova_dk", "v_scarf_sky"), "dusk": ("v_dusk", "v_dusk_dk", "v_scarf_orange"),
-             "night": ("v_night", "v_night_dk", "v_scarf_teal")}
+             "night": ("v_night", "v_night_dk", "v_scarf_teal"),
+             "storm": ("v_storm", "v_storm_dk", "v_scarf_yellow"), "aurora": ("v_aurora", "v_aurora_dk", "v_scarf_cyan"),
+             "polar": ("v_polar", "v_polar_dk", "v_polar_red"), "starfall": ("v_star_suit", "v_star_suit_dk", "v_star_glow")}
     c_legs(b, {k: (s, d, ("belt", "pockets")) for k, (s, d, _) in looks.items()},
-           {k: ("c_boot_coyote" if k != "night" else "t_boot_black", "t_sole", "t_leather_dk") for k in looks})
+           {k: ("v_star_plate" if k == "starfall" else "t_boot_black" if k in ("night", "polar") else "c_boot_coyote", "t_sole", "t_leather_dk") for k in looks})
     c_tops(b, {k: (s, d, ("zip", "patch", "cuffs")) for k, (s, d, _) in looks.items()})
-    c_gloves(b, {k: ("t_tan" if k == "dusk" else "t_black", "t_black_dk") for k in looks})
+    c_gloves(b, {k: ("t_tan" if k == "dusk" else "v_star_plate" if k == "starfall" else "t_black", "t_black_dk") for k in looks})
+    _vega_polar(b)
+    _vega_starfall(b)
     for k, (s, d, scarf) in looks.items():
+        if k in ("polar", "starfall"):
+            continue
         _face(b, k, "t_skin_pale", "t_hair_brown")
         _scarf(b, k, scarf, d)
         # A light helmet with goggles flipped up on the brim.
@@ -1296,8 +1322,78 @@ def build_vega(b):
         b.empty("Eyes__" + k, "Neck")
 
 
+def _vega_polar(b):
+    """VEGA Polar (epic sample): a white parka with a fur-trimmed hood, snow goggles down, a red neck gaiter, the
+    parka's skirt to mid-thigh and a chest harness with a radio."""
+    k = "polar"
+    _face(b, k, "t_skin_pale", "t_hair_brown")
+    p = b.part().box((-H - 0.015, -H - 0.015, HEAD_Z - 0.02), (H + 0.015, H + 0.03, HEAD_Z + HEAD * 0.34), "v_polar_red")
+    b.finish(p, "Mask__" + k, "Neck")
+    p = b.part().box((-0.2, H + 0.02, HEAD_Z + HEAD * 0.48), (0.2, H + 0.05, HEAD_Z + HEAD * 0.7), "t_black")
+    for sx in (-1, 1):
+        p.box((sx * 0.17, H + 0.05, HEAD_Z + HEAD * 0.51), (sx * 0.03, H + 0.065, HEAD_Z + HEAD * 0.67), "v_lens_amber")
+    p.box((-H - 0.02, -0.03, HEAD_Z + HEAD * 0.55), (H + 0.02, 0.03, HEAD_Z + HEAD * 0.62), "t_black")       # strap
+    b.finish(p, "Eyes__" + k, "Neck")
+    # The hood over the head's top, back and sides, with a thick fur rim round the face.
+    p = b.part().box((-H - 0.05, -H - 0.06, HEAD_Z + HEAD * 0.82), (H + 0.05, H + 0.02, HEAD_Z + HEAD + 0.09), "v_polar")
+    p.box((-H - 0.05, -H - 0.06, HEAD_Z + HEAD * 0.1), (H + 0.05, -H + 0.06, HEAD_Z + HEAD * 0.82), "v_polar")
+    for sx in (-1, 1):
+        p.box((sx * (H + 0.0), -H - 0.06, HEAD_Z + HEAD * 0.1), (sx * (H + 0.05), H + 0.02, HEAD_Z + HEAD * 0.82), "v_polar")
+        p.box((sx * (H - 0.03), H + 0.0, HEAD_Z + HEAD * 0.05), (sx * (H + 0.07), H + 0.08, HEAD_Z + HEAD + 0.08), "v_fur")
+    p.box((-H - 0.07, H + 0.0, HEAD_Z + HEAD * 0.88), (H + 0.07, H + 0.08, HEAD_Z + HEAD + 0.1), "v_fur")
+    b.finish(p, "Hat__" + k, "Neck")
+    # The parka's skirt and hem, a harness over the chest, and a radio on the left strap.
+    p = b.part().box((-TORSO_W / 2 - 0.02, -D - 0.02, HIP_Z - 0.2), (TORSO_W / 2 + 0.02, D + 0.02, WAIST_Z + 0.06), "v_polar")
+    p.box((-TORSO_W / 2 - 0.025, -D - 0.025, HIP_Z - 0.2), (TORSO_W / 2 + 0.025, D + 0.025, HIP_Z - 0.15), "v_fur")
+    b.finish(p, "Vest__%s__Hips" % k, "Hips")
+    p = b.part()
+    for sx in (-1, 1):
+        p.box((sx * 0.1, D, CHEST_Z + 0.02), (sx * 0.17, D + 0.03, SHOULDER_Z + 0.01), "v_polar_red")
+        p.box((sx * 0.1, -D - 0.02, SHOULDER_Z - 0.02), (sx * 0.17, D + 0.03, SHOULDER_Z + 0.02), "v_polar_red")
+    p.box((-0.24, D, CHEST_Z + 0.16), (0.24, D + 0.035, CHEST_Z + 0.24), "v_polar_red")
+    p.box((-0.2, D + 0.03, CHEST_Z + 0.32), (-0.1, D + 0.08, CHEST_Z + 0.5), "t_black")                      # radio
+    p.box((-0.18, D + 0.03, CHEST_Z + 0.5), (-0.16, D + 0.05, CHEST_Z + 0.62), "t_black_dk")                 # aerial
+    p.box((-0.18, D + 0.08, CHEST_Z + 0.42), (-0.12, D + 0.085, CHEST_Z + 0.46), "v_lens_amber")
+    b.finish(p, "Vest__" + k, "Spine")
+
+
+def _vega_starfall(b):
+    """VEGA Starfall (legendary sample): a star-pilot's suit: a full helmet with a glowing visor, glowing seams,
+    gold shoulder plates and a short cape with the Nova star."""
+    k = "starfall"
+    p = b.part().box((-H - 0.02, -H - 0.02, HEAD_Z - 0.01), (H + 0.02, H + 0.02, HEAD_Z + HEAD + 0.03), "v_star_plate")
+    p.box((-H - 0.025, -H - 0.025, HEAD_Z + HEAD * 0.75), (H + 0.025, H + 0.025, HEAD_Z + HEAD + 0.035), "v_star_suit")
+    p.box((-0.2, H + 0.02, HEAD_Z + HEAD * 0.38), (0.2, H + 0.035, HEAD_Z + HEAD * 0.66), "v_star_glow")      # visor
+    p.box((-0.02, -H - 0.03, HEAD_Z + HEAD * 0.75), (0.02, H + 0.03, HEAD_Z + HEAD + 0.04), "v_star_gold")    # crest
+    for sx in (-1, 1):
+        p.box((sx * (H + 0.02), -0.06, HEAD_Z + HEAD * 0.3), (sx * (H + 0.06), 0.06, HEAD_Z + HEAD * 0.55), "v_star_gold")
+    b.finish(p, "Head__" + k, "Neck")
+    for slot in ("Hat", "Mask", "Eyes"):
+        b.empty("%s__%s" % (slot, k), "Neck")
+    p = b.part()
+    p.box((-0.015, D, WAIST_Z + 0.05), (0.015, D + 0.012, SHOULDER_Z - 0.05), "v_star_glow")               # seams
+    for sx in (-1, 1):
+        p.box((sx * 0.2, D, WAIST_Z + 0.05), (sx * 0.23, D + 0.012, CHEST_Z + 0.4), "v_star_glow")
+        p.box((sx * (TORSO_W / 2 - 0.16), -D - 0.03, SHOULDER_Z - 0.06), (sx * (TORSO_W / 2 + 0.06), D + 0.03, SHOULDER_Z + 0.04), "v_star_gold")
+    p.box((-0.12, D, CHEST_Z + 0.34), (0.12, D + 0.02, CHEST_Z + 0.5), "v_star_plate")
+    for cx, cz, w, hgt in ((0.0, 0.42, 0.02, 0.06), (0.0, 0.42, 0.06, 0.02)):
+        p.box((cx - w, D + 0.02, CHEST_Z + cz - hgt), (cx + w, D + 0.03, CHEST_Z + cz + hgt), "v_star_glow")
+    # The cape down the back, to the knees, with a gold star.
+    p.box((-TORSO_W / 2 + 0.04, -D - 0.06, KNEE_Z + 0.1), (TORSO_W / 2 - 0.04, -D - 0.02, SHOULDER_Z - 0.02), "v_cape")
+    p.box((-0.06, -D - 0.07, CHEST_Z + 0.2), (0.06, -D - 0.06, CHEST_Z + 0.32), "v_star_gold")
+    p.box((-0.02, -D - 0.07, CHEST_Z + 0.14), (0.02, -D - 0.06, CHEST_Z + 0.38), "v_star_gold")
+    b.finish(p, "Vest__" + k, "Spine")
+    for side, sx in (("L", -1), ("R", 1)):
+        cx = sx * LEG_X
+        p = b.part().box((cx + sx * (LEG_W / 2), -0.015, KNEE_Z + 0.02), (cx + sx * (LEG_W / 2 + 0.012), 0.015, HIP_Z - 0.04), "v_star_glow")
+        b.finish(p, "Vest__%s__Leg%s" % (k, side), "Leg" + side)
+        p = b.part().box((cx - LEG_W / 2 + 0.01, LEG_W / 2 - 0.01, KNEE_Z - 0.06), (cx + LEG_W / 2 - 0.01, LEG_W / 2 + 0.03, KNEE_Z + 0.05), "v_star_gold")
+        b.finish(p, "Vest__%s__Knee%s" % (k, side), "Knee" + side)
+
+
 def build_voss(b):
-    looks = {"officer": ("o_slate", "o_slate_dk"), "parade": ("o_parade", "o_parade_dk"), "field": ("o_field", "o_field_dk")}
+    looks = {"officer": ("o_slate", "o_slate_dk"), "parade": ("o_parade", "o_parade_dk"), "field": ("o_field", "o_field_dk"),
+             "ash": ("o_ash", "o_ash_dk"), "emerald": ("o_emerald", "o_emerald_dk")}
     c_legs(b, {k: (s, d, ("belt", "stripe")) for k, (s, d) in looks.items()},
            {k: ("t_boot_brown" if k == "field" else "t_boot_black", "t_sole", "t_black_dk") for k in looks})
     c_tops(b, {k: (s, d, ("collar", "cuffs")) for k, (s, d) in looks.items()})
@@ -1335,7 +1431,8 @@ def build_voss(b):
 
 def build_sable(b):
     looks = {"woodland": ("s_coat_olive", "s_coat_olive_dk", "s_tuft_a"), "desert": ("s_coat_sand", "s_coat_sand_dk", "s_tuft_b"),
-             "snow": ("s_coat_snow", "s_coat_snow_dk", "s_tuft_c")}
+             "snow": ("s_coat_snow", "s_coat_snow_dk", "s_tuft_c"),
+             "urban": ("s_coat_urban", "s_coat_urban_dk", "s_tuft_d"), "autumn": ("s_coat_autumn", "s_coat_autumn_dk", "s_tuft_e")}
     c_legs(b, {k: (s, d, ("pads",)) for k, (s, d, _) in looks.items()},
            {k: ("t_boot_brown", "t_sole", "t_leather_dk") for k in looks})
     c_tops(b, {k: (s, d, ("collar", "pockets", "cuffs")) for k, (s, d, _) in looks.items()})
@@ -1378,7 +1475,9 @@ def build_sable(b):
 
 def build_patch(b):
     looks = {"field": ("p_jacket", "p_jacket_dk", "p_trousers", "p_beanie"), "city": ("p_jacket_grey", "p_jacket_grey_dk", "t_denim", "p_beanie_teal"),
-             "winter": ("p_jacket_white", "p_jacket_white_dk", "c_shirt_black", "p_beanie_grey")}
+             "winter": ("p_jacket_white", "p_jacket_white_dk", "c_shirt_black", "p_beanie_grey"),
+             "forest": ("p_jacket_forest", "p_jacket_forest_dk", "p_trousers", "p_beanie_brown"),
+             "hivis": ("p_jacket_hivis", "p_jacket_hivis_dk", "c_shirt_black", "p_beanie_orange")}
     c_legs(b, {k: (t, "p_trousers_dk" if k == "field" else "t_black_dk", ("belt", "pockets")) for k, (s, d, t, _) in looks.items()},
            {})
     for k in looks:                                                    # one brown boot and one black (his look)
@@ -1418,7 +1517,8 @@ def build_patch(b):
 
 def build_nine(b):
     looks = {"subject": ("n_suit", "n_suit_dk", "n_glow_teal"), "escaped": ("n_suit_dark", "n_suit_dark_dk", "n_glow_amber"),
-             "lab": ("n_suit_white", "n_suit_white_dk", "n_glow_green")}
+             "lab": ("n_suit_white", "n_suit_white_dk", "n_glow_green"),
+             "rust": ("n_suit_rust", "n_suit_rust_dk", "n_glow_white"), "void": ("n_suit_void", "n_suit_void_dk", "n_glow_magenta")}
     c_legs(b, {k: (s, d, ()) for k, (s, d, _) in looks.items()}, {k: ("n_plate", "t_sole", "t_black_dk") for k in looks})
     c_tops(b, {k: (s, d, ("cuffs",)) for k, (s, d, _) in looks.items()})
     c_gloves(b, {k: (d, "n_plate") for k, (s, d, _) in looks.items()})
@@ -1492,7 +1592,8 @@ def _korr_face(b, option):
 
 def build_korr(b):
     looks = {"quartermaster": ("k_coat", "k_coat_dk", "k_cap"), "scrounger": ("k_coat_brown", "k_coat_brown_dk", "k_cap_olive"),
-             "frost": ("k_coat_grey", "k_coat_grey_dk", "k_cap_white")}
+             "frost": ("k_coat_grey", "k_coat_grey_dk", "k_cap_white"),
+             "navy": ("k_coat_navy", "k_coat_navy_dk", "k_cap_yellow"), "plum": ("k_coat_plum", "k_coat_plum_dk", "k_cap_gold")}
     c_legs(b, {k: ("c_cargo" if k != "frost" else "c_shirt_black", "c_cargo_dk", ("belt", "pockets")) for k in looks},
            {k: ("t_boot_brown", "t_sole", "t_leather_dk") for k in looks})
     c_tops(b, {k: (s, d, ("collar", "pockets", "cuffs")) for k, (s, d, _) in looks.items()})
