@@ -92,7 +92,7 @@ static func reload_pitch(id: String) -> float:
 
 
 ## The second gun of each type (0.36.42) uses its type's sounds, at its own pitch (ItemDB "shot_pitch").
-const SOUND_OF := {"viper": "pistol", "hornet": "smg", "brawler": "shotgun", "talon": "sniper"}
+const SOUND_OF := {"viper": "pistol", "hornet": "smg", "brawler": "shotgun", "talon": "sniper", "arclight": "sniper"}
 
 
 ## The shot sound of gun `id` ("" or a gun without its own: the original). The near sound: today's file.

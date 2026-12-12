@@ -21,7 +21,7 @@ const MOST := 5
 const AI_NAMES := {"scav": "Scav", "sniper": "Sniper", "raider": "Raider", "boss": "Bon", "player": "PMC", "pmc_ai": "PMC",
 	# (Riptide, 0.35.34)
 	"deckhand": "Deckhand", "trooper": "Exion Trooper", "guard_riptide": "Guard", "boss_raijin": "Raijin", "boss_ace": "Ace",
-	"boss_orbit": "Orbit"}
+	"boss_orbit": "Orbit", "boss_volt": "Volt", "spotter_volt": "Spotter"}
 
 ## [killer, victim, colour, seconds left]
 var _lines: Array = []

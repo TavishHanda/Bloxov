@@ -190,6 +190,9 @@ func _loading_players() -> bool:
 func _spawn_boss(b: Dictionary = {}) -> void:
 	if b.is_empty():
 		b = boss
+	if b.get("perches", false):
+		_spawn_perch_boss(b)
+		return
 	var zone := {}
 	for z in zones:
 		if z.get("name", "") == b.get("zone", ""):
@@ -249,6 +252,42 @@ func _spawn_boss(b: Dictionary = {}) -> void:
 		guard.body_name = String(names[i]) if i < names.size() else the_boss.body_name + "'s Guard"   # (owner, 0.12.39)
 		guard.stays_home = true   # (owner: Bon and his guards patrol their area, they don't run to every gunshot)
 		guard.leash = the_boss.leash
+
+
+## A boss who lives on the map's perches (0.40.8, the park's Volt, owner OK'd): he starts on the highest one no
+## loading player is in sight of (his home), his guards go to the ground below it, and he takes it from there
+## (Volt.take_perches). Snipers never share the map with him (its "snipers" is 0).
+func _spawn_perch_boss(b: Dictionary) -> void:
+	var perches: Array[Marker3D] = []
+	for child in get_children():
+		if child is Marker3D and child.get_meta("perch", false):
+			perches.append(child as Marker3D)
+	if perches.is_empty():
+		return
+	var spots := perches.duplicate()
+	if _start_guard_on():
+		var players := RaidScope.nodes(self, &"player")
+		spots.assign(spots.filter(func(m: Marker3D) -> bool: return not _seen_from_any(m.global_position, players)))
+		if spots.is_empty():
+			if not _pending_bosses.has(b):
+				_pending_bosses.append(b)
+			return
+	spots.sort_custom(func(a: Marker3D, c: Marker3D) -> bool: return a.global_position.y > c.global_position.y)
+	var start: Marker3D = spots[0]
+	var the_boss := (load(String(b["scene"])) as PackedScene).instantiate() as Scav
+	if boss_spawned == null:
+		boss_spawned = the_boss
+	bosses_spawned.append(the_boss)
+	get_parent().add_child(the_boss)
+	the_boss.global_position = start.global_position
+	var guards: Array[Scav] = []
+	var names: Array = b.get("guard_names", [])
+	for i in int(b.get("guards", 0)):
+		var guard := (load(String(b["guard_scene"])) as PackedScene).instantiate() as Scav
+		get_parent().add_child(guard)
+		guard.body_name = String(names[i]) if i < names.size() else the_boss.body_name + "'s Guard"
+		guards.append(guard)
+	the_boss.call("take_perches", perches, start, guards)
 
 
 ## Raid start with zones: each zone's own scavs and Raiders, then the roamers.

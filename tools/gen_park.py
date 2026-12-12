@@ -695,7 +695,7 @@ def gate():
     box(188, 20.0, 296.6, 192, 23.0, 297.0, "yellow")                  # clock faces
     box(188, 20.0, 311.0, 192, 23.0, 311.4, "yellow")
     x, z = G(190, 312.5)
-    perches.append((x, 16.0, z, 0, 1))
+    perches.append((x, 16.0, z, 0, 1, G(182.0, 309.5)))   # (ground: out of the stair's door, for his spotters)
     room(194.3, 204, 300, 311, 0, 4.0, "wall", n=[door(199)], e=[window(305.5, 2.4, 1.0, 2.0)], s=[window(199, 2.0)])
     add_loot("Tickets", "safe", 202.5, 0, 309, -90, table="safe")
     footprint(194.3, 300, 204, 311)
@@ -1116,7 +1116,7 @@ def coaster():
     wall("u", 44.2, 56, 64, 21.0, 1.1, "steel", t=0.2)
     wall("v", 63.8, 44, 58, 21.0, 1.1, "steel", t=0.2)
     x, z = G(60, 50)
-    perches.append((x, 21.0, z, 1, 1))
+    perches.append((x, 21.0, z, 1, 1, G(44.0, 47.5)))
     label("LIFT HILL", 52, 40)
     add_loot("LiftHill", "crate", 58, 21.0, 46)
 
@@ -1130,7 +1130,7 @@ def drop_tower():
         wall(along, at, a, b, 42.0, 1.1, "steel", t=0.2)
     box(172, 46.2, 71, 188, 46.5, 93, "red", solid=False)                     # the hat
     x, z = G(180, 91)
-    perches.append((x, 42.0, z, 0, 1))
+    perches.append((x, 42.0, z, 0, 1, G(180.0, 98.0)))
     add_loot("Bunker", "crate", 174, 42.0, 73)
     add_loot("Bunker", "safe", 186, 42.0, 91, 180)
     add_loot("Bunker", "locker", 174, 42.0, 91, 90)
@@ -1186,7 +1186,7 @@ def sky_wheel():
     wall("v", 286.2, 155, 161, 24.0, 1.1, "steel", t=0.2)
     wall("v", 297.8, 155, 161, 24.0, 1.1, "steel", t=0.2)
     x, z = G(292, 157)
-    perches.append((x, 24.0, z, -1, 0))
+    perches.append((x, 24.0, z, -1, 0, G(284.0, 162.5)))
     add_loot("SkyWheel", "crate", 296, 24.0, 157)
 
 
@@ -1656,7 +1656,7 @@ ZONE_SPOTS = {
 }
 ROAMER_SPOTS = [(45, 160), (318, 150), (200, 42), (240, 300)]
 AI_ROAMERS = 2
-AI_SNIPERS = 1
+AI_SNIPERS = 0   # (0.40.8: the perches are Volt's now)
 AI_LOOKS = {}
 
 
@@ -1678,10 +1678,14 @@ def spawner_meta():
     scavs = sum(z[5] for z in AI_ZONES) + AI_ROAMERS
     raiders = sum(z[6] for z in AI_ZONES)
     return (f'metadata/spawner = {{"zones": [{zones}], "roamers": {AI_ROAMERS}, "snipers": {AI_SNIPERS}, '
-            f'"initial_count": 0, "max_alive": 32, "scav_budget": {scavs + 8}, '
+            f'"initial_count": 0, "bosses": [{VOLT}], "max_alive": 32, "scav_budget": {scavs + 8}, '
             f'"raider_budget": {raiders + 3}, "scav_interval_min": 40.0, "scav_interval_max": 60.0, '
             f'"raider_times": PackedFloat32Array(200, 400, 560), "min_distance_from_player": 40.0}}')
 
+
+# Volt (0.40.8, owner OK'd 2026-12-12): the sniper boss on the four perches, his two spotters on the ground below him.
+VOLT = ('{"perches": true, "guards": 2, "chance": 1.0, "scene": "res://scenes/boss_volt.tscn", '
+        '"guard_scene": "res://scenes/spotter_volt.tscn", "guard_names": ["Volt\'s Spotter", "Volt\'s Spotter"]}')
 
 # The minimap shows only these labels (the rest are notes for the pictures).
 MAP_LABELS = {"THE HUB", "MAIN GATE", "FRONTIER STREET", "THE MIDWAY", "COASTER", "DROP TOWER", "SKY WHEEL",
@@ -1950,9 +1954,11 @@ def write_scene():
     for i, (x, y, z, zone) in enumerate(enemy_spawns):
         out += [f'[node name="EnemySpawn{i + 1}" type="Marker3D" parent="EnemySpawns"]', f"transform = {xform(x, y + 0.1, z)}"]
         out += ([f'metadata/zone = "{zone}"'] if zone else []) + [""]
-    for i, (x, y, z, fx, fz) in enumerate(perches):
+    for i, (x, y, z, fx, fz, (gx, gz)) in enumerate(perches):
+        # (0.40.8: "ground" is where Volt's spotters keep watch while he is up there)
         out += [f'[node name="Perch{i + 1}" type="Marker3D" parent="EnemySpawns"]', f"transform = {xform(x, y + 0.3, z)}",
-                "metadata/perch = true", f"metadata/face = Vector3({fx}, 0, {fz})", ""]
+                "metadata/perch = true", f"metadata/face = Vector3({fx}, 0, {fz})",
+                f"metadata/ground = Vector3({fmt(gx)}, 0, {fmt(gz)})", ""]
     with open(OUT, "w") as f:
         f.write("\n".join(out))
 

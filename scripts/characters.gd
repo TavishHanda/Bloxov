@@ -37,7 +37,7 @@ const BOUNTY_RANKS: Array[float] = [1.0, 1.5, 2.0]
 ## What a kill's target (the AI's scene name, or "player") counts as. AI PMCs and players are both "pmc" (owner:
 ## an AI PMC is a PMC, there to fill the lobby).
 const KIND_OF := {"scav": "scav", "sniper": "scav", "deckhand": "scav", "raider": "raider", "trooper": "raider",
-	"guard_riptide": "raider", "boss_ace": "raider", "boss_orbit": "raider", "boss": "boss", "boss_raijin": "boss",
+	"guard_riptide": "raider", "boss_ace": "raider", "boss_orbit": "raider", "boss": "boss", "boss_raijin": "boss", "boss_volt": "boss", "spotter_volt": "raider",
 	"player": "pmc", "pmc_ai": "pmc"}
 
 ## The two starters: a new player picks one for free; the other unlocks for STARTER_PRICE (owner, 2026-11-20).

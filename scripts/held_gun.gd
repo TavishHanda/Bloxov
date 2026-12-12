@@ -7,7 +7,7 @@ extends RefCounted
 
 ## Weapon item id -> its model, assets/models/guns/<name>.glb.
 const MODELS := {"ak": "hound", "reaper": "reaper", "pistol": "stinger", "smg": "wasp", "shotgun": "mauler", "sniper": "lancer",
-	"viper": "viper", "hornet": "hornet", "brawler": "brawler", "talon": "talon"}
+	"viper": "viper", "hornet": "hornet", "brawler": "brawler", "talon": "talon", "arclight": "arclight"}
 
 
 ## A new instance of weapon `id`'s model (nodes Body, Mag, Muzzle, Grip, Sight, Optic, Fore: see make_gun.py).
