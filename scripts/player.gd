@@ -934,9 +934,14 @@ func _on_died() -> void:
 	being_revived = false
 	heal_time_left = 0.0
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	var tween := create_tween().set_parallel(true)
-	tween.tween_property(head, "position:y", 0.35, 0.6).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-	tween.tween_property(head, "rotation:z", 1.2, 0.6)
+	# (0.40.7) The fall: the knees go first (a short sag), then you drop to the ground, rolling onto your side and
+	# looking a little down; the end screen's dark red fade plays over it.
+	var tween := create_tween()
+	tween.tween_property(head, "position:y", head.position.y - 0.25, 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.tween_property(head, "position:y", 0.35, 0.55).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	var roll := create_tween().set_parallel(true)
+	roll.tween_property(head, "rotation:z", 1.25, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	roll.tween_property(head, "rotation:x", head.rotation.x - 0.25, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 ## The picked character's traits (0.37.0, see Characters): movement, stamina, jumping and noise here; the gun reads
