@@ -83,8 +83,8 @@ var _decor_layer: CanvasLayer
 func _ready() -> void:
 	get_tree().paused = false
 	LoadingScreen.curtain(self)   # (0.30.8: over the first frames, until it's drawing smoothly)
-	ShaderWarm.gentle = true   # (0.40.8: the raid's shaders keep building while you walk round, a little at a time)
-	add_child(StartupTimes.new())   # (0.40.8: the raid's progress in the corner while it gets ready)
+	ShaderWarm.gentle = true   # (0.40.11: the raid's shaders keep building while you walk round, a little at a time)
+	add_child(StartupTimes.new())   # (0.40.11: the raid's progress in the corner while it gets ready)
 	add_child(preload("res://scripts/tree_prebuild.gd").new())   # (the raid's trees, a bit each frame; 0.29.8)
 	var level: Node3D = LEVEL.instantiate()
 	level.name = "Level"

@@ -2648,7 +2648,7 @@ func _section_hideout_world() -> void:
 		if node is Button:
 			title_buttons.append(String((node as Button).text))
 	_check(title_buttons.slice(0, 4) == ["PLAY", "OPTIONS", "PRIVACY", "CREDITS"], "main screen: PLAY, OPTIONS, PRIVACY, CREDITS %s" % str(title_buttons))
-	# 0.40.8 (owner: load in instantly): no loading bar; PLAY is up straight away and the shaders build behind it
+	# 0.40.11 (owner: load in instantly): no loading bar; PLAY is up straight away and the shaders build behind it
 	# (headless: nothing to build). The load-times line knows the game is running and the raid is ready.
 	_check(title.ready_to_play and title._play_button.visible and ShaderWarm.is_ready() and ShaderWarm.is_done()
 		and ShaderWarm.progress() == 1.0 and StartupTimes.check() and StartupTimes.raid_progress() == 1.0

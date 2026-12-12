@@ -14,7 +14,7 @@ extends Node
 ## 0.34.13 (owner: "its the getting ready that takes a long time"): the hideout's come first now, so the title screen
 ## only waits for those (a few seconds) and the raid's finish behind the buttons. Leaving the title stops the rest:
 ## the hideout and the raid build whatever's left themselves, as before.
-## 0.40.8 (owner: "load in instantly, where u can kinda mess around (maybe in the hideout?) while everything is
+## 0.40.11 (owner: "load in instantly, where u can kinda mess around (maybe in the hideout?) while everything is
 ## loading"): nothing waits for it any more. PLAY is up straight away; leaving the title drops the hideout's stand-ins
 ## that are left (the hideout builds its own as it draws), and the raid's carry on in the hideout: gently while you walk
 ## round (one now and then, when frames are quick), at full speed while a menu is up (a still screen hides the
@@ -37,9 +37,9 @@ static var _started := false
 static var _ready_total := 0
 static var _total := 0
 static var _drawn := 0
-## (0.40.8) True while you walk round the hideout: one stand-in at most every few frames, and only after a quick frame.
+## (0.40.11) True while you walk round the hideout: one stand-in at most every few frames, and only after a quick frame.
 static var gentle := false
-## (0.40.8) True while the hideout's curtain waits for smooth frames: nothing is drawn.
+## (0.40.11) True while the hideout's curtain waits for smooth frames: nothing is drawn.
 static var held := false
 ## Frames between stand-ins while gentle, and the slowest frame (ms) that lets one through.
 const GENTLE_EVERY := 4
@@ -65,7 +65,7 @@ static func start(tree: SceneTree) -> void:
 	tree.root.add_child.call_deferred(_running)
 
 
-## Leaving the title for the hideout (0.40.8): the hideout's stand-ins still waiting are dropped (the hideout builds its
+## Leaving the title for the hideout (0.40.11): the hideout's stand-ins still waiting are dropped (the hideout builds its
 ## own shaders as it draws them), so only the raid's are left to build in there.
 static func skip_hideout() -> void:
 	if _running == null or _running._hideout_view == null:
@@ -183,7 +183,7 @@ func _process(_delta: float) -> void:
 	if _queue.is_empty():
 		_done = true
 		_running = null
-		LoadingScreen.setup_done()   # (the browser has every shader built now; 0.40.8: was the title screen's job)
+		LoadingScreen.setup_done()   # (the browser has every shader built now; 0.40.11: was the title screen's job)
 		queue_free()
 		return
 	if held:

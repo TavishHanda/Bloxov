@@ -237,7 +237,7 @@ static func curtain(scene: Node) -> void:
 	picture.modulate = Color(0.45, 0.4, 0.38)   # (as dark as the title screen's shade)
 	layer.add_child(picture)
 	scene.add_child(layer)
-	ShaderWarm.held = true   # (0.40.8: the raid's shaders wait while the curtain waits for smooth frames)
+	ShaderWarm.held = true   # (0.40.11: the raid's shaders wait while the curtain waits for smooth frames)
 	_lift.call_deferred(layer, picture)
 
 

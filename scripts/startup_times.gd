@@ -1,6 +1,6 @@
 class_name StartupTimes
 extends CanvasLayer
-## How long the game took to get ready, and how close the raid is (0.40.8, owner: "it takes like 45 seconds to a
+## How long the game took to get ready, and how close the raid is (0.40.11, owner: "it takes like 45 seconds to a
 ## minute to load and u cant do anything"). PLAY no longer waits for anything, so this small line in the bottom corner
 ## of the title screen and the hideout is the only sign of what's still loading: "RAID GETTING READY 64%" while the
 ## raid's shaders build (ShaderWarm) and its map files download (WebPacks), then "RAID READY" for a few seconds.

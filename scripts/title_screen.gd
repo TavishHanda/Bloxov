@@ -13,7 +13,7 @@ extends Node3D
 ## Then the buttons fade in and the picture starts drifting.
 ## 0.34.13 (owner: "its the getting ready that takes a long time"): the bar waits only for the hideout's shaders (built
 ## first) and the hideout, so PLAY comes up in seconds; the raid's finish building behind the buttons.
-## 0.40.8 (owner: "it takes like 45 seconds to a minute to load and u cant do anything... load in instantly, where u can
+## 0.40.11 (owner: "it takes like 45 seconds to a minute to load and u cant do anything... load in instantly, where u can
 ## kinda mess around (maybe in the hideout?) while everything is loading"): no loading bar any more. PLAY is up as soon
 ## as the game starts; the shaders keep building behind you, here and in the hideout (ShaderWarm), and a small line at
 ## the bottom says how long each part took (StartupTimes) and how close the raid is to ready.
@@ -102,8 +102,8 @@ func _ready() -> void:
 	_build_ui()
 	_drift()
 	ShaderWarm.gentle = false
-	ShaderWarm.start(get_tree())   # builds the hideout's shaders, then the raid's, behind the buttons (0.29.5, 0.40.8)
-	add_child(StartupTimes.new())   # (0.40.8: how long each part took, and the raid's progress)
+	ShaderWarm.start(get_tree())   # builds the hideout's shaders, then the raid's, behind the buttons (0.29.5, 0.40.11)
+	add_child(StartupTimes.new())   # (0.40.11: how long each part took, and the raid's progress)
 	StartupTimes.mark_started()
 	# The hideout loads in the background, so PLAY is quick (on the web, without threads, in one go a moment from now).
 	if OS.has_feature("threads") or DisplayServer.get_name() == "headless":
@@ -158,7 +158,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Into the hideout.
 func play() -> void:
-	ShaderWarm.skip_hideout()   # (0.40.8: the hideout builds its own as it draws; the raid's carry on in there)
+	ShaderWarm.skip_hideout()   # (0.40.11: the hideout builds its own as it draws; the raid's carry on in there)
 	_play_button.disabled = true
 	_play_button.text = "LOADING..."
 	var scene := _hideout
