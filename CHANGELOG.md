@@ -23,6 +23,10 @@ hideout".
 - The first walk round the hideout may hitch a little the first time on a new browser (its shaders are built as it
   draws them), the trade the owner accepted for not waiting.
 
+## 0.40.10 (The Medic is Mercy)
+The owner (2026-12-12) picked a name for the meds trader: **Mercy** (was the placeholder "Medic"). Her trader tab,
+quests ("Mercy: Hand in 3 bandages...") and hideout station use it. Nothing else changes.
+
 ## 0.40.7 (The extract moment and other unfinished bits)
 The owner (2026-12-11) OK'd fixing everything on the unfinished-parts list (project doc "Bloxov: unfinished parts
 before Steam"). This update does the small ones; the big ones (first-person animations, sounds, rejoining, Steam
