@@ -185,11 +185,12 @@ jobs:
           curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_win64.exe.zip"
           curl -fsSL --retry 3 --retry-delay 10 --retry-all-errors -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz" \
             || curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o templates.tpz "https://downloads.godotengine.org/?version=${GODOT_VERSION}&flavor=stable&slug=export_templates.tpz&platform=templates"
-          mkdir -p /c/godot
-          unzip -q godot.zip -d /c/godot
+          # (2026-12-12) The Windows runner's Git Bash no longer has unzip: 7-Zip (on the runner image) unpacks instead.
+          mkdir -p /c/godot tpl
+          (cd /c/godot && 7z x -y "$GITHUB_WORKSPACE/godot.zip" > /dev/null)
           tpl_dir="$APPDATA/Godot/export_templates/${GODOT_VERSION}.stable"
           mkdir -p "$tpl_dir"
-          unzip -q templates.tpz "templates/windows*" "templates/version.txt" -d tpl
+          (cd tpl && 7z x -y ../templates.tpz "templates/windows*" "templates/version.txt" > /dev/null)
           mv tpl/templates/* "$tpl_dir/"
           rm templates.tpz
           echo "GODOT=/c/godot/Godot_v${GODOT_VERSION}-stable_win64_console.exe" >> "$GITHUB_ENV"

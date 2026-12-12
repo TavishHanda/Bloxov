@@ -2,7 +2,7 @@ class_name Operators
 ## Your character (0.21.6, owner picked "both" for the wardrobe: pick an operator, then change any part). An operator is
 ## a ready-made look for the PMC model; CUSTOMIZE changes single parts. Looks only: nothing here changes how you play.
 ## Online, your look goes to the others in your raid (as text, `to_text`), so they see your character.
-## The names are placeholders until the owner names them.
+## The names were OK'd by the owner (2026-12-11).
 
 ## The PMC model's outfit parts and their options (assets/models/characters/pmc.glb, "Slot__option" nodes; the smoke
 ## test checks this matches the model). In the order the wardrobe lists them.

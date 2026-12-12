@@ -34,6 +34,7 @@ var ammo_hud: AmmoHUD
 var crosshair: CrosshairHUD
 var timer_hud: TimerHUD
 var kill_feed: KillFeedHUD
+var teammate_alert: TeammateAlertHUD
 var prompt_hud: PromptHUD
 var extract_hud: ExtractHUD
 var map_hud: MapHUD
@@ -138,6 +139,8 @@ func _ready() -> void:
 	add_child(extract_hud)
 	downed_hud = DownedHUD.new(player)
 	add_child(downed_hud)
+	teammate_alert = TeammateAlertHUD.new()
+	add_child(teammate_alert)
 	tips = RaidTips.new(player, extract_hud)
 	add_child(tips)
 	damage_indicator.add_child(DamageArrowHUD.new())
@@ -286,6 +289,7 @@ func _process(delta: float) -> void:
 	for element: CanvasItem in [health_hud, ammo_hud, hotbar, crosshair, prompt_hud, extract_hud, world_labels, downed_hud, tips]:
 		element.visible = not loot_ui.visible and not end_screen.visible and not spectator.visible and not free_cam.active
 	tips.visible = tips.visible and not touch.editing
+	teammate_alert.visible = not end_screen.visible and not free_cam.active
 	_scale_for_phone()
 	# Spectating a teammate: their name tag stays.
 	world_labels.visible = world_labels.visible or spectator.visible

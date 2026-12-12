@@ -4,7 +4,7 @@ extends RefCounted
 ## needs that level's quests done (and, for some, some money spent with the trader: Traders.LIST "spent"). Only the
 ## quests for a trader's next level are open. Kills and extracts only count once you get out alive (owner); hand-ins
 ## take items found in raid (ItemStack.found) from your stash and loadout. Every quest pays a small reward.
-## No quests for killing other players (owner). Names and text are placeholders until the owner renames them.
+## No quests for killing other players (owner). Names and text approved by the owner (2026-12-11).
 
 ## kind "kill": `target` is the AI's scene name (scav, sniper, raider, boss; none = any), or "ai" for any AI but never a
 ## player (0.35.23, owner: the Mauler quest counts scavs, Raiders, guards and bosses), optional `weapon` = the gun's item id.

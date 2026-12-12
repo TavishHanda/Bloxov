@@ -25,6 +25,8 @@ var extract_used_id := ""
 var loot_value := 0
 ## "Name xN" lines describing what the player had when the raid ended.
 var loot_summary: PackedStringArray = []
+## The same loot for the end screen's pictures (0.40.7): [[item id, count, title], ...].
+var loot_items: Array = []
 
 
 func _ready() -> void:
@@ -196,12 +198,14 @@ func _character_ended() -> void:
 ## lost (owner, 0.14.19).
 func _tally_loot() -> void:
 	loot_summary.clear()
+	loot_items.clear()
 	loot_value = 0
 	var kept: Array = player.inventory.secure.stacks if result != "extracted" else []
 	for stack in player.inventory.all_stacks():
 		if stack in kept:
 			continue
 		loot_summary.append(stack.title() + (" x%d" % stack.count if stack.count > 1 else ""))
+		loot_items.append([stack.id, stack.count, stack.title()])
 		loot_value += stack.value()
 
 
