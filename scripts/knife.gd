@@ -26,7 +26,7 @@ const KILL_SOUND := preload("res://audio/kill.wav")
 
 var _swing_left := 0.0
 var _hit_pending := false
-## Your right hand with the knife (HandItem.load_hands, 0.40.13), and which way this swing goes (they alternate:
+## Your right hand with the knife (HandItem.load_hands, 0.40.15), and which way this swing goes (they alternate:
 ## a forehand slash to the left, then a backhand back to the right).
 var _blade: Node3D
 var _backhand := false
@@ -71,7 +71,7 @@ func _process(delta: float) -> void:
 		_blade.visible = false
 
 
-## The slash (0.40.13): the hand comes up on one side with the blade cocked back, sweeps across the middle of the
+## The slash (0.40.15): the hand comes up on one side with the blade cocked back, sweeps across the middle of the
 ## screen (the blade connects as it crosses) and drops away on the other. t = 0..1 of the swing.
 func _pose_blade(t: float) -> void:
 	pose_swing(_blade, t, _backhand)
