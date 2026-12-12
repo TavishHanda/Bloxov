@@ -1,5 +1,5 @@
 extends SceneTree
-# Renders the first-person item and knife animations (0.40.8, HandItem.pose_at, Knife.pose_swing) as contact sheets.
+# Renders the first-person item and knife animations (0.40.9, HandItem.pose_at, Knife.pose_swing) as contact sheets.
 # xvfb-run -a godot --rendering-driver opengl3 -s tools/hand_anim_view.gd -- out=/tmp/hands [anims=grenade,drink] [steps=6]
 # Writes <out>-<anim>.png: one row of frames (t from 0 to 1) per animation, each frame 640x360.
 const ANIMS := ["grenade", "throw", "drink", "pills", "bandage", "medkit", "trauma_kit", "knife", "knife_back"]
