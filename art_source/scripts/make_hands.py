@@ -82,6 +82,7 @@ GUNS = {
     "hornet": {"grip": (0.036, 0.046, -14, 0.0), "fore": (0.062, 0.064)},
     "brawler": {"grip": (0.036, 0.048, -16, 0.0), "fore": (0.07, 0.062)},
     "talon": {"grip": (0.036, 0.046, -16, 0.0), "fore": (0.062, 0.062)},
+    "arclight": {"grip": (0.038, 0.048, -14, 0.0), "fore": (0.066, 0.066)},
 }
 F = 0.022   # finger thickness (0.017 until 0.32.2, owner: "the hands are too skinny")
 

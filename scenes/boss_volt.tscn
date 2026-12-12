@@ -1,0 +1,59 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/boss.tscn" id="1_boss"]
+[ext_resource type="Script" path="res://scripts/volt.gd" id="2_volt"]
+
+[node name="Boss" instance=ExtResource("1_boss")]
+script = ExtResource("2_volt")
+body_name = "Volt"
+move_speed = 3.8
+sight_range = 140.0
+view_angle_deg = 140.0
+give_up_time = 10.0
+search_time = 8.0
+hearing_mult = 1.0
+stays_home = false
+guard_leash = 0.0
+excursions = 0
+outside_patrol = 0.0
+flank_chance = 0.0
+never_cover = false
+chase_range = 0.0
+sneak_range = 0.0
+spot_time_far = 2.0
+reaction_time = 0.5
+reaction_time_far = 1.0
+aim_time = 1.0
+shoot_range = 130.0
+burst_size = 1
+burst_cooldown_min = 2.8
+burst_cooldown_max = 4.0
+shot_damage = 75
+accuracy_near = 0.85
+accuracy_far = 0.55
+accuracy_range = 100.0
+accuracy_long = 0.5
+min_distance = 0.0
+cover_cooldown = 9999.0
+heals = 1
+holds_position = true
+glint = true
+shot_pitch = 0.55
+shot_volume_db = 4.0
+shot_unit_size = 30.0
+loot_table = "boss"
+min_drops = 3
+max_drops = 5
+extra_drops = PackedStringArray("storm_cell")
+armor = "armor_assault"
+helmet = "helmet_assault"
+gear_holds = true
+weapon_drop_chance = 1.0
+weapon_drop = "arclight"
+loadout = "arclight"
+drop_parts = PackedStringArray()
+held_model = "arclight"
+net_kind = 7
+
+[node name="Health" parent="." index="2"]
+max_health = 300

@@ -6,9 +6,10 @@ extends Node
 
 const REMOTE_SCENE := preload("res://scenes/remote_player.tscn")
 ## Puppet copies of the server's scavs and Raiders (by kind: 0 scav, 1 Raider, 2 sniper, 3 boss, 4 Deckhand and
-## 5 Exion Trooper, Riptide's own, 0.35.34; 6 AI PMC, 0.36.1, was 4 on its branch).
+## 5 Exion Trooper, Riptide's own, 0.35.34; 6 AI PMC, 0.36.1, was 4 on its branch; 7 Volt, the park's boss, 0.40.8).
 const ENEMY_SCENES := [preload("res://scenes/scav.tscn"), preload("res://scenes/raider.tscn"), preload("res://scenes/sniper.tscn"), preload("res://scenes/boss.tscn"),
-	preload("res://scenes/deckhand.tscn"), preload("res://scenes/trooper.tscn"), preload("res://scenes/pmc_ai.tscn")]
+	preload("res://scenes/deckhand.tscn"), preload("res://scenes/trooper.tscn"), preload("res://scenes/pmc_ai.tscn"),
+	preload("res://scenes/boss_volt.tscn")]
 
 @export var player: Player
 @export var enemy_spawner: Node

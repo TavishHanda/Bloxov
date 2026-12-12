@@ -7,6 +7,26 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.8 (Volt, the park's sniper boss)
+The owner OK'd building Volt (2026-12-12) with the plan's numbers, and picked his drops.
+- **Volt** (`scripts/volt.gd`, `scenes/boss_volt.tscn`) lives on the park's four perches (Drop Tower top, Sky Wheel
+  service tower, the coaster's lift hill, the clock tower). He starts on the highest one no loading player can see,
+  stays 2 to 3 minutes, and moves on straight away when he's hit, down the stairs and up another perch (about 2
+  minutes on foot: the moment to rush him). 300 health, Raijin's assault armor and helmet, 75 a shot with his rifle
+  (head hits 2x). Fair warning: his scope glints the whole time he aims and he holds aim 1 second before firing;
+  losing sight of you starts that second again. Anyone within 15 m: he draws a pistol and falls back down the stairs
+  toward another perch, firing.
+- **Two spotters** (`scenes/spotter_volt.tscn`: 150 health, Hound, light armor) keep watch on the ground under his
+  perch and follow him perch to perch. Whoever they see, Volt turns to.
+- **New items** (owner OK'd): the **Arclight**, a purple bolt-action rifle only Volt carries (100 damage, 6 rounds,
+  quicker to aim and work than the Lancer, $30,000; never sold by a trader, takes the 8x scope), with its own model
+  (`make_gun.py`: black with electric-yellow trim); the **Storm Cell**, a $60,000 legendary valuable, the park's
+  old power cell. Volt drops both, his armor and helmet, and boss loot.
+- The park's perches are Volt's now, so the park has no sniper scavs (`gen_park.py`: each perch also has a "ground"
+  spot for the spotters). Online, Volt is a new AI kind (7), so **net version 36**.
+- Smoke: new `volt` section (numbers, aim time and glint, leaving when hit, the pistol up close, the rifle back,
+  spotters pointing him at you, the Arclight and Storm Cell); `park` checks Volt and his spotters are on the map.
+
 ## 0.40.7 (The extract moment and other unfinished bits)
 The owner (2026-12-11) OK'd fixing everything on the unfinished-parts list (project doc "Bloxov: unfinished parts
 before Steam"). This update does the small ones; the big ones (first-person animations, sounds, rejoining, Steam

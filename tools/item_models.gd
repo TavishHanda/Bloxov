@@ -6,7 +6,7 @@ extends RefCounted
 ## No real brands or logos on anything (docs/STORE_RULES.md).
 
 const GUNS := {"ak": "hound", "reaper": "reaper", "pistol": "stinger", "smg": "wasp", "shotgun": "mauler", "sniper": "lancer",
-	"viper": "viper", "hornet": "hornet", "brawler": "brawler", "talon": "talon",
+	"viper": "viper", "hornet": "hornet", "brawler": "brawler", "talon": "talon", "arclight": "arclight",
 	"red_dot": "att_red_dot", "scope_4x": "att_scope_4x", "scope_8x": "att_scope_8x", "suppressor": "att_suppressor",
 	"choke": "att_choke", "foregrip": "att_foregrip"}
 ## Items shown with a model from the game itself (0.19.8, owner: the medium backpack is the green one scavs wear),
@@ -82,6 +82,14 @@ static func build(id: String) -> Node3D:
 			box(m, Vector3(0.12, 0.012, 0.004), Vector3(-0.02, 0.04, 0.008), "paper")
 			box(m, Vector3(0.08, 0.05, 0.004), Vector3(0.03, -0.06, 0.008), "red", Vector3(0, 0, 12))
 			box(m, Vector3(0.01 * float(id.right(1)), 0.012, 0.004), Vector3(-0.05, -0.1, 0.008), "black")
+		"storm_cell":   # (0.40.8) a glowing power cell: steel caps, a yellow-banded cyan core, terminals on top
+			cyl(m, 0.05, 0.035, Vector3(0, -0.12, 0), "steel_dk")
+			cyl(m, 0.044, 0.18, Vector3(0, -0.01, 0), "cyan")
+			for y in [-0.06, 0.04]:
+				cyl(m, 0.046, 0.014, Vector3(0, y, 0), "yellow")
+			cyl(m, 0.05, 0.035, Vector3(0, 0.095, 0), "steel_dk")
+			box(m, Vector3(0.016, 0.03, 0.016), Vector3(-0.022, 0.125, 0), "red")
+			box(m, Vector3(0.016, 0.03, 0.016), Vector3(0.022, 0.125, 0), "black")
 		"formula":
 			cyl(m, 0.05, 0.03, Vector3(0, -0.13, 0), "steel_dk")
 			cyl(m, 0.042, 0.2, Vector3(0, -0.015, 0), "cyan")

@@ -37,7 +37,8 @@ mb.PALETTE.update({"tan": "9a855c", "tan_dark": "7c6a48", "tan_light": "ad9a70",
                    "lens": "2b4a5e", "lens_light": "6f9db5", "lens_dark": "1c3140", "glass": "a9c8d6", "gun_red": "8c2f25"})
 
 PICKED = {"hound": "a", "stinger": "c", "wasp": "a", "mauler": "a", "lancer": "c", "reaper": "k",   # owner, 2026-10-23 (Reaper k: 2026-11-16)
-          "viper": "a", "hornet": "a", "brawler": "a", "talon": "a"}   # (0.36.42: one look each)
+          "viper": "a", "hornet": "a", "brawler": "a", "talon": "a",   # (0.36.42: one look each)
+          "arclight": "a"}   # (0.40.8, Volt's rifle: one look)
 TILE = 0.5                              # 32 px textures over 0.5 m = 64 px per meter
 OUT = os.path.join(mb.ROOT, "assets", "models", "guns")
 
@@ -116,6 +117,7 @@ MATS = {
     "lens": _lens,
     "glass": _tex("glass"),
     "dot": _tex("bone"),
+    "volt": _tex("hazard_yellow", (("yellow_dark", 0.1),)),   # (0.40.8: the Arclight's electric-yellow trim)
 }
 FIT = {"lens", "glass"}                 # these show their whole image on each face
 SEE_THROUGH = {"glass": 0.18}           # alpha-blended (a red dot's window: the HUD draws the dot)
@@ -832,8 +834,53 @@ def talon(m, look):
     m.mark("Sight", (0, 0.078, 0))
 
 
+def arclight(m, look):
+    """The Arclight (0.40.8, Volt's bolt rifle, owner OK'd 2026-12-12): a black chassis rifle with electric-yellow trim,
+    a long fluted heavy barrel and a big three-port brake, a thumbhole stock and a six-round box mag. Longer and heavier
+    looking than the Lancer, so it reads as the better gun."""
+    m.box((0, 0.012, 0.0), (0.054, 0.054, 0.3), "black")                         # receiver
+    m.box((0, 0.044, -0.06), (0.03, 0.012, 0.46), "rail")                         # full-length top rail
+    m.part("Bolt", (0, 0.012, 0.09))
+    m.box((0, 0.012, 0.12), (0.032, 0.032, 0.06), "steel", part="Bolt")           # bolt shroud
+    m.box((0.036, 0.012, 0.09), (0.042, 0.009, 0.009), "steel", part="Bolt")      # bolt handle
+    m.box((0.06, 0.004, 0.09), (0.018, 0.018, 0.018), "volt", part="Bolt")        # its knob, yellow
+    m.box((0, -0.012, -0.22), (0.066, 0.066, 0.36), "park")                       # handguard
+    for z in (-0.12, -0.18, -0.24, -0.30, -0.36):
+        for x in (-0.034, 0.034):
+            m.box((x, -0.012, z), (0.004, 0.024, 0.03), "black")                  # its slots
+    m.box((0, -0.012, -0.405), (0.068, 0.068, 0.012), "volt")                     # yellow band at its end
+    m.box((0, 0.012, -0.58), (0.03, 0.03, 0.34), "blued")                         # heavy barrel
+    for y, x in ((0.028, 0), (-0.004, 0), (0.012, 0.016), (0.012, -0.016)):
+        m.box((x, y, -0.58), (0.006 if x else 0.012, 0.004 if not x else 0.012, 0.3), "black")   # flutes
+    m.box((0, 0.012, -0.78), (0.044, 0.044, 0.07), "black")                       # muzzle brake
+    for z in (-0.765, -0.785, -0.805):
+        m.box((0, 0.012, z), (0.046, 0.016, 0.006), "volt")                       # its ports
+    m.box((0, 0.062, 0.12), (0.026, 0.024, 0.02), "black", part="Irons")         # flip-up irons
+    m.ring(0, 0.078, 0.12, 0.006, 0.003, 0.01, "black", part="Irons")
+    m.box((0, 0.062, -0.36), (0.012, 0.024, 0.016), "black", part="Irons")
+    m.post(-0.36, 0.062, 0.078, "black", guard="ears")
+    m.box((0, -0.04, 0.03), (0.012, 0.006, 0.07), "black")                        # trigger guard
+    m.box((0, -0.034, 0.005), (0.006, 0.016, 0.006), "steel")                     # trigger
+    m.box((0, -0.085, 0.1), (0.038, 0.1, 0.048), "stipple", pitch=-14)            # pistol grip
+    stock = [(0.15, 0.03), (0.15, -0.03), (0.27, -0.11), (0.43, -0.11), (0.43, 0.035)]   # thumbhole stock
+    m.prism(stock, 0.03, "black")
+    m.box((0, -0.06, 0.25), (0.031, 0.03, 0.06), "black")                        # under the thumbhole
+    m.box((0, 0.05, 0.34), (0.05, 0.018, 0.11), "volt")                          # cheek rest, yellow
+    m.box((0, -0.035, 0.435), (0.06, 0.14, 0.012), "stipple")                     # butt pad
+    for x in (-0.013, 0.013):
+        m.box((x, -0.07, -0.36), (0.008, 0.008, 0.18), "black")                   # folded bipod legs
+    m.part("Mag", (0, -0.03, -0.03))
+    m.box((0, -0.075, -0.03), (0.036, 0.09, 0.058), "black", part="Mag")         # 6-round box mag
+    m.box((0, -0.118, -0.03), (0.038, 0.008, 0.06), "volt", part="Mag")          # its base plate
+    m.mark("Grip", (0, -0.07, 0.1))
+    m.mark("Fore", (0, -0.046, -0.28))
+    m.mark("Muzzle", (0, 0.012, -0.82))
+    m.mark("Optic", (0, 0.05, -0.02))
+    m.mark("Sight", (0, 0.078, 0))
+
+
 GUNS = {"hound": hound, "stinger": stinger, "wasp": wasp, "mauler": mauler, "lancer": lancer, "reaper": reaper,
-        "viper": viper, "hornet": hornet, "brawler": brawler, "talon": talon}
+        "viper": viper, "hornet": hornet, "brawler": brawler, "talon": talon, "arclight": arclight}
 
 
 # ------------------------------------------------------------------------------------------------ attachments

@@ -17,7 +17,7 @@ extends SceneTree
 
 ## Every section, in the order they run.
 const SECTIONS: Array[String] = [
-	"shoot", "reload", "ads", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "hud", "touch", "free_cam",
+	"shoot", "reload", "ads", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "hud", "touch", "free_cam",
 	"movement", "stealth", "jump", "reacts", "vault", "window_vault", "bushes_bars", "fall", "stuck", "ladder", "prone", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
@@ -7425,6 +7425,12 @@ func _section_park() -> void:
 		"the monorail extract needs the power switch in the Backlot's control room")
 	var perches := map.get_node("EnemySpawns").get_children().filter(func(m: Node) -> bool: return m.get_meta("perch", false))
 	_check(perches.size() == 4, "the park has Volt's four perches (Drop Tower, Sky Wheel, lift hill, clock tower)")
+	var spawner_meta: Dictionary = map.get_meta("spawner", {})
+	var volt_entry: Array = spawner_meta.get("bosses", []).filter(func(b: Dictionary) -> bool: return b.get("perches", false))
+	_check(perches.all(func(m: Node) -> bool: return m.has_meta("ground")) and volt_entry.size() == 1
+		and String(volt_entry[0]["scene"]).ends_with("boss_volt.tscn") and int(volt_entry[0]["guards"]) == 2
+		and int(spawner_meta.get("snipers", -1)) == 0,
+		"the park has Volt and two spotters (its perches are his: no sniper scavs), every perch with a spot below for them")
 	_check(map.find_children("*", "Area3D", true, false).any(func(a: Node) -> bool: return a is SwimZone),
 		"the park's lake is swimmable")
 	map.free()
@@ -10531,6 +10537,102 @@ func _section_sniper() -> void:
 	sniper.rotation.y += PI
 	_check(sniper.glint_strength(player.camera.global_position) == 0.0, "facing away: no glint")
 	sniper.queue_free()
+	player.health.heal(player.health.max_health)
+	await physics_frame
+
+
+func _section_volt() -> void:
+	# Volt (0.40.8, owner OK'd 2026-12-12): the park's sniper boss. Moves between perches, glints and holds aim a
+	# second before he fires, pistol and falls back up close, two spotters on the ground who point him at you.
+	var volt := (load("res://scenes/boss_volt.tscn") as PackedScene).instantiate() as Volt
+	main.add_child(volt)
+	_check(volt.body_name == "Volt" and volt.health.max_health == 300 and volt.carried_gun == "arclight"
+		and volt.weapon_drop == "arclight" and volt.weapon_drop_chance == 1.0 and volt.shot_damage == 75
+		and is_equal_approx(volt.head_mult, 2.0) and is_equal_approx(volt.aim_time, 1.0) and volt.glint
+		and Array(volt.extra_drops) == ["storm_cell"] and volt.armor == "armor_assault" and volt.helmet == "helmet_assault"
+		and volt.net_kind == 7 and NetRaid.ENEMY_SCENES[7].resource_path == "res://scenes/boss_volt.tscn",
+		"Volt: 300 health, Raijin's gear, 75 a shot (head 2x), a second's aim, drops the Arclight and the Storm Cell")
+	var arc := ItemDB.item("arclight")
+	var lancer := ItemDB.item("sniper")
+	var sold := false
+	for trader: Variant in Traders.LIST.values():
+		sold = sold or JSON.stringify(trader).contains("arclight")
+	_check(arc["rarity"] == "epic" and arc["value"] == 30000 and arc["damage"] == 100 and arc["mag"] == 6
+		and arc["damage"] > lancer["damage"] and arc["mag"] > lancer["mag"] and arc["ads_time"] < lancer["ads_time"]
+		and arc["rpm"] > lancer["rpm"] and arc.get("special", false) and not sold and HeldGun.MODELS.has("arclight")
+		and AILoadouts.NET_GUNS.has("arclight") and ItemDB.attachment_slot_for("arclight", "scope_8x") == "scope",
+		"the Arclight: purple, better than the Lancer, takes the 8x, and no trader sells it")
+	var cell := ItemDB.item("storm_cell")
+	_check(cell["rarity"] == "legendary" and cell["value"] == 60000 and cell["w"] == 1 and cell["h"] == 2
+		and cell.get("special", false), "the Storm Cell: a $60,000 legendary, never a random find")
+	# Perches round the player, the start one 35 m away; spotters on the ground under each.
+	var marks: Array[Marker3D] = []
+	for spot: Vector3 in [Vector3(0, 0.1, 35), Vector3(30, 0.1, 30), Vector3(-30, 0.1, 30)]:
+		var m := Marker3D.new()
+		main.add_child(m)
+		m.global_position = player.global_position + spot
+		m.set_meta("face", Vector3(0, 0, -1))
+		m.set_meta("ground", player.global_position + spot + Vector3(0, -0.1, 6))
+		marks.append(m)
+	var guards: Array[Scav] = []
+	for i in 2:
+		var g := (load("res://scenes/spotter_volt.tscn") as PackedScene).instantiate() as Scav
+		main.add_child(g)
+		g.shot_damage = 0
+		guards.append(g)
+	volt.take_perches(marks, marks[0], guards)
+	var watching := true
+	for g in guards:
+		watching = watching and g.home_center.is_equal_approx(marks[0].get_meta("ground")) and g.health.max_health == 150 \
+			and g.armor == "armor_light" and g.carried_gun == "ak"
+	_check(volt.perch == marks[0] and volt.holds_position and watching,
+		"Volt holds his perch; his two spotters (150 health, Hound, light armor) keep watch on the ground below")
+	volt.global_position = marks[0].global_position
+	_face_player(volt)
+	volt.shot_damage = 0   # (just watching him)
+	volt._alert(player.global_position, 0.0)
+	var first := [-1.0]
+	var t := [0.0]
+	volt.fired.connect(func(_end: Vector3) -> void: first[0] = t[0] if first[0] < 0.0 else first[0])
+	var glinted := false
+	for i in 150:
+		await physics_frame
+		t[0] += 1.0 / 60.0
+		glinted = glinted or volt.glint_strength(player.camera.global_position) >= 0.9
+	_check(first[0] >= 0.95 and glinted, "his scope glints while he aims, and his first shot comes a second in (%.2f s)" % first[0])
+	_check(volt.going_to == null, "he stays on his perch while nothing hits him")
+	volt.health.take_damage(1, player.global_position)
+	for i in 90:
+		await physics_frame
+	_check(volt.going_to != null and volt.going_to != marks[0] and volt.spotters[0].home_center.is_equal_approx(volt.going_to.get_meta("ground")),
+		"hit, he leaves for another perch right away, and his spotters head under it")
+	volt._settle_on(marks[0])
+	volt.global_position = player.global_position + Vector3(0, 0.1, 8)
+	_face_player(volt)
+	for i in 30:
+		await physics_frame
+	_check(volt.sidearm_out and volt.carried_gun == "pistol" and volt.going_to != null
+		and volt.glint_strength(player.camera.global_position) == 0.0,
+		"someone close: out comes his pistol (no glint) and he falls back toward another perch")
+	volt._settle_on(marks[0])
+	volt.global_position = marks[0].global_position
+	volt._calm_left = 0.0
+	await physics_frame
+	await physics_frame
+	_check(not volt.sidearm_out and volt.carried_gun == "arclight" and volt.shot_damage == 0,
+		"settled with nobody close, the rifle comes back")
+	# What a spotter sees, he turns to.
+	volt._set_state(Scav.State.IDLE)
+	volt._target = null
+	var spotter := guards[0]
+	spotter._target = player
+	spotter._set_state(Scav.State.ENGAGE)
+	for i in 20:
+		await physics_frame
+	_check(volt._target == player and volt.state in [Scav.State.ALERT, Scav.State.ENGAGE],
+		"a spotter that sees you puts Volt on you")
+	for node: Node in [volt] + guards + marks:
+		node.queue_free()
 	player.health.heal(player.health.max_health)
 	await physics_frame
 

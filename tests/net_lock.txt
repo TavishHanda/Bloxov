@@ -1,6 +1,6 @@
-35
+36
 rpc cd3b5cb668a9
-scripts/item_db.gd 75e358e90bd4
+scripts/item_db.gd 4a7a1d745df9
 scripts/online_profile.gd fc3311a67c1a
 scripts/net_guard.gd 016b33a1d638
 scripts/net_accounts.gd 75a7fed7e10b
