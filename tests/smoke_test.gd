@@ -421,6 +421,10 @@ func _section_knife() -> void:
 	player.head.rotation.x = deg_to_rad(-10.0)
 	await physics_frame
 	_check(player.knife.swing() and player.knife.is_swinging(), "V swings the knife")
+	await create_timer(0.1).timeout
+	var knife_hands: Node3D = player.knife.get_child(0)
+	_check(knife_hands.visible and knife_hands.get_node("small_R").visible and knife_hands.get_node("item_knife").visible,
+		"the knife swings in your right hand (0.40.15 hands)")
 	await create_timer(player.knife.swing_time + 0.1).timeout
 	_check(stab_target.health.current == stab_target.health.max_health - player.knife.damage,
 		"knife hit from the front: %d (hp %d)" % [player.knife.damage, stab_target.health.current])
@@ -1298,6 +1302,10 @@ func _section_items() -> void:
 	var count_before := inv.count_of("grenade")
 	player.use_hotbar(1)
 	_check(player.is_throwing() and player.hand.is_up() and inv.count_of("grenade") == count_before, "key 4 pulls a grenade out")
+	await create_timer(0.2).timeout
+	var hands: Node3D = player.hand.get_child(0)
+	_check(hands.get_node("grab_R").visible and hands.get_node("item_grenade").visible and hands.get_node("small_L").visible,
+		"the grenade is in your right hand and the left pulls the pin (0.40.15 hands)")
 	player.use_hotbar(1)
 	await create_timer(0.1).timeout
 	_check(not player.is_throwing() and inv.count_of("grenade") == count_before, "key 4 again puts it away")
