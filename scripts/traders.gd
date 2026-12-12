@@ -3,7 +3,7 @@ extends RefCounted
 ## The hideout's traders (0.16.0, Economy update, owner): one per kind of goods, each with levels that unlock
 ## better stock. A trader levels up by finishing their quests for that level (0.16.13, owner: quests, see Quests) and,
 ## for some levels, spending some money with them (Profile.trader_spent), so progress is access to gear, not power. Each trader buys back its own kinds of items; valuables go to the valuables trader.
-## Names (owner): Ponta (guns, 0.25.4), Big Don (supplies, 0.25.4; "The Big Don" on his screen and in his lines since 0.29.7), Supreme (valuables), Ming (boxes); the Medic's is still a placeholder.
+## Names (owner): Ponta (guns, 0.25.4), Big Don (supplies, 0.25.4; "The Big Don" on his screen and in his lines since 0.29.7), Supreme (valuables), Ming (boxes), Mercy (meds, 0.40.8; was "Medic").
 
 ## 0.25.6 (owner): 1.56, was 1.2 (30% dearer, so a good kit takes 2-3 raids; tools/economy_sim.gd).
 const BUY_MARKUP := 1.56
@@ -21,7 +21,7 @@ const LIST := {
 			{"spent": 40000, "stock": [["sniper", 1], ["talon", 1], ["sniper_ammo", 10], ["scope_4x", 1], ["scope_8x", 1], ["suppressor", 1]]},
 			# 0.39.28 (owner): the Best attachments (Tactical Grip, Heavy Suppressor, Full Choke, Drum Mag) are never sold: found only.
 		]},
-	"meds": {"name": "Medic", "tab": "MEDS", "about": "Bandages and medkits.", "kinds": ["heal"], "rate": GEAR_SELL_RATE,
+	"meds": {"name": "Mercy", "tab": "MEDS", "about": "Bandages and medkits.", "kinds": ["heal"], "rate": GEAR_SELL_RATE,
 		"levels": [
 			{"spent": 0, "stock": [["bandage", 1]]},
 			{"spent": 0, "stock": [["medkit", 1]]},
