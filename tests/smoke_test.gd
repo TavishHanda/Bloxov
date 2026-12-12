@@ -2648,13 +2648,15 @@ func _section_hideout_world() -> void:
 		if node is Button:
 			title_buttons.append(String((node as Button).text))
 	_check(title_buttons.slice(0, 4) == ["PLAY", "OPTIONS", "PRIVACY", "CREDITS"], "main screen: PLAY, OPTIONS, PRIVACY, CREDITS %s" % str(title_buttons))
-	# 0.30.8: a loading bar stands where the buttons go until the shaders are built and the hideout is loaded; with
-	# nothing to build (headless) the buttons are up straight away. 0.34.13: the bar waits only for the hideout's
-	# shaders (the raid's finish behind the buttons).
-	_check(title.ready_to_play and title._play_button.visible and not title._loading_box.visible
-		and title._loading_bar.get_parent() == title._loading_box and ShaderWarm.is_ready() and ShaderWarm.is_done()
-		and ShaderWarm.progress() == 1.0,
-		"main screen: the loading bar gives way to the buttons once the hideout is ready")
+	# 0.40.11 (owner: load in instantly): no loading bar; PLAY is up straight away and the shaders build behind it
+	# (headless: nothing to build). The load-times line knows the game is running and the raid is ready.
+	_check(title.ready_to_play and title._play_button.visible and ShaderWarm.is_ready() and ShaderWarm.is_done()
+		and ShaderWarm.progress() == 1.0 and StartupTimes.check() and StartupTimes.raid_progress() == 1.0
+		and StartupTimes.line().contains("game files") and StartupTimes.line().contains("raid files"),
+		"main screen: PLAY is up straight away, the load-times line has every part")
+	ShaderWarm.gentle = true
+	ShaderWarm.skip_hideout()   # (nothing running headless: does nothing)
+	ShaderWarm.gentle = false
 	# 0.21.15: the dusk town behind it fills the screen and drifts (0.21.20: in a shader, so it's smooth).
 	var title_bg := title._background
 	var screen := title.get_viewport().get_visible_rect().size
