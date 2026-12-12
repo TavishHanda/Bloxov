@@ -83,6 +83,8 @@ var _decor_layer: CanvasLayer
 func _ready() -> void:
 	get_tree().paused = false
 	LoadingScreen.curtain(self)   # (0.30.8: over the first frames, until it's drawing smoothly)
+	ShaderWarm.gentle = true   # (0.40.8: the raid's shaders keep building while you walk round, a little at a time)
+	add_child(StartupTimes.new())   # (0.40.8: the raid's progress in the corner while it gets ready)
 	add_child(preload("res://scripts/tree_prebuild.gd").new())   # (the raid's trees, a bit each frame; 0.29.8)
 	var level: Node3D = LEVEL.instantiate()
 	level.name = "Level"
@@ -407,6 +409,7 @@ func open_menu(at := "") -> void:
 	_menu_layer.visible = true
 	menu.visible = true
 	_hud.visible = false
+	ShaderWarm.gentle = false   # (a still menu hides the hitches: the raid's shaders build at full speed)
 	walker.locked = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if Traders.LIST.has(at):
@@ -429,6 +432,7 @@ func close_menu() -> void:
 		return
 	_menu_layer.visible = false
 	_hud.visible = true
+	ShaderWarm.gentle = true
 	walker.locked = false
 	menu.close_gear_warning()
 	menu.close_options()
