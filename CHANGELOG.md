@@ -7,7 +7,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.40.12 (Hands for grenades, meds and the knife)
+## 0.40.13 (Hands for grenades, meds and the knife)
 The owner OK'd (2026-12-12) replacing the placeholder first-person animations (0.14.17's floating boxes and the
 knife's lone blade) with real ones. Your own gloved hands from the gun (`make_hands.py`, dressed in your character's
 gloves and sleeves) now do it, with new blocky models for what they hold: a fist (`grab_R`/`grab_L`, `small_R`/`small_L`),
@@ -25,6 +25,21 @@ an open left palm (`palm_L`) and the items (`item_grenade`, `item_pin`, `item_ca
   drops right out of view while the knife swings (your right hand has the knife).
 Looks only: no timings, damage or rules changed (the knife still connects 0.12 s in; heals take as long as before).
 Render frames with `tools/hand_anim_view.gd`. Smoke test checks the hands show for the grenade and the knife.
+
+## 0.40.12 (Riptide loot containers)
+The owner (2026-12-12): "the loot containers and their placements are just completely off, like we need loot
+containers matching riptides vibes and also the positioning". They picked "Yes, as shown" on the pictures.
+- Every Riptide container had Frontlines' default look (the green skull case, plain box lockers and safes). Now each
+  one fits its place (`LOOT_LOOKS` in `tools/gen_riptide.py`): five new looks in `art_source/scripts/make_loot.py`,
+  a wooden Cargo Crate (port sheds, the holds, the bow store, the barges), an orange Deck Box (open decks), an Arms
+  Locker (the ship's armory), a white Lab Cabinet and an Exion Sample Case (Site Zero), plus Frontlines looks where
+  they fit: tool chests in workshops and the engine and pump rooms, filing cabinets in offices, kitchen cabinets in
+  the galley and diner, medicine cabinets and boxes in the sick bay and clinic, weapon cases in the armory and the
+  impound, real safes instead of black boxes.
+- All 91 moved off the middle of the floor (`LOOT_SPOT`): back to a wall, a cargo stack or a container, out of
+  doorways, with room in front to search, corners first. Lockers that faced the wall now face the room.
+- What's inside is unchanged (same loot tables and amounts). The cargo crate (0.86 m) and deck box (0.67 m) are taller
+  than the old case (0.5 m), so they give crouch-high cover (owner OK'd).
 
 ## 0.40.11 (Play while it loads)
 The owner (2026-12-12): "it takes like 45 seconds to a minute to load and u cant do anything... load in instantly,

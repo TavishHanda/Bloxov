@@ -318,6 +318,115 @@ def ladder(x, y, z, yaw, height, place):
     ladders.append((x, y, z, yaw, height, place))
 
 
+# (owner, 2026-12: "the loot containers and their placements are just completely off") Each container's look suits
+# Riptide (art_source/scripts/make_loot.py; what's inside still comes from its loot table), and its spot: back to a
+# wall or a cargo stack, out of doorways, room in front to search it, corners first (found by tools/_loot_snap.gd).
+LOOT_LOOKS = {
+    "crate": {"Depot": "cargo_crate", "Railyard": "cargo_crate", "Hold": "cargo_crate", "BowStore": "cargo_crate",
+              "Barges": "cargo_crate", "Deck": "deck_box", "Workshop": "toolbox", "EngineRoom": "toolbox",
+              "PumpRoom": "toolbox", "Garage": "toolbox", "Shed": "toolbox", "Offices": "filing", "Officers": "filing",
+              "Diner": "kitchen", "Galley": "kitchen", "Clinic": "stock_meds", "SickBay": "stock_meds",
+              "ShipArmory": "weapon_case", "Impound": "weapon_case", "LabWing": "sample_case", "LabCore": "sample_case"},
+    "locker": {"ShipArmory": "arms_locker", "Clinic": "med_cabinet", "SickBay": "med_cabinet", "LabDock": "lab_cabinet"},
+    "safe": {},
+}
+DEFAULT_LOOK = {"crate": "cargo_crate", "locker": "locker", "safe": "safe"}
+# name -> (x, z, yaw): where a container stands instead of where its room's code put it
+LOOT_SPOT = {
+    "Depot_Crate1": (-140.55, -165.51, 180),
+    "Offices_Locker1": (-141.53, -152.0, -90),
+    "Offices_Crate2": (-134.49, -131.0, 90),
+    "Workshop_Crate1": (-104.0, -130.49, 0),
+    "Depot_Crate3": (-105.0, -68.34, 0),
+    "Depot_Crate4": (-80.0, -82.34, 0),
+    "Depot_Crate5": (-140.0, -54.34, 0),
+    "Impound_Crate1": (-96.51, -28.95, -90),
+    "Impound_Safe2": (-92.7, -29.46, 180),
+    "Offices_Crate3": (-113.0, -29.51, 180),
+    "Offices_Locker4": (-92.47, -10.75, 90),
+    "Offices_Crate5": (-123.51, -11.0, -90),
+    "Offices_Locker6": (-92.75, -29.53, 180),
+    "Offices_Safe7": (-113.25, -29.46, 180),
+    "Offices_Safe8": (-100.25, -10.54, 0),
+    "Offices_Locker9": (-75.54, 12.0, -90),
+    "Offices_Crate10": (-49.0, 15.51, 0),
+    "Offices_Crate11": (-75.0, 15.51, 0),
+    "Diner_Crate1": (-123.0, 23.51, 0),
+    "Garage_Crate1": (-95.0, 29.51, 0),
+    "Depot_Crate6": (-111.0, 91.51, 0),
+    "Depot_Crate7": (-73.0, 64.49, 180),
+    "Railyard_Crate1": (-96.0, 63.51, 0),
+    "Workshop_Crate2": (-111.0, 157.41, 0),
+    "Workshop_Crate3": (-96.0, 140.59, 180),
+    "Workshop_Crate4": (-151.51, 127.0, -90),
+    "Shed_Crate1": (-102.75, 106.49, 180),
+    "Depot_Crate8": (-59.51, -111.0, -90),
+    "Depot_Crate9": (-42.49, -73.0, 90),
+    "Depot_Crate10": (-59.0, -63.51, 180),
+    "Depot_Crate11": (-42.49, -25.0, 90),
+    "Depot_Crate12": (-61.0, 64.49, 180),
+    "Depot_Crate13": (-45.0, 103.51, 0),
+    "Clinic_Locker1": (-102.6, -121.54, 180),
+    "Clinic_Crate2": (-103.6, -116.51, 180),
+    "Shed_Crate2": (-149.51, -119.0, -90),
+    "Shed_Crate3": (-58.49, -125.0, 90),
+    "Railyard_Crate2": (-151.51, 55.0, -90),
+    "Railyard_Locker3": (-149.54, 83.25, -90),
+    "Shed_Crate4": (-127.51, 101.0, -90),
+    "Garage_Crate2": (-79.51, 127.0, -90),
+    "Shed_Crate5": (-99.51, 175.0, -90),
+    "Offices_Crate12": (-57.51, 111.0, -90),
+    "EngineRoom_Locker2": (65.44, 90.0, 90),
+    "Hold_Crate1": (48.0, -73.51, 180),
+    "Hold_Crate2": (36.49, -24.0, -90),
+    "Hold_Crate3": (59.51, 10.0, 90),
+    "Hold_Crate5": (36.49, 64.0, -90),
+    "Hold_Crate6": (59.51, -50.0, 90),
+    "Workshop_Locker6": (65.44, 100.0, 90),
+    "Deck_Crate1": (51.0, -73.51, 180),
+    "LabWing_Crate1": (38.54, 6.0, -90),
+    "Workshop_Crate7": (51.0, 13.01, 0),
+    "ShipArmory_Locker1": (44.85, 74.46, 180),
+    "ShipArmory_Locker2": (50.15, 74.46, 180),
+    "ShipArmory_Crate3": (50.51, 81.0, 90),
+    "Crew_Locker1": (34.47, 99.5, -90),
+    "Crew_Locker2": (42.54, 104.0, 90),
+    "Galley_Crate1": (45.05, 89.51, 0),
+    "Galley_Crate2": (53.51, 89.1, 90),
+    "SickBay_Crate1": (34.49, 89.1, -90),
+    "SickBay_Locker2": (43.53, 86.0, 90),
+    "Officers_Locker1": (42.25, 105.53, 0),
+    "Officers_Crate2": (43.49, 94.0, -90),
+    "ShipBridge_Safe1": (34.54, 89.35, -90),
+    "ShipBridge_Safe2": (42.3, 105.46, 0),
+    "LabWing_Crate2": (48.0, -55.51, 180),
+    "LabWing_Crate3": (30.59, -32.5, -90),
+    "LabWing_Crate4": (30.59, -12.3, -90),
+    "LabWing_Crate5": (65.41, -35.0, 90),
+    "LabWing_Safe6": (65.36, -10.75, 90),
+    "LabWing_Crate7": (36.0, 31.51, 0),
+    "LabWing_Crate8": (65.41, 31.0, 90),
+    "LabCore_Safe1": (36.54, 61.25, -90),
+    "LabCore_Safe2": (59.46, 61.25, 90),
+    "LabWing_Crate9": (65.41, 99.05, 90),
+    "LabDock_Locker1": (55.25, 26.54, 0),
+    "LabDock_Locker2": (38.0, 26.54, 0),
+    "Depot_Crate2": (-133.25, -102.39, 180),
+    "Barges_Crate1": (6.61, 120.75, -90),
+    "EngineRoom_Crate1": (40.79, 94.0, -90),
+    "PumpRoom_Crate1": (30.54, -93.25, -90),
+    "Hold_Crate4": (52.59, 50.0, 90),
+    "Workshop_Crate5": (43.56, 78.0, 90),
+    "BowStore_Crate1": (37.75, -90.56, 0),
+    "BowStore_Crate2": (55.75, -90.56, 0),
+    "Deck_Crate2": (38.45, 38.25, 90),
+    "Deck_Crate3": (55.65, 54.0, 90),
+    "Deck_Crate4": (33.75, -0.65, 180),
+    "LabCore_Crate3": (45.75, 61.52, 0),
+    "LabCore_Crate4": (45.0, 38.48, 180),
+}
+
+
 def add_loot(place, kind, x, y, z, yaw=0.0, table=None):
     n = sum(1 for l in loot if l[0].startswith(place + "_")) + 1
     loot.append((f"{place}_{kind.capitalize()}{n}", kind, x, y, z, yaw, table or kind, place))
@@ -2609,8 +2718,10 @@ def write_scene():
                 f"transform = {xform(x, y, z, yaw)}", f"height = {fmt(height)}", f'metadata/place = "{place}"', ""]
     out += ['[node name="Loot" type="Node3D" parent="."]', ""]
     for name, kind, x, y, z, yaw, table, place in loot:
+        x, z, yaw = LOOT_SPOT.get(name, (x, z, yaw))
+        look = LOOT_LOOKS[kind].get(place, DEFAULT_LOOK[kind])
         out += [f'[node name="{name}" parent="Loot" instance=ExtResource("{ids[kind]}")]',
-                f"transform = {xform(x, y, z, yaw)}", f'metadata/place = "{place}"']
+                f"transform = {xform(x, y, z, yaw)}", f'metadata/place = "{place}"', f'metadata/look = "{look}"']
         out += ([f'loot_table = "{table}"'] if table != kind else [])
         out += (["metadata/locked = true"] if place in LOCKED_PLACES else []) + [""]   # (behind a key door: the AI leave it)
     out += ['[node name="KeyDoors" type="Node3D" parent="."]', ""]

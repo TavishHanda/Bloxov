@@ -41,6 +41,10 @@ const LOOKS := {
 	"duffel": ["Duffel Bag", Vector3(0.9, 0.4, 0.45)], "stock_boxes": ["Stock Boxes", Vector3(1.0, 0.8, 0.6)],
 	"stock_meds": ["Medicine Boxes", Vector3(1.0, 0.8, 0.6)], "stock_tv": ["TV Boxes", Vector3(1.0, 0.65, 0.6)],
 	"stock_shoes": ["Shoe Boxes", Vector3(1.0, 0.7, 0.6)], "laundry_cart": ["Laundry Cart", Vector3(1.0, 1.0, 0.6)],
+	# Riptide's own (owner: containers that match the map): the port and the Leviathan, then Site Zero
+	"cargo_crate": ["Cargo Crate", Vector3(1.12, 0.86, 0.74)], "deck_box": ["Deck Box", Vector3(1.24, 0.67, 0.62)],
+	"arms_locker": ["Arms Locker", Vector3(0.94, 1.94, 0.48)], "lab_cabinet": ["Lab Cabinet", Vector3(0.9, 1.93, 0.45)],
+	"sample_case": ["Sample Case", Vector3(0.96, 0.56, 0.58)],
 }
 
 ## Pockets: the loose loot (for bodies, everything that isn't in a gear slot).
@@ -259,7 +263,7 @@ func interact_time() -> float:
 ## server doesn't build the models, so it still knows from the look that there is a lid to tell the others about.
 const LID_LOOKS: Array[String] = [
 	"safe", "locker", "wardrobe", "gun_cabinet", "med_cabinet", "toolbox", "dresser", "kitchen", "chest",
-	"hard_case", "weapon_case", "duffel",
+	"hard_case", "weapon_case", "duffel", "cargo_crate", "deck_box", "arms_locker", "lab_cabinet", "sample_case",
 ]
 
 
