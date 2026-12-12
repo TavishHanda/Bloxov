@@ -411,6 +411,19 @@ LOOT_SPOT = {
     "LabWing_Crate9": (65.41, 99.05, 90),
     "LabDock_Locker1": (55.25, 26.54, 0),
     "LabDock_Locker2": (38.0, 26.54, 0),
+    "Depot_Crate2": (-133.25, -102.39, 180),
+    "Barges_Crate1": (6.61, 120.75, -90),
+    "EngineRoom_Crate1": (40.79, 94.0, -90),
+    "PumpRoom_Crate1": (30.54, -93.25, -90),
+    "Hold_Crate4": (52.59, 50.0, 90),
+    "Workshop_Crate5": (43.56, 78.0, 90),
+    "BowStore_Crate1": (37.75, -90.56, 0),
+    "BowStore_Crate2": (55.75, -90.56, 0),
+    "Deck_Crate2": (38.45, 38.25, 90),
+    "Deck_Crate3": (55.65, 54.0, 90),
+    "Deck_Crate4": (33.75, -0.65, 180),
+    "LabCore_Crate3": (45.75, 61.52, 0),
+    "LabCore_Crate4": (45.0, 38.48, 180),
 }
 
 
