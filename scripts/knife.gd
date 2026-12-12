@@ -26,11 +26,16 @@ const KILL_SOUND := preload("res://audio/kill.wav")
 
 var _swing_left := 0.0
 var _hit_pending := false
+## Your right hand with the knife (HandItem.load_hands, 0.40.6), and which way this swing goes (they alternate:
+## a forehand slash to the left, then a backhand back to the right).
 var _blade: Node3D
+var _backhand := false
 
 
 func _ready() -> void:
-	_blade = _build_blade()
+	_blade = HandItem.load_hands(["small_R", "ArmR", "item_knife"])
+	if _blade == null:
+		_blade = Node3D.new()
 	add_child(_blade)
 	_blade.visible = false
 
@@ -45,6 +50,7 @@ func swing() -> bool:
 		return false
 	_swing_left = swing_time
 	_hit_pending = true
+	_backhand = not _backhand
 	_pose_blade(0.0)
 	_blade.visible = true
 	Effects.sound(get_tree().current_scene, SWING_SOUND, -6.0, 0.1)
@@ -65,11 +71,31 @@ func _process(delta: float) -> void:
 		_blade.visible = false
 
 
-## Placeholder animation: the blade sweeps from the right across the middle of the screen. t = 0..1 of the swing.
+## The slash (0.40.6): the hand comes up on one side with the blade cocked back, sweeps across the middle of the
+## screen (the blade connects as it crosses) and drops away on the other. t = 0..1 of the swing.
 func _pose_blade(t: float) -> void:
-	var sweep := clampf(t / 0.45, 0.0, 1.0)
-	_blade.position = Vector3(lerpf(0.25, -0.12, sweep), lerpf(-0.12, -0.2, sweep), -0.35)
-	_blade.rotation = Vector3(-0.3, lerpf(0.9, -0.6, sweep), lerpf(-0.5, 0.4, sweep))
+	pose_swing(_blade, t, _backhand)
+
+
+## Poses knife hands `hands` (HandItem.load_hands) at `t` of a swing; `backhand`: right to left mirrored. Public so
+## tools/hand_anim_view.gd can render it.
+static func pose_swing(hands: Node3D, t: float, backhand: bool) -> void:
+	if hands.get_node_or_null("small_R") == null:
+		return
+	var s := -1.0 if backhand else 1.0
+	# Where the hand is, which way the blade points and which way its edge faces (camera frame), along the swing.
+	var at := HandItem.track([[0.0, Vector3(0.3 * s, -0.3, -0.24)], [0.18, Vector3(0.24 * s, -0.02, -0.36)],
+		[0.42, Vector3(-0.06 * s, -0.08, -0.42)], [0.65, Vector3(-0.22 * s, -0.17, -0.36)], [1.0, Vector3(-0.14 * s, -0.55, -0.24)]], t)
+	var blade := HandItem.track([[0.0, Vector3(0.2 * s, 1.0, 0.2)], [0.18, Vector3(0.35 * s, 0.9, -0.3)],
+		[0.42, Vector3(-0.6 * s, 0.5, -0.6)], [0.65, Vector3(-0.9 * s, 0.0, -0.4)], [1.0, Vector3(-0.6 * s, -0.5, -0.3)]], t)
+	var edge := Vector3(-s, -0.4, 0.0)
+	var y := blade.normalized()
+	var z := -(edge - y * edge.dot(y)).normalized()
+	var x := y.cross(z)
+	var grip := Transform3D(Basis(x, y, x.cross(y)), at)
+	var elbow := HandItem.ELBOW_R.lerp(Vector3(0.02, -0.45, 0.04), clampf(t * 2.0 - 0.3, 0.0, 1.0) if not backhand else 0.2)
+	HandItem.place(hands, "small_R", grip, elbow)
+	HandItem.place(hands, "item_knife", grip)
 
 
 func _strike() -> void:
@@ -115,22 +141,3 @@ func _is_behind(victim: Node3D) -> bool:
 	var facing := -victim.global_basis.z
 	facing.y = 0.0
 	return facing.normalized().dot(to_player.normalized()) < -0.3
-
-
-func _build_blade() -> Node3D:
-	var root := Node3D.new()
-	var steel := StandardMaterial3D.new()
-	steel.albedo_color = Color(0.75, 0.77, 0.8)
-	steel.metallic = 0.6
-	var grip := StandardMaterial3D.new()
-	grip.albedo_color = Color(0.12, 0.12, 0.12)
-	for part in [[Vector3(0.012, 0.03, 0.2), Vector3(0, 0, -0.12), steel], [Vector3(0.025, 0.035, 0.1), Vector3(0, 0, 0.03), grip]]:
-		var mesh := BoxMesh.new()
-		mesh.size = part[0]
-		mesh.material = part[2]
-		var inst := MeshInstance3D.new()
-		inst.mesh = mesh
-		inst.position = part[1]
-		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(inst)
-	return root

@@ -16,6 +16,12 @@ the .glb sits on the gun model's origin:
   Each hand's origin is its wrist, where the forearm joins.
   climb_R, climb_L  the hands gripping a ladder rung (0.32.1, scripts/climb_hands.gd): the rung runs along x
               through (0, 0.06, -0.05) from the wrist, the ladder is toward -z.
+  grab_R, grab_L    a fist round something about a can wide (0.40.6: grenades, drinks, meds, scripts/hand_item.gd)
+  small_R, small_L  a fist round something thin (the knife's grip, a grenade's pin ring)
+              Each fist holds a thing standing along y through the model's origin (so -origin from the wrist).
+  palm_L      the left hand open, palm up: a thing sits on top of it at the model's origin
+  item_<name> the things held (grenade, pin, can, pills, bandage, medkit, trauma_kit, syringe, gauze, knife), each
+              with its origin where the hand holds it
   ArmR, ArmL  the forearms, origin at the wrist, running along -z (scripts/gun_view_models.gd puts them on the wrists
               and points them at the elbows, below the camera, every frame).
 """
@@ -29,7 +35,9 @@ import make_gun as mg  # noqa: E402
 from make_building import Canvas, Texture  # noqa: E402
 
 mb.PALETTE.update({"skin": "c99a72", "skin_dark": "a87a55", "skin_light": "d9ae88", "watch": "2a2a2a",
-                   "coyote": "806a45", "coyote_dark": "66533a", "coyote_light": "937c55", "mc_base": "a3946a"})
+                   "coyote": "806a45", "coyote_dark": "66533a", "coyote_light": "937c55", "mc_base": "a3946a",
+                   "can_blue": "2f7fc4", "can_blue_dark": "2a6aa6", "pill_orange": "c97a2a", "pill_orange_dk": "ad6522",
+                   "white_cloth": "e9e7e0"})
 
 PICKED = "b"                               # owner, 2026-10-25
 OUT = os.path.join(mb.ROOT, "assets", "models", "hands")
@@ -58,6 +66,22 @@ MATS = {
     "knuckle": mg._tex("iron_dark", (("black", 0.2),)),
     "skin": mg._tex("skin", (("skin_dark", 0.05), ("skin_light", 0.04))),
     "watch": mg._tex("watch", (("iron", 0.1),)),
+    # The things in your hands (0.40.6).
+    "nade": mg._tex("olive_dark", (("olive", 0.12), ("black", 0.04))),
+    "nade_metal": mg._tex("steel", (("steel_light", 0.1), ("iron", 0.06))),
+    "can": mg._tex("can_blue", (("can_blue_dark", 0.06),)),
+    "can_band": mg._tex("hazard_yellow", (("yellow_dark", 0.05),)),
+    "alu": mg._tex("steel_light", (("steel", 0.1),)),
+    "pills": mg._tex("pill_orange", (("pill_orange_dk", 0.08),)),
+    "cap": mg._tex("bone", (("concrete", 0.06),)),
+    "gauze": mg._tex("bone", (("concrete", 0.1), ("plaster", 0.03))),
+    "kit_red": mg._tex("red", (("wine", 0.08),)),
+    "kit_olive": mg._tex("olive", (("olive_dark", 0.1),)),
+    "kit_cross": mg._tex("white_cloth", (("bone", 0.05),)),
+    "zip": mg._tex("black", (("iron_dark", 0.1),)),
+    "blade": mg._tex("steel_light", (("steel", 0.08),)),
+    "edge": mg._tex("white_cloth", (("steel_light", 0.1),)),
+    "grip": mg._tex("black", (("iron_dark", 0.12),)),
 }
 
 # Per look: sleeve, glove, finger ends (bare on fingerless gloves), knuckle pads, sleeve rolled up (bare forearm), watch.
@@ -189,6 +213,105 @@ def climb_hand(m, look, left):
         m.box((0.0, 0.018, 0.057), (0.07, 0.02, 0.006), L["pads"], part=name)
 
 
+def fist(m, name, rx, rz, look, left):
+    """A fist (0.40.6) round a thing standing along y through the model's origin, `rx` by `rz` half-wide: the back of
+    the hand on the outside, the fingers round the front and curled back on the far side, the thumb across the back."""
+    L = LOOKS[look]
+    g, t = L["glove"], L["tips"]
+    s = -1.0 if left else 1.0
+    m.part(name, (s * (rx + 0.01), -0.03, rz + 0.014))                                       # the wrist
+    m.box((s * (rx + 0.015), 0.0, 0.004), (0.03, 0.082, 2 * rz + 0.026), g, part=name)       # back of the hand
+    m.box((s * 0.004, -0.006, rz + 0.012), (2 * rx * 0.95 + 0.006, 0.07, 0.024), g, part=name)   # heel of the hand
+    m.box((s * (rx + 0.01), -0.03, rz + 0.014), (0.038, 0.034, 0.038), g, part=name)          # wrist
+    for k, y in enumerate((0.029, 0.009, -0.011, -0.03)):                                  # four fingers
+        size = F if k < 3 else F * 0.85
+        m.box((s * 0.003, y, -(rz + size / 2)), (2 * rx + 0.028, size, size), g, part=name)
+        m.box((-s * (rx + size / 2), y, -rz + 0.011), (size, size, 0.024), t, part=name)
+    m.box((-s * 0.004, 0.034, rz + 0.012), (2 * rx + 0.012, 0.022, 0.022), t, part=name)   # thumb across the back
+    if L["pads"]:
+        m.box((s * (rx + 0.031), 0.0, -rz + 0.004), (0.006, 0.07, 0.016), L["pads"], part=name)
+
+
+def palm(m, look):
+    """The left hand open, palm up (0.40.6): fingers forward (-z), the thumb out to the right, the wrist behind. A thing
+    put on it sits on the model's origin."""
+    L = LOOKS[look]
+    g, t = L["glove"], L["tips"]
+    m.part("palm_L", (0.0, -0.022, 0.07))
+    m.box((0.0, -0.016, 0.02), (0.088, 0.03, 0.092), g, part="palm_L")                       # palm
+    m.box((0.0, -0.022, 0.07), (0.07, 0.036, 0.04), g, part="palm_L")                        # wrist
+    for k, x in enumerate((-0.033, -0.011, 0.011, 0.033)):
+        size = F if k > 0 else F * 0.85
+        m.box((x, -0.012, -0.043), (size, size, 0.04), g, part="palm_L")                     # fingers
+        m.box((x, -0.006, -0.071), (size, size, 0.018), t, part="palm_L")                    # tips, a little cupped
+    m.box((0.056, -0.008, 0.026), (0.03, F, F), t, part="palm_L")                            # thumb
+    if L["pads"]:
+        m.box((0.0, -0.034, -0.038), (0.07, 0.006, 0.016), L["pads"], part="palm_L")
+
+
+def items(m):
+    """The things held (0.40.6), each standing along y with its origin where the fist holds it (palm-up things: the
+    middle of their bottom)."""
+    p = "item_grenade"                                         # a blocky frag: body, top, lever down the side
+    m.part(p, (0, 0, 0))
+    m.box((0, 0.0, 0), (0.066, 0.084, 0.066), "nade", part=p)
+    m.box((0, 0.0, 0), (0.072, 0.012, 0.072), "nade", part=p)                           # the band round the middle
+    m.box((0, 0.05, 0), (0.034, 0.018, 0.034), "nade_metal", part=p)                      # fuze
+    m.box((0.024, 0.04, 0), (0.018, 0.012, 0.012), "nade_metal", part=p)
+    m.box((0.037, 0.012, 0), (0.008, 0.06, 0.014), "nade_metal", part=p)                  # lever (spoon)
+    p = "item_pin"                                             # the ring and pin, pulled out by the left hand
+    m.part(p, (0, 0, 0))
+    m.box((0, 0.02, 0), (0.006, 0.006, 0.03), "nade_metal", part=p)
+    m.box((0, -0.006, 0), (0.006, 0.006, 0.03), "nade_metal", part=p)
+    m.box((0, 0.007, 0.015), (0.006, 0.032, 0.006), "nade_metal", part=p)
+    m.box((0, 0.007, -0.015), (0.006, 0.032, 0.006), "nade_metal", part=p)
+    m.box((-0.018, 0.02, 0), (0.03, 0.004, 0.004), "nade_metal", part=p)                  # the pin itself
+    p = "item_can"                                             # an energy drink, ring tab on top
+    m.part(p, (0, 0, 0))
+    m.box((0, 0.0, 0), (0.064, 0.13, 0.064), "can", part=p)
+    m.box((0, 0.012, 0), (0.068, 0.04, 0.068), "can_band", part=p)
+    m.box((0, 0.068, 0), (0.054, 0.008, 0.054), "alu", part=p)
+    m.box((0, 0.074, 0.008), (0.012, 0.004, 0.022), "alu", part=p)                         # the tab
+    p = "item_pills"                                           # a pill bottle
+    m.part(p, (0, 0, 0))
+    m.box((0, 0.0, 0), (0.05, 0.072, 0.05), "pills", part=p)
+    m.box((0, 0.045, 0), (0.056, 0.022, 0.056), "cap", part=p)
+    m.box((0, 0.0, 0), (0.052, 0.03, 0.052), "cap", part=p)                               # the label
+    p = "item_bandage"                                         # a roll of gauze with a loose end
+    m.part(p, (0, 0, 0))
+    m.box((0, 0.0, 0), (0.066, 0.062, 0.066), "gauze", part=p)
+    m.box((0.036, -0.01, 0.0), (0.006, 0.04, 0.05), "gauze", part=p)
+    for name, size, body, big in (("item_medkit", (0.17, 0.06, 0.11), "kit_red", False),
+                                  ("item_trauma_kit", (0.2, 0.08, 0.13), "kit_olive", True)):
+        w, h, d = size                                         # a pouch lying flat on the left palm, cross on the lid
+        m.part(name, (0, 0, 0))
+        m.box((0, h / 2, 0), (w, h, d), body, part=name)
+        m.box((0, h + 0.003, 0), (w * 0.94, 0.006, d * 0.9), body, part=name)
+        m.box((0, h / 2, -d / 2), (w * 0.9, 0.008, 0.006), "zip", part=name)              # zip along the front
+        cross = 0.05 if big else 0.042
+        m.box((0, h + 0.007, 0), (cross, 0.004, cross * 0.32), "kit_cross", part=name)
+        m.box((0, h + 0.007, 0), (cross * 0.32, 0.004, cross), "kit_cross", part=name)
+        if big:
+            m.box((-w / 2 - 0.004, h * 0.45, 0), (0.008, h * 0.5, d * 0.6), "zip", part=name)   # a strap
+    p = "item_syringe"                                         # out of the medkit: an auto-injector
+    m.part(p, (0, 0, 0))
+    m.box((0, 0.0, 0), (0.026, 0.11, 0.026), "cap", part=p)
+    m.box((0, -0.064, 0), (0.02, 0.018, 0.02), "kit_red", part=p)
+    m.box((0, 0.064, 0), (0.016, 0.02, 0.016), "zip", part=p)
+    p = "item_gauze"                                           # out of the trauma kit: a packed dressing
+    m.part(p, (0, 0, 0))
+    m.box((0, 0.0, 0), (0.06, 0.08, 0.03), "gauze", part=p)
+    m.box((0, 0.0, 0), (0.062, 0.02, 0.032), "kit_olive", part=p)
+    p = "item_knife"                                           # the knife: grip in the fist, blade up out of the top
+    m.part(p, (0, 0, 0))
+    m.box((0, -0.004, 0), (0.024, 0.11, 0.032), "grip", part=p)
+    m.box((0, 0.055, 0), (0.03, 0.01, 0.05), "nade_metal", part=p)                         # guard
+    m.box((0, 0.15, 0.002), (0.01, 0.18, 0.036), "blade", part=p)
+    m.box((0, 0.15, -0.019), (0.011, 0.17, 0.007), "edge", part=p)                         # the edge, forward
+    m.box((0, 0.25, -0.006), (0.01, 0.026, 0.022), "blade", part=p)                        # the point
+    m.box((0, -0.064, 0), (0.028, 0.012, 0.036), "nade_metal", part=p)                     # pommel
+
+
 def arm(m, name, look, left):
     """A forearm along -z from the wrist: the glove's cuff, then the sleeve (or the bare arm and a rolled sleeve)."""
     L = LOOKS[look]
@@ -217,6 +340,12 @@ def build(look):
     m.marks = {}
     climb_hand(m, look, False)
     climb_hand(m, look, True)
+    fist(m, "grab_R", 0.034, 0.034, look, False)
+    fist(m, "grab_L", 0.034, 0.034, look, True)
+    fist(m, "small_R", 0.012, 0.016, look, False)
+    fist(m, "small_L", 0.008, 0.008, look, True)
+    palm(m, look)
+    items(m)
     arm(m, "ArmR", look, False)
     arm(m, "ArmL", look, True)
     return m

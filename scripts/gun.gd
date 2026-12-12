@@ -668,9 +668,9 @@ func _update_model(delta: float) -> void:
 		target_pos += Vector3(-0.08, -0.1, 0.06)
 		target_rot += Vector3(-0.35, 0.85, 0.35)
 	elif player.knife.is_swinging():
-		# Gun drops out of the way while the knife swings.
-		target_pos += Vector3(0.05, -0.16, 0.05)
-		target_rot += Vector3(-0.4, -0.3, 0.0)
+		# Gun drops out of the way while the knife swings (0.40.6: right out of view, your right hand has the knife).
+		target_pos += Vector3(0.06, -0.34, 0.08)
+		target_rot += Vector3(-0.8, -0.3, 0.1)
 	elif is_reloading:
 		# Each gun holds it its own way (0.25.29): the Mauler rolls over for its shells, the Lancer shows its bolt.
 		var hold := GunViewModels.reload_hold(_model_key, 1.0 - _reload_left / maxf(reload_time, 0.01), _reload_empty)
