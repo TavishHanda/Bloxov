@@ -13,6 +13,10 @@ extends Node3D
 ## Then the buttons fade in and the picture starts drifting.
 ## 0.34.13 (owner: "its the getting ready that takes a long time"): the bar waits only for the hideout's shaders (built
 ## first) and the hideout, so PLAY comes up in seconds; the raid's finish building behind the buttons.
+## 0.40.11 (owner: "it takes like 45 seconds to a minute to load and u cant do anything... load in instantly, where u can
+## kinda mess around (maybe in the hideout?) while everything is loading"): no loading bar any more. PLAY is up as soon
+## as the game starts; the shaders keep building behind you, here and in the hideout (ShaderWarm), and a small line at
+## the bottom says how long each part took (StartupTimes) and how close the raid is to ready.
 
 const HIDEOUT := "res://scenes/hideout_world.tscn"
 const BACKGROUND := preload("res://assets/textures/title_dusk.jpg")
@@ -82,15 +86,12 @@ var _page_title: Label
 var _page_body: VBoxContainer
 var _play_button: Button
 ## The loading bar and its words (until everything's ready), and the hideout once it's loaded.
-var _loading_box: VBoxContainer
-var _loading_bar: ProgressBar
-var _loading_label: Label
 var _hideout: PackedScene
 ## Set once the shaders are built and the hideout is loaded: the buttons are up.
 var ready_to_play := false
 var _hideout_requested := false
-## Set once the browser has been told this Godot version's graphics are ready (all the shaders, not just the hideout's).
-var _setup_marked := false
+## Seconds until the web build loads the hideout in one go (a moment after the screen is up, so it isn't a black pause).
+var _hideout_wait := 0.5
 
 
 func _ready() -> void:
@@ -100,73 +101,25 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_build_ui()
 	_drift()
-	ShaderWarm.start(get_tree())   # builds the hideout's shaders first, then the raid's, behind the loading bar (0.29.5, 0.30.8, 0.34.13)
-	# 0.34.13: the hideout's scene loads in the background while its shaders are built, so PLAY comes up sooner.
+	ShaderWarm.gentle = false
+	ShaderWarm.start(get_tree())   # builds the hideout's shaders, then the raid's, behind the buttons (0.29.5, 0.40.11)
+	add_child(StartupTimes.new())   # (0.40.11: how long each part took, and the raid's progress)
+	StartupTimes.mark_started()
+	# The hideout loads in the background, so PLAY is quick (on the web, without threads, in one go a moment from now).
 	if OS.has_feature("threads") or DisplayServer.get_name() == "headless":
 		ResourceLoader.load_threaded_request(HIDEOUT)
 		_hideout_requested = true
-	if DisplayServer.get_name() == "headless":
-		_show_ready(false)
-	else:
-		_show_loading()
+	_show_ready(false)
 
 
 func _process(delta: float) -> void:
-	if not ready_to_play:
-		_load_step()
-		return   # (the picture holds still while loading: frames are uneven then)
-	if not _setup_marked and ShaderWarm.is_done():
-		_setup_marked = true
-		LoadingScreen.setup_done()   # (the raid's shaders have finished behind the buttons too)
+	if not _hideout_requested:
+		_hideout_wait -= delta
+		if _hideout_wait <= 0.0:
+			_hideout_requested = true
+			_hideout = load(HIDEOUT) as PackedScene
 	_time += delta
 	_drift()
-
-
-## Shows the loading bar in place of the buttons.
-func _show_loading() -> void:
-	_play_button.visible = false
-	_row.visible = false
-	_loading_box.visible = true
-	if LoadingScreen.first_setup():
-		_loading_label.text = "FIRST-TIME SETUP: GETTING THE GRAPHICS READY"
-
-
-## One frame of loading: the hideout's shaders first (most of the bar), then the hideout. The raid's shaders finish
-## behind the buttons once PLAY is up (0.34.13).
-func _load_step() -> void:
-	if not ShaderWarm.is_ready():
-		_loading_bar.value = ShaderWarm.ready_progress() * 90.0
-		return
-	_loading_label.text = "LOADING THE HIDEOUT"
-	_loading_bar.value = maxf(_loading_bar.value, 90.0)
-	if not _hideout_requested:
-		_hideout_requested = true
-		if not OS.has_feature("threads"):
-			# (the web build has no threads: a background load would run here anyway, so load it in one go, a frame
-			# after the words above are on screen)
-			_load_hideout_now.call_deferred()
-			return
-		ResourceLoader.load_threaded_request(HIDEOUT)
-		return
-	if _hideout != null:
-		_show_ready(true)
-		return
-	if not OS.has_feature("threads"):
-		return   # (_load_hideout_now is loading it)
-	var progress := []
-	var status := ResourceLoader.load_threaded_get_status(HIDEOUT, progress)
-	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-		_loading_bar.value = 90.0 + 10.0 * float(progress[0] if not progress.is_empty() else 0.0)
-	elif status == ResourceLoader.THREAD_LOAD_LOADED:
-		_hideout = ResourceLoader.load_threaded_get(HIDEOUT) as PackedScene
-	else:
-		_hideout = load(HIDEOUT) as PackedScene
-
-
-func _load_hideout_now() -> void:
-	await get_tree().process_frame
-	await get_tree().process_frame
-	_hideout = load(HIDEOUT) as PackedScene
 
 
 ## The buttons come up (fading in after a load).
@@ -174,7 +127,6 @@ func _show_ready(fade: bool) -> void:
 	ready_to_play = true
 	# (0.39.32) The raid's trees start building behind the buttons too, a few ms a frame (the hideout carries on).
 	add_child(preload("res://scripts/tree_prebuild.gd").new())
-	_loading_box.visible = false
 	_play_button.visible = true
 	_row.visible = true
 	if fade:
@@ -206,7 +158,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Into the hideout.
 func play() -> void:
-	ShaderWarm.stop()   # (0.34.13: the hideout's shaders are built; the raid builds whatever's left itself)
+	ShaderWarm.skip_hideout()   # (0.40.11: the hideout builds its own as it draws; the raid's carry on in there)
 	_play_button.disabled = true
 	_play_button.text = "LOADING..."
 	var scene := _hideout
@@ -275,7 +227,6 @@ func _build_ui() -> void:
 	_row.add_theme_constant_override("separation", 12)
 	_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_main_box.add_child(_row)
-	_build_loading_bar()
 	_button("OPTIONS", func() -> void: _show_page("options"))
 	_button("PRIVACY", func() -> void: _show_page("privacy"))
 	_button("CREDITS", func() -> void: _show_page("credits"))
@@ -330,44 +281,6 @@ func _build_ui() -> void:
 	_page_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_page_body.add_theme_constant_override("separation", 14)
 	scroll.add_child(_page_body)
-
-
-## The loading bar (0.30.8), drawn like the web page's (tools/web_seo.py: red on near-black, black edge, grey line).
-func _build_loading_bar() -> void:
-	_loading_box = VBoxContainer.new()
-	_loading_box.name = "Loading"
-	_loading_box.visible = false
-	_loading_box.add_theme_constant_override("separation", 12)
-	_loading_box.custom_minimum_size = Vector2(480, 144)   # (as tall as PLAY and the row under it: nothing moves)
-	_loading_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	_loading_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_loading_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_main_box.add_child(_loading_box)
-	_loading_box.get_parent().move_child(_loading_box, _row.get_index())
-	_loading_label = Label.new()
-	_loading_label.text = "GETTING READY"
-	_loading_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	HudStyle.style_label(_loading_label, 24, HudStyle.INK)
-	_loading_box.add_child(_loading_label)
-	_loading_bar = ProgressBar.new()
-	_loading_bar.show_percentage = false
-	_loading_bar.custom_minimum_size = Vector2(480, 14)
-	_loading_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var back := StyleBoxFlat.new()
-	back.bg_color = Color("121417")
-	back.border_color = Color.BLACK
-	back.set_border_width_all(2)
-	back.expand_margin_left = 2
-	back.expand_margin_right = 2
-	back.expand_margin_top = 2
-	back.expand_margin_bottom = 2
-	back.shadow_color = Color("353a40")
-	back.shadow_size = 2
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color("d33b2c")
-	_loading_bar.add_theme_stylebox_override("background", back)
-	_loading_bar.add_theme_stylebox_override("fill", fill)
-	_loading_box.add_child(_loading_bar)
 
 
 func _button(text: String, on_press: Callable, size := 26, color := BUTTON_FACE) -> Button:

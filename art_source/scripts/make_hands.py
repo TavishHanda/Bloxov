@@ -16,7 +16,7 @@ the .glb sits on the gun model's origin:
   Each hand's origin is its wrist, where the forearm joins.
   climb_R, climb_L  the hands gripping a ladder rung (0.32.1, scripts/climb_hands.gd): the rung runs along x
               through (0, 0.06, -0.05) from the wrist, the ladder is toward -z.
-  grab_R, grab_L    a fist round something about a can wide (0.40.11: grenades, drinks, meds, scripts/hand_item.gd)
+  grab_R, grab_L    a fist round something about a can wide (0.40.12: grenades, drinks, meds, scripts/hand_item.gd)
   small_R, small_L  a fist round something thin (the knife's grip, a grenade's pin ring)
               Each fist holds a thing standing along y through the model's origin (so -origin from the wrist).
   palm_L      the left hand open, palm up: a thing sits on top of it at the model's origin
@@ -66,7 +66,7 @@ MATS = {
     "knuckle": mg._tex("iron_dark", (("black", 0.2),)),
     "skin": mg._tex("skin", (("skin_dark", 0.05), ("skin_light", 0.04))),
     "watch": mg._tex("watch", (("iron", 0.1),)),
-    # The things in your hands (0.40.11).
+    # The things in your hands (0.40.12).
     "nade": mg._tex("olive_dark", (("olive", 0.12), ("black", 0.04))),
     "nade_metal": mg._tex("steel", (("steel_light", 0.1), ("iron", 0.06))),
     "can": mg._tex("can_blue", (("can_blue_dark", 0.06),)),
@@ -214,7 +214,7 @@ def climb_hand(m, look, left):
 
 
 def fist(m, name, rx, rz, look, left):
-    """A fist (0.40.11) round a thing standing along y through the model's origin, `rx` by `rz` half-wide: the back of
+    """A fist (0.40.12) round a thing standing along y through the model's origin, `rx` by `rz` half-wide: the back of
     the hand on the outside, the fingers round the front and curled back on the far side, the thumb across the back."""
     L = LOOKS[look]
     g, t = L["glove"], L["tips"]
@@ -233,7 +233,7 @@ def fist(m, name, rx, rz, look, left):
 
 
 def palm(m, look):
-    """The left hand open, palm up (0.40.11): fingers forward (-z), the thumb out to the right, the wrist behind. A thing
+    """The left hand open, palm up (0.40.12): fingers forward (-z), the thumb out to the right, the wrist behind. A thing
     put on it sits on the model's origin."""
     L = LOOKS[look]
     g, t = L["glove"], L["tips"]
@@ -250,7 +250,7 @@ def palm(m, look):
 
 
 def items(m):
-    """The things held (0.40.11), each standing along y with its origin where the fist holds it (palm-up things: the
+    """The things held (0.40.12), each standing along y with its origin where the fist holds it (palm-up things: the
     middle of their bottom)."""
     p = "item_grenade"                                         # a blocky frag: body, top, lever down the side
     m.part(p, (0, 0, 0))
