@@ -1,6 +1,6 @@
 class_name HandItem
 extends Node3D
-## First-person animations for grenades, meds and drinks (0.40.6, replacing 0.14.17's placeholder boxes): your own
+## First-person animations for grenades, meds and drinks (0.40.8, replacing 0.14.17's placeholder boxes): your own
 ## gloved hands (assets/models/hands/hands.glb, make_hands.py) bring the thing up while the gun is lowered out of the way.
 ## A grenade: the left hand pulls the pin, then you hold it until the wind-up and throw. A drink goes up to your mouth;
 ## pills are tipped into the left palm; a bandage is wrapped round the left forearm; a medkit or trauma kit sits on the

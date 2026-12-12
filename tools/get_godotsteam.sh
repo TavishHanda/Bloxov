@@ -24,7 +24,11 @@ if [ "$got" != "$SHA256" ]; then
 fi
 rm -rf addons/godotsteam
 # (the whole archive, then the folder moved over: Git Bash's unzip skipped the library folders when given a pattern)
-unzip -q "$tmp/gs.zip" -d "$tmp/out"
+if command -v unzip > /dev/null; then
+  unzip -q "$tmp/gs.zip" -d "$tmp/out"
+else   # (Windows CI's Git Bash has no unzip since 2026-12: 7-Zip instead)
+  mkdir -p "$tmp/out" && (cd "$tmp/out" && 7z x -y ../gs.zip > /dev/null)
+fi
 mkdir -p addons
 mv "$tmp/out/addons/godotsteam" addons/godotsteam
 test -f addons/godotsteam/win64/steam_api64.dll && test -f addons/godotsteam/linux64/libsteam_api.so
