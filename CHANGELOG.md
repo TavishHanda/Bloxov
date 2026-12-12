@@ -7,6 +7,22 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.11 (Play while it loads)
+The owner (2026-12-12): "it takes like 45 seconds to a minute to load and u cant do anything... load in instantly,
+where u can kinda mess around (maybe in the hideout?) while everything is loading". They picked "timing line, then
+hideout".
+- The title screen has no loading bar any more: PLAY is up as soon as the game starts, and goes straight into the
+  hideout. The graphics keep getting ready behind you (ShaderWarm): the hideout's are dropped once you're in (the
+  hideout builds its own as it draws), the raid's carry on there, a little at a time while you walk round, at full
+  speed while a menu (stash, traders, Tab) is open, and not while the hideout fades in. START RAID still waits for the
+  map files if they aren't in yet, and the raid builds any shaders left, as before.
+- A small line in the bottom-left corner of the title screen and the hideout: "RAID GETTING READY 64%" while the
+  raid's shaders and map files load, then "RAID READY" for a few seconds. Under it, the load times: how many seconds
+  after opening the page the game files, the hideout's look, the raid's look and the raid's files were ready (also
+  printed to the browser console). A screenshot of it shows what's slow on that computer.
+- The first walk round the hideout may hitch a little the first time on a new browser (its shaders are built as it
+  draws them), the trade the owner accepted for not waiting.
+
 ## 0.40.10 (The Medic is Mercy)
 The owner (2026-12-12) picked a name for the meds trader: **Mercy** (was the placeholder "Medic"). Her trader tab,
 quests ("Mercy: Hand in 3 bandages...") and hideout station use it. Nothing else changes.

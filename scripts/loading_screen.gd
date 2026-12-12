@@ -237,13 +237,16 @@ static func curtain(scene: Node) -> void:
 	picture.modulate = Color(0.45, 0.4, 0.38)   # (as dark as the title screen's shade)
 	layer.add_child(picture)
 	scene.add_child(layer)
+	ShaderWarm.held = true   # (0.40.11: the raid's shaders wait while the curtain waits for smooth frames)
 	_lift.call_deferred(layer, picture)
 
 
 static func _lift(layer: CanvasLayer, picture: TextureRect) -> void:
 	if not is_instance_valid(layer) or not layer.is_inside_tree():
+		ShaderWarm.held = false
 		return
 	await settle(layer.get_tree())
+	ShaderWarm.held = false
 	if not is_instance_valid(layer):
 		return
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
