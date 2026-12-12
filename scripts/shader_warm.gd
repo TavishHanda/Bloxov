@@ -14,6 +14,11 @@ extends Node
 ## 0.34.13 (owner: "its the getting ready that takes a long time"): the hideout's come first now, so the title screen
 ## only waits for those (a few seconds) and the raid's finish behind the buttons. Leaving the title stops the rest:
 ## the hideout and the raid build whatever's left themselves, as before.
+## 0.40.11 (owner: "load in instantly, where u can kinda mess around (maybe in the hideout?) while everything is
+## loading"): nothing waits for it any more. PLAY is up straight away; leaving the title drops the hideout's stand-ins
+## that are left (the hideout builds its own as it draws), and the raid's carry on in the hideout: gently while you walk
+## round (one now and then, when frames are quick), at full speed while a menu is up (a still screen hides the
+## hitches), and not at all while the hideout's curtain is up. START RAID stops it (the raid builds whatever's left).
 
 const RAID_LIST := "res://assets/warm/raid_warm.tscn"
 const HIDEOUT_LIST := "res://assets/warm/hideout_warm.tscn"
@@ -32,11 +37,20 @@ static var _started := false
 static var _ready_total := 0
 static var _total := 0
 static var _drawn := 0
+## (0.40.11) True while you walk round the hideout: one stand-in at most every few frames, and only after a quick frame.
+static var gentle := false
+## (0.40.11) True while the hideout's curtain waits for smooth frames: nothing is drawn.
+static var held := false
+## Frames between stand-ins while gentle, and the slowest frame (ms) that lets one through.
+const GENTLE_EVERY := 4
+const GENTLE_MAX_MS := 50.0
 
 var _queue: Array[GeometryInstance3D] = []
 var _shown: Array[GeometryInstance3D] = []
 var _per_frame := 1
 var _last_usec := 0
+var _hideout_view: Node
+var _gentle_wait := 0
 
 
 ## Starts building (once per game session; later calls do nothing).
@@ -49,6 +63,22 @@ static func start(tree: SceneTree) -> void:
 	_running = ShaderWarm.new()
 	_running.name = "ShaderWarm"
 	tree.root.add_child.call_deferred(_running)
+
+
+## Leaving the title for the hideout (0.40.11): the hideout's stand-ins still waiting are dropped (the hideout builds its
+## own shaders as it draws them), so only the raid's are left to build in there.
+static func skip_hideout() -> void:
+	if _running == null or _running._hideout_view == null:
+		return
+	var view := _running._hideout_view
+	var kept: Array[GeometryInstance3D] = []
+	for node in _running._queue:
+		if view.is_ancestor_of(node):
+			_drawn += 1
+			node.queue_free()
+		else:
+			kept.append(node)
+	_running._queue = kept
 
 
 ## Stops (leaving the title: the hideout and the raid build whatever's left themselves).
@@ -87,6 +117,7 @@ func _ready() -> void:
 	# The hideout first (0.34.13): the title screen waits only for these, so PLAY comes up in a few seconds. Its
 	# light: underground, no sun (Look.hideout_environment).
 	var hideout := _view("Hideout")
+	_hideout_view = hideout
 	(hideout.get_node("WorldEnvironment") as WorldEnvironment).environment = Look.hideout_environment()
 	_add_list(hideout, HIDEOUT_LIST)
 	_ready_total = _queue.size()
@@ -152,9 +183,19 @@ func _process(_delta: float) -> void:
 	if _queue.is_empty():
 		_done = true
 		_running = null
+		LoadingScreen.setup_done()   # (the browser has every shader built now; 0.40.11: was the title screen's job)
 		queue_free()
 		return
-	for i in mini(_per_frame, _queue.size()):
+	if held:
+		return
+	var count := _per_frame
+	if gentle:
+		_gentle_wait -= 1
+		if _gentle_wait > 0 or frame_ms > GENTLE_MAX_MS:
+			return
+		_gentle_wait = GENTLE_EVERY
+		count = 1
+	for i in mini(count, _queue.size()):
 		var node: GeometryInstance3D = _queue.pop_front()
 		node.visible = true
 		_shown.append(node)

@@ -22,6 +22,22 @@ season adds some. 17 launch skins, every one a straight buy with its rarity and 
   Owned skins are remembered on the device, so solo raids show them too. First-person sleeves and gloves for each.
 - No skin changes a hitbox (all use the same body). **Net version 36.**
 - Smoke test `wallet` covers prices, buying, ownership and the look check.
+## 0.40.11 (Play while it loads)
+The owner (2026-12-12): "it takes like 45 seconds to a minute to load and u cant do anything... load in instantly,
+where u can kinda mess around (maybe in the hideout?) while everything is loading". They picked "timing line, then
+hideout".
+- The title screen has no loading bar any more: PLAY is up as soon as the game starts, and goes straight into the
+  hideout. The graphics keep getting ready behind you (ShaderWarm): the hideout's are dropped once you're in (the
+  hideout builds its own as it draws), the raid's carry on there, a little at a time while you walk round, at full
+  speed while a menu (stash, traders, Tab) is open, and not while the hideout fades in. START RAID still waits for the
+  map files if they aren't in yet, and the raid builds any shaders left, as before.
+- A small line in the bottom-left corner of the title screen and the hideout: "RAID GETTING READY 64%" while the
+  raid's shaders and map files load, then "RAID READY" for a few seconds. Under it, the load times: how many seconds
+  after opening the page the game files, the hideout's look, the raid's look and the raid's files were ready (also
+  printed to the browser console). A screenshot of it shows what's slow on that computer.
+- The first walk round the hideout may hitch a little the first time on a new browser (its shaders are built as it
+  draws them), the trade the owner accepted for not waiting.
+
 ## 0.40.10 (The Medic is Mercy)
 The owner (2026-12-12) picked a name for the meds trader: **Mercy** (was the placeholder "Medic"). Her trader tab,
 quests ("Mercy: Hand in 3 bandages...") and hideout station use it. Nothing else changes.
