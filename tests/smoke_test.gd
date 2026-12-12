@@ -3807,7 +3807,7 @@ func _section_hideout() -> void:
 	_check(not crate.grid.stacks.is_empty() and crate.grid.stacks.all(func(st: ItemStack) -> bool: return st.found), "loot in containers is found in raid")
 	crate.free()
 	hideout.open_trader("meds")
-	_check(hideout._trader_title.text == "MEDIC" and hideout._trader_rows.get_child_count() == Traders.stock("meds").size() + Quests.for_level("meds", 2).size() + 4,
+	_check(hideout._trader_title.text == "MERCY" and hideout._trader_rows.get_child_count() == Traders.stock("meds").size() + Quests.for_level("meds", 2).size() + 4,
 		"the trader tabs switch the stock shown, with the current job and the next level's quests on top")
 	var trader_panel := hideout._trader_title.get_parent().get_parent().get_parent() as Control
 	var widths := {}
@@ -5369,7 +5369,7 @@ func _section_wallet() -> void:
 		and int(got.get("wallet", {}).get("gems", 0)) == 2 * WalletRules.TEST_GEMS - WalletRules.PASS_GEMS - WalletRules.STASH_GEMS[1],
 		"the next PvP stash upgrade for 150 gems: 30 rows")
 	_check((await answer.call("shop_buy", {"id": "skin:nobody/none"})).get("error") == "bad_item", "the shop sells only what it lists")
-	# Shop skins (0.40.8): locked until owned; the server only lets an owner wear one; AI PMCs wear free skins.
+	# Shop skins (0.40.12): locked until owned; the server only lets an owner wear one; AI PMCs wear free skins.
 	_check(WalletRules.SHOP.size() == 17 and WalletRules.price_of("skin:vega/storm") == {"tokens": 300}
 		and WalletRules.price_of("skin:vega/polar") == {"gems": 900} and WalletRules.price_of("skin:nine/starfall") == {"gems": 1500},
 		"17 launch skins: uncommon 300 and rare 600 tokens, epic 900 and legendary 1,500 gems")

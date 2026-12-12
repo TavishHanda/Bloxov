@@ -30,7 +30,7 @@ or `server/migrations/0003_wallet.sql`. The owner's plan: project file `money/pl
   a server-checked purchase that credits gems through `walletApply` with the provider's transaction id as the `ref`,
   plus refund reversals.
 
-## Skins (0.40.8)
+## Skins (0.40.12)
 - Rarity and prices in `WalletRules.RARITY`, the shop in `WalletRules.SHOP` (id `skin:<character>/<skin>`). The first
   three skins of each character are free; shop skins go on the END of `Characters.SKINS` (the look tag sends the index)
   and of `PLAYABLE_SKINS` in `art_source/scripts/make_character.py`; then re-run it, `make_hand_skins.py` and
