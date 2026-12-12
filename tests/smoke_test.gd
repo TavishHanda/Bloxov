@@ -5371,7 +5371,7 @@ func _section_wallet() -> void:
 		and int(got.get("wallet", {}).get("gems", 0)) == 2 * WalletRules.TEST_GEMS - WalletRules.PASS_GEMS - WalletRules.STASH_GEMS[1],
 		"the next PvP stash upgrade for 150 gems: 30 rows")
 	_check((await answer.call("shop_buy", {"id": "skin:nobody/none"})).get("error") == "bad_item", "the shop sells only what it lists")
-	# Shop skins (0.40.12): locked until owned; the server only lets an owner wear one; AI PMCs wear free skins.
+	# Shop skins (0.40.14): locked until owned; the server only lets an owner wear one; AI PMCs wear free skins.
 	_check(WalletRules.SHOP.size() == 17 and WalletRules.price_of("skin:vega/storm") == {"tokens": 300}
 		and WalletRules.price_of("skin:vega/polar") == {"gems": 900} and WalletRules.price_of("skin:nine/starfall") == {"gems": 1500},
 		"17 launch skins: uncommon 300 and rare 600 tokens, epic 900 and legendary 1,500 gems")
