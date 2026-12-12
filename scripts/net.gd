@@ -410,7 +410,7 @@ func _hello(client_net: String, player_name: String, look := "") -> void:
 		_rejected.rpc_id(peer, reason)
 		return
 	matchmaker.add_player(peer, player_name)
-	matchmaker.players[peer]["look"] = Operators.to_text(Operators.from_text(look)) + Characters.clean_tag(look.substr(Operators.SLOTS.size()))   # (only real parts get through; the character's tag, 0.37.0)
+	_set_look(peer, look)   # (only real parts get through; the character's tag, 0.37.0)
 	_log("%s (peer %d) is online (%d players)" % [matchmaker.players[peer]["name"], peer, matchmaker.players.size()])
 	_welcome.rpc_id(peer, accounts != null)
 	_flush()
@@ -1585,7 +1585,27 @@ func set_look(text: String) -> void:
 func _look(text: String) -> void:
 	var peer := _sender("lobby")
 	if peer != 0 and text.length() <= 16:
-		matchmaker.players[peer]["look"] = Operators.to_text(Operators.from_text(text)) + Characters.clean_tag(text.substr(Operators.SLOTS.size()))
+		_set_look(peer, text)
+
+
+## Server: a player's look text, checked: real parts, a possible character tag, and a shop skin only if their account
+## owns it (0.40.14; else that character's first skin). The text as sent is kept, to check again once the wallet loads.
+func _set_look(peer: int, text: String) -> void:
+	var tag := Characters.clean_tag(text.substr(Operators.SLOTS.size()))
+	if tag.length() == 4:
+		var id: String = Characters.ORDER[int(tag[0])]
+		var skin: String = Characters.SKINS[id][int(tag[3])]
+		var owned: Array = accounts.owned_skins(peer) if accounts != null else []
+		if WalletRules.skin_locked(id, skin, owned):
+			tag = tag.left(3) + "0"
+	matchmaker.players[peer]["look_sent"] = text
+	matchmaker.players[peer]["look"] = Operators.to_text(Operators.from_text(text)) + tag
+
+
+## Server: checks `peer`'s look again (their wallet loaded, they bought a skin or signed out).
+func recheck_look(peer: int) -> void:
+	if matchmaker.players.has(peer):
+		_set_look(peer, str(matchmaker.players[peer].get("look_sent", matchmaker.players[peer].get("look", ""))))
 
 
 func _on_connection_failed() -> void:
@@ -1706,6 +1726,8 @@ func _account_result(action: String, ok: bool, data: Dictionary) -> void:
 	if data.get("wallet") is Dictionary:
 		wallet = data["wallet"]
 		wallet_tester = data.get("test") == true
+		if wallet.get("owned") is Array:
+			Characters.set_owned(wallet["owned"])
 	if ok and data.get("username") is String and data.get("profile") is Dictionary:
 		account_name = data["username"]
 		online_profile = data["profile"]
