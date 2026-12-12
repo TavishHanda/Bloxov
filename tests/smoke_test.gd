@@ -2413,6 +2413,14 @@ func _section_extract() -> void:
 	var shown := end_screen.summary()
 	_check(end_screen.visible and shown["stamp"] == "EXTRACTED" and String(shown["value"]).begins_with("KEPT"),
 		"the end screen stamps EXTRACTED and tags what you kept (%s, %s)" % [shown["stamp"], shown["value"]])
+	# 0.40.7: the extract moment (fade, stamp drop, count-up), then it settles on the full value; loot as pictures.
+	_check(end_screen.playing() and end_screen._value_shown < raid.loot_value, "the extract moment plays, the value counting up from 0")
+	for i in 60:
+		end_screen._process(0.1)
+	_check(not end_screen.playing() and end_screen._value_shown == raid.loot_value and end_screen._panel.modulate.a == 1.0,
+		"the moment ends on the full value (%d of %d)" % [end_screen._value_shown, raid.loot_value])
+	_check(end_screen._loot_tiles.get_child_count() == mini(raid.loot_items.size(), RaidEndScreen.MOST_TILES) and raid.loot_items.size() > 0,
+		"the loot shows as pictures (%d tiles, %d items)" % [end_screen._loot_tiles.get_child_count(), raid.loot_items.size()])
 
 
 func _section_death() -> void:
@@ -4943,6 +4951,19 @@ func _section_net() -> void:
 	raid.result = "extracted"
 	hud.end_screen.show_result(0)
 	_check(String(hud.end_screen.summary().get("spectate", "")).begins_with("SPECTATE"), "extracted online: SPECTATE your teammate still in the raid")
+	# 0.40.7: the squad line and the teammate-down alert.
+	var had_mate: bool = 78 in Network.main.teammates
+	if not had_mate:
+		Network.main.teammates.append(78)
+	_check(RaidEndScreen.squad_line().contains("STILL IN"), "the end screen's squad line: a teammate still in (%s)" % RaidEndScreen.squad_line())
+	hud.teammate_alert._process(0.016)
+	_check(hud.teammate_alert.text == "", "no alert while the teammate is up")
+	Network.main.states[78] = [mate.global_position, 0.0, 0.0, 0.0, Hitbox.FLAG_DOWNED]
+	hud.teammate_alert._process(0.016)
+	_check(hud.teammate_alert.text.ends_with("IS DOWN") and RaidEndScreen.squad_line().contains(": DOWN"),
+		"a teammate going down: alert '%s', squad line '%s'" % [hud.teammate_alert.text, RaidEndScreen.squad_line()])
+	if not had_mate:
+		Network.main.teammates.erase(78)
 	hud.end_screen.visible = false
 	Network.main.mode = was[0]
 	Network.main.in_raid = was[1]

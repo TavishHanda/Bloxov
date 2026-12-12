@@ -62,7 +62,11 @@ Copyright (c) 2014-present Godot Engine contributors; (c) 2007-2014 Juan Liniets
 Fonts (SIL Open Font Licence 1.1):
 Jersey, by the Soft Type Project Authors (Bloxov Jersey is a modified version)
 Silkscreen, by the Silkscreen Project Authors
-Pixelify Sans, by the Pixelify Sans Project Authors"""
+Pixelify Sans, by the Pixelify Sans Project Authors
+
+Steam version: GodotSteam (godotsteam.com), MIT licence,
+Copyright (c) the GodotSteam authors and contributors.
+Steam and the Steam logo are trademarks of Valve Corporation."""
 
 var _time := 0.0
 var _background: TextureRect
