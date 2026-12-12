@@ -668,7 +668,7 @@ func _update_model(delta: float) -> void:
 		target_pos += Vector3(-0.08, -0.1, 0.06)
 		target_rot += Vector3(-0.35, 0.85, 0.35)
 	elif player.knife.is_swinging():
-		# Gun drops out of the way while the knife swings (0.40.9: right out of view, your right hand has the knife).
+		# Gun drops out of the way while the knife swings (0.40.11: right out of view, your right hand has the knife).
 		target_pos += Vector3(0.06, -0.34, 0.08)
 		target_rot += Vector3(-0.8, -0.3, 0.1)
 	elif is_reloading:

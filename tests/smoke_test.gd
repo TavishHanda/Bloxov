@@ -424,7 +424,7 @@ func _section_knife() -> void:
 	await create_timer(0.1).timeout
 	var knife_hands: Node3D = player.knife.get_child(0)
 	_check(knife_hands.visible and knife_hands.get_node("small_R").visible and knife_hands.get_node("item_knife").visible,
-		"the knife swings in your right hand (0.40.9 hands)")
+		"the knife swings in your right hand (0.40.11 hands)")
 	await create_timer(player.knife.swing_time + 0.1).timeout
 	_check(stab_target.health.current == stab_target.health.max_health - player.knife.damage,
 		"knife hit from the front: %d (hp %d)" % [player.knife.damage, stab_target.health.current])
@@ -1305,7 +1305,7 @@ func _section_items() -> void:
 	await create_timer(0.2).timeout
 	var hands: Node3D = player.hand.get_child(0)
 	_check(hands.get_node("grab_R").visible and hands.get_node("item_grenade").visible and hands.get_node("small_L").visible,
-		"the grenade is in your right hand and the left pulls the pin (0.40.9 hands)")
+		"the grenade is in your right hand and the left pulls the pin (0.40.11 hands)")
 	player.use_hotbar(1)
 	await create_timer(0.1).timeout
 	_check(not player.is_throwing() and inv.count_of("grenade") == count_before, "key 4 again puts it away")
@@ -3815,7 +3815,7 @@ func _section_hideout() -> void:
 	_check(not crate.grid.stacks.is_empty() and crate.grid.stacks.all(func(st: ItemStack) -> bool: return st.found), "loot in containers is found in raid")
 	crate.free()
 	hideout.open_trader("meds")
-	_check(hideout._trader_title.text == "MEDIC" and hideout._trader_rows.get_child_count() == Traders.stock("meds").size() + Quests.for_level("meds", 2).size() + 4,
+	_check(hideout._trader_title.text == "MERCY" and hideout._trader_rows.get_child_count() == Traders.stock("meds").size() + Quests.for_level("meds", 2).size() + 4,
 		"the trader tabs switch the stock shown, with the current job and the next level's quests on top")
 	var trader_panel := hideout._trader_title.get_parent().get_parent().get_parent() as Control
 	var widths := {}
