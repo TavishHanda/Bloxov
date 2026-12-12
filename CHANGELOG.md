@@ -27,6 +27,21 @@ The owner OK'd building Volt (2026-12-12) with the plan's numbers, and picked hi
 - Smoke: new `volt` section (numbers, aim time and glint, leaving when hit, the pistol up close, the rifle back,
   spotters pointing him at you, the Arclight and Storm Cell); `park` checks Volt and his spotters are on the map.
 
+## 0.40.12 (Riptide loot containers)
+The owner (2026-12-12): "the loot containers and their placements are just completely off, like we need loot
+containers matching riptides vibes and also the positioning". They picked "Yes, as shown" on the pictures.
+- Every Riptide container had Frontlines' default look (the green skull case, plain box lockers and safes). Now each
+  one fits its place (`LOOT_LOOKS` in `tools/gen_riptide.py`): five new looks in `art_source/scripts/make_loot.py`,
+  a wooden Cargo Crate (port sheds, the holds, the bow store, the barges), an orange Deck Box (open decks), an Arms
+  Locker (the ship's armory), a white Lab Cabinet and an Exion Sample Case (Site Zero), plus Frontlines looks where
+  they fit: tool chests in workshops and the engine and pump rooms, filing cabinets in offices, kitchen cabinets in
+  the galley and diner, medicine cabinets and boxes in the sick bay and clinic, weapon cases in the armory and the
+  impound, real safes instead of black boxes.
+- All 91 moved off the middle of the floor (`LOOT_SPOT`): back to a wall, a cargo stack or a container, out of
+  doorways, with room in front to search, corners first. Lockers that faced the wall now face the room.
+- What's inside is unchanged (same loot tables and amounts). The cargo crate (0.86 m) and deck box (0.67 m) are taller
+  than the old case (0.5 m), so they give crouch-high cover (owner OK'd).
+
 ## 0.40.11 (Play while it loads)
 The owner (2026-12-12): "it takes like 45 seconds to a minute to load and u cant do anything... load in instantly,
 where u can kinda mess around (maybe in the hideout?) while everything is loading". They picked "timing line, then

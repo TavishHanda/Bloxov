@@ -19,7 +19,9 @@ import make_building as mb  # noqa: E402
 from make_building import Atlas, Builder, Canvas, Texture, side_of, uv_world  # noqa: E402
 
 FLAT = {"olive": "olive", "olive_dark": "olive_dark", "gold": "hazard_yellow", "blue": "sky_blue",
-        "steel": "steel", "wood_dark": "wood_dark", "green": "green_dark"}
+        "steel": "steel", "wood_dark": "wood_dark", "green": "green_dark", "orange": "safety_orange",
+        "lab_white": "lab_white", "teal": "teal"}
+mb.PALETTE.update({"safety_orange": "d8662c", "safety_orange_dk": "a94a1d", "lab_white": "dfe5e6"})   # (Riptide looks)
 
 
 # ------------------------------------------------------------------------------------------------ decals
@@ -207,6 +209,69 @@ def loot_decals(rng):
 
     a.add("box_tv", 29, 19, box_tv)
     a.add("box_shoes", 11, 4, box_shoes)
+
+    # Riptide (map 2: the port, the Leviathan and Site Zero), 0.40.x: containers that suit a ship and a lab
+    def cargo_crate(c):     # 1.1 x 0.8 m: a slatted sea-freight crate, stencilled
+        c.rect(0, 0, c.w, c.h, "wood_light")
+        for y in range(0, c.h, 6):
+            c.rect(0, y, c.w, y + 1, "wood_mid")                                     # plank seams
+        c.noise(0, 0, c.w, c.h, ["wood", "wood_pale"], 0.12, rng)
+        c.ctext(0, c.w, c.h - 10, "CARGO", "iron_dark")
+        c.ctext(0, c.w, 4, "HOLD 2", "iron_dark")
+        for x in (5, c.w - 7):                                                        # this-way-up arrows
+            c.rect(x, 9, x + 1, 15, "iron_dark")
+            c.rect(x - 2, 15, x + 3, 16, "iron_dark")
+            c.rect(x - 1, 16, x + 2, 17, "iron_dark")
+            c.rect(x, 17, x + 1, 18, "iron_dark")
+        c.blotch(["wood_mid", "sand"], 4, rng, size=(2, 3))
+
+    def deck_box(c):        # 1.2 x 0.55 m: an orange deck store
+        c.rect(0, 0, c.w, c.h, "safety_orange")
+        c.rect(0, 3, c.w, 6, "bone")                                                 # reflective band
+        c.ctext(0, c.w, 8, "DECK BOX", "iron_dark")
+        c.blotch(["rust", "safety_orange_dk"], 6, rng, size=(1, 3))
+
+    def arms_door(c):       # 0.43 x 1.74 m: one arms-locker door, a mesh window with rifles behind it
+        c.rect(0, 0, c.w, c.h, "steel")
+        c.rect(2, 20, c.w - 2, c.h - 4, "black")
+        for x in (3, 8):
+            c.rect(x, 22, x + 2, 28, "iron")                                         # stock
+            c.rect(x + 1, 28, x + 2, c.h - 8, "iron_dark")                           # barrel
+        for y in range(21, c.h - 4, 3):
+            c.rect(2, y, c.w - 2, y + 1, "iron")                                     # mesh
+        for x in range(0, c.w, 4):                                                    # hazard band
+            c.rect(x, 6, x + 2, 9, "hazard_yellow")
+        c.blotch(["iron", "steel_light"], 3, rng, size=(1, 3))
+
+    def lab_door(c):        # 0.43 x 1.86 m: a white lab-cabinet door, glass over sample shelves at the top
+        c.rect(0, 0, c.w, c.h, "lab_white")
+        c.rect(2, 30, c.w - 2, c.h - 3, "teal_dark")                                  # glass
+        for y in (38, 48):
+            c.rect(2, y, c.w - 2, y + 1, "steel")                                    # shelves
+            for x in range(3, c.w - 3, 3):
+                c.rect(x, y + 1, x + 2, y + 4, ("bone", "extract_green", "sky_blue")[(x + y) % 3])   # bottles
+        c.noise(2, 30, c.w - 2, c.h - 3, ["clinic_light"], 0.04, rng)
+        c.rect(0, 24, c.w, 26, "teal")                                               # Exion stripe
+        c.frame(2, 4, c.w - 2, 21, "clinic_seam")                                    # the lower door panel
+
+    def sample_case(c):     # 1.0 x 0.4 m: a white Exion cold-storage case
+        c.rect(0, 0, c.w, c.h, "lab_white")
+        c.rect(0, c.h - 4, c.w, c.h - 3, "clinic_seam")                              # lid seam
+        c.rect(0, 1, c.w, 3, "teal")
+        c.ctext(0, c.w, 5, "EXION", "teal_dark")
+        for x in (0, c.w - 3):
+            c.rect(x, c.h - 6, x + 3, c.h - 1, "steel")                              # latches
+
+    a.add("cargo_crate", 35, 26, cargo_crate)
+    a.add("deck_box", 38, 17, deck_box)
+    a.add("arms_door", 14, 56, arms_door)
+    a.add("lab_door", 14, 60, lab_door)
+    a.add("sample_case", 27, 13, sample_case)
+
+    def arms_sign(c):       # 0.66 x 0.22 m plate over the arms locker's doors
+        c.rect(0, 0, c.w, c.h, "hazard_yellow")
+        c.ctext(0, c.w, 1, "ARMS", "black")
+    a.add("arms_sign", 21, 7, arms_sign)
     return a
 
 
@@ -214,6 +279,11 @@ def loot_decals(rng):
 def solid(mat, tile=1.0):
     """One material all round (no bottom)."""
     return lambda n, m, q: None if side_of(n) == "-y" else (mat, uv_world(tile))
+
+
+def solid_all(mat, tile=1.0):
+    """One material all round, underside too (a lid seen from below when it's open)."""
+    return lambda n, m, q: (mat, uv_world(tile))
 
 
 def front(atlas, region, mat, tile=1.0, side="-z"):
@@ -500,12 +570,93 @@ def look_laundry_cart(b, d):
     b.box((-0.47, 0.75, 0), (0.04, 0.35, 0.2), pitch=10, style=solid("bone"))        # a towel over the side
 
 
+# Riptide (map 2) looks, 0.40.x (owner: "loot containers matching riptides vibes")
+def look_cargo_crate(b, d):
+    """A slatted sea-freight crate from the Leviathan's holds, on skids, battens round its edges, a plank lid."""
+    for x in (-0.42, 0.42):
+        b.box((x, 0.04, 0.0), (0.1, 0.08, 0.72), style=solid("wood_dark"))           # skids
+    b.box((0, 0.44, 0.0), (1.1, 0.72, 0.72), style=front(d, "cargo_crate", "wood"))
+    for x in (-0.54, 0.54):                                                           # corner battens
+        for z in (-0.35, 0.35):
+            b.box((x, 0.44, z), (0.05, 0.74, 0.05), style=solid("wood_dark"))
+    for z in (-0.35, 0.35):
+        b.box((0, 0.1, z), (1.1, 0.05, 0.05), style=solid("wood_dark"))
+    lid = part("Lid", (0, 0.8, 0.36))
+    lb = lid["builder"]
+    lb.box((0, 0.82, 0.0), (1.12, 0.05, 0.74), style=solid_all("wood_dark"))
+    for x in (-0.3, 0.3):
+        lb.box((x, 0.855, 0.0), (0.08, 0.02, 0.74), style=solid("wood"))
+    return [lid]
+
+
+def look_deck_box(b, d):
+    """An orange deck store (life jackets, lines, gear), bolted to a pair of rails, a lid that overhangs."""
+    for x in (-0.48, 0.48):
+        b.box((x, 0.03, 0.0), (0.06, 0.06, 0.56), style=solid("black"))
+    b.box((0, 0.33, 0.0), (1.2, 0.54, 0.58), style=front(d, "deck_box", "orange"))
+    for x in (-0.61, 0.61):
+        b.box((x, 0.4, 0.0), (0.03, 0.06, 0.22), style=solid("black"))               # end handles
+    lid = part("Lid", (0, 0.62, 0.3))
+    lb = lid["builder"]
+    lb.box((0, 0.635, 0.0), (1.24, 0.07, 0.62), style=solid_all("orange"))
+    lb.box((0, 0.6, -0.315), (0.18, 0.06, 0.03), style=solid("black"))              # hasp
+    return [lid]
+
+
+def look_arms_locker(b, d):
+    """The ship's arms locker: a grey steel cabinet, two doors with mesh windows and rifles racked behind."""
+    b.box((0, 0.95, 0.03), (0.9, 1.9, 0.44), style=dark_front("black", "steel"))
+    b.box((0, 1.92, 0.02), (0.94, 0.04, 0.48), style=solid("trim_dark"))
+    b.box((0, 1.8, -0.21), (0.66, 0.22, 0.02), style=front(d, "arms_sign", "trim_dark"))   # sign over the doors
+    doors = []
+    for k, x in enumerate((-0.22, 0.22)):
+        door = part("LidY" if k == 0 else "LidY2", (-0.44 if k == 0 else 0.44, 0.05, -0.2))
+        lb = door["builder"]
+        lb.box((x, 0.88, -0.2), (0.43, 1.66, 0.03), style=front(d, "arms_door", "steel"))
+        hx = x + (0.17 if k == 0 else -0.17)
+        lb.box((hx, 0.95, -0.225), (0.03, 0.16, 0.03), style=solid("trim_dark"))
+        doors.append(door)
+    return doors
+
+
+def look_lab_cabinet(b, d):
+    """A Site Zero lab cabinet: white steel, glass doors over sample shelves, a teal Exion stripe."""
+    b.box((0, 0.05, 0.02), (0.86, 0.1, 0.4), style=solid("trim_dark"))               # plinth
+    b.box((0, 1.0, 0.03), (0.9, 1.86, 0.42), style=dark_front("trim_dark", "lab_white"))
+    doors = []
+    for k, x in enumerate((-0.22, 0.22)):
+        door = part("LidY" if k == 0 else "LidY2", (-0.44 if k == 0 else 0.44, 0.07, -0.19))
+        lb = door["builder"]
+        lb.box((x, 1.0, -0.19), (0.43, 1.86, 0.03), style=front(d, "lab_door", "lab_white"))
+        hx = x + (0.17 if k == 0 else -0.17)
+        lb.box((hx, 0.75, -0.215), (0.03, 0.14, 0.03), style=solid("steel"))
+        doors.append(door)
+    return doors
+
+
+def look_sample_case(b, d):
+    """An Exion cold-storage case: white shell on a dolly, teal band, latches, a cooling unit on one end."""
+    for x in (-0.38, 0.38):
+        for z in (-0.2, 0.2):
+            b.box((x, 0.04, z), (0.07, 0.08, 0.07), style=solid("black"))             # castors
+    b.box((0, 0.1, 0.0), (0.96, 0.04, 0.56), style=solid("steel"))                   # dolly
+    b.box((-0.06, 0.32, 0.0), (0.84, 0.4, 0.56), style=front(d, "sample_case", "lab_white"))
+    b.box((0.42, 0.3, 0.0), (0.14, 0.36, 0.5), style=solid("trim_dark"))             # cooling unit
+    for y in (0.22, 0.3, 0.38):
+        b.box((0.495, y, 0.0), (0.01, 0.03, 0.4), style=solid("teal"))               # vents
+    lid = part("Lid", (-0.06, 0.53, 0.28))
+    lid["builder"].box((-0.06, 0.54, 0.0), (0.86, 0.04, 0.58), style=solid_all("lab_white"))
+    return [lid]
+
+
 LOOKS = {
     "safe": look_safe, "locker": look_locker, "wardrobe": look_wardrobe, "gun_cabinet": look_gun_cabinet,
     "filing": look_filing, "med_cabinet": look_med, "toolbox": look_toolbox, "dresser": look_dresser,
     "kitchen": look_kitchen, "chest": look_chest, "hard_case": look_hard_case, "weapon_case": look_weapon_case,
     "duffel": look_duffel, "stock_boxes": look_stock_boxes, "stock_meds": look_stock_meds, "stock_tv": look_stock_tv,
     "stock_shoes": look_stock_shoes, "laundry_cart": look_laundry_cart,
+    "cargo_crate": look_cargo_crate, "deck_box": look_deck_box, "arms_locker": look_arms_locker,
+    "lab_cabinet": look_lab_cabinet, "sample_case": look_sample_case,
 }
 
 
