@@ -1818,8 +1818,12 @@ def build_volt(b):
     p = b.part().box((-h - 0.03, -h - 0.05, HEAD_Z + HEAD * 0.2), (h + 0.03, h - 0.04, HEAD_Z + HEAD + 0.07), "vt_suit")
     p.box((-h - 0.03, -h - 0.05, HEAD_Z + HEAD + 0.05), (h + 0.03, h - 0.04, HEAD_Z + HEAD + 0.07), "vt_suit_dk")
     p.box((-h - 0.03, h - 0.06, HEAD_Z + HEAD * 0.82), (h + 0.03, h + 0.02, HEAD_Z + HEAD + 0.07), "vt_suit_dk")   # brim
-    p.box((-0.13, h + 0.0, HEAD_Z + HEAD * 0.48), (-0.03, h + 0.05, HEAD_Z + HEAD * 0.7), "t_black")    # lens housing
-    p.box((-0.12, h + 0.05, HEAD_Z + HEAD * 0.5), (-0.04, h + 0.06, HEAD_Z + HEAD * 0.68), "vt_glow")     # the eye
+    p.box((-0.2, h - 0.01, HEAD_Z + HEAD * 0.4), (0.0, h + 0.07, HEAD_Z + HEAD * 0.78), "t_black")      # lens housing
+    p.box((-0.18, h + 0.07, HEAD_Z + HEAD * 0.43), (-0.02, h + 0.08, HEAD_Z + HEAD * 0.75), "vt_glow")    # the big eye
+    p.box((0.03, h - 0.01, HEAD_Z + HEAD * 0.53), (0.17, h + 0.03, HEAD_Z + HEAD * 0.66), "t_black")    # the other eye's
+    p.box((0.05, h + 0.03, HEAD_Z + HEAD * 0.55), (0.15, h + 0.035, HEAD_Z + HEAD * 0.64), "vt_glow")   # slit, glowing
+    for sx in (-1, 1):                                                 # yellow bolts down the hood's sides
+        _bolt(p, sx * (h + 0.03), 0.0, HEAD_Z + HEAD + 0.02, 0.045, 5, "vt_bolt", sx, face="x")
     p.box((-h - 0.03, -0.03, HEAD_Z + HEAD * 0.55), (-0.13, 0.03, HEAD_Z + HEAD * 0.62), "t_black")    # bracket
     p.box((h + 0.03, -0.06, HEAD_Z + HEAD * 0.45), (h + 0.06, 0.04, HEAD_Z + HEAD * 0.7), "t_black")   # antenna base
     p.box((h + 0.035, -0.025, HEAD_Z + HEAD * 0.7), (h + 0.05, -0.01, HEAD_Z + HEAD + 0.28), "t_steel_dk")
