@@ -24,7 +24,9 @@ var _spend: VBoxContainer
 var _reset: Button
 var _banner: Label
 var _view: SubViewport
-var _skins: HBoxContainer
+var _skins: HFlowContainer
+## A shop skin being tried on (not owned), or "".
+var _preview_skin := ""
 var _needs: VBoxContainer
 ## The upgrade points' own menu (SkillTree), over this screen.
 var tree: SkillTree
@@ -85,7 +87,7 @@ func _init(menu: Node) -> void:
 	titles.add_child(_role)
 	_level = _text(20)
 	titles.add_child(_level)
-	_skins = HBoxContainer.new()
+	_skins = HFlowContainer.new()
 	_skins.add_theme_constant_override("separation", 6)
 	titles.add_child(_skins)
 	_needs = VBoxContainer.new()
@@ -205,6 +207,7 @@ func _text(size: int, color := HudStyle.INK) -> Label:
 
 
 func open() -> void:
+	_preview_skin = ""
 	showing = str(Profile.characters.get("selected", "vega"))
 	visible = true
 	tree.visible = false
@@ -212,6 +215,7 @@ func open() -> void:
 
 
 func look_at_character(id: String) -> void:
+	_preview_skin = ""
 	showing = id
 	refresh()
 
@@ -241,17 +245,20 @@ func refresh() -> void:
 	var picked: bool = state.get("picked", true)
 	_banner.visible = not picked
 	var skin := Characters.skin_of(state, showing)
-	_show_model(showing, skin)
+	_show_model(showing, _preview_skin if _preview_skin != "" else skin)
 	for child in _skins.get_children():
 		child.queue_free()
 	for option: String in Characters.SKINS[showing]:
 		var b := Button.new()
 		b.name = "Skin_" + option
-		b.text = option.to_upper()
+		var locked := WalletRules.skin_locked(showing, option, Characters.owned_skins())
+		var shop_item: Dictionary = WalletRules.SHOP.get(WalletRules.skin_id(showing, option), {})
+		b.text = option.to_upper() + (" (SHOP)" if locked else "")
 		b.toggle_mode = true
-		b.button_pressed = option == skin
+		b.button_pressed = option == (_preview_skin if _preview_skin != "" else skin)
 		b.focus_mode = Control.FOCUS_NONE
-		LootUI.style_button(b, 14)
+		var face: Color = WalletRules.RARITY[shop_item["rarity"]]["color"].darkened(0.45) if not shop_item.is_empty() else HudStyle.FACE
+		LootUI.style_button(b, 14, face)
 		b.disabled = not _unlocked(showing)
 		b.pressed.connect(func() -> void: pick_skin(option))
 		_skins.add_child(b)
@@ -367,6 +374,17 @@ func _held() -> Dictionary:
 func pick_skin(skin: String) -> void:
 	if not _unlocked(showing):
 		return
+	var id := WalletRules.skin_id(showing, skin)
+	if WalletRules.skin_locked(showing, skin, Characters.owned_skins()):
+		# A shop skin not owned: shown on the model to try on, with where to get it.
+		_preview_skin = skin
+		refresh()
+		var item: Dictionary = WalletRules.SHOP[id]
+		var price := WalletRules.price_of(id)
+		_status.text = "%s %s: %s in the SHOP" % [WalletRules.RARITY[item["rarity"]]["name"], item["name"],
+			"%d tokens" % int(price["tokens"]) if price.has("tokens") else "%d gems" % int(price["gems"])]
+		return
+	_preview_skin = ""
 	Profile.characters.get_or_add("skins", {})[showing] = skin
 	_changed()
 
