@@ -32,6 +32,25 @@ The owner OK'd building Volt (2026-12-12) with the plan's numbers and picked his
   pistol up close, the rifle back, spotters sending him to look your way, the Arclight and Storm Cell); `park` checks
   Volt and his spotters are on the map.
 
+## 0.40.15 (Hands for grenades, meds and the knife)
+The owner OK'd (2026-12-12) replacing the placeholder first-person animations (0.14.17's floating boxes and the
+knife's lone blade) with real ones. Your own gloved hands from the gun (`make_hands.py`, dressed in your character's
+gloves and sleeves) now do it, with new blocky models for what they hold: a fist (`grab_R`/`grab_L`, `small_R`/`small_L`),
+an open left palm (`palm_L`) and the items (`item_grenade`, `item_pin`, `item_can`, `item_pills`, `item_bandage`,
+`item_medkit`, `item_trauma_kit`, `item_syringe`, `item_gauze`, `item_knife`) in `hands.glb`.
+- Grenade: the right hand brings it up and the left hooks the ring and pulls the pin off to the side; click and the arm
+  cocks back over the shoulder, then swings through as it flies.
+- Energy drink: up and tipped back toward your mouth, a few gulps, back down.
+- Painkillers: the bottle is tipped and shaken into the left palm, then the palm goes up to your mouth.
+- Bandage: the left forearm comes across and the right hand takes the roll round the wrist three times, the wrap
+  growing as it goes.
+- Medkit / trauma kit: the kit sits on the left palm; the right hand takes out an injector or a dressing and presses
+  it on below the view (at the leg), back for more (2 trips for the medkit, 3 for the trauma kit).
+- Knife: the right hand slashes across the screen with the blade, alternating a forehand and a backhand. The gun now
+  drops right out of view while the knife swings (your right hand has the knife).
+Looks only: no timings, damage or rules changed (the knife still connects 0.12 s in; heals take as long as before).
+Render frames with `tools/hand_anim_view.gd`. Smoke test checks the hands show for the grenade and the knife.
+
 ## 0.40.14 (Launch skins)
 The owner (2026-12-10): skins by rarity, including whole new outfits; skins stay in the shop for good, and each new
 season adds some. 17 launch skins, every one a straight buy with its rarity and price shown (no boxes, no luck).

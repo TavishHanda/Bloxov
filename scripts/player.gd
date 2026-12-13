@@ -285,9 +285,9 @@ func use_item(grid: GridInventory, stack: ItemStack) -> void:
 	_heal_marks = stack.marks()
 	_heal_item = stack.id
 	_heal_grid = grid
-	if hand != null:
-		hand.show_item(stack.id)
 	heal_duration = ItemDB.item(stack.id)["use_time"] * Characters.mult("heal_time")
+	if hand != null:
+		hand.show_item(stack.id, heal_duration)
 	heal_time_left = heal_duration
 	Network.main.report_noise(self, Network.NOISE_HEAL, global_position)   # (0.39.21: AI PMCs close by hear it)
 	Effects.sound(get_tree().current_scene, HEAL_SOUND, -4.0)
@@ -670,7 +670,7 @@ func toggle_grenade(id: String) -> void:
 	_nade_time = NADE_PULL_TIME
 	WorldSounds.own(self, WorldSounds.PIN, -10.0)
 	if hand != null:
-		hand.show_item(id)
+		hand.show_item(id, NADE_PULL_TIME)
 
 
 func put_away_grenade() -> void:
