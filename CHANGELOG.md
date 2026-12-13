@@ -32,6 +32,21 @@ The owner OK'd building Volt (2026-12-12) with the plan's numbers and picked his
   pistol up close, the rifle back, spotters sending him to look your way, the Arclight and Storm Cell); `park` checks
   Volt and his spotters are on the map.
 
+## 0.40.14 (Launch skins)
+The owner (2026-12-10): skins by rarity, including whole new outfits; skins stay in the shop for good, and each new
+season adds some. 17 launch skins, every one a straight buy with its rarity and price shown (no boxes, no luck).
+- **Uncommon** (new colour, 300 tokens): VEGA Storm, VOSS Ash, SABLE Urban, PATCH Forest, NINE Rust, KORR Navy.
+- **Rare** (bolder colour, 600 tokens): VEGA Aurora, VOSS Emerald, SABLE Autumn, PATCH Hi-Vis, NINE Void, KORR Plum.
+- **Epic** (a whole new outfit, 900 gems): VEGA Polar (fur-hood parka, snow goggles, radio), VOSS Commander (fur-collar
+  greatcoat, gold epaulettes, sash), PATCH Hazmat (orange suit, visor hood, twin-filter respirator).
+- **Legendary** (whole outfit with glow, 1,500 gems): NINE Starfall (glowing visor helmet and seams, gold plates, cape;
+  also the paid pass's last-tier reward), SABLE Wildwood (moss ghillie with antlers, glowing eyes and runes).
+- The 18 skins from before stay free. On the CHARACTERS screen a shop skin shows "(SHOP)" in its rarity's colour;
+  pressing it tries it on and says its price. The SHOP lists skins by rarity.
+- **The server checks ownership:** others only see a shop skin on an account that owns it. AI PMCs wear free skins.
+  Owned skins are remembered on the device, so solo raids show them too. First-person sleeves and gloves for each.
+- No skin changes a hitbox (all use the same body). **Net version 36.**
+- Smoke test `wallet` covers prices, buying, ownership and the look check.
 ## 0.40.12 (Riptide loot containers)
 The owner (2026-12-12): "the loot containers and their placements are just completely off, like we need loot
 containers matching riptides vibes and also the positioning". They picked "Yes, as shown" on the pictures.

@@ -113,9 +113,14 @@ func _init(menu: Node) -> void:
 
 	var right := _panel(columns, SIDE_WIDTH)
 	right.add_child(_heading("SHOP"))
+	var shop_scroll := ScrollContainer.new()
+	shop_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	shop_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	right.add_child(shop_scroll)
 	_shop = VBoxContainer.new()
 	_shop.add_theme_constant_override("separation", 6)
-	right.add_child(_shop)
+	_shop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shop_scroll.add_child(_shop)
 	right.add_child(_heading("PVP STASH", 24))
 	_stash = Button.new()
 	_stash.name = "StashGems"
@@ -292,6 +297,8 @@ func _fill_tiers(bp: Dictionary, tier: int) -> void:
 
 
 static func reward_text(reward: Dictionary) -> String:
+	if reward.has("own"):
+		return "%s + %d gems" % [str(WalletRules.SHOP.get(reward["own"], {}).get("name", "a skin")), int(reward.get("gems", 0))]
 	if reward.has("tokens"):
 		return "%d tokens" % int(reward["tokens"])
 	if reward.has("gems"):
@@ -304,26 +311,28 @@ static func reward_text(reward: Dictionary) -> String:
 func _fill_shop(wallet: Dictionary) -> void:
 	for child in _shop.get_children():
 		child.queue_free()
-	if WalletRules.SHOP.is_empty():
-		_shop.add_child(_text(16, HudStyle.INK_DIM, "New skins are on the way. Every skin in the game today stays free."))
-		return
-	for id: String in WalletRules.SHOP:
-		var item: Dictionary = WalletRules.SHOP[id]
-		var button := Button.new()
-		button.focus_mode = Control.FOCUS_NONE
-		LootUI.style_button(button, 18)
-		var cost := "%d TOKENS" % int(item["tokens"]) if item.has("tokens") else "%d GEMS" % int(item.get("gems", 0))
-		button.set_meta("price", cost)
-		if wallet["owned"].has(id):
-			button.text = "%s  (owned)" % item["name"]
-			button.disabled = true
-		else:
-			button.text = "%s  %s" % [item["name"], cost]
-			if item.has("tokens"):
-				button.pressed.connect(func() -> void: ask("shop_buy", {"id": id}))
+	_shop.add_child(_text(14, HudStyle.INK_DIM, "See any skin on its character first: CHARACTERS > the skin's button."))
+	for rarity: String in ["legendary", "epic", "rare", "uncommon"]:
+		var info: Dictionary = WalletRules.RARITY[rarity]
+		_shop.add_child(_text(16, info["color"], info["name"]))
+		for id: String in WalletRules.SHOP:
+			var item: Dictionary = WalletRules.SHOP[id]
+			if item["rarity"] != rarity:
+				continue
+			var price := WalletRules.price_of(id)
+			var cost := "%d TOKENS" % int(price["tokens"]) if price.has("tokens") else "%d GEMS" % int(price.get("gems", 0))
+			var button := Button.new()
+			button.name = "Buy_" + id.replace(":", "_").replace("/", "_")
+			button.focus_mode = Control.FOCUS_NONE
+			LootUI.style_button(button, 16)
+			button.set_meta("price", cost)
+			if wallet["owned"].has(id):
+				button.text = "%s  (owned)" % item["name"]
+				button.disabled = true
 			else:
+				button.text = "%s  %s" % [item["name"], cost]
 				button.pressed.connect(func() -> void: _spend(button, "shop_buy", {"id": id}))
-		_shop.add_child(button)
+			_shop.add_child(button)
 
 
 func _panel(parent: Control, width: float) -> VBoxContainer:

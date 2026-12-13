@@ -48,9 +48,14 @@ const FILES: Array[String] = ["nine_file_1", "nine_file_2", "nine_file_3"]
 const STARTER_PRICE := 50000
 ## Each character's skins (0.39, looks only, free to change), the first its default. The models' slot options
 ## (PlayableModels, make_character.py) are these names.
-const SKINS := {"vega": ["nova", "dusk", "night"], "voss": ["officer", "parade", "field"],
-	"sable": ["woodland", "desert", "snow"], "patch": ["field", "city", "winter"], "nine": ["subject", "escaped", "lab"],
-	"korr": ["quartermaster", "scrounger", "frost"]}
+## The first three of each are free for everyone; the rest are the launch shop skins (0.40.14, WalletRules.SHOP), worn
+## only by an account that owns them. New skins go on the END of a list (the look tag sends the skin's index).
+const SKINS := {"vega": ["nova", "dusk", "night", "storm", "aurora", "polar"],
+	"voss": ["officer", "parade", "field", "ash", "emerald", "commander"],
+	"sable": ["woodland", "desert", "snow", "urban", "autumn", "wildwood"],
+	"patch": ["field", "city", "winter", "forest", "hivis", "hazmat"],
+	"nine": ["subject", "escaped", "lab", "rust", "void", "starfall"],
+	"korr": ["quartermaster", "scrounger", "frost", "navy", "plum"]}
 ## The order they're listed in.
 const ORDER: Array[String] = ["vega", "voss", "sable", "patch", "nine", "korr"]
 ## Each trait: [stat, value at level 20, upside?]. Stats are multipliers (1 + value): see mult().
@@ -114,6 +119,11 @@ const SPEND_KEYS: Array[String] = ["u0", "u1", "p"]
 ## This device's player in a raid (set by the player as it spawns): stat -> multiplier, and the passive and its rank.
 ## Empty on the server and for everyone else, so nothing changes there.
 static var active := {}
+## The shop skins this device's account owns (0.40.14, from the server's wallet; kept on the device so solo raids
+## still show them). Ids as WalletRules.skin_id.
+static var owned: Array = []
+const OWNED_PATH := "user://owned_skins.json"
+static var _owned_loaded := false
 static var active_passive := ""
 static var active_rank := 0
 ## How far this device's player hears others' footsteps (Surfaces.step).
@@ -313,7 +323,36 @@ static func reset_points(state: Dictionary, id: String) -> void:
 ## The skin `id` wears (its first when none was picked).
 static func skin_of(state: Dictionary, id: String) -> String:
 	var skins: Dictionary = state.get("skins", {}) if state.get("skins") is Dictionary else {}
-	return skin_or_default(id, str(skins.get(id, "")))
+	var skin := skin_or_default(id, str(skins.get(id, "")))
+	return str(SKINS.get(id, SKINS["vega"])[0]) if WalletRules.skin_locked(id, skin, owned_skins()) else skin
+
+
+## The shop skins this device may wear (loaded from the device the first time).
+static func owned_skins() -> Array:
+	if not _owned_loaded:
+		_owned_loaded = true
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(OWNED_PATH)) if FileAccess.file_exists(OWNED_PATH) else null
+		if parsed is Array:
+			for id: Variant in parsed:
+				if id is String and WalletRules.SHOP.has(id) and not owned.has(id):
+					owned.append(id)
+	return owned
+
+
+## The server sent the account's wallet: remember what it owns (on the device too).
+static func set_owned(ids: Array) -> void:
+	owned_skins()
+	for id: Variant in ids:
+		if id is String and WalletRules.SHOP.has(id) and not owned.has(id):
+			owned.append(id)
+	var file := FileAccess.open(OWNED_PATH, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify(owned))
+
+
+## Free skins (not sold in the shop): what AI PMCs wear.
+static func free_skins(id: String) -> Array:
+	return (SKINS[id] as Array).filter(func(k: String) -> bool: return not WalletRules.SHOP.has(WalletRules.skin_id(id, k)))
 
 
 static func skin_or_default(id: String, skin: String) -> String:
@@ -448,7 +487,7 @@ static func ai_pick(seed_value: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(seed_value)
 	var id: String = ORDER[rng.randi_range(0, ORDER.size() - 1)]
-	var skins: Array = SKINS[id]
+	var skins: Array = free_skins(id)
 	var skin: String = skins[rng.randi_range(0, skins.size() - 1)]
 	var lv := rng.randi_range(AI_LEVEL_MIN, AI_LEVEL_MAX)
 	var xp := 0
