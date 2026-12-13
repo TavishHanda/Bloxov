@@ -1547,8 +1547,84 @@ def build_korr(b):
         b.finish(p, "Vest__%s__Hips" % k, "Hips")
 
 
+# ---------------------------------------------------------------- Volt (0.40.16, owner 2026-12-13: "a custom more
+# recognizable skin"): the park's sniper boss. Raider's body and joints (hitboxes unchanged), one fixed outfit: a
+# charcoal hooded suit with electric-yellow lightning marks, a big glowing yellow rangefinder eye over his right eye
+# and an antenna on the left, and the park's old power cell glowing cyan on his back (the Storm Cell he drops).
+VOLT_SKINS = {
+    "vt_suit": ("262c35", [("2c333d", 0.05)]), "vt_suit_dk": ("181c22", []),
+    "vt_bolt": ("f2c21e", [("ffd84a", 0.1)]), "vt_bolt_dk": ("a8801a", []),
+    "vt_glow": ("ffe14a", [("fff2a0", 0.2)]), "vt_cell": ("7ee8f2", [("b8f6fb", 0.2)]),
+}
+for _name, (_base, _noise) in VOLT_SKINS.items():
+    PALETTE[_name] = _base
+    for _i, (_c, _ch) in enumerate(_noise):
+        PALETTE["%s_n%d" % (_name, _i)] = _c
+    SKINS[_name] = {"base": _name, "noise": [("%s_n%d" % (_name, _i), _ch) for _i, (_c, _ch) in enumerate(_noise)]}
+
+
+def _bolt(p, x0, y, z0, step, n, skin, sx=1, face="y"):
+    """A zigzag lightning mark of `n` small blocks going down from (x0, z0), on a face at y (or x for face 'x')."""
+    s = step
+    for k in range(n):
+        dx = (k % 2) * s * sx
+        z = z0 - k * s * 0.9
+        if face == "y":
+            p.box((x0 + dx - s * 0.5, y, z - s), (x0 + dx + s * 0.5, y + 0.008 * (1 if y >= 0 else -1), z), skin)
+        else:
+            p.box((x0, y + dx - s * 0.5, z - s), (x0 + 0.008 * sx, y + dx + s * 0.5, z), skin)
+
+
+def build_volt(b):
+    d = TORSO_D / 2
+    h = HEAD / 2
+    c_legs(b, {"volt": ("vt_suit", "vt_suit_dk", ("belt", "pads"))}, {"volt": ("t_boot_black", "t_sole", "t_black_dk")})
+    c_tops(b, {"volt": ("vt_suit", "vt_suit_dk", ("collar", "zip", "cuffs"))})
+    c_gloves(b, {"volt": ("vt_bolt", "vt_bolt_dk")})
+    c_heads(b, {"volt": ("balaclava", "c_knit_black", "t_skin_pale")})
+    # His hood and the rangefinder: a cowl over the head, a big round glowing lens over the right eye on a bracket,
+    # an antenna up the left side.
+    p = b.part().box((-h - 0.03, -h - 0.05, HEAD_Z + HEAD * 0.2), (h + 0.03, h - 0.04, HEAD_Z + HEAD + 0.07), "vt_suit")
+    p.box((-h - 0.03, -h - 0.05, HEAD_Z + HEAD + 0.05), (h + 0.03, h - 0.04, HEAD_Z + HEAD + 0.07), "vt_suit_dk")
+    p.box((-h - 0.03, h - 0.06, HEAD_Z + HEAD * 0.82), (h + 0.03, h + 0.02, HEAD_Z + HEAD + 0.07), "vt_suit_dk")   # brim
+    p.box((-0.13, h + 0.0, HEAD_Z + HEAD * 0.48), (-0.03, h + 0.05, HEAD_Z + HEAD * 0.7), "t_black")    # lens housing
+    p.box((-0.12, h + 0.05, HEAD_Z + HEAD * 0.5), (-0.04, h + 0.06, HEAD_Z + HEAD * 0.68), "vt_glow")     # the eye
+    p.box((-h - 0.03, -0.03, HEAD_Z + HEAD * 0.55), (-0.13, 0.03, HEAD_Z + HEAD * 0.62), "t_black")    # bracket
+    p.box((h + 0.03, -0.06, HEAD_Z + HEAD * 0.45), (h + 0.06, 0.04, HEAD_Z + HEAD * 0.7), "t_black")   # antenna base
+    p.box((h + 0.035, -0.025, HEAD_Z + HEAD * 0.7), (h + 0.05, -0.01, HEAD_Z + HEAD + 0.28), "t_steel_dk")
+    p.box((h + 0.03, -0.03, HEAD_Z + HEAD + 0.26), (h + 0.055, -0.005, HEAD_Z + HEAD + 0.29), "vt_glow")  # its tip
+    b.finish(p, "Hat__volt", "Neck")
+    # Chest rig with a lightning bolt on the plate; the power cell on his back.
+    p = b.part().box((-0.26, d, CHEST_Z + 0.08), (0.26, d + 0.045, CHEST_Z + 0.42), "c_canvas_black")
+    p.box((-0.26, d + 0.045, CHEST_Z + 0.08), (0.26, d + 0.05, CHEST_Z + 0.1), "c_canvas_black_dk")
+    _bolt(p, 0.0, d + 0.045, CHEST_Z + 0.4, 0.06, 5, "vt_bolt")
+    for sx in (-1, 1):
+        x0, x1 = sx * 0.1, sx * 0.18
+        p.box((x0, d, CHEST_Z + 0.32), (x1, d + 0.03, SHOULDER_Z + 0.01), "c_canvas_black_dk")
+        p.box((x0, -d - 0.02, SHOULDER_Z - 0.02), (x1, d + 0.03, SHOULDER_Z + 0.02), "c_canvas_black_dk")
+        p.box((x0, -d - 0.02, CHEST_Z + 0.08), (x1, -d, SHOULDER_Z + 0.01), "c_canvas_black_dk")
+    cy = -d - 0.13                                                     # the cell, upright on his back
+    p.box((-0.12, cy - 0.1, CHEST_Z + 0.02), (0.12, cy + 0.11, CHEST_Z + 0.1), "t_steel_dk")       # bottom cap
+    p.box((-0.1, cy - 0.08, CHEST_Z + 0.1), (0.1, cy + 0.09, SHOULDER_Z - 0.12), "vt_cell")
+    for z in (CHEST_Z + 0.22, CHEST_Z + 0.42):
+        p.box((-0.105, cy - 0.085, z), (0.105, cy + 0.095, z + 0.04), "vt_bolt")                      # yellow bands
+    p.box((-0.12, cy - 0.1, SHOULDER_Z - 0.12), (0.12, cy + 0.11, SHOULDER_Z - 0.04), "t_steel_dk")   # top cap
+    p.box((-0.06, cy - 0.04, SHOULDER_Z - 0.04), (-0.02, cy + 0.0, SHOULDER_Z + 0.0), "t_red")       # terminals
+    p.box((0.02, cy - 0.04, SHOULDER_Z - 0.04), (0.06, cy + 0.0, SHOULDER_Z + 0.0), "t_black")
+    p.box((-0.08, -d - 0.03, CHEST_Z + 0.3), (0.08, cy + 0.11, CHEST_Z + 0.36), "t_black")           # its harness
+    b.finish(p, "Vest__volt", "Spine")
+    # Lightning marks down the outside of both upper arms and thighs.
+    for side, sx in (("L", -1), ("R", 1)):
+        p = b.part()
+        _bolt(p, sx * (ARM_X + ARM_W / 2 + 0.012), 0.0, ARM_Z + 0.04, 0.05, 6, "vt_bolt", sx, face="x")
+        b.finish(p, "Mark__volt__Arm%s" % side, "Arm" + side)
+        p = b.part()
+        _bolt(p, sx * (LEG_X + LEG_W / 2), 0.0, HIP_Z - 0.02, 0.05, 5, "vt_bolt", sx, face="x")
+        b.finish(p, "Mark__volt__Leg%s" % side, "Leg" + side)
+
+
 BUILDERS = {"scav": build_scav, "pmc": build_pmc, "raider": build_raider, "trader": build_trader,
-            "deckhand": build_deckhand, "trooper": build_trooper,
+            "deckhand": build_deckhand, "trooper": build_trooper, "volt": build_volt,
             "vega": build_vega, "voss": build_voss, "sable": build_sable, "patch": build_patch, "nine": build_nine,
             "korr": build_korr}
 
