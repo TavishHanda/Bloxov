@@ -55,8 +55,8 @@ const GEM_FACE := Color(0.42, 0.31, 0.62)
 var _online_button: Button
 ## START RAID: solo in PvE; in PvP it opens the queue and party panel (owner, 2026-11-07: no separate ONLINE button).
 var _raid_button: Button
-## Which map a solo raid goes to (map 2, Riptide, 2026-11-09); hidden in PvP, which stays on Frontlines for now.
 var character_button: Button
+## Which map a solo raid goes to (map 2, Riptide, 2026-11-09); hidden in PvP, which stays on Frontlines for now.
 var _map_button: Button
 ## The war table's map (0.33.9): pick the raid's map on it.
 var map_select: MapSelect
@@ -1730,7 +1730,20 @@ const ACCOUNT_ERRORS := {
 	"bad_steam": "Steam couldn't confirm who you are. Try again.",
 	"no_steam": "Steam isn't answering. Is Steam running?",
 	"steam_taken": "That Steam account is already linked to another Bloxov account.",
+	"bad_wallet": "Your wallet couldn't be read. Please sign in again. If it keeps happening, tell us.",
+	"bad_profile": "Your PvP save couldn't be read. Please sign in again. If it keeps happening, tell us.",
+	"conflict": "Your PvP save changed somewhere else (another tab or device). Sign in again to load the latest.",
+	"not_enough": "Not enough for that.",
+	"no_account": "That account doesn't exist any more. Please sign in again.",
+	"rename_wait": "You changed your username recently. Try again later.",
+	"steam_not_linked": "No Bloxov account is linked to this Steam account yet.",
+	"banned": "This account is banned.",
+	"deleted": "This account is waiting to be deleted.",
+	"bad_item": "That item isn't available.",
+	"not_tester": "That's for test accounts only.",
+	"busy": "One moment, still working on the last thing.",
 }
+const GENERIC_ACCOUNT_ERROR := "Something went wrong. Please try again in a moment."
 
 var _signin_page := "sign_in"
 ## ONLINE was pressed before signing in: open the ONLINE panel once signed in.
@@ -1779,7 +1792,7 @@ func _on_account(action: String, ok: bool, data: Dictionary) -> void:
 		_steam_linked = data["steam_linked"] == true
 	if action in ["steam_link", "steam_unlink"]:
 		_show_signin_page("account")
-		_signin_note.text = str(ACCOUNT_ERRORS.get(str(data.get("error", "")), "Something went wrong (%s)." % data.get("error", ""))) \
+		_signin_note.text = str(ACCOUNT_ERRORS.get(str(data.get("error", "")), GENERIC_ACCOUNT_ERROR)) \
 			if not ok else ("Steam is linked: SIGN IN WITH STEAM now opens this account." if _steam_linked else "Steam is unlinked.")
 		return
 	if not ok and data.get("error") == "steam_not_linked":
@@ -1825,7 +1838,7 @@ func _on_account(action: String, ok: bool, data: Dictionary) -> void:
 		open_signin()
 	if not signin_panel.visible:
 		open_signin()
-	var text: String = ACCOUNT_ERRORS.get(error, "Something went wrong (%s)." % error)
+	var text: String = ACCOUNT_ERRORS.get(error, GENERIC_ACCOUNT_ERROR)
 	if error == "banned":
 		var until := str(data.get("until", ""))
 		text = "This account is banned %s." % ("for good" if until.begins_with("9999") else "until " + until.left(10))
@@ -1848,7 +1861,7 @@ func _on_renamed(ok: bool, data: Dictionary) -> void:
 		_signin_note.text = "Your username is now %s. Sign in with it from now on." % Network.main.account_name
 		return
 	var error := str(data.get("error", ""))
-	_signin_note.text = ACCOUNT_ERRORS.get(error, "Something went wrong (%s)." % error)
+	_signin_note.text = ACCOUNT_ERRORS.get(error, GENERIC_ACCOUNT_ERROR)
 	if error == "rename_wait":
 		_signin_note.text = "You can change your username again on %s." % str(data.get("next_change", "")).left(10)
 

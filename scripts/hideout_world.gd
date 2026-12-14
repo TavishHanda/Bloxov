@@ -9,7 +9,7 @@ extends Node3D
 ## Touch screens walk round with a stick and look by dragging (HideoutTouch, 0.29.10; phones opened straight on the
 ## menu before that).
 ## A new player's first visit walks them round it (Tutorial, 0.24.0).
-## TEMP playtest (0.35.29): the raid's free camera works here too (F2 by default; FreeCam.playtest_anywhere).
+## Playtest switch (0.35.29): the raid's free camera works here too when FreeCam.playtest_anywhere is on (it is off).
 
 ## A shot hit one of the range's targets.
 signal target_hit
@@ -31,7 +31,7 @@ var walker: HideoutWalker
 var garage: HideoutGarage
 ## Hideout visits (0.39.0): PvP party mates walking round with you.
 var visits: HideoutVisits
-## TEMP playtest (0.35.29): the free camera, flying off the walker (only while FreeCam.playtest_anywhere is on).
+## The free camera, flying off the walker (only while the FreeCam.playtest_anywhere switch is on).
 var free_cam: FreeCam
 var _cam_label: Label
 ## Today's hideout screen, kept the whole time (hidden while you walk round).

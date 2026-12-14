@@ -12,7 +12,7 @@ extends RefCounted
 ##     dropping items they never had, is refused. (What they bring in is still on trust until the online stash
 ##     moves to the server in the Stash update.)
 ##   - Strikes: each thing caught adds points that fade over time; a player who keeps cheating gets kicked
-##     (owner's call: undo + log, kick on repeats). There are no bans yet: those need accounts (Stash update).
+##     (owner's call: undo + log, kick on repeats). Bans are not decided here: they are an account matter (the account server's admin tools).
 ## Kept free of player/gun scripts (Network is an autoload, see net.gd's top).
 
 ## Kind -> [allowance refilled per second, most saved up]. The game sends states 20 times a second, a gun at most
