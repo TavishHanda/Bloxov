@@ -86,8 +86,9 @@ signal expedition_left(ok: bool)
 enum Mode { OFFLINE, SERVER, CLIENT }
 
 const DEFAULT_PORT := 9080
-## The hosted server (see heroku.yml). A local test server is ws://localhost:9080.
-const DEFAULT_ADDRESS := "wss://bloxov-server-0f9c9a343ceb.herokuapp.com"
+## The hosted server (see heroku.yml). A local test server is ws://localhost:9080. The address itself lives in
+## ServerAddress (0.40.16): connect to `ServerAddress.current()`, which follows the site's server.json.
+const DEFAULT_ADDRESS := ServerAddress.BUILT_IN
 const RAID_TIME := 600.0
 ## TEMP (owner 2026-11-16, friends' playtest): Riptide raids last this long, online and solo (Frontlines stays
 ## 10 minutes). Set back to 0.0 after the playtest to return to Riptide's normal 15.
@@ -263,6 +264,11 @@ func _ready() -> void:
 	if main != self:
 		return
 	var args := OS.get_cmdline_user_args()
+	if not args.has("--server"):
+		var finder := ServerAddress.new()
+		finder.name = "ServerAddress"
+		add_child(finder)
+		finder.fetch()   # (background; the cached address from last time is used until it answers)
 	if args.has("--server"):
 		var port := DEFAULT_PORT
 		if OS.get_environment("PORT").is_valid_int():
@@ -605,18 +611,22 @@ func _sender(kind: String) -> int:
 ## Server: `peer` was caught cheating (a NetGuard.STRIKES kind): logged, and kicked once it adds up.
 func _caught(peer: int, kind: String, detail: String) -> void:
 	if guard.strike(peer, kind, detail, _now()) and kick_cheaters:
-		kick(peer, "You were removed from the server for cheating.")
+		if guard.is_clear_cheat(peer):
+			kick(peer, "You were removed from the server for cheating. " + NetGuard.APPEAL_TEXT)
+		else:
+			kick(peer, NetGuard.LAG_KICK_TEXT, false)
 
 
 ## Server: tells a player why, then disconnects them (a moment later, so the message gets there first).
-func kick(peer: int, reason: String) -> void:
+## `counts_toward_ban`: false for a lag-type kick (NetGuard.LAG_KINDS), which never adds to the auto-ban count.
+func kick(peer: int, reason: String, counts_toward_ban := true) -> void:
 	if _kicked.has(peer):
 		return
 	_kicked[peer] = true
 	var who: String = matchmaker.players[peer]["name"] if matchmaker.players.has(peer) else "?"
 	_log("KICKED %s (peer %d): %s" % [who, peer, reason])
 	if accounts != null:
-		accounts.kicked(peer, reason)
+		accounts.kicked(peer, reason, counts_toward_ban)
 	if _peer_open(peer):
 		_rejected.rpc_id(peer, reason)
 	get_tree().create_timer(0.5).timeout.connect(func() -> void:

@@ -1761,7 +1761,7 @@ func _account_action(action: String, fields: Dictionary) -> void:
 	if signin_panel != null and action != "resume":
 		_signin_note.text = "Connecting..." if not net.is_client() else "..."
 	if not net.is_client():
-		net.go_online(Network.DEFAULT_ADDRESS, _name_edit.text if _name_edit != null else "")
+		net.go_online(ServerAddress.current(), _name_edit.text if _name_edit != null else "")
 	net.account(action, fields)
 
 
@@ -1829,6 +1829,7 @@ func _on_account(action: String, ok: bool, data: Dictionary) -> void:
 	if error == "banned":
 		var until := str(data.get("until", ""))
 		text = "This account is banned %s." % ("for good" if until.begins_with("9999") else "until " + until.left(10))
+		text += " " + NetGuard.APPEAL_TEXT
 	elif error == "deleted":
 		text = "This account will be deleted on %s." % str(data.get("delete_on", "")).left(10)
 	_signin_note.text = text
@@ -2248,7 +2249,7 @@ func _build_online_panel() -> void:
 	_connect_button = Button.new()
 	_connect_button.text = "GO ONLINE"
 	LootUI.style_button(_connect_button, 30, HudStyle.HAZARD)
-	_connect_button.pressed.connect(func() -> void: go_online(Network.DEFAULT_ADDRESS, _name_edit.text))
+	_connect_button.pressed.connect(func() -> void: go_online(ServerAddress.current(), _name_edit.text))
 	_offline_box.add_child(_connect_button)
 
 	# Connected: party, queue, start now.

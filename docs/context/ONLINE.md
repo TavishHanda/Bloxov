@@ -42,6 +42,26 @@ the game sends a Web API ticket (identity `bloxov`) through the `_account` RPC (
 `STEAM_APP_ID` on Heroku; unset = `steam_off`) and keeps the Steam ID in `credentials` (kind `steam`). Steam Cloud
 holds the PvE save (`Profile._write` / `load_profile`).
 
+## Server address (0.40.16)
+One place: `scripts/server_address.gd`. Clients connect to `ServerAddress.current()` = the address last read from the
+site's `server.json` (cached in `user://server_address.json`), else `ServerAddress.BUILT_IN` (`Network.DEFAULT_ADDRESS`).
+At startup (not on the server, not headless) the client fetches it in the background (4 s timeout, no waiting on the
+title): web asks the page's own folder (same origin), desktop/Steam asks `https://bloxov.com/server.json` then the
+github.io copy. The file is `web/server.json` (`{"address": "wss://host"}`), copied into the site by web.yml. Only plain
+`wss://host[:port]` values are accepted. **To move the server:** deploy the new server, edit `web/server.json`, push;
+shipped builds follow within one launch. Keep the old server up a few days for players on cached values.
+
+## Anti-cheat kicks and bans (0.40.16)
+`NetGuard.LAG_KINDS` (flood, speed, teleport, wall, god, extract) are strikes a bad connection can cause: a kick for
+those alone says "Connection problem..." and is NOT counted toward auto-bans (`Network.kick(..., false)`). Any other
+strike kind (item, bad_data) marks a clear cheat: "removed for cheating" message, counts (2 a day = ban). Ban messages
+carry `NetGuard.APPEAL_TEXT` (contact@bloxov.com, the same address as the privacy page).
+Admin tool: `node server/src/admin.js ban|unban|export|delete <username>`; `delete` = in-app deletion (grace period).
+
+## Save versions (0.40.16)
+`Profile.VERSION` / `OnlineProfile.VERSION` change only with a migration step added (rule in profile.gd's header);
+a save is only backed up + reset if newer than the build or a migration fails.
+
 ## The net version (0.35.14)
 `config/net_version` in `project.godot` is a whole number, separate from `config/version`. A client sends it in `_hello`
 (as text); the server lets in the same number, tells a lower one (or an old game's "0.35.1") "update" and a higher one

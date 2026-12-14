@@ -4,18 +4,21 @@
 //   heroku run -a bloxov-server node /game/server/src/admin.js ban <username> [reason...]
 //   heroku run -a bloxov-server node /game/server/src/admin.js unban <username>
 //   heroku run -a bloxov-server node /game/server/src/admin.js export <username>
+//   heroku run -a bloxov-server node /game/server/src/admin.js delete <username>
 //
 // ban: 24 hours the first time, then 7 days, then for good (owner, 2026-11-04). It ends their remembered sessions
 // and stops them signing in; someone online right now plays on until they next sign in. unban lifts it (the count
 // stays). export prints what "download my PvP data" gives, for a privacy request sent by email.
+// delete: the same as deleting in the game (marked now, gone for good after the grace days, sessions ended), for
+// someone who can't sign in and emailed the privacy contact.
 
 const { StashApi } = require('./api');
 const { makePool } = require('./index');
 
 async function main() {
   const [command, username, ...rest] = process.argv.slice(2);
-  if (!['ban', 'unban', 'export'].includes(command) || !username) {
-    console.log('usage: node admin.js ban|unban|export <username> [reason]');
+  if (!['ban', 'unban', 'export', 'delete'].includes(command) || !username) {
+    console.log('usage: node admin.js ban|unban|export|delete <username> [reason]');
     process.exit(2);
   }
   if (!process.env.DATABASE_URL) {
@@ -33,6 +36,9 @@ async function main() {
     } else if (command === 'unban') {
       await api.unban({ account_id });
       console.log(`${username} unbanned`);
+    } else if (command === 'delete') {
+      const out = await api.remove({ account_id });
+      console.log(`${username} marked for deletion; gone for good on ${out.delete_on}`);
     } else {
       console.log(JSON.stringify(await api.exportData({ account_id }), null, 2));
     }

@@ -5275,6 +5275,11 @@ func _section_pvp_accounts() -> void:
 	await _until(func() -> bool: return fake.accounts["alpha_2"]["banned"] != "")
 	_check(fake.accounts["alpha_2"]["banned"] != "", "kicked twice in a day: the account is banned")
 	fake.accounts["alpha_2"]["banned"] = ""
+	server.accounts.kicked(a_id, "lag", false)
+	server.accounts.kicked(a_id, "lag", false)
+	server.accounts.kicked(a_id, "lag", false)
+	await _frames(10)
+	_check(fake.accounts["alpha_2"]["banned"] == "", "connection-problem kicks never count toward a ban")
 	a.account("delete", {})
 	await _until(func() -> bool: return said[a][-1][0] == "delete")
 	a.account("sign_in", {"username": "alpha_2", "password": "long password 2"})
@@ -6477,6 +6482,35 @@ func _section_anticheat() -> void:
 		kick = g.strike(3, "teleport", "test", 0.0) or kick
 	_check(kick, "a player who keeps getting caught earns a kick (%.0f points)" % g.strike_points(3, 0.0))
 
+	# Lag-type strikes (movement, flood) are a "connection problem"; only strikes lag can't cause make a clear cheat.
+	for kind: String in ["flood", "speed", "teleport", "wall"]:
+		g.strike(40, kind, "test", 0.0)
+	_check(not g.is_clear_cheat(40), "movement and flood strikes are never a clear cheat")
+	g.strike(40, "item", "test", 0.0)
+	_check(g.is_clear_cheat(40), "an item strike is a clear cheat")
+	g.rebind(40, 41)
+	_check(g.is_clear_cheat(41) and not g.is_clear_cheat(40), "a reconnect keeps the cheat mark")
+	_check(NetGuard.APPEAL_TEXT.contains("contact@bloxov.com") and NetGuard.LAG_KICK_TEXT.begins_with("Connection problem"), "kick and ban messages carry the connection text and the appeal address")
+	# Save migrations (0.40.16): older saves step up one version at a time, newer or failing ones are refused.
+	var steps := {1: func(d: Dictionary) -> Dictionary:
+			d["a"] = 1
+			return d,
+		2: func(d: Dictionary) -> Dictionary:
+			d["b"] = d["a"] + 1
+			return d}
+	var migrated := OnlineProfile.run_migrations({"version": 1, "money": 5}, 3, steps)
+	_check(migrated.get("version") == 3 and migrated.get("b") == 2 and migrated.get("money") == 5, "an old save is migrated step by step")
+	_check(OnlineProfile.run_migrations({"version": 4}, 3, steps).is_empty(), "a save from a newer version isn't migrated")
+	_check(OnlineProfile.run_migrations({"version": 1}, 3, {1: steps[1]}).is_empty(), "a missing migration step refuses the save")
+	_check(OnlineProfile.run_migrations({"version": 1}, 2, {1: func(_d: Dictionary) -> Dictionary: return {}}).is_empty(), "a failing migration refuses the save")
+	_check(not Profile.migrate({"version": Profile.VERSION, "money": 7}).is_empty() and Profile.migrate({"money": 7}).is_empty(), "the current version loads, a save with no version doesn't")
+	# The server address comes from one place; a remote file may only name a plain wss:// host.
+	_check(ServerAddress.parse('{"address": "wss://game.bloxov.com"}') == "wss://game.bloxov.com" and ServerAddress.parse('{"address": "wss://a.b.herokuapp.com:443"}') != "",
+		"server.json with a wss address is taken")
+	_check(ServerAddress.parse('{"address": "ws://evil.com"}') == "" and ServerAddress.parse('{"address": "wss://evil.com/x y"}') == "" and ServerAddress.parse("{}") == "",
+		"server.json with anything else is ignored")
+	_check(ServerAddress.valid(ServerAddress.BUILT_IN) and Network.DEFAULT_ADDRESS == ServerAddress.BUILT_IN, "the built-in server address is valid")
+
 	# Over a real connection: a teleport is undone (the server keeps them where they were and puts them back), and a
 	# player who keeps teleporting is kicked.
 	var server := _net_peer("GuardServer")
@@ -6619,10 +6653,12 @@ func _section_anticheat() -> void:
 	_check(server._player_states[id][4] & Hitbox.FLAG_DEAD and (server._player_states[id][0] as Vector3).is_equal_approx(Vector3(0, 0.1, -10)),
 		"a dead player stays dead, and their body stays put")
 	server.kick_cheaters = true
+	server.guard.forget(id)   # (the item strikes above were on purpose; this kick is for movement alone)
 	for i in 5:
 		server._caught(id, "teleport", "test")
 	await _until(func() -> bool: return got["lost"] and not c1.is_online())
-	_check(got["lost"] and got["why"].contains("cheating") and not c1.is_online(), "a player caught over and over is kicked (%s)" % got["why"])
+	_check(got["lost"] and got["why"].contains("Connection problem") and not got["why"].contains("cheating") and not c1.is_online(),
+		"a player kicked for movement strikes (lag can cause them) gets the neutral connection message (%s)" % got["why"])
 	await _until(func() -> bool: return not server.matchmaker.players.has(id))
 	_check(not server.matchmaker.players.has(id), "the server lets go of a kicked player")
 	server.multiplayer.multiplayer_peer.close()
