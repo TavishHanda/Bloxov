@@ -38,6 +38,21 @@ var _dice := RandomNumberGenerator.new()
 ## "time" (seconds, from-to), "seat" (a Seats marker or null), "by" (who's on it, or {})}.
 var acts: Array[Dictionary] = []
 var _nav_map := RID()
+## The TV in the mess corner (Life metadata "tv": its screen), where the console goes; INF if there's none.
+var _tv := Vector3.INF
+## What each thing to do puts in their hands (_show_props).
+const HELD := {"cook": "spoon", "eat": "spoon", "fix": "wrench", "coffee": "mug", "tv": "pad", "bar": "mug",
+	"lounge": "mug", "cards": "cards"}
+## Hands go where they're put (0.40.17, owner: "their arms are just moving weird", "not even holding controllers"):
+## how fast they get there, and how far a head turns at most (owner: "the character's necks turned so far"): the
+## neck takes up to NECK_MOST degrees and the chest turns with it for the rest, up to LOOK_MOST in all.
+const HAND_EASE := 6.0
+const NECK_MOST := 50.0
+const LOOK_MOST := 75.0
+## They step round you rather than through you (owner: "a guy walking past me where I can see through his arms":
+## walking into the camera cut the arm open): how close they let you be, and how far off their path they'll go.
+const ROOM := 0.85
+const DODGE_MOST := 0.35
 
 
 func setup(level: Node3D, who: Node3D) -> void:
@@ -84,6 +99,8 @@ func _crew(level: Node3D) -> void:
 	if life != null and life.has_meta(&"bed"):
 		var head: Vector3 = life.get_meta(&"bed_head")
 		_act("sleep", "sleep", (life.get_meta(&"bed") as Vector3) - head * 0.75, head, Vector2(50, 120))   # (lying: +z to the pillow)
+	if life != null and life.has_meta(&"tv"):
+		_tv = life.get_meta(&"tv")
 	if life != null and life.has_meta(&"steam"):
 		var stove: Vector3 = life.get_meta(&"steam")
 		var out: Vector3 = life.get_meta(&"fire_dir", Vector3.LEFT)
@@ -269,6 +286,8 @@ func _walk(m: Dictionary, delta: float) -> float:
 	var path: PackedVector3Array = m["path"]
 	var model: Node3D = m["model"]
 	var step := WALK_SPEED * delta
+	var dodge: Vector3 = m.get("dodge", Vector3.ZERO)   # (off their path to give you room: taken off, walked, put back)
+	model.position -= dodge
 	while path.size() > 0 and step > 0.0:
 		var goal := path[0] - Vector3.UP * 0.12
 		var to := goal - model.position
@@ -284,33 +303,72 @@ func _walk(m: Dictionary, delta: float) -> float:
 		model.rotation.y = lerp_angle(model.rotation.y, want, minf(1.0, delta * 10.0))
 	m["path"] = path
 	if path.is_empty():
+		m["dodge"] = Vector3.ZERO
 		_arrive(m, m["act"])
 		return 0.0
+	m["dodge"] = dodge.move_toward(_room(model.position, path[0]), delta * 1.5)
+	model.position += m["dodge"]
 	return WALK_SPEED
 
 
-## Only what goes with `kind` shows in their hands (a spoon cooking or eating, the wrench, a mug, their cards).
+## How far off their path someone at `at` walking toward `goal` steps to keep ROOM from you (sideways only, at most
+## DODGE_MOST; to their right if you're dead ahead).
+func _room(at: Vector3, goal: Vector3) -> Vector3:
+	if walker == null:
+		return Vector3.ZERO
+	var you := walker.global_position - global_position
+	var off := Vector3(at.x - you.x, 0.0, at.z - you.z)
+	if off.length() > ROOM + 1.0:
+		return Vector3.ZERO
+	var ahead := Vector3(goal.x - at.x, 0.0, goal.z - at.z).normalized()
+	var side := ahead.cross(Vector3.UP)
+	var aside := off.dot(side)
+	var dir := side if aside > 0.0 or (absf(aside) < 0.05) else -side
+	if off.dot(ahead) > 0.6:   # (already past you)
+		return Vector3.ZERO
+	return dir * clampf(ROOM - absf(aside), 0.0, DODGE_MOST)
+
+
+## Only what goes with `kind` shows in their hands (a spoon eating or cooking, the wrench, a mug, their cards, a pad).
 func _show_props(m: Dictionary, kind: String) -> void:
-	var want: String = {"cook": "spoon", "eat": "spoon", "fix": "wrench", "coffee": "mug", "tv": "mug", "bar": "mug",
-		"cards": "cards"}.get(kind, "")
+	var want: String = HELD.get(kind, "")
 	var props: Dictionary = m["props"]
 	for key: String in props:
 		for box: Node3D in props[key]:
 			box.visible = key == want
 
 
-## What they hold or have in front of them: the cook's spoon, the mechanic's wrench, a mug, cards on the table.
+## What they hold or have in front of them: the cook's ladle, the mechanic's wrench, a mug, a hand of cards, a game pad,
+## a spoon; the pile of cards on the mess table and the games console under the TV. The held ones follow the hands
+## (where the arm really got to, see _carry).
 func _props() -> void:
 	for m: Dictionary in members:
-		var pose: BodyPose = m["pose"]
 		if m.has("props"):   # (the crew: everything they might hold, shown by what they're doing)
+			var model: Node3D = m["model"]
 			var props: Dictionary = m["props"]
-			props["spoon"] = [_box(pose.joint("ElbowR"), Vector3(0.025, 0.4, 0.025), Vector3(0, -0.36, -0.08), Color(0.5, 0.5, 0.52), Vector3(-50, 0, 0))]
-			props["wrench"] = [_box(pose.joint("ElbowR"), Vector3(0.03, 0.03, 0.26), Vector3(0, -0.34, -0.1), Color(0.55, 0.56, 0.58))]
-			props["mug"] = [_box(pose.joint("ElbowR"), Vector3(0.08, 0.1, 0.08), Vector3(0, -0.36, -0.06), Color(0.85, 0.85, 0.8))]
+			var spoon := _part(model, Vector3(0.022, 0.022, 0.26), Color(0.5, 0.5, 0.52))
+			_part(spoon, Vector3(0.06, 0.02, 0.06), Color(0.5, 0.5, 0.52)).position = Vector3(0, 0, -0.14)
+			props["spoon"] = [_held(spoon, "R", Vector3(0, 0.01, -0.09), Vector3(-25, 0, 0))]
+			var wrench := _part(model, Vector3(0.03, 0.025, 0.26), Color(0.55, 0.56, 0.58))
+			_part(wrench, Vector3(0.07, 0.03, 0.04), Color(0.55, 0.56, 0.58)).position = Vector3(0, 0, -0.13)
+			props["wrench"] = [_held(wrench, "R", Vector3(0, 0.0, -0.1), Vector3(-10, 0, 0))]
+			var mug := _part(model, Vector3(0.1, 0.12, 0.1), Color(0.85, 0.85, 0.8))   # (the hands are big blocks: so is the mug)
+			_part(mug, Vector3(0.025, 0.06, 0.04), Color(0.85, 0.85, 0.8)).position = Vector3(0.06, 0, 0)
+			_part(mug, Vector3(0.084, 0.004, 0.084), Color(0.3, 0.2, 0.12)).position = Vector3(0, 0.059, 0)
+			props["mug"] = [_held(mug, "R", Vector3(-0.1, 0.04, -0.04))]
 			props["cards"] = []
-			for side: String in ["ElbowL", "ElbowR"]:   # (a hand of cards in each)
-				props["cards"].append(_box(pose.joint(side), Vector3(0.09, 0.012, 0.12), Vector3(0, -0.35, -0.04), Color(0.92, 0.9, 0.84)))
+			for sx: float in [-1.0, 1.0]:   # (a fan of cards up out of each fist, faces to them)
+				var fan := _part(model, Vector3(0.16, 0.16, 0.012), Color(0.92, 0.9, 0.84))
+				_part(fan, Vector3(0.03, 0.03, 0.004), Color(0.75, 0.15, 0.15)).position = Vector3(-0.05, 0.05, 0.007)
+				props["cards"].append(_held(fan, "L" if sx < 0 else "R", Vector3(sx * -0.03, 0.12, -0.02), Vector3(25, 0, sx * -12.0)))
+			var pad := _part(model, Vector3(0.3, 0.045, 0.12), Color(0.16, 0.16, 0.18))   # (the pad: grips, a d-pad, buttons)
+			for sx: float in [-1.0, 1.0]:
+				_part(pad, Vector3(0.07, 0.05, 0.1), Color(0.16, 0.16, 0.18)).position = Vector3(sx * 0.13, -0.008, 0.05)
+			_part(pad, Vector3(0.05, 0.012, 0.016), Color(0.4, 0.4, 0.43)).position = Vector3(-0.07, 0.025, -0.01)
+			_part(pad, Vector3(0.016, 0.012, 0.05), Color(0.4, 0.4, 0.43)).position = Vector3(-0.07, 0.025, -0.01)
+			for k in 3:
+				_part(pad, Vector3(0.022, 0.012, 0.022), [Color(0.85, 0.2, 0.2), Color(0.25, 0.65, 0.3), Color(0.25, 0.45, 0.85)][k]).position = Vector3(0.05 + 0.028 * k, 0.025, -0.015 * (k % 2))
+			props["pad"] = [_held(pad, "", Vector3(0, 0.05, -0.07), Vector3(30, 0, 0))]
 			_show_props(m, (m["act"] as Dictionary)["kind"])
 	var a := act_named("cards_a")
 	var b := act_named("cards_b")
@@ -321,6 +379,40 @@ func _props() -> void:
 		for k in 4:
 			_box(self, Vector3(0.09, 0.006, 0.12), table + Vector3(0.18 + k * 0.05, -0.017, 0.02 * (k % 2)), Color(0.93, 0.91, 0.86),
 				Vector3(0, 20.0 * k - 30.0, 0))
+	if _tv != Vector3.INF:   # (owner, 2026-12-13: on the couch "they're not even holding controllers": a console to go with them)
+		var console := _box(self, Vector3(0.3, 0.07, 0.22), Vector3(_tv.x + 0.42, 0.035, _tv.z - 0.1), Color(0.13, 0.13, 0.15), Vector3(0, 6, 0))
+		_part(console, Vector3(0.012, 0.012, 0.012), Color(0.3, 0.9, 0.4)).position = Vector3(0.155, 0.02, 0.08)
+		_part(console, Vector3(0.006, 0.03, 0.12), Color(0.25, 0.25, 0.28)).position = Vector3(0.152, 0.0, -0.03)
+
+
+## `node` is carried in the `side` hand ("" for both: between them), at `offset` from the hand and turned `turn`
+## (degrees, the body's way).
+func _held(node: Node3D, side: String, offset: Vector3, turn := Vector3.ZERO) -> Node3D:
+	node.set_meta(&"hand", [side, offset, turn])
+	return node
+
+
+## Where the `side` hand really is (the end of its forearm), in the body's space.
+static func hand_at(m: Dictionary, side: String) -> Vector3:
+	var pose: BodyPose = m["pose"]
+	return (m["model"] as Node3D).to_local(pose.joint("Elbow" + side).global_transform * Vector3(0, -BodyPose.REACH, 0))
+
+
+## The held things go to the hands, wherever the arms got to.
+func _carry(m: Dictionary) -> void:
+	var props: Dictionary = m["props"]
+	for key: String in props:
+		for node: Node3D in props[key]:
+			if not node.visible:
+				continue
+			var spec: Array = node.get_meta(&"hand")
+			var at: Vector3 = (hand_at(m, "L") + hand_at(m, "R")) / 2.0 if spec[0] == "" else hand_at(m, spec[0])
+			node.position = at + spec[1]
+			node.rotation_degrees = spec[2]
+
+
+func _part(parent: Node3D, size: Vector3, colour: Color) -> MeshInstance3D:
+	return _box(parent, size, Vector3.ZERO, colour)
 
 
 func _box(parent: Node3D, size: Vector3, at: Vector3, colour: Color, turn := Vector3.ZERO) -> MeshInstance3D:
@@ -333,9 +425,6 @@ func _box(parent: Node3D, size: Vector3, at: Vector3, colour: Color, turn := Vec
 	mesh.material = material
 	box.mesh = mesh
 	box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if String(parent.name).begins_with("Elbow"):   # (written for a forearm bent the old way: see _elbows)
-		at.z = -at.z
-		turn.x = -turn.x
 	parent.add_child(box)
 	box.position = at
 	box.rotation_degrees = turn
@@ -380,97 +469,185 @@ func _sound(m: Dictionary) -> void:
 func _pose(m: Dictionary, delta: float) -> void:
 	var pose: BodyPose = m["pose"]
 	var t := _time + float(m["phase"])
-	var p := {}
 	var kind := String(m["id"])   # (the traders: their own thing; the crew: what they're doing, or walking)
 	if m.has("act"):
 		kind = doing(m).get("kind", "walk")
 	match kind:
 		"sleep":   # on their back, one arm across the chest, head to one side, breathing slow
 			var breath := sin(t * TAU / SNORE_EVERY)
-			p = {"hips_pos": Vector3(0, 0.12, 0.62), "hips_rot": Vector3(90, 0, 0), "Spine": Vector3(2.0 * breath, 0, 0),
+			var p := {"hips_pos": Vector3(0, 0.12, 0.62), "hips_rot": Vector3(90, 0, 0), "Spine": Vector3(2.0 * breath, 0, 0),
 				"Neck": Vector3(0, 28, 0), "ArmL": Vector3(35, 0, 30), "ElbowL": Vector3(-95, 0, 0),
 				"ArmR": Vector3(0, 0, 10), "ElbowR": Vector3(-10, 0, 0), "LegL": Vector3(0, 0, -6),
 				"LegR": Vector3(4, 0, 8), "KneeR": Vector3(-14, 0, 0)}
 			pose._apply(_elbows(p))
+			_carry(m)
 			return
-		"cards", "eat", "tv", "bar", "lounge":   # sat down
-			p = {"hips_pos": Vector3(0, 0.52, 0.02), "Spine": Vector3(-8, 0, 0), "Neck": Vector3(-18, 0, 0),
-				"LegL": Vector3(78, 0, -4), "KneeL": Vector3(-82, 0, 0), "LegR": Vector3(78, 0, 4), "KneeR": Vector3(-82, 0, 0)}
-			match kind:
-				"cards":   # cards held up, now and then one goes down
-					var play := maxf(0.0, sin(t * 0.7)) ** 8.0
-					p.merge({"ArmL": Vector3(28, 0, -8), "ElbowL": Vector3(-70, 0, 0),
-						"ArmR": Vector3(28 + 25.0 * play, 0, 8), "ElbowR": Vector3(-70 + 40.0 * play, 0, 0)}, true)
-				"eat":   # a spoonful now and then, the other arm on the table
-					var bite := maxf(0.0, sin(t * 1.1)) ** 3.0
-					p.merge({"ArmL": Vector3(30, 0, -10), "ElbowL": Vector3(-60, 0, 0), "ArmR": Vector3(30 + 22.0 * bite, 0, 10),
-						"ElbowR": Vector3(-60 - 55.0 * bite, 0, 0), "Neck": Vector3(-22 + 14.0 * bite, 0, 0)}, true)
-				"tv", "bar":   # leant back watching the TV (or at the den's bar), a mug, a sip now and then
-					var sip := maxf(0.0, sin(t * 0.4)) ** 10.0
-					p.merge({"Spine": Vector3(12 if kind == "tv" else -4, 0, 0), "Neck": Vector3(-6 + 10.0 * sip, 0, 0), "ArmL": Vector3(12, 0, -10),
-						"ElbowL": Vector3(-45, 0, 0), "ArmR": Vector3(20 + 18.0 * sip, 0, 10), "ElbowR": Vector3(-90 - 35.0 * sip, 0, 0)}, true)
-				_:   # the den's booth: leant back, one arm along the seat back
-					p.merge({"Spine": Vector3(14, 0, 0), "Neck": Vector3(-4, 0, 0), "ArmL": Vector3(-10, 0, -70),
-						"ElbowL": Vector3(-20, 0, 0), "ArmR": Vector3(14, 0, 8), "ElbowR": Vector3(-50, 0, 0)}, true)
-			_look(m, p, delta, 0.6)
-			pose._apply(_elbows(p))
-			return
-	# The rest stand or kneel: BodyPose does the legs, the breathing and the feet, then the arms are theirs.
-	pose.crouch = 1.0 if kind == "fix" else 0.0
-	pose.update(delta)
+		"cards", "eat", "tv", "bar", "lounge":   # sat down: the legs, then the hands go where they're put
+			pose._apply({"hips_pos": Vector3(0, 0.52, 0.02), "LegL": Vector3(78, 0, -4), "KneeL": Vector3(-82, 0, 0),
+				"LegR": Vector3(78, 0, 4), "KneeR": Vector3(-82, 0, 0)})
+		_:   # the rest stand or kneel: BodyPose does the legs, the breathing and the feet
+			pose.crouch = 1.0 if kind == "fix" else 0.0
+			pose.update(delta)
 	if m.has("idle"):   # the traders (TraderIdle): hands put where they are, the head on top
 		var head := {"Neck": (m["idle"] as TraderIdle).update(delta, bool(m["near"]))}
 		_look(m, head, delta, 0.8)
-		var nk: Vector3 = head["Neck"]
-		pose.joint("Neck").rotation = Vector3(deg_to_rad(nk.x), deg_to_rad(nk.y), deg_to_rad(nk.z))
+		_turn(pose, "Neck", head["Neck"])
 		return
-	var arms := {}
 	match kind:
-		"cook":   # stirring the pot
-			arms = {"ArmR": Vector3(68, 10.0 * sin(t * 3.0), 10.0 + 6.0 * cos(t * 3.0)), "ElbowR": Vector3(-18, 0, 0),
-				"ArmL": Vector3(30, 0, -12), "ElbowL": Vector3(-55, 0, 0), "Neck": Vector3(-28, 0, 0)}
-		"fix":   # working on the generator with a wrench
-			var turn := sin(t * 4.0)
-			arms = {"ArmR": Vector3(62 + 12.0 * turn, 0, 6), "ElbowR": Vector3(-30 - 10.0 * turn, 0, 0),
-				"ArmL": Vector3(70, 0, -10), "ElbowL": Vector3(-25, 0, 0), "Neck": Vector3(-12, 0, 0)}
-		"war":   # leant on the war table over the map, now and then pointing at something
-			var point := maxf(0.0, sin(t * 0.3)) ** 6.0
-			arms = {"ArmL": Vector3(58, 0, -14), "ElbowL": Vector3(-25, 0, 0), "ArmR": Vector3(58 + 25.0 * point, 0, 14 - 6.0 * point),
-				"ElbowR": Vector3(-25 + 20.0 * point, 0, 0), "Neck": Vector3(-35, 25.0 * sin(t * 0.2), 0)}
-		"stand":   # stood about: arms crossed or hands on hips, talking with hands if someone's there to talk to
-			if _company(m):
-				var talk := sin(t * 1.7)
-				arms = {"ArmR": Vector3(40 + 12.0 * talk, 0, 12), "ElbowR": Vector3(-60 + 15.0 * talk, 0, 0),
-					"ArmL": Vector3(4, 0, -6), "Neck": Vector3(8.0 * sin(t * 0.9), 0, 0)}
-			elif int(m["chill"]) == 0:
-				arms = {"ArmL": Vector3(38, 0, -16), "ElbowL": Vector3(-100, 0, 0), "ArmR": Vector3(38, 0, 16),
-					"ElbowR": Vector3(-100, 0, 0), "Neck": Vector3(0, 30.0 * sin(t * 0.35), 0)}
-			else:
-				arms = {"ArmL": Vector3(-10, 0, -38), "ElbowL": Vector3(-80, 0, 0), "ArmR": Vector3(-10, 0, 38),
-					"ElbowR": Vector3(-80, 0, 0), "Neck": Vector3(-6, 35.0 * sin(t * 0.25), 0)}
+		"walk":   # the arms swing as BodyPose has them, a little out from the body so they don't sink into it
+			pose.joint("ArmL").rotation.z += deg_to_rad(-7.0)
+			pose.joint("ArmR").rotation.z += deg_to_rad(7.0)
 		"punch":   # (0.36.39) guard up, jabs left and right in bursts, a breather between; the bag takes each one
 			var burst := 1.0 if sin(t * 0.5) > -0.4 else 0.0
 			var jl := burst * maxf(0.0, sin(t * 7.0)) ** 6.0
 			var jr := burst * maxf(0.0, -sin(t * 7.0)) ** 6.0
-			arms = {"ArmL": Vector3(50 + 38.0 * jl, 0, -14 + 10.0 * jl), "ElbowL": Vector3(-120 + 112.0 * jl, 0, 0),
-				"ArmR": Vector3(50 + 38.0 * jr, 0, 14 - 10.0 * jr), "ElbowR": Vector3(-120 + 112.0 * jr, 0, 0),
-				"Spine": Vector3(6, 8.0 * (jl - jr), 0), "Neck": Vector3(-6, 0, 0)}
+			var arms := _elbows({"ArmL": Vector3(50 + 38.0 * jl, 0, -14 + 10.0 * jl), "ElbowL": Vector3(-120 + 112.0 * jl, 0, 0),
+				"ArmR": Vector3(50 + 38.0 * jr, 0, 14 - 10.0 * jr), "ElbowR": Vector3(-120 + 112.0 * jr, 0, 0)})
+			for key: String in arms:
+				_turn(pose, key, arms[key])
+			pose.joint("Spine").rotation += Vector3(deg_to_rad(6.0), deg_to_rad(8.0 * (jl - jr)), 0)
 			_jab(m, maxf(jl, jr))
-		"coffee":   # a mug at the chest, a sip now and then
-			var sip := maxf(0.0, sin(t * 0.45)) ** 10.0
-			arms = {"ArmR": Vector3(22 + 18.0 * sip, 0, 10), "ElbowR": Vector3(-95 - 35.0 * sip, 0, 0),
-				"ArmL": Vector3(5, 0, -8), "Neck": Vector3(12.0 * sip, 0, 0)}
-	arms = _elbows(arms)
-	for key: String in arms:
-		var joint := pose.joint(key)
-		if joint != null:
-			var a: Vector3 = arms[key]
-			joint.rotation = Vector3(deg_to_rad(a.x), deg_to_rad(a.y), deg_to_rad(a.z))
-	if kind != "fix":
-		var neck := {"Neck": arms.get("Neck", Vector3.ZERO)}
-		_look(m, neck, delta, 1.0)
-		var n: Vector3 = neck["Neck"]
-		pose.joint("Neck").rotation = Vector3(deg_to_rad(n.x), deg_to_rad(n.y), deg_to_rad(n.z))
+	if kind == "walk" or kind == "punch":
+		m.erase("hands")
+		var neck := {"Neck": Vector3(-6, 0, 0) if kind == "punch" else Vector3.ZERO}
+		_look(m, neck, delta, 0.6 if kind == "walk" else 1.0)
+		_turn(pose, "Neck", neck["Neck"])
+		_carry(m)
+		return
+	_hands(m, kind, t, delta)
+	_carry(m)
+
+
+## Where `m`'s hands, elbows, chest and head want to be doing `kind` (hands and elbows in the body's space: x right,
+## y up from the floor, -z ahead), worked out from where their shoulders and neck are now.
+func _want(m: Dictionary, kind: String, t: float) -> Dictionary:
+	var pose: BodyPose = m["pose"]
+	var model: Node3D = m["model"]
+	var sl := model.to_local(pose.joint("ArmL").global_position)
+	var sr := model.to_local(pose.joint("ArmR").global_position)
+	var mouth := model.to_local(pose.joint("Neck").global_position) + Vector3(0, 0.12, -0.27)
+	var hips := model.to_local(pose.joint("Hips").global_position)
+	var chest := (sl + sr) / 2.0
+	var hang_l := sl + Vector3(0.03, -0.6, 0.02)
+	var hang_r := sr + Vector3(-0.03, -0.6, 0.02)
+	var w := {"l": hang_l, "r": hang_r, "pole_l": Vector3(-0.4, -0.6, 1), "pole_r": Vector3(0.4, -0.6, 1),
+		"spine": Vector3.ZERO, "neck": Vector3.ZERO}
+	match kind:
+		"tv":   # playing on the console: the pad held in the lap, thumbs going, leaning in when it gets tense
+			var tense := smoothstep(0.3, 0.9, sin(t * 0.23))
+			var thumb := 0.008 * sin(t * 13.0) * (0.4 + tense)
+			var pad := Vector3(0.0, hips.y + 0.22 + 0.04 * tense, chest.z - 0.32 - 0.03 * tense)
+			w["l"] = pad + Vector3(-0.15, thumb, 0)
+			w["r"] = pad + Vector3(0.15, -thumb, 0)
+			w["pole_l"] = Vector3(-1, -0.6, 0.6)
+			w["pole_r"] = Vector3(1, -0.6, 0.6)
+			w["spine"] = Vector3(4.0 - 14.0 * tense, 3.0 * sin(t * 0.9) * tense, 0)
+			w["neck"] = Vector3(4.0 * tense, 0, 0)
+		"cards":   # a hand of cards held up in front, now and then one played down on the table
+			var play := maxf(0.0, sin(t * 0.7)) ** 8.0
+			w["l"] = chest + Vector3(-0.17, -0.3, -0.36)
+			w["r"] = chest + Vector3(0.17, -0.3, -0.36).lerp(Vector3(0.24, -0.4, -0.4), play)
+			w["pole_l"] = Vector3(-1, -1, 0.3)
+			w["pole_r"] = Vector3(1, -1, 0.3)
+			w["spine"] = Vector3(-6.0 - 6.0 * play, 0, 0)
+			w["neck"] = Vector3(-14, 0, 0)
+		"eat":   # the other hand on the table, a spoonful from the bowl now and then
+			var bite := smoothstep(0.2, 0.8, sin(t * 0.9))
+			var bowl := Vector3(0.12, 0.86, chest.z - 0.45)
+			w["l"] = Vector3(-0.24, 0.82, chest.z - 0.4)
+			w["r"] = bowl.lerp(mouth + Vector3(0.05, -0.06, -0.12), bite)
+			w["pole_l"] = Vector3(-1, -0.4, 0.5)
+			w["pole_r"] = Vector3(1, -1, 0.2)
+			w["spine"] = Vector3(-12.0 + 4.0 * bite, 0, 0)
+			w["neck"] = Vector3(-14.0 + 10.0 * bite, 0, 0)
+		"bar", "lounge", "coffee":   # a mug: held low (on the knee sat down, at the chest stood), a sip now and then
+			var sip := smoothstep(0.55, 0.85, sin(t * 0.4 + float(m["phase"])))
+			var rest := Vector3(0.2, hips.y + 0.22, chest.z - 0.32) if kind != "coffee" else chest + Vector3(0.12, -0.3, -0.3)
+			w["r"] = rest.lerp(mouth + Vector3(0.04, -0.05, -0.1), sip)
+			w["pole_r"] = Vector3(1, -1, 0.3)
+			if kind == "coffee":   # (the other hand warming on the mug till it goes up)
+				w["l"] = (chest + Vector3(-0.02, -0.32, -0.32)).lerp(hang_l, sip)
+				w["pole_l"] = Vector3(-1, -1, 0.3)
+			else:   # (the other hand on the thigh)
+				w["l"] = Vector3(-0.22, hips.y + 0.2, chest.z - 0.28)
+				w["pole_l"] = Vector3(-1, -0.5, 0.5)
+			w["spine"] = Vector3(8 if kind == "lounge" else 0, 0, 0)
+			w["neck"] = Vector3(10.0 * sip, 0, 0)
+		"cook":   # stirring the pot on the stove, the other hand on the hip
+			w["r"] = Vector3(0.12 + 0.05 * cos(t * 3.0), 1.02, chest.z - 0.42 + 0.05 * sin(t * 3.0))
+			w["pole_r"] = Vector3(1, -0.6, 0.4)
+			w["l"] = Vector3(-0.36, hips.y + 0.36, 0.0)
+			w["pole_l"] = Vector3(-1, 0, 0.5)
+			w["spine"] = Vector3(-14, 0, 0)
+			w["neck"] = Vector3(-24, 0, 0)
+		"fix":   # down at the generator, one hand steadying, the wrench turning
+			var turn := sin(t * 4.0)
+			w["l"] = chest + Vector3(-0.12, -0.12, -0.45)
+			w["r"] = chest + Vector3(0.2 + 0.04 * turn, -0.05 + 0.05 * turn, -0.48)
+			w["pole_l"] = Vector3(-1, -0.6, 0.2)
+			w["pole_r"] = Vector3(1, -0.6, 0.2)
+			w["neck"] = Vector3(-14, 0, 0)
+		"war":   # leant on the war table with both hands over the map, now and then pointing something out
+			var point := smoothstep(0.4, 0.9, sin(t * 0.3))
+			w["l"] = Vector3(-0.3, 0.98, chest.z - 0.42)
+			w["r"] = Vector3(0.28, 0.98, chest.z - 0.42).lerp(Vector3(0.14, 1.04, chest.z - 0.5), point)
+			w["pole_l"] = Vector3(-1, -0.4, 0.6)
+			w["pole_r"] = Vector3(1, -0.4, 0.6)
+			w["spine"] = Vector3(-20.0 - 4.0 * point, 0, 0)
+			w["neck"] = Vector3(-22, 20.0 * sin(t * 0.2), 0)
+		"stand":   # stood about: arms folded or hands on hips; talking with a hand if someone's there to talk to
+			if _company(m):
+				var talk := sin(t * 1.7)
+				w["r"] = chest + Vector3(0.2 + 0.05 * talk, -0.36 + 0.06 * talk, -0.32)
+				w["pole_r"] = Vector3(1, -1, 0.4)
+				w["neck"] = Vector3(6.0 * sin(t * 0.9), 0, 0)
+			elif int(m["chill"]) == 0:
+				w["l"] = chest + Vector3(0.02, -0.2, -0.3)
+				w["r"] = chest + Vector3(-0.02, -0.16, -0.33)
+				w["pole_l"] = Vector3(-1, -0.4, -0.3)
+				w["pole_r"] = Vector3(1, -0.4, -0.3)
+				w["neck"] = Vector3(0, 15.0 * sin(t * 0.35), 0)
+			else:
+				w["l"] = Vector3(-0.35, hips.y + 0.36, 0.0)
+				w["r"] = Vector3(0.35, hips.y + 0.36, 0.0)
+				w["pole_l"] = Vector3(-1, 0, 0.5)
+				w["pole_r"] = Vector3(1, 0, 0.5)
+				w["neck"] = Vector3(-4, 18.0 * sin(t * 0.25), 0)
+	return w
+
+
+## The hands (and the chest and head with them) eased toward where they want to be, then the arms reach there.
+func _hands(m: Dictionary, kind: String, t: float, delta: float) -> void:
+	var pose: BodyPose = m["pose"]
+	var model: Node3D = m["model"]
+	var now: Dictionary = m.get("hands", {})
+	if not now.is_empty():   # (lean and turn first, so the shoulders the hands are worked out from are where they'll be)
+		pose.joint("Spine").rotation += _rad(now["spine"])
+	var want := _want(m, kind, t)
+	if now.is_empty():
+		now = want.duplicate()
+		m["hands"] = now
+	var k := 1.0 - exp(-HAND_EASE * delta) if delta > 0.0 else 1.0
+	for key: String in want:
+		now[key] = (now[key] as Vector3).lerp(want[key], k)
+	var head := {"Neck": now["neck"]}
+	var twist := _look(m, head, delta, 1.0 if kind != "fix" else 0.6, kind != "fix")
+	pose.joint("Spine").rotation.y += deg_to_rad(twist)
+	var to := model.global_transform
+	var b := model.global_basis
+	pose._reach("L", to * (now["l"] as Vector3), b * (now["pole_l"] as Vector3))
+	pose._reach("R", to * (now["r"] as Vector3), b * (now["pole_r"] as Vector3))
+	_turn(pose, "Neck", head["Neck"])
+
+
+static func _rad(a: Vector3) -> Vector3:
+	return Vector3(deg_to_rad(a.x), deg_to_rad(a.y), deg_to_rad(a.z))
+
+
+func _turn(pose: BodyPose, joint: String, degrees: Vector3) -> void:
+	var node := pose.joint(joint)
+	if node != null:
+		node.rotation = _rad(degrees)
 
 
 ## The boxer's fist reaching the bag (0.36.39): one hit per jab, as it lands.
@@ -492,19 +669,23 @@ func _company(m: Dictionary) -> bool:
 	return false
 
 
-## Turns `p`'s head toward you when you're near (at most `most` of a right angle), easing there and back.
-func _look(m: Dictionary, p: Dictionary, delta: float, most: float) -> void:
+## Turns `p`'s head toward you when you're near and in front of them (at most `most` of LOOK_MOST, easing there and
+## back). The neck takes up to NECK_MOST of it; with `chest`, what's left over is given back (degrees) for the chest
+## to turn, else the head stops at NECK_MOST (owner: "the character's necks turned so far").
+func _look(m: Dictionary, p: Dictionary, delta: float, most: float, chest := false) -> float:
 	var model: Node3D = m["model"]
+	var reach := deg_to_rad(LOOK_MOST if chest else NECK_MOST) * most
 	# (nobody near: they glance about now and then, owner 0.34.1: "everyone seems still")
-	var want := sin(_time * 0.31 + float(m["phase"]) * 3.0) ** 3 * 0.7 * most
+	var want := sin(_time * 0.31 + float(m["phase"]) * 3.0) ** 3 * 0.5 * reach
 	var close := false
 	if walker != null:
 		var to := model.to_local(walker.global_position)
 		to.y = 0.0
-		if to.length() < LOOK_REACH and to.length() > 0.3:
-			want = clampf(atan2(-to.x, -to.z), -PI / 2.0 * most, PI / 2.0 * most)
+		var angle := atan2(-to.x, -to.z)
+		if to.length() < LOOK_REACH and to.length() > 0.3 and absf(angle) < deg_to_rad(120.0):   # (not behind them)
+			want = clampf(angle, -reach, reach)
 			close = true
-	m["look"] = move_toward(float(m["look"]), want, delta * 2.5)
+	m["look"] = move_toward(float(m["look"]), want, delta * 2.0)
 	# The traders nod to you when you come up to the counter.
 	var near := close and String(m["id"]).begins_with("trader_")
 	if near and not bool(m["near"]):
@@ -515,4 +696,7 @@ func _look(m: Dictionary, p: Dictionary, delta: float, most: float) -> void:
 		var nd: Vector3 = p.get("Neck", Vector3.ZERO)
 		p["Neck"] = nd + Vector3(-16.0 * sin(PI * (1.0 - float(m["nod"]))), 0, 0)
 	var neck: Vector3 = p.get("Neck", Vector3.ZERO)
-	p["Neck"] = Vector3(neck.x * (1.0 - absf(float(m["look"])) / (PI / 2.0)), neck.y + rad_to_deg(float(m["look"])), neck.z)
+	var look := rad_to_deg(float(m["look"]))
+	var yaw := clampf(neck.y + look, -NECK_MOST, NECK_MOST)
+	p["Neck"] = Vector3(neck.x * (1.0 - absf(yaw) / 90.0), yaw, neck.z)
+	return clampf(neck.y + look - yaw, -(LOOK_MOST - NECK_MOST), LOOK_MOST - NECK_MOST) if chest else 0.0

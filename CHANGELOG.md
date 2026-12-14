@@ -7,7 +7,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.40.16 (Volt, the park's sniper boss)
+## 0.40.18 (Volt, the park's sniper boss)
 The owner OK'd building Volt (2026-12-12) with the plan's numbers and picked his drops; after the first build
 (2026-12-13) asked for his own look and for him to patrol his tower instead of walking 2 minutes between perches.
 - **Volt** (`scripts/volt.gd`, `scenes/boss_volt.tscn`) lives on the Drop Tower. Calm, he walks the top deck from
@@ -31,6 +31,26 @@ The owner OK'd building Volt (2026-12-12) with the plan's numbers and picked his
 - Smoke: new `volt` section (numbers, moving round his tower, aim time and glint, dodging behind the core when hit, the
   pistol up close, the rifle back, spotters sending him to look your way, the Arclight and Storm Cell); `park` checks
   Volt and his spotters are on the map.
+
+## 0.40.17 (Hideout crew polish)
+The owner (2026-12-13): the hideout felt unpolished: arms see-through on people walking past, necks turned too far,
+odd arm moves, and the couch pair not even holding controllers. Looks only (never synced, never on the server).
+- **Hands go where they're put:** the crew's arms are no longer fixed angles waving in the air. Like the traders
+  (0.36.40), each thing they do puts their hands on something (`HideoutCrew._want`) and the arms reach there
+  (`BodyPose._reach`): a game pad held in the lap on the couch (thumbs going, leaning in when it gets tense), a hand of
+  cards fanned up out of each fist, a spoon from the bowl to the mouth with the other hand on the table, a mug sipped
+  at the bar, in the booth and by the range (held in both hands stood up), stirring the pot with a hand on the hip,
+  both hands on the war table map, arms folded or hands on hips stood about, a hand to talk with.
+- **A games console** under the old TV in the mess corner, to go with the pads.
+- **Props fit the hands:** they follow the hands each frame (`_carry`) and are sized for the blocky hands (the mug
+  and cards were hidden inside the fist before).
+- **Heads turn like necks:** at most 50° at the neck, and when they look round at you the chest turns for the rest (75°
+  in all; was up to 125° at the neck). Nobody looks at you when you're behind them; walking, they only glance.
+- **They step round you:** a walker passing you steps up to 0.35 m aside to keep 0.85 m off, instead of walking through
+  you (that cut their arm open on the camera: the see-through arms). Walking arms swing a little out from the body.
+- Smoke test: the crew's hands land within 5 cm of where they're put across every pose, necks stay under 50°, and
+  walkers step aside. `tools/hideout_crew_view.gd` now skips the first-character picker and adds close-ups and a
+  stood-in-the-way picture.
 
 ## 0.40.15 (Hands for grenades, meds and the knife)
 The owner OK'd (2026-12-12) replacing the placeholder first-person animations (0.14.17's floating boxes and the

@@ -79,7 +79,7 @@ extracts = []       # (name, label, x, y, z[, power switch id])
 player_spawns = []  # (x, y, z)
 enemy_spawns = []
 perches = []
-volt_spots = []   # (x, z, y, face x, face z, kind): Volt's patrol on the Drop Tower (0.40.16)
+volt_spots = []   # (x, z, y, face x, face z, kind): Volt's patrol on the Drop Tower (0.40.18)
 switches = []
 labels = []         # (text, u, v, big) for the minimap
 footprints = []     # (u0, v0, u1, v1) of buildings and rides
@@ -1132,7 +1132,7 @@ def drop_tower():
     box(172, 46.2, 71, 188, 46.5, 93, "red", solid=False)                     # the hat
     x, z = G(180, 91)
     perches.append((x, 42.0, z, 0, 1, G(180.0, 98.0)))
-    # (0.40.16, owner 2026-12-13: Volt stays on the tower and patrols it) his spots up here: lookouts round the deck's
+    # (0.40.18, owner 2026-12-13: Volt stays on the tower and patrols it) his spots up here: lookouts round the deck's
     # edge, one inside the stair core at the top (where he hides for a bit) and the mid balcony.
     for u, v, fu, fv in ((180, 72.4, 0, -1), (180, 91.6, 0, 1), (173.4, 82, -1, 0), (186.6, 82, 1, 0),
                          (173.6, 72.6, -1, -1), (186.4, 72.6, 1, -1), (173.6, 91.4, -1, 1), (186.4, 91.4, 1, 1)):
@@ -1664,7 +1664,7 @@ ZONE_SPOTS = {
 }
 ROAMER_SPOTS = [(45, 160), (318, 150), (200, 42), (240, 300)]
 AI_ROAMERS = 2
-AI_SNIPERS = 0   # (0.40.16: the perches are Volt's now)
+AI_SNIPERS = 0   # (0.40.18: the perches are Volt's now)
 AI_LOOKS = {}
 
 
@@ -1691,7 +1691,7 @@ def spawner_meta():
             f'"raider_times": PackedFloat32Array(200, 400, 560), "min_distance_from_player": 40.0}}')
 
 
-# Volt (0.40.16, owner OK'd 2026-12-12): the sniper boss on the four perches, his two spotters on the ground below him.
+# Volt (0.40.18, owner OK'd 2026-12-12): the sniper boss on the four perches, his two spotters on the ground below him.
 VOLT = ('{"perches": true, "guards": 2, "chance": 1.0, "scene": "res://scenes/boss_volt.tscn", '
         '"guard_scene": "res://scenes/spotter_volt.tscn", "guard_names": ["Volt\'s Spotter", "Volt\'s Spotter"]}')
 
@@ -1963,7 +1963,7 @@ def write_scene():
         out += [f'[node name="EnemySpawn{i + 1}" type="Marker3D" parent="EnemySpawns"]', f"transform = {xform(x, y + 0.1, z)}"]
         out += ([f'metadata/zone = "{zone}"'] if zone else []) + [""]
     for i, (x, y, z, fx, fz, (gx, gz)) in enumerate(perches):
-        # (0.40.16: "ground" is where Volt's spotters keep watch while he is up there)
+        # (0.40.18: "ground" is where Volt's spotters keep watch while he is up there)
         out += [f'[node name="Perch{i + 1}" type="Marker3D" parent="EnemySpawns"]', f"transform = {xform(x, y + 0.3, z)}",
                 "metadata/perch = true", f"metadata/face = Vector3({fx}, 0, {fz})",
                 f"metadata/ground = Vector3({fmt(gx)}, 0, {fmt(gz)})", ""]

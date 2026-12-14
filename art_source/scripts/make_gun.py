@@ -38,7 +38,7 @@ mb.PALETTE.update({"tan": "9a855c", "tan_dark": "7c6a48", "tan_light": "ad9a70",
 
 PICKED = {"hound": "a", "stinger": "c", "wasp": "a", "mauler": "a", "lancer": "c", "reaper": "k",   # owner, 2026-10-23 (Reaper k: 2026-11-16)
           "viper": "a", "hornet": "a", "brawler": "a", "talon": "a",   # (0.36.42: one look each)
-          "arclight": "a"}   # (0.40.16, Volt's rifle: one look)
+          "arclight": "a"}   # (0.40.18, Volt's rifle: one look)
 TILE = 0.5                              # 32 px textures over 0.5 m = 64 px per meter
 OUT = os.path.join(mb.ROOT, "assets", "models", "guns")
 
@@ -117,7 +117,7 @@ MATS = {
     "lens": _lens,
     "glass": _tex("glass"),
     "dot": _tex("bone"),
-    "volt": _tex("hazard_yellow", (("yellow_dark", 0.1),)),   # (0.40.16: the Arclight's electric-yellow trim)
+    "volt": _tex("hazard_yellow", (("yellow_dark", 0.1),)),   # (0.40.18: the Arclight's electric-yellow trim)
 }
 FIT = {"lens", "glass"}                 # these show their whole image on each face
 SEE_THROUGH = {"glass": 0.18}           # alpha-blended (a red dot's window: the HUD draws the dot)
@@ -835,7 +835,7 @@ def talon(m, look):
 
 
 def arclight(m, look):
-    """The Arclight (0.40.16, Volt's bolt rifle, owner OK'd 2026-12-12): a black chassis rifle with electric-yellow trim,
+    """The Arclight (0.40.18, Volt's bolt rifle, owner OK'd 2026-12-12): a black chassis rifle with electric-yellow trim,
     a long fluted heavy barrel and a big three-port brake, a thumbhole stock and a six-round box mag. Longer and heavier
     looking than the Lancer, so it reads as the better gun."""
     m.box((0, 0.012, 0.0), (0.054, 0.054, 0.3), "black")                         # receiver

@@ -1778,7 +1778,7 @@ def build_korr(b):
         b.finish(p, "Vest__%s__Hips" % k, "Hips")
 
 
-# ---------------------------------------------------------------- Volt (0.40.16, owner 2026-12-13: "a custom more
+# ---------------------------------------------------------------- Volt (0.40.18, owner 2026-12-13: "a custom more
 # recognizable skin"): the park's sniper boss. Raider's body and joints (hitboxes unchanged), one fixed outfit: a
 # charcoal hooded suit with electric-yellow lightning marks, a big glowing yellow rangefinder eye over his right eye
 # and an antenna on the left, and the park's old power cell glowing cyan on his back (the Storm Cell he drops).
