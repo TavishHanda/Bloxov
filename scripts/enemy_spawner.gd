@@ -10,7 +10,7 @@ extends Node3D
 @export var raider_scene: PackedScene
 @export var sniper_scene: PackedScene = preload("res://scenes/sniper.tscn")
 @export var boss_scene: PackedScene = preload("res://scenes/boss.tscn")
-## Total enemies for the whole raid (owner, 0.6.5: 20 + 5 for now; tune once the maps exist).
+## Total enemies for the whole raid (owner, 0.6.5: 20 + 5; maps set their own through their `spawner` metadata).
 @export var scav_budget := 20
 @export var raider_budget := 5
 ## Scavs at the start of the raid (part of scav_budget).
@@ -46,7 +46,7 @@ extends Node3D
 @export var perch_radius := 3.0
 ## The boss (Scavs 2.0, owner): a Raider commander and its Raider guards in one zone (the town hall and bunker),
 ## guarding the best loot. "zone" = the zone's name in `zones`, "guards" = how many, "chance" = how often a raid
-## has it (owner: every raid while testing, a chance later). Empty = no boss. Not part of the budgets.
+## has it (0..1). Empty = no boss. Not part of the budgets.
 @export var boss := {}
 ## More bosses (0.35.34, owner: Riptide has three, Raijin in the lab and Ace and Orbit in the lower hull), each a
 ## Dictionary like `boss`, in its own zone. A boss start marker with metadata `boss_zone` is only for that zone's boss.
@@ -254,9 +254,9 @@ func _spawn_boss(b: Dictionary = {}) -> void:
 		guard.leash = the_boss.leash
 
 
-## A boss who lives on the map's perches (0.40.18, the park's Volt, owner OK'd): he starts on the highest one no
+## A boss who lives on the map's perches (0.40.19, the park's Volt, owner OK'd): he starts on the highest one no
 ## loading player is in sight of (his home), his guards go to the ground below it, and he takes it from there
-## (Volt.take_perches, with the map's "volt_spot" markers: his patrol on the Drop Tower, 0.40.18). Snipers never
+## (Volt.take_perches, with the map's "volt_spot" markers: his patrol on the Drop Tower, 0.40.19). Snipers never
 ## share the map with him (its "snipers" is 0).
 func _spawn_perch_boss(b: Dictionary) -> void:
 	var perches: Array[Marker3D] = []
@@ -288,7 +288,7 @@ func _spawn_perch_boss(b: Dictionary) -> void:
 		get_parent().add_child(guard)
 		guard.body_name = String(names[i]) if i < names.size() else the_boss.body_name + "'s Guard"
 		guards.append(guard)
-	var patrol: Array[Marker3D] = []   # (0.40.18: his patrol on his home tower)
+	var patrol: Array[Marker3D] = []   # (0.40.19: his patrol on his home tower)
 	for child in get_children():
 		if child is Marker3D and child.has_meta("volt_spot"):
 			patrol.append(child as Marker3D)

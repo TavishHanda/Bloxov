@@ -78,6 +78,28 @@ static func impact(world: Node, pos: Vector3, normal: Vector3, color: Color, amo
 	_emit(world, particles, pos, 1.0)
 
 
+## A splash of water drops off the surface at `pos` (sound polish): `big` for jumping in, small for a bullet or a
+## stroke. Looks only: the server has no scene for it.
+static func water_splash(world: Node, pos: Vector3, big := false) -> void:
+	if world == null:
+		return  # the game server has no scene to show it in
+	var particles := _cube_particles(Color(0.78, 0.88, 0.95), 0.08 if big else 0.05, 18 if big else 7)
+	particles.lifetime = 0.7 if big else 0.45
+	particles.direction = Vector3.UP
+	particles.spread = 35.0 if big else 25.0
+	particles.initial_velocity_min = 2.0 if big else 1.5
+	particles.initial_velocity_max = 4.5 if big else 3.0
+	particles.gravity = Vector3(0, -12.0, 0)
+	if big:
+		particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+		particles.emission_ring_axis = Vector3.UP
+		particles.emission_ring_radius = 0.45
+		particles.emission_ring_inner_radius = 0.2
+		particles.emission_ring_height = 0.0
+	particles.scale_amount_min = 0.6
+	_emit(world, particles, pos, 1.2)
+
+
 ## Explodes something into voxel chunks (enemy deaths).
 static func burst(world: Node, pos: Vector3, color: Color) -> void:
 	if world == null:

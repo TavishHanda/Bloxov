@@ -103,19 +103,28 @@ static func apply_style(ai: Object, gun: String) -> void:
 
 
 ## The gun as it ends up on the body (empty, like before): with attachments `parts`, plus a random one
-## `part_chance` of the time.
-static func dropped_gun(gun: String, parts: Array, part_chance: float) -> ItemStack:
+## `part_chance` of the time. `rng`: rolled from a seed (Scav.fit_gun_parts: the AI's id, so its held gun shows the
+## same parts on every screen); null = the global random.
+static func dropped_gun(gun: String, parts: Array, part_chance: float, rng: RandomNumberGenerator = null) -> ItemStack:
 	var stack := ItemStack.new(gun)
 	for part: String in parts:
 		stack.attachments[ItemDB.attachment_slot_for(gun, part)] = part
-	if randf() < part_chance:
+	if _randf(rng) < part_chance:
 		var options := DROP_PARTS.filter(func(part: String) -> bool:
 			var slot := ItemDB.attachment_slot_for(gun, part)
 			return slot != "" and not stack.attachments.has(slot))
 		if not options.is_empty():
-			var part: String = options.pick_random()
+			var part: String = options[_randi_range(rng, 0, options.size() - 1)]
 			stack.attachments[ItemDB.attachment_slot_for(gun, part)] = part
 	return stack
+
+
+static func _randf(rng: RandomNumberGenerator) -> float:
+	return rng.randf() if rng != null else randf()
+
+
+static func _randi_range(rng: RandomNumberGenerator, from: int, to: int) -> int:
+	return rng.randi_range(from, to) if rng != null else randi_range(from, to)
 
 
 ## One key of `weights` (item id -> weight), or "" for none.
@@ -167,18 +176,26 @@ static func roll_pmc_kit(ai: Object, seed_value: int) -> void:
 
 ## An AI PMC's gun as it ends up on its body: its kit level's number of attachments (a Geared bot's sometimes a
 ## purple one).
-static func pmc_gun(gun: String, tier: String) -> ItemStack:
+## `rng`: as in dropped_gun.
+static func pmc_gun(gun: String, tier: String, rng: RandomNumberGenerator = null) -> ItemStack:
 	var kit: Dictionary = PMC_KITS.get(tier, PMC_KITS["light"])
 	var stack := ItemStack.new(gun)
-	var count := randi_range(kit["parts"][0], kit["parts"][1])
-	if count > 0 and randf() < float(kit["best_part_chance"]):
+	var count := _randi_range(rng, kit["parts"][0], kit["parts"][1])
+	if count > 0 and _randf(rng) < float(kit["best_part_chance"]):
 		var best := BEST_PARTS.filter(func(part: String) -> bool: return ItemDB.attachment_slot_for(gun, part) != "")
 		if not best.is_empty():
-			var part: String = best.pick_random()
+			var part: String = best[_randi_range(rng, 0, best.size() - 1)]
 			stack.attachments[ItemDB.attachment_slot_for(gun, part)] = part
 			count -= 1
 	var options := DROP_PARTS.duplicate()
-	options.shuffle()
+	if rng == null:
+		options.shuffle()
+	else:
+		for i in range(options.size() - 1, 0, -1):
+			var j := rng.randi_range(0, i)
+			var held: String = options[i]
+			options[i] = options[j]
+			options[j] = held
 	for part: String in options:
 		if count <= 0:
 			break

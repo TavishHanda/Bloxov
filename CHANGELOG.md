@@ -7,7 +7,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.40.18 (Volt, the park's sniper boss)
+## 0.40.19 (Volt, the park's sniper boss)
 The owner OK'd building Volt (2026-12-12) with the plan's numbers and picked his drops; after the first build
 (2026-12-13) asked for his own look and for him to patrol his tower instead of walking 2 minutes between perches.
 - **Volt** (`scripts/volt.gd`, `scenes/boss_volt.tscn`) lives on the Drop Tower. Calm, he walks the top deck from
@@ -27,10 +27,42 @@ The owner OK'd building Volt (2026-12-12) with the plan's numbers and picked his
   (`make_gun.py`: black with electric-yellow trim); the **Storm Cell**, a $60,000 legendary valuable, the park's
   old power cell. Volt drops both, his armor and helmet, and boss loot.
 - The park: Volt's spots on the Drop Tower (`gen_park.py` "volt_spot" markers), each perch has a "ground" spot, and no
-  sniper scavs. Online, Volt is a new AI kind (7), so **net version 37**.
+  sniper scavs. Online, Volt is a new AI kind (7), so **net version 38**.
 - Smoke: new `volt` section (numbers, moving round his tower, aim time and glint, dodging behind the core when hit, the
   pistol up close, the rifle back, spotters sending him to look your way, the Arclight and Storm Cell); `park` checks
   Volt and his spotters are on the map.
+
+## 0.40.18 (Release polish)
+The owner (2026-12-13) OK'd everything in the Dec 13 deep-dive (eight agents read every part of the game) except
+The Park, which is still being built. net_version 36 -> 37 (boss kinds, gun parts and shots changed on the wire).
+- **Riptide's bosses are their own people:** Raijin (all black, Altyn helmet, heavy vest, gas mask), Ace (tan kit,
+  glasses) and Orbit (black helmet, pale beard, multicam) no longer use Bon's body and voice. Online, clients build
+  each boss from his own scene (`NetRaid.ENEMY_SCENES` is now a kind -> scene table; Raijin 10, Ace 11, Orbit 12).
+- **Other guns show their attachments:** AI guns show the parts they'll drop; other players' fitted parts are sent
+  when they change (server-checked) and shown on their gun. Other players' shots now have a muzzle flash.
+- **Server shot noise matches solo:** the Muzzle Brake's louder shot applies online, and a Heavy Suppressor only
+  counts when it's fitted, not just carried.
+- **Sound pass:** water splashes, swim strokes, climb-out drips and a water bullet impact with spray; pickup sounds by
+  item kind (was the magazine sound for everything); the knife's own swing, stab and wall hit with sparks; trauma kit
+  and drop sounds; scav deaths thud instead of pop; ladder grab and let-go and varied rungs; the Reaper has its own
+  shot. (`tools/make_polish_sounds.py`)
+- **Music:** a title theme, a quiet hideout bed (fades out while the radio or jukebox plays) and raid-start, extract
+  and death stings; no music during raids. New Music slider. (`scripts/music.gd`, `tools/make_music.py`; the slim web
+  engine turns OGG back on for it.)
+- **Spectating** moves on to the next teammate when the one you watch dies or leaves; NEXT TEAMMATE (N, or a touch
+  button) cycles.
+- **The raid map knows floors:** arrows on markers above or below you, and the bunker, cargo hold, engine room deck
+  and Site Zero light up when you're in them.
+- **Tutorial** covers quests, the workbench and materials locker, and the expedition truck.
+- **The crosshair opens with your spread**; gun stat bars include wear.
+- **Small fixes:** "F3 debug" gone from the controls hint; NO SPARE AMMO when you reload with none (reserve turns
+  red); RESET TO DEFAULTS in OPTIONS; KEYS in the in-raid pause menu; a proper grenade model with a flash; four decor
+  unlocks that could never be earned now need $250k / 40 raids / $500k / 40 extracts; "jobs done" counts only jobs;
+  the gem-pack buttons are hidden until they go on sale (`GEM_PACKS_ON`); friendly error messages; tidy-ups.
+- **Launch safety:** the server address can be moved by editing `web/server.json` on the website (`ServerAddress`);
+  connection-type strikes kick with a neutral message and no longer count toward bans, and ban/cheat messages say
+  how to appeal (contact@bloxov.com); save migrations instead of a reset on a version change; `admin.js delete`; the
+  Windows exe gets the Bloxov icon and name; a 1024 px icon for the stores.
 
 ## 0.40.17 (Hideout crew polish)
 The owner (2026-12-13): the hideout felt unpolished: arms see-through on people walking past, necks turned too far,

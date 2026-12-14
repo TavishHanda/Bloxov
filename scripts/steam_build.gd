@@ -39,7 +39,8 @@ static func start() -> bool:
 	var code := int(result.get("status", -1)) if result is Dictionary else -1
 	_ready = code == 0
 	status = "running" if _ready else "Steam isn't running (%s)" % (str(result.get("verbal", code)) if result is Dictionary else "?")
-	print("Steam: %s" % status)
+	if OS.is_debug_build():
+		print("Steam: %s" % status)
 	return _ready
 
 

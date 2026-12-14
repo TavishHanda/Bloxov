@@ -502,7 +502,8 @@ func shoot_once() -> void:
 		Effects.tracer(world, muzzle.global_position, end)
 	_handle_hits(hits, from)
 	if online:
-		Network.main.send_shot(from, dirs, weapon.id, ItemDB.has_suppressor(weapon))
+		Network.main.send_gun_parts(weapon.id, weapon.attachments)   # (only if changed: the shot's noise comes from them)
+		Network.main.send_shot(from, dirs, weapon.id)
 	elif Player.practice and Network.main.is_client():
 		# (the hideout's range, 0.39.0: a PvP party mate there sees and hears it, HideoutVisits)
 		Network.main.send_hideout_act("shot", muzzle.global_position, from + dirs[0] * minf(max_range, 150.0), weapon.id)
@@ -551,7 +552,13 @@ func _warn_near_misses(from: Vector3, end: Vector3, hit: Variant) -> void:
 			scav.notice_near_miss(player.global_position)
 
 
+## R with nothing to load: the prompt under the crosshair says so for a moment (the HUD reads this).
+var no_ammo_until := 0
+
+
 func start_reload() -> void:
+	if weapon != null and not is_reloading and in_mag < mag_size and reserve <= 0 and not player.proxy:
+		no_ammo_until = Time.get_ticks_msec() + 1500
 	if weapon == null or is_reloading or in_mag >= mag_size or reserve <= 0:
 		return
 	is_reloading = true

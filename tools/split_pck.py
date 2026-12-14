@@ -26,6 +26,7 @@ GROUPS = [
     ("assets/models/buildings/", "buildings", 4),
     ("assets/models/outdoor/", "outdoor", 2),
     ("assets/models/far/", "far", 2),
+    ("audio/music/", "music", 1),   # (sound polish: ~1.3 MB that rarely changes, so the browser keeps it)
 ]
 OTHER = ("art", 1)   # every other imported file
 # (0.36.30, faster first load) Packs only raids need: the page starts the game without them and downloads them in the

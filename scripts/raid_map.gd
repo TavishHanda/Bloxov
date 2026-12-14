@@ -11,9 +11,9 @@ extends Node3D
 static var scene_path := FRONTLINES
 
 const FRONTLINES := "res://scenes/maps/old_bloxov.tscn"
-## The maps a raid can be on (map 2, Riptide: a gray box for now). Solo: the hideout's MAP button. Online (0.33.8):
+## The maps a raid can be on (map 2, Riptide). Solo: the hideout's MAP button. Online (0.33.8):
 ## the party leader picks, the server runs each raid on its map. The order is the map's number on the network:
-## only add to the end. (Map 3, 0.40.2: the amusement park, a gray box; "THE PARK" is a working name.)
+## only add to the end. (Map 3, 0.40.2: the amusement park; "THE PARK" is a working name.)
 const MAPS := [["FRONTLINES", FRONTLINES], ["RIPTIDE", "res://scenes/maps/riptide.tscn"],
 		["THE PARK", "res://scenes/maps/park.tscn"]]
 
@@ -63,7 +63,7 @@ static func load_map(raid: Node, path: String) -> void:
 		var raid_settings: Dictionary = map.get_meta("raid", {})
 		for key in raid_settings:
 			raid_node.set(key, raid_settings[key])
-		if Network.PLAYTEST_RAID_TIME > 0.0 and path == MAPS[1][1]:   # TEMP playtest clock, Riptide only (net.gd)
+		if Network.PLAYTEST_RAID_TIME > 0.0 and path == MAPS[1][1]:   # playtest clock (net.gd, 0.0 = off), Riptide only
 			raid_node.set("raid_time", Network.PLAYTEST_RAID_TIME)
 	# A map can have its own look and weather (Riptide: the storm, owner 2026-11-09). Looks only.
 	if map.has_meta("look"):
@@ -111,7 +111,7 @@ static func _set_owner(node: Node, new_owner: Node) -> void:
 		_set_owner(child, new_owner)
 
 
-## TEMP playtest (0.35.21, net.gd playtest_ai_scale): fewer AI on Riptide. Each count is scaled and rounded
+## Playtest switch (0.35.21, net.gd playtest_ai_scale, 1.0 = off): fewer AI on Riptide. Each count is scaled and rounded
 ## (a zone with 5 scavs gets 3); the bosses and their guards are left alone.
 static func _scale_ai(spawner: Node, scale: float) -> void:
 	for key in ["scav_budget", "raider_budget", "roamers", "snipers"]:
