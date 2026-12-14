@@ -7,6 +7,8 @@ extends Control
 
 const SIDE_WIDTH := 320.0
 const CONFIRM_TIME := 4.0
+## Real-money gem packs are hidden until purchases exist (store rules: docs/STORE_RULES.md); flip when they go on sale.
+const GEM_PACKS_ON := false
 
 var hideout: Node
 var _tokens: Label
@@ -55,17 +57,19 @@ func _init(menu: Node) -> void:
 	_gems = _text(26, HudStyle.BRASS)
 	_gems.name = "Gems"
 	left.add_child(_gems)
-	left.add_child(_text(14, HudStyle.INK_DIM, "Tokens are free: earn them on the battle pass. Gems are bought. Neither turns into money, and earned money never buys them."))
-	left.add_child(_heading("GEMS", 24))
-	for pack: Array in WalletRules.GEM_PACKS:
-		var row := Button.new()
-		row.text = "%d GEMS  %s" % [pack[0], WalletRules.price_text(pack[1])]
-		row.disabled = true
-		row.tooltip_text = "Not on sale yet"
-		row.focus_mode = Control.FOCUS_NONE
-		LootUI.style_button(row, 20)
-		left.add_child(row)
-	left.add_child(_text(14, HudStyle.INK_DIM, "Gem packs go on sale with the Steam release."))
+	left.add_child(_text(14, HudStyle.INK_DIM, "Tokens are free: earn them on the battle pass. Gems are bought. Neither turns into money, and earned money never buys them." if GEM_PACKS_ON \
+		else "Tokens are free: earn them on the battle pass. Neither turns into money, and earned money never buys them."))
+	if GEM_PACKS_ON:
+		left.add_child(_heading("GEMS", 24))
+		for pack: Array in WalletRules.GEM_PACKS:
+			var row := Button.new()
+			row.text = "%d GEMS  %s" % [pack[0], WalletRules.price_text(pack[1])]
+			row.disabled = true
+			row.tooltip_text = "Not on sale yet"
+			row.focus_mode = Control.FOCUS_NONE
+			LootUI.style_button(row, 20)
+			left.add_child(row)
+		left.add_child(_text(14, HudStyle.INK_DIM, "Gem packs go on sale with the Steam release."))
 	_test = Button.new()
 	_test.name = "TestGems"
 	_test.text = "TEST: +%d GEMS, +%d TOKENS" % [WalletRules.TEST_GEMS, WalletRules.TEST_TOKENS]
@@ -232,7 +236,21 @@ static func _error_text(code: String) -> String:
 			return "One moment, still working on the last one"
 		"max":
 			return "Your PvP stash is as big as it gets"
-	return "The shop couldn't do that (%s)" % code
+		"bad_wallet", "bad_profile":
+			return "Your wallet couldn't be read. Please sign in again"
+		"conflict":
+			return "Your account changed somewhere else. Sign in again to load the latest"
+		"unavailable", "no_accounts":
+			return "The shop is unavailable right now. Try again in a bit"
+		"bad_item":
+			return "That isn't for sale"
+		"not_tester":
+			return "That's for test accounts only"
+		"bad_session", "no_account":
+			return "Please sign in again"
+		"taken_over":
+			return "You signed in somewhere else, so you were signed out here"
+	return "The shop couldn't do that right now. Please try again"
 
 
 func refresh() -> void:
@@ -246,7 +264,7 @@ func refresh() -> void:
 	var bp: Dictionary = wallet["pass"]
 	_tokens.text = "%d TOKENS" % int(wallet["tokens"])
 	_gems.text = "%d GEMS" % int(wallet["gems"])
-	_test.visible = Network.main.wallet_tester
+	_test.visible = Network.main.wallet_tester and not SteamBuild.running()   # (never in Steam builds)
 	var tier := WalletRules.tier_of(int(bp["xp"]))
 	_season.text = "%s BATTLE PASS" % WalletRules.SEASON["name"]
 	_tier.text = "TIER %d / %d   (ends %s)" % [tier, WalletRules.TIERS, WalletRules.SEASON["ends"]]

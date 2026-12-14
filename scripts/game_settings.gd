@@ -8,10 +8,12 @@ const PATH := "user://settings.cfg"
 const WEB_KEY := "bloxov_settings"
 
 ## 0.0 to 1.0
-static var volume := 0.6
+const DEFAULT_VOLUME := 0.6
+static var volume := DEFAULT_VOLUME
 ## The sound mix (Sound update 0.20.7), each 0.0 to 1.0 on top of `volume`: game effects, the AI's voices, the
 ## background ambience and the menus. Each is a sound bus (made by Hearing / UISounds when first used).
-static var mix := {"effects": 1.0, "voices": 1.0, "ambience": 1.0, "ui": 1.0}
+const DEFAULT_MIX := {"effects": 1.0, "voices": 1.0, "ambience": 1.0, "ui": 1.0}
+static var mix := DEFAULT_MIX.duplicate()
 const MIX_BUSES := {"effects": &"World", "voices": &"Voices", "ambience": &"Ambience", "ui": &"UI"}
 const MIX_NAMES := {"effects": "Effects", "voices": "Voices", "ambience": "Ambience", "ui": "Menus"}
 ## Multiplier on the player's base mouse sensitivity.
@@ -85,6 +87,19 @@ static func load_settings() -> void:
 	# Saves from before the web copy (0.25.5) get one now, so a move to bloxov.com takes them along.
 	if from_file and web == "" and OS.has_feature("web"):
 		save()
+
+
+## RESET TO DEFAULTS in OPTIONS: sound, mouse, damage numbers, lean and graphics back to what a new player gets
+## (never the keys, which have their own reset, nor the server and name).
+static func reset_defaults() -> void:
+	volume = DEFAULT_VOLUME
+	mix = DEFAULT_MIX.duplicate()
+	sensitivity = 1.0
+	damage_numbers = false
+	lean_toggle = false
+	graphics = LOW if is_phone() else HIGH
+	apply()
+	save()
 
 
 static func set_volume(value: float) -> void:

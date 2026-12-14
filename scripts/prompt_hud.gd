@@ -24,6 +24,8 @@ func current() -> Dictionary:
 	if player.is_healing():
 		return {"text": "DRINKING" if player.is_drinking() else "HEALING", "key": "", "progress": 1.0 - player.heal_time_left / player.heal_duration, "bar": HudStyle.LIFE,
 			"cancel": player.can_cancel_heal()}
+	if player.gun != null and player.gun.no_ammo_until > Time.get_ticks_msec():
+		return {"text": "NO SPARE AMMO", "key": "", "plain": true, "progress": -1.0, "bar": HudStyle.BLOOD}
 	var interactor := player.interactor
 	if interactor.revive_target != null:
 		var revive := interactor.revive_progress if interactor.revive_progress > 0.0 else -1.0
@@ -53,17 +55,20 @@ func _draw() -> void:
 		return
 	var text: String = info["text"]
 	var text_w := HudStyle.text_width(text, 20) - 1.0
-	var lead := 22.0 if info["key"] == "" else HudStyle.keycap_width(info["key"], 22.0)
-	var width := 6.0 + lead + 9.0 + text_w + 12.0
+	var plain: bool = info.get("plain", false)
+	var lead := 0.0 if plain else 22.0 if info["key"] == "" else HudStyle.keycap_width(info["key"], 22.0)
+	var width := 6.0 + lead + (0.0 if plain else 9.0) + text_w + 12.0
 	var rect := Rect2(Vector2(roundf(size.x * 0.5 - width * 0.5), roundf(size.y * 0.5 + BELOW_CENTER)), Vector2(width, PLATE_H))
 	HudStyle.draw_plate(self, rect)
 	var lead_box := Rect2(rect.position + Vector2(6, 5), Vector2(lead, 22.0))
-	if info["key"] == "":
+	if plain:
+		pass
+	elif info["key"] == "":
 		var cross := HudStyle.icon_size(HudStyle.MED, 3)
 		HudStyle.draw_icon(self, HudStyle.MED, (lead_box.get_center() - cross * 0.5).round(), 3, HudStyle.BLOOD)
 	else:
 		HudStyle.draw_keycap(self, lead_box, info["key"])
-	HudStyle.draw_text(self, text, Vector2(lead_box.end.x + 9, HudStyle.centered_baseline(rect.get_center().y, 20)), 20, HudStyle.INK)
+	HudStyle.draw_text(self, text, Vector2(lead_box.end.x + (0.0 if plain else 9.0), HudStyle.centered_baseline(rect.get_center().y, 20)), 20, HudStyle.INK)
 	var progress: float = info["progress"]
 	if progress >= 0.0:
 		var bar := Rect2(rect.position + Vector2(0, PLATE_H + 6), Vector2(width, 6))

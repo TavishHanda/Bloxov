@@ -154,11 +154,6 @@ hotbar_5={
 "events": [Object(InputEventKey,"device":-1,"physical_keycode":53)
 ]
 }
-hotbar_6={
-"deadzone": 0.2,
-"events": [Object(InputEventKey,"device":-1,"physical_keycode":54)
-]
-}
 hide_hud={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"device":-1,"physical_keycode":4194332)

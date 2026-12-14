@@ -551,7 +551,13 @@ func _warn_near_misses(from: Vector3, end: Vector3, hit: Variant) -> void:
 			scav.notice_near_miss(player.global_position)
 
 
+## R with nothing to load: the prompt under the crosshair says so for a moment (the HUD reads this).
+var no_ammo_until := 0
+
+
 func start_reload() -> void:
+	if weapon != null and not is_reloading and in_mag < mag_size and reserve <= 0 and not player.proxy:
+		no_ammo_until = Time.get_ticks_msec() + 1500
 	if weapon == null or is_reloading or in_mag >= mag_size or reserve <= 0:
 		return
 	is_reloading = true

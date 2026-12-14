@@ -90,11 +90,11 @@ const DEFAULT_PORT := 9080
 ## ServerAddress (0.40.16): connect to `ServerAddress.current()`, which follows the site's server.json.
 const DEFAULT_ADDRESS := ServerAddress.BUILT_IN
 const RAID_TIME := 600.0
-## TEMP (owner 2026-11-16, friends' playtest): Riptide raids last this long, online and solo (Frontlines stays
-## 10 minutes). Set back to 0.0 after the playtest to return to Riptide's normal 15.
+## Playtest switch (owner 2026-11-16, friends' playtest; 0.0 = off): Riptide raids last this long, online and solo
+## (Frontlines stays 10 minutes). 0.0 keeps Riptide's normal 15.
 const PLAYTEST_RAID_TIME := 0.0
-## TEMP (owner 2026-11-16, same playtest): AI counts on Riptide are multiplied by this (RaidMap.load_map). The smoke test sets it to 1.0 so its map checks see the real numbers.
-## Set back to 1.0 after the playtest.
+## Playtest switch (owner 2026-11-16, same playtest; 1.0 = off): AI counts on Riptide are multiplied by this
+## (RaidMap.load_map). The smoke test sets it to 1.0 so its map checks see the real numbers.
 static var playtest_ai_scale := 1.0
 ## Player state updates per second, both ways.
 const SEND_RATE := 20.0

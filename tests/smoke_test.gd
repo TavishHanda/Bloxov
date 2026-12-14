@@ -229,6 +229,22 @@ func _section_shoot() -> void:
 
 
 func _section_reload() -> void:
+	# No spare ammo (polish): R says so under the crosshair; it doesn't reload.
+	var spare := gun.reserve
+	var mag_now := gun.in_mag
+	inv.take(gun.ammo_id, spare)
+	gun.in_mag = maxi(gun.mag_size - 1, 0)
+	gun.start_reload()
+	_check(not gun.is_reloading and gun.no_ammo_until > Time.get_ticks_msec(), "R with no spare ammo shows the no-ammo prompt")
+	gun.no_ammo_until = 0
+	inv.add(gun.ammo_id, spare)
+	gun.in_mag = mag_now
+	# RESET TO DEFAULTS (polish) and decor jobs only count real jobs.
+	GameSettings.volume = 0.1
+	GameSettings.sensitivity = 2.0
+	GameSettings.reset_defaults()
+	_check(is_equal_approx(GameSettings.volume, GameSettings.DEFAULT_VOLUME) and is_equal_approx(GameSettings.sensitivity, 1.0),
+		"RESET TO DEFAULTS puts the settings back")
 	var hand := gun.model.get_node("Hands/hound_L") as Node3D
 	var mag := gun.model.get_node("Art/Mag") as Node3D
 	var hand_rest := hand.position
@@ -1278,6 +1294,7 @@ func _section_items() -> void:
 	await physics_frame
 	var blast := Grenade.spawn(main, near_scav.global_position + Vector3(2, 0.2, 0), Vector3.ZERO)
 	blast.fuse = 0.05
+	_check(blast.get_child_count() > 3, "a thrown grenade is a little blocky model, not one box (polish)")
 	await create_timer(0.2).timeout
 	_check(not is_instance_valid(blast) and (not is_instance_valid(near_scav) or near_scav.health.current < near_scav.health.max_health)
 		and far_scav.health.current == far_scav.health.max_health, "a grenade 2 m from a scav kills or hurts it, one 14 m off isn't touched")

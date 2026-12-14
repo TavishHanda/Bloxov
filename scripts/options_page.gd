@@ -6,6 +6,16 @@ extends RefCounted
 ## Fills `body` with the settings. `on_replay`: what REPLAY TUTORIAL does after resetting it (none: it starts on the
 ## next PLAY).
 static func build(body: VBoxContainer, on_replay := Callable()) -> void:
+	var reset_row := _row(body, "Settings")
+	var reset_defaults := _small_button(reset_row, "ResetDefaults", "RESET TO DEFAULTS")
+	reset_defaults.custom_minimum_size.x = 260
+	reset_defaults.pressed.connect(func() -> void:
+		GameSettings.reset_defaults()
+		# The rows start over, showing the defaults.
+		for child in body.get_children():
+			body.remove_child(child)
+			child.queue_free()
+		build(body, on_replay))
 	_slider(body, "Volume", GameSettings.volume, 0.0, 1.0, func(v: float) -> void: GameSettings.set_volume(v), "%d%%", 100.0)
 	for key: String in GameSettings.MIX_NAMES:
 		_slider(body, GameSettings.MIX_NAMES[key], float(GameSettings.mix[key]), 0.0, 1.0,
@@ -100,6 +110,11 @@ static func _backup_rows(body: VBoxContainer) -> void:
 	no.pressed.connect(func() -> void:
 		confirm.visible = false
 		show_note.call(""))
+
+
+## Just the key list (the raid's pause menu opens it with its KEYS button).
+static func build_keys(body: VBoxContainer) -> void:
+	_key_rows(body)
 
 
 ## Controls (0.26.0, Keybinds update): a button per action showing its key; click it, then press the new key or mouse

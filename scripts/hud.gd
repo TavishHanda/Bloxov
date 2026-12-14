@@ -60,6 +60,9 @@ var _capture_until := 0
 var _capture_retry_at := 0
 ## LEAVE RAID (0.14.24, owner) under PLAY, and the "are you sure?" box that takes its place when pressed.
 var leave_button: Button
+var _keys_button: Button
+var _keys_page: VBoxContainer
+var _keys_wrap: MarginContainer
 var leave_confirm: VBoxContainer
 ## Open quests and progress, beside the pause menu (0.17.1).
 var quest_tracker: QuestTracker
@@ -275,6 +278,8 @@ func _process(delta: float) -> void:
 		controls.text = controls_text()
 	if not menu.visible:
 		cancel_leave()
+		_close_keys()
+	_keys_button.visible = not TouchInput.active
 	if not resume_pending:
 		_resume_from_menu = false
 	get_tree().paused = ((menu.visible or _resume_from_menu or touch.editing) and not Network.main.in_online_raid()) \
@@ -545,6 +550,61 @@ func _build_leave() -> void:
 		row.add_child(button)
 	box.add_child(leave_confirm)
 	box.move_child(leave_confirm, leave_button.get_index() + 1)
+	_build_keys_page(box)
+
+
+## KEYS in the pause menu (keys can be changed mid-raid, same editor as OPTIONS): swaps the menu's rows for the key list
+## and a BACK button. Not with touch controls (they have their own layout).
+func _build_keys_page(box: Container) -> void:
+	_keys_button = Button.new()
+	_keys_button.name = "KeysButton"
+	_keys_button.text = "KEYS"
+	_keys_button.custom_minimum_size = Vector2(0, 52)
+	_keys_button.focus_mode = Control.FOCUS_NONE
+	LootUI.style_button(_keys_button, 30)
+	_keys_button.pressed.connect(_open_keys)
+	box.add_child(_keys_button)
+	box.move_child(_keys_button, leave_confirm.get_index() + 1)
+	_keys_page = VBoxContainer.new()
+	_keys_page.name = "KeysPage"
+	_keys_page.add_theme_constant_override("separation", 10)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 380)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 10)
+	scroll.add_child(body)
+	_keys_page.add_child(scroll)
+	var back := Button.new()
+	back.name = "KeysBack"
+	back.text = "BACK"
+	back.custom_minimum_size = Vector2(0, 52)
+	back.focus_mode = Control.FOCUS_NONE
+	LootUI.style_button(back, 30)
+	back.pressed.connect(_close_keys)
+	_keys_page.add_child(back)
+	var margin := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 24)
+	margin.add_child(_keys_page)
+	menu.add_child(margin)
+	margin.visible = false
+	_keys_wrap = margin
+	OptionsPage.build_keys(body)
+
+
+func _open_keys() -> void:
+	cancel_leave()
+	menu.get_node("Margin").visible = false
+	_keys_wrap.visible = true
+
+
+func _close_keys() -> void:
+	if _keys_wrap == null or not _keys_wrap.visible:
+		return
+	_keys_wrap.visible = false
+	menu.get_node("Margin").visible = true
 
 
 ## The quest tracker shows (freshly filled) with the pause menu.
@@ -761,5 +821,5 @@ static func controls_text() -> String:
 	var line2 := "%s sprint · %s jump · %s crouch · %s prone · %s/%s lean · %s search/loot · %s backpack" % [
 		k.call("sprint"), k.call("jump"), k.call("crouch"), k.call("prone"), k.call("lean_left"), k.call("lean_right"),
 		k.call("interact"), k.call("inventory")]
-	var line3 := "%s heal · %s map · %s extracts · Esc menu · F3 debug" % [k.call("heal"), k.call("map"), k.call("extracts")]
+	var line3 := "%s heal · %s map · %s extracts · Esc menu" % [k.call("heal"), k.call("map"), k.call("extracts")]
 	return "\n".join([line1, line2, line3, "Find loot, then get to an open extract (green beam) before the timer runs out."])
