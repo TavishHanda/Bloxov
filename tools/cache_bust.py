@@ -15,6 +15,10 @@ file names, so players could keep getting an old game after an update. This scri
   6. (0.36.30) the packs only raids need (the map models, split_pck.LATE) aren't waited for: the game starts
      without them and the page downloads them in the background, one at a time, copying each into the game's files
      as it arrives (window.BLOXOV_LATE_DONE); scripts/web_packs.gd mounts them and START RAID waits for any left.
+  7. (owner: the background download "lags everything out of my browser") the late packs wait until the game says
+     you're in the hideout (BLOXOV_LATE.mode "gentle", or 20 s after the start), then download at low priority,
+     resting as long as each piece took (about half the connection), each straight into one buffer of its known size.
+     START RAID switches to "fast" (no rests) if any are still to come.
 
 Usage: python3 tools/cache_bust.py build/web <version>
 """
@@ -83,7 +87,7 @@ window.BLOXOV_FILES = %s;
 START_HOOK = """
 (function () {
   var packs = window.BLOXOV_PACKS || [], late = window.BLOXOV_LATE_PACKS || [];
-  var st = window.BLOXOV_LATE = {loaded: 0, total: 0, retrying: false};
+  var st = window.BLOXOV_LATE = {loaded: 0, total: 0, retrying: false, mode: "wait"};
   var done = window.BLOXOV_LATE_DONE = [];
   var got = {};
   // Late packs already in the file cache (an earlier visit) cost no download: they load with the others, as before.
@@ -108,23 +112,33 @@ START_HOOK = """
   function download(p) {
     got[p] = 0;
     var url = window.BLOXOV_FILES[p] ? keyOf(p) : p;
-    return fetch(url, {bloxovOwnCache: true}).then(function (r) {
+    var fast = st.mode === "fast";
+    return fetch(url, fast ? {bloxovOwnCache: true} : {bloxovOwnCache: true, priority: "low"}).then(function (r) {
       if (!r.ok) throw new Error(p + ": " + r.status);
       if (!r.body || !r.body.getReader) {
         return r.arrayBuffer().then(function (b) { got[p] = b.byteLength; count(); return b; });
       }
-      var reader = r.body.getReader(), parts = [], size = 0;
+      // (written straight into one buffer of the pack's known size: no list of pieces joined at the end)
+      var reader = r.body.getReader(), parts = [], size = 0, filled = 0, want = GODOT_CONFIG.fileSizes[p] || 0;
+      var whole = want > 0 ? new Uint8Array(want) : null;
+      function rest(ms) { return new Promise(function (go) { setTimeout(go, ms); }); }
       function pump() {
+        var asked = performance.now();
         return reader.read().then(function (x) {
           if (x.done) {
-            var out = new Uint8Array(size), at = 0;
+            if (whole && filled === size && size === want) return whole.buffer;
+            var out = new Uint8Array(size), at = filled;
+            if (whole) out.set(whole.subarray(0, filled), 0);
             parts.forEach(function (c) { out.set(c, at); at += c.length; });
             return out.buffer;
           }
-          parts.push(x.value);
+          if (whole && !parts.length && filled + x.value.length <= want) { whole.set(x.value, filled); filled += x.value.length; }
+          else parts.push(x.value);
           size += x.value.length;
           got[p] = size;
           count();
+          // Gentle: rest as long as the piece took, so the download uses about half the connection.
+          if (st.mode !== "fast") return rest(Math.min(500, performance.now() - asked)).then(pump);
           return pump();
         });
       }
@@ -133,6 +147,7 @@ START_HOOK = """
   }
   function fetchLate(i, tries) {
     if (i >= late.length) return;
+    if (st.mode === "wait") { setTimeout(function () { fetchLate(i, tries); }, 250); return; }
     var p = late[i];
     download(p).then(function (buffer) {
       st.retrying = false;
@@ -159,6 +174,8 @@ START_HOOK = """
     var me = this;
     return ready.then(function () { return start.call(me, override); }).then(function (value) {
       fetchLate(0, 0);
+      // (the game says when you're in the hideout; if it never does, start anyway after a while)
+      setTimeout(function () { if (st.mode === "wait") st.mode = "gentle"; }, 20000);
       return value;
     });
   };

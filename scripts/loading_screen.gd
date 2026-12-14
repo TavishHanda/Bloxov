@@ -148,6 +148,8 @@ func _ready() -> void:
 ## (0.36.30) The web build downloads the map models in the background (WebPacks): if START RAID comes before
 ## they're all in, this waits for the rest, showing how far along it is. Returns at once when they're in.
 func wait_for_map() -> void:
+	if not WEB_PACKS.raid_ready():
+		WEB_PACKS.pace("fast")   # (the page stops resting between pieces)
 	while not WEB_PACKS.raid_ready():
 		if entering != null:
 			entering.text = ("CONNECTION LOST, TRYING AGAIN..." if WEB_PACKS.retrying()
@@ -247,6 +249,7 @@ static func _lift(layer: CanvasLayer, picture: TextureRect) -> void:
 		return
 	await settle(layer.get_tree())
 	ShaderWarm.held = false
+	WEB_PACKS.pace("gentle")   # (you're walking round now: the raid's files start downloading, gently)
 	if not is_instance_valid(layer):
 		return
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
