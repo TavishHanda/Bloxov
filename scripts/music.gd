@@ -7,11 +7,11 @@ extends Node
 ## autoload). Plays on the Music bus (GameSettings mix "music"). Never on the game server.
 ## In the hideout the bed fades right down while the radio or the jukebox plays (HideoutToys), so they never clash.
 
-const TRACKS := {
+static var TRACKS := {
 	&"title": preload("res://audio/music/title.ogg"),
 	&"hideout": preload("res://audio/music/hideout.ogg"),
 }
-const STINGS := {
+static var STINGS := {
 	&"raid": preload("res://audio/music/sting_raid.ogg"),
 	&"extract": preload("res://audio/music/sting_extract.ogg"),
 	&"death": preload("res://audio/music/sting_death.ogg"),
@@ -26,6 +26,14 @@ const DUCK_DB := -40.0
 const SILENT_DB := -60.0
 
 static var _node: Music
+
+
+## The loops are set to loop here, not in the .import files (those aren't committed in this repo).
+static func _static_init() -> void:
+	for t: AudioStreamOggVorbis in TRACKS.values():
+		t.loop = true
+	for t: AudioStreamOggVorbis in STINGS.values():
+		t.loop = false
 
 ## What the loop is (&"" = none).
 var track := &""

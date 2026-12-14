@@ -12784,7 +12784,7 @@ func _section_web_engine() -> void:
 		return
 	var gone: Array = (profile["disabled_classes"] as Array).duplicate()
 	# (modules custom.py drops: their main classes)
-	gone.append_array(["GLTFDocument", "FastNoiseLite", "NoiseTexture2D", "GridMap", "MeshLibrary", "AudioStreamOggVorbis",
+	gone.append_array(["GLTFDocument", "FastNoiseLite", "NoiseTexture2D", "GridMap", "MeshLibrary",
 			"AudioStreamMP3", "VideoStreamTheora", "ENetMultiplayerPeer", "WebRTCPeerConnection", "WebRTCMultiplayerPeer",
 			"UPNP", "JSONRPC", "ZIPPacker", "ZIPReader", "AudioStreamInteractive", "AudioStreamPlaylist",
 			"AudioStreamSynchronized", "VisualShader", "NavigationRegion2D", "NavigationAgent2D", "Area2D",
