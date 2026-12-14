@@ -9,7 +9,7 @@ extends Node
 ## for: the game starts without them and the page downloads them in the background while you're on the title and in
 ## the hideout. Each one is mounted here as it arrives; START RAID waits for the rest if they're not in yet
 ## (`raid_ready`, LoadingScreen.wait_for_map).
-## 0.40.20 (owner: the background download "lags everything out of my browser") The page waits to start them
+## 0.40.22 (owner: the background download "lags everything out of my browser") The page waits to start them
 ## until you're walking round the hideout (`pace("gentle")`, or 20 s after the game starts), then downloads gently:
 ## low priority, resting as long as each piece took, so it uses about half the connection. START RAID asks for full
 ## speed (`pace("fast")`) if any are still to come.

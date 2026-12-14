@@ -27,7 +27,7 @@ GROUPS = [
     ("assets/models/outdoor/", "outdoor", 2),
     ("assets/models/far/", "far", 2),
     ("audio/music/", "music", 1),   # (sound polish: ~1.3 MB that rarely changes, so the browser keeps it)
-    # (0.40.21, owner: a new player waits 30-40 s: raid-only things the title and hideout never load)
+    # (0.40.22, owner: a new player waits 30-40 s: raid-only things the title and hideout never load)
     ("assets/models/props/cars/", "raid", 1),
     ("assets/textures/trees/", "raid", 1),
 ]
@@ -36,7 +36,7 @@ OTHER = ("art", 1)   # every other imported file
 # background while you're on the title and in the hideout (cache_bust.py, scripts/web_packs.gd). Nothing the title or
 # the hideout loads may come from these; tests check that (smoke test "web_packs" section).
 LATE = ("buildings", "outdoor", "far", "raid", "maps")
-# (0.40.21) The maps themselves (scenes/maps/: Frontlines alone is 1.7 MB) and the raid's navigation (assets/nav/) were
+# (0.40.22) The maps themselves (scenes/maps/: Frontlines alone is 1.7 MB) and the raid's navigation (assets/nav/) were
 # in the main pack, downloaded before the game could start and again after every update. Now they're a late pack too.
 # The maps are exported scenes (a .remap at the scene's path points at the exported file), so they're found that way.
 MAP_FOLDERS = ("scenes/maps/", "assets/nav/")

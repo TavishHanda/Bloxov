@@ -2926,6 +2926,7 @@ def gas_station_furniture(ox, oz):
     t = math.atan2(4.3, 17.5)
     obox(ox + 9.75, 2.5, oz + 12.0, 7.0, 0.4, math.hypot(17.5, 4.3), 90.0, "wall_fuel", pitch=math.degrees(t),
          kind="gs_canopy_down")
+    FITTED_BARS.add(_bar_key(boxes[-1]))
     for x in (-10.0, -2.0, 6.0):
         o(x, 0, 11.2, x + 1.2, 1.6, 12.4, "metal", "gs_pump")
 
@@ -7333,6 +7334,16 @@ def fit_prop(b, ter, floors):
     return (x, (floor + top) / 2, z, b[3], top - floor, b[5], b[6])
 
 
+# People-only boxes (flag 4) that lie at a steep tilt get fitted like a tilted prop (_fit_tilted) instead of a flat
+# slab at their middle's height: the gas station's fallen canopy was walked through where it lies on the forecourt and
+# bumped into in mid-air where it's high (polish 2026-12). Only these: cars on slopes keep their plain boxes.
+FITTED_BARS = set()
+
+
+def _bar_key(b):
+    return (round(b[0], 2), round(b[2], 2), round(b[3], 2), round(b[5], 2))
+
+
 PROP_HEAD = 1.8   # (the player's height, scenes/player.tscn: a tilted piece higher than this you walk under)
 
 
@@ -7505,7 +7516,8 @@ def write_scene(ter):
     floors = floor_grid()
     for i, b in enumerate(boxes):   # (railings and bars: people-only, see PEOPLE_KINDS; 5: players only, solid_late)
         if b[9] == 4:
-            bar_boxes.append(tuple(b[:7]))
+            fitted = fit_prop(b, ter, floors) if _bar_key(b) in FITTED_BARS else None
+            bar_boxes.append(fitted if fitted is not None else tuple(b[:7]))
             boxes[i] = b[:9] + (3,) + b[10:]
         elif b[9] == 5:
             fitted = fit_prop(b, ter, floors)

@@ -19,7 +19,7 @@ extends Node
 ## that are left (the hideout builds its own as it draws), and the raid's carry on in the hideout: gently while you walk
 ## round (one now and then, when frames are quick), at full speed while a menu is up (a still screen hides the
 ## hitches), and not at all while the hideout's curtain is up. START RAID stops it (the raid builds whatever's left).
-## 0.40.20 (owner: "when I'm in the website, it lags everything out of my browser while I was downloading stuff"):
+## 0.40.22 (owner: "when I'm in the website, it lags everything out of my browser while I was downloading stuff"):
 ## gentle everywhere now, the title and menus too. A browser builds shaders in its graphics process, which every tab
 ## and the browser itself share, so building many at once froze the whole browser, not just the game. One stand-in
 ## at most every few frames, and only after a quick frame.

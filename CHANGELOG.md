@@ -7,7 +7,10 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.40.22 (Instant PLAY)
+## 0.40.22 (Fast loading: no lag, a smaller download, instant PLAY)
+The owner's three-step fast-loading plan (OK'd 2026-12-14), built as one update.
+
+### Instant PLAY (step 3)
 Step 3 of the fast-loading plan the owner OK'd (2026-12-14; owner: "these days things need to be instant or else you're
 gonna lose people's attention... maybe you load right into the hideout").
 - The web page shows a big red PLAY the moment it opens, under the download bar. Press it while the game downloads
@@ -17,7 +20,7 @@ gonna lose people's attention... maybe you load right into the hideout").
   (three page loads) before the download could even start, because they had no save. The move page still works when
   opened by hand.
 
-## 0.40.21 (A smaller first download)
+### A smaller first download (step 2)
 Step 2 of the fast-loading plan the owner OK'd (2026-12-14). What a new player downloads before the game starts,
 not counting the engine: about 16.2 MB gzipped before, about 11 MB now.
 - The raid maps (Frontlines alone is 1.7 MB), their tree lists and the raid's navigation were in the main pack, so
@@ -29,7 +32,7 @@ not counting the engine: about 16.2 MB gzipped before, about 11 MB now.
 - The raid's loading picture is stored lossy (0.86 MB lossless before), and the hideout's model no longer carries
   far-away versions of itself (you're always inside it): 2.84 to 1.91 MB.
 
-## 0.40.20 (No more browser lag while it loads)
+### No more browser lag while it loads (step 1)
 The owner (2026-12-13): "when I'm in the website, it lags everything out of my browser while I was downloading
 stuff". Step 1 of the fast-loading plan they OK'd (2026-12-14: lag fix, smaller first download, instant PLAY).
 - The graphics get ready gently everywhere now (title, hideout, menus): one at a time every few frames, only after a
@@ -40,6 +43,44 @@ stuff". Step 1 of the fast-loading plan they OK'd (2026-12-14: lag fix, smaller 
   half the connection. START RAID switches to full speed if any are still to come. Each file goes straight into one
   buffer of its size (no second copy joined at the end).
 
+
+
+## 0.40.21 (Volt, the park's sniper boss)
+The owner OK'd building Volt (2026-12-12) with the plan's numbers and picked his drops; after the first build
+(2026-12-13) asked for his own look and for him to patrol his tower instead of walking 2 minutes between perches.
+- **Volt** (`scripts/volt.gd`, `scenes/boss_volt.tscn`) lives on the Drop Tower. Calm, he walks the top deck from
+  lookout to lookout (8 round the edge, 15-30 s at each looking out over that side of the park), now and then ducks
+  into the stair core at the top for 8-15 s, or goes down to the mid balcony. Hit, within seconds he puts the core
+  between him and the shooter: round to the far side, or inside for a few seconds. 300 health, Raijin's assault armor
+  and helmet, 75 a shot with his rifle (head hits 2x). Fair warning: his scope glints the whole time he aims and he
+  holds aim 1 second before firing; losing sight of you starts that second again. Anyone within 15 m: he draws a pistol
+  and backs off to the far side, firing.
+- **His own look** (`make_character.py` build_volt, `assets/models/characters/volt.glb`): a charcoal hooded suit with
+  electric-yellow lightning marks on the arms, legs and chest rig, yellow gloves, a big glowing yellow rangefinder eye
+  and an antenna, and the park's power cell glowing cyan on his back.
+- **Two spotters** (`scenes/spotter_volt.tscn`: 150 health, Hound, light armor) keep watch on the ground under the
+  tower. Whoever they see, Volt goes to the side of the deck that looks that way.
+- **New items** (owner OK'd): the **Arclight**, a purple bolt-action rifle only Volt carries (100 damage, 6 rounds,
+  quicker to aim and work than the Lancer, $30,000; never sold by a trader, takes the 8x scope), with its own model
+  (`make_gun.py`: black with electric-yellow trim); the **Storm Cell**, a $60,000 legendary valuable, the park's
+  old power cell. Volt drops both, his armor and helmet, and boss loot.
+- The park: Volt's spots on the Drop Tower (`gen_park.py` "volt_spot" markers), each perch has a "ground" spot, and no
+  sniper scavs. Online, Volt is a new AI kind (7), so **net version 38**.
+- Smoke: new `volt` section (numbers, moving round his tower, aim time and glint, dodging behind the core when hit, the
+  pistol up close, the rifle back, spotters sending him to look your way, the Arclight and Storm Cell); `park` checks
+  Volt and his spotters are on the map.
+
+
+## 0.40.20 (Map polish: Riptide flicker)
+The owner (2026-12-13) asked for a sweep of the maps for texture glitches, art consistency and hitboxes.
+- **Riptide flicker fixed:** `make_riptide.py` has a `drop_buried()` pass that removes faces lying flat on, and
+  covered by, other faces (wall tops flush with the floor above and the like). All 8 Riptide models were rebuilt.
+  Flicker spots in a 2,026-spot scan went from 39 to 5, and the models have 18% fewer triangles (332,538 -> 272,036).
+- **Lab signs:** the biohazard signs by the lab's side doors no longer sit on the INCUBATION HALL door signs.
+- **Frontlines gas station:** the fallen canopy's people-only box now fits the canopy (you walked through it where it
+  lies on the forecourt). Generator only: it reaches the game at the next Frontlines regenerate (the committed scene
+  doesn't currently match its generator; see the thread).
+- Checked and clean: Riptide collision and ladders, the hideout (walk-through scan), Frontlines far-mesh switches.
 
 ## 0.40.19 (Crew hands in reach)
 Fix for 0.40.17: main's CI failed the crew hands check (a hand up to 6 cm short of where it was put, depending on who

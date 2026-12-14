@@ -13,6 +13,6 @@ const BUDGET_USEC := 3000
 
 func _process(_delta: float) -> void:
 	if not WEB_PACKS.raid_ready():
-		return   # (0.40.21: on the web the trees' file comes with the map, in the background download)
+		return   # (0.40.22: on the web the trees' file comes with the map, in the background download)
 	if TREES.prebuild(RaidPrep.trees_file(RaidMap.scene_path), BUDGET_USEC):
 		queue_free()

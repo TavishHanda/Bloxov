@@ -1,0 +1,106 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/volt.gd" id="1_scav"]
+[ext_resource type="Script" path="res://scripts/health.gd" id="2_health"]
+[ext_resource type="PackedScene" path="res://assets/models/characters/volt.glb" id="3_model"]
+[ext_resource type="Script" path="res://scripts/pixel_model.gd" id="4_pixel"]
+
+[sub_resource type="BoxShape3D" id="BodyBox"]
+size = Vector3(0.8, 1.35, 0.6)
+
+[sub_resource type="BoxShape3D" id="HeadBox"]
+size = Vector3(0.53, 0.61, 0.53)
+
+[sub_resource type="StandardMaterial3D" id="FlashMat"]
+shading_mode = 0
+albedo_color = Color(1, 0.85, 0.35, 1)
+
+[sub_resource type="BoxMesh" id="FlashMesh"]
+material = SubResource("FlashMat")
+size = Vector3(0.16, 0.16, 0.02)
+
+[node name="Volt" type="CharacterBody3D"]
+collision_layer = 4
+collision_mask = 151
+script = ExtResource("1_scav")
+faction = &"raider"
+move_speed = 3.8
+sight_range = 140.0
+give_up_time = 10.0
+search_time = 8.0
+hearing_mult = 1.0
+stays_home = false
+guard_leash = 0.0
+opening_can_kill = true
+excursions = 0
+outside_patrol = 0.0
+flank_chance = 0.0
+never_cover = false
+chase_range = 0.0
+sneak_range = 0.0
+lull_time = 1.5
+cover_cooldown = 9999.0
+heals = 1
+hurt_fraction = 0.4
+reaction_time = 0.5
+startle_reaction_time = 0.1
+aim_time = 1.0
+shoot_range = 130.0
+burst_size = 1
+burst_cooldown_min = 2.8
+burst_cooldown_max = 4.0
+shot_damage = 75
+melee_damage = 30
+melee_windup = 0.2
+melee_cooldown = 1.0
+accuracy_near = 0.85
+accuracy_far = 0.55
+accuracy_long = 0.5
+min_drops = 3
+max_drops = 5
+loot_table = "boss"
+body_name = "Volt"
+extra_drops = PackedStringArray("storm_cell")
+armor = "armor_assault"
+helmet = "helmet_assault"
+weapon_drop_chance = 1.0
+weapon_drop = "arclight"
+loadout = "arclight"
+drop_parts = PackedStringArray()
+held_model = "arclight"
+burst_color = Color(0.66, 0.6, 0.42, 1)
+net_kind = 7
+voice_pitch = 1.0
+view_angle_deg = 140.0
+spot_time_far = 2.0
+reaction_time_far = 1.0
+accuracy_range = 100.0
+min_distance = 0.0
+holds_position = true
+glint = true
+shot_pitch = 0.55
+shot_volume_db = 4.0
+shot_unit_size = 30.0
+gear_holds = true
+
+[node name="BodyShape" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.675, 0)
+shape = SubResource("BodyBox")
+
+[node name="HeadShape" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.66, 0)
+shape = SubResource("HeadBox")
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("2_health")
+max_health = 300
+
+[node name="Model" parent="." instance=ExtResource("3_model")]
+transform = Transform3D(1.12, 0, 0, 0, 1.12, 0, 0, 0, 1.12, 0, 0, 0)
+script = ExtResource("4_pixel")
+
+[node name="MuzzleFlash" type="Node3D" parent="."]
+
+[node name="FlashMesh" type="MeshInstance3D" parent="MuzzleFlash"]
+cast_shadow = 0
+mesh = SubResource("FlashMesh")

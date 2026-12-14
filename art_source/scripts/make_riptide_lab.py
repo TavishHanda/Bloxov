@@ -1071,8 +1071,9 @@ def wall_art(m):
     for x in (44.5, 51.5):
         R.t_sign(m, "x", 37.85, -1, x - OX, LAB2 + 0.9, "biohazard", 1.4)
     R.t_sign(m, "x", 62.15, 1, 48.0 - OX, LAB2 + 2.7, "biohazard", 1.4)
+    # (polish sweep 2026-12: beside the side doors, not over them: it lay on the door's INCUBATION HALL sign and flickered)
     for x, n in ((HALL[0] - 0.15, -1), (HALL[1] + 0.15, 1)):
-        R.t_sign(m, "z", x - OX, n, 50.0, LAB2 + 2.7, "biohazard", 1.4)
+        R.t_sign(m, "z", x - OX, n, 52.1, LAB2 + 1.7, "biohazard", 1.4)
     # the control room's name on its west wall, the dock's and the sub bay's in black
     big("big_CONTROL", "z", WC_IN, 1, 76.0, LAB2 + 2.8, 3.6)
     big("big_DOCK", "x", 26.85, -1, 42.0, LAB1 + 2.4, 2.4)
@@ -1187,6 +1188,7 @@ def build_lab(name="site_zero"):
     shade = [r for r in data["boxes"] if not r["pitch"] and r.get("kind") != "deck_curve"]
     shade += [r for r in below_rows if not r["pitch"] and not r["yaw"] % 180 and r.get("kind") != "deck_curve"]
     print("faces before the bake", sum(len(f) - 2 for f in b.faces))
+    R.drop_buried(b, mat_info)
     bake_light.bake(b, shade)
     cells = R.riptide_atlas()
     tris = sum(len(f) - 2 for f in b.faces)
