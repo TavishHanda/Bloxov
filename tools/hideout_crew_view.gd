@@ -30,6 +30,7 @@ func _run() -> void:
 	root.add_child(world)
 	for i in 120:
 		await process_frame
+	Profile.characters["picked"] = true   # (else the first-character picker covers the view)
 	world.close_menu()
 	if world.tutorial != null:
 		world.tutorial.queue_free()
@@ -59,6 +60,8 @@ func _run() -> void:
 		if act["kind"] == "sleep":
 			eye = at + model.global_basis * Vector3(-1.6, 0.2, 0.4)
 		await _shot(world, "act_" + String(act["name"]), eye, at, 25)
+		if act["kind"] != "sleep":   # (close up, from in front: hands and what's in them)
+			await _shot(world, "close_" + String(act["name"]), at + model.global_basis * Vector3(0.3, 0.35, -1.45), at, 4)
 	var w: Dictionary = them[0]
 	for a: Dictionary in crew.acts:
 		if a["by"].is_empty():
@@ -74,4 +77,25 @@ func _run() -> void:
 	var wm: Node3D = w["model"]
 	var wat := wm.global_position + Vector3.UP * 0.9
 	await _shot(world, "walking", wat + wm.global_basis * Vector3(1.2, 0.5, -2.6), wat, 3)
+	for k2 in 4:   # (walking side on, a few steps apart, close: arms against the body)
+		wat = wm.global_position + Vector3.UP * 1.0
+		await _shot(world, "walking_side_%d" % k2, wat + wm.global_basis * Vector3(2.2, 0.2, 0.0), wat, 7)
+	wat = wm.global_position + Vector3.UP * 1.0
+	await _shot(world, "walking_front", wat + wm.global_basis * Vector3(0.3, 0.3, -2.4), wat, 3)
+	# You stood in someone's way: they step round you (0.40.17) rather than walk through you.
+	var walker: HideoutWalker = world.walker
+	var route: PackedVector3Array = w["path"]
+	if route.size() > 0:
+		var goal := route[route.size() - 1]
+		var me := wm.global_position
+		var ahead := Vector3(goal.x - me.x, 0, goal.z - me.z).normalized()
+		var stand := me + ahead * 3.0
+		walker.locked = true
+		walker.global_position = Vector3(stand.x, walker.global_position.y, stand.z)
+		walker.camera.look_at(me + Vector3.UP * 1.2)
+		for k3 in 3:
+			for i in 9:
+				await process_frame
+			root.get_viewport().get_texture().get_image().save_png(out + "dodge_%d.png" % k3)
+			print("saved ", out + "dodge_%d.png" % k3)
 	quit()
