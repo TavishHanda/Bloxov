@@ -40,6 +40,11 @@ stuff". Step 1 of the fast-loading plan they OK'd (2026-12-14: lag fix, smaller 
   half the connection. START RAID switches to full speed if any are still to come. Each file goes straight into one
   buffer of its size (no second copy joined at the end).
 
+
+## 0.40.19 (Crew hands in reach)
+Fix for 0.40.17: main's CI failed the crew hands check (a hand up to 6 cm short of where it was put, depending on who
+was where). Hands are now never put more than 0.6 m from where the shoulder ended up (`HideoutCrew.HAND_REACH`, the arm
+is 0.63 m), so the arm always gets there; the check now passes with 2 cm or less to spare across runs.
 ## 0.40.18 (Release polish)
 The owner (2026-12-13) OK'd everything in the Dec 13 deep-dive (eight agents read every part of the game) except
 The Park, which is still being built. net_version 36 -> 37 (boss kinds, gun parts and shots changed on the wire).
