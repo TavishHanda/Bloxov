@@ -16,6 +16,8 @@ The owner (2026-12-13) asked for a sweep of the maps for texture glitches, art c
 - **Frontlines gas station:** the fallen canopy's people-only box now fits the canopy (you walked through it where it
   lies on the forecourt). Generator only: it reaches the game at the next Frontlines regenerate (the committed scene
   doesn't currently match its generator; see the thread).
+- **Hideout war table:** the crew member pointing at the map reached a hair past his arm's length (the 0.40.17
+  crew test failed now and then); the pointing hand now stops within reach.
 - Checked and clean: Riptide collision and ladders, the hideout (walk-through scan), Frontlines far-mesh switches.
 
 ## 0.40.18 (Release polish)

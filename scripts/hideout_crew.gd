@@ -590,7 +590,7 @@ func _want(m: Dictionary, kind: String, t: float) -> Dictionary:
 		"war":   # leant on the war table with both hands over the map, now and then pointing something out
 			var point := smoothstep(0.4, 0.9, sin(t * 0.3))
 			w["l"] = Vector3(-0.3, 0.98, chest.z - 0.42)
-			w["r"] = Vector3(0.28, 0.98, chest.z - 0.42).lerp(Vector3(0.14, 1.04, chest.z - 0.5), point)
+			w["r"] = Vector3(0.28, 0.98, chest.z - 0.42).lerp(Vector3(0.14, 1.02, chest.z - 0.45), point)
 			w["pole_l"] = Vector3(-1, -0.4, 0.6)
 			w["pole_r"] = Vector3(1, -0.4, 0.6)
 			w["spine"] = Vector3(-20.0 - 4.0 * point, 0, 0)
