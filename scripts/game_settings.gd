@@ -11,9 +11,9 @@ const WEB_KEY := "bloxov_settings"
 static var volume := 0.6
 ## The sound mix (Sound update 0.20.7), each 0.0 to 1.0 on top of `volume`: game effects, the AI's voices, the
 ## background ambience and the menus. Each is a sound bus (made by Hearing / UISounds when first used).
-static var mix := {"effects": 1.0, "voices": 1.0, "ambience": 1.0, "ui": 1.0}
-const MIX_BUSES := {"effects": &"World", "voices": &"Voices", "ambience": &"Ambience", "ui": &"UI"}
-const MIX_NAMES := {"effects": "Effects", "voices": "Voices", "ambience": "Ambience", "ui": "Menus"}
+static var mix := {"effects": 1.0, "voices": 1.0, "ambience": 1.0, "ui": 1.0, "music": 0.7}   # (music: sound polish, Music)
+const MIX_BUSES := {"effects": &"World", "voices": &"Voices", "ambience": &"Ambience", "ui": &"UI", "music": &"Music"}
+const MIX_NAMES := {"effects": "Effects", "voices": "Voices", "ambience": "Ambience", "ui": "Menus", "music": "Music"}
 ## Multiplier on the player's base mouse sensitivity.
 static var sensitivity := 1.0
 ## Floating damage numbers on hits (off by default: Bloxov keeps hit feedback subtle).

@@ -10,7 +10,7 @@ extends "res://scripts/scav_fight.gd"
 ## The AI is split into parts (0.14.6): see scav_base.gd. This last part is the per-frame brain, damage and
 ## death, and the online side.
 
-const POP_SOUND := preload("res://audio/pop.wav")
+const POP_SOUND := preload("res://audio/world/body_fall.wav")   # (sound polish: a body hitting the ground, was pop.wav)
 const FLASH_MATERIAL := preload("res://materials/flash_white.tres")
 var _sight_check_time := 0.0
 var _hit_flash_time := 0.0
