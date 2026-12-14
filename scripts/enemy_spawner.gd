@@ -254,9 +254,9 @@ func _spawn_boss(b: Dictionary = {}) -> void:
 		guard.leash = the_boss.leash
 
 
-## A boss who lives on the map's perches (0.40.20, the park's Volt, owner OK'd): he starts on the highest one no
+## A boss who lives on the map's perches (0.40.21, the park's Volt, owner OK'd): he starts on the highest one no
 ## loading player is in sight of (his home), his guards go to the ground below it, and he takes it from there
-## (Volt.take_perches, with the map's "volt_spot" markers: his patrol on the Drop Tower, 0.40.20). Snipers never
+## (Volt.take_perches, with the map's "volt_spot" markers: his patrol on the Drop Tower, 0.40.21). Snipers never
 ## share the map with him (its "snipers" is 0).
 func _spawn_perch_boss(b: Dictionary) -> void:
 	var perches: Array[Marker3D] = []
@@ -288,7 +288,7 @@ func _spawn_perch_boss(b: Dictionary) -> void:
 		get_parent().add_child(guard)
 		guard.body_name = String(names[i]) if i < names.size() else the_boss.body_name + "'s Guard"
 		guards.append(guard)
-	var patrol: Array[Marker3D] = []   # (0.40.20: his patrol on his home tower)
+	var patrol: Array[Marker3D] = []   # (0.40.21: his patrol on his home tower)
 	for child in get_children():
 		if child is Marker3D and child.has_meta("volt_spot"):
 			patrol.append(child as Marker3D)

@@ -24,7 +24,7 @@ import json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_building as mb   # noqa: E402
 import bake_light            # noqa: E402
-from make_building import Canvas, Builder, Atlas, Texture, uv_world, uv_fit   # noqa: E402
+from make_building import Canvas, Builder, Atlas, Texture, uv_world, uv_fit, dot, cross, v_sub, v_add   # noqa: E402
 
 ROOT = mb.ROOT
 mb.PALETTE.update({
@@ -45,6 +45,179 @@ mb.PALETTE.update({
     "rc_b": "3d6185", "rc_b_dark": "335272", "rc_b_light": "476d93",
     "rc_c": "5c734d", "rc_c_dark": "4e6241", "rc_c_light": "678057",
 })
+
+
+# ------------------------------------------------------------------------------------------------ buried faces
+SEE_THROUGH = ("decal", "glass", "fluid", "mesh", "spill", "water", "net", "fence", "grate")   # (never count as cover)
+
+
+def drop_buried(b, mat_info=None, log=None):
+    """(Polish sweep, 2026-12) Leave out every face that lies flat on other faces facing the same way and is covered by
+    them all over: the top of a wall that ends flush with the floor over it, the bottom of a wall standing on a slab's
+    underside, a slab's piece under another slab. Drawn twice in one plane, they flickered (z-fighting) as you moved.
+    Faces are looked at smallest first, and one left out no longer covers others, so of two alike one stays."""
+    def see_through(mn):
+        info = (mat_info or {}).get(mn)
+        return any(w in mn for w in SEE_THROUGH) or bool(info and info[1])
+
+    def key(i):
+        n = b.normals[i]
+        p = b.verts[b.faces[i][0]]
+        return (round(n[0], 3), round(n[1], 3), round(n[2], 3), round(dot(n, p) / 0.002))
+
+    def area(i):
+        pts = [b.verts[k] for k in b.faces[i]]
+        a = (0.0, 0.0, 0.0)
+        for k in range(1, len(pts) - 1):
+            a = v_add(a, cross(v_sub(pts[k], pts[0]), v_sub(pts[k + 1], pts[0])))
+        return math.sqrt(dot(a, a)) / 2
+
+    buckets = {}
+    for i in range(len(b.faces)):
+        if len(b.faces[i]) >= 3:
+            k = key(i)
+            buckets.setdefault(k, []).append(i)
+            buckets.setdefault(k[:3] + (k[3] + 1,), [])     # (neighbouring planes: d rounded either way)
+    drop = set()
+    added = []
+    if log is None and os.environ.get("RIPTIDE_BURIED_LOG"):
+        log = []
+    for k, ids in buckets.items():
+        near = ids + buckets.get(k[:3] + (k[3] + 1,), []) + buckets.get(k[:3] + (k[3] - 1,), [])
+        if len(near) < 2:
+            continue
+        n = b.normals[ids[0]] if ids else None
+        if n is None:
+            continue
+        ax = max(range(3), key=lambda a: abs(n[a]))
+        u, v = [a for a in range(3) if a != ax]
+        poly = {i: [(b.verts[j][u], b.verts[j][v]) for j in b.faces[i]] for i in near}
+        box2 = {i: (min(p[0] for p in q), min(p[1] for p in q), max(p[0] for p in q), max(p[1] for p in q))
+                for i, q in poly.items()}
+
+        def inside(pt, q):
+            sgn = 0
+            for a in range(len(q)):
+                (x0, y0), (x1, y1) = q[a], q[(a + 1) % len(q)]
+                c = (x1 - x0) * (pt[1] - y0) - (y1 - y0) * (pt[0] - x0)
+                ln = math.hypot(x1 - x0, y1 - y0)
+                if ln < 1e-9:
+                    continue
+                if abs(c) / ln <= 0.001:
+                    continue
+                s = 1 if c > 0 else -1
+                if sgn and s != sgn:
+                    return False
+                sgn = s
+            return True
+        def is_rect(i):
+            q = poly[i]
+            r = box2[i]
+            return len(q) == 4 and all(min(abs(p[0] - r[0]), abs(p[0] - r[2])) < 1e-4 and
+                                       min(abs(p[1] - r[1]), abs(p[1] - r[3])) < 1e-4 for p in q)
+        for i in sorted(ids, key=area):
+            if i in drop:
+                continue
+            q = poly[i]
+            x0, y0, x1, y1 = box2[i]
+            di = dot(n, b.verts[b.faces[i][0]])
+            others = [j for j in near if j != i and j not in drop and dot(b.normals[j], n) > 0.999
+                      and not see_through(b.mat_names[b.mats[j]])
+                      and abs(dot(n, b.verts[b.faces[j][0]]) - di) < 0.0005
+                      and box2[j][0] <= x1 + 0.002 and box2[j][2] >= x0 - 0.002
+                      and box2[j][1] <= y1 + 0.002 and box2[j][3] >= y0 - 0.002]
+            if not others:
+                continue
+            # sample points over the face (just inside its corners and edges, and a grid across it)
+            cx = sum(p[0] for p in q) / len(q)
+            cy = sum(p[1] for p in q) / len(q)
+            pts = [(cx, cy)] + [(p[0] + (cx - p[0]) * 0.004 / max(1e-6, math.hypot(cx - p[0], cy - p[1])),
+                                 p[1] + (cy - p[1]) * 0.004 / max(1e-6, math.hypot(cx - p[0], cy - p[1]))) for p in q]
+            nx = min(24, max(2, int((x1 - x0) / 0.25)))
+            ny = min(24, max(2, int((y1 - y0) / 0.25)))
+            pts += [(x0 + (x1 - x0) * (a + 0.5) / nx, y0 + (y1 - y0) * (c + 0.5) / ny) for a in range(nx) for c in range(ny)]
+            pts = [p for p in pts if inside(p, q)]
+            if pts and all(any(inside(p, poly[j]) for j in others) for p in pts):
+                drop.add(i)
+                if log is not None:
+                    log.append((b.mat_names[b.mats[i]], [round(c, 2) for c in b.verts[b.faces[i][0]]], round(area(i), 3)))
+                continue
+            # partly covered: an upright rectangle loses the parts other rectangles cover (cut in rectangles)
+            if not is_rect(i) or (hasattr(b, "vnormals") and i < len(b.vnormals) and b.vnormals[i]) or \
+                    (hasattr(b, "colors") and i < len(b.colors) and b.colors[i]):
+                continue
+            pieces = [(x0, y0, x1, y1)]
+            for j in others:
+                if not is_rect(j):
+                    continue
+                r = box2[j]
+                cut = []
+                for (a0, c0, a1, c1) in pieces:
+                    if r[0] >= a1 - 0.002 or r[2] <= a0 + 0.002 or r[1] >= c1 - 0.002 or r[3] <= c0 + 0.002:
+                        cut.append((a0, c0, a1, c1))
+                        continue
+                    if r[0] > a0 + 0.002:
+                        cut.append((a0, c0, r[0], c1))
+                    if r[2] < a1 - 0.002:
+                        cut.append((r[2], c0, a1, c1))
+                    m0, m1 = max(a0, r[0]), min(a1, r[2])
+                    if r[1] > c0 + 0.002:
+                        cut.append((m0, c0, m1, r[1]))
+                    if r[3] < c1 - 0.002:
+                        cut.append((m0, r[3], m1, c1))
+                pieces = cut
+            if sum((a1 - a0) * (c1 - c0) for a0, c0, a1, c1 in pieces) > (x1 - x0) * (y1 - y0) - 0.0005:
+                continue
+            drop.add(i)
+            added.append((i, ax, u, v, (x0, y0, x1, y1), pieces))
+            if log is not None:
+                log.append(("CUT " + b.mat_names[b.mats[i]], [round(c, 2) for c in b.verts[b.faces[i][0]]], len(pieces)))
+    print("buried faces left out:", len(drop))
+    if os.environ.get("RIPTIDE_BURIED_LOG") and log:
+        with open(os.environ["RIPTIDE_BURIED_LOG"], "a") as f:
+            f.write("\n".join(str(r) for r in log) + "\n")
+    if not drop:
+        return 0
+    keep = [i for i in range(len(b.faces)) if i not in drop]
+    new = []    # the cut rectangles' pieces: same plane, material and corner order, uv spread over the old corners
+    for i, ax, u, v, (x0, y0, x1, y1), pieces in added:
+        corners = [b.verts[k] for k in b.faces[i]]
+        st = [((c[u] - x0) / (x1 - x0), (c[v] - y0) / (y1 - y0)) for c in corners]
+        uv0 = b.uvs[i]
+        lookup = {(round(a), round(c)): k for k, (a, c) in enumerate(st)}
+
+        def uv_at(s_, t_):
+            q00, q10, q01, q11 = (uv0[lookup[(0, 0)]], uv0[lookup[(1, 0)]], uv0[lookup[(0, 1)]], uv0[lookup[(1, 1)]])
+            return tuple(q00[d] * (1 - s_) * (1 - t_) + q10[d] * s_ * (1 - t_) + q01[d] * (1 - s_) * t_ + q11[d] * s_ * t_
+                         for d in range(len(q00)))
+        for a0, c0, a1, c1 in pieces:
+            pts, uvs = [], []
+            for (sa, ta) in st:
+                pa = a0 if round(sa) == 0 else a1
+                pc = c0 if round(ta) == 0 else c1
+                p = [0.0, 0.0, 0.0]
+                p[ax] = corners[0][ax]
+                p[u], p[v] = pa, pc
+                pts.append(tuple(p))
+                uvs.append(uv_at((pa - x0) / (x1 - x0), (pc - y0) / (y1 - y0)))
+            new.append((pts, uvs, b.mats[i], b.normals[i], b.groups[i]))
+    for attr in ("faces", "uvs", "mats", "normals", "groups", "vnormals", "colors"):
+        if hasattr(b, attr):
+            lst = getattr(b, attr)
+            lst += [None] * (len(b.faces) - len(lst))
+            setattr(b, attr, [lst[i] for i in keep])
+    for pts, uvs, mt, nm, grp in new:
+        base = len(b.verts)
+        b.verts += pts
+        b.faces.append(list(range(base, base + len(pts))))
+        b.uvs.append(uvs)
+        b.mats.append(mt)
+        b.normals.append(nm)
+        b.groups.append(grp)
+        for attr in ("vnormals", "colors"):
+            if hasattr(b, attr):
+                getattr(b, attr).append(None)
+    return len(drop)
 
 
 # ------------------------------------------------------------------------------------------------ the texture sheet
@@ -1263,6 +1436,7 @@ def build(name="leviathan_hull"):
     drill_signs(m)
     b = m.b
     bake_light.CELL = 2.0           # (a ship is big: 2 m cells keep the bake's triangles in budget)
+    drop_buried(b, mat_info)
     bake_light.bake(b, shade_rows(data["boxes"]))
     cells = riptide_atlas()
     tris = sum(len(f) - 2 for f in b.faces)
@@ -2368,6 +2542,7 @@ def build_tower(name="bridge_tower"):
     b = m.b
     bake_light.CELL = 1.5
     bake_light.DARK = 0.62                    # (rooms lit by their lamps: not as dark as the hold)
+    drop_buried(b, mat_info)
     bake_light.bake(b, [r for r in data["boxes"] if not r["pitch"]])
     cells = riptide_atlas()
     tris = sum(len(f) - 2 for f in b.faces)

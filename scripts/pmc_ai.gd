@@ -1049,7 +1049,7 @@ static func threat_of(other: Scav) -> float:
 			return THREAT_RAIDER
 		2:
 			return THREAT_SNIPER
-		3, 7, 10, 11, 12:   # (7: Volt, the park's boss, 0.40.20)
+		3, 7, 10, 11, 12:   # (7: Volt, the park's boss, 0.40.21)
 			return THREAT_BOSS
 	return THREAT_SCAV
 

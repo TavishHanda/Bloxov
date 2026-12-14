@@ -1008,6 +1008,7 @@ def build_below(name="below_decks"):
     shade = [r for r in data["boxes"] if not r["pitch"] and r.get("kind") != "deck_curve"]
     shade += [r for r in R.shade_rows(hull_rows) if not r["pitch"] and not r["yaw"] % 180]
     print("faces before the bake", sum(len(f) - 2 for f in b.faces))
+    R.drop_buried(b, mat_info)
     bake_light.bake(b, shade)
     cells = R.riptide_atlas()
     tris = sum(len(f) - 2 for f in b.faces)

@@ -1,6 +1,6 @@
 class_name Volt
 extends Scav
-## Volt (0.40.20): the park's sniper boss (map 3; owner OK'd the plan 2026-12-07 and the build 2026-12-12; 2026-12-13:
+## Volt (0.40.21): the park's sniper boss (map 3; owner OK'd the plan 2026-12-07 and the build 2026-12-12; 2026-12-13:
 ## not a 2-minute walk between perches, he patrols his tower, looks out to different parts, hides inside a bit). He lives on the Drop Tower (EnemySpawner._spawn_perch_boss gives him the
 ## map's "volt_spot" markers: lookouts round the top deck's edge, the stair core at the top to hide in, the mid
 ## balcony). Calm, he walks the deck from lookout to lookout (15-30 s at each, looking out over that side), now and then

@@ -84,7 +84,7 @@ const ITEMS := {
 		"pellets": 8, "pellet_spread": 4.0, "spread": 0.3, "hip_spread": 0.6, "move_spread": 1.2, "ads_time": 0.3, "ads_fov": 62.0,
 		"bloom": 0.0, "max_bloom": 0.0, "recoil": 3.5, "recoil_yaw": 0.7, "noise": 40.0, "falloff": [12.0, 30.0, 0.4], "flash": 1.5, "shot_db": -1.5, "shot_pitch": 1.08,
 		"slots": ["barrel", "grip", "sight"]},
-	# Volt's rifle (0.40.20, owner OK'd 2026-12-12: better than the Lancer, loot-only, never sold by a trader).
+	# Volt's rifle (0.40.21, owner OK'd 2026-12-12: better than the Lancer, loot-only, never sold by a trader).
 	"arclight": {"name": "Arclight", "desc": "Volt's own bolt-action rifle. Hits harder than the Lancer, holds six, quicker to aim and to work the bolt. Only Volt carries one.", "short": "Arclight", "kind": "weapon", "slot": "primary", "rarity": "epic", "w": 5, "h": 1, "stack": 1, "value": 30000, "durability": 400,
 		"model": "arclight", "ammo": "sniper_ammo", "auto": false, "cycle": "bolt", "damage": 100, "head": 2.0, "rpm": 48, "mag": 6, "reload": 2.3,
 		"spread": 0.03, "hip_spread": 2.6, "move_spread": 2.8, "ads_time": 0.34, "ads_fov": 45.0,
@@ -199,7 +199,7 @@ const ITEMS := {
 	"nine_file_1": {"name": "Subject 09 File: Intake", "short": "File 1", "desc": "Site Zero intake record, page one of three. Subject 09: Brotherhood conscript, volunteered for the program, memory wiped on arrival. 'Strong, quiet, asks nothing.' Bring all three files out to unlock NINE.", "kind": "valuable", "rarity": "legendary", "w": 1, "h": 1, "stack": 1, "value": 0, "special": true, "quest": true},
 	"nine_file_2": {"name": "Subject 09 File: Trials", "short": "File 2", "desc": "Trial log, page two of three. Subject 09 ran the ring for six hours without stopping and lifted the gate the guards couldn't. In the margin: 'It has started asking questions.' Bring all three files out to unlock NINE.", "kind": "valuable", "rarity": "legendary", "w": 1, "h": 1, "stack": 1, "value": 0, "special": true, "quest": true},
 	"nine_file_3": {"name": "Subject 09 File: Escape", "short": "File 3", "desc": "Server log, page three of three. The night of the strike the power failed, cell 09 opened, and the cameras show the subject walking out through the sub bay. Last line: 'Do not pursue. It knows the way.' Bring all three files out to unlock NINE.", "kind": "valuable", "rarity": "legendary", "w": 1, "h": 1, "stack": 1, "value": 0, "special": true, "quest": true},
-	"storm_cell": {"name": "Storm Cell", "short": "Storm Cell", "desc": "The power cell that once ran the whole park. Still humming. Volt never lets it out of his reach.", "kind": "valuable", "rarity": "legendary", "w": 1, "h": 2, "stack": 1, "value": 60000, "special": true},   # (0.40.20, owner picked it 2026-12-12: Volt's legendary)
+	"storm_cell": {"name": "Storm Cell", "short": "Storm Cell", "desc": "The power cell that once ran the whole park. Still humming. Volt never lets it out of his reach.", "kind": "valuable", "rarity": "legendary", "w": 1, "h": 2, "stack": 1, "value": 60000, "special": true},   # (0.40.21, owner picked it 2026-12-12: Volt's legendary)
 	"formula": {"name": "The Formula", "short": "Formula", "desc": "What Site Zero was built to make. Raijin never lets it out of his sight.", "kind": "valuable", "rarity": "legendary", "w": 1, "h": 2, "stack": 1, "value": 100000, "special": true},
 }
 

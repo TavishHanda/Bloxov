@@ -459,6 +459,7 @@ def build_quay(name="quay_front"):
         crane(m, cr["legs"], cr["crane_head"], cr["crane_boom"])
     b = m.b
     bake_light.CELL = 2.0
+    R.drop_buried(b, mat_info)
     bake_light.bake(b, shade_rows(data["boxes"]))
     cells = R.riptide_atlas()
     tris = sum(len(f) - 2 for f in b.faces)
