@@ -487,6 +487,7 @@ def build_plaza(name="harbor_plaza"):
     b = m.b
     bake_light.CELL = 3.0
     bake_light.DARK = 0.6
+    R.drop_buried(b, mat_info)
     bake_light.bake(b, [r for r in data["boxes"] if not r["pitch"] and not r["yaw"] and r.get("kind") != "road"])
     cells = R.riptide_atlas()
     tris = sum(len(f) - 2 for f in b.faces)
