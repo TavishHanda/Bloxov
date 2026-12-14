@@ -47,6 +47,7 @@ const HELD := {"cook": "spoon", "eat": "spoon", "fix": "wrench", "coffee": "mug"
 ## how fast they get there, and how far a head turns at most (owner: "the character's necks turned so far"): the
 ## neck takes up to NECK_MOST degrees and the chest turns with it for the rest, up to LOOK_MOST in all.
 const HAND_EASE := 6.0
+const HAND_REACH := 0.6      # metres from the shoulder a hand is ever put (the arm is 0.63 long)
 const NECK_MOST := 50.0
 const LOOK_MOST := 75.0
 ## They step round you rather than through you (owner: "a guy walking past me where I can see through his arms":
@@ -590,7 +591,7 @@ func _want(m: Dictionary, kind: String, t: float) -> Dictionary:
 		"war":   # leant on the war table with both hands over the map, now and then pointing something out
 			var point := smoothstep(0.4, 0.9, sin(t * 0.3))
 			w["l"] = Vector3(-0.3, 0.98, chest.z - 0.42)
-			w["r"] = Vector3(0.28, 0.98, chest.z - 0.42).lerp(Vector3(0.14, 1.02, chest.z - 0.45), point)
+			w["r"] = Vector3(0.28, 0.98, chest.z - 0.42).lerp(Vector3(0.14, 1.04, chest.z - 0.5), point)
 			w["pole_l"] = Vector3(-1, -0.4, 0.6)
 			w["pole_r"] = Vector3(1, -0.4, 0.6)
 			w["spine"] = Vector3(-20.0 - 4.0 * point, 0, 0)
@@ -633,6 +634,11 @@ func _hands(m: Dictionary, kind: String, t: float, delta: float) -> void:
 	var head := {"Neck": now["neck"]}
 	var twist := _look(m, head, delta, 1.0 if kind != "fix" else 0.6, kind != "fix")
 	pose.joint("Spine").rotation.y += deg_to_rad(twist)
+	for side: String in ["L", "R"]:   # (never past arm's length from where the shoulder ended up: 0.40.18, a hand
+		var key := side.to_lower()   # put out of reach left the arm straight and the hand short of its prop)
+		var shoulder := model.to_local(pose.joint("Arm" + side).global_position)
+		var out := (now[key] as Vector3) - shoulder
+		now[key] = shoulder + out.limit_length(HAND_REACH)
 	var to := model.global_transform
 	var b := model.global_basis
 	pose._reach("L", to * (now["l"] as Vector3), b * (now["pole_l"] as Vector3))
