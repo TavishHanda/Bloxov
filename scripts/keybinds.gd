@@ -22,6 +22,7 @@ const ACTIONS: Array = [
 	["heal", "Heal"],
 	["", "Other"],
 	["interact", "Use / search"], ["inventory", "Inventory"], ["map", "Map"], ["extracts", "Extracts"],
+	["spectate_next", "Next teammate (spectating)"],
 	["", "Recording"],
 	["hide_hud", "Hide HUD"], ["free_cam", "Free camera (solo)"], ["cam_time", "Slow-mo / freeze (free camera)"],
 ]
@@ -199,7 +200,7 @@ const TOUCH_NAMES := {
 	"jump": "JUMP", "crouch": "CROUCH", "prone": "holding CROUCH", "lean_left": "LEAN", "lean_right": "LEAN",
 	"shoot": "FIRE", "aim": "AIM", "reload": "RELOAD", "melee": "KNIFE", "weapon_1": "1", "weapon_2": "2",
 	"hotbar_3": "3", "hotbar_4": "4", "hotbar_5": "5", "heal": "ITEM", "interact": "USE", "inventory": "BAG", "map": "MAP",
-	"extracts": "MAP",
+	"extracts": "MAP", "spectate_next": "NEXT TEAMMATE",
 	"hide_hud": "HIDE HUD (pause menu)", "free_cam": "CAM", "cam_time": "SLOW",
 }
 

@@ -4030,6 +4030,15 @@ func _section_tutorial() -> void:
 	await walk.call(func() -> void: world.open_menu("guns"))
 	_check(guide.step_id() == "trader_info", "a trader's screen: what traders do")
 	await walk.call(func() -> void: world.close_menu())
+	# Polish: the quest board, the workbench + materials locker and the expedition truck get steps too (real stations).
+	for pair: Array in [["quests", "Guns"], ["workbench", "workbench"], ["garage", "garage"]]:
+		var at: String = pair[0]
+		_check(guide.step_id() == at and guide.target() != null and guide.target().name == at, "tutorial: the %s step points at its station" % at)
+		await walk.call(func() -> void: world.open_menu(String(pair[1]).to_lower() if at != "quests" else world.quest_trader()))
+		_check(guide.step_id() == at + "_info", "tutorial: %s open, its info card" % at)
+		await walk.call(func() -> void: world.close_menu())
+	_check(not Tutorial.STEPS.any(func(e: Dictionary) -> bool: return String(e["text"]).contains("doing a trader")) and not Tutorial.TOUCH_STEPS["trader_info"].contains("doing a trader"),
+		"tutorial: trader levels are worded as quests")
 	_check(guide.step_id() == "raid" and Profile.tutorial["step"] == Tutorial.DONE and not guide._skip.visible,
 		"last step, the war table: the tutorial counts as done")
 	world.queue_free()
@@ -4981,9 +4990,31 @@ func _section_net() -> void:
 	_check(spectator.start(78) and spectator.visible and spectator.camera.current, "spectating a teammate switches to a camera on them")
 	var behind := spectator.camera.global_position - mate.global_position
 	_check(behind.z > 1.5 and behind.y > 1.5 and absf(behind.x) < 0.5, "the camera is behind their head, looking where they look (%s)" % behind)
+	# Polish: a second teammate is still in. The watched one dying moves the camera on instead of ending it.
+	net_raid.sync_remotes({78: [mate.global_position, 0.0, 0.0, 0.0, 0],
+		79: [mate.global_position + Vector3(4, 0, 0), 0.0, 0.0, 0.0, 0]})
+	var mate2: RemotePlayer = net_raid.remotes.get(79)
+	mate2.push_state([mate2.global_position, 0.0, 0.0, 0.0, 0])
+	mate2.update_view(Time.get_ticks_msec() / 1000.0, 0.016)
+	spectator._process(0.016)
+	_check(spectator._next_button.visible and spectator._next_button.text.contains("NEXT TEAMMATE"),
+		"two teammates in: a NEXT TEAMMATE button shows (%s)" % spectator._next_button.text)
+	_check(spectator.next_teammate() and spectator.watching == mate2 and spectator.next_teammate() and spectator.watching == mate,
+		"next teammate cycles 78 -> 79 -> 78")
+	var spec_event := InputEventAction.new()
+	spec_event.action = "spectate_next"
+	spec_event.pressed = true
+	spectator._unhandled_input(spec_event)
+	_check(spectator.watching == mate2, "the spectate_next key cycles too (default N)")
+	mate2.shown = [mate2.global_position, 0.0, 0.0, 0.0, Hitbox.FLAG_DEAD]
+	spectator._process(0.016)
+	_check(spectator.visible and ended.is_empty() and spectator.watching == mate and not spectator._next_button.visible,
+		"the watched teammate dies with another still in: on to the other, no end screen")
 	mate.shown = [mate.global_position, 0.0, 0.0, 0.0, RemotePlayer.FLAG_EXTRACTED]
 	spectator._process(0.016)
 	_check(not spectator.visible and ended == [true], "once they're out, back to the end-of-raid screen")
+	net_raid.sync_remotes({78: [mate.global_position, 0.0, 0.0, 0.0, 0]})
+	await _frames(1)
 	_check(not spectator.start(999), "nobody to watch: no spectating")
 	_check(hud.end_screen.summary().get("spectate", "x") == "" and Spectator.watchable_teammate() == 0, "offline there's nobody to spectate")
 	# 0.16.11 (owner): extracted online with a teammate still in, you can spectate them too.
@@ -9513,6 +9544,36 @@ func _section_hud() -> void:
 	_check(map_hud.visible, "M opens the map (loot screen open: %s)" % hud_node.loot_ui.visible)
 	_check(map_hud.open_extracts().size() == raid.open_extract_count, "the map shows the open extracts (%d)" % map_hud.open_extracts().size())
 	_check(map_hud.get_viewport_rect().encloses(map_hud.map_rect()), "the map fits on screen")
+	# Polish: the crosshair's gap follows the gun's spread; a worn gun's stat bars show its wear.
+	var xh: CrosshairHUD = hud_node.crosshair
+	xh.gun = player.gun
+	_check(xh.gun == player.gun and xh.target_gap() >= CrosshairHUD.BASE_GAP and xh.target_gap() <= CrosshairHUD.MAX_GAP, "the crosshair is tied to the gun in hand (gap %.1f)" % xh.target_gap())
+	var fresh := ItemStack.new("rifle" if ItemDB.ITEMS.has("rifle") else "ak", 1)
+	fresh.durability = ItemDB.max_durability(fresh.id)
+	var worn_gun := ItemStack.new(fresh.id, 1)
+	worn_gun.durability = int(ItemDB.max_durability(fresh.id) * 0.1)
+	var bars := GunStatBars.new()
+	bars.show_gun(worn_gun)
+	var control_now: float = bars._values[3][1]
+	var control_bare: float = bars._values[3][0]
+	_check(control_now <= control_bare, "a worn gun's CONTROL bar shows a loss (%.3f vs %.3f)" % [control_now, control_bare])
+	bars.free()
+	# Floors: arrows for markers well above or below you, and the underground place you're in (polish).
+	_check(MapHUD.vertical_hint(8.0, 0.0) == 1 and MapHUD.vertical_hint(-4.0, 0.0) == -1 and MapHUD.vertical_hint(2.0, 0.0) == 0,
+		"the map's up/down hint: well above, well below, same floor")
+	var saved_data := map_hud.data
+	map_hud.data = {"offset": -180.0, "size": 360.0, "layers": MapHUD.LAYERS["Riptide"]}
+	_check(map_hud.layer_at(Vector3(48, -4, 0)).get("name") == "CARGO HOLD" and map_hud.layer_at(Vector3(48, -8, 0)).get("name") == "ENGINE ROOM DECK"
+		and map_hud.layer_at(Vector3(48, -18, 0)).get("name") == "SITE ZERO" and map_hud.layer_at(Vector3(48, 4, 0)).is_empty()
+		and map_hud.layer_at(Vector3(-20, -4, 0)).is_empty(), "Riptide: the hold, the engine deck and Site Zero are found by where and how deep you are")
+	map_hud.data = {"offset": -175.0, "size": 350.0, "layers": MapHUD.LAYERS["Bloxov Frontlines"]}
+	_check(map_hud.layer_at(Vector3(-75, -3.5, -20)).get("name") == "BUNKER" and map_hud.layer_at(Vector3(-75, 0, -20)).is_empty(),
+		"Frontlines: the bunker under the town hall, not the hall above it")
+	var was_at := player.global_position
+	player.global_position = Vector3(-75, -3.5, -20)
+	await _frames(2)   # (draws the underground view: no errors)
+	player.global_position = was_at
+	map_hud.data = saved_data
 	await _frames(2)
 	hud_node._input(press)
 	_check(not map_hud.visible, "M closes the map")
