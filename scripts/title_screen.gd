@@ -17,6 +17,8 @@ extends Node3D
 ## kinda mess around (maybe in the hideout?) while everything is loading"): no loading bar any more. PLAY is up as soon
 ## as the game starts; the shaders keep building behind you, here and in the hideout (ShaderWarm), and a small line at
 ## the bottom says how long each part took (StartupTimes) and how close the raid is to ready.
+## 0.40.22 (owner: "things need to be instant... maybe you load right into the hideout"): the web page shows its own
+## PLAY while the game downloads; pressing it skips this screen and goes straight into the hideout.
 
 const HIDEOUT := "res://scenes/hideout_world.tscn"
 const BACKGROUND := preload("res://assets/textures/title_dusk.jpg")
@@ -109,6 +111,10 @@ func _ready() -> void:
 		ResourceLoader.load_threaded_request(HIDEOUT)
 		_hideout_requested = true
 	_show_ready(false)
+	# (0.40.22, owner: "things need to be instant") On the web, PLAY is on the page itself while the game downloads
+	# (web/seo/intro.html). If it was pressed, straight into the hideout: this screen is never seen.
+	if OS.has_feature("web") and bool(JavaScriptBridge.eval("!!window.BLOXOV_GO", true)):
+		play.call_deferred()
 
 
 func _process(delta: float) -> void:

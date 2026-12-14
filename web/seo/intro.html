@@ -9,3 +9,6 @@
 <li>Bring your loot home to your hideout and stash</li>
 </ul>
 </section>
+<!-- (0.40.22, owner: "things need to be instant") PLAY is up the moment the page opens: pressing it while the game
+downloads takes you straight into the hideout once it's in (scripts/title_screen.gd reads window.BLOXOV_GO). -->
+<button id="bloxov-play" type="button" onclick="window.BLOXOV_GO=true;this.disabled=true;this.textContent='GETTING THE HIDEOUT READY...';">PLAY</button>
