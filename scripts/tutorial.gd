@@ -20,7 +20,13 @@ const STEPS: Array[Dictionary] = [
 	{"id": "gear", "at": "stash", "text": "Open your gear: press {tab} anywhere, or {use} at the stash."},
 	{"id": "gear_info", "text": "Your loadout is what you take into a raid. Die there and you lose it (all but the secure pocket). Your stash stays safe at home. Drag items between them. {tab} to close."},
 	{"id": "trader", "at": "guns", "text": "Traders sell guns, armor and meds, and buy your loot. Walk up to a counter and press {use}."},
-	{"id": "trader_info", "text": "Buy and sell here. Spending money and doing a trader's jobs levels them up for better stock. {tab} to close."},
+	{"id": "trader_info", "text": "Buy and sell here. Spending money and finishing a trader's quests levels them up for better stock. {tab} to close."},
+	{"id": "quests", "at": "quests", "text": "The quest board lists each trader's jobs and your progress. Press {use} at it to see them and hand in what they ask for. Finishing a trader's quests levels them up."},
+	{"id": "quests_info", "text": "Quests also show on the tracker in a raid, so you know what to look for. Hand them in here for money and levels. {tab} to close."},
+	{"id": "workbench", "at": "workbench", "text": "The workbench turns materials into upgrades. Press {use} at it to craft, and your materials locker holds what you've collected."},
+	{"id": "workbench_info", "text": "Materials found in raids go to the locker and are spent on crafting here. {tab} to close."},
+	{"id": "garage", "at": "garage", "text": "The expedition truck in the garage grows as you build its parts. Press {use} at it to see what it needs."},
+	{"id": "garage_info", "text": "Send in the parts it asks for to upgrade the truck. {tab} to close."},
 	{"id": "raid", "at": "war_table", "text": "You're ready. Press {use} at the war table, then START RAID. Grab loot and get out at an extract before time runs out."},
 ]
 ## The same steps worded for the touch controls (0.29.9 raid, 0.29.10 hideout), where they differ.
@@ -33,7 +39,13 @@ const TOUCH_STEPS := {
 	"gear": "Open your gear: tap MENU (top right), or USE at the stash.",
 	"gear_info": "Your loadout is what you take into a raid. Die there and you lose it (all but the secure pocket). Your stash stays safe at home. Drag items between them. < HIDEOUT to close.",
 	"trader": "Traders sell guns, armor and meds, and buy your loot. Walk up to a counter and tap USE.",
-	"trader_info": "Buy and sell here. Spending money and doing a trader's jobs levels them up for better stock. < HIDEOUT to close.",
+	"trader_info": "Buy and sell here. Spending money and finishing a trader's quests levels them up for better stock. < HIDEOUT to close.",
+	"quests": "The quest board lists each trader's jobs and your progress. Tap USE at it to see them and hand in what they ask for. Finishing a trader's quests levels them up.",
+	"quests_info": "Quests also show on the tracker in a raid, so you know what to look for. Hand them in here for money and levels. < HIDEOUT to close.",
+	"workbench": "The workbench turns materials into upgrades. Tap USE at it to craft, and your materials locker holds what you've collected.",
+	"workbench_info": "Materials found in raids go to the locker and are spent on crafting here. < HIDEOUT to close.",
+	"garage": "The expedition truck in the garage grows as you build its parts. Tap USE at it to see what it needs.",
+	"garage_info": "Send in the parts it asks for to upgrade the truck. < HIDEOUT to close.",
 	"raid": "You're ready. Tap USE at the war table, then START RAID. Grab loot and get out at an extract before time runs out.",
 }
 ## Hits on the range's targets that finish the shooting step.
@@ -183,6 +195,10 @@ func _is_done(id: String) -> bool:
 			return not world.menu_open()
 		"trader":
 			return world.menu_open() and world.menu.trader_screen.visible
+		"quests", "workbench", "garage":
+			return world.menu_open()
+		"quests_info", "workbench_info", "garage_info":
+			return not world.menu_open()
 	return false
 
 

@@ -281,6 +281,7 @@ func _process(delta: float) -> void:
 		or free_cam.frozen()
 	# Aiming down sights uses the gun's own sight instead of the crosshair (the hit marker still shows).
 	crosshair.show_crosshair = captured and not player.out_of_fight() and not player.gun.is_aiming()
+	crosshair.gun = player.gun
 	crosshair.reticle = player.gun.reticle() if captured and not player.out_of_fight() else ""
 	var hp := player.health.current
 
