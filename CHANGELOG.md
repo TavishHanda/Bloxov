@@ -7,6 +7,17 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.19 (Map polish: Riptide flicker)
+The owner (2026-12-13) asked for a sweep of the maps for texture glitches, art consistency and hitboxes.
+- **Riptide flicker fixed:** `make_riptide.py` has a `drop_buried()` pass that removes faces lying flat on, and
+  covered by, other faces (wall tops flush with the floor above and the like). All 8 Riptide models were rebuilt.
+  Flicker spots in a 2,026-spot scan went from 39 to 5, and the models have 18% fewer triangles (332,538 -> 272,036).
+- **Lab signs:** the biohazard signs by the lab's side doors no longer sit on the INCUBATION HALL door signs.
+- **Frontlines gas station:** the fallen canopy's people-only box now fits the canopy (you walked through it where it
+  lies on the forecourt). Generator only: it reaches the game at the next Frontlines regenerate (the committed scene
+  doesn't currently match its generator; see the thread).
+- Checked and clean: Riptide collision and ladders, the hideout (walk-through scan), Frontlines far-mesh switches.
+
 ## 0.40.18 (Release polish)
 The owner (2026-12-13) OK'd everything in the Dec 13 deep-dive (eight agents read every part of the game) except
 The Park, which is still being built. net_version 36 -> 37 (boss kinds, gun parts and shots changed on the wire).
