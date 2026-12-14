@@ -41,3 +41,17 @@ static func show(model: Node3D, key: String) -> Node3D:
 	muzzle.position = art.position + (art.get_node("Muzzle") as Node3D).position
 	gun.add_child(muzzle)
 	return gun
+
+
+## Shows `attachments` (slot -> id, a weapon stack's) on held gun `gun` (from `show`, weapon `key`): the same part
+## models as first person (GunViewModels.dress), its Muzzle moved out past a barrel part. Looks only (never on the
+## server: it has no real meshes, so nothing is dressed headless unless a test sets `dress_headless`).
+static var dress_headless := false
+
+
+static func dress(gun: Node3D, key: String, attachments: Dictionary) -> void:
+	var art := gun.get_node_or_null("Art") as Node3D
+	if art == null or not ItemDB.ITEMS.has(key) or (DisplayServer.get_name() == "headless" and not dress_headless):
+		return
+	var muzzle_rest := art.position + (art.get_node("Muzzle") as Node3D).position
+	GunViewModels.dress(gun, str(ItemDB.ITEMS[key].get("model", key)), attachments, muzzle_rest)

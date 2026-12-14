@@ -191,6 +191,11 @@ var _server_time_at := 0.0
 ## In a raid: every living scav/Raider as the server last sent them (RaidWorld.enemy_states), and when.
 var enemies: Array = []
 var enemies_msec := 0
+## Client: the gun each other player in our raid holds and its fitted parts, as the server last relayed them (sent only
+## when they change): peer -> [weapon id, {slot: part id}]. Their bodies show the parts (RemotePlayer). Looks only.
+var remote_parts := {}
+## Client: the held gun and parts we last told the server (send_gun_parts sends only a change).
+var _sent_parts := ""
 
 ## The game's own connection (the "Net" autoload). The test makes extra Network nodes; those aren't this.
 static var main: Network
@@ -238,6 +243,10 @@ var _away := {}
 var _health := {}
 ## Which extract each player is standing in and since when (0.25.2): [zone name, server time].
 var _in_extract := {}
+## Server: the gun each player holds and the parts fitted on it, as they last told us (checked against what they
+## carry): peer -> [weapon id, {slot: part id}]. Their shots' noise comes from these parts, like solo's (Gun), and the
+## others in the raid are told, to show them.
+var _fitted := {}
 ## When each player was last told to go back to where the server has them (put-backs are sent at most ~3 a second).
 var _fix_sent := {}
 var _send_left := 0.0
@@ -458,6 +467,7 @@ func _leave_raid() -> void:
 			accounts.raid_over(peer, "left")
 		_player_states.erase(peer)
 		_carried.erase(peer)
+		_fitted.erase(peer)
 		_in_extract.erase(peer)
 		_health.erase(peer)
 		guard.reset_moves(peer)
@@ -627,10 +637,12 @@ func kick(peer: int, reason: String) -> void:
 
 ## A player fired: the server decides what it hit (the map blocks shots; players are checked where they were on
 ## the shooter's screen at `view_time`). Damage comes from the weapon's stats, never from the shooter.
-## `suppressed`: a suppressor on the gun, so AI hear it half as far (0.15.1). `dirs`: one per bullet, or one per
+## The noise (how far AI hear it) and whether it counts as suppressed come from the parts fitted on the gun they told
+## us about (`_fitted`, `_gun_parts`), exactly like solo's Gun (0.40.x: was a client flag plus any Heavy Suppressor
+## they carried, and a Muzzle Brake's louder shot didn't count). `dirs`: one per bullet, or one per
 ## pellet for a shotgun (0.15.4; at most its "pellets"); pellets that hit the same target add up into one hit.
 @rpc("any_peer", "call_remote", "reliable")
-func _shot(from: Vector3, dirs: PackedVector3Array, weapon: String, view_time: float, suppressed: bool) -> void:
+func _shot(from: Vector3, dirs: PackedVector3Array, weapon: String, view_time: float) -> void:
 	var peer := _sender("shot")
 	if peer == 0 or not _player_states.has(peer):
 		return
@@ -666,18 +678,64 @@ func _shot(from: Vector3, dirs: PackedVector3Array, weapon: String, view_time: f
 			targets[key] = [hit, 0.0]
 		targets[key][1] += amount
 		targets[key][0]["headshot"] = targets[key][0]["headshot"] or hit["headshot"]
-	# (the shot only says "suppressed": a Heavy Suppressor counts as the quieter one when they carry one, 0.40.0)
-	var can := "heavy_suppressor" if int(carried.get("heavy_suppressor", 0)) >= 1 else "suppressor"
-	var noise := float(stats.get("noise", 25.0)) * (float(ItemDB.item(can)["mult"]["noise"]) if suppressed else 1.0)
+	var gun := fitted_gun(peer, weapon)
+	var noise := float(ItemDB.weapon_stats(gun).get("noise", 25.0))
+	var quiet := ItemDB.has_suppressor(gun)
 	world.shot_noise(from, noise_end, noise, me[0])
 	# Everyone else in the raid hears it (0.15.28, owner: other players' shots were silent).
 	for other in _raid_peers(matchmaker.players[peer]["raid"]):
 		if other != peer and _peer_open(other):
-			_player_fired.rpc_id(other, peer, from, noise_end, weapon, suppressed)
-	# (a suppressor only counts for quests if the server counts one on them)
-	var quiet := suppressed and (int(carried.get("suppressor", 0)) >= 1 or int(carried.get("heavy_suppressor", 0)) >= 1)
+			_player_fired.rpc_id(other, peer, from, noise_end, weapon, quiet)
 	for key: Variant in targets:
 		_damage(peer, targets[key][0], roundi(targets[key][1]), me[0], weapon, quiet)
+
+
+## Server: weapon `weapon` as `peer` holds it: with the parts they last told us are fitted on it that they carry (none
+## if they told us about another gun).
+func fitted_gun(peer: int, weapon: String) -> ItemStack:
+	var gun := ItemStack.new(weapon)
+	var fitted: Array = _fitted.get(peer, [])
+	var carried: Dictionary = _carried.get(peer, {})
+	if fitted.size() == 2 and fitted[0] == weapon:
+		for slot: String in fitted[1]:
+			if int(carried.get(fitted[1][slot], 0)) >= 1:
+				gun.attachments[slot] = fitted[1][slot]
+	return gun
+
+
+## A player's held gun and the parts fitted on it (sent when either changes, `send_gun_parts`). Only parts that fit
+## that gun in that slot are kept (and a shot only counts the ones they carry, `fitted_gun`); the rest of the raid is
+## told, to show them.
+@rpc("any_peer", "call_remote", "reliable")
+func _gun_parts(weapon: String, parts: Dictionary) -> void:
+	var peer := _sender("parts")
+	if peer == 0 or matchmaker.players[peer]["raid"] == 0:
+		return
+	if parts.size() > 5 or (weapon != "" and String(ItemDB.ITEMS.get(weapon, {}).get("kind", "")) != "weapon"):
+		_caught(peer, "bad_data", "gun parts")
+		return
+	var clean := {}
+	if weapon != "":
+		var slots := ItemDB.attachment_slots(weapon)
+		for slot: Variant in parts:
+			var part: Variant = parts[slot]
+			if not (slot is String and part is String) or not slots.has(slot):
+				continue
+			var data: Dictionary = ItemDB.ITEMS.get(part, {})
+			if data.get("kind") == "attachment" and (data.get("slots", []) as Array).has(slot) \
+					and (data.get("fits", [weapon]) as Array).has(weapon):   # (no "fits": it fits every gun, ItemDB)
+				clean[slot] = part
+	_fitted[peer] = [weapon, clean]
+	for other in _raid_peers(matchmaker.players[peer]["raid"]):
+		if other != peer and _peer_open(other):
+			_player_parts.rpc_id(other, peer, weapon, clean)
+
+
+## Client: another player's held gun and its parts (`_gun_parts`): kept for their body to show.
+@rpc("authority", "call_remote", "reliable")
+func _player_parts(peer: int, weapon: String, parts: Dictionary) -> void:
+	if in_raid:
+		remote_parts[peer] = [weapon, parts]
 
 
 ## Tells everyone in raid `raid_id` that `victim` died, and who killed them (0 = nobody got the credit).
@@ -1119,7 +1177,7 @@ func rejoin(old: int, new: int) -> void:
 	var raid := int(matchmaker.players[old]["raid"])
 	matchmaker.rebind(old, new)
 	for table: Dictionary in [_player_states, _hits_out, _reviving, _fix_sent, _carried, _in_extract, _health,
-			_player_kills, _last_shot, _shot_budget, _last_attacker]:
+			_player_kills, _last_shot, _shot_budget, _last_attacker, _fitted]:
 		if table.has(old):
 			table[new] = table[old]
 			table.erase(old)
@@ -1158,6 +1216,10 @@ func _send_roster(id: int, back: int) -> void:
 						_switch_on.rpc_id(peer, String(node.get("switch_id")))
 		else:
 			_raid_roster.rpc_id(peer, raid_names, team, raid_looks)
+		# Everyone's gun parts again (the one who came back has none of them, the others know them by the old id).
+		for other in raid["players"]:
+			if other != peer and _fitted.has(other) and (peer == back or other == back):
+				_player_parts.rpc_id(peer, other, _fitted[other][0], _fitted[other][1])
 
 
 ## Gone for good: everything about them goes.
@@ -1171,6 +1233,7 @@ func _drop(peer: int) -> void:
 	_kicked.erase(peer)
 	_fix_sent.erase(peer)
 	_carried.erase(peer)
+	_fitted.erase(peer)
 	_in_extract.erase(peer)
 	_health.erase(peer)
 	guard.forget(peer)
@@ -1265,6 +1328,7 @@ func _send_raid_start(id: int) -> void:
 		raid_looks[peer] = matchmaker.players[peer].get("look", "")
 		_hits_out.erase(peer)
 		_carried.erase(peer)
+		_fitted.erase(peer)
 		_in_extract.erase(peer)
 		_health.erase(peer)
 		guard.reset_moves(peer)
@@ -1472,10 +1536,21 @@ func send_state(state: Array) -> void:
 		_state.rpc_id(1, state)
 
 
-## Tells the server we fired (it decides what the shot hit).
-func send_shot(from: Vector3, dirs: PackedVector3Array, weapon: String, suppressed := false) -> void:
+## Tells the server we fired (it decides what the shot hit; send_gun_parts first, so it knows the parts on the gun).
+func send_shot(from: Vector3, dirs: PackedVector3Array, weapon: String) -> void:
 	if in_online_raid():
-		_shot.rpc_id(1, from, dirs, weapon, client_view_time(), suppressed)
+		_shot.rpc_id(1, from, dirs, weapon, client_view_time())
+
+
+## Tells the server the gun we hold and the parts on it (slot -> id), only when they changed since we last did. Its
+## noise online comes from them, and the others in the raid see them on our gun.
+func send_gun_parts(weapon: String, parts: Dictionary) -> void:
+	if not in_online_raid():
+		return
+	var said := weapon + var_to_str(parts)
+	if said != _sent_parts:
+		_sent_parts = said
+		_gun_parts.rpc_id(1, weapon, parts)
 
 
 func open_container(id: String) -> void:
@@ -1927,6 +2002,8 @@ func _raid_start(seed_value: int, time_left: float, raid_names: Dictionary, team
 	names = raid_names
 	teammates = team
 	states.clear()
+	remote_parts.clear()
+	_sent_parts = ""
 	raid_started.emit()
 
 
@@ -1940,6 +2017,8 @@ func _raid_rejoined(time_left: float, raid_names: Dictionary, team: Array[int], 
 	teammates = team
 	looks = raid_looks
 	states.clear()
+	remote_parts.clear()
+	_sent_parts = ""   # (the server knows us by a new id now: tell it our gun again)
 	rejoined.emit()
 
 

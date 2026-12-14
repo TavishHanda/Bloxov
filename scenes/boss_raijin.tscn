@@ -1,8 +1,14 @@
 [gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/boss.tscn" id="1_boss"]
+[ext_resource type="PackedScene" path="res://assets/models/characters/trooper.glb" id="2_model"]
 
 [node name="Boss" instance=ExtResource("1_boss")]
+net_kind = 10
+voice_pitch = 0.85
+voice_set = ""
+body_model = ExtResource("2_model")
+fixed_outfit = {"Boots": "black", "Gloves": "black", "Hat": "altyn_black", "Head": "gasmask", "Pants": "black", "Top": "black", "Vest": "heavy_black"}
 body_name = "Raijin"
 extra_drops = PackedStringArray("formula", "backpack_raid")
 armor = "armor_assault"

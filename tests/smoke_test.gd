@@ -6189,6 +6189,31 @@ func _section_pvp() -> void:
 	c1.send_shot(Vector3(0, 1.5, -4), too_many, "shotgun")
 	await _until(func() -> bool: return got["hits"].size() >= 7)
 	_check(got["hits"].size() == 7 and got["hits"][6] == [8 * 14, false], "8 shotgun pellets up close: one hit of 112 (%s)" % str(got["hits"]))
+	# The parts on a player's gun (0.40.x): the server keeps them, tells the rest of the raid, and a shot's noise comes
+	# from them exactly like solo's (a Muzzle Brake is louder; a Heavy Suppressor counts only when it's fitted).
+	var bare_noise := float(ItemDB.weapon_stats(ItemStack.new("ak"))["noise"])
+	c1.send_gun_parts("ak", {"barrel": "muzzle_brake", "scope": "not_a_part", "grip": "drum_mag"})
+	await _until(func() -> bool: return c2.remote_parts.has(c1_id))
+	_check(c2.remote_parts.get(c1_id) == ["ak", {"barrel": "muzzle_brake"}] and server._fitted.get(c1_id) == ["ak", {"barrel": "muzzle_brake"}],
+		"a player's gun parts reach the others in the raid (only real parts that fit) (%s)" % [c2.remote_parts.get(c1_id)])
+	var c1_carried: Dictionary = server._carried.get_or_add(c1_id, {})
+	c1_carried["muzzle_brake"] = 1
+	_check(is_equal_approx(float(ItemDB.weapon_stats(server.fitted_gun(c1_id, "ak"))["noise"]), bare_noise * 1.15)
+		and not ItemDB.has_suppressor(server.fitted_gun(c1_id, "ak")), "online a Muzzle Brake makes shots louder, like solo")
+	_check(server.fitted_gun(c1_id, "pistol").attachments.is_empty(), "another gun than the one they said: no parts")
+	c1_carried.erase("muzzle_brake")
+	_check(server.fitted_gun(c1_id, "ak").attachments.is_empty(), "parts they don't carry don't count")
+	c1_carried["heavy_suppressor"] = 1
+	_check(not ItemDB.has_suppressor(server.fitted_gun(c1_id, "ak")), "a Heavy Suppressor only carried (not fitted) doesn't quiet the gun")
+	c1.send_gun_parts("ak", {"barrel": "heavy_suppressor"})
+	await _until(func() -> bool: return server._fitted.get(c1_id, ["", {}])[1].get("barrel", "") == "heavy_suppressor")
+	_check(is_equal_approx(float(ItemDB.weapon_stats(server.fitted_gun(c1_id, "ak"))["noise"]), bare_noise * 0.4)
+		and ItemDB.has_suppressor(server.fitted_gun(c1_id, "ak")), "fitted, the Heavy Suppressor quiets it like solo")
+	var said_parts: String = c1._sent_parts
+	c1.send_gun_parts("ak", {"barrel": "heavy_suppressor"})
+	_check(c1._sent_parts == said_parts, "the same parts aren't sent again")
+	c1_carried.erase("heavy_suppressor")
+	c1.send_gun_parts("", {})
 	c2.send_state([Vector3(0, 0.1, -10), 0.0, 0.0, 0.0, RemotePlayer.FLAG_DEAD])
 	await _until(func() -> bool: return got["kills"] == 1)
 	_check(got["kills"] == 1 and got.get("target") == "player", "the killer is told about the kill (and that it was a player)")
@@ -6266,6 +6291,28 @@ func _section_online_ai() -> void:
 	net_raid.on_player_fired(5, near_you + Vector3(0, 1.5, 4), near_you + Vector3(0, 1.5, 20), "not_a_gun", false)
 	_check(main.get_children().filter(func(n: Node) -> bool: return n is AudioStreamPlayer3D).size() == sounds_before + 1,
 		"another player's shot plays where they stand (0.15.28)")
+	# Another player's gun shows the parts on it (relayed by the server, Network.remote_parts), and their shot flashes
+	# at its muzzle like ours (its size from the gun with those parts).
+	HeldGun.dress_headless = true   # (looks are never built headless; the test builds them to check)
+	Network.main.remote_parts[77] = ["ak", {"barrel": "suppressor", "scope": "holo_sight"}]
+	var armed_ak := RemotePlayer.FLAG_ARMED | (AILoadouts.NET_GUNS.find("ak") << Hitbox.GUN_SHIFT)
+	net_raid.sync_remotes({77: [near_you + Vector3(0, 0.1, 6), 0.0, 0.0, 0.0, armed_ak]})
+	var other_body: RemotePlayer = net_raid.remotes.get(77)
+	other_body.update_view(Time.get_ticks_msec() / 1000.0, 0.016)
+	var their_gun := other_body.gun_model
+	var their_parts := their_gun.get_node_or_null("Attachments")
+	_check(their_gun.get_meta("gun", "") == "ak" and their_parts != null and their_parts.get_child_count() == 2,
+		"another player's held gun shows the parts on it (%s)" % [their_parts.get_child_count() if their_parts else -1])
+	var parts_ak := ItemStack.new("ak")
+	parts_ak.attachments = {"barrel": "suppressor", "scope": "holo_sight"}
+	net_raid.on_player_fired(77, near_you + Vector3(0, 1.5, 6), near_you + Vector3(0, 1.5, 30), "ak", true)
+	var their_flash := their_gun.get_node_or_null("Muzzle/Flash") as Node3D
+	_check(their_flash != null and their_flash.visible and is_equal_approx(their_flash.scale.x, float(ItemDB.weapon_stats(parts_ak).get("flash", 1.0))),
+		"their shot flashes at their gun's muzzle, sized like our own")
+	other_body._process(0.1)
+	_check(not their_flash.visible, "and the flash is gone a moment later")
+	net_raid.sync_remotes({})
+	Network.main.remote_parts.erase(77)
 	net_raid.sync_enemies(c1.enemies)
 	var puppet: Scav = net_raid.enemy_puppets.values()[0]
 	_check(net_raid.enemy_puppets.size() == 3 and puppet.puppet and puppet.is_in_group("enemies"), "the raid shows the 3 scavs as puppets")
@@ -6274,6 +6321,23 @@ func _section_online_ai() -> void:
 		var copy: Scav = net_raid.enemy_puppets.get(e.get_instance_id())
 		same_gun = same_gun and copy != null and copy.carried_gun == e.carried_gun and copy.shot_sound == e.shot_sound and copy.shot_damage == e.shot_damage
 	_check(same_gun, "each puppet carries, sounds and shoots like its server scav's real gun")
+	# The parts on an AI's gun (the ones it drops) show on the gun it holds, the same on every screen (rolled from its id).
+	var same_parts := true
+	var dressed := 0
+	for e: Scav in scavs1:
+		var copy: Scav = net_raid.enemy_puppets.get(e.get_instance_id())
+		same_parts = same_parts and (copy._gun_stack != null and e._gun_stack != null
+			and copy._gun_stack.attachments == e._gun_stack.attachments)
+		if copy._gun_stack != null and not copy._gun_stack.attachments.is_empty() and copy.model.has_node("Gun/Attachments"):
+			dressed += 1
+	var with_parts := scavs1.filter(func(e: Scav) -> bool: return e._gun_stack != null and not e._gun_stack.attachments.is_empty()).size()
+	_check(same_parts and dressed == with_parts, "puppets' guns have the server AI's parts, shown on the gun (%d of %d)" % [dressed, with_parts])
+	var boss_gun := (load("res://scenes/boss_raijin.tscn") as PackedScene).instantiate() as Scav
+	main.add_child(boss_gun)
+	_check(boss_gun._gun_stack != null and boss_gun.model.has_node("Gun/Attachments") == (not boss_gun._gun_stack.attachments.is_empty()),
+		"an AI's own gun shows its parts too")
+	boss_gun.free()
+	HeldGun.dress_headless = false
 	var puppet_state := puppet.state
 	puppet.hear_noise(puppet.global_position, 50.0)
 	puppet.notice_near_miss(puppet.global_position)
@@ -7363,6 +7427,24 @@ func _section_riptide() -> void:
 		one.free()
 	_check(hp.boss[0] == 250 and hp.boss_ace[0] == 300 and hp.boss_orbit[0] == 300 and hp.boss_raijin[0] == 400
 		and hp.boss_ace[4] == "Ace" and hp.boss_orbit[4] == "Orbit", "Ace and Orbit have 300 hp, Raijin 400, Bon 250 (%s)" % [hp])
+	# (0.40.x) Each Riptide boss has his own body, outfit and voice (were Bon's: raider.glb and his voice), and his own
+	# online puppet (they all showed as Bon online).
+	var boss_looks := {}
+	for who in ["boss", "boss_raijin", "boss_ace", "boss_orbit"]:
+		var one := (load("res://scenes/%s.tscn" % who) as PackedScene).instantiate() as Scav
+		root.add_child(one)
+		var worn := (one.model as PixelModel).outfit
+		var fixed_ok := one.fixed_outfit.keys().all(func(slot: String) -> bool: return worn.get(slot) == one.fixed_outfit[slot])
+		boss_looks[who] = [one.model.scene_file_path, one.voice_set, one.net_kind, fixed_ok, var_to_str(worn)]
+		one.free()
+	_check(boss_looks.boss[1] == "bon" and ["boss_raijin", "boss_ace", "boss_orbit"].all(func(who: String) -> bool:
+			return boss_looks[who][0] != boss_looks.boss[0] and boss_looks[who][1] != "bon" and boss_looks[who][3]),
+		"Raijin, Ace and Orbit have their own bodies, outfits and voices (%s)" % [boss_looks])
+	_check(boss_looks.boss_raijin[4] != boss_looks.boss_ace[4] and boss_looks.boss_ace[4] != boss_looks.boss_orbit[4],
+		"and they don't look alike")
+	_check(["boss", "boss_raijin", "boss_ace", "boss_orbit"].all(func(who: String) -> bool:
+			return (NetRaid.ENEMY_SCENES.get(boss_looks[who][2]) as PackedScene).resource_path == "res://scenes/%s.tscn" % who),
+		"online each boss shows as himself (his own puppet kind)")
 	_check(hp.guard_riptide[0] == 100 and hp.guard_riptide[1] == "armor_light"
 		and is_equal_approx(hp.guard_riptide[3], 0.6) and hp.guard_riptide[5] == &"raider", "the bosses' guards are weak: 100 hp, light armor, scav aim (%s)" % [hp.guard_riptide])
 	_check(hp.deckhand[5] == &"scav" and hp.deckhand[6] == 4 and hp.trooper[5] == &"raider" and hp.trooper[6] == 5
