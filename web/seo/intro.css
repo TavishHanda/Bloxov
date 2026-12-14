@@ -6,5 +6,9 @@
 #intro li:before{content:"\25AA  ";color:#d33b2c;}
 #status-title{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;pointer-events:none;}
 @media (min-aspect-ratio:1/1){#status-title{object-fit:cover;}}
-#status #status-progress{bottom:auto;top:min(calc(50% + 6px + max(18.75vw,33.33vh)),calc(100% - 40px));}
+#status #status-progress{bottom:auto;top:min(calc(50% + 6px + max(18.75vw,33.33vh)),calc(100% - 90px));}
 @media (max-aspect-ratio:999/1000){#status #status-progress{top:calc(50% + 6px + min(18.75vw,33.33vh));}}
+#bloxov-play{position:absolute;z-index:2;left:50%;transform:translateX(-50%);top:min(calc(50% + 34px + max(18.75vw,33.33vh)),calc(100% - 62px));min-width:min(60%,340px);height:56px;padding:0 28px;border:2px solid #000;background:#b03b2e;color:#efe6c4;font:700 26px 'Noto Sans','Droid Sans',Arial,sans-serif;letter-spacing:.12em;cursor:pointer;box-shadow:0 0 0 2px #353a40;}
+#bloxov-play:hover{background:#c4473a;}
+#bloxov-play:disabled{background:#2a2e33;color:#c9c0a0;font-size:15px;letter-spacing:.06em;cursor:default;}
+@media (max-aspect-ratio:999/1000){#bloxov-play{top:calc(50% + 34px + min(18.75vw,33.33vh));}}

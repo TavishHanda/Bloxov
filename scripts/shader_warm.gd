@@ -19,6 +19,10 @@ extends Node
 ## that are left (the hideout builds its own as it draws), and the raid's carry on in the hideout: gently while you walk
 ## round (one now and then, when frames are quick), at full speed while a menu is up (a still screen hides the
 ## hitches), and not at all while the hideout's curtain is up. START RAID stops it (the raid builds whatever's left).
+## 0.40.22 (owner: "when I'm in the website, it lags everything out of my browser while I was downloading stuff"):
+## gentle everywhere now, the title and menus too. A browser builds shaders in its graphics process, which every tab
+## and the browser itself share, so building many at once froze the whole browser, not just the game. One stand-in
+## at most every few frames, and only after a quick frame.
 
 const RAID_LIST := "res://assets/warm/raid_warm.tscn"
 const HIDEOUT_LIST := "res://assets/warm/hideout_warm.tscn"
@@ -38,12 +42,12 @@ static var _ready_total := 0
 static var _total := 0
 static var _drawn := 0
 ## (0.40.11) True while you walk round the hideout: one stand-in at most every few frames, and only after a quick frame.
-static var gentle := false
+static var gentle := true
 ## (0.40.11) True while the hideout's curtain waits for smooth frames: nothing is drawn.
 static var held := false
 ## Frames between stand-ins while gentle, and the slowest frame (ms) that lets one through.
-const GENTLE_EVERY := 4
-const GENTLE_MAX_MS := 50.0
+const GENTLE_EVERY := 3
+const GENTLE_MAX_MS := 40.0
 
 var _queue: Array[GeometryInstance3D] = []
 var _shown: Array[GeometryInstance3D] = []
@@ -51,6 +55,9 @@ var _per_frame := 1
 var _last_usec := 0
 var _hideout_view: Node
 var _gentle_wait := 0
+## The usual frame time here (ms), from frames that drew no stand-in: a slow computer's frames are all over the
+## limit above, so a frame about as quick as usual lets one through too.
+var _usual_ms := 16.0
 
 
 ## Starts building (once per game session; later calls do nothing).
@@ -191,7 +198,10 @@ func _process(_delta: float) -> void:
 	var count := _per_frame
 	if gentle:
 		_gentle_wait -= 1
-		if _gentle_wait > 0 or frame_ms > GENTLE_MAX_MS:
+		var quick := frame_ms <= maxf(GENTLE_MAX_MS, _usual_ms * 1.25)
+		if _gentle_wait > 0 or not quick:
+			if _gentle_wait < GENTLE_EVERY - 1:   # (not the frame right after one was drawn: that one paid for it)
+				_usual_ms = lerpf(_usual_ms, frame_ms, 0.1)
 			return
 		_gentle_wait = GENTLE_EVERY
 		count = 1

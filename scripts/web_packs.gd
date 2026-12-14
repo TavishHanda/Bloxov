@@ -9,6 +9,10 @@ extends Node
 ## for: the game starts without them and the page downloads them in the background while you're on the title and in
 ## the hideout. Each one is mounted here as it arrives; START RAID waits for the rest if they're not in yet
 ## (`raid_ready`, LoadingScreen.wait_for_map).
+## 0.40.22 (owner: the background download "lags everything out of my browser") The page waits to start them
+## until you're walking round the hideout (`pace("gentle")`, or 20 s after the game starts), then downloads gently:
+## low priority, resting as long as each piece took, so it uses about half the connection. START RAID asks for full
+## speed (`pace("fast")`) if any are still to come.
 ## Must stay the first autoload and must not reference other game scripts.
 
 static var mounted: PackedStringArray = []
@@ -62,6 +66,14 @@ static func mount_arrived() -> void:
 			mounted.append(pack)
 		else:
 			push_error("WebPacks: couldn't load %s" % pack)
+
+
+## How the page downloads the background packs: "gentle" (half speed, low priority) or "fast" (START RAID is waiting).
+## Never slows a download down that was already asked to be fast.
+static func pace(mode: String) -> void:
+	if not OS.has_feature("web") or _late_left.is_empty():
+		return
+	JavaScriptBridge.eval("if (window.BLOXOV_LATE && window.BLOXOV_LATE.mode !== 'fast') window.BLOXOV_LATE.mode = '%s';" % mode, true)
 
 
 ## True once everything a raid needs is in (always true off the web).

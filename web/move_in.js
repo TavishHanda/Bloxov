@@ -25,8 +25,9 @@
       }
       return;
     }
-    if (store.getItem("bloxov_move") || store.getItem("bloxov_profile")) return;
-    store.setItem("bloxov_move", "asked");  // set first: never more than one trip, even if the move page fails
-    location.replace(MOVE_PAGE);
+    // (0.40.22, owner: a new player must get in fast) No more automatic trip to the old site: every brand-new
+    // player made it (they have no save either), three page loads before the download could start. The move page
+    // still brings a save over when opened by hand (MOVE_PAGE).
+    void MOVE_PAGE;
   } catch (e) {}
 })();

@@ -7,6 +7,44 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.22 (Fast loading: no lag, a smaller download, instant PLAY)
+The owner's three-step fast-loading plan (OK'd 2026-12-14), built as one update.
+
+### Instant PLAY (step 3)
+Step 3 of the fast-loading plan the owner OK'd (2026-12-14; owner: "these days things need to be instant or else you're
+gonna lose people's attention... maybe you load right into the hideout").
+- The web page shows a big red PLAY the moment it opens, under the download bar. Press it while the game downloads
+  and it says GETTING THE HIDEOUT READY...; once the game is in, you go straight into the hideout (the game's own
+  title screen is skipped). Not pressed yet: the title screen comes up as before.
+- No more automatic trip to the old site for brand-new players (move_in.js): every new player was sent there and back
+  (three page loads) before the download could even start, because they had no save. The move page still works when
+  opened by hand.
+
+### A smaller first download (step 2)
+Step 2 of the fast-loading plan the owner OK'd (2026-12-14). What a new player downloads before the game starts,
+not counting the engine: about 16.2 MB gzipped before, about 11 MB now.
+- The raid maps (Frontlines alone is 1.7 MB), their tree lists and the raid's navigation were in the main pack, so
+  they came before the game could start and again after every update. They're a background pack now ("maps"), with the
+  cars and the tree textures ("raid"). START RAID waits for them as it does for the buildings; the raid's trees start
+  building once they're in.
+- The engine's boot picture (0.94 MB, plus a 0.72 MB copy nobody loaded) is a tiny dark square on the web: the web
+  page shows its own loading picture there anyway. The design docs' map picture isn't exported to the web any more.
+- The raid's loading picture is stored lossy (0.86 MB lossless before), and the hideout's model no longer carries
+  far-away versions of itself (you're always inside it): 2.84 to 1.91 MB.
+
+### No more browser lag while it loads (step 1)
+The owner (2026-12-13): "when I'm in the website, it lags everything out of my browser while I was downloading
+stuff". Step 1 of the fast-loading plan they OK'd (2026-12-14: lag fix, smaller first download, instant PLAY).
+- The graphics get ready gently everywhere now (title, hideout, menus): one at a time every few frames, only after a
+  quick frame. Browsers build them in a graphics process every tab shares, so building lots at once froze the whole
+  browser. On a slow computer "quick" means about as quick as its usual frame, so it still finishes.
+- The raid's map files (about 55 MB) no longer download flat out from the title screen: the page waits until you're
+  walking round the hideout (or 20 s), then downloads them at low priority, resting between pieces so it uses about
+  half the connection. START RAID switches to full speed if any are still to come. Each file goes straight into one
+  buffer of its size (no second copy joined at the end).
+
+
+
 ## 0.40.21 (Volt, the park's sniper boss)
 The owner OK'd building Volt (2026-12-12) with the plan's numbers and picked his drops; after the first build
 (2026-12-13) asked for his own look and for him to patrol his tower instead of walking 2 minutes between perches.

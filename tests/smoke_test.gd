@@ -2679,9 +2679,7 @@ func _section_hideout_world() -> void:
 		and ShaderWarm.progress() == 1.0 and StartupTimes.check() and StartupTimes.raid_progress() == 1.0
 		and StartupTimes.line().contains("game files") and StartupTimes.line().contains("raid files"),
 		"main screen: PLAY is up straight away, the load-times line has every part")
-	ShaderWarm.gentle = true
 	ShaderWarm.skip_hideout()   # (nothing running headless: does nothing)
-	ShaderWarm.gentle = false
 	# 0.21.15: the dusk town behind it fills the screen and drifts (0.21.20: in a shader, so it's smooth).
 	var title_bg := title._background
 	var screen := title.get_viewport().get_visible_rect().size
@@ -12900,7 +12898,8 @@ func _section_web_packs() -> void:
 func _web_late(path: String) -> bool:
 	if path.begins_with("res://assets/models/buildings/hideout"):
 		return false
-	for folder in ["res://assets/models/buildings/", "res://assets/models/outdoor/", "res://assets/models/far/"]:
+	for folder in ["res://assets/models/buildings/", "res://assets/models/outdoor/", "res://assets/models/far/",
+			"res://assets/models/props/cars/", "res://assets/textures/trees/", "res://assets/nav/"]:
 		if path.begins_with(folder):
 			return true
 	return false
