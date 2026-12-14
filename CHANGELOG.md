@@ -7,7 +7,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.40.19 (Volt, the park's sniper boss)
+## 0.40.20 (Volt, the park's sniper boss)
 The owner OK'd building Volt (2026-12-12) with the plan's numbers and picked his drops; after the first build
 (2026-12-13) asked for his own look and for him to patrol his tower instead of walking 2 minutes between perches.
 - **Volt** (`scripts/volt.gd`, `scenes/boss_volt.tscn`) lives on the Drop Tower. Calm, he walks the top deck from
@@ -32,6 +32,11 @@ The owner OK'd building Volt (2026-12-12) with the plan's numbers and picked his
   pistol up close, the rifle back, spotters sending him to look your way, the Arclight and Storm Cell); `park` checks
   Volt and his spotters are on the map.
 
+
+## 0.40.19 (Crew hands in reach)
+Fix for 0.40.17: main's CI failed the crew hands check (a hand up to 6 cm short of where it was put, depending on who
+was where). Hands are now never put more than 0.6 m from where the shoulder ended up (`HideoutCrew.HAND_REACH`, the arm
+is 0.63 m), so the arm always gets there; the check now passes with 2 cm or less to spare across runs.
 ## 0.40.18 (Release polish)
 The owner (2026-12-13) OK'd everything in the Dec 13 deep-dive (eight agents read every part of the game) except
 The Park, which is still being built. net_version 36 -> 37 (boss kinds, gun parts and shots changed on the wire).

@@ -10791,7 +10791,7 @@ func _section_sniper() -> void:
 
 
 func _section_volt() -> void:
-	# Volt (0.40.19, owner OK'd 2026-12-12): the park's sniper boss. Moves between perches, glints and holds aim a
+	# Volt (0.40.20, owner OK'd 2026-12-12): the park's sniper boss. Moves between perches, glints and holds aim a
 	# second before he fires, pistol and falls back up close, two spotters on the ground who point him at you.
 	var volt := (load("res://scenes/boss_volt.tscn") as PackedScene).instantiate() as Volt
 	main.add_child(volt)
@@ -10815,7 +10815,7 @@ func _section_volt() -> void:
 	_check(cell["rarity"] == "legendary" and cell["value"] == 60000 and cell["w"] == 1 and cell["h"] == 2
 		and cell.get("special", false), "the Storm Cell: a $60,000 legendary, never a random find")
 	# His tower, 35 m from the player: four lookouts round a deck facing out, a hide spot in the middle; the spotters'
-	# ground spot below. (0.40.19, owner: he patrols the tower, looks out to different sides, hides inside a bit.)
+	# ground spot below. (0.40.20, owner: he patrols the tower, looks out to different sides, hides inside a bit.)
 	var c := player.global_position + Vector3(0, 0.1, 35)
 	var tower: Marker3D = Marker3D.new()
 	main.add_child(tower)
