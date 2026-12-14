@@ -180,8 +180,9 @@ func _fade_out() -> void:
 	await settle(tree, HOLD)
 	setup_done()
 	if started_usec != 0:
-		print("Raid load (%s): %.1f s from START RAID to playing" % [RaidMap.scene_path.get_file().get_basename(),
-			(Time.get_ticks_usec() - started_usec) / 1e6])
+		if OS.is_debug_build():
+			print("Raid load (%s): %.1f s from START RAID to playing" % [RaidMap.scene_path.get_file().get_basename(),
+				(Time.get_ticks_usec() - started_usec) / 1e6])
 		started_usec = 0
 	var tween := create_tween()
 	tween.tween_property(self, "modulate:a", 0.0, FADE)

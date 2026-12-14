@@ -31,14 +31,14 @@ const SPOTS := {
 		["none", "Nothing", ["free", 0]],
 		["olive", "Army blanket", ["free", 0]],
 		["red", "Red rug", ["raids", 10]],
-		["persian", "Fancy rug", ["trader:valuables", 2]],
+		["persian", "Fancy rug", ["earned", 250000]],
 		["bear", "Bear skin", ["earned", 100000]],
 	],
 	"lamp": [
 		["none", "Nothing", ["free", 0]],
 		["desk", "Desk lamp", ["free", 0]],
 		["lantern", "Lantern", ["raids", 10]],
-		["lava", "Lava lamp", ["trader:ming", 2]],
+		["lava", "Lava lamp", ["raids", 40]],
 		["neon", "Neon X1", ["extracts", 40]],
 	],
 	"plant": [
@@ -46,14 +46,14 @@ const SPOTS := {
 		["cactus", "Cactus", ["free", 0]],
 		["fern", "Fern", ["extracts", 5]],
 		["sunflower", "Sunflower", ["jobs", 9]],
-		["bonsai", "Bonsai", ["trader:valuables", 3]],
+		["bonsai", "Bonsai", ["earned", 500000]],
 	],
 	"blanket": [
 		["olive", "Olive", ["free", 0]],
 		["red", "Red", ["raids", 5]],
 		["blue", "Blue", ["extracts", 5]],
 		["camo", "Camo", ["trader:guns", 2]],
-		["leopard", "Leopard", ["trader:ming", 3]],
+		["leopard", "Leopard", ["extracts", 40]],
 		["gold", "Gold", ["earned", 1000000]],
 	],
 }
@@ -101,7 +101,12 @@ static func unlocked(unlock: Array) -> bool:
 		"raids", "extracts", "earned":
 			return int(Profile.stats.get(kind, 0)) >= amount
 		"jobs":
-			return Profile.quests_done.size() >= amount
+			# (only the one-time jobs: the trader level-up quests don't count)
+			var jobs := 0
+			for id: Variant in Profile.quests_done:
+				if Quests.LIST.has(id) and Quests.is_job(str(id)):
+					jobs += 1
+			return jobs >= amount
 	if kind.begins_with("trader:"):
 		return int(Profile.trader_levels.get(kind.substr(7), 1)) >= amount
 	if kind.begins_with("quest:"):

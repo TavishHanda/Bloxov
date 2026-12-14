@@ -4,6 +4,13 @@ extends RefCounted
 ## Saved as JSON in user://profile.json (browser storage on web). On web it's also copied to localStorage, see
 ## save_profile.
 ## Static so both the hideout and the raid scene see the same data.
+##
+## SAVE SAFETY RULE (0.40.16): a player's save is never thrown away because the game updated. Whenever the saved
+## shape changes in a way `_apply` can't absorb with defaults: raise VERSION by one and add `_migrate_N_to_N1` to
+## `_migrations()` (key = the version it upgrades FROM). `migrate` runs them one step at a time, oldest first, so a
+## very old save walks through every step. Only a save that is from a NEWER version than this build, or whose
+## migration fails (returns {}), is copied to BAD_PATH and replaced by a fresh profile. Never
+## edit a released migration. OnlineProfile (the PvP profile) follows the same rule with its own list.
 
 const PATH := "user://profile.json"
 const VERSION := 1
@@ -91,11 +98,25 @@ static func load_profile() -> void:
 		reset()
 		return
 	var data = JSON.parse_string(text)
-	if not data is Dictionary or not _is_number(data.get("version")) or int(data["version"]) != VERSION:
+	if data is Dictionary:
+		data = migrate(data)
+	if not data is Dictionary or data.is_empty():
 		_backup_bad_save(text)
 		reset()
 		return
 	_apply(data)
+
+
+## Version -> the function that upgrades a save of that version to the next one (takes and returns the save
+## Dictionary; returns {} if it can't). Add new steps here, see the rule in the header.
+static func _migrations() -> Dictionary:
+	return {}
+
+
+## `data` brought up to VERSION by running the migrations in order. {} if it has no valid version, is from a newer
+## build, a step is missing, or a step fails.
+static func migrate(data: Dictionary) -> Dictionary:
+	return OnlineProfile.run_migrations(data, VERSION, _migrations())
 
 
 ## Fills the static fields from a profile in the saved shape (the solo save, or an online profile).

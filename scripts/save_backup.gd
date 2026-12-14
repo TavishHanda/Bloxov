@@ -34,7 +34,8 @@ static func read(text: String) -> Dictionary:
 	var profile = _parse(data["profile"])
 	if not profile is Dictionary or not Profile._is_number(profile.get("version")):
 		return {"error": "That save file is damaged."}
-	if int(profile["version"]) != Profile.VERSION:
+	profile = Profile.migrate(profile)   # (an older save is upgraded when it loads)
+	if profile.is_empty():
 		return {"error": "That save is from a different version of the game."}
 	var stats = profile.get("stats")
 	var raids := int(stats.get("raids", 0)) if stats is Dictionary and Profile._is_number(stats.get("raids", 0)) else 0

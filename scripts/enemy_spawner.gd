@@ -10,7 +10,7 @@ extends Node3D
 @export var raider_scene: PackedScene
 @export var sniper_scene: PackedScene = preload("res://scenes/sniper.tscn")
 @export var boss_scene: PackedScene = preload("res://scenes/boss.tscn")
-## Total enemies for the whole raid (owner, 0.6.5: 20 + 5 for now; tune once the maps exist).
+## Total enemies for the whole raid (owner, 0.6.5: 20 + 5; maps set their own through their `spawner` metadata).
 @export var scav_budget := 20
 @export var raider_budget := 5
 ## Scavs at the start of the raid (part of scav_budget).
@@ -46,7 +46,7 @@ extends Node3D
 @export var perch_radius := 3.0
 ## The boss (Scavs 2.0, owner): a Raider commander and its Raider guards in one zone (the town hall and bunker),
 ## guarding the best loot. "zone" = the zone's name in `zones`, "guards" = how many, "chance" = how often a raid
-## has it (owner: every raid while testing, a chance later). Empty = no boss. Not part of the budgets.
+## has it (0..1). Empty = no boss. Not part of the budgets.
 @export var boss := {}
 ## More bosses (0.35.34, owner: Riptide has three, Raijin in the lab and Ace and Orbit in the lower hull), each a
 ## Dictionary like `boss`, in its own zone. A boss start marker with metadata `boss_zone` is only for that zone's boss.

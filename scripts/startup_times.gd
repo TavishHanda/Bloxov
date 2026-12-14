@@ -53,7 +53,8 @@ static func check() -> bool:
 	var done := marks.size() >= 4
 	if done and _all_done_usec == 0:
 		_all_done_usec = Time.get_ticks_usec()
-		print("Startup times: %s" % line())
+		if OS.is_debug_build():
+			print("Startup times: %s" % line())
 	return done
 
 

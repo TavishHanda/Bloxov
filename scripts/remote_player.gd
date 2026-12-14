@@ -53,6 +53,12 @@ var quiet := false
 var step_mult := 1.0
 ## The state being shown right now.
 var shown: Array = []
+## The gun they hold and its fitted parts, as the server last relayed them (Network.remote_parts: [weapon id,
+## {slot: part id}], or [] for none yet): shown on their held gun when it's that gun. Looks only.
+var gun_parts: Array = []
+## The muzzle flash on their held gun (made on their first shot, `flash`) and how long it stays.
+var _flash: MeshInstance3D
+var _flash_left := 0.0
 ## [arrival seconds, state], oldest first.
 var _buffer: Array = []
 var _stride_left := 0.0
@@ -164,6 +170,9 @@ func push_state(state: Array, at := -1.0) -> void:
 
 
 func _process(delta: float) -> void:
+	if is_instance_valid(_flash) and _flash.visible:
+		_flash_left -= delta
+		_flash.visible = _flash_left > 0.0
 	if _buffer.is_empty():
 		return
 	update_view(Time.get_ticks_msec() / 1000.0 - INTERP_DELAY, delta)
@@ -286,6 +295,8 @@ func _pose(pitch: float, flags: int, speed: float, delta: float) -> void:
 	var gun := flags >> Hitbox.GUN_SHIFT
 	if gun > 0 and gun < AILoadouts.NET_GUNS.size():
 		gun_model = HeldGun.show(model, AILoadouts.NET_GUNS[gun])
+	if gun_parts.size() == 2 and gun_model.get_meta("gun", "") == gun_parts[0]:
+		HeldGun.dress(gun_model, gun_parts[0], gun_parts[1])   # (GunViewModels.dress does nothing when they're on already)
 	gun_model.visible = flags & FLAG_ARMED != 0 and _downed < 0.5 and _down < 0.5 and pose.climb < 0.5
 	pose.crouch = _crouch
 	pose.prone = _prone
@@ -320,6 +331,29 @@ func _pose(pitch: float, flags: int, speed: float, delta: float) -> void:
 
 ## How far ahead the nearest wall is at gun height (0.25.19): two rays, down the middle and down the gun's side, so a
 ## thin pillar is seen too. GUN_REACH when nothing is that close.
+## They fired: a muzzle flash of size `size` (the gun's "flash", as Gun shows ours) at their held gun's muzzle.
+func flash(size: float) -> void:
+	var muzzle := gun_model.get_node_or_null("Muzzle") as Node3D if is_instance_valid(gun_model) else null
+	if muzzle == null:
+		return
+	if not is_instance_valid(_flash) or _flash.get_parent() != muzzle:
+		var material := StandardMaterial3D.new()   # (the AI's flash, scav.tscn)
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.albedo_color = Color(1, 0.85, 0.35)
+		var mesh := BoxMesh.new()
+		mesh.material = material
+		mesh.size = Vector3(0.16, 0.16, 0.02)
+		_flash = MeshInstance3D.new()
+		_flash.name = "Flash"
+		_flash.mesh = mesh
+		_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		muzzle.add_child(_flash)
+	_flash_left = 0.045
+	_flash.visible = gun_model.visible
+	_flash.rotation.z = randf() * TAU
+	_flash.scale = Vector3.ONE * size
+
+
 func _room_ahead() -> float:
 	if not is_inside_tree():
 		return GUN_REACH

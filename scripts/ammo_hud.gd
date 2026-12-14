@@ -80,7 +80,7 @@ func _draw() -> void:
 		else:
 			draw_rect(rect, HudStyle.DEEP)
 	# Reserve under the cartridges.
-	HudStyle.draw_text(self, "/ %d" % gun.reserve, Vector2(RIGHT_COLUMN, 41), 20, HudStyle.INK_DIM)
+	HudStyle.draw_text(self, "/ %d" % gun.reserve, Vector2(RIGHT_COLUMN, 41), 20, HudStyle.BLOOD if gun.reserve <= 0 else HudStyle.INK_DIM)
 	if _reload_tape > 0.0:
 		var tape_w := HudStyle.tape_width("RELOADING", 14)
 		var rect := Rect2(Vector2(PLATE_SIZE.x - tape_w - 6, -24 + 6.0 * (1.0 - _reload_tape)), Vector2(tape_w, 20))

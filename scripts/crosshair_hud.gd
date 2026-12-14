@@ -8,6 +8,11 @@ var show_crosshair := true
 ## around it, thin cross lines), "" for none. See Gun.reticle().
 var reticle := ""
 const RETICLE_RED := Color(1.0, 0.15, 0.1)
+## The gun in hand (set by the HUD): the ticks open out to match its current spread (polish; no gun number changes).
+var gun: Gun = null
+const BASE_GAP := 4.0
+const MAX_GAP := 40.0
+var _gap := BASE_GAP
 var _hit_left := 0.0
 var _headshot := false
 
@@ -28,7 +33,19 @@ func flash_hit(headshot: bool) -> void:
 
 func _process(delta: float) -> void:
 	_hit_left -= delta
+	_gap = lerpf(_gap, target_gap(), minf(delta * 14.0, 1.0))
 	queue_redraw()
+
+
+## Where the ticks should sit: the gun's spread cone (degrees) as pixels on screen, never tighter than the plain crosshair.
+func target_gap() -> float:
+	if gun == null or not is_instance_valid(gun) or gun.player == null:
+		return BASE_GAP
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return BASE_GAP
+	var pixels := tan(deg_to_rad(gun.current_spread())) * get_viewport_rect().size.y * 0.5 / tan(deg_to_rad(camera.fov) * 0.5)
+	return clampf(pixels, BASE_GAP, MAX_GAP)
 
 
 func _draw() -> void:
@@ -48,8 +65,9 @@ func _draw() -> void:
 		draw_rect(Rect2(c - Vector2(1.5, 1.5), Vector2(3, 3)), RETICLE_RED)
 	if show_crosshair:
 		var color := Color(HudStyle.TEXT, 0.9)
-		for rect in [Rect2(c + Vector2(-1, -10), Vector2(2, 6)), Rect2(c + Vector2(-1, 4), Vector2(2, 6)),
-				Rect2(c + Vector2(-10, -1), Vector2(6, 2)), Rect2(c + Vector2(4, -1), Vector2(6, 2)), Rect2(c - Vector2(1, 1), Vector2(2, 2))]:
+		var g := _gap
+		for rect in [Rect2(c + Vector2(-1, -g - 6), Vector2(2, 6)), Rect2(c + Vector2(-1, g), Vector2(2, 6)),
+				Rect2(c + Vector2(-g - 6, -1), Vector2(6, 2)), Rect2(c + Vector2(g, -1), Vector2(6, 2)), Rect2(c - Vector2(1, 1), Vector2(2, 2))]:
 			draw_rect(rect.grow(1), Color(0, 0, 0, 0.7))
 			draw_rect(rect, color)
 	if _hit_left > 0.0:

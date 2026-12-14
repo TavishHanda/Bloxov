@@ -22,7 +22,7 @@ const ALARM := preload("res://audio/world/alarm.wav")
 ## Bullet impacts by what they hit (BoxMap surfaces: ground, wood, metal, concrete, water).
 const IMPACTS: Array[AudioStream] = [preload("res://audio/world/impact_dirt.wav"), preload("res://audio/world/impact_wood.wav"),
 	preload("res://audio/world/impact_metal.wav"), preload("res://audio/world/impact_concrete.wav"),
-	preload("res://audio/world/impact_dirt.wav")]
+	preload("res://audio/world/impact_water.wav")]   # (sound polish: water has its own splash)
 const IMPACT_RANGE := 40.0
 ## Someone else's bullets landing (0.22.8): this much quieter, so you hear the gun shooting at you over them.
 const OTHERS_IMPACT_DB := -8.0
@@ -30,10 +30,57 @@ const OTHERS_IMPACT_DB := -8.0
 const ITEMS := {
 	"bandage": preload("res://audio/items/bandage.wav"),
 	"medkit": preload("res://audio/items/medkit.wav"),
-	"trauma_kit": preload("res://audio/items/medkit.wav"),
+	"trauma_kit": preload("res://audio/items/trauma_kit.wav"),   # (sound polish: its own, longer)
 	"painkillers": preload("res://audio/items/pills.wav"),     # (0.38.7)
 	"energy_drink": preload("res://audio/items/drink.wav"),
+	# (sound polish) Ready for when these become usable; today they are valuables, and these play nowhere yet.
+	"water": preload("res://audio/items/drink_water.wav"),
+	"beans": preload("res://audio/items/eat_can.wav"),
+	"ration": preload("res://audio/items/eat_ration.wav"),
+	"med_supplies": preload("res://audio/items/med_supplies.wav"),
 }
+
+## Sound polish (owner 2026-12): moving an item in the inventory sounds like what it is (`loot_sound`).
+const LOOT := {
+	"weapon": preload("res://audio/items/loot_weapon.wav"),
+	"ammo": preload("res://audio/items/loot_ammo.wav"),
+	"med": preload("res://audio/items/loot_med.wav"),
+	"food": preload("res://audio/items/loot_food.wav"),
+	"drink": preload("res://audio/items/loot_drink.wav"),
+	"valuable": preload("res://audio/items/loot_valuable.wav"),
+	"key": preload("res://audio/items/loot_key.wav"),
+	"gear": preload("res://audio/items/loot_gear.wav"),
+	"part": preload("res://audio/items/loot_part.wav"),
+	"paper": preload("res://audio/items/loot_paper.wav"),
+	"pouch": preload("res://audio/items/pouch.wav"),
+	"generic": preload("res://audio/items/loot_generic.wav"),
+}
+## Valuables that sound like something other than precious metal.
+const LOOT_VALUABLES := {
+	"beans": "food", "ration": "food", "water": "drink", "fuel_can": "drink", "med_supplies": "med",
+	"cash": "paper", "intel_novarra": "paper", "intel_exion": "paper", "formula": "paper",
+	"nine_file_1": "paper", "nine_file_2": "paper", "nine_file_3": "paper",
+	"duct_tape": "part", "scrap": "part", "bolts": "part", "wires": "part", "gunpowder": "part", "battery": "part",
+	"phone": "part", "laptop": "part", "cpu": "part", "gpu": "part", "hard_drive": "part", "mil_chip": "part",
+	"dog_tag": "key", "player_tag": "key", "bon_tag": "key",
+}
+## Dropping something on the ground, from the inventory.
+const DROP := preload("res://audio/items/drop.wav")
+
+## Sound polish: water (splash in, strokes, climbing out), ladders and bodies.
+const SPLASH_BIG := preload("res://audio/world/splash_big.wav")
+const SPLASH_SMALL := preload("res://audio/world/splash_small.wav")
+const SWIM: Array[AudioStream] = [preload("res://audio/world/swim1.wav"), preload("res://audio/world/swim2.wav"),
+	preload("res://audio/world/swim3.wav")]
+const WATER_OUT := preload("res://audio/world/water_out.wav")
+const RUNGS: Array[AudioStream] = [preload("res://audio/world/rung.wav"), preload("res://audio/world/rung2.wav"),
+	preload("res://audio/world/rung3.wav")]
+const LADDER_GRAB := preload("res://audio/world/ladder_grab.wav")
+const LADDER_OFF := preload("res://audio/world/ladder_off.wav")
+const BODY_FALL := preload("res://audio/world/body_fall.wav")
+const SPLASH_DB := -6.0
+const SWIM_DB := -12.0
+const WATER_RANGE := 25.0
 const PIN := preload("res://audio/items/pin.wav")
 ## World sounds others make (doors): heard this far.
 const DOOR_RANGE := 30.0
@@ -122,3 +169,48 @@ static func impact(world: Node, pos: Vector3, normal: Vector3, others := false) 
 		if surface != BoxMap.SURFACE_GROUND:
 			break
 	Effects.sound_at(world, IMPACTS[surface], pos, -8.0 + (OTHERS_IMPACT_DB if others else 0.0), 0.12, 1.0, 3.0, IMPACT_RANGE)
+	if surface == BoxMap.SURFACE_WATER:
+		Effects.water_splash(world, pos)   # (sound polish: a little spray where it went in)
+
+
+## Going into the water at `pos` (the surface), heard by you or (`own` false) out in the world (sound polish).
+static func splash(node: Node, pos: Vector3, fall_speed: float, own_sound := true) -> void:
+	if node == null or not node.is_inside_tree():
+		return
+	var big := fall_speed > 4.0
+	var db := clampf(SPLASH_DB - 6.0 + fall_speed * 0.8, SPLASH_DB - 6.0, SPLASH_DB + 4.0)
+	if own_sound:
+		own_soft(node, SPLASH_BIG if big else SPLASH_SMALL, db)
+	else:
+		at_soft(node.get_tree().current_scene, SPLASH_BIG if big else SPLASH_SMALL, pos, db, WATER_RANGE)
+	Effects.water_splash(node.get_tree().current_scene, pos, big)
+
+
+## Which `LOOT` sound moving item `id` makes (sound polish).
+static func loot_kind(id: String) -> String:
+	if not ItemDB.ITEMS.has(id):
+		return "generic"
+	match ItemDB.kind(id):
+		"weapon":
+			return "weapon"
+		"ammo":
+			return "ammo"
+		"heal":
+			return "med"
+		"drink":
+			return "drink"
+		"key":
+			return "key"
+		"armor", "helmet":
+			return "gear"
+		"backpack":
+			return "pouch"
+		"attachment", "throwable":
+			return "part"
+		"valuable":
+			return LOOT_VALUABLES.get(id, "valuable")
+	return "generic"
+
+
+static func loot_sound(id: String) -> AudioStream:
+	return LOOT[loot_kind(id)]
