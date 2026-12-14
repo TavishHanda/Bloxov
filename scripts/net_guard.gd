@@ -12,7 +12,7 @@ extends RefCounted
 ##     dropping items they never had, is refused. (What they bring in is still on trust until the online stash
 ##     moves to the server in the Stash update.)
 ##   - Strikes: each thing caught adds points that fade over time; a player who keeps cheating gets kicked
-##     (owner's call: undo + log, kick on repeats). There are no bans yet: those need accounts (Stash update).
+##     (owner's call: undo + log, kick on repeats). Bans are not decided here: they are an account matter (the account server's admin tools).
 ## Kept free of player/gun scripts (Network is an autoload, see net.gd's top).
 
 ## Kind -> [allowance refilled per second, most saved up]. The game sends states 20 times a second, a gun at most
@@ -50,6 +50,15 @@ const STRIKES := {
 	"extract": 4.0,     # said they extracted away from an open extract
 }
 
+## Strike kinds a bad connection can cause on its own (a lag spike bunches up moves, shots and timers). A kick for
+## only these says "connection problem" and never counts toward an auto-ban (0.40.16). Only the rest are clear cheats.
+const LAG_KINDS := ["flood", "speed", "teleport", "wall", "god", "extract"]
+## Said to a player kicked for lag-type strikes only.
+const LAG_KICK_TEXT := "Connection problem: you were disconnected to keep the raid fair. Check your connection and try again."
+const CONTACT := "contact@bloxov.com"
+## Added to a ban message so a player knows how to appeal.
+const APPEAL_TEXT := "If you think this is a mistake, email " + CONTACT + " with your username."
+
 ## Movement allowance: refills at MOVE_SPEED m/s up to MOVE_SLACK m (sprint is 5.15 m/s; the slack covers a
 ## lag spike of ~1.5 s, a shove, a vault). Upward the same with CLIMB_* (jumps, ladders, stairs, hills); falling
 ## is free. A move over TELEPORT m is a bigger strike.
@@ -71,6 +80,7 @@ var log_func := Callable()
 
 var _buckets := {}   # peer -> {kind: [left, time]}
 var _strikes := {}   # peer -> [points, time]
+var _hard := {}      # peer -> true once they've earned a strike that lag can't cause
 var _moves := {}     # peer -> {pos, time, flat, up, fixing}
 
 
@@ -92,9 +102,16 @@ func strike(peer: int, kind: String, detail: String, now: float) -> bool:
 	var old: Array = _strikes.get(peer, [0.0, now])
 	var points := maxf(float(old[0]) - (now - float(old[1])) * STRIKE_FADE, 0.0) + float(STRIKES.get(kind, 1.0))
 	_strikes[peer] = [points, now]
+	if not kind in LAG_KINDS:
+		_hard[peer] = true
 	if kind != "flood" and log_func.is_valid():
 		log_func.call("peer %d: %s (%s), %.1f strike points" % [peer, kind, detail, points])
 	return points >= KICK_AT
+
+
+## True if `peer` has earned any strike that a bad connection can't explain (so a kick is for cheating, not lag).
+func is_clear_cheat(peer: int) -> bool:
+	return _hard.has(peer)
 
 
 ## Current strike points (after fading).
@@ -160,6 +177,8 @@ func reset_moves(peer: int) -> void:
 func rebind(old: int, new: int) -> void:
 	if _strikes.has(old):
 		_strikes[new] = _strikes[old]
+	if _hard.has(old):
+		_hard[new] = true
 	forget(old)
 	_moves.erase(new)
 
@@ -167,6 +186,7 @@ func rebind(old: int, new: int) -> void:
 func forget(peer: int) -> void:
 	_buckets.erase(peer)
 	_strikes.erase(peer)
+	_hard.erase(peer)
 	_moves.erase(peer)
 
 

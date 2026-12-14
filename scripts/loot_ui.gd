@@ -12,7 +12,7 @@ extends Control
 ## The raid keeps running while this is open.
 
 const CELL := GridView.CELL
-const PICKUP_SOUND := preload("res://audio/mag_in.wav")
+const PICKUP_SOUND := preload("res://audio/mag_in.wav")   # (loading and unloading rounds; items sound like themselves, WorldSounds.loot_sound)
 ## Your character on the gear side (the PMC model, for now; owner: swap for new art later).
 const CHARACTER_MODEL := preload("res://assets/models/characters/pmc.glb")
 const PIXEL_MODEL_SCRIPT := preload("res://scripts/pixel_model.gd")
@@ -47,6 +47,8 @@ var repair_handler: Callable
 
 ## The stack being dragged (stays in its grid until dropped), where it came from, and its rotation.
 var drag_stack: ItemStack = null
+## Something went on the ground since the last move (its sound, sound polish).
+var _dropped := false
 var drag_from: GridInventory = null
 ## Set instead of drag_from when dragging an item out of an equipment slot.
 var drag_slot := ""
@@ -259,7 +261,7 @@ func move_stack(stack: ItemStack, from: GridInventory, to: GridInventory, cell: 
 		else:
 			from.changed.emit()
 		to.changed.emit()
-		_after_move()
+		_after_move(stack.id)
 		return true
 	if not to.fits(stack.id, cell.x, cell.y, rotated, stack if to == from else null):
 		return _swap(stack, from, to, merge_cell, rotated, cell)
@@ -273,7 +275,7 @@ func move_stack(stack: ItemStack, from: GridInventory, to: GridInventory, cell: 
 	# Heals bind themselves when they come in from outside (rearranging your own stuff keeps unbinds).
 	if inventory.grids().has(to) and not inventory.grids().has(from):
 		inventory.auto_bind(stack.id)
-	_after_move()
+	_after_move(stack.id)
 	return true
 
 
@@ -304,7 +306,7 @@ func _swap(stack: ItemStack, from: GridInventory, to: GridInventory, cell: Vecto
 		if _swap_at(stack, from, to, spot, rotated, old_spot):
 			if inventory.grids().has(to) and not inventory.grids().has(from):
 				inventory.auto_bind(stack.id)
-			_after_move()
+			_after_move(stack.id)
 			return true
 	return false
 
@@ -405,14 +407,14 @@ func quick_move(grid: GridInventory, stack: ItemStack) -> void:
 		grid.remove(stack)
 		inventory.equip(slot, stack)
 		UISounds.play(self, UISounds.EQUIP, -10.0)
-		_after_move()
+		_after_move(stack.id)
 		return
 	if ItemDB.max_stack(stack.id) == 1:
 		# Move the same object (keeps a gun's loaded rounds).
 		if _place_in_first(stack, destinations, grid.remove.bind(stack)):
 			if to_player:
 				inventory.auto_bind(stack.id)
-			_after_move()
+			_after_move(stack.id)
 		else:
 			_no_room(to_player)
 		return
@@ -430,7 +432,7 @@ func quick_move(grid: GridInventory, stack: ItemStack) -> void:
 		grid.changed.emit()
 	if to_player:
 		inventory.auto_bind(stack.id)
-	_after_move()
+	_after_move(stack.id)
 
 
 ## Puts `stack` in the first free spot of the first grid in `grids` that has room. `before_place` (if valid)
@@ -468,7 +470,7 @@ func equip_from_grid(grid: GridInventory, stack: ItemStack, slot: String) -> boo
 	if old != null:
 		_stow(old, grid, old_cell)
 	UISounds.play(self, UISounds.EQUIP, -10.0)
-	_after_move()
+	_after_move(stack.id)
 	return true
 
 
@@ -533,7 +535,7 @@ func swap_backpacks() -> bool:
 			_stow(stack, null, Vector2i.ZERO)
 		inventory.auto_bind(stack.id)
 	UISounds.play(self, UISounds.EQUIP, -10.0)
-	_after_move()
+	_after_move("backpack_small")
 	_rebuild_layout.call_deferred()
 	return true
 
@@ -548,7 +550,7 @@ func unequip_to_grid(slot: String, grid: GridInventory, cell: Vector2i, rotated:
 	inventory.unequip(slot)
 	stack.set_spot(cell, rotated)
 	grid.place(stack)
-	_after_move()
+	_after_move(stack.id)
 	return true
 
 
@@ -569,7 +571,7 @@ func unequip_to_inventory(slot: String) -> void:
 		return
 	var stack := inventory.unequip(slot)
 	_stow(stack, null, Vector2i.ZERO)
-	_after_move()
+	_after_move(stack.id)
 
 
 ## Puts a loose stack somewhere sensible: `preferred` at `cell`, any of your grids, the container or stash,
@@ -589,6 +591,8 @@ func _stow(stack: ItemStack, preferred: GridInventory, cell: Vector2i) -> void:
 
 ## Nowhere to put it: in a raid it drops on the ground; in the hideout the stash grows to fit it.
 func _drop_or_overflow(stack: ItemStack) -> void:
+	if player != null:
+		_dropped = true   # (_after_move plays the drop sound)
 	if player != null and Network.main.in_online_raid():
 		# Online, the server makes the bag (so everyone sees the same one).
 		Network.main.drop_items([GridInventory.stack_data(stack)])
@@ -619,8 +623,15 @@ func can_drop_on_slot(slot: String) -> bool:
 	return current == null or current == drag_stack or (drag_slot == "" and inventory.can_unequip(slot))
 
 
-func _after_move() -> void:
-	Effects.sound(get_tree().current_scene, PICKUP_SOUND, -10.0)
+## `id`: what moved (its sound, by kind: sound polish); "mag" for rounds going in or out of a gun.
+func _after_move(id := "") -> void:
+	if _dropped:
+		Effects.sound(get_tree().current_scene, WorldSounds.DROP, -8.0)
+	elif id == "mag" or (id == "" and drag_stack == null):
+		Effects.sound(get_tree().current_scene, PICKUP_SOUND, -10.0)
+	else:
+		Effects.sound(get_tree().current_scene, WorldSounds.loot_sound(id if id != "" else drag_stack.id), -9.0)
+	_dropped = false
 	if _has_container() and container.pack != null:
 		# (a backpack went into or out of a body's backpack slot: its contents grid grows or goes, 0.38.9)
 		var size := Vector2i(container.pack.width, container.pack.height)
@@ -834,7 +845,7 @@ func attach_from_grid(from: GridInventory, part: ItemStack, gun: ItemStack, gun_
 	_return_parts(result, gun.id, from if from != null else gun_grid, spot)
 	(gun_grid if gun_grid != null else from).changed.emit()
 	_say("%s on the %s" % [ItemDB.display_name(part.id), ItemDB.display_name(gun.id)])
-	_after_move()
+	_after_move(part.id)
 
 
 ## Takes the attachment in `slot` off `gun` (in `gun_grid`, or equipped when null).
@@ -845,7 +856,7 @@ func detach(gun: ItemStack, slot: String, gun_grid: GridInventory) -> void:
 	_return_parts(result, gun.id, gun_grid, Vector2i(-1, -1))
 	if gun_grid != null:
 		gun_grid.changed.emit()
-	_after_move()
+	_after_move(gun.id)
 
 
 ## [attachment id or "", spare rounds, found] from Inventory.attach/detach: puts them in `grid` (at `cell` if it
@@ -922,7 +933,7 @@ func load_gun(gun: ItemStack, from_stack: ItemStack = null, from_grid: GridInven
 	gun.loaded += taken
 	inventory.changed.emit()
 	_say("Loaded %d into the %s (%d/%d)" % [taken, ItemDB.display_name(gun.id), gun.loaded, int(ItemDB.weapon_stats(gun)["mag"])])
-	_after_move()
+	_after_move("mag")
 	_refresh_views()
 	return taken
 
@@ -951,7 +962,7 @@ func unload_gun(gun: ItemStack, grid: GridInventory) -> bool:
 	gun.loaded = left   # (whatever found no room stays in the gun)
 	inventory.changed.emit()
 	_say("Unloaded the %s" % ItemDB.display_name(gun.id))
-	_after_move()
+	_after_move("mag")
 	_refresh_views()
 	return true
 
@@ -1132,7 +1143,7 @@ func _on_slot_menu(action: int) -> void:
 			var stack := inventory.unequip(slot)
 			if not _place_in_first(stack, into):
 				_drop_or_overflow(stack)
-			_after_move()
+			_after_move(stack.id)
 
 
 func _no_room(to_player: bool) -> void:
@@ -1162,7 +1173,7 @@ func drop_to_ground(grid: GridInventory, stack: ItemStack) -> void:
 		return
 	grid.remove(stack)
 	_drop_or_overflow(stack)
-	_after_move()
+	_after_move(stack.id)
 
 
 ## Drop on the ground, or into the open container / stash.
@@ -1174,7 +1185,7 @@ func drop_stack(grid: GridInventory, stack: ItemStack) -> void:
 		return
 	grid.remove(stack)
 	_drop_or_overflow(stack)
-	_after_move()
+	_after_move(stack.id)
 
 
 # --- Info / labels ---------------------------------------------------------------

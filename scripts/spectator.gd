@@ -4,7 +4,8 @@ extends Control
 ## going straight back.
 ## A camera follows them over the shoulder (pulled in so walls don't block it); at the top, a gunmetal plate says
 ## SPECTATING and their name, with a BACK TO HIDEOUT button under it. Once they're out (extracted, dead, left),
-## `finished` brings the end-of-raid screen back.
+## `finished` brings the end-of-raid screen back. When the one you watch is out but another teammate is still in, it
+## moves on to them by itself; NEXT TEAMMATE (key: the "spectate_next" action, a button on touch) cycles by hand.
 
 signal finished
 
@@ -18,6 +19,7 @@ var watching: RemotePlayer = null
 var camera: Camera3D
 var _plate: Control
 var _button: Button
+var _next_button: Button
 
 
 func _init() -> void:
@@ -34,6 +36,12 @@ func _init() -> void:
 	LootUI.style_button(_button, 20)
 	_button.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/hideout_world.tscn"))
 	add_child(_button)
+	_next_button = Button.new()
+	_next_button.focus_mode = Control.FOCUS_NONE
+	LootUI.style_button(_next_button, 20)
+	_next_button.pressed.connect(next_teammate)
+	_next_button.visible = false
+	add_child(_next_button)
 
 
 func _ready() -> void:
@@ -48,6 +56,11 @@ func _ready() -> void:
 	_button.offset_right = 110
 	_button.offset_top = PLATE_TOP + PLATE_SIZE.y + 10
 	_button.offset_bottom = PLATE_TOP + PLATE_SIZE.y + 50
+	_next_button.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_next_button.offset_left = -110
+	_next_button.offset_right = 110
+	_next_button.offset_top = PLATE_TOP + PLATE_SIZE.y + 58
+	_next_button.offset_bottom = PLATE_TOP + PLATE_SIZE.y + 98
 
 
 ## A teammate we could watch (in the raid, not dead or extracted; downed is fine), or 0.
@@ -85,6 +98,7 @@ func start(peer: int) -> bool:
 	camera.make_current()
 	visible = true
 	_plate.queue_redraw()
+	_refresh_next_button()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	return true
 
@@ -93,6 +107,7 @@ func stop() -> void:
 	if not visible:
 		return
 	visible = false
+	_next_button.visible = false
 	watching = null
 	finished.emit()
 
@@ -101,9 +116,64 @@ func _process(_delta: float) -> void:
 	if not visible:
 		return
 	if watching == null or not is_instance_valid(watching) or not _can_watch(watching):
-		stop()
+		# They're out: on to another teammate still in the raid, or back to the end screen when nobody is.
+		if not _switch(watching.peer_id if watching != null and is_instance_valid(watching) else -1):
+			stop()
 		return
 	update_camera()
+	_refresh_next_button()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if visible and event.is_action_pressed("spectate_next"):
+		next_teammate()
+		get_viewport().set_input_as_handled()
+
+
+## Everyone we could watch right now, by peer id.
+func candidates() -> Array[RemotePlayer]:
+	var list: Array[RemotePlayer] = []
+	for node in RaidScope.nodes(self, RemotePlayer.GROUP):
+		var body := node as RemotePlayer
+		if body != null and _can_watch(body):
+			list.append(body)
+	list.sort_custom(func(a: RemotePlayer, b: RemotePlayer) -> bool: return a.peer_id < b.peer_id)
+	return list
+
+
+## Watches the next teammate along (wraps round). False if there's nobody else.
+func next_teammate() -> bool:
+	return _switch(watching.peer_id if watching != null and is_instance_valid(watching) else -1)
+
+
+## Moves to the first watchable teammate after `after_peer` (wrapping), skipping `after_peer` itself.
+func _switch(after_peer: int) -> bool:
+	var list := candidates()
+	var pick: RemotePlayer = null
+	for body in list:
+		if body.peer_id > after_peer:
+			pick = body
+			break
+	if pick == null:
+		for body in list:
+			if body.peer_id != after_peer:
+				pick = body
+				break
+	if pick == null:
+		return false
+	watching = pick
+	update_camera()
+	_plate.queue_redraw()
+	_refresh_next_button()
+	return true
+
+
+func _refresh_next_button() -> void:
+	var several := candidates().size() > 1
+	_next_button.visible = several
+	if several:
+		var key := "" if TouchInput.active else "  [%s]" % Keybinds.cap("spectate_next")
+		_next_button.text = "NEXT TEAMMATE" + key
 
 
 func _can_watch(body: RemotePlayer) -> bool:

@@ -2,7 +2,7 @@ class_name GunStatBars
 extends HBoxContainer
 ## A gun's stats as bars in the inventory's details area (0.15.12, owner OK'd): damage, fire rate, range, control,
 ## handling and quiet, so guns can be compared without firing them. Attachments show as a green gain or a red loss
-## on top of the bare gun's bar. Empty (but keeping its height) for anything that isn't a gun.
+## on top of the bare gun's bar. A worn gun's bars show its wear (its spread is wider). Empty (but keeping its height) for anything that isn't a gun.
 
 const STATS := ["DAMAGE", "FIRE RATE", "RANGE", "CONTROL", "HANDLING", "QUIET"]
 const BAR_SIZE := Vector2(64, 8)
@@ -43,7 +43,10 @@ func show_gun(stack: ItemStack) -> void:
 		clear()
 		return
 	var bare := scores(ItemDB.item(stack.id))
-	var now := scores(ItemDB.weapon_stats(stack))
+	# (0.27.0 wear: a worn gun spreads more, so its CONTROL and RANGE bars show it as a red loss)
+	var worn := ItemDB.weapon_stats(stack)
+	worn["spread"] = float(worn["spread"]) * ItemDB.wear_spread(stack)
+	var now := scores(worn)
 	for i in _bars.size():
 		_values[i] = [bare[i], now[i]]
 		_bars[i].queue_redraw()

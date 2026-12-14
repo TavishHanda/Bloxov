@@ -1039,7 +1039,8 @@ func _allowed_places(others: Array = []) -> Array:
 	return out
 
 
-## (0.36.12) How much threat another AI is (THREAT_*): by its kind (net_kind: 0 scav, 1 Raider, 2 sniper, 3 Bon).
+## (0.36.12) How much threat another AI is (THREAT_*): by its kind (net_kind: 0 scav, 1 Raider, 2 sniper, 3 Bon,
+## 10-12 Riptide's bosses).
 static func threat_of(other: Scav) -> float:
 	if other is PmcAI:
 		return THREAT_BOT
@@ -1048,18 +1049,9 @@ static func threat_of(other: Scav) -> float:
 			return THREAT_RAIDER
 		2:
 			return THREAT_SNIPER
-		3:
+		3, 10, 11, 12:
 			return THREAT_BOSS
 	return THREAT_SCAV
-
-
-## Another bot is going to, or looting, this place now.
-func _bot_going_to(p: Dictionary) -> bool:
-	for other in _others():
-		var bot := other as PmcAI
-		if bot != null and not bot.place.is_empty() and bot.place["id"] == p["id"]:
-			return true
-	return false
 
 
 ## A weighted pick by loot value; a cautious bot that heard shots lately mostly picks places the other way.
@@ -1411,13 +1403,6 @@ func _others_at() -> Array:
 			continue
 		out.append([other.global_position, other is PmcAI, other, other.global_position + _flat(other.velocity) * LOOK_AHEAD])
 	return out
-
-
-func _non_bot_near(pos: Vector3, dist: float) -> bool:
-	for o: Array in _others_at():
-		if not o[1] and (o[0] as Vector3).distance_to(pos) < dist:
-			return true
-	return false
 
 
 ## [position, distance] of the nearest non-bot AI to `pos` (INF if none).

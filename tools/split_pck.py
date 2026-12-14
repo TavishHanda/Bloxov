@@ -26,6 +26,7 @@ GROUPS = [
     ("assets/models/buildings/", "buildings", 4),
     ("assets/models/outdoor/", "outdoor", 2),
     ("assets/models/far/", "far", 2),
+    ("audio/music/", "music", 1),   # (sound polish: ~1.3 MB that rarely changes, so the browser keeps it)
     # (0.40.21, owner: a new player waits 30-40 s: raid-only things the title and hideout never load)
     ("assets/models/props/cars/", "raid", 1),
     ("assets/textures/trees/", "raid", 1),

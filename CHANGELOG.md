@@ -40,6 +40,38 @@ stuff". Step 1 of the fast-loading plan they OK'd (2026-12-14: lag fix, smaller 
   half the connection. START RAID switches to full speed if any are still to come. Each file goes straight into one
   buffer of its size (no second copy joined at the end).
 
+## 0.40.18 (Release polish)
+The owner (2026-12-13) OK'd everything in the Dec 13 deep-dive (eight agents read every part of the game) except
+The Park, which is still being built. net_version 36 -> 37 (boss kinds, gun parts and shots changed on the wire).
+- **Riptide's bosses are their own people:** Raijin (all black, Altyn helmet, heavy vest, gas mask), Ace (tan kit,
+  glasses) and Orbit (black helmet, pale beard, multicam) no longer use Bon's body and voice. Online, clients build
+  each boss from his own scene (`NetRaid.ENEMY_SCENES` is now a kind -> scene table; Raijin 10, Ace 11, Orbit 12).
+- **Other guns show their attachments:** AI guns show the parts they'll drop; other players' fitted parts are sent
+  when they change (server-checked) and shown on their gun. Other players' shots now have a muzzle flash.
+- **Server shot noise matches solo:** the Muzzle Brake's louder shot applies online, and a Heavy Suppressor only
+  counts when it's fitted, not just carried.
+- **Sound pass:** water splashes, swim strokes, climb-out drips and a water bullet impact with spray; pickup sounds by
+  item kind (was the magazine sound for everything); the knife's own swing, stab and wall hit with sparks; trauma kit
+  and drop sounds; scav deaths thud instead of pop; ladder grab and let-go and varied rungs; the Reaper has its own
+  shot. (`tools/make_polish_sounds.py`)
+- **Music:** a title theme, a quiet hideout bed (fades out while the radio or jukebox plays) and raid-start, extract
+  and death stings; no music during raids. New Music slider. (`scripts/music.gd`, `tools/make_music.py`; the slim web
+  engine turns OGG back on for it.)
+- **Spectating** moves on to the next teammate when the one you watch dies or leaves; NEXT TEAMMATE (N, or a touch
+  button) cycles.
+- **The raid map knows floors:** arrows on markers above or below you, and the bunker, cargo hold, engine room deck
+  and Site Zero light up when you're in them.
+- **Tutorial** covers quests, the workbench and materials locker, and the expedition truck.
+- **The crosshair opens with your spread**; gun stat bars include wear.
+- **Small fixes:** "F3 debug" gone from the controls hint; NO SPARE AMMO when you reload with none (reserve turns
+  red); RESET TO DEFAULTS in OPTIONS; KEYS in the in-raid pause menu; a proper grenade model with a flash; four decor
+  unlocks that could never be earned now need $250k / 40 raids / $500k / 40 extracts; "jobs done" counts only jobs;
+  the gem-pack buttons are hidden until they go on sale (`GEM_PACKS_ON`); friendly error messages; tidy-ups.
+- **Launch safety:** the server address can be moved by editing `web/server.json` on the website (`ServerAddress`);
+  connection-type strikes kick with a neutral message and no longer count toward bans, and ban/cheat messages say
+  how to appeal (contact@bloxov.com); save migrations instead of a reset on a version change; `admin.js delete`; the
+  Windows exe gets the Bloxov icon and name; a 1024 px icon for the stores.
+
 ## 0.40.17 (Hideout crew polish)
 The owner (2026-12-13): the hideout felt unpolished: arms see-through on people walking past, necks turned too far,
 odd arm moves, and the couch pair not even holding controllers. Looks only (never synced, never on the server).

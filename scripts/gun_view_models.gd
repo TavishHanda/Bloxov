@@ -131,7 +131,7 @@ static func aim_place(model: Node3D, ads: Vector3) -> Vector3:
 
 # --- Attachments on the gun (0.15.6; models 0.18.1) ----------------------------------
 
-## Shows `attachments` (slot -> id) on first-person `model`: their models (assets/models/guns/att_<id>.glb) under an
+## Shows `attachments` (slot -> id) on first-person `model` (or a held gun, HeldGun.dress): their models (assets/models/guns/att_<id>.glb) under an
 ## "Attachments" node, the mag stretched for an extended mag, the muzzle moved out past a barrel part. `muzzle_rest` is
 ## where the muzzle sits bare. Returns how far the optic raises the sight line (aiming lowers the gun by that much).
 ## 0.35.28: the same attachments as last time are left on (switching guns used to take them off and build them again,
@@ -148,6 +148,7 @@ static func dress(model: Node3D, key: String, attachments: Dictionary, muzzle_re
 	holder.name = "Attachments"
 	model.add_child(holder)
 	var art := model.get_node("Art") as Node3D
+	holder.position = art.position   # (a held gun's Art sits off its grip, HeldGun.show; first person's at 0)
 	var muzzle := model.get_node("Muzzle") as Node3D
 	muzzle.position = muzzle_rest
 	var mag := art.get_node_or_null("Mag") as Node3D
@@ -182,7 +183,7 @@ static func dress(model: Node3D, key: String, attachments: Dictionary, muzzle_re
 			"scope", "sight":
 				raise = mount.position.y + (part.get_node("Line") as Node3D).position.y - sight_height(model)
 			"barrel":
-				part.position = muzzle_rest
+				part.position = muzzle_rest - art.position
 				var end := part.get_node_or_null("End") as Node3D
 				if end != null:
 					muzzle.position = muzzle_rest + end.position

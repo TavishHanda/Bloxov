@@ -7,6 +7,7 @@ done at runtime there).
 
 Run from the repo root:  python tools/make_sound_variants.py
 Check the levels:          python tools/make_sound_variants.py --check
+One base only:             python tools/make_sound_variants.py --only reaper
 
 Rules (see docs/SOUND_2_PLAN.md §3.2):
 - Same format as the rest: 22 050 Hz, mono, 16-bit.
@@ -31,6 +32,7 @@ BASES = {
     "wasp": "shot_wasp.wav",
     "mauler": "shot_mauler.wav",
     "lancer": "shot_lancer.wav",
+    "reaper": "shot_reaper.wav",   # (sound polish: the Reaper's own, tools/make_polish_sounds.py)
 }
 # 0.30.0: distance and room; 0.30.1: floor (the blocker is a floor/ceiling) and behind (the shooter is behind you).
 VARIANTS = ("mid", "far", "room", "room_far", "floor", "behind")
@@ -218,7 +220,8 @@ if __name__ == "__main__":
     if "--check" in sys.argv:
         check()
     else:
-        for base_name in BASES:
+        only = sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else list(BASES)
+        for base_name in only:
             build(base_name)
             print(f"built {base_name}: {', '.join(VARIANTS)}")
         print(f"written to {GUNS}")

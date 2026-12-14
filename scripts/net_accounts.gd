@@ -228,9 +228,13 @@ func _bind(peer: int, reply: Dictionary) -> void:
 
 
 ## The anti-cheat kicked them (Net.kick). Kicked again on the same day: banned.
-func kicked(peer: int, reason: String) -> void:
+## `counts` false (a connection-problem kick): logged only, never toward a ban.
+func kicked(peer: int, reason: String, counts := true) -> void:
 	var record: Dictionary = by_peer.get(peer, {})
 	if record.is_empty():
+		return
+	if not counts:
+		net._log("%s kicked (connection problem, not counted): %s" % [record["username"], reason])
 		return
 	var account: String = record["account_id"]
 	kicks[account] = int(kicks.get(account, 0)) + 1

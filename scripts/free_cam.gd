@@ -11,10 +11,10 @@ extends Node
 ## Not for scouting (0.31.13, owner: "make sure it's not exploitable"): it stays within LEASH of your character and
 ## can't go through walls, doors, windows or the ground, and must keep your character in sight (no round corners or
 ## in through doors), so it can't find scavs or loot you couldn't see from where you stand.
-## TEMP playtest switch (0.35.29, owner 2026-11-17: "make it so you can free cam anywhere ... to help explore and find
+## Playtest switch (0.35.29, owner 2026-11-17: "make it so you can free cam anywhere ... to help explore and find
 ## bugs"): while `playtest_anywhere` is on, it works in the walkable hideout too, and flies anywhere (no leash, through
 ## walls). Still offline PvE only (owner, 0.35.30 and 0.39.12): never online (PvP raids, the hideout while connected).
-## Set it back to false before release.
+## Off (false) in releases.
 
 ## Flying speeds (m/s); the mouse wheel steps through them.
 const SPEEDS: Array[float] = [1.0, 2.5, 5.0, 10.0, 20.0]
@@ -40,7 +40,7 @@ const WALL_GAP := 0.25
 
 enum TimeMode { NORMAL, SLOW, FROZEN }
 
-## TEMP (see the header): free camera in the hideout too, flying anywhere. false = solo raids only, leashed, stopped by walls.
+## Playtest switch (see the header; off): free camera in the hideout too, flying anywhere. false = solo raids only, leashed, stopped by walls.
 static var playtest_anywhere := false
 
 const STAND_IN_SCENE := preload("res://scenes/remote_player.tscn")
@@ -276,7 +276,7 @@ func fly(dt: float) -> void:
 ## in sight of it (otherwise it stays at `from`).
 func blocked_move(from: Vector3, to: Vector3) -> Vector3:
 	if playtest_anywhere:
-		return to   # (TEMP playtest: anywhere, through anything)
+		return to   # (playtest switch: anywhere, through anything)
 	var space := body().get_world_3d().direct_space_state
 	var target := to
 	for i in 2:   # (a second try slides along the first wall)

@@ -21,7 +21,7 @@ const SECTIONS: Array[String] = [
 	"movement", "stealth", "jump", "reacts", "vault", "window_vault", "bushes_bars", "fall", "stuck", "ladder", "prone", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
-	"sound", "netlock", "web_packs", "web_engine", "raid_prep",
+	"sound", "sound_polish", "netlock", "web_packs", "web_engine", "raid_prep",
 ]
 ## Sections that build on what an earlier one left behind. Running one also runs these (recursively).
 const NEEDS := {
@@ -229,6 +229,22 @@ func _section_shoot() -> void:
 
 
 func _section_reload() -> void:
+	# No spare ammo (polish): R says so under the crosshair; it doesn't reload.
+	var spare := gun.reserve
+	var mag_now := gun.in_mag
+	inv.take(gun.ammo_id, spare)
+	gun.in_mag = maxi(gun.mag_size - 1, 0)
+	gun.start_reload()
+	_check(not gun.is_reloading and gun.no_ammo_until > Time.get_ticks_msec(), "R with no spare ammo shows the no-ammo prompt")
+	gun.no_ammo_until = 0
+	inv.add(gun.ammo_id, spare)
+	gun.in_mag = mag_now
+	# RESET TO DEFAULTS (polish) and decor jobs only count real jobs.
+	GameSettings.volume = 0.1
+	GameSettings.sensitivity = 2.0
+	GameSettings.reset_defaults()
+	_check(is_equal_approx(GameSettings.volume, GameSettings.DEFAULT_VOLUME) and is_equal_approx(GameSettings.sensitivity, 1.0),
+		"RESET TO DEFAULTS puts the settings back")
 	var hand := gun.model.get_node("Hands/hound_L") as Node3D
 	var mag := gun.model.get_node("Art/Mag") as Node3D
 	var hand_rest := hand.position
@@ -1278,6 +1294,7 @@ func _section_items() -> void:
 	await physics_frame
 	var blast := Grenade.spawn(main, near_scav.global_position + Vector3(2, 0.2, 0), Vector3.ZERO)
 	blast.fuse = 0.05
+	_check(blast.get_child_count() > 3, "a thrown grenade is a little blocky model, not one box (polish)")
 	await create_timer(0.2).timeout
 	_check(not is_instance_valid(blast) and (not is_instance_valid(near_scav) or near_scav.health.current < near_scav.health.max_health)
 		and far_scav.health.current == far_scav.health.max_health, "a grenade 2 m from a scav kills or hurts it, one 14 m off isn't touched")
@@ -4011,6 +4028,15 @@ func _section_tutorial() -> void:
 	await walk.call(func() -> void: world.open_menu("guns"))
 	_check(guide.step_id() == "trader_info", "a trader's screen: what traders do")
 	await walk.call(func() -> void: world.close_menu())
+	# Polish: the quest board, the workbench + materials locker and the expedition truck get steps too (real stations).
+	for pair: Array in [["quests", "Guns"], ["workbench", "workbench"], ["garage", "garage"]]:
+		var at: String = pair[0]
+		_check(guide.step_id() == at and guide.target() != null and guide.target().name == at, "tutorial: the %s step points at its station" % at)
+		await walk.call(func() -> void: world.open_menu(String(pair[1]).to_lower() if at != "quests" else world.quest_trader()))
+		_check(guide.step_id() == at + "_info", "tutorial: %s open, its info card" % at)
+		await walk.call(func() -> void: world.close_menu())
+	_check(not Tutorial.STEPS.any(func(e: Dictionary) -> bool: return String(e["text"]).contains("doing a trader")) and not Tutorial.TOUCH_STEPS["trader_info"].contains("doing a trader"),
+		"tutorial: trader levels are worded as quests")
 	_check(guide.step_id() == "raid" and Profile.tutorial["step"] == Tutorial.DONE and not guide._skip.visible,
 		"last step, the war table: the tutorial counts as done")
 	world.queue_free()
@@ -4962,9 +4988,31 @@ func _section_net() -> void:
 	_check(spectator.start(78) and spectator.visible and spectator.camera.current, "spectating a teammate switches to a camera on them")
 	var behind := spectator.camera.global_position - mate.global_position
 	_check(behind.z > 1.5 and behind.y > 1.5 and absf(behind.x) < 0.5, "the camera is behind their head, looking where they look (%s)" % behind)
+	# Polish: a second teammate is still in. The watched one dying moves the camera on instead of ending it.
+	net_raid.sync_remotes({78: [mate.global_position, 0.0, 0.0, 0.0, 0],
+		79: [mate.global_position + Vector3(4, 0, 0), 0.0, 0.0, 0.0, 0]})
+	var mate2: RemotePlayer = net_raid.remotes.get(79)
+	mate2.push_state([mate2.global_position, 0.0, 0.0, 0.0, 0])
+	mate2.update_view(Time.get_ticks_msec() / 1000.0, 0.016)
+	spectator._process(0.016)
+	_check(spectator._next_button.visible and spectator._next_button.text.contains("NEXT TEAMMATE"),
+		"two teammates in: a NEXT TEAMMATE button shows (%s)" % spectator._next_button.text)
+	_check(spectator.next_teammate() and spectator.watching == mate2 and spectator.next_teammate() and spectator.watching == mate,
+		"next teammate cycles 78 -> 79 -> 78")
+	var spec_event := InputEventAction.new()
+	spec_event.action = "spectate_next"
+	spec_event.pressed = true
+	spectator._unhandled_input(spec_event)
+	_check(spectator.watching == mate2, "the spectate_next key cycles too (default N)")
+	mate2.shown = [mate2.global_position, 0.0, 0.0, 0.0, Hitbox.FLAG_DEAD]
+	spectator._process(0.016)
+	_check(spectator.visible and ended.is_empty() and spectator.watching == mate and not spectator._next_button.visible,
+		"the watched teammate dies with another still in: on to the other, no end screen")
 	mate.shown = [mate.global_position, 0.0, 0.0, 0.0, RemotePlayer.FLAG_EXTRACTED]
 	spectator._process(0.016)
 	_check(not spectator.visible and ended == [true], "once they're out, back to the end-of-raid screen")
+	net_raid.sync_remotes({78: [mate.global_position, 0.0, 0.0, 0.0, 0]})
+	await _frames(1)
 	_check(not spectator.start(999), "nobody to watch: no spectating")
 	_check(hud.end_screen.summary().get("spectate", "x") == "" and Spectator.watchable_teammate() == 0, "offline there's nobody to spectate")
 	# 0.16.11 (owner): extracted online with a teammate still in, you can spectate them too.
@@ -5273,6 +5321,11 @@ func _section_pvp_accounts() -> void:
 	await _until(func() -> bool: return fake.accounts["alpha_2"]["banned"] != "")
 	_check(fake.accounts["alpha_2"]["banned"] != "", "kicked twice in a day: the account is banned")
 	fake.accounts["alpha_2"]["banned"] = ""
+	server.accounts.kicked(a_id, "lag", false)
+	server.accounts.kicked(a_id, "lag", false)
+	server.accounts.kicked(a_id, "lag", false)
+	await _frames(10)
+	_check(fake.accounts["alpha_2"]["banned"] == "", "connection-problem kicks never count toward a ban")
 	a.account("delete", {})
 	await _until(func() -> bool: return said[a][-1][0] == "delete")
 	a.account("sign_in", {"username": "alpha_2", "password": "long password 2"})
@@ -6203,6 +6256,31 @@ func _section_pvp() -> void:
 	c1.send_shot(Vector3(0, 1.5, -4), too_many, "shotgun")
 	await _until(func() -> bool: return got["hits"].size() >= 7)
 	_check(got["hits"].size() == 7 and got["hits"][6] == [8 * 14, false], "8 shotgun pellets up close: one hit of 112 (%s)" % str(got["hits"]))
+	# The parts on a player's gun (0.40.x): the server keeps them, tells the rest of the raid, and a shot's noise comes
+	# from them exactly like solo's (a Muzzle Brake is louder; a Heavy Suppressor counts only when it's fitted).
+	var bare_noise := float(ItemDB.weapon_stats(ItemStack.new("ak"))["noise"])
+	c1.send_gun_parts("ak", {"barrel": "muzzle_brake", "scope": "not_a_part", "grip": "drum_mag"})
+	await _until(func() -> bool: return c2.remote_parts.has(c1_id))
+	_check(c2.remote_parts.get(c1_id) == ["ak", {"barrel": "muzzle_brake"}] and server._fitted.get(c1_id) == ["ak", {"barrel": "muzzle_brake"}],
+		"a player's gun parts reach the others in the raid (only real parts that fit) (%s)" % [c2.remote_parts.get(c1_id)])
+	var c1_carried: Dictionary = server._carried.get_or_add(c1_id, {})
+	c1_carried["muzzle_brake"] = 1
+	_check(is_equal_approx(float(ItemDB.weapon_stats(server.fitted_gun(c1_id, "ak"))["noise"]), bare_noise * 1.15)
+		and not ItemDB.has_suppressor(server.fitted_gun(c1_id, "ak")), "online a Muzzle Brake makes shots louder, like solo")
+	_check(server.fitted_gun(c1_id, "pistol").attachments.is_empty(), "another gun than the one they said: no parts")
+	c1_carried.erase("muzzle_brake")
+	_check(server.fitted_gun(c1_id, "ak").attachments.is_empty(), "parts they don't carry don't count")
+	c1_carried["heavy_suppressor"] = 1
+	_check(not ItemDB.has_suppressor(server.fitted_gun(c1_id, "ak")), "a Heavy Suppressor only carried (not fitted) doesn't quiet the gun")
+	c1.send_gun_parts("ak", {"barrel": "heavy_suppressor"})
+	await _until(func() -> bool: return server._fitted.get(c1_id, ["", {}])[1].get("barrel", "") == "heavy_suppressor")
+	_check(is_equal_approx(float(ItemDB.weapon_stats(server.fitted_gun(c1_id, "ak"))["noise"]), bare_noise * 0.4)
+		and ItemDB.has_suppressor(server.fitted_gun(c1_id, "ak")), "fitted, the Heavy Suppressor quiets it like solo")
+	var said_parts: String = c1._sent_parts
+	c1.send_gun_parts("ak", {"barrel": "heavy_suppressor"})
+	_check(c1._sent_parts == said_parts, "the same parts aren't sent again")
+	c1_carried.erase("heavy_suppressor")
+	c1.send_gun_parts("", {})
 	c2.send_state([Vector3(0, 0.1, -10), 0.0, 0.0, 0.0, RemotePlayer.FLAG_DEAD])
 	await _until(func() -> bool: return got["kills"] == 1)
 	_check(got["kills"] == 1 and got.get("target") == "player", "the killer is told about the kill (and that it was a player)")
@@ -6280,6 +6358,28 @@ func _section_online_ai() -> void:
 	net_raid.on_player_fired(5, near_you + Vector3(0, 1.5, 4), near_you + Vector3(0, 1.5, 20), "not_a_gun", false)
 	_check(main.get_children().filter(func(n: Node) -> bool: return n is AudioStreamPlayer3D).size() == sounds_before + 1,
 		"another player's shot plays where they stand (0.15.28)")
+	# Another player's gun shows the parts on it (relayed by the server, Network.remote_parts), and their shot flashes
+	# at its muzzle like ours (its size from the gun with those parts).
+	HeldGun.dress_headless = true   # (looks are never built headless; the test builds them to check)
+	Network.main.remote_parts[77] = ["ak", {"barrel": "suppressor", "scope": "holo_sight"}]
+	var armed_ak := RemotePlayer.FLAG_ARMED | (AILoadouts.NET_GUNS.find("ak") << Hitbox.GUN_SHIFT)
+	net_raid.sync_remotes({77: [near_you + Vector3(0, 0.1, 6), 0.0, 0.0, 0.0, armed_ak]})
+	var other_body: RemotePlayer = net_raid.remotes.get(77)
+	other_body.update_view(Time.get_ticks_msec() / 1000.0, 0.016)
+	var their_gun := other_body.gun_model
+	var their_parts := their_gun.get_node_or_null("Attachments")
+	_check(their_gun.get_meta("gun", "") == "ak" and their_parts != null and their_parts.get_child_count() == 2,
+		"another player's held gun shows the parts on it (%s)" % [their_parts.get_child_count() if their_parts else -1])
+	var parts_ak := ItemStack.new("ak")
+	parts_ak.attachments = {"barrel": "suppressor", "scope": "holo_sight"}
+	net_raid.on_player_fired(77, near_you + Vector3(0, 1.5, 6), near_you + Vector3(0, 1.5, 30), "ak", true)
+	var their_flash := their_gun.get_node_or_null("Muzzle/Flash") as Node3D
+	_check(their_flash != null and their_flash.visible and is_equal_approx(their_flash.scale.x, float(ItemDB.weapon_stats(parts_ak).get("flash", 1.0))),
+		"their shot flashes at their gun's muzzle, sized like our own")
+	other_body._process(0.1)
+	_check(not their_flash.visible, "and the flash is gone a moment later")
+	net_raid.sync_remotes({})
+	Network.main.remote_parts.erase(77)
 	net_raid.sync_enemies(c1.enemies)
 	var puppet: Scav = net_raid.enemy_puppets.values()[0]
 	_check(net_raid.enemy_puppets.size() == 3 and puppet.puppet and puppet.is_in_group("enemies"), "the raid shows the 3 scavs as puppets")
@@ -6288,6 +6388,23 @@ func _section_online_ai() -> void:
 		var copy: Scav = net_raid.enemy_puppets.get(e.get_instance_id())
 		same_gun = same_gun and copy != null and copy.carried_gun == e.carried_gun and copy.shot_sound == e.shot_sound and copy.shot_damage == e.shot_damage
 	_check(same_gun, "each puppet carries, sounds and shoots like its server scav's real gun")
+	# The parts on an AI's gun (the ones it drops) show on the gun it holds, the same on every screen (rolled from its id).
+	var same_parts := true
+	var dressed := 0
+	for e: Scav in scavs1:
+		var copy: Scav = net_raid.enemy_puppets.get(e.get_instance_id())
+		same_parts = same_parts and (copy._gun_stack != null and e._gun_stack != null
+			and copy._gun_stack.attachments == e._gun_stack.attachments)
+		if copy._gun_stack != null and not copy._gun_stack.attachments.is_empty() and copy.model.has_node("Gun/Attachments"):
+			dressed += 1
+	var with_parts := scavs1.filter(func(e: Scav) -> bool: return e._gun_stack != null and not e._gun_stack.attachments.is_empty()).size()
+	_check(same_parts and dressed == with_parts, "puppets' guns have the server AI's parts, shown on the gun (%d of %d)" % [dressed, with_parts])
+	var boss_gun := (load("res://scenes/boss_raijin.tscn") as PackedScene).instantiate() as Scav
+	main.add_child(boss_gun)
+	_check(boss_gun._gun_stack != null and boss_gun.model.has_node("Gun/Attachments") == (not boss_gun._gun_stack.attachments.is_empty()),
+		"an AI's own gun shows its parts too")
+	boss_gun.free()
+	HeldGun.dress_headless = false
 	var puppet_state := puppet.state
 	puppet.hear_noise(puppet.global_position, 50.0)
 	puppet.notice_near_miss(puppet.global_position)
@@ -6475,6 +6592,35 @@ func _section_anticheat() -> void:
 		kick = g.strike(3, "teleport", "test", 0.0) or kick
 	_check(kick, "a player who keeps getting caught earns a kick (%.0f points)" % g.strike_points(3, 0.0))
 
+	# Lag-type strikes (movement, flood) are a "connection problem"; only strikes lag can't cause make a clear cheat.
+	for kind: String in ["flood", "speed", "teleport", "wall"]:
+		g.strike(40, kind, "test", 0.0)
+	_check(not g.is_clear_cheat(40), "movement and flood strikes are never a clear cheat")
+	g.strike(40, "item", "test", 0.0)
+	_check(g.is_clear_cheat(40), "an item strike is a clear cheat")
+	g.rebind(40, 41)
+	_check(g.is_clear_cheat(41) and not g.is_clear_cheat(40), "a reconnect keeps the cheat mark")
+	_check(NetGuard.APPEAL_TEXT.contains("contact@bloxov.com") and NetGuard.LAG_KICK_TEXT.begins_with("Connection problem"), "kick and ban messages carry the connection text and the appeal address")
+	# Save migrations (0.40.16): older saves step up one version at a time, newer or failing ones are refused.
+	var steps := {1: func(d: Dictionary) -> Dictionary:
+			d["a"] = 1
+			return d,
+		2: func(d: Dictionary) -> Dictionary:
+			d["b"] = d["a"] + 1
+			return d}
+	var migrated := OnlineProfile.run_migrations({"version": 1, "money": 5}, 3, steps)
+	_check(migrated.get("version") == 3 and migrated.get("b") == 2 and migrated.get("money") == 5, "an old save is migrated step by step")
+	_check(OnlineProfile.run_migrations({"version": 4}, 3, steps).is_empty(), "a save from a newer version isn't migrated")
+	_check(OnlineProfile.run_migrations({"version": 1}, 3, {1: steps[1]}).is_empty(), "a missing migration step refuses the save")
+	_check(OnlineProfile.run_migrations({"version": 1}, 2, {1: func(_d: Dictionary) -> Dictionary: return {}}).is_empty(), "a failing migration refuses the save")
+	_check(not Profile.migrate({"version": Profile.VERSION, "money": 7}).is_empty() and Profile.migrate({"money": 7}).is_empty(), "the current version loads, a save with no version doesn't")
+	# The server address comes from one place; a remote file may only name a plain wss:// host.
+	_check(ServerAddress.parse('{"address": "wss://game.bloxov.com"}') == "wss://game.bloxov.com" and ServerAddress.parse('{"address": "wss://a.b.herokuapp.com:443"}') != "",
+		"server.json with a wss address is taken")
+	_check(ServerAddress.parse('{"address": "ws://evil.com"}') == "" and ServerAddress.parse('{"address": "wss://evil.com/x y"}') == "" and ServerAddress.parse("{}") == "",
+		"server.json with anything else is ignored")
+	_check(ServerAddress.valid(ServerAddress.BUILT_IN) and Network.DEFAULT_ADDRESS == ServerAddress.BUILT_IN, "the built-in server address is valid")
+
 	# Over a real connection: a teleport is undone (the server keeps them where they were and puts them back), and a
 	# player who keeps teleporting is kicked.
 	var server := _net_peer("GuardServer")
@@ -6617,10 +6763,12 @@ func _section_anticheat() -> void:
 	_check(server._player_states[id][4] & Hitbox.FLAG_DEAD and (server._player_states[id][0] as Vector3).is_equal_approx(Vector3(0, 0.1, -10)),
 		"a dead player stays dead, and their body stays put")
 	server.kick_cheaters = true
+	server.guard.forget(id)   # (the item strikes above were on purpose; this kick is for movement alone)
 	for i in 5:
 		server._caught(id, "teleport", "test")
 	await _until(func() -> bool: return got["lost"] and not c1.is_online())
-	_check(got["lost"] and got["why"].contains("cheating") and not c1.is_online(), "a player caught over and over is kicked (%s)" % got["why"])
+	_check(got["lost"] and got["why"].contains("Connection problem") and not got["why"].contains("cheating") and not c1.is_online(),
+		"a player kicked for movement strikes (lag can cause them) gets the neutral connection message (%s)" % got["why"])
 	await _until(func() -> bool: return not server.matchmaker.players.has(id))
 	_check(not server.matchmaker.players.has(id), "the server lets go of a kicked player")
 	server.multiplayer.multiplayer_peer.close()
@@ -7377,6 +7525,24 @@ func _section_riptide() -> void:
 		one.free()
 	_check(hp.boss[0] == 250 and hp.boss_ace[0] == 300 and hp.boss_orbit[0] == 300 and hp.boss_raijin[0] == 400
 		and hp.boss_ace[4] == "Ace" and hp.boss_orbit[4] == "Orbit", "Ace and Orbit have 300 hp, Raijin 400, Bon 250 (%s)" % [hp])
+	# (0.40.x) Each Riptide boss has his own body, outfit and voice (were Bon's: raider.glb and his voice), and his own
+	# online puppet (they all showed as Bon online).
+	var boss_looks := {}
+	for who in ["boss", "boss_raijin", "boss_ace", "boss_orbit"]:
+		var one := (load("res://scenes/%s.tscn" % who) as PackedScene).instantiate() as Scav
+		root.add_child(one)
+		var worn := (one.model as PixelModel).outfit
+		var fixed_ok := one.fixed_outfit.keys().all(func(slot: String) -> bool: return worn.get(slot) == one.fixed_outfit[slot])
+		boss_looks[who] = [one.model.scene_file_path, one.voice_set, one.net_kind, fixed_ok, var_to_str(worn)]
+		one.free()
+	_check(boss_looks.boss[1] == "bon" and ["boss_raijin", "boss_ace", "boss_orbit"].all(func(who: String) -> bool:
+			return boss_looks[who][0] != boss_looks.boss[0] and boss_looks[who][1] != "bon" and boss_looks[who][3]),
+		"Raijin, Ace and Orbit have their own bodies, outfits and voices (%s)" % [boss_looks])
+	_check(boss_looks.boss_raijin[4] != boss_looks.boss_ace[4] and boss_looks.boss_ace[4] != boss_looks.boss_orbit[4],
+		"and they don't look alike")
+	_check(["boss", "boss_raijin", "boss_ace", "boss_orbit"].all(func(who: String) -> bool:
+			return (NetRaid.ENEMY_SCENES.get(boss_looks[who][2]) as PackedScene).resource_path == "res://scenes/%s.tscn" % who),
+		"online each boss shows as himself (his own puppet kind)")
 	_check(hp.guard_riptide[0] == 100 and hp.guard_riptide[1] == "armor_light"
 		and is_equal_approx(hp.guard_riptide[3], 0.6) and hp.guard_riptide[5] == &"raider", "the bosses' guards are weak: 100 hp, light armor, scav aim (%s)" % [hp.guard_riptide])
 	_check(hp.deckhand[5] == &"scav" and hp.deckhand[6] == 4 and hp.trooper[5] == &"raider" and hp.trooper[6] == 5
@@ -9458,6 +9624,36 @@ func _section_hud() -> void:
 	_check(map_hud.visible, "M opens the map (loot screen open: %s)" % hud_node.loot_ui.visible)
 	_check(map_hud.open_extracts().size() == raid.open_extract_count, "the map shows the open extracts (%d)" % map_hud.open_extracts().size())
 	_check(map_hud.get_viewport_rect().encloses(map_hud.map_rect()), "the map fits on screen")
+	# Polish: the crosshair's gap follows the gun's spread; a worn gun's stat bars show its wear.
+	var xh: CrosshairHUD = hud_node.crosshair
+	xh.gun = player.gun
+	_check(xh.gun == player.gun and xh.target_gap() >= CrosshairHUD.BASE_GAP and xh.target_gap() <= CrosshairHUD.MAX_GAP, "the crosshair is tied to the gun in hand (gap %.1f)" % xh.target_gap())
+	var fresh := ItemStack.new("rifle" if ItemDB.ITEMS.has("rifle") else "ak", 1)
+	fresh.durability = ItemDB.max_durability(fresh.id)
+	var worn_gun := ItemStack.new(fresh.id, 1)
+	worn_gun.durability = int(ItemDB.max_durability(fresh.id) * 0.1)
+	var bars := GunStatBars.new()
+	bars.show_gun(worn_gun)
+	var control_now: float = bars._values[3][1]
+	var control_bare: float = bars._values[3][0]
+	_check(control_now <= control_bare, "a worn gun's CONTROL bar shows a loss (%.3f vs %.3f)" % [control_now, control_bare])
+	bars.free()
+	# Floors: arrows for markers well above or below you, and the underground place you're in (polish).
+	_check(MapHUD.vertical_hint(8.0, 0.0) == 1 and MapHUD.vertical_hint(-4.0, 0.0) == -1 and MapHUD.vertical_hint(2.0, 0.0) == 0,
+		"the map's up/down hint: well above, well below, same floor")
+	var saved_data := map_hud.data
+	map_hud.data = {"offset": -180.0, "size": 360.0, "layers": MapHUD.LAYERS["Riptide"]}
+	_check(map_hud.layer_at(Vector3(48, -4, 0)).get("name") == "CARGO HOLD" and map_hud.layer_at(Vector3(48, -8, 0)).get("name") == "ENGINE ROOM DECK"
+		and map_hud.layer_at(Vector3(48, -18, 0)).get("name") == "SITE ZERO" and map_hud.layer_at(Vector3(48, 4, 0)).is_empty()
+		and map_hud.layer_at(Vector3(-20, -4, 0)).is_empty(), "Riptide: the hold, the engine deck and Site Zero are found by where and how deep you are")
+	map_hud.data = {"offset": -175.0, "size": 350.0, "layers": MapHUD.LAYERS["Bloxov Frontlines"]}
+	_check(map_hud.layer_at(Vector3(-75, -3.5, -20)).get("name") == "BUNKER" and map_hud.layer_at(Vector3(-75, 0, -20)).is_empty(),
+		"Frontlines: the bunker under the town hall, not the hall above it")
+	var was_at := player.global_position
+	player.global_position = Vector3(-75, -3.5, -20)
+	await _frames(2)   # (draws the underground view: no errors)
+	player.global_position = was_at
+	map_hud.data = saved_data
 	await _frames(2)
 	hud_node._input(press)
 	_check(not map_hud.visible, "M closes the map")
@@ -11745,8 +11941,8 @@ func _section_sound() -> void:
 		and GunSounds.block_delay(Hearing.Block.OPENING) == GunSounds.OPENING_DELAY
 		and GunSounds.block_delay(Hearing.Block.WALL) == 0.0,
 		"a shot through an opening is 3 dB down and a frame late; a wall keeps today's -5 dB (0.30.1)")
-	var all_guns := ["ak", "pistol", "smg", "shotgun", "sniper"]
-	var complete := GunSounds.VARIANTS.size() == 5
+	var all_guns := ["ak", "pistol", "smg", "shotgun", "sniper", "reaper"]
+	var complete := GunSounds.VARIANTS.size() == 6   # (sound polish: the Reaper's own)
 	for id in all_guns:
 		for place in [GunSounds.Place.OUTDOOR, GunSounds.Place.ROOM]:
 			for d in [5.0, 30.0, 80.0]:
@@ -11936,7 +12132,7 @@ func _section_sound() -> void:
 	# 0.20.3, items and guns: each gun's reload pitched its own way (today's sounds), sounds for each med and drink.
 	_check(GunSounds.reload_pitch("pistol") > GunSounds.reload_pitch("ak") and GunSounds.reload_pitch("sniper") < 1.0
 		and GunSounds.RELOAD_PITCH.keys().all(func(id: String) -> bool: return ItemDB.kind(id) == "weapon")
-		and WorldSounds.ITEMS.keys().all(func(id: String) -> bool: return ItemDB.kind(id) in ["heal", "drink"]),
+		and WorldSounds.ITEMS.keys().all(func(id: String) -> bool: return ItemDB.ITEMS.has(id)),
 		"lighter guns reload higher, the Lancer lower; every med and the drink have a sound")
 	# 0.20.4, voices (cartoony gibberish): muttering on patrol, a chuckle after a kill, a grenade warning; Bon's own set.
 	var scav := _spawn(SCAV_SCENE, spot + Vector3(-6, 0.1, 0)) as Scav
@@ -12001,10 +12197,10 @@ func _section_sound() -> void:
 	woods.free()
 	# 0.20.8: the buses come from default_bus_layout.tres at start-up (none added while running: that silenced the
 	# web build), Master first.
-	_check(AudioServer.get_bus_name(0) == "Master" and AudioServer.bus_count == 5
-		and [Hearing.WORLD_BUS, &"Voices", Ambience.BUS, UISounds.BUS].all(func(b: StringName) -> bool:
+	_check(AudioServer.get_bus_name(0) == "Master" and AudioServer.bus_count == 6
+		and [Hearing.WORLD_BUS, &"Voices", Ambience.BUS, UISounds.BUS, Music.BUS].all(func(b: StringName) -> bool:
 			return AudioServer.get_bus_index(b) > 0 and AudioServer.get_bus_send(AudioServer.get_bus_index(b)) == &"Master"),
-		"sound buses World, Voices, Ambience, UI from the bus layout, all into Master")
+		"sound buses World, Voices, Ambience, UI, Music from the bus layout, all into Master")
 	_check(AudioServer.get_bus_index(&"SFX") == -1, "there is no SFX bus: the clock and the hideout doors use World (0.30.3)")
 	# 0.20.6, UI: every button clicks (on the UI bus), buying, START RAID, the end of the raid have their own.
 	var button := Button.new()
@@ -12471,6 +12667,47 @@ func _section_touch() -> void:
 
 ## The online contract lock (0.35.14): the @rpc list and the shared rule files must match tests/net_lock.txt, so nobody
 ## changes what client and server agree on without deciding about config/net_version (docs/context/ONLINE.md).
+func _section_sound_polish() -> void:
+	# Sound polish (owner-approved 2026-12): items sound like what they are, the knife and the Reaper have their own,
+	# water has its own impact, and there's music (never in raids beyond stings).
+	_check(WorldSounds.loot_kind("ak") == "weapon" and WorldSounds.loot_kind("rifle_ammo") == "ammo"
+		and WorldSounds.loot_kind("bandage") == "med" and WorldSounds.loot_kind("beans") == "food"
+		and WorldSounds.loot_kind("water") == "drink" and WorldSounds.loot_kind("gold_watch") == "valuable"
+		and WorldSounds.loot_kind("bunker_key") == "key" and WorldSounds.loot_kind("armor_light") == "gear"
+		and WorldSounds.loot_kind("bolts") == "part" and WorldSounds.loot_kind("intel_novarra") == "paper",
+		"moving an item sounds like its kind (weapon, ammo, med, food, drink, valuable, key, gear, part, paper)")
+	var missing := []
+	for id: String in ItemDB.ITEMS:
+		if WorldSounds.loot_sound(id) == null:
+			missing.append(id)
+		if ItemDB.ITEMS[id].has("use_time") and not WorldSounds.ITEMS.has(id) and ItemDB.kind(id) != "throwable":
+			missing.append(id + " (use)")
+	_check(missing.is_empty(), "every item has a move sound, and every usable one a use sound (%s)" % [missing])
+	_check(WorldSounds.ITEMS["trauma_kit"] != WorldSounds.ITEMS["medkit"], "the trauma kit has its own use sound")
+	_check(WorldSounds.IMPACTS[BoxMap.SURFACE_WATER] != WorldSounds.IMPACTS[BoxMap.SURFACE_GROUND], "bullets into water splash")
+	_check(GunSounds.shot("reaper") != GunSounds.shot("ak") and GunSounds.base_key("reaper") == "reaper"
+		and GunSounds.shot_for("reaper", 80.0, GunSounds.Place.OUTDOOR, Hearing.Block.NONE, false) == GunSounds.VARIANTS["reaper"]["far"],
+		"the Reaper has its own shot, near and far")
+	_check(not Knife.SWING_SOUNDS.has(preload("res://audio/swing.wav")) and Knife.STAB_SOUND != Gun.HIT_SOUND,
+		"the knife has its own swing and stab")
+	_check(WorldSounds.RUNGS.size() == 3 and WorldSounds.SWIM.size() == 3, "ladder rungs and swim strokes vary")
+	# Music: the title theme and the hideout bed loop; the bed ducks while the radio plays; a sting stops the loop.
+	_check(GameSettings.MIX_BUSES.has("music") and AudioServer.get_bus_index(&"Music") != -1, "there's a Music bus and slider")
+	_check((Music.TRACKS[&"title"] as AudioStreamOggVorbis).loop and (Music.TRACKS[&"hideout"] as AudioStreamOggVorbis).loop
+		and not (Music.STINGS[&"raid"] as AudioStreamOggVorbis).loop, "the title and hideout music loop, the stings don't")
+	Music.play(&"hideout", 0.1)
+	await create_timer(0.5).timeout
+	_check(Music.current() == &"hideout" and Music.level_db() > -20.0, "the hideout bed plays (%.1f dB)" % Music.level_db())
+	var radio_was := HideoutToys.radio_on
+	HideoutToys.radio_on = true
+	await create_timer(2.0).timeout
+	_check(Music.level_db() < -40.0, "the bed fades away while the radio plays (%.1f dB)" % Music.level_db())
+	HideoutToys.radio_on = radio_was
+	Music.sting(&"raid")
+	await create_timer(0.8).timeout
+	_check(Music.current() == &"" and Music.level_db() <= Music.SILENT_DB + 0.01, "a raid's sting stops the music")
+
+
 func _section_netlock() -> void:
 	var lock := load("res://tools/net_lock_core.gd")
 	var problems: PackedStringArray = lock.problems()
@@ -12546,7 +12783,7 @@ func _section_web_engine() -> void:
 		return
 	var gone: Array = (profile["disabled_classes"] as Array).duplicate()
 	# (modules custom.py drops: their main classes)
-	gone.append_array(["GLTFDocument", "FastNoiseLite", "NoiseTexture2D", "GridMap", "MeshLibrary", "AudioStreamOggVorbis",
+	gone.append_array(["GLTFDocument", "FastNoiseLite", "NoiseTexture2D", "GridMap", "MeshLibrary",
 			"AudioStreamMP3", "VideoStreamTheora", "ENetMultiplayerPeer", "WebRTCPeerConnection", "WebRTCMultiplayerPeer",
 			"UPNP", "JSONRPC", "ZIPPacker", "ZIPReader", "AudioStreamInteractive", "AudioStreamPlaylist",
 			"AudioStreamSynchronized", "VisualShader", "NavigationRegion2D", "NavigationAgent2D", "Area2D",
