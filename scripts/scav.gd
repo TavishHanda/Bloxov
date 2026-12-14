@@ -27,6 +27,8 @@ var hits_taken := 0
 ## Puppet only: [arrival seconds, state] buffer, drawn RemotePlayer.INTERP_DELAY in the past like other players.
 var _net_buffer: Array = []
 var _net_hits := 0
+## The gun it drops, rolled as it spawns so the parts show on the gun it holds (fit_gun_parts).
+var _gun_stack: ItemStack
 
 
 func _ready() -> void:
@@ -39,7 +41,7 @@ func _ready() -> void:
 		accuracy_near = minf(accuracy_near * skill, 1.0)
 		accuracy_far *= skill
 		accuracy_long *= skill
-	if operator_look and not puppet:
+	if (operator_look or not fixed_outfit.is_empty()) and not puppet:
 		pick_look(get_instance_id())
 	if kit == "pmc" and not puppet:
 		AILoadouts.roll_pmc_kit(self, get_instance_id())
@@ -54,6 +56,8 @@ func _ready() -> void:
 	body_pose = BodyPose.new(model)
 	if held_model != "":
 		muzzle = HeldGun.show(model, held_model).get_node("Muzzle")
+	if not puppet:
+		fit_gun_parts(get_instance_id())
 	# The model is an imported .glb, so the flash lives in this scene and moves onto its muzzle here.
 	muzzle_flash.reparent(muzzle, false)
 	muzzle_flash.visible = false
@@ -401,7 +405,22 @@ func pick_look(seed_value: int) -> void:
 			return kit != "pmc" or String(entry["look"]["Hat"]).begins_with("helmet") == helmeted)
 		pixel.pick_outfit(options[posmod(seed_value, options.size())]["look"])
 	else:
-		pixel.pick_outfit_seeded(seed_value)
+		pixel.pick_outfit_seeded(seed_value, fixed_outfit)
+
+
+## The gun it will drop, attachments and all, rolled from `seed_value` (online: the server's id, so every screen rolls
+## the same parts without sending them), and those parts shown on the gun it holds. Puppets: NetRaid calls it.
+func fit_gun_parts(seed_value: int) -> void:
+	if weapon_drop == "" or not ItemDB.ITEMS.has(weapon_drop):
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var tier := pmc_tier if not puppet else AILoadouts.pmc_tier(seed_value)
+	_gun_stack = AILoadouts.pmc_gun(weapon_drop, tier, rng) if kit == "pmc" \
+		else AILoadouts.dropped_gun(weapon_drop, drop_parts, drop_part_chance, rng)
+	var gun := model.get_node_or_null("Gun") as Node3D
+	if gun != null and gun.get_meta("gun", "") == weapon_drop:
+		HeldGun.dress(gun, weapon_drop, _gun_stack.attachments)
 
 
 func _merge_model() -> void:
@@ -453,7 +472,8 @@ func _on_died() -> void:
 		return
 	var drops: Array = []
 	if weapon_drop != "" and randf() < weapon_drop_chance:
-		var gun_stack := AILoadouts.pmc_gun(weapon_drop, pmc_tier) if kit == "pmc" \
+		var gun_stack := _gun_stack if _gun_stack != null and _gun_stack.id == weapon_drop \
+			else AILoadouts.pmc_gun(weapon_drop, pmc_tier) if kit == "pmc" \
 			else AILoadouts.dropped_gun(weapon_drop, drop_parts, drop_part_chance)
 		if kit == "pmc":
 			gun_stack.durability = ItemDB.found_durability(weapon_drop)   # (worn 40-100%, like any found gun)

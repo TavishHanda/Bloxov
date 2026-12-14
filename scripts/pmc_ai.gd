@@ -1039,7 +1039,8 @@ func _allowed_places(others: Array = []) -> Array:
 	return out
 
 
-## (0.36.12) How much threat another AI is (THREAT_*): by its kind (net_kind: 0 scav, 1 Raider, 2 sniper, 3 Bon).
+## (0.36.12) How much threat another AI is (THREAT_*): by its kind (net_kind: 0 scav, 1 Raider, 2 sniper, 3 Bon,
+## 10-12 Riptide's bosses).
 static func threat_of(other: Scav) -> float:
 	if other is PmcAI:
 		return THREAT_BOT
@@ -1048,7 +1049,7 @@ static func threat_of(other: Scav) -> float:
 			return THREAT_RAIDER
 		2:
 			return THREAT_SNIPER
-		3:
+		3, 10, 11, 12:
 			return THREAT_BOSS
 	return THREAT_SCAV
 

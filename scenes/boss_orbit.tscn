@@ -1,8 +1,14 @@
 [gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/boss.tscn" id="1_boss"]
+[ext_resource type="PackedScene" path="res://assets/models/characters/pmc.glb" id="2_model"]
 
 [node name="Boss" instance=ExtResource("1_boss")]
+net_kind = 12
+voice_pitch = 0.95
+voice_set = ""
+body_model = ExtResource("2_model")
+fixed_outfit = {"Boots": "black", "Eyes": "none", "Gloves": "black", "Hat": "helmet_black", "Head": "pale_beard", "Mask": "gaiter_black", "Pants": "multicam", "Top": "black", "Vest": "black"}
 body_name = "Orbit"
 extra_drops = PackedStringArray("mil_chip")
 min_drops = 5

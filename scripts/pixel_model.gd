@@ -230,7 +230,7 @@ func unmerge_parts() -> void:
 
 
 ## Picks the outfit from a seed, so every machine that uses the same seed shows the same outfit (online enemies).
-func pick_outfit_seeded(seed_value: int) -> void:
+func pick_outfit_seeded(seed_value: int, fixed := {}) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var choices := {}
@@ -241,6 +241,9 @@ func pick_outfit_seeded(seed_value: int) -> void:
 		var options: Array = slots[slot].keys()
 		options.sort()
 		choices[slot] = options[rng.randi_range(0, options.size() - 1)]
+	for slot: String in fixed:   # (a boss's own outfit, Scav.fixed_outfit: only options its model has)
+		if slots.has(slot) and (slots[slot] as Dictionary).has(fixed[slot]):
+			choices[slot] = fixed[slot]
 	pick_outfit(choices)
 
 

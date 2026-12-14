@@ -1,5 +1,5 @@
-36
-rpc cd3b5cb668a9
+37
+rpc 6a6211de9f9a
 scripts/item_db.gd 75e358e90bd4
 scripts/online_profile.gd 7e7a10f9a16c
 scripts/net_guard.gd b558156e834a
