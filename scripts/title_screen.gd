@@ -101,6 +101,7 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_build_ui()
 	_drift()
+	Music.play(&"title")
 	ShaderWarm.gentle = false
 	ShaderWarm.start(get_tree())   # builds the hideout's shaders, then the raid's, behind the buttons (0.29.5, 0.40.11)
 	add_child(StartupTimes.new())   # (0.40.11: how long each part took, and the raid's progress)

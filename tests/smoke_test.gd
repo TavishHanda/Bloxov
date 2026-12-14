@@ -21,7 +21,7 @@ const SECTIONS: Array[String] = [
 	"movement", "stealth", "jump", "reacts", "vault", "window_vault", "bushes_bars", "fall", "stuck", "ladder", "prone", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
-	"sound", "netlock", "web_packs", "web_engine", "raid_prep",
+	"sound", "sound_polish", "netlock", "web_packs", "web_engine", "raid_prep",
 ]
 ## Sections that build on what an earlier one left behind. Running one also runs these (recursively).
 const NEEDS := {
@@ -11943,8 +11943,8 @@ func _section_sound() -> void:
 		and GunSounds.block_delay(Hearing.Block.OPENING) == GunSounds.OPENING_DELAY
 		and GunSounds.block_delay(Hearing.Block.WALL) == 0.0,
 		"a shot through an opening is 3 dB down and a frame late; a wall keeps today's -5 dB (0.30.1)")
-	var all_guns := ["ak", "pistol", "smg", "shotgun", "sniper"]
-	var complete := GunSounds.VARIANTS.size() == 5
+	var all_guns := ["ak", "pistol", "smg", "shotgun", "sniper", "reaper"]
+	var complete := GunSounds.VARIANTS.size() == 6   # (sound polish: the Reaper's own)
 	for id in all_guns:
 		for place in [GunSounds.Place.OUTDOOR, GunSounds.Place.ROOM]:
 			for d in [5.0, 30.0, 80.0]:
@@ -12134,7 +12134,7 @@ func _section_sound() -> void:
 	# 0.20.3, items and guns: each gun's reload pitched its own way (today's sounds), sounds for each med and drink.
 	_check(GunSounds.reload_pitch("pistol") > GunSounds.reload_pitch("ak") and GunSounds.reload_pitch("sniper") < 1.0
 		and GunSounds.RELOAD_PITCH.keys().all(func(id: String) -> bool: return ItemDB.kind(id) == "weapon")
-		and WorldSounds.ITEMS.keys().all(func(id: String) -> bool: return ItemDB.kind(id) in ["heal", "drink"]),
+		and WorldSounds.ITEMS.keys().all(func(id: String) -> bool: return ItemDB.ITEMS.has(id)),
 		"lighter guns reload higher, the Lancer lower; every med and the drink have a sound")
 	# 0.20.4, voices (cartoony gibberish): muttering on patrol, a chuckle after a kill, a grenade warning; Bon's own set.
 	var scav := _spawn(SCAV_SCENE, spot + Vector3(-6, 0.1, 0)) as Scav
@@ -12199,10 +12199,10 @@ func _section_sound() -> void:
 	woods.free()
 	# 0.20.8: the buses come from default_bus_layout.tres at start-up (none added while running: that silenced the
 	# web build), Master first.
-	_check(AudioServer.get_bus_name(0) == "Master" and AudioServer.bus_count == 5
-		and [Hearing.WORLD_BUS, &"Voices", Ambience.BUS, UISounds.BUS].all(func(b: StringName) -> bool:
+	_check(AudioServer.get_bus_name(0) == "Master" and AudioServer.bus_count == 6
+		and [Hearing.WORLD_BUS, &"Voices", Ambience.BUS, UISounds.BUS, Music.BUS].all(func(b: StringName) -> bool:
 			return AudioServer.get_bus_index(b) > 0 and AudioServer.get_bus_send(AudioServer.get_bus_index(b)) == &"Master"),
-		"sound buses World, Voices, Ambience, UI from the bus layout, all into Master")
+		"sound buses World, Voices, Ambience, UI, Music from the bus layout, all into Master")
 	_check(AudioServer.get_bus_index(&"SFX") == -1, "there is no SFX bus: the clock and the hideout doors use World (0.30.3)")
 	# 0.20.6, UI: every button clicks (on the UI bus), buying, START RAID, the end of the raid have their own.
 	var button := Button.new()
@@ -12669,6 +12669,47 @@ func _section_touch() -> void:
 
 ## The online contract lock (0.35.14): the @rpc list and the shared rule files must match tests/net_lock.txt, so nobody
 ## changes what client and server agree on without deciding about config/net_version (docs/context/ONLINE.md).
+func _section_sound_polish() -> void:
+	# Sound polish (owner-approved 2026-12): items sound like what they are, the knife and the Reaper have their own,
+	# water has its own impact, and there's music (never in raids beyond stings).
+	_check(WorldSounds.loot_kind("ak") == "weapon" and WorldSounds.loot_kind("rifle_ammo") == "ammo"
+		and WorldSounds.loot_kind("bandage") == "med" and WorldSounds.loot_kind("beans") == "food"
+		and WorldSounds.loot_kind("water") == "drink" and WorldSounds.loot_kind("gold_watch") == "valuable"
+		and WorldSounds.loot_kind("bunker_key") == "key" and WorldSounds.loot_kind("armor_light") == "gear"
+		and WorldSounds.loot_kind("bolts") == "part" and WorldSounds.loot_kind("intel_novarra") == "paper",
+		"moving an item sounds like its kind (weapon, ammo, med, food, drink, valuable, key, gear, part, paper)")
+	var missing := []
+	for id: String in ItemDB.ITEMS:
+		if WorldSounds.loot_sound(id) == null:
+			missing.append(id)
+		if ItemDB.ITEMS[id].has("use_time") and not WorldSounds.ITEMS.has(id) and ItemDB.kind(id) != "throwable":
+			missing.append(id + " (use)")
+	_check(missing.is_empty(), "every item has a move sound, and every usable one a use sound (%s)" % [missing])
+	_check(WorldSounds.ITEMS["trauma_kit"] != WorldSounds.ITEMS["medkit"], "the trauma kit has its own use sound")
+	_check(WorldSounds.IMPACTS[BoxMap.SURFACE_WATER] != WorldSounds.IMPACTS[BoxMap.SURFACE_GROUND], "bullets into water splash")
+	_check(GunSounds.shot("reaper") != GunSounds.shot("ak") and GunSounds.base_key("reaper") == "reaper"
+		and GunSounds.shot_for("reaper", 80.0, GunSounds.Place.OUTDOOR, Hearing.Block.NONE, false) == GunSounds.VARIANTS["reaper"]["far"],
+		"the Reaper has its own shot, near and far")
+	_check(not Knife.SWING_SOUNDS.has(preload("res://audio/swing.wav")) and Knife.STAB_SOUND != Gun.HIT_SOUND,
+		"the knife has its own swing and stab")
+	_check(WorldSounds.RUNGS.size() == 3 and WorldSounds.SWIM.size() == 3, "ladder rungs and swim strokes vary")
+	# Music: the title theme and the hideout bed loop; the bed ducks while the radio plays; a sting stops the loop.
+	_check(GameSettings.MIX_BUSES.has("music") and AudioServer.get_bus_index(&"Music") != -1, "there's a Music bus and slider")
+	_check((Music.TRACKS[&"title"] as AudioStreamOggVorbis).loop and (Music.TRACKS[&"hideout"] as AudioStreamOggVorbis).loop
+		and not (Music.STINGS[&"raid"] as AudioStreamOggVorbis).loop, "the title and hideout music loop, the stings don't")
+	Music.play(&"hideout", 0.1)
+	await create_timer(0.5).timeout
+	_check(Music.current() == &"hideout" and Music.level_db() > -20.0, "the hideout bed plays (%.1f dB)" % Music.level_db())
+	var radio_was := HideoutToys.radio_on
+	HideoutToys.radio_on = true
+	await create_timer(2.0).timeout
+	_check(Music.level_db() < -40.0, "the bed fades away while the radio plays (%.1f dB)" % Music.level_db())
+	HideoutToys.radio_on = radio_was
+	Music.sting(&"raid")
+	await create_timer(0.8).timeout
+	_check(Music.current() == &"" and Music.level_db() <= Music.SILENT_DB + 0.01, "a raid's sting stops the music")
+
+
 func _section_netlock() -> void:
 	var lock := load("res://tools/net_lock_core.gd")
 	var problems: PackedStringArray = lock.problems()

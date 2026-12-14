@@ -35,6 +35,7 @@ func _ready() -> void:
 	player.health.died.connect(_on_player_died)
 	_set_leave_warning(true)
 	Quests.raid_started()
+	Music.sting(&"raid")
 
 	# Where your extracts are picked from: your squad's spawn marker online (0.17.13, owner: a duo got different
 	# extracts, because each stood a step apart and an extract right at the near-spawn limit counted for one only).

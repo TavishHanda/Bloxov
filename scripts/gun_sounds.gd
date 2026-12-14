@@ -2,7 +2,8 @@ class_name GunSounds
 extends RefCounted
 ## Each gun's shot and working sounds (0.15.12, owner: "make sounds for the new guns ... keep any remaining sounds").
 ## The Hound keeps the original shot.wav (pitched by its shot_pitch); the Stinger, Wasp, Mauler and Lancer have their
-## own (tools/make_sounds.py). Used by the player's gun and by the AI, so a scav with a Mauler sounds like one.
+## own (tools/make_sounds.py), and the Reaper its own (sound polish, tools/make_polish_sounds.py). Used by the
+## player's gun and by the AI, so a scav with a Mauler sounds like one.
 ##
 ## Sound 2.0 (0.30.0/0.30.1): the same shot at distance, indoors, through a floor and from behind, made from the gun's
 ## own file by tools/make_sound_variants.py. The near sound is today's file, untouched; the other variants are
@@ -16,6 +17,7 @@ const SHOTS := {
 	"shotgun": preload("res://audio/shot_mauler.wav"),
 	"sniper": preload("res://audio/shot_lancer.wav"),
 	"pistol": PISTOL_SHOT,
+	"reaper": preload("res://audio/shot_reaper.wav"),   # (sound polish: tighter and meaner than the Hound it shared)
 }
 ## Working the action between shots (ItemDB "cycle").
 const CYCLES := {
@@ -75,6 +77,14 @@ const VARIANTS := {
 		"floor": preload("res://audio/guns/mauler_floor.wav"),
 		"behind": preload("res://audio/guns/mauler_behind.wav"),
 	},
+	"reaper": {
+		"mid": preload("res://audio/guns/reaper_mid.wav"),
+		"far": preload("res://audio/guns/reaper_far.wav"),
+		"room": preload("res://audio/guns/reaper_room.wav"),
+		"room_far": preload("res://audio/guns/reaper_room_far.wav"),
+		"floor": preload("res://audio/guns/reaper_floor.wav"),
+		"behind": preload("res://audio/guns/reaper_behind.wav"),
+	},
 	"lancer": {
 		"mid": preload("res://audio/guns/lancer_mid.wav"),
 		"far": preload("res://audio/guns/lancer_far.wav"),
@@ -111,6 +121,8 @@ static func base_key(id: String) -> String:
 			return "mauler"
 		"sniper":
 			return "lancer"
+		"reaper":
+			return "reaper"
 	return "default"
 
 

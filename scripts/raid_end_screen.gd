@@ -70,6 +70,8 @@ func _init(owner_raid: Raid) -> void:
 func show_result(kills: int) -> void:
 	_extracted = raid.result == "extracted"
 	UISounds.play(self, UISounds.EXTRACTED if _extracted else UISounds.DIED, -6.0)
+	if raid.result != "left":
+		Music.sting(&"extract" if _extracted else &"death")
 	match raid.result:
 		"extracted":
 			_stamp_text = "EXTRACTED"

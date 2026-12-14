@@ -1002,6 +1002,7 @@ func start_raid() -> void:
 		Profile.loadout = Network.main.issued_kit
 		Network.main.issued_kit = {}
 	UISounds.play(self, UISounds.START, -8.0)
+	Music.stop()   # (the raid starts with its sting; no music in raids)
 	_show_loading()
 	LoadingScreen.started_usec = Time.get_ticks_usec()
 	await get_tree().process_frame
