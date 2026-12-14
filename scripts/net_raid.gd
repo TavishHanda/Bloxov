@@ -5,10 +5,22 @@ extends Node
 ## Scavs and Raiders run on the server (RaidWorld); here they're puppets that show what the server's do.
 
 const REMOTE_SCENE := preload("res://scenes/remote_player.tscn")
-## Puppet copies of the server's scavs and Raiders (by kind: 0 scav, 1 Raider, 2 sniper, 3 boss, 4 Deckhand and
-## 5 Exion Trooper, Riptide's own, 0.35.34; 6 AI PMC, 0.36.1, was 4 on its branch).
-const ENEMY_SCENES := [preload("res://scenes/scav.tscn"), preload("res://scenes/raider.tscn"), preload("res://scenes/sniper.tscn"), preload("res://scenes/boss.tscn"),
-	preload("res://scenes/deckhand.tscn"), preload("res://scenes/trooper.tscn"), preload("res://scenes/pmc_ai.tscn")]
+## Puppet copies of the server's AI, by kind (Scav.net_kind): 0 scav, 1 Raider, 2 sniper, 3 Bon, 4 Deckhand and
+## 5 Exion Trooper (Riptide's own, 0.35.34), 6 AI PMC (0.36.1). A boss with a scene of its own gets a kind of its own
+## (Riptide's three from 10: a table by number, not by place in a list, so a new kind is one more line). An unknown
+## kind shows a scav.
+const ENEMY_SCENES := {
+	0: preload("res://scenes/scav.tscn"),
+	1: preload("res://scenes/raider.tscn"),
+	2: preload("res://scenes/sniper.tscn"),
+	3: preload("res://scenes/boss.tscn"),
+	4: preload("res://scenes/deckhand.tscn"),
+	5: preload("res://scenes/trooper.tscn"),
+	6: preload("res://scenes/pmc_ai.tscn"),
+	10: preload("res://scenes/boss_raijin.tscn"),
+	11: preload("res://scenes/boss_ace.tscn"),
+	12: preload("res://scenes/boss_orbit.tscn"),
+}
 
 @export var player: Player
 @export var enemy_spawner: Node
@@ -94,6 +106,7 @@ func _process(delta: float) -> void:
 		if _send_left <= 0.0:
 			_send_left = 1.0 / Network.SEND_RATE
 			Network.main.send_state(RemotePlayer.capture(player))
+			send_gun_parts()
 	if Network.main.states_msec != _last_states_msec:
 		_last_states_msec = Network.main.states_msec
 		sync_remotes(Network.main.states)
@@ -134,6 +147,7 @@ func sync_remotes(states: Dictionary) -> void:
 			get_parent().add_child(remote)
 			remote.step_mult = Characters.steps_of_look(String(Network.main.looks.get(peer, "")), Operators.SLOTS.size())
 			remotes[peer] = remote
+		remote.gun_parts = Network.main.remote_parts.get(peer, [])
 		remote.push_state(states[peer])
 
 
@@ -292,7 +306,7 @@ func sync_enemies(list: Array) -> void:
 		seen[id] = true
 		var puppet: Scav = enemy_puppets.get(id)
 		if puppet == null:
-			puppet = ENEMY_SCENES[clampi(entry[1], 0, ENEMY_SCENES.size() - 1)].instantiate()
+			puppet = (ENEMY_SCENES.get(int(entry[1]), ENEMY_SCENES[0]) as PackedScene).instantiate()
 			puppet.puppet = true
 			# The gun the server's AI carries (0.15.12): the puppet holds, sounds and shoots like it.
 			var gun: int = entry[3] if entry.size() > 3 else -1
@@ -301,8 +315,9 @@ func sync_enemies(list: Array) -> void:
 			if puppet is PmcAI:
 				(puppet as PmcAI).dress_as_character(id)   # (one of the six characters, the same on every screen)
 			get_parent().add_child(puppet)
-			# Same outfit on every player's screen.
+			# Same outfit, and the same parts on its gun, on every player's screen.
 			puppet.pick_look(id)
+			puppet.fit_gun_parts(id)
 			enemy_puppets[id] = puppet
 		puppet.net_push(entry[2])
 	for id in enemy_puppets.keys():
@@ -395,14 +410,32 @@ func _on_rejoined() -> void:
 	_show_message("Reconnected: back in the raid.")
 
 
+## Tells the server the gun we hold and its parts (Network sends only a change: its shots' noise, and the others see
+## the parts on our gun).
+func send_gun_parts() -> void:
+	var weapon := player.gun.weapon if player != null and player.gun != null else null
+	if weapon == null:
+		Network.main.send_gun_parts("", {})
+	else:
+		Network.main.send_gun_parts(weapon.id, weapon.attachments)
+
+
 ## Another player fired (0.15.28): their gun's sound where they stand (a suppressor: quieter, carries less far)
 ## and the tracer.
-func on_player_fired(_peer: int, from: Vector3, end: Vector3, weapon: String, suppressed: bool) -> void:
+func on_player_fired(peer: int, from: Vector3, end: Vector3, weapon: String, suppressed: bool) -> void:
 	if not ItemDB.ITEMS.has(weapon) or ItemDB.kind(weapon) != "weapon":
 		return
 	var stats := ItemDB.item(weapon)
 	var world := get_tree().current_scene
 	Effects.tracer(world, from, end)
+	# The muzzle flash at their gun (like our own, Gun: its size from the gun with the parts they have on it).
+	var body: RemotePlayer = remotes.get(peer)
+	if body != null:
+		var gun := ItemStack.new(weapon)
+		var parts: Array = Network.main.remote_parts.get(peer, [])
+		if parts.size() == 2 and parts[0] == weapon:
+			gun.attachments = (parts[1] as Dictionary).duplicate()
+		body.flash(float(ItemDB.weapon_stats(gun).get("flash", 1.0)))
 	var unit_size := 3.0 if suppressed else 6.0
 	var camera := Hearing.listener(world)
 	var heard := camera.global_position.distance_to(from) if camera else 0.0

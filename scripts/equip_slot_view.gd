@@ -143,7 +143,8 @@ func _draw_parts() -> void:
 			draw_rect(rect, Color(1, 1, 1, 0.12))
 
 
-## A little picture of attachment `part` in `rect` on `canvas` (placeholder blocks, like the gun's: GunViewModels.LOOKS).
+## A little picture of attachment `part` in `rect` on `canvas`: its inventory icon (every attachment has one); the
+## drawn blocks below are only the fallback for a part added without an icon yet.
 ## Also used by GunPartsBar (a body's gun, 0.38.13).
 static func draw_part_picture(canvas: CanvasItem, part: String, rect: Rect2) -> void:
 	var icon := ItemIcons.get_icon(part)

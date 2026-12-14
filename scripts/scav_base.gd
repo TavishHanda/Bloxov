@@ -252,7 +252,8 @@ enum State { IDLE, ALERT, ENGAGE, DEAD, INVESTIGATE, SEARCH }
 var shot_sound: AudioStream = GunSounds.DEFAULT_SHOT
 @export var shot_volume_db := -3.0
 @export var shot_unit_size := 6.0
-## What the server tells players' games this is (0 scav, 1 Raider, 2 sniper, 3 boss: which puppet scene to show).
+## What the server tells players' games this is: which puppet scene they show (NetRaid.ENEMY_SCENES: 0 scav, 1 Raider,
+## 2 sniper, 3 Bon, ...; each boss with a scene of its own has its own kind).
 @export var net_kind := 0
 
 @export_group("Healing")
@@ -333,6 +334,12 @@ var pmc_tier := ""
 ## Wears one of the ready-made player outfits (Operators) instead of a random mix of its model's parts (AI PMCs,
 ## 0.36.1: they look like players). Online each screen picks it from the server's id, so everyone sees the same one.
 @export var operator_look := false
+## Its own character model instead of the scene's (the Riptide bosses: their scenes inherit Bon's, raider.glb): swapped
+## in as the scene is made, in the same place and size (`_notification`). Null = the scene's own. Looks only.
+@export var body_model: PackedScene
+## Its own outfit (slot -> option of its model's "Slot__option" parts, PixelModel), the same every raid and on every
+## screen; slots left out are picked from the seed like any AI's. Empty = a random mix. Looks only.
+@export var fixed_outfit := {}
 ## An AI PMC's player-style name (0.36.2, set by the server when the raid spawns it, BotNames; "" for every other AI):
 ## its body is "Name's Body" with "Name's Dog Tag" in the tag slot, like a player killed by another player.
 var bot_name := ""
@@ -341,6 +348,24 @@ var carried_loot: Array[ItemStack] = []
 ## The gun it carries (from its loadout; "" = the scene's own numbers). Sent to puppets online.
 var carried_gun := ""
 @export var burst_color := Color(0.33, 0.38, 0.24)
+
+## Swaps in `body_model` before anything looks the model up (the scene is made, not yet in the tree or ready).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_SCENE_INSTANTIATED and body_model != null:
+		var old := get_node_or_null("Model") as Node3D
+		if old == null or old.scene_file_path == body_model.resource_path:
+			return
+		var fresh := body_model.instantiate() as Node3D
+		fresh.set_script(old.get_script())
+		fresh.transform = old.transform
+		var at := old.get_index()
+		remove_child(old)
+		old.free()
+		fresh.name = "Model"
+		add_child(fresh)
+		move_child(fresh, at)
+		fresh.owner = self
+
 
 @onready var health: Health = $Health
 @onready var model: Node3D = $Model

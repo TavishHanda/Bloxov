@@ -31,13 +31,46 @@ var exploded := false
 var _resting := false
 
 
+const OLIVE := Color(0.25, 0.32, 0.18)
+const METAL := Color(0.62, 0.64, 0.68)
+
+
+## A small blocky frag in the same parts as the one in your hand (make_hands.py's item_grenade), about 1.6x: a body
+## with a band round the middle, a fuze on top, the lever down one side and the pin ring.
 func _ready() -> void:
+	_box(Vector3.ZERO, Vector3(0.106, 0.134, 0.106), OLIVE)
+	_box(Vector3(0, 0.0, 0), Vector3(0.116, 0.02, 0.116), OLIVE.darkened(0.35))   # the band
+	_box(Vector3(0, 0.08, 0), Vector3(0.054, 0.03, 0.054), METAL)                 # fuze
+	_box(Vector3(0.038, 0.064, 0), Vector3(0.03, 0.02, 0.02), METAL)
+	_box(Vector3(0.06, 0.02, 0), Vector3(0.014, 0.1, 0.024), METAL)               # lever (spoon)
+	_box(Vector3(-0.03, 0.098, 0), Vector3(0.05, 0.008, 0.008), METAL)            # the pin
+	_box(Vector3(-0.058, 0.098, 0), Vector3(0.012, 0.03, 0.03), METAL)            # and its ring
+
+
+func _box(at: Vector3, size: Vector3, color: Color) -> void:
 	var mesh := MeshInstance3D.new()
 	var box := BoxMesh.new()
-	box.size = Vector3(0.12, 0.16, 0.12)
-	box.material = Effects.unshaded(Color(0.25, 0.32, 0.18))
+	box.size = size
+	box.material = Effects.unshaded(color)
 	mesh.mesh = box
+	mesh.position = at
 	add_child(mesh)
+
+
+## A short bright flash of light that dies away (looks only; never on the game server).
+func _flash(world: Node, at: Vector3) -> void:
+	if not Reacts.wanted(self) or world == null or not world.is_inside_tree():
+		return
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.8, 0.5)
+	light.light_energy = 10.0
+	light.omni_range = radius * 1.8
+	light.shadow_enabled = false
+	world.add_child(light)
+	light.global_position = at + Vector3(0, 0.6, 0)
+	var tween := light.create_tween()
+	tween.tween_property(light, "light_energy", 0.0, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_callback(light.queue_free)
 
 
 ## Called with an AI's scene name and the AI itself when this grenade kills it (quests, the kill feed for AI PMCs).
@@ -94,7 +127,9 @@ func explode() -> void:
 	exploded = true
 	var world := get_parent()
 	var at := global_position
+	_flash(world, at)
 	Effects.burst(world, at + Vector3(0, 0.3, 0), Color(1.0, 0.6, 0.2))
+	Effects.burst(world, at + Vector3(0, 0.4, 0), Color(1.0, 0.92, 0.6))   # (a brighter, hotter puff)
 	Effects.burst(world, at + Vector3(0, 0.5, 0), Color(0.35, 0.33, 0.3))
 	Effects.sound_at(world, EXPLOSION_SOUND, at, 6.0, 0.05, 1.0, 14.0, 150.0)
 	Reacts.blast(world, at, radius)   # (0.22.0: lamps swing, cans fly; looks only)

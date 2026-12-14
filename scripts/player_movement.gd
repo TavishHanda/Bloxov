@@ -38,6 +38,9 @@ var _vault_exit_speed := 0.0
 ## Ladders we're in reach of (newest last), the one we're on (null = none), and a moment after letting go
 ## before one can catch us again.
 var _ladders: Array[Ladder] = []
+## Swimming strokes (sound polish): seconds to the next one while paddling.
+var _swim_stroke := 0.0
+const SWIM_STROKE_TIME := 0.95
 var _ladder_grab_wait := 0.0
 ## Looking further down than this (radians, about 25°), W climbs down a ladder and S up (0.20.13).
 const LADDER_LOOK_DOWN := -0.44
@@ -222,16 +225,20 @@ func _update_swim(delta: float) -> bool:
 	_swim_surface = surface
 	var afloat := surface > -INF and global_position.y < surface - (SWIM_FLOAT - 0.25) and not (is_on_floor() and not _swimming)
 	if not afloat:
+		if _swimming and surface > -INF:
+			WorldSounds.own_soft(self, WorldSounds.WATER_OUT, -10.0)   # (sound polish: climbing out, dripping)
 		_swimming = false
 		return false
 	if not _swimming:
 		_swimming = true
+		_swim_stroke = 0.4
 		# Always upright in the water (0.39.24): straight up, no ceiling check (under a pier that kept you crouched).
 		is_prone = false
 		is_crouching = false
 		_set_capsule()
 		_sprinting = false
-		WorldSounds.own(self, WorldSounds.LAND, clampf(-14.0 + _fall_speed, -14.0, -2.0))
+		# (sound polish: a splash, not the landing thud; bigger for a jump in)
+		WorldSounds.splash(self, Vector3(global_position.x, surface, global_position.z), _fall_speed)
 	_fall_speed = 0.0
 	_last_floor_y = global_position.y
 	# Bob up (or sink, after a plunge) to floating height, eased.
@@ -247,6 +254,15 @@ func _update_swim(delta: float) -> bool:
 	velocity.z = horizontal.z
 	move_and_slide()
 	_was_on_floor = false
+	# Strokes (sound polish): one every so often while paddling, with a few drops off the surface.
+	if input_dir != Vector2.ZERO:
+		_swim_stroke -= delta
+		if _swim_stroke <= 0.0:
+			_swim_stroke = SWIM_STROKE_TIME * WorldSounds.rng.randf_range(0.85, 1.15)
+			WorldSounds.own_soft(self, WorldSounds.SWIM[WorldSounds.rng.randi() % WorldSounds.SWIM.size()], WorldSounds.SWIM_DB)
+			Effects.water_splash(get_tree().current_scene, Vector3(global_position.x, surface, global_position.z) - global_basis.z * 0.4)
+	else:
+		_swim_stroke = minf(_swim_stroke, 0.3)
 	return true
 
 
@@ -343,10 +359,11 @@ func _update_climb(delta: float) -> bool:
 	if _climbed > Ladder.RUNG_GAP * 2.0:
 		_climbed = 0.0
 		_play_step(-4.0 if sliding else -2.0)
-		WorldSounds.own(self, WorldSounds.RUNG, -11.0 if sliding else -8.0)
+		WorldSounds.own(self, _rung_sound(), -11.0 if sliding else -8.0)
 		_make_noise(walk_noise * (0.8 if sliding else 0.5))
 	# Off at the bottom: feet on the ground while going down (or not climbing).
 	if is_on_floor() and _climb_vel <= 0.05 and up < 0.0 and global_position.y < ladder.top_y() - 0.5:
+		WorldSounds.own_soft(self, WorldSounds.LADDER_OFF, -13.0)   # (sound polish)
 		_climbing = null
 		_ladder_grab_wait = 0.3
 		_climb_vel = 0.0
@@ -385,6 +402,7 @@ func _try_grab(input_dir: Vector2) -> bool:
 	if feet > ladder.top_y() - 0.3:
 		return false
 	_climbing = ladder
+	_ladder_grab_sound()
 	_climb_vel = 0.0
 	_climb_phase = 0.0
 	_sprinting = false
@@ -439,7 +457,23 @@ func _start_ladder_path(ladder: Ladder, path: PackedVector3Array, time: float, o
 		set_crouching(false)
 	velocity = Vector3.ZERO
 	_play_step(-2.0)
-	WorldSounds.own(self, WorldSounds.RUNG, -8.0)
+	if onto:
+		_ladder_grab_sound()
+	else:
+		WorldSounds.own(self, _rung_sound(), -8.0)
+
+
+## A rung, one of a few (sound polish).
+func _rung_sound() -> AudioStream:
+	return WorldSounds.RUNGS[WorldSounds.rng.randi() % WorldSounds.RUNGS.size()]
+
+
+## Hands onto a ladder (sound polish); out of the water, the splash of climbing out too.
+func _ladder_grab_sound() -> void:
+	WorldSounds.own_soft(self, WorldSounds.LADDER_GRAB, -9.0)
+	if _swimming:
+		_swimming = false
+		WorldSounds.own_soft(self, WorldSounds.WATER_OUT, -10.0)
 
 
 func _update_ladder_path(delta: float) -> bool:
@@ -462,6 +496,7 @@ func _update_ladder_path(delta: float) -> bool:
 	_ladder_path.clear()
 	if not _ladder_path_onto:
 		_climbing = null
+		WorldSounds.own_soft(self, WorldSounds.LADDER_OFF, -11.0)   # (sound polish)
 		_ladder_grab_wait = 0.4
 		_landing_dip = 0.04
 		_play_step(0.0)
@@ -472,6 +507,7 @@ func _update_ladder_path(delta: float) -> bool:
 ## Lets go of `ladder`: with Space (`jumped`), pushed back off it, or off to the side with A/D (`side`).
 func _let_go(ladder: Ladder, jumped: bool, side := 0.0) -> void:
 	_climbing = null
+	WorldSounds.own_soft(self, WorldSounds.LADDER_OFF, -9.0 if jumped else -12.0)   # (sound polish)
 	_climb_vel = 0.0
 	_ladder_grab_wait = 0.6
 	if not jumped:

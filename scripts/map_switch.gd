@@ -3,7 +3,7 @@ extends StaticBody3D
 ## A switch on a map (Riptide's sub bay power, 0.33.3, owner): USE throws it, once a raid. It opens the extracts
 ## that wait on it (ExtractZone.needs_power == switch_id) and sounds an alarm: a klaxon over the switch and the
 ## extract, and every AI in earshot comes to look (owner: "sub bay + alarm yes").
-## Solo for now (Riptide isn't online yet): online it will need the server to throw it for everyone.
+## Online the server throws it for everyone (0.33.8: NetRaid / RaidWorld); solo the raid does.
 
 ## Which extracts it powers.
 @export var switch_id := "power"

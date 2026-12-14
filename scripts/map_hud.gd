@@ -16,6 +16,21 @@ const RAIL := Color("6b4a2f")
 const BUILDING := Color("b9b3a3")
 const BUILDING_EDGE := Color("1e2125")
 const YOU := Color("f4c430")
+## Floors: the map is a flat picture, so places stacked on top of each other get help. A marker well above or below you
+## (more than HINT_DY m) gets a little up or down arrow, and where a map has underground places (LAYERS, by map name) the
+## map shows the one you're in: everything else dims, that place lights up, and a teammate on another floor is dim.
+## Each layer: name, rect (x0, z0, x1, z1 in map metres) and the heights you're in it between (y0 up to y1).
+const HINT_DY := 3.5
+const LAYERS := {
+	"Bloxov Frontlines": [{"name": "BUNKER", "rect": [80.0, 147.0, 132.0, 163.0], "y0": -40.0, "y1": -1.2}],
+	# Riptide's ship (x 210..246, z 76..290 here): the hold (floor -4), the engine room deck (-8) and Site Zero (-12, -18).
+	"Riptide": [
+		{"name": "CARGO HOLD", "rect": [210.0, 76.0, 246.0, 290.0], "y0": -6.0, "y1": -1.5},
+		{"name": "ENGINE ROOM DECK", "rect": [210.0, 76.0, 246.0, 290.0], "y0": -10.0, "y1": -6.0},
+		{"name": "SITE ZERO", "rect": [210.0, 76.0, 246.0, 290.0], "y0": -60.0, "y1": -10.0},
+	],
+}
+const LAYER_TINT := Color("c9b27a")
 ## Map metres shown when the raid has no map data (the test map).
 const FALLBACK_SIZE := 140.0
 
@@ -83,8 +98,38 @@ func open_extracts() -> Array:
 	var result := []
 	for zone in raid.get_extracts():
 		if zone.is_open:
-			result.append({"name": zone.extract_name, "at": Vector2(zone.global_position.x, zone.global_position.z)})
+			result.append({"name": zone.extract_name, "at": Vector2(zone.global_position.x, zone.global_position.z),
+				"y": zone.global_position.y})
 	return result
+
+
+## The underground place (a LAYERS entry) a spot in the world is in, or {} on the surface. `world` is x, y, z.
+func layer_at(world: Vector3) -> Dictionary:
+	var map_name: String = raid.get_parent().get_meta("map_name", "") if raid.get_parent() != null else ""
+	var layers: Array = data.get("layers", LAYERS.get(map_name, []))
+	var at := Vector2(world.x - _offset(), world.z - _offset())
+	for layer: Dictionary in layers:
+		var r: Array = layer["rect"]
+		if at.x >= r[0] and at.x <= r[2] and at.y >= r[1] and at.y <= r[3] and world.y >= layer["y0"] and world.y < layer["y1"]:
+			return layer
+	return {}
+
+
+## 1 if something at height `y` is well above you, -1 well below, else 0.
+static func vertical_hint(y: float, my_y: float) -> int:
+	if y - my_y > HINT_DY:
+		return 1
+	return -1 if my_y - y > HINT_DY else 0
+
+
+## A small up or down arrow beside a marker.
+func _draw_hint(at: Vector2, hint: int, colour: Color) -> void:
+	if hint == 0:
+		return
+	var tip := at + Vector2(0, -9.0 * hint)
+	var tri := PackedVector2Array([tip, tip + Vector2(-4, 5.0 * hint), tip + Vector2(4, 5.0 * hint)])
+	draw_colored_polygon(tri, colour)
+	draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color.BLACK, 1.0)
 
 
 ## Where the map is drawn on screen (a square, as big as fits).
@@ -139,6 +184,21 @@ func _draw() -> void:
 		else:
 			var w := HudStyle.text_width(label[0], 8, HudStyle.label_font())
 			HudStyle.draw_label(self, label[0], (at - Vector2(w * 0.5, -3)).round(), HudStyle.INK)
+	# Underground (the bunker, the ship's hold, the lab): dim the surface and light up the place you're in.
+	var mine := {}
+	var my_y := 0.0
+	if is_instance_valid(player) and player.is_inside_tree():
+		my_y = player.global_position.y
+		mine = layer_at(player.global_position)
+	if not mine.is_empty():
+		var lr: Array = mine["rect"]
+		var lrect := Rect2(to_screen.call(Vector2(lr[0], lr[1])), Vector2(lr[2] - lr[0], lr[3] - lr[1]) * scale)
+		draw_rect(rect, Color(0.05, 0.06, 0.07, 0.62))
+		draw_rect(lrect, Color(LAYER_TINT, 0.28))
+		draw_rect(lrect, LAYER_TINT, false, 2.0)
+		var tag := "BELOW: " + String(mine["name"])
+		var tag_w := HudStyle.text_width(tag, 8, HudStyle.label_font())
+		HudStyle.draw_label(self, tag, Vector2(frame.position.x + frame.size.x * 0.5 - tag_w * 0.5, frame.position.y + HudStyle.centered_baseline(19, 8, HudStyle.label_font())).round(), LAYER_TINT)
 	# Extracts open for you: a green flag and the name.
 	var flag := HudStyle.icon_size(HudStyle.FLAG, 2)
 	for extract: Dictionary in open_extracts():
@@ -147,15 +207,21 @@ func _draw() -> void:
 		var name_w := HudStyle.text_width(extract["name"], 20)
 		var x := clampf(at.x - name_w * 0.5, rect.position.x + 2, rect.end.x - name_w - 2)
 		HudStyle.draw_text(self, extract["name"], Vector2(roundf(x), roundf(at.y - flag.y - 4)), 20, HudStyle.EXTRACT)
+		_draw_hint(at + Vector2(10, -flag.y * 0.5 + 4), vertical_hint(extract["y"], my_y), HudStyle.EXTRACT)
 	# Teammates (their name tags' spots): a green dot and the name.
 	for node in RaidScope.nodes(self, Effects.WORLD_LABELS):
 		var spot := node as Node3D
 		if spot == null or not spot.is_inside_tree() or spot.get_meta("label_kind", "name") != "name":
 			continue
 		var at: Vector2 = world_to_screen.call(Vector2(spot.global_position.x, spot.global_position.z))
+		# (the tag floats 2.25 m over their feet)
+		var feet := spot.global_position - Vector3(0, 2.25, 0)
+		var other_floor := not mine.is_empty() and layer_at(feet) != mine or mine.is_empty() and not layer_at(feet).is_empty()
+		var colour := Color(WorldLabelsHUD.TEAMMATE, 0.45) if other_floor else WorldLabelsHUD.TEAMMATE
 		draw_circle(at, 4.0, Color.BLACK)
-		draw_circle(at, 3.0, WorldLabelsHUD.TEAMMATE)
-		HudStyle.draw_label(self, String(spot.get_meta("label_text", "")), (at + Vector2(6, 3)).round(), WorldLabelsHUD.TEAMMATE)
+		draw_circle(at, 3.0, colour)
+		HudStyle.draw_label(self, String(spot.get_meta("label_text", "")), (at + Vector2(6, 3)).round(), colour)
+		_draw_hint(at + Vector2(0, 0), vertical_hint(feet.y, my_y), colour)
 	# You: an arrow pointing where you look.
 	if is_instance_valid(player) and player.is_inside_tree():
 		var at: Vector2 = world_to_screen.call(Vector2(player.global_position.x, player.global_position.z))

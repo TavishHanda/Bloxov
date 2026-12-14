@@ -6,8 +6,13 @@ extends Node3D
 
 signal hit_confirmed(killed: bool, headshot: bool)
 
-const SWING_SOUND := preload("res://audio/swing.wav")
-const HIT_SOUND := preload("res://audio/hit.wav")
+## Its own sounds (sound polish, owner 2026-12; it used to borrow the gun's swing, hit and kill pings): two swings (fore
+## and backhand), a stab into someone, and the blade striking the world (hard on wood, metal and concrete; dull on
+## the ground). A kill still gets the quiet kill ping, so you know.
+const SWING_SOUNDS: Array[AudioStream] = [preload("res://audio/items/knife_swing1.wav"), preload("res://audio/items/knife_swing2.wav")]
+const STAB_SOUND := preload("res://audio/items/knife_stab.wav")
+const HIT_HARD_SOUND := preload("res://audio/items/knife_hit_hard.wav")
+const HIT_SOFT_SOUND := preload("res://audio/items/knife_hit_soft.wav")
 const KILL_SOUND := preload("res://audio/kill.wav")
 
 @export var damage := 45
@@ -53,7 +58,7 @@ func swing() -> bool:
 	_backhand = not _backhand
 	_pose_blade(0.0)
 	_blade.visible = true
-	Effects.sound(get_tree().current_scene, SWING_SOUND, -6.0, 0.1)
+	Effects.sound(get_tree().current_scene, SWING_SOUNDS[1 if _backhand else 0], -6.0, 0.08)
 	return true
 
 
@@ -102,9 +107,11 @@ func _strike() -> void:
 	if Network.main.in_online_raid():
 		# Online, the server decides what the blade reached (hit marker and sounds come when it confirms).
 		Network.main.send_knife(camera.global_position, -camera.global_basis.z)
+		_strike_world()   # (looks and sound only; the server judges hits on people)
 		return
 	var target := _find_target()
 	if target.is_empty():
+		_strike_world()
 		return
 	var health: Health = target.health
 	var victim: Node3D = target.node
@@ -113,8 +120,36 @@ func _strike() -> void:
 	var dealt := health.take_damage(amount, player.global_position)
 	RaidScope.call_all(self, &"enemies", &"hear_noise", [player.global_position, noise_radius])
 	player.on_hit_landed(health, target.position, target.normal, dealt, backstab, "knife")
-	Effects.sound(get_tree().current_scene, KILL_SOUND if health.is_dead else HIT_SOUND, -2.0, 0.03)
+	Effects.sound(get_tree().current_scene, STAB_SOUND, -3.0, 0.08)
+	if health.is_dead:
+		Effects.sound(get_tree().current_scene, KILL_SOUND, -6.0, 0.0)
 	hit_confirmed.emit(health.is_dead, false)
+
+
+## The blade meets the world, not a person (sound polish): a strike and a few sparks (or dust, or a splash).
+## Returns what it hit: "hard", "soft", "water" or "" (nothing in reach, or a person).
+func _strike_world() -> String:
+	var from := camera.global_position
+	var query := PhysicsRayQueryParameters3D.create(from, from - camera.global_basis.z * reach, 1, [player.get_rid()])
+	var result := get_world_3d().direct_space_state.intersect_ray(query)
+	if result.is_empty() or Health.of(result.collider) != null:
+		return ""
+	var world := get_tree().current_scene
+	var pos: Vector3 = result.position
+	var normal: Vector3 = result.normal
+	var surface := BoxMap.SURFACE_GROUND
+	for map in RaidScope.nodes(world, &"box_maps"):
+		surface = (map as BoxMap).surface_hit(pos - normal * 0.05)
+		if surface != BoxMap.SURFACE_GROUND:
+			break
+	if surface == BoxMap.SURFACE_WATER:
+		Effects.sound_at(world, WorldSounds.IMPACTS[surface], pos, -8.0, 0.1, 1.2, 3.0, 20.0)
+		Effects.water_splash(world, pos)
+		return "water"
+	var hard := surface != BoxMap.SURFACE_GROUND
+	Effects.sound_at(world, HIT_HARD_SOUND if hard else HIT_SOFT_SOUND, pos, -5.0, 0.08, 1.0, 3.0, 20.0)
+	Effects.impact(world, pos, normal, Color(1.0, 0.85, 0.45) if hard else Color(0.55, 0.48, 0.38), 5 if hard else 4)
+	return "hard" if hard else "soft"
 
 
 ## A few rays in a small fan, so the knife is a bit forgiving. Returns {node, health, position, normal} or {}.

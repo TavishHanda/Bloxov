@@ -63,10 +63,40 @@ static func fresh() -> Dictionary:
 	}
 
 
+## Version -> the function that upgrades an online profile of that version to the next (same rule as
+## Profile's header: raise VERSION, add a step, never edit a released one). Empty while VERSION is 1.
+static func _migrations() -> Dictionary:
+	return {}
+
+
+## Shared by Profile and OnlineProfile: step `data` from its version up to `target` with `steps` (version -> Callable).
+static func run_migrations(data: Dictionary, target: int, steps: Dictionary) -> Dictionary:
+	if not (data.get("version") is int or data.get("version") is float):
+		return {}
+	var version := int(data["version"])
+	if version > target or version < 1:
+		return {}
+	data = data.duplicate(true)
+	while version < target:
+		var step: Variant = steps.get(version)
+		if not step is Callable:
+			return {}
+		var out: Variant = (step as Callable).call(data)
+		if not out is Dictionary or out.is_empty():
+			return {}
+		data = out
+		version += 1
+		data["version"] = version
+	return data
+
+
 ## A profile a client sent, checked for shape only (the hideout's buys and sells are still the client's until the
 ## server runs the hideout, plan Phase 3): known keys, sane numbers, real item ids, sizes in range. {} = refused.
 static func clean(data: Variant) -> Dictionary:
-	if not data is Dictionary or int(data.get("version", 0)) != VERSION:
+	if not data is Dictionary:
+		return {}
+	data = run_migrations(data, VERSION, _migrations())   # (an older client's profile is upgraded, a newer one refused)
+	if data.is_empty():
 		return {}
 	var money = data.get("money")
 	var size = data.get("stash_size")
