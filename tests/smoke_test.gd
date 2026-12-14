@@ -12529,7 +12529,8 @@ func _section_web_packs() -> void:
 func _web_late(path: String) -> bool:
 	if path.begins_with("res://assets/models/buildings/hideout"):
 		return false
-	for folder in ["res://assets/models/buildings/", "res://assets/models/outdoor/", "res://assets/models/far/"]:
+	for folder in ["res://assets/models/buildings/", "res://assets/models/outdoor/", "res://assets/models/far/",
+			"res://assets/models/props/cars/", "res://assets/textures/trees/", "res://assets/nav/"]:
 		if path.begins_with(folder):
 			return true
 	return false

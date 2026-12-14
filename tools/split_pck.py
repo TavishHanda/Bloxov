@@ -26,12 +26,19 @@ GROUPS = [
     ("assets/models/buildings/", "buildings", 4),
     ("assets/models/outdoor/", "outdoor", 2),
     ("assets/models/far/", "far", 2),
+    # (0.40.21, owner: a new player waits 30-40 s: raid-only things the title and hideout never load)
+    ("assets/models/props/cars/", "raid", 1),
+    ("assets/textures/trees/", "raid", 1),
 ]
 OTHER = ("art", 1)   # every other imported file
 # (0.36.30, faster first load) Packs only raids need: the page starts the game without them and downloads them in the
 # background while you're on the title and in the hideout (cache_bust.py, scripts/web_packs.gd). Nothing the title or
 # the hideout loads may come from these; tests check that (smoke test "web_packs" section).
-LATE = ("buildings", "outdoor", "far")
+LATE = ("buildings", "outdoor", "far", "raid", "maps")
+# (0.40.21) The maps themselves (scenes/maps/: Frontlines alone is 1.7 MB) and the raid's navigation (assets/nav/) were
+# in the main pack, downloaded before the game could start and again after every update. Now they're a late pack too.
+# The maps are exported scenes (a .remap at the scene's path points at the exported file), so they're found that way.
+MAP_FOLDERS = ("scenes/maps/", "assets/nav/")
 
 
 def read_pck(path: Path) -> dict:
@@ -92,7 +99,21 @@ def _sources(files: list) -> dict:
     return out
 
 
+def _exported(files: list) -> dict:
+    """Exported file -> the scene or resource it was exported from (read from the .remap files in the pack)."""
+    out = {}
+    for f in files:
+        if not f["name"].endswith(".remap"):
+            continue
+        for line in f["data"].decode(errors="ignore").splitlines():
+            if line.startswith("path") and "\"res://.godot/exported/" in line:
+                out[line.split("\"")[1][len("res://"):]] = f["name"][:-len(".remap")]
+    return out
+
+
 def _group(source: str) -> tuple:
+    if source.startswith(MAP_FOLDERS):
+        return "maps", 0
     for folder, group, parts in GROUPS:
         if source.startswith(folder):
             return group, zlib.crc32(source.encode()) % parts if parts > 1 else 0
@@ -104,6 +125,7 @@ def split(pck: Path, project: Path) -> list:
     late packs are only needed in raids (LATE)."""
     pack = read_pck(pck)
     sources = _sources(pack["files"])
+    exported = _exported(pack["files"])
     main, content = [], {}
     for f in pack["files"]:
         name = f["name"]
@@ -115,6 +137,13 @@ def split(pck: Path, project: Path) -> list:
             else:
                 key = hashlib.sha256(f["data"]).hexdigest()
         elif name.startswith("assets/models/far/") and name.endswith(".res"):
+            source, key = name, hashlib.sha256(f["data"]).hexdigest()
+        elif name in exported and exported[name].startswith(MAP_FOLDERS):
+            # (named by the map's source, like imported art: an exported scene isn't byte-for-byte repeatable)
+            source = exported[name]
+            src_file = project / source
+            key = hashlib.sha256(src_file.read_bytes() if src_file.exists() else f["data"]).hexdigest()
+        elif name.startswith("assets/nav/") and name.endswith(".res"):
             source, key = name, hashlib.sha256(f["data"]).hexdigest()
         else:
             main.append(f)

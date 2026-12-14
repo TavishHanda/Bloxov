@@ -7,6 +7,18 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.21 (A smaller first download)
+Step 2 of the fast-loading plan the owner OK'd (2026-12-14). What a new player downloads before the game starts,
+not counting the engine: about 16.2 MB gzipped before, about 11 MB now.
+- The raid maps (Frontlines alone is 1.7 MB), their tree lists and the raid's navigation were in the main pack, so
+  they came before the game could start and again after every update. They're a background pack now ("maps"), with the
+  cars and the tree textures ("raid"). START RAID waits for them as it does for the buildings; the raid's trees start
+  building once they're in.
+- The engine's boot picture (0.94 MB, plus a 0.72 MB copy nobody loaded) is a tiny dark square on the web: the web
+  page shows its own loading picture there anyway. The design docs' map picture isn't exported to the web any more.
+- The raid's loading picture is stored lossy (0.86 MB lossless before), and the hideout's model no longer carries
+  far-away versions of itself (you're always inside it): 2.84 to 1.91 MB.
+
 ## 0.40.20 (No more browser lag while it loads)
 The owner (2026-12-13): "when I'm in the website, it lags everything out of my browser while I was downloading
 stuff". Step 1 of the fast-loading plan they OK'd (2026-12-14: lag fix, smaller first download, instant PLAY).
