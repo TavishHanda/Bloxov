@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/raider.tscn" id="1_raider"]
+
+[node name="Raider" instance=ExtResource("1_raider")]
+body_name = "Volt's Spotter"
+loadout = "ak"
+weapon_drop = "ak"
+armor = "armor_light"
+helmet = ""
+sight_range = 110.0
+view_angle_deg = 160.0
+
+[node name="Health" parent="." index="2"]
+max_health = 150

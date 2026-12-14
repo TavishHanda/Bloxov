@@ -8,7 +8,7 @@ const ADS := {"rifle": Vector3(0, -0.092, -0.36), "pistol": Vector3(0, -0.036, -
 func _initialize() -> void:
 	var out := "/tmp/hands"
 	var hands := GunViewModels.HANDS
-	var keys: Array[String] = ["rifle", "reaper", "pistol", "smg", "shotgun", "sniper", "viper", "hornet", "brawler", "talon"]
+	var keys: Array[String] = ["rifle", "reaper", "pistol", "smg", "shotgun", "sniper", "viper", "hornet", "brawler", "talon", "arclight"]
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("out="): out = a.substr(4)
 		if a.begins_with("hands="): hands = a.substr(6)

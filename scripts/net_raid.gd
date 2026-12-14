@@ -6,7 +6,7 @@ extends Node
 
 const REMOTE_SCENE := preload("res://scenes/remote_player.tscn")
 ## Puppet copies of the server's AI, by kind (Scav.net_kind): 0 scav, 1 Raider, 2 sniper, 3 Bon, 4 Deckhand and
-## 5 Exion Trooper (Riptide's own, 0.35.34), 6 AI PMC (0.36.1). A boss with a scene of its own gets a kind of its own
+## 5 Exion Trooper (Riptide's own, 0.35.34), 6 AI PMC (0.36.1), 7 Volt (the park's boss, 0.40.21). A boss with a scene of its own gets a kind of its own
 ## (Riptide's three from 10: a table by number, not by place in a list, so a new kind is one more line). An unknown
 ## kind shows a scav.
 const ENEMY_SCENES := {
@@ -17,6 +17,7 @@ const ENEMY_SCENES := {
 	4: preload("res://scenes/deckhand.tscn"),
 	5: preload("res://scenes/trooper.tscn"),
 	6: preload("res://scenes/pmc_ai.tscn"),
+	7: preload("res://scenes/boss_volt.tscn"),
 	10: preload("res://scenes/boss_raijin.tscn"),
 	11: preload("res://scenes/boss_ace.tscn"),
 	12: preload("res://scenes/boss_orbit.tscn"),

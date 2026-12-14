@@ -65,10 +65,10 @@ const STYLES := {
 
 ## Guns as numbers for the network (0.15.12): the server sends each AI's gun to the puppets, so online they hold,
 ## sound and shoot like the gun they really carry.
-const NET_GUNS := ["", "ak", "smg", "shotgun", "pistol", "sniper", "reaper", "viper", "hornet", "brawler", "talon"]
+const NET_GUNS := ["", "ak", "smg", "shotgun", "pistol", "sniper", "reaper", "viper", "hornet", "brawler", "talon", "arclight"]
 ## A gun that fights like another (0.36.42): the second gun of a type uses its type's style (the AI's fighting is locked,
 ## so only the numbers it already had), and its own shot pitch on top (ItemDB "shot_pitch").
-const STYLE_OF := {"viper": "pistol", "hornet": "smg", "brawler": "shotgun", "talon": "sniper"}
+const STYLE_OF := {"viper": "pistol", "hornet": "smg", "brawler": "shotgun", "talon": "sniper", "arclight": "sniper"}
 
 ## Attachments a dropped gun may come with (ScavBase.drop_part_chance: Raiders, sometimes).
 const DROP_PARTS := ["red_dot", "foregrip", "ext_mag", "suppressor", "scope_4x", "taped_grip", "muzzle_brake", "fast_mag", "holo_sight"]
