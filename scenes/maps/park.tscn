@@ -78,7 +78,7 @@ material_override = SubResource("lake_mat")
 cast_shadow = 0
 
 [node name="MonorailPower" type="StaticBody3D" parent="Level"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 79, 1.1, -139.8)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 79, 1.1, -140.25)
 script = ExtResource("9_switch")
 switch_id = "monorail"
 prompt_text = "Turn on the monorail's power"

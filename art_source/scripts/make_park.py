@@ -37,6 +37,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_building as mb   # noqa: E402
 import bake_light            # noqa: E402
 import park_kit as K         # noqa: E402
+import park_props            # noqa: E402  (the generic props everywhere: rockwork, vehicles, fences...)
 from make_building import Builder, uv_fit, dot, cross, v_sub, v_add, v_scale, norm, rot   # noqa: E402
 from make_riptide import drop_buried   # noqa: E402
 
@@ -817,6 +818,7 @@ def build(name):
     assert data.get("map") == "park", f"{name}: not a park model"
     mb.BUILDING_NAME[0] = name
     STYLES.clear()
+    STYLES.update(park_props.STYLES)
     zone = zone_module(name)
     if zone is not None:
         STYLES.update(getattr(zone, "STYLES", {}))

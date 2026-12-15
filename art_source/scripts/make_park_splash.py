@@ -1,0 +1,90 @@
+"""The Splash Zone (park_splash, art step 2): the slide tower's two slides (an enclosed red tube, an open yellow
+flume chute), the wave pool (tiled inside, a coping round the top, murky green water left standing), the log flume's
+channel water, signs over the changing rooms and first aid (lettering only: no cross), SPLASH ZONE on the tower.
+
+Everything stays inside its gray box: the slides are drawn inside their pitched beams, the pool's tiles are its walls'
+own faces, the signs are boards 4 cm off the walls.
+"""
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import park_props as P   # noqa: E402
+from make_building import rot, dot   # noqa: E402
+
+POOL = (-14.0, 11.0)       # the wave pool's middle (model x, z)
+
+
+def ellipse(rx, ry, cy, a0, a1, n):
+    return [(rx * math.cos(a0 + (a1 - a0) * k / n), cy + ry * math.sin(a0 + (a1 - a0) * k / n)) for k in range(n + 1)]
+
+
+def slide(m, row):
+    f = P.PFrame(m, row)
+    W, H, L = row["size"]
+    z0, z1 = -L / 2 + 0.02, L / 2 - 0.02
+    if row["colour"] == "red":           # an enclosed tube: fibreglass, faded red, dark inside at the mouths
+        sec = ellipse(W / 2 - 0.02, H / 2 - 0.03, 0.0, 0.0, 2 * math.pi, 10)[:-1]
+        P.sweep(f, sec, z0, z1, "pk_steel_red", closed=True, caps="pk_rubber")
+        n = int(L / 3.0)
+        for k in range(1, n):
+            z = z0 + (z1 - z0) * k / n
+            ring = ellipse(W / 2 - 0.005, H / 2 - 0.013, 0.0, 0.0, 2 * math.pi, 10)[:-1]
+            P.sweep(f, ring, z - 0.06, z + 0.06, "pk_steel_grey", closed=True)
+        return True
+    # an open chute: a U of yellow fibreglass, the inside a paler wet-worn yellow
+    outer = ellipse(W / 2 - 0.02, H * 0.62, H * 0.08, math.pi, 2 * math.pi, 8)
+    inner = ellipse(W / 2 - 0.12, H * 0.5, H * 0.08 + 0.02, math.pi, 2 * math.pi, 8)
+    outer = [(outer[0][0], H / 2 - 0.05)] + outer + [(outer[-1][0], H / 2 - 0.05)]
+    inner = [(inner[0][0], H / 2 - 0.05)] + inner + [(inner[-1][0], H / 2 - 0.05)]
+    for k in range(len(outer) - 1):
+        (xa, ya), (xb, yb) = outer[k], outer[k + 1]
+        f.poly([(xa, ya, z0), (xb, yb, z0), (xb, yb, z1), (xa, ya, z1)], "pk_steel_yellow", inside=(0.0, H, (z0 + z1) / 2))
+        (xa, ya), (xb, yb) = inner[k], inner[k + 1]
+        f.poly([(xa, ya, z0), (xb, yb, z0), (xb, yb, z1), (xa, ya, z1)], "pk_steel_white", inside=(0.0, -H, (z0 + z1) / 2))
+    for sg in (-1, 1):                    # the rims
+        xo, xi = outer[0 if sg < 0 else -1][0], inner[0 if sg < 0 else -1][0]
+        y = H / 2 - 0.05
+        f.poly([(xo, y, z0), (xi, y, z0), (xi, y, z1), (xo, y, z1)], "pk_steel_yellow", inside=(0.0, y - 1.0, 0.0))
+    for z in (z0, z1):                    # the ends: the U's own section
+        for k in range(len(outer) - 1):
+            f.poly([(outer[k][0], outer[k][1], z), (outer[k + 1][0], outer[k + 1][1], z), (inner[k + 1][0], inner[k + 1][1], z),
+                    (inner[k][0], inner[k][1], z)], "pk_steel_yellow", inside=(0.0, 0.0, z - (1 if z > 0 else -1)))
+    return True
+
+
+def wave_wall(m, row):
+    c, s = P.keep_apart(m, row)
+    toward = (POOL[0] - c[0], POOL[1] - c[2])
+
+    def st(n, mid, q):
+        if n[1] > 0.7:
+            return "pk_coping"
+        if n[1] < -0.7:
+            return None
+        return "pk_pool" if n[0] * toward[0] + n[2] * toward[1] > 0 else "pk_concrete"
+    m.box(c, s, st, yaw=row["yaw"], pitch=row["pitch"])
+    return True
+
+
+def water(m, row):
+    c, s = P.keep_apart(m, row) if row["kind"] == "flume_water" else (row["pos"], row["size"])
+    tex = "pk_water_flume" if row["kind"] == "flume_water" else "pk_water_pool"
+    m.box(c, s, lambda n, mid, q: tex if n[1] > 0.7 else None, yaw=row["yaw"], pitch=row["pitch"], cull=False)
+    return True
+
+
+STYLES = {"slide": slide, "wave_pool_wall": wave_wall, "wave_water": water, "flume_water": water}
+
+
+def details(m):
+    for o in m.openings:
+        if o.get("door") and o["gid"] == 208 and o["axis"] == "x":
+            P.sign_over_door(m, o, "CHANGING ROOMS", height=0.3)
+        if o.get("door") and o["gid"] == 207 and o["axis"] == "x":
+            P.sign_over_door(m, o, "FIRST AID", height=0.3)
+    for r in m.rows_of("rail"):
+        if r.get("group") == "slide_tower" and r["size"][0] > r["size"][2]:
+            c, s = r["pos"], r["size"]
+            P.sign_board(m, (c[0], c[1], c[2] - s[2] / 2 - 0.02), 180.0, "SPLASH ZONE", 0.7)

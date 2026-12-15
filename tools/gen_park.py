@@ -1558,7 +1558,7 @@ def backlot():
         for u in range(268, 284, 3):
             box(u, 0, 38.6, u + 2, 1.1, 39.6, "metal", kind="desk")                     # control desks
         box(256, 0, 38.6, 262, 2.0, 39.4, "metal", kind="panel")                           # the power panel
-    x, z = G(259, 40.2)
+    x, z = G(259, 39.75)     # (on the panel's face: the switch box is 0.7 deep, the panel's face is at v 39.4)
     switches.append(("MonorailPower", "monorail", "Turn on the monorail's power", x, 1.1, z, 20.0))
     label("CONTROL ROOM", 268, 36)
     add_loot("Checkpoint", "safe", 282.5, 0, 39.5, 180)
