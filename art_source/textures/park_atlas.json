@@ -123,5 +123,10 @@
 "pk_bulb_ceiling",
 "pk_horse_white",
 "pk_horse_bay",
-"pk_horse_grey"
+"pk_horse_grey",
+"pk_bench_red",
+"pk_bench_blue",
+"pk_bench_yellow",
+"pk_ramp_paint",
+"pk_hazard"
 ]
