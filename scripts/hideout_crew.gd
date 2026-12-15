@@ -54,6 +54,15 @@ const LOOK_MOST := 75.0
 ## walking into the camera cut the arm open): how close they let you be, and how far off their path they'll go.
 const ROOM := 0.85
 const DODGE_MOST := 0.35
+## Arms kept out of the chest (0.40.24, owner: "their arms are going through their model"): the chest's box in the
+## Spine joint's own space (make_character.py's torso, a vest's thickness on the front), and half an arm's thickness.
+## A hand put closer in front than that is moved out to the front of the box, and the elbow swings round the line
+## from shoulder to hand (as little as it takes) till neither the upper arm nor the forearm cuts into the chest.
+const CHEST := AABB(Vector3(-0.39, -0.04, -0.25), Vector3(0.78, 0.88, 0.48))
+const ARM_HALF := 0.1
+const PUSHES := [0.0, 0.06, 0.12, 0.2]
+const SEARCH_EVERY := 20
+const SWINGS := [0.0, 30.0, -30.0, 60.0, -60.0, 95.0, -95.0, 135.0, -135.0]
 
 
 func setup(level: Node3D, who: Node3D) -> void:
@@ -257,7 +266,7 @@ func _live(m: Dictionary, delta: float) -> void:
 	pose.speed = 0.0
 	if not (m["path"] as PackedVector3Array).is_empty():
 		pose.speed = _walk(m, delta)
-		var left := model.position.distance_to(a["at"])   # (stuck somewhere: give up and pick something else)
+		var left := _left(model.position, m["path"])   # (stuck somewhere: give up and pick something else)
 		if left < float(m["best"]) - 0.2:
 			m["best"] = left
 			m["stuck"] = 0.0
@@ -280,6 +289,18 @@ func _live(m: Dictionary, delta: float) -> void:
 	m["wait"] = float(m["wait"]) - delta
 	if float(m["wait"]) <= 0.0:
 		_next(m)
+
+
+## How far they still have to walk along `path` from `at` (0.40.24: it was the straight line to the end, so a path
+## round a wall that took 3 s without getting nearer counted as stuck, and the second time they slid to their spot
+## through the wall).
+static func _left(at: Vector3, path: PackedVector3Array) -> float:
+	if path.is_empty():
+		return 0.0
+	var total := Vector2(path[0].x - at.x, path[0].z - at.z).length()
+	for k in range(1, path.size()):
+		total += path[k - 1].distance_to(path[k])
+	return total
 
 
 ## Walking along their path (the feet on the walkable area: it sits a cell above the floor).
@@ -481,6 +502,9 @@ func _pose(m: Dictionary, delta: float) -> void:
 				"ArmR": Vector3(0, 0, 10), "ElbowR": Vector3(-10, 0, 0), "LegL": Vector3(0, 0, -6),
 				"LegR": Vector3(4, 0, 8), "KneeR": Vector3(-14, 0, 0)}
 			pose._apply(_elbows(p))
+			var chest := pose.joint("Spine").global_transform   # (the hand resting on the chest, not sunk into it)
+			reach_clear(pose, "L", chest * Vector3(-0.14, 0.42, -0.36), chest.basis * Vector3(-1, 0, -0.4),
+				m.get_or_add("clear", {}))
 			_carry(m)
 			return
 		"cards", "eat", "tv", "bar", "lounge":   # sat down: the legs, then the hands go where they're put
@@ -641,9 +665,105 @@ func _hands(m: Dictionary, kind: String, t: float, delta: float) -> void:
 		now[key] = shoulder + out.limit_length(HAND_REACH)
 	var to := model.global_transform
 	var b := model.global_basis
-	pose._reach("L", to * (now["l"] as Vector3), b * (now["pole_l"] as Vector3))
-	pose._reach("R", to * (now["r"] as Vector3), b * (now["pole_r"] as Vector3))
+	var clear: Dictionary = m.get_or_add("clear", {})
+	reach_clear(pose, "L", to * (now["l"] as Vector3), b * (now["pole_l"] as Vector3), clear)
+	reach_clear(pose, "R", to * (now["r"] as Vector3), b * (now["pole_r"] as Vector3), clear)
 	_turn(pose, "Neck", head["Neck"])
+
+
+## BodyPose._reach, with the arm kept out of the chest (see CHEST). `memo` keeps each arm's last swing between frames
+## (the full search runs only when that one cuts in, or now and then to ease back toward the pole asked for).
+static func reach_clear(pose: BodyPose, side: String, target: Vector3, pole: Vector3, memo: Dictionary) -> void:
+	var spine := pose.joint("Spine")
+	var chest := spine.global_transform
+	var into := chest.affine_inverse()
+	var shoulder := into * pose.joint("Arm" + side).global_position
+	var hand := into * target
+	var pole_in := (into.basis * pole).normalized()
+	var box := CHEST.grow(ARM_HALF)
+	var sx := -1.0 if side == "L" else 1.0
+	if box.has_point(hand) and hand.y < CHEST.end.y:   # (a hand in the chest: out the shorter way, to its front or its
+		# own side, e.g. on a hip; one up at the chin or collar is left where it is)
+		var to_front := hand.z - (box.position.z - 0.01)
+		var to_side := (box.end.x + 0.01 - hand.x) if sx > 0.0 else (hand.x - box.position.x + 0.01)
+		if to_side < to_front:
+			hand.x += sx * to_side
+		else:
+			hand.z -= to_front
+	var last: Vector2 = memo.get(side, Vector2.ZERO)   # (x: the elbow's swing, degrees; y: how far the hand went out)
+	var tick := int(memo.get(side + "_t", memo.size() * 3)) + 1
+	memo[side + "_t"] = tick
+	var pick := last
+	var cut := _cut(shoulder, _out(hand, last.y, sx), pole_in, last.x, box)
+	var was: float = memo.get(side + "_cut", 0.0)   # (searched again every SEARCH_EVERY frames, or at once if it got worse)
+	if (cut > was + 0.02) or (tick % SEARCH_EVERY == 0 and (cut > 0.0 or last != Vector2.ZERO)):
+		var best := cut + _cost(last)
+		for push: float in PUSHES:
+			if _cost(Vector2(0.0, push)) >= best:
+				break
+			for a: float in SWINGS:
+				var at := Vector2(a, push)
+				var score := _cost(at)
+				if score >= best:
+					continue
+				score += _cut(shoulder, _out(hand, push, sx), pole_in, a, box)
+				if score < best - 0.0001:
+					best = score
+					pick = at
+		cut = best - _cost(pick)
+	memo[side] = pick
+	memo[side + "_cut"] = cut
+	hand = _out(hand, pick.y, sx)
+	hand = shoulder + (hand - shoulder).limit_length(HAND_REACH)
+	memo[side + "_at"] = chest * hand   # (where the hand really went, for the smoke test)
+	var dir := (hand - shoulder).normalized()
+	var turned := pole_in.rotated(dir, deg_to_rad(pick.x)) if dir.length_squared() > 0.5 else pole_in
+	pose._reach(side, chest * hand, chest.basis * turned)
+
+
+## A hand moved `push` metres further out in front of the chest, and half that toward its own side (`side` -1 for the
+## left, +1 for the right): a hand across the body is what pulls an arm through the chest.
+static func _out(hand: Vector3, push: float, side := 0.0) -> Vector3:
+	return hand + Vector3(side * push * 0.5, 0.0, -push)
+
+
+## What a way out of the chest costs, as metres of arm cut in: a swing of the elbow, then moving the hand out.
+static func _cost(at: Vector2) -> float:
+	return absf(at.x) * 0.0004 + at.y * 0.5
+
+
+## How deep (summed over points along it, metres) an arm from `shoulder` to `hand`, its elbow toward `pole` swung
+## `swing` degrees round the shoulder-to-hand line, cuts into `box` (all in the chest's space).
+static func _cut(shoulder: Vector3, hand: Vector3, pole: Vector3, swing: float, box: AABB) -> float:
+	var to := hand - shoulder
+	if to.length_squared() < 0.0001:
+		return 0.0
+	var a := BodyPose.UPPER
+	var b := BodyPose.REACH
+	var d := clampf(to.length(), absf(a - b) + 0.01, a + b - 0.001)
+	var dir := to.normalized()
+	var p := pole.rotated(dir, deg_to_rad(swing))
+	var out := p - dir * p.dot(dir)
+	if out.length_squared() < 0.0001:
+		return 0.0
+	out = out.normalized()
+	var cos_a := (a * a + d * d - b * b) / (2.0 * a * d)
+	var elbow := shoulder + dir * a * cos_a + out * a * sqrt(maxf(1.0 - cos_a * cos_a, 0.0))
+	var end := shoulder + dir * d
+	var total := 0.0
+	for i in 6:   # (the upper arm from a little out of the shoulder, which sits into the chest's side anyway)
+		total += _depth(box, shoulder.lerp(elbow, 0.45 + 0.11 * i))
+	for i in 6:
+		total += _depth(box, elbow.lerp(end, 0.2 * i))
+	return total
+
+
+static func _depth(box: AABB, p: Vector3) -> float:
+	if not box.has_point(p):
+		return 0.0
+	var e := box.end   # (a few centimetres in does not show: the arm sits that far into the shoulder anyway)
+	return maxf(0.0, -0.035 + minf(minf(minf(p.x - box.position.x, e.x - p.x), minf(p.y - box.position.y, e.y - p.y)),
+		minf(p.z - box.position.z, e.z - p.z)))
 
 
 static func _rad(a: Vector3) -> Vector3:

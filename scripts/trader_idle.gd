@@ -39,6 +39,7 @@ var _pole_l := Vector3(-1, 0, 1)
 var _pole_r := Vector3(1, 0, 1)
 ## Things in their hands, shown only on the job ({node: [side, offset, turn degrees]}), and on the counter.
 var _held := {}
+var _clear := {}             # (HideoutCrew.reach_clear's memo: each arm's elbow swing)
 
 
 func _init(id: String, body: Node3D, body_pose: BodyPose, dice: RandomNumberGenerator) -> void:
@@ -76,8 +77,8 @@ func update(delta: float, near: bool) -> Vector3:
 	spine.rotation += Vector3(deg_to_rad(_spine.x), deg_to_rad(_spine.y), deg_to_rad(_spine.z))
 	var to := model.global_transform
 	var b := model.global_basis
-	pose._reach("L", to * _hand_l, b * _pole_l)
-	pose._reach("R", to * _hand_r, b * _pole_r)
+	HideoutCrew.reach_clear(pose, "L", to * _hand_l, b * _pole_l, _clear)
+	HideoutCrew.reach_clear(pose, "R", to * _hand_r, b * _pole_r, _clear)
 	_show(delta)
 	return _neck
 

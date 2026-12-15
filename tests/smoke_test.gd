@@ -3388,12 +3388,14 @@ func _section_hideout_world() -> void:
 	var crew_neck := 0.0
 	var crew_kinds := {}
 	var crew_worst := ""
+	var crew_moved_most := 0.0
 	# The traders (0.36.40, TraderIdle): their hands get where they're put (no arm waving in mid-air), they do more
 	# than one thing, and their job comes up most.
 	var traders := hcrew.members.filter(func(m: Dictionary) -> bool: return m.has("idle"))
 	var trader_beats := {}
 	var trader_work := 0
 	var trader_miss := 0.0
+	var trader_moved := 0.0
 	for i in 1500:
 		hcrew._process(0.2)
 		for m: Dictionary in traders:
@@ -3401,18 +3403,24 @@ func _section_hideout_world() -> void:
 			trader_beats[idle.trader + "/" + idle.beat] = true
 			trader_work += 1 if idle.beat == "work" else 0
 			for side: String in ["L", "R"]:
-				var hand := idle.model.to_local(idle.pose.joint("Elbow" + side).global_transform * Vector3(0, -BodyPose.REACH, 0))
-				var miss := hand.distance_to(idle._hand_l if side == "L" else idle._hand_r)
+				var hand := idle.pose.joint("Elbow" + side).global_transform * Vector3(0, -BodyPose.REACH, 0)
+				var miss := hand.distance_to(idle._clear[side + "_at"])   # (0.40.24: where it went, kept out of the chest)
+				var moved := idle.model.to_local(idle._clear[side + "_at"]).distance_to(idle._hand_l if side == "L" else idle._hand_r)
+				trader_moved = maxf(trader_moved, moved)
 				trader_miss = maxf(trader_miss, miss)
 		var on_spot := {}
 		for k in crew_only.size():
 			var m: Dictionary = crew_only[k]
 			if m.has("hands") and i > 20:   # (0.40.17: hands where they're put, necks never wrung round)
+				var clear: Dictionary = m["clear"]   # (0.40.24: where each hand went, kept out of the chest)
+				var model: Node3D = m["model"]
+				var off_l := HideoutCrew.hand_at(m, "L").distance_to(model.to_local(clear["L_at"]))
+				var off_r := HideoutCrew.hand_at(m, "R").distance_to(model.to_local(clear["R_at"]))
+				if maxf(off_l, off_r) > crew_miss:
+					crew_miss = maxf(off_l, off_r)
+					crew_worst = "%s %s" % [hcrew.doing(m).get("kind", ""), "L" if off_l > off_r else "R"]
 				var put: Dictionary = m["hands"]
-				var off := maxf(HideoutCrew.hand_at(m, "L").distance_to(put["l"]), HideoutCrew.hand_at(m, "R").distance_to(put["r"]))
-				if off > crew_miss:
-					crew_miss = off
-					crew_worst = "%s %s" % [hcrew.doing(m).get("kind", ""), "L" if HideoutCrew.hand_at(m, "L").distance_to(put["l"]) > HideoutCrew.hand_at(m, "R").distance_to(put["r"]) else "R"]
+				crew_moved_most = maxf(crew_moved_most, maxf(model.to_local(clear["L_at"]).distance_to(put["l"]), model.to_local(clear["R_at"]).distance_to(put["r"])))
 				crew_kinds[String(hcrew.doing(m).get("kind", ""))] = true
 			crew_neck = maxf(crew_neck, absf(rad_to_deg((m["pose"] as BodyPose).joint("Neck").rotation.y)))
 			var act: Dictionary = m["act"]
@@ -3426,10 +3434,10 @@ func _section_hideout_world() -> void:
 		"the crew get up and do other things: all %d spots (%s) reachable from the den (not %s), %d of %d moved (%s), none shared a spot (%d), they walk at %.1f m/s" % [hcrew.acts.size(), ", ".join(hcrew.acts.map(func(a: Dictionary) -> String: return a["name"])), unreachable, crew_moved.size(), crew_only.size(), ", ".join(crew_moved.keys()), shared, walked_fast])
 	var dodge := hcrew._room(walker.global_position + Vector3(0, 0, 0.5), walker.global_position + Vector3(0, 0, -3.0))
 	var no_dodge := hcrew._room(walker.global_position + Vector3(3.0, 0, 0.5), walker.global_position + Vector3(3.0, 0, -3.0))
-	_check(crew_miss < 0.05 and crew_kinds.size() >= 6 and crew_neck <= HideoutCrew.NECK_MOST + 0.5 and dodge.length() > 0.3 and no_dodge == Vector3.ZERO,
-		"the crew's hands get where they're put (within %.3f m, worst %s, %d things: %s), heads turn at most %.0f°, and they step %.2f m aside for you (none when you're out of the way)" % [crew_miss, crew_worst, crew_kinds.size(), ", ".join(crew_kinds.keys()), crew_neck, dodge.length()])
-	_check(traders.size() == 5 and trader_beats.size() >= 20 and trader_work > 1500 * 5 / 3 and trader_miss < 0.04,
-		"the traders idle at their counters: hands within %.3f m of where they're put, %d things done between them, on their job %d%% of the time" % [trader_miss, trader_beats.size(), trader_work * 100 / (1500 * 5)])
+	_check(crew_miss < 0.05 and crew_moved_most < 0.4 and crew_kinds.size() >= 6 and crew_neck <= HideoutCrew.NECK_MOST + 0.5 and dodge.length() > 0.3 and no_dodge == Vector3.ZERO,
+		"the crew's hands get where they're put (within %.3f m, worst %s; kept out of the chest, moved at most %.2f m; %d things: %s), heads turn at most %.0f°, and they step %.2f m aside for you (none when you're out of the way)" % [crew_miss, crew_worst, crew_moved_most, crew_kinds.size(), ", ".join(crew_kinds.keys()), crew_neck, dodge.length()])
+	_check(traders.size() == 5 and trader_beats.size() >= 20 and trader_work > 1500 * 5 / 3 and trader_miss < 0.04 and trader_moved < 0.4,
+		"the traders idle at their counters: hands within %.3f m of where they're put (kept out of the chest: moved at most %.2f m), %d things done between them, on their job %d%% of the time" % [trader_miss, trader_moved, trader_beats.size(), trader_work * 100 / (1500 * 5)])
 	hcrew.queue_free()
 	# The cat (lively hideout): none on a headless run; shown, it starts by the stove, walks round without leaving the
 	# floor or going through walls, comes to USE when you're by it and facing it, purrs when petted, and never collides.

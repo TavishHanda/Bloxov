@@ -28,6 +28,8 @@ __pycache__/
 !assets/models/buildings/*.glb.import
 !assets/models/outdoor/*.glb.import
 !assets/models/movers/*.glb.import
+# (0.40.24) characters import without LODs: the engine's made-up LODs dropped the eyes and mouths past a few metres
+!assets/models/characters/*.glb.import
 # (0.40.22) the raid's loading picture is stored lossy for the web's first download (lossless was 0.86 MB)
 !assets/textures/loading_battlegrounds.jpg.import
 !assets/models/props/cars/*.glb.import

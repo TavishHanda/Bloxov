@@ -7,6 +7,25 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.24 (Hideout sweep: faces, arms, crew walks)
+The owner (2026-12-15) asked for the same sweep the maps got, for the hideout ("arms going through their model", "the
+faces don't load until you're close up").
+- **Faces from far away:** the engine made its own simpler versions of every character model (an import setting) and
+  showed them past a few metres, and those dropped the eyes, mouths and brows. On LOW graphics a face went blank from
+  about 7 m. The character models now import without them (their `.glb.import` files are kept in the repo so it
+  sticks), so faces show at every distance, in the hideout and in raids. The models are small, so it costs next to nothing.
+- **Arms out of the chest:** the crew and the traders put their hands in front of them (a mug, cards, a game pad,
+  folded arms) close enough that the elbow or forearm went 10-20 cm into the chest (from the side, the arm vanished).
+  `HideoutCrew.reach_clear` now swings the elbow round (as little as it takes) and, if that's not enough, moves the hand
+  a little further out and to its own side, so the arm stays outside the body. The sleeper's hand rests on the chest.
+- **No more sliding through walls:** a crew member walking a path round a wall counted as "stuck" when the straight-line
+  distance didn't shrink for 3 s, and the second time they slid to their spot through the wall (4 times in 10 minutes in
+  a test run, 0 now). Progress is now measured along the path.
+- Checked and fine: 53 spots x 4 views over the whole hideout with a flicker test (no z-fighting; the black views were
+  spots inside walls nobody can reach), and the player walking from every spot to the next (no snags), so the layout
+  is unchanged.
+- Smoke test: the crew and trader hand checks compare to where the hand really went, and check it never moves more than 0.4 m.
+
 ## 0.40.23 (Frontlines rebuilds match the live map)
 The owner (2026-12-15) picked "find the cause first" after the map sweep found that re-running
 `tools/gen_old_bloxov.py` gave a different Frontlines (ground near the church moved up to 1.3 m, spawns and bushes moved).
