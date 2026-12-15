@@ -101,7 +101,7 @@ def canopy(m):
         a = P16 + 2 * math.pi * (k + 0.5) / n
         nn = (math.cos(a), 0.0, math.sin(a))
         m.b.poly([lo[k], lo[k1], hi[k1], hi[k]], nn, "pk_round_red" if k % 2 else "pk_round_teal", m.uv())
-        m.b.poly([lo[k], lo[k1], hi[k1], hi[k]], R.v_scale(nn, -1.0), "pk_fascia_red", m.uv())
+        m.b.poly(R.behind([lo[k], lo[k1], hi[k1], hi[k]], nn), R.v_scale(nn, -1.0), "pk_fascia_red", m.uv())
         # scallops under it
         for j in range(2):
             t0, t1 = j / 2, (j + 1) / 2
@@ -123,7 +123,7 @@ def canopy(m):
         m.b.poly([ring[k], ring[k1], (cx, 4.6, cz)], (0.0, -1.0, 0.0),
                  "pk_canopy_cream" if k % 2 else "pk_canopy_red", m.uv())
     # the cupola, its roof, the finial and a pennant
-    prism(m, c, 0.72, 6.1, 6.75, 8, "pk_round_red", phase=math.pi / 8)
+    prism(m, c, 0.88, 6.1, 6.75, 8, "pk_round_red", phase=math.pi / 8)
     cone(m, c, 0.9, 6.75, 0.0, 7.35, 8, "pk_canopy_red", phase=math.pi / 8, alt="pk_canopy_cream")
     tube(m, (cx, 7.3, cz), (cx, 8.2, cz), 0.035, "pk_brass", sides=6)
     blob(m, (cx, 7.45, cz), 0.12, "pk_brass")
@@ -154,7 +154,7 @@ def swing_hat(m):
         a = ph + 2 * math.pi * (k + 0.5) / n
         nn = (math.cos(a), 0.0, math.sin(a))
         m.b.poly([lo[k], lo[k1], hi[k1], hi[k]], nn, "pk_round_teal", m.uv())
-        m.b.poly([lo[k], lo[k1], hi[k1], hi[k]], R.v_scale(nn, -1.0), "pk_ride_teal", m.uv())
+        m.b.poly(R.behind([lo[k], lo[k1], hi[k1], hi[k]], nn), R.v_scale(nn, -1.0), "pk_ride_teal", m.uv())
         pm = tuple((lo[k][q] + lo[k1][q]) / 2 for q in range(3))
         panel2(m, [lo[k], lo[k1], (pm[0], pm[1] - 0.3, pm[2])], nn, "pk_canopy_cream" if k % 2 else "pk_canopy_teal")
     prism(m, c, r + 0.06, 8.68, 8.78, n, "pk_brass", top="pk_brass", bottom="pk_brass", phase=ph)
@@ -184,14 +184,17 @@ def swing_seat(m, row):
     def P(a, y, b):
         return (c[0] + o[0] * a + t[0] * b, y, c[2] + o[2] * a + t[2] * b)
     seat = "pk_ride_red" if row["colour"] == "red" else "pk_ride_yellow"
-    m.box(P(0.0, y0 + 0.16, 0.0), (2 * h, 0.07, 2 * h), mat(seat), yaw=yaw)                 # the seat
-    m.box(P(h - 0.04, (y0 + 0.16 + y1) / 2, 0.0), (2 * h, y1 - y0 - 0.16, 0.07), mat(seat), yaw=yaw + 90)  # its back
+    m.box(P(0.0, y0 + 0.16, 0.0), (2 * h, 0.07, 2 * h), mat(seat), yaw=yaw, cull=False)                 # the seat
+    m.box(P(h - 0.04, (y0 + 0.16 + y1) / 2, 0.0), (2 * h, y1 - y0 - 0.16, 0.07), mat(seat), yaw=yaw, cull=False)  # its back
     for b in (-h + 0.03, h - 0.03):                                                       # arm rails
         rod(m, P(h - 0.05, y0 + 0.42, b), P(-h + 0.06, y0 + 0.42, b), 0.04, 0.04, "pk_steel_grey")
         rod(m, P(-h + 0.06, y0 + 0.42, b), P(-h + 0.06, y0 + 0.18, b), 0.04, 0.04, "pk_steel_grey")
     rod(m, P(-h + 0.06, y0 + 0.42, -h + 0.03), P(-h + 0.06, y0 + 0.42, h - 0.03), 0.04, 0.04, "pk_steel_grey")
-    rod(m, P(-h + 0.08, y0 + 0.13, 0.0), P(-h - 0.05, y0 - 0.12, 0.0), 0.04, 0.04, "pk_steel_grey")       # footrest
-    m.box(P(-h - 0.05, y0 - 0.12, 0.0), (0.06, 0.04, 0.4), mat("pk_steel_grey"), yaw=yaw)
+    rod(m, P(-h + 0.1, y0 + 0.13, 0.0), P(-h + 0.04, y0 + 0.04, 0.0), 0.04, 0.04, "pk_steel_grey")       # footrest
+    m.box(P(-h + 0.04, y0 + 0.04, 0.0), (0.4, 0.04, 0.06), mat("pk_steel_grey"), yaw=yaw, cull=False)
+    for a in (-h + 0.06, h - 0.06):                                                       # the chains' four legs
+        for b in (-h + 0.03, h - 0.03):
+            R.chain(m, P(a, y0 + 0.42 if a < 0 else y1 - 0.02, b), (c[0], y1 + 0.02, c[2]), 0.03)
     return True
 
 
@@ -220,7 +223,7 @@ def loft(m, rings, mt, inside=None):
                 nn = R.v_scale(nn, -1.0)
             m.b.poly(pts, nn, mt, uv)
             if inside:
-                m.b.poly(list(pts), R.v_scale(nn, -1.0), inside, uv)
+                m.b.poly(R.behind(pts, nn), R.v_scale(nn, -1.0), inside, uv)
 
 
 def teacup(m, row):
@@ -241,8 +244,8 @@ def teacup(m, row):
         k1 = (k + 1) % len(rim)
         m.b.poly([rim[k], rim[k1], rim_in[k1], rim_in[k]], (0.0, 1.0, 0.0), "pk_brass", m.uv())
     # the floor inside, a bench round it, the wheel in the middle
-    m.b.poly(squircle(c, a - 0.3, y0 + 0.36, 3.0), (0.0, 1.0, 0.0), "pk_planks_dark", m.uv())
-    loft(m, [squircle(c, a - 0.18, y0 + 0.62, 3.4), squircle(c, a - 0.42, y0 + 0.62, 3.0)], "pk_ride_red")
+    m.b.poly(squircle(c, a - 0.18, y0 + 0.36, 3.0), (0.0, 1.0, 0.0), "pk_planks_dark", m.uv())
+    loft(m, [squircle(c, a - 0.08, y0 + 0.62, 3.4), squircle(c, a - 0.42, y0 + 0.62, 3.0)], "pk_ride_red")
     tube(m, (c[0], y0 + 0.36, c[2]), (c[0], y0 + 0.8, c[2]), 0.08, "pk_steel_grey", sides=6)
     tube(m, (c[0], y0 + 0.8, c[2]), (c[0], y0 + 0.86, c[2]), 0.34, "pk_steel_grey", sides=10)
     # the handle (on the side away from the ride's middle)
@@ -275,7 +278,9 @@ def train(m, row):
     m.box((c[0], 0.4, c[2]), (s[0] - 0.1, 0.24, s[2] - 0.36), mat("pk_iron"))            # chassis
     for x in (-hx + 0.4, hx - 0.4):
         for z in (-hz + 0.08, hz - 0.08):
-            tube(m, (c[0] + x, 0.24, c[2] + z - 0.05), (c[0] + x, 0.24, c[2] + z + 0.05), 0.23, "pk_iron", sides=10)
+            tube(m, (c[0] + x, 0.29, c[2] + z - 0.05), (c[0] + x, 0.29, c[2] + z + 0.05), 0.23, "pk_iron", sides=10)
+    for z in (-hz + 0.08, hz - 0.08):          # the rails under the car (on the ground, inside its box)
+        m.box((c[0], 0.03, c[2] + z), (s[0], 0.06, 0.07), mat("pk_steel_grey"))
     if i == 0:
         # the engine, facing -x: boiler, stack, dome, lamp, cab at the back, cow catcher
         tube(m, (c[0] - hx + 0.1, 0.86, c[2]), (c[0] + 0.25, 0.86, c[2]), 0.34, paint, sides=10)

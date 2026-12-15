@@ -102,8 +102,13 @@ def cone(m, c, r0, y0, r1, y1, n, side, phase=0.0, alt=None, inner=None):
         if r1 < 1e-4:
             pts = [lo[k], lo[k1], (c[0], y1, c[2])]
         m.b.poly(pts, nn, mt, uv)
-        if inner:
-            m.b.poly(list(pts), v_scale(nn, -1.0), inner, uv)
+        if inner:                    # 1 cm under the outside, so a ray from below meets it first (no tie)
+            m.b.poly(behind(pts, nn), v_scale(nn, -1.0), inner, uv)
+
+
+def behind(pts, n, d=0.01):
+    """A face's points moved d behind it (its back copy: two-sided pieces never share a plane)."""
+    return [v_sub(p, v_scale(n, d)) for p in pts]
 
 
 def disc(m, c, r, y, n, mat_name, up=True, phase=0.0):
@@ -126,7 +131,7 @@ def panel2(m, pts, n, mat_name):
     """A thin flat piece seen from both sides (pennants, scallops, chairs' backs out of reach)."""
     uv = m.uv()
     m.b.poly(list(pts), n, mat_name, uv)
-    m.b.poly(list(pts), v_scale(n, -1.0), mat_name, uv)
+    m.b.poly(behind(pts, n), v_scale(n, -1.0), mat_name, uv)
 
 
 def chain(m, p0, p1, w=0.05):
