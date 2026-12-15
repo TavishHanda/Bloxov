@@ -7,6 +7,19 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.23 (Frontlines rebuilds match the live map)
+The owner (2026-12-15) picked "find the cause first" after the map sweep found that re-running
+`tools/gen_old_bloxov.py` gave a different Frontlines (ground near the church moved up to 1.3 m, spawns and bushes moved).
+- **The cause:** 0.35.7 cut the scav start counts (Town 6 -> 4, Woods 3 -> 2, Church 1 -> 0) in the generator without
+  re-running it. The generator makes spawn spots from those counts, and each spot levels a little pad of ground, so a
+  re-run dropped 2 open-ground spots and the Church's 2 indoor spots, and the ground, bushes and props round them moved.
+- **The fix:** `SPOTS_KEPT` (Town +2, Woods +1) and `ROOMS_KEPT` (Church) keep the spots the live map has. A re-run now
+  gives the live map exactly, apart from the change below. Nothing in the game moves.
+- **Gas station canopy:** the fallen canopy's people-only box now fits it (from 0.40.20's generator fix), so you no
+  longer walk through it where it lies on the forecourt or bump into nothing above it.
+- Navigation re-baked for Frontlines, and for Riptide, whose bake was out of date since 0.40.20 rebuilt its models
+  (raids were baking it at the start instead, a little slower).
+
 ## 0.40.22 (Fast loading: no lag, a smaller download, instant PLAY)
 The owner's three-step fast-loading plan (OK'd 2026-12-14), built as one update.
 

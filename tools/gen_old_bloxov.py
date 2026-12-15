@@ -6420,6 +6420,15 @@ def _zone_spot_ok(x, z, taken):
     return True
 
 
+# Spawn spots a zone keeps past what its start count asks for (2026-12-15): 0.35.7 cut the start counts (Town 6 -> 4,
+# Woods 3 -> 2) without re-running this script, so the live map has the spots the old counts made. Kept, so a re-run gives
+# the same map (each spot also levels a small pad of ground, which moves bushes and props round it).
+SPOTS_KEPT = {"Town": 2, "Woods": 1}
+# Zones that start empty but keep their indoor spots (same reason: the Church started with a scav before 0.35.7, and
+# its later arrivals still use them).
+ROOMS_KEPT = {"Church"}
+
+
 def zone_spawns():
     """Tags the placeholder AI spawn spots with their zone, then adds spots until each zone has one more than it
     starts with (so its AI don't spawn on top of each other)."""
@@ -6433,7 +6442,7 @@ def zone_spawns():
     for zone in AI_ZONES:
         zname, cx, cz, r, scavs, raiders = zone[:6]
         have = sum(1 for n, x, z in enemy_spawns if spawn_zone.get(n) == zname)
-        need = max(4 if zname == AI_BOSS[0] else (3 if r >= 30 else 2), scavs + raiders + 1) - have
+        need = max(4 if zname == AI_BOSS[0] else (3 if r >= 30 else 2), scavs + raiders + 1) - have + SPOTS_KEPT.get(zname, 0)
         for _ in range(3000):
             if need <= 0:
                 break
@@ -6457,7 +6466,7 @@ def zone_spawns():
         rooms = []
         for cx, cz in building_rooms(b):
             zone = _zone_of(cx, cz)
-            if zone is None or zone[0] == AI_BOSS[0] or (zone[4] + zone[5]) == 0 or behind_key_door(b.name, cx, cz):
+            if zone is None or zone[0] == AI_BOSS[0] or ((zone[4] + zone[5]) == 0 and zone[0] not in ROOMS_KEPT) or behind_key_door(b.name, cx, cz):
                 continue
             rooms.append((round(cx, 1), round(cz, 1), zone[0]))
         for x, z, zname in rooms:
