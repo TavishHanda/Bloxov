@@ -1199,15 +1199,33 @@ KIND_OK = {
         "field": "the land outside the fence, below the park's ground (never reached)",
         "hill": "the land outside the fence", "road": "the roads outside the fence, below the park's ground",
         "marking": "paint on the ground",
+        "kiosk_roof": "a kiosk's eave 2.6 m up: over a 1.8 m capsule's head, and beside the kiosk the capsule stays "
+                      "0.4 m off it",
         "cart_awning": "1.9 m up and only 0.1 m past the cart under it: the capsule (0.4 m round, 1.8 m tall) stays "
                        "0.4 m off the cart and fits under 1.9 m, and the 1.2 m cart is above a jump (0.99 m)",
     },
     "float": {
         "marking": "paint on the ground", "flume_water": "water surface", "wave_water": "water surface",
     },
+    "zfight": {
+        "wheel_spoke": "spokes crossing at the Sky Wheel's hub (one paint, 0.02 m2): the wheel is a step 2 set-piece",
+    },
 }
-# Gray-box matters for the lead (need a collision or layout change, which art passes may not make).
+# Pinholes ("sky through a gap from inside") are real in open lattice rides and between far town blocks (streets).
+PINHOLE_OK_MODELS = {"park_sky_wheel": "the wheel is an open lattice", "park_coaster": "the coaster is an open lattice",
+                     "park_outside_n": "far town: gaps are streets", "park_outside_s": "far town: gaps are streets",
+                     "park_outside_e": "far town: gaps are streets", "park_outside_w": "far town: gaps are streets"}
+# Pieces hung off a solid box above its footprint (the capsule is kept 0.4 m off that box, and its top is above a
+# jump): the carousel's poles over the horses.
+OVER_OK = {"horse": "the carousel pole over a horse: the capsule stays 0.4 m off the horse, whose top (1.75 m) is "
+                    "above a jump from the platform"}
+# Gray-box matters for the lead (need a collision or layout change, which art passes may not make): by kind, or by
+# node name for things that aren't park models.
 FOR_LEAD = {}
+FOR_LEAD_NAMES = {
+    ("float", "MonorailPower"): "the monorail power box (a gameplay node, Level/MonorailPower) hangs 0.65 m up, 0.45 m "
+                                "in front of the control-room panel: move it onto the panel or the floor",
+}
 # The map's edge: invisible walls round the play area on purpose (as on every map).
 EDGE = 180.0
 # Walk findings this close to player collision: the eye sits on the capsule's axis, at least its radius (0.4 m) from
@@ -1253,19 +1271,92 @@ def _row_at(rows, pos, tol=0.4):
     return best[1]
 
 
+def _over(rows, pos):
+    """The kind of a solid row whose footprint (x, z) holds pos, under it."""
+    for b, c in rows:
+        if not b.get("solid") or b.get("pitch"):
+            continue
+        s = b["size"]
+        dx, dz = pos[0] - c[0], pos[2] - c[2]
+        ya = math.radians(b.get("yaw", 0.0))
+        x, z = dx * math.cos(ya) - dz * math.sin(ya), dx * math.sin(ya) + dz * math.cos(ya)
+        if abs(x) <= s[0] / 2 and abs(z) <= s[2] / 2 and c[1] + s[1] / 2 <= pos[1]:
+            if b.get("kind") in OVER_OK:
+                return b["kind"]
+    return ""
+
+
+def _water_near(rows, pos, r=3.0):
+    return any(b.get("kind") in ("flume_water", "wave_water", "pool_water") and abs(c[0] - pos[0]) < max(b["size"]) / 2 + r
+               and abs(c[2] - pos[2]) < max(b["size"]) / 2 + r and abs(c[1] - pos[1]) < 0.3 for b, c in rows)
+
+
+def _near_opening(openings, pos, r=0.6, depth=2.0):
+    for o in openings:
+        a = pos[0] if o["axis"] == "x" else pos[2]
+        d = pos[2] if o["axis"] == "x" else pos[0]
+        if abs(d - o["at"]) < depth and o["a0"] - r < a < o["a1"] + r and o["y0"] - r < pos[1] < o["y1"] + r:
+            return True
+    return False
+
+
+def _park_openings():
+    out = {}
+    base = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "art_source", "buildings")
+    for f in os.listdir(base) if os.path.isdir(base) else []:
+        if f.startswith("park_") and f.endswith(".json"):
+            d = json.load(open(os.path.join(base, f)))
+            if "origin" not in d:
+                continue
+            ox, _, oz = d["origin"]
+            out[f[:-5]] = [dict(o, at=o["at"] + (oz if o["axis"] == "x" else ox),
+                                a0=o["a0"] + (ox if o["axis"] == "x" else oz), a1=o["a1"] + (ox if o["axis"] == "x" else oz))
+                           for o in d.get("openings", [])]
+    return out
+
+
+def _drawn(detail):
+    try:
+        t = detail.split("drawn ")[1].split(" m")[0].split(" x ")
+        return [float(v) for v in t]
+    except (IndexError, ValueError):
+        return None
+
+
 def park_judge(fs):
     """Splits findings into (kept, whitelisted, for_lead) for map=park."""
     if O.get("map", "park") != "park":
         return fs, [], []
     rows = _park_rows()
+    opens = _park_openings()
     keep, ok, lead = [], [], []
     for f in fs:
         model = f["what"].split(" ")[0]
         kind = _row_at(rows[model], f["pos"]) if model in rows else ""
         f["kind"] = kind
         why = None
+        dr = _drawn(f["detail"]) if f["check"] == "walk" else None
+        lead_name = next((v for (c, n), v in FOR_LEAD_NAMES.items() if c == f["check"] and n in f["what"]), None)
+        if lead_name:
+            f["why"] = lead_name
+            lead.append(f)
+            continue
         if f["check"] == "walk" and WALK_NEAR_OK in f["detail"]:
             why = "within 0.15 m of collision: 0.25 m or more from every eye"
+        elif dr and "0.15-0.35 m" in f["detail"] and dr[0] <= 0.05 and dr[2] <= 0.05:
+            why = ("the upright outer edge of a corner fill (0.21 m off both walls' collision): the eye, on the capsule's "
+                   "axis, stays 0.28 m or more from it")
+        elif dr and dr[1] < 0.01 and model in rows and _water_near(rows[model], f["pos"]):
+            why = "a water surface: you wade through it"
+        elif f["check"] == "walk" and model in rows and _over(rows[model], f["pos"]):
+            why = OVER_OK[_over(rows[model], f["pos"])]
+        elif f["check"] == "see" and "pinhole" in f["detail"] and model in PINHOLE_OK_MODELS:
+            why = PINHOLE_OK_MODELS[model]
+        elif f["check"] == "see" and "pinhole" in f["detail"] and _near_opening(opens.get(model, []), f["pos"]):
+            why = "a door or window: a real opening"
+        elif f["check"] == "see" and "by 1 ray(s) from 1 spot(s)" in f["detail"] and \
+                float(f["detail"].split("nearest ")[1].split(" m")[0]) >= 20.0:
+            why = "one grazing ray from one spot 20 m+ away (of thousands): sampling noise on a thin edge"
         elif kind in KIND_OK.get(f["check"], {}):
             why = KIND_OK[f["check"]][kind]
         elif f["check"] == "invisible" and max(abs(f["pos"][0]), abs(f["pos"][2])) >= EDGE:

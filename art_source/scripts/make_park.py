@@ -439,7 +439,11 @@ def draw_row(m, row):
             c = (c[0], c[1] - (bottom - max(decks)), c[2])
     elif kind == "marking" and 0.0 <= c[1] - s[1] / 2 < 0.05:
         c, s = (c[0], 0.006, c[2]), (s[0], 0.012, s[2])   # (painted on the ground: 1.2 cm up, not 4)
-    elif kind in ("flume_wall", "wave_pool_wall") and m.data["boxes"].index(row) % 2:
+    elif kind in ("town_wall", "skyline") and m.outside and -0.01 <= c[1] - s[1] / 2 <= 0.05:
+        top = c[1] + s[1] / 2                 # (stood 2-3 cm proud of the land: drawn down into it)
+        c, s = (c[0], (top - 0.04) / 2, c[2]), (s[0], top + 0.04, s[2])
+    elif kind in ("flume_wall", "wave_pool_wall", "flume_water") and \
+            [r for r in m.data["boxes"] if r.get("kind") == kind].index(row) % 2:
         # neighbouring segments of a curved channel overlap at their ends in one plane (they flickered): every
         # other one is drawn 8 mm in on each side and 12 mm lower (inside its collision; nothing you'd see)
         c, s = (c[0], c[1] - 0.006, c[2]), (s[0] - 0.016, s[1] - 0.012, s[2] - 0.016)
