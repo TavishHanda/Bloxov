@@ -395,7 +395,7 @@ def rock(m, row):
         tint = TINTS[(row.get("gid") or 0) % 3]
         prof = PROFILES[rng.randrange(3)]
         hx, hz = W / 2, L / 2
-        ch = min(min(hx, hz) * rng.uniform(0.3, 0.5), 0.36)
+        ch = min(min(hx, hz) * rng.uniform(0.3, 0.5), 0.26)
         base = chamfer_ring(hx, hz, ch, 0.7)
         rings = []
         foot = -0.05
@@ -412,7 +412,7 @@ def rock(m, row):
                           (rng.uniform(-lean, lean), rng.uniform(-lean, lean))))
         lx, lz = rings[-1][2]
         apex = (lx + rng.uniform(-0.2, 0.2) * hx * 0.4, H, lz + rng.uniform(-0.2, 0.2) * hz * 0.4)
-        loft(f, base, rings, apex, tint, "pk_rock_moss", rng, jit=0.18, jit_max=0.1)
+        loft(f, base, rings, apex, tint, "pk_rock_moss", rng, jit=0.18, jit_max=0.08)
         return True
     junk(m, row, f, W, H, L, rng)
     return True
@@ -597,7 +597,7 @@ def fence(m, row):
         z = -L / 2 + seg * (k + 0.5)
         mat = "pk_hoarding" if rng.random() < 0.8 else rng.choice(("pk_corr_fence", "pk_plywood"))
         f.box(0.0, (H - 0.05) / 2, z, W - 0.06, H - 0.05, seg - 0.12, mat)     # (down to the ground: no slit)
-    f.box(0.0, H - 0.03, 0.0, W - 0.04, 0.06, L - 0.02, "pk_steel_grey")      # (2 cm in from the posts' faces)
+    f.box(0.0, H - 0.03, 0.0, W - 0.04, 0.06, L - 0.02, "pk_steel_grey", bottom=True)   # (2 cm in from the posts)
     if row.get("group") == "fence" and m.name == "park_backlot":
         wire(f, H, L, n)
     return True

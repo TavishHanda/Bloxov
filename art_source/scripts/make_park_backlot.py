@@ -170,7 +170,7 @@ def float_base(m, row):
     base = P.chamfer_ring(W / 2 - 0.05, L / 2 - 0.05, 0.4, 9.0)
     t = H - sk - 0.2
     y0 = sk + 0.2
-    rings = [(y0, 0.95, (0, 0)), (y0 + t * 0.45, 0.95, (0, 0)), (y0 + t * 0.47, 0.89, (0, 0)), (H - 0.02, 0.89, (0, 0))]
+    rings = [(y0, 0.95, (0, 0)), (y0 + t * 0.45, 0.95, (0, 0)), (y0 + t * 0.47, 0.92, (0, 0)), (H - 0.02, 0.92, (0, 0))]
     P.loft(f, base, rings, None, paint, "pk_steel_white", rng, jit=0.0)
     return True
 

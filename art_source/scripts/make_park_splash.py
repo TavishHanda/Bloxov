@@ -71,7 +71,33 @@ def wave_wall(m, row):
     return True
 
 
+POOL_R = 8.63              # the wave pool's water: its round wall's inner faces (16 walls, centres at 11.25 + 22.5 k deg)
+
+
+def pool_half(dz):
+    """Half the water's width dz from the pool's middle, inside the 16-sided wall (corners at 22.5 k deg)."""
+    rv = POOL_R / math.cos(math.radians(11.25)) + 0.01
+    vs = [(rv * math.cos(math.radians(22.5 * k)), rv * math.sin(math.radians(22.5 * k))) for k in range(16)]
+    best = 0.0
+    for k in range(16):
+        (xa, za), (xb, zb) = vs[k], vs[(k + 1) % 16]
+        if (za - dz) * (zb - dz) <= 0 and za != zb:
+            best = max(best, xa + (xb - xa) * (dz - za) / (zb - za))
+    return best
+
+
 def water(m, row):
+    if row["kind"] == "wave_water":       # a band of the round pool: its water cut to the circle, not the band's box
+        c, s = row["pos"], row["size"]
+        top = c[1] + s[1] / 2
+        z0, z1 = c[2] - s[2] / 2, c[2] + s[2] / 2
+        n = 6
+        zs = [z0 + (z1 - z0) * k / n for k in range(n + 1)]
+        half = [pool_half(z - POOL[1]) for z in zs]
+        pts = [(POOL[0] - h, top, z) for h, z in zip(half, zs)] + [(POOL[0] + h, top, z) for h, z in reversed(list(zip(half, zs)))]
+        f = P.Frame(m, (0.0, 0.0, 0.0), 0.0)
+        f.poly(pts, "pk_water_pool", inside=(POOL[0], top - 1.0, c[2]))
+        return True
     c, s = P.keep_apart(m, row) if row["kind"] == "flume_water" else (row["pos"], row["size"])
     tex = "pk_water_flume" if row["kind"] == "flume_water" else "pk_water_pool"
     m.box(c, s, lambda n, mid, q: tex if n[1] > 0.7 else None, yaw=row["yaw"], pitch=row["pitch"], cull=False)
