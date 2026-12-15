@@ -76,7 +76,7 @@ def post(m, row):
                     p, q = (a, b) if (i + k) % 2 else (b, a)
                     rod(m, (x + p[0], y, z + p[1]), (x + q[0], y1, z + q[1]), 0.05, 0.05, "pk_ride_teal")
     # the saddle under the track (out of reach: tracks are 4.6 m up or more)
-    m.box((x, top - 0.12, z), (s[0], 0.24, s[2]), mat("pk_ride_red"))     # (inside the post's own box)
+    m.box((x, top - 0.12, z), (s[0] + 0.04, 0.24, s[2] + 0.04), mat("pk_ride_red"))     # (inside the post's own box)
     return True
 
 

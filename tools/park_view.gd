@@ -11,7 +11,7 @@ const VIEWS := {
 	"c_wheel_gondola": [Vector3(262, 2.3, 178), Vector3(266, 3, 168), 70.0],
 	"c_wheel_hub": [Vector3(292, 25.7, 157), Vector3(268, 20, 168), 50.0],
 	"c_wheel_hut": [Vector3(290, 1.7, 174), Vector3(290, 2.5, 184), 70.0],
-	"c_coaster": [Vector3(140, 1.7, 160), Vector3(80, 10, 80), 70.0],
+	"c_coaster": [Vector3(176, 1.7, 112), Vector3(120, 9, 92), 70.0],
 	"c_coaster_lift": [Vector3(70, 1.7, 100), Vector3(56, 14, 70), 70.0],
 	"c_coaster_track": [Vector3(110, 6.3, 140), Vector3(90, 4, 128), 70.0],
 	"c_coaster_far": [Vector3(150, 1.7, 30), Vector3(110, 8, 60), 70.0],

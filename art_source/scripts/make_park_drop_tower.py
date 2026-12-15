@@ -95,8 +95,8 @@ def columns(m):
     cx, cz = CORE
     for sx in (-1, 1):
         for sz in (-1, 1):
-            p = (sx * (cx - 0.08), 0.0, sz * (cz - 0.08))
-            tube(m, (p[0], 0.0, p[2]), (p[0], TOP + 0.35, p[2]), 0.16, "pk_ride_red", sides=8)
+            p = (sx * (cx - 0.09), 0.0, sz * (cz - 0.09))
+            tube(m, (p[0], 0.0, p[2]), (p[0], TOP + 0.35, p[2]), 0.12, "pk_ride_red", sides=8)
             blob(m, (p[0], TOP + 0.45, p[2]), 0.14, "pk_ride_red")
 
 
@@ -156,7 +156,7 @@ def carriage(m):
 
 
 def deck_brackets(m):
-    """Brackets under the deck (from the core 1.5 m down out to its edge) and under the mid balcony."""
+    """Bearers under the deck (from the core out to its edge, against the slab) and under the mid balcony."""
     cx, cz = CORE
     for n, c, a, hw in faces():
         out = 4.0 - 0.15
@@ -166,7 +166,6 @@ def deck_brackets(m):
             o = -hw + 0.4 + (span - 0.8) * k / nb
             p0 = (c[0] + a[0] * o, DECK - 1.0, c[2] + a[2] * o)
             p1 = (c[0] + n[0] * out + a[0] * o, DECK - 0.3, c[2] + n[2] * out + a[2] * o)
-            rod(m, p0, p1, 0.22, 0.22, "pk_ride_red")
             rod(m, (c[0] + a[0] * o, DECK - 0.4, c[2] + a[2] * o), (p1[0], DECK - 0.4, p1[2]), 0.2, 0.3, "pk_ride_red")
     for z in (-7.6, -1.4):          # the balcony (x 4 .. 10, z -8 .. -1, top 21)
         rod(m, (cx, 18.0, z), (9.8, 20.55, z), 0.2, 0.2, "pk_ride_red")

@@ -1207,6 +1207,8 @@ KIND_OK = {
                       "stair landings inside the core (the wall's collision is between)",
         "deck": "the Drop Tower's deck brackets under the 42 m deck slab, outside the core: the floors near are the deck "
                 "above them and the landings inside the core walls",
+        "balcony": "the Drop Tower balcony's bearers, under its 21 m slab outside the core: the floors near are the "
+                   "balcony above them and the landings inside the core walls",
         "cart_awning": "1.9 m up and only 0.1 m past the cart under it: the capsule (0.4 m round, 1.8 m tall) stays "
                        "0.4 m off the cart and fits under 1.9 m, and the 1.2 m cart is above a jump (0.99 m)",
     },

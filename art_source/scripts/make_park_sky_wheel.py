@@ -101,7 +101,7 @@ def wheel(m):
             rod(m, P(a0 - ext / RIM, RIM, dz), P(a1 + ext / RIM, RIM, dz), w, w,
                 "pk_ride_white" if k % 2 else "pk_ride_red")
             if C[1] + INNER * math.sin(a0) > 3.0 or C[1] + INNER * math.sin(a1) > 3.0:
-                rod(m, P(a0 - ext / INNER, INNER, dz), P(a1 + ext / INNER, INNER, dz), 0.22, 0.22, "pk_ride_white")
+                rod(m, P(a0 - ext / INNER, INNER, dz), P(a1 + ext / INNER, INNER, dz), w * 0.55, w * 0.55, "pk_ride_white")
             # the truss: a diagonal from the inner ring to the rim, every segment the other way
             q0, q1 = (P(a0, INNER, dz), P(a1, RIM - 0.15, dz)) if k % 2 else (P(a1, INNER, dz), P(a0, RIM - 0.15, dz))
             if min(q0[1], q1[1]) > 3.3:
