@@ -1,8 +1,8 @@
 """The resort hotel and the monorail (park art step 2, agent D).
 
 The hotel (22 x 170 m, four storeys of sand block): every outside window gets a stone lintel with a keystone; the upper
-floors' windows wooden louvred shutters, and on the east (park) and south (pool) fronts every other one a little
-wrought-iron balcony on two stone brackets (40 cm deep, its sill 1 m up the window: nothing to walk onto); buff stone
+floors' windows wooden louvred shutters, and on the east (park) and south (pool) fronts every other one a Juliet
+balcony (a sill slab on brackets, an iron railing across the window, 14 cm deep: nothing to walk onto); buff stone
 pilasters and quoins, a cornice under the parapet and a coping on it; a cantilevered entrance canopy on tie rods over
 the lobby doors (HOTEL), a DINER sign and awning, a POOL sign over the south door; the big GRAND LAKESIDE HOTEL board
 standing on the east parapet (its legs stand on the parapet, its bottom 17 m up: out of reach from the roof).
@@ -118,24 +118,22 @@ def face_of(o):
 
 
 def balcony(f, a0, a1, y0):
-    """A little iron balcony under a window: a stone slab on two brackets, railings round it."""
+    """A Juliet balcony under a window: a stone sill slab on two little brackets and an iron railing across the
+    window, all within 14 cm of the wall (it can be reached from the room: anything deeper would need collision)."""
     sb = y0 - 0.18                                     # (the sill's bottom)
-    f.block(a0 - 0.3, a1 + 0.3, sb - 0.12, sb, 0.0, 0.42, "pk_coping")
+    f.block(a0 - 0.25, a1 + 0.25, sb - 0.1, sb, 0.0, 0.14, "pk_coping")
     for a in (a0 - 0.1, a1 + 0.1):
-        for k, dd in enumerate((0.3, 0.18)):
-            f.block(a - 0.08, a + 0.08, sb - 0.12 - 0.14 * (k + 1), sb - 0.12 - 0.14 * k, 0.0, dd, "pk_coping")
+        f.block(a - 0.06, a + 0.06, sb - 0.24, sb - 0.1, 0.0, 0.1, "pk_coping")
     top = y0 + 0.55
-    L, R, D = a0 - 0.25, a1 + 0.25, 0.37
-    for p0, p1 in ((f.P(L, top, D), f.P(R, top, D)), (f.P(L, top, D), f.P(L, top, 0.0)),
-                   (f.P(R, top, D), f.P(R, top, 0.0)), (f.P(L, sb + 0.1, D), f.P(R, sb + 0.1, D))):
-        rod(f.m, p0, p1, 0.04, "pk_iron")
+    L, R, D = a0 - 0.2, a1 + 0.2, 0.1
+    for yy in (top, sb + 0.1):
+        rod(f.m, f.P(L, yy, D), f.P(R, yy, D), 0.035, "pk_iron")
+    for a in (L, R):
+        rod(f.m, f.P(a, top, D), f.P(a, top, 0.0), 0.035, "pk_iron")
     a = L
     while a <= R + 0.01:
         rod(f.m, f.P(a, sb, D), f.P(a, top, D), 0.025, "pk_iron")
         a += (R - L) / 8
-    for a in (L, R):
-        for d in (0.12, 0.25):
-            rod(f.m, f.P(a, sb, d), f.P(a, top, d), 0.025, "pk_iron")
 
 
 def windows(m):
