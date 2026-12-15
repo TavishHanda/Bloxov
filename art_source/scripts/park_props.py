@@ -305,16 +305,19 @@ def chamfer_ring(hx, hz, ch, step):
     return pts
 
 
-def loft(f, base, rings, apex, mat_side, mat_top, rng, jit=0.12, inside_r=None):
+def loft(f, base, rings, apex, mat_side, mat_top, rng, jit=0.12, inside_r=None, jit_max=None):
     """Lofts rings over one template ring `base` [(x, z)]: rings [(y, scale, (dx, dz))]; each point pulled in by up
     to `jit` (never out: the result stays inside the template's box). apex (x, y, z) or None (a flat top)."""
     N = len(base)
     made = []
     for y, sc, (dx, dz) in rings:
         ring = []
+        sx, sz = sc if isinstance(sc, tuple) else (sc, sc)
         for x, z in base:
-            j = sc * (1.0 - rng.uniform(0.0, jit))
-            ring.append((x * j + dx, y, z * j + dz))
+            j = rng.uniform(0.0, jit)
+            if jit_max is not None:           # (pulled in by at most jit_max metres)
+                j = min(j, jit_max / max(math.hypot(x, z), 1e-3))
+            ring.append((x * sx * (1.0 - j) + dx, y, z * sz * (1.0 - j) + dz))
         made.append(ring)
     H = (apex[1] if apex else rings[-1][0])
     ctr_y = H * 0.45
@@ -376,10 +379,12 @@ def group_ground(m, row):
 
 # ------------------------------------------------------------------------------------------------ rock
 TINTS = ("pk_rockwork_sand", "pk_rockwork_grey", "pk_rockwork_red")
+# (height fraction, inset in metres): the rockwork hugs its gray box (within ~0.35 m of every face, so what you bump
+# into is drawn), the shape comes from ledges, lean and the chipped corners.
 PROFILES = (
-    [(0.0, 0.92), (0.3, 1.0), (0.62, 0.96), (0.86, 0.78)],                     # a boulder
-    [(0.0, 0.96), (0.42, 1.0), (0.47, 0.8), (0.8, 0.76), (0.86, 0.58)],        # a ledge half way up
-    [(0.0, 1.0), (0.28, 0.9), (0.33, 0.74), (0.68, 0.7), (0.74, 0.5)],         # stepped, a narrow top
+    [(0.0, 0.06), (0.3, 0.0), (0.62, 0.04), (0.88, 0.22)],                    # a boulder
+    [(0.0, 0.04), (0.42, 0.0), (0.47, 0.22), (0.82, 0.26), (0.9, 0.34)],       # a ledge half way up
+    [(0.0, 0.0), (0.28, 0.06), (0.33, 0.24), (0.7, 0.28), (0.78, 0.36)],       # stepped, a narrower top
 )
 
 
@@ -390,18 +395,24 @@ def rock(m, row):
         tint = TINTS[(row.get("gid") or 0) % 3]
         prof = PROFILES[rng.randrange(3)]
         hx, hz = W / 2, L / 2
-        ch = min(hx, hz) * rng.uniform(0.35, 0.6)
-        base = chamfer_ring(hx, hz, ch, 0.9)
+        ch = min(min(hx, hz) * rng.uniform(0.3, 0.5), 0.42)
+        base = chamfer_ring(hx, hz, ch, 0.7)
         rings = []
-        for t, sc in prof:
-            if t == 0.0:
-                rings.append((-0.05, sc, (0.0, 0.0)))
-                continue
-            drift = (1.0 - sc) * 0.6        # (a narrower ring may lean a little, still inside)
-            rings.append((H * t, sc, (rng.uniform(-drift, drift) * hx, rng.uniform(-drift, drift) * hz)))
+        foot = -0.05
+        c, s = row["pos"], row["size"]
+        for r in m.rows_of("rock"):           # (stacked on another rock: reach down into it, no gap under the overhang)
+            if r is not row and abs(r["pos"][1] + r["size"][1] / 2 - (c[1] - s[1] / 2)) < 0.15 and \
+                    abs(r["pos"][0] - c[0]) < (max(r["size"][0], r["size"][2]) + max(s[0], s[2])) / 2 and \
+                    abs(r["pos"][2] - c[2]) < (max(r["size"][0], r["size"][2]) + max(s[0], s[2])) / 2:
+                foot = -min(0.6, r["size"][1] * 0.4)
+        for t, d in prof:
+            y = foot if t == 0.0 else H * t
+            lean = d * 0.5 if t else 0.0      # (an inset ring may lean a little, still inside)
+            rings.append((y, (max(0.3, 1.0 - d / hx), max(0.3, 1.0 - d / hz)),
+                          (rng.uniform(-lean, lean), rng.uniform(-lean, lean))))
         lx, lz = rings[-1][2]
-        apex = (lx + rng.uniform(-0.15, 0.15) * hx * rings[-1][1], H, lz + rng.uniform(-0.15, 0.15) * hz * rings[-1][1])
-        loft(f, base, rings, apex, tint, "pk_rock_moss", rng, jit=0.16)
+        apex = (lx + rng.uniform(-0.2, 0.2) * hx * 0.4, H, lz + rng.uniform(-0.2, 0.2) * hz * 0.4)
+        loft(f, base, rings, apex, tint, "pk_rock_moss", rng, jit=0.18, jit_max=0.16)
         return True
     junk(m, row, f, W, H, L, rng)
     return True
@@ -513,6 +524,8 @@ def bench(m, row):
         f.box(0.0, 0.2, z, W - 0.1, 0.06, 0.07, "pk_iron")
         f.box(-W / 2 + 0.12, (H - 0.05) / 2, z, 0.07, H - 0.05, 0.07, "pk_iron")
         f.box(W / 2 - 0.12, (H - 0.05) / 2, z, 0.07, H - 0.05, 0.07, "pk_iron")
+    for z in (-L / 2 + 0.12, L / 2 - 0.12):     # the bearers the slats rest on, over the ends' legs
+        f.box(0.0, H - 0.07, z, W - 0.1, 0.05, 0.05, "pk_iron")
     for k in range(4):
         x = -W / 2 + 0.06 + k * (W - 0.12) / 3.0
         x = max(-W / 2 + 0.05, min(W / 2 - 0.05, x))
@@ -526,7 +539,7 @@ def table(m, row):
         f.box(0.0, H - 0.03, 0.0, W, 0.06, L, "pk_planks")
         for sx in (-1, 1):
             for sz in (-1, 1):
-                f.box(sx * (W / 2 - 0.12), (H - 0.06) / 2, sz * (L / 2 - 0.12), 0.08, H - 0.06, 0.08, "pk_wood_dark")
+                f.box(sx * (W / 2 - 0.12), (H - 0.05) / 2, sz * (L / 2 - 0.12), 0.08, H - 0.05, 0.08, "pk_wood_dark")
         return True
     for k in range(3):                         # a picnic table: three boards, A-frame legs
         x = -W / 2 + W / 6 + k * W / 3
@@ -534,7 +547,7 @@ def table(m, row):
     for z in (-L / 2 + 0.3, L / 2 - 0.3):
         for sx in (-1, 1):
             f.bar((sx * (W / 2 - 0.05), 0.0, z), (sx * 0.08, H - 0.06, z), 0.08, "pk_wood_dark")
-        f.box(0.0, H - 0.1, z, W - 0.1, 0.06, 0.08, "pk_wood_dark")
+        f.box(0.0, H - 0.08, z, W - 0.1, 0.06, 0.08, "pk_wood_dark")      # (1 cm into the boards)
     return True
 
 
@@ -569,7 +582,7 @@ def fence(m, row):
             z = -L / 2 + 0.09 + k * 0.18
             if z > L / 2 - 0.05:
                 break
-            f.bar((0.0, 0.04, z), (0.0, H - 0.06, z), 0.03, "pk_steel_teal")
+            f.bar((0.0, 0.0, z), (0.0, H - 0.06, z), 0.03, "pk_steel_teal")
         return True
     # hoarding between steel posts (opaque, like the gray box), the bottom of tall lake fences under water
     if row["pos"][1] - H / 2 < -0.5:
@@ -583,8 +596,8 @@ def fence(m, row):
     for k in range(n):
         z = -L / 2 + seg * (k + 0.5)
         mat = "pk_hoarding" if rng.random() < 0.8 else rng.choice(("pk_corr_fence", "pk_plywood"))
-        f.box(0.0, (H - 0.1) / 2 + 0.04, z, W - 0.02, H - 0.1, seg - 0.12, mat)
-    f.box(0.0, H - 0.03, 0.0, W - 0.01, 0.06, L - 0.02, "pk_steel_grey")
+        f.box(0.0, (H - 0.05) / 2, z, W - 0.06, H - 0.05, seg - 0.12, mat)     # (down to the ground: no slit)
+    f.box(0.0, H - 0.03, 0.0, W - 0.04, 0.06, L - 0.02, "pk_steel_grey")      # (2 cm in from the posts' faces)
     if row.get("group") == "fence" and m.name == "park_backlot":
         wire(f, H, L, n)
     return True
@@ -604,7 +617,9 @@ def wheels(f, W, zs, r, wid, inset=0.0):
     for z in zs:
         for sx in (-1, 1):
             x = sx * (W / 2 - wid / 2 - inset)
-            f.cyl(x, r, z, r, wid, "pk_rubber", axis="x", sides=10, cap=("pk_wheel", mb.uv_fit((0.0, 0.0, 1.0, 1.0))))
+            f.cyl(x, r, z, r, wid, "pk_rubber", axis="x", sides=10)
+            f.cyl(x, r, z, r * 0.6, wid + 0.02, "pk_steel_grey", axis="x", sides=8)    # the rim, 1 cm proud
+            f.cyl(x, r, z, r * 0.2, wid + 0.05, "pk_iron", axis="x", sides=6)          # the hub
 
 
 def car(m, row):
@@ -679,9 +694,9 @@ def van(m, row):
     fz = rng.choice((-1.0, 1.0))
     hw = W / 2 - 0.03
     zf, zr = fz * (L / 2 - 0.02), -fz * (L / 2 - 0.02)
-    ws0 = (zf - fz * 0.35, 1.05)               # windscreen bottom
-    ws1 = (zf - fz * 1.1, H - 0.04)            # windscreen top
-    prof = [(zr, 0.32), (zf, 0.32), (zf, 0.85), ws0, ws1, (zr + fz * 0.06, H), (zr, H - 0.08)]
+    ws0 = (zf - fz * 0.14, 1.02)               # windscreen bottom (a short nose: the van fills its box)
+    ws1 = (zf - fz * 0.52, H - 0.04)           # windscreen top
+    prof = [(zr, 0.32), (zf, 0.32), (zf, 0.92), ws0, ws1, (zr + fz * 0.06, H), (zr, H - 0.08)]
     strips = {3: "pk_glass_dark", 2: paint}
     f.extrude_x(prof, -hw, hw, paint, lambda k: strips.get(k, paint), 1.0)
     # cab side windows (1 cm proud), the sliding door's line
@@ -1020,7 +1035,14 @@ def pier(m, row):
         return False
     f, W, H, L = row_frame(m, row)
     base = chamfer_ring(W / 2, L / 2, min(W, L) * 0.18, 9.0)
-    rings = [(0.0, 1.0, (0, 0)), (H, 1.0, (0, 0))]
+    top = H
+    c, s = row["pos"], row["size"]
+    for r in m.rows_of("pier_cap"):           # (stop under the cap it holds up: no faces inside its sides)
+        rc, rs = r["pos"], r["size"]
+        if abs(rc[0] - c[0]) < rs[0] / 2 and abs(rc[2] - c[2]) < rs[2] / 2 and \
+                c[1] - s[1] / 2 < rc[1] - rs[1] / 2 < c[1] + s[1] / 2:
+            top = min(top, rc[1] - rs[1] / 2 - (c[1] - s[1] / 2))
+    rings = [(0.0, 1.0, (0, 0)), (top, 1.0, (0, 0))]
     loft(f, base, rings, None, "pk_concrete", "pk_coping", random.Random(0), jit=0.0)
     return True
 

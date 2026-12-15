@@ -143,6 +143,8 @@ def machine(m, row):
         f.poly([(sx * (W / 2 - 0.14), 0.6, -L / 2 + 1.2), (sx * (W / 2 - 0.14), 0.6, L / 2 - 2.0),
                 (sx * (W / 2 - 0.14), 0.2 + hh - 0.5, L / 2 - 2.0), (sx * (W / 2 - 0.14), 0.2 + hh - 0.5, -L / 2 + 1.2)],
                "pk_louvre", inside=(0.0, 1.0, 0.0))
+    f.box(0.0, 0.2 + (hh - 0.1) / 2, L / 2 - 0.62, W - 0.5, hh - 0.1, 0.84,      # the radiator end
+          lambda n: "pk_louvre" if abs(n[2]) > 0.7 else "pk_steel_yellow")
     f.box(0.0, 0.2 + 0.8, L / 2 - 0.5, W * 0.4, 1.6, 0.8, "pk_elec")       # the control box at the front
     f.cyl(W / 4, 0.2 + hh + 0.2, -L / 4, 0.18, 0.4 + 0.02, "pk_iron", sides=8)
     f.box(0.0, 0.2 + hh + 0.1, 0.0, W * 0.5, 0.2, L * 0.3, "pk_steel_grey")   # the radiator cap housing
@@ -165,10 +167,10 @@ def float_base(m, row):
     f.box(0.0, sk + 0.1, 0.0, W, 0.2, L, lambda n: "pk_planks" if n[1] > 0.7 else "pk_brass")
     # tiered decks up to the top
     rng = P.seed(m, row)
-    base = P.chamfer_ring(W / 2 - 0.05, L / 2 - 0.05, 0.6, 9.0)
+    base = P.chamfer_ring(W / 2 - 0.05, L / 2 - 0.05, 0.4, 9.0)
     t = H - sk - 0.2
     y0 = sk + 0.2
-    rings = [(y0, 0.9, (0, 0)), (y0 + t * 0.45, 0.9, (0, 0)), (y0 + t * 0.47, 0.78, (0, 0)), (H - 0.02, 0.78, (0, 0))]
+    rings = [(y0, 0.95, (0, 0)), (y0 + t * 0.45, 0.95, (0, 0)), (y0 + t * 0.47, 0.89, (0, 0)), (H - 0.02, 0.89, (0, 0))]
     P.loft(f, base, rings, None, paint, "pk_steel_white", rng, jit=0.0)
     return True
 

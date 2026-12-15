@@ -39,10 +39,13 @@ def slide(m, row):
     outer = [(outer[0][0], H / 2 - 0.05)] + outer + [(outer[-1][0], H / 2 - 0.05)]
     inner = [(inner[0][0], H / 2 - 0.05)] + inner + [(inner[-1][0], H / 2 - 0.05)]
     for k in range(len(outer) - 1):
+        # (each shell's inside is the matching piece of the other shell: the fibreglass lies between them)
+        om = ((outer[k][0] + outer[k + 1][0]) / 2, (outer[k][1] + outer[k + 1][1]) / 2)
+        im = ((inner[k][0] + inner[k + 1][0]) / 2, (inner[k][1] + inner[k + 1][1]) / 2)
         (xa, ya), (xb, yb) = outer[k], outer[k + 1]
-        f.poly([(xa, ya, z0), (xb, yb, z0), (xb, yb, z1), (xa, ya, z1)], "pk_steel_yellow", inside=(0.0, H, (z0 + z1) / 2))
+        f.poly([(xa, ya, z0), (xb, yb, z0), (xb, yb, z1), (xa, ya, z1)], "pk_steel_yellow", inside=(im[0], im[1], (z0 + z1) / 2))
         (xa, ya), (xb, yb) = inner[k], inner[k + 1]
-        f.poly([(xa, ya, z0), (xb, yb, z0), (xb, yb, z1), (xa, ya, z1)], "pk_steel_white", inside=(0.0, -H, (z0 + z1) / 2))
+        f.poly([(xa, ya, z0), (xb, yb, z0), (xb, yb, z1), (xa, ya, z1)], "pk_steel_white", inside=(om[0], om[1], (z0 + z1) / 2))
     for sg in (-1, 1):                    # the rims
         xo, xi = outer[0 if sg < 0 else -1][0], inner[0 if sg < 0 else -1][0]
         y = H / 2 - 0.05
