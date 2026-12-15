@@ -6,6 +6,11 @@ extends SceneTree
 
 ## name -> [camera position (layout metres u, height, v), look-at point (u, height, v), field of view]
 const VIEWS := {
+	# art step 2, agent C (rides): head-height and close views of the set-pieces
+	"c_drop": [Vector3(180, 1.7, 128), Vector3(180, 22, 82), 70.0],
+	"c_drop_base": [Vector3(165, 1.7, 94), Vector3(176, 3, 77), 70.0],
+	"c_drop_deck": [Vector3(186, 43.7, 91), Vector3(176, 45, 73), 70.0],
+	"c_drop_carriage": [Vector3(188, 22.7, 79), Vector3(183, 29.5, 88), 70.0],
 	"sky_south": [Vector3(180, 110, 350), Vector3(180, 0, 170), 55.0],
 	"sky_west": [Vector3(5, 90, 180), Vector3(170, 0, 180), 55.0],
 	"sky_east": [Vector3(355, 90, 160), Vector3(180, 0, 160), 55.0],
