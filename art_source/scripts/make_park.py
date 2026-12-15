@@ -817,6 +817,8 @@ def build(name):
     assert data.get("map") == "park", f"{name}: not a park model"
     mb.BUILDING_NAME[0] = name
     STYLES.clear()
+    import park_shops                              # (art step 2: shops, kiosks, carts, booths everywhere)
+    STYLES.update(park_shops.STYLES)
     zone = zone_module(name)
     if zone is not None:
         STYLES.update(getattr(zone, "STYLES", {}))

@@ -6,6 +6,14 @@ extends SceneTree
 
 ## name -> [camera position (layout metres u, height, v), look-at point (u, height, v), field of view]
 const VIEWS := {
+	# (art step 2, agent D): shops, kiosks, carts, booths and D's set-pieces
+	"d_shop_a": [Vector3(222.3, 1.7, 277.7), Vector3(219.0, 2.6, 272.7), 70.0],
+	"d_shop_b": [Vector3(229.7, 1.7, 152.9), Vector3(226.6, 2.6, 147.7), 70.0],
+	"d_shop_c": [Vector3(49.0, 1.7, 132.9), Vector3(53.6, 2.6, 136.7), 70.0],
+	"d_shop_west": [Vector3(125.7, 1.7, 265.7), Vector3(122.1, 2.6, 270.5), 70.0],
+	"d_kiosk_a": [Vector3(217.3, 1.7, 190.0), Vector3(214.5, 2.2, 195.3), 70.0],
+	"d_kiosk_b": [Vector3(240.9, 1.7, 251.8), Vector3(246.7, 2.2, 253.2), 70.0],
+	"d_kiosk_gate": [Vector3(155.0, 1.7, 318.5), Vector3(150.0, 1.8, 323.5), 70.0],
 	"sky_south": [Vector3(180, 110, 350), Vector3(180, 0, 170), 55.0],
 	"sky_west": [Vector3(5, 90, 180), Vector3(170, 0, 180), 55.0],
 	"sky_east": [Vector3(355, 90, 160), Vector3(180, 0, 160), 55.0],
