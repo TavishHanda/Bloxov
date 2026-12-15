@@ -1209,6 +1209,7 @@ KIND_OK = {
     },
     "zfight": {
         "wheel_spoke": "spokes crossing at the Sky Wheel's hub (one paint, 0.02 m2): the wheel is a step 2 set-piece",
+        "coaster_track": "track pieces meeting at a bend (one paint, 0.001 m2): the track is a step 2 set-piece",
     },
 }
 # Pinholes ("sky through a gap from inside") are real in open lattice rides and between far town blocks (streets).

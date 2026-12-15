@@ -929,10 +929,10 @@ def field(rng):
 
 
 def hill(rng):
-    base = "5a6440"
+    base = "4e5a39"                # (greener than the fields: the haze lifts the far ring towards yellow)
     c = Canvas(64, 64, C(base))
     c.noise(0, 0, 64, 64, [shade(base, 0.9), shade(base, 1.08)], 0.3, rng)
-    c.blotch([C("4c5636"), C("646a48"), C("5e5f4a")], 14, rng, size=(4, 10))
+    c.blotch([C("44502f"), C("56623f"), C("525a40")], 14, rng, size=(4, 10))
     return c
 
 

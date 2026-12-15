@@ -442,11 +442,15 @@ def draw_row(m, row):
     elif kind in ("town_wall", "skyline") and m.outside and -0.01 <= c[1] - s[1] / 2 <= 0.05:
         top = c[1] + s[1] / 2                 # (stood 2-3 cm proud of the land: drawn down into it)
         c, s = (c[0], (top - 0.04) / 2, c[2]), (s[0], top + 0.04, s[2])
-    elif kind in ("flume_wall", "wave_pool_wall", "flume_water") and \
-            [r for r in m.data["boxes"] if r.get("kind") == kind].index(row) % 2:
-        # neighbouring segments of a curved channel overlap at their ends in one plane (they flickered): every
-        # other one is drawn 8 mm in on each side and 12 mm lower (inside its collision; nothing you'd see)
-        c, s = (c[0], c[1] - 0.006, c[2]), (s[0] - 0.016, s[1] - 0.012, s[2] - 0.016)
+    elif kind in ("flume_wall", "wave_pool_wall", "flume_water"):
+        # neighbouring segments of a curved channel overlap at their ends in one plane (they flickered): they're drawn
+        # 0, 8 or 16 mm in on each side and 0, 12 or 24 mm lower in turn (inside their collision; nothing you'd see)
+        salt = ((1 if kind == "flume_water" else 2) if m.name == "park_lake" else 0)   # (where the lake's flume meets)
+        k = ([r for r in m.data["boxes"] if r.get("kind") == kind].index(row) + salt) % 3
+        if k and kind == "flume_water":     # (only its top is drawn: 7 or 14 mm lower)
+            c = (c[0], c[1] - 0.007 * k, c[2])
+        elif k:
+            c, s = (c[0], c[1] - 0.006 * k, c[2]), (s[0] - 0.016 * k, s[1] - 0.012 * k, s[2] - 0.016 * k)
 
     def put(style, cull=True):
         m.box(c, s, style, yaw=yaw, pitch=pitch, cull=cull)
