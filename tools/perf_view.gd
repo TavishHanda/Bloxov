@@ -4,7 +4,7 @@ extends SceneTree
 ## triangles and frame time for each view; then, at the busiest view, how much each kind of thing costs (hidden one
 ## at a time). Frame times under xvfb are the CPU drawing (llvmpipe): compare them with each other, not with a GPU.
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 -s tools/perf_view.gd
-## map=riptide measures Riptide instead (its spots below, Godot metres).
+## map=riptide measures Riptide instead (its spots below, Godot metres); map=park the park.
 ## Each view prints draw calls/thousand triangles/ms.
 ## look=res://assets/looks/<name>.tres measures with that look, graphics=0/1/2 with that graphics setting, web as in a browser (render scale 1). Not part of the smoke test.
 
@@ -14,6 +14,11 @@ const SPOTS := {"square": Vector2(83, 172), "street": Vector2(60, 93), "station"
 ## Riptide (art pass, 0.35.30): the quay facing the ship, the fore deck, the drill floor, the plaza.
 const RIPTIDE_SPOTS := {"quay": Vector3(-34, 2.5, 30), "foredeck": Vector3(39, 4, -80), "drill": Vector3(36, 12, -4),
 	"plaza": Vector3(-66, 2.5, 30)}
+## The park (map 3, art pass): the gate plaza, the Hub, the Midway, the Backlot, the hotel roof, the Drop Tower's top
+## deck and the Sky Wheel's service tower (the two highest views), Godot metres.
+const PARK_SPOTS := {"gate": Vector3(0, 0, 140), "hub": Vector3(0, 0, -12), "midway": Vector3(50, 0, 90),
+	"backlot": Vector3(102, 0, -113), "hotel_roof": Vector3(-165, 14.5, -5), "tower": Vector3(0, 42, -89),
+	"wheel": Vector3(112, 24, -23)}
 const YAWS := 8
 
 var main: Node
@@ -30,6 +35,9 @@ func _run() -> void:
 	if "map=riptide" in OS.get_cmdline_user_args():
 		RaidMap.scene_path = "res://scenes/maps/riptide.tscn"
 		spots = RIPTIDE_SPOTS
+	if "map=park" in OS.get_cmdline_user_args():
+		RaidMap.scene_path = "res://scenes/maps/park.tscn"
+		spots = PARK_SPOTS
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("look="): Look.current = a.substr(5)
 	root.size = Vector2i(1280, 720)
@@ -123,6 +131,8 @@ func _view(at: Variant, yaw: float) -> Array:
 
 func _buildings() -> Array:
 	var models := main.find_child("Models", true, false)
+	if models == null:
+		return []
 	return models.get_children().filter(func(n: Node) -> bool: return not String(n.name) in ["Cars", "Outdoor"])
 
 

@@ -23,6 +23,14 @@ const VIEWS := {
 	"splash": [Vector3(250, 1.7, 290), Vector3(310, 6, 250), 70.0],
 	"perch_tower": [Vector3(180, 43.7, 94), Vector3(180, 0, 220), 70.0],
 	"perch_wheel": [Vector3(292, 25.7, 156), Vector3(160, 0, 160), 70.0],
+	# close head-height views (art step 1): the textures up close
+	"close_booth": [Vector3(196, 1.7, 262), Vector3(202, 1.5, 271), 70.0],
+	"close_carousel": [Vector3(180, 1.7, 190), Vector3(180, 2, 175), 70.0],
+	"close_shop": [Vector3(141, 1.7, 201), Vector3(131, 2.5, 193.7), 70.0],
+	"close_offices": [Vector3(283, 1.7, 86), Vector3(295, 3, 74), 70.0],
+	"close_saloon": [Vector3(149, 1.7, 259), Vector3(137.8, 2.5, 252), 70.0],
+	"close_cars": [Vector3(126, 1.7, 329), Vector3(119, 0.8, 337.5), 70.0],
+	"close_haunted": [Vector3(62, 1.7, 214), Vector3(39, 3, 206), 70.0],
 }
 
 

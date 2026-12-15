@@ -7650,6 +7650,31 @@ func _section_park() -> void:
 		"the park has Volt and two spotters (its perches are his: no sniper scavs), every perch with a spot below for them")
 	_check(map.find_children("*", "Area3D", true, false).any(func(a: Node) -> bool: return a is SwimZone),
 		"the park's lake is swimmable")
+	# Art step 1 (make_park.py): every drawn surface is a textured model on the park's own atlas, the gray boxes
+	# stay only as collision (none drawn), and the ground is drawn by its own shader (paths, asphalt, lawn).
+	var models := map.get_node_or_null("Level/Models")
+	var kinds := {}
+	var untextured := []
+	if models != null:
+		for model: Node in models.get_children():
+			if not String(model.scene_file_path).begins_with("res://assets/models/buildings/park_"):
+				untextured.append(model.name)
+				continue
+			for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false) + ([model] if model is MeshInstance3D else []):
+				for i in mesh.mesh.get_surface_count():
+					var mat := mesh.mesh.surface_get_material(i)
+					kinds[mat.resource_name if mat != null else "none"] = true
+	_check(models != null and models.get_child_count() >= 20 and untextured.is_empty() and kinds.keys() == ["park_atlas"],
+		"the park's models load, all on the park atlas (%d models, materials %s, odd %s)"
+			% [models.get_child_count() if models != null else 0, kinds.keys(), untextured])
+	var blocks := map.get_node("Level/Blocks")
+	var drawn := 0
+	for i in range(9, blocks.boxes.size(), 10):
+		if int(blocks.boxes[i]) < 2:
+			drawn += 1
+	var ground: Material = blocks.get("ground_material")
+	_check(drawn == 0 and ground != null and ground.resource_name == "park_ground",
+		"the park's gray boxes are collision only (%d still drawn), its ground on the park ground shader" % drawn)
 	map.free()
 
 

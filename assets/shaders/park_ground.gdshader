@@ -1,0 +1,57 @@
+// The park's ground (map 3, art step 1; art_source/scripts/park_ground.py): paving everywhere, the footpaths'
+// block pavers, asphalt in the car parks and yards, overgrown lawn in the open ground, concrete inside the
+// ground-floor rooms, silt under the lake. Which one comes from the mask (2 px/m, each channel a signed distance to
+// its edge: 0.5 on the edge, so linear filtering draws smooth, exact edges): R path, G asphalt, B lawn, A inside.
+// The textures are the park kit's, from its atlas (16 px/m, the same cells and sampling as kit_atlas.gdshader); each
+// 4 m tile picks one of two paintings of the same texture, so the ground doesn't repeat every 4 m.
+shader_type spatial;
+render_mode cull_back;
+
+uniform sampler2D atlas : source_color, filter_nearest_mipmap, repeat_disable;
+uniform sampler2D mask : filter_linear, repeat_disable;
+uniform float map_size = 360.0;
+uniform float mask_range = 4.0;    // metres across a mask channel's 0..1
+uniform vec2 c_paving;
+uniform vec2 c_paving_b;
+uniform vec2 c_path;
+uniform vec2 c_path_b;
+uniform vec2 c_asphalt;
+uniform vec2 c_asphalt_b;
+uniform vec2 c_lawn;
+uniform vec2 c_lawn_b;
+uniform vec2 c_floor;
+uniform vec2 c_mud;
+uniform vec3 kerb : source_color = vec3(0.56, 0.55, 0.52);
+uniform float tile = 4.0;
+const float CELL_PX = 64.0;
+const float ATLAS_PX = 1024.0;
+const vec2 INSIDE_SCALE = vec2((CELL_PX - 1.0) / ATLAS_PX);
+const vec2 INSIDE_OFFSET = vec2(0.5 / ATLAS_PX);
+varying vec3 world;
+
+void vertex() {
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	// (u east, v north-up like the kit's floors: the textures' tops point north)
+	vec2 uv = vec2(world.x, -world.z) / tile;
+	float pick = fract(sin(dot(floor(uv), vec2(12.9898, 78.233))) * 43758.5453);
+	vec4 m = texture(mask, (world.xz + vec2(map_size * 0.5)) / map_size);
+	vec2 cell = pick < 0.5 ? c_paving : c_paving_b;
+	if (m.b > 0.5) cell = pick < 0.5 ? c_lawn : c_lawn_b;
+	if (m.g > 0.5) cell = pick < 0.5 ? c_asphalt : c_asphalt_b;
+	if (m.r > 0.5) cell = pick < 0.5 ? c_path : c_path_b;
+	if (m.a > 0.5) cell = c_floor;
+	if (world.y < -0.5) cell = c_mud;
+	vec2 inside = fract(uv) * INSIDE_SCALE + INSIDE_OFFSET;
+	vec3 col = textureGrad(atlas, cell * 0.5 + inside, dFdx(uv) * INSIDE_SCALE, dFdy(uv) * INSIDE_SCALE).rgb;
+	// a kerb of pale edging stones along the footpaths' edges (not indoors, not under the lake)
+	float edge = abs(m.r - 0.5) * mask_range;
+	if (edge < 0.09 && m.a < 0.5 && world.y > -0.5) {
+		col = kerb * (0.92 + 0.08 * fract(floor(world.x * 2.0 + world.z * 2.0) * 0.37));
+	}
+	ALBEDO = col;
+	ROUGHNESS = 1.0;
+	METALLIC = 0.0;
+}

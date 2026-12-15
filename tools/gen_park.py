@@ -21,6 +21,8 @@ picture's x and y, north up); the scene is Godot metres with the origin in the m
 y up, the ground at y 0.
 """
 
+import contextlib
+import json
 import math
 import os
 import random
@@ -71,6 +73,7 @@ COLOURS = [
     ("far_roof", (0.46, 0.43, 0.42)), # ...and roofs
 ]
 C = {name: i for i, (name, _) in enumerate(COLOURS)}
+GROUND_COLOURS = ("paving", "path", "asphalt", "lawn")   # (art pass) flat paint in these is drawn by the ground's shader
 
 boxes = []          # (cx, cy, cz, sx, sy, sz, yaw, pitch, colour, flag) in Godot metres
 loot = []           # (name, kind, x, y, z, yaw, table, place)
@@ -84,6 +87,147 @@ switches = []
 labels = []         # (text, u, v, big) for the minimap
 footprints = []     # (u0, v0, u1, v1) of buildings and rides
 holes = []          # terrain holes (u0, v0, u1, v1)
+box_meta = []       # (art pass) one per box: [forced model or None, kind, group, group id]
+openings = []       # (art pass) [model or None, axis "x"/"z", at, a0, a1, y0, y1, t] in Godot metres
+rooms = []          # (art pass) inside volumes (x0, y0, z0, x1, y1, z1), Godot metres: their wall faces are painted inside
+ground_paint = []   # (art pass) indices of the flat ground paint (paths, plazas, lots, lawns): drawn by the ground
+
+
+# ---------------------------------------------------------------- the art pass: models, kinds, groups
+# (Park art step 1) As on Riptide (gen_riptide.py `modeled`): the gray box stays the collision, exactly as before, and
+# once assets/models/buildings/<model>.glb exists its boxes aren't drawn (BoxMap flag 2, or 3 if looks only): the model
+# draws them. Every drawn box belongs to one model: the zone function's (`with modeled(...)`) or, for the paths'
+# dressing, stalls and fillers, the zone it stands in (`region`). The models' boxes go to
+# art_source/buildings/<model>.json (relative to the model's origin, the middle of its boxes, at y 0) for
+# art_source/scripts/make_park.py. The flat ground paint (paths, plazas, car parks, lawns) is drawn by the ground's
+# shader instead (art_source/buildings/park_ground.json -> assets/textures/park_ground_mask.png).
+#
+# Each box has a `kind` (what the piece is) and a `group` with a number (what it belongs to: one booth, one shop, the
+# carousel...), so later steps can hook set-pieces onto them. Kinds (helpers give the defaults, zones name the rest):
+#   structure: wall, floor, roof, slab, landing, ramp, stair_core, parapet, rail, fence, post, beam, pier, kerb,
+#              platform, lintel, arch, facade, tower
+#   props:     crate, counter, bar, desk, table, bench, lounger, cabinet, bed? (none), cart, cart_awning, kiosk,
+#              kiosk_roof, shop, shop_roof, awning, planter, bush, hedge, rock, garden_wall, marking, sign, clock_face,
+#              turnstile, pay_station, cable_drum, panel, coffin, gravestone, wagon, stage, seats, float, float_top,
+#              jump_ramp, wreck, shed, shed_roof, boat, pontoon
+#   vehicles:  car_body, car_cabin, truck, bus, van, container, train, kart
+#   rides:     carousel_base, carousel_core, carousel_canopy, carousel_top, carousel_pole, horse, swing_mast,
+#              swing_hat, swing_chain, swing_seat, swing_base, para_base, para_mast, para_arm, para_car,
+#              spinner_base, spinner_hub, spinner_arm, spinner_car, teacup, teacup_base, kiddie_train, tyre_wall,
+#              kart_island, bumper_floor, bumper_post, bumper_roof, bumper_rail, bumper_car, wheel_rim, wheel_spoke,
+#              gondola, wheel_axle, wheel_leg, coaster_track, coaster_post, drop_hat, seat_ring, drop_base,
+#              pirate_frame, pirate_hull, pirate_mast, slide, flume_wall, flume_water, pool_rim, pool_water,
+#              wave_pool_wall, wave_water, monorail_beam, monorail_pier, windmill, windmill_blade, castle,
+#              golf_border
+#   outside:   town_wall, town_roof, field, far_water, road, highway, far_car, skyline, skyline_roof, hill
+# Groups: hotel, monorail, monorail_station, gift_shop, gate_arch, clock_tower, ticket_office, ticket_booth, stairwell,
+# carousel, food_court, saloon, sheriff, arcade, photo_studio, candy_shop, theater, booth, prize_shop, bumper_cars,
+# swings, stall, food_cart, planter, shelter, paratrooper, shooting_gallery, haunted_house, pirate_ship, go_karts,
+# pit_hut, kiddie_land, teacups, spinner, mini_golf, golf_hut, coaster, coaster_station, lift_hill, drop_tower,
+# sky_wheel, wheel_hut, wheel_tower, stunt_arena, backlot, control_room, warehouse, workshop, staff_offices,
+# splash_zone, slide_tower, wave_pool, flume, first_aid, changing_rooms, highway, yard, parking, bus_shelter, kiosk,
+# lake_walk, pier, boathouse, boat_shed, pontoon, staff_tunnel, shop, kiosk_row, photo_spot, hotel_garden,
+# rockwork, town, skyline, hills, pool_terrace, hub_ring, maintenance_cart, wagon, crates, car, truck, bus, van,
+# container, fence, sign
+MODEL_JSON_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "art_source", "buildings")
+GROUND_JSON = os.path.join(MODEL_JSON_DIR, "park_ground.json")
+GROUND_MASK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "textures", "park_ground_mask.png")
+_model = [None]
+_kind = [None]
+_group = [None]
+_group_n = [0]
+
+
+def model_path(name):
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "models", "buildings", name + ".glb")
+
+
+@contextlib.contextmanager
+def modeled(name):
+    """Boxes made inside belong to this model (wherever they stand)."""
+    _model.append(name)
+    try:
+        yield
+    finally:
+        _model.pop()
+
+
+@contextlib.contextmanager
+def kinded(kind):
+    """Boxes made inside get this kind (the helpers' own kinds give way to it)."""
+    _kind.append(kind)
+    try:
+        yield
+    finally:
+        _kind.pop()
+
+
+@contextlib.contextmanager
+def grouped(name):
+    """Boxes made inside belong to one thing (a booth, a shop, the carousel): its name and a number of its own."""
+    _group_n[0] += 1
+    _group.append((name, _group_n[0]))
+    try:
+        yield
+    finally:
+        _group.pop()
+
+
+def _add(b, kind=None):
+    """Every box goes through here: the box itself (unchanged: layout and collision are the gray box's) and its art
+    notes. A kind named by an enclosing `kinded` wins over the helper's default."""
+    g = _group[-1] or (None, 0)
+    boxes.append(b)
+    box_meta.append([_model[-1], _kind[-1] or kind, g[0], g[1]])
+
+
+def region(u, v):
+    """The model a box standing at layout (u, v) belongs to, when its zone function doesn't name one."""
+    if not (-0.5 <= u <= M + 0.5 and -0.5 <= v <= M + 0.5):
+        du, dv = u - HALF, v - HALF
+        if abs(du) > abs(dv):
+            return "park_outside_e" if du > 0 else "park_outside_w"
+        return "park_outside_s" if dv > 0 else "park_outside_n"
+    if v < 27:
+        return "park_highway"
+    if u >= 240 and v < 110:
+        return "park_backlot"
+    if 140 <= u <= 222 and 288 <= v < 332:
+        return "park_gate"
+    if v >= 318:
+        return "park_parking"
+    if u >= 318:
+        return "park_lake"
+    if u < 30:
+        return "park_hotel"
+    if v < 150:
+        return "park_north_west" if u < 150 else "park_north"
+    if u < 100:
+        return "park_west"
+    if v >= 200 and u < 180:
+        return "park_frontier"
+    if u >= 262 and v >= 226:
+        return "park_splash"
+    if v >= 200:
+        return "park_midway"
+    if u >= 240:
+        return "park_east"
+    return "park_hub"
+
+
+def _opening(axis, at, a0, a1, y0, y1, t, lo=0.0):
+    """A door or window cut in a wall (Godot metres): the model frames it (a dark frame, a sill under a window)."""
+    gid = (_group[-1] or (None, 0))[1]
+    if axis == "u":
+        openings.append([_model[-1], "x", at - HALF, a0 - HALF, a1 - HALF, y0, y1, t, gid, _kind[-1] or "wall", lo])
+    else:
+        openings.append([_model[-1], "z", at - HALF, a0 - HALF, a1 - HALF, y0, y1, t, gid, _kind[-1] or "wall", lo])
+
+
+def _room(u0, u1, v0, v1, y0, y1):
+    x0, z0 = G(min(u0, u1), min(v0, v1))
+    x1, z1 = G(max(u0, u1), max(v0, v1))
+    rooms.append((x0, y0, z0, x1, y1, z1))
 
 
 def G(u, v):
@@ -98,7 +242,7 @@ def fmt(v):
     return s
 
 
-def box(u0, y0, v0, u1, y1, v1, colour, solid=True):
+def box(u0, y0, v0, u1, y1, v1, colour, solid=True, kind=None):
     """An axis-aligned box between two corners (layout metres, y up)."""
     u0, u1 = min(u0, u1), max(u0, u1)
     y0, y1 = min(y0, y1), max(y0, y1)
@@ -106,16 +250,16 @@ def box(u0, y0, v0, u1, y1, v1, colour, solid=True):
     if u1 - u0 < 0.01 or y1 - y0 < 0.01 or v1 - v0 < 0.01:
         return
     x, z = G((u0 + u1) / 2, (v0 + v1) / 2)
-    boxes.append((x, (y0 + y1) / 2, z, u1 - u0, y1 - y0, v1 - v0, 0.0, 0.0, C[colour], 1 if solid else 0))
+    _add((x, (y0 + y1) / 2, z, u1 - u0, y1 - y0, v1 - v0, 0.0, 0.0, C[colour], 1 if solid else 0), kind)
 
 
-def obox(cu, cy, cv, su, sy, sv, yaw, colour, pitch=0.0, solid=True):
+def obox(cu, cy, cv, su, sy, sv, yaw, colour, pitch=0.0, solid=True, kind=None):
     """A turned box: centre, size, yaw in degrees (local z along (sin yaw, cos yaw) in u, v), pitch."""
     x, z = G(cu, cv)
-    boxes.append((x, cy, z, su, sy, sv, yaw, pitch, C[colour], 1 if solid else 0))
+    _add((x, cy, z, su, sy, sv, yaw, pitch, C[colour], 1 if solid else 0), kind)
 
 
-def beam(a, b, w, h, colour="steel", solid=True):
+def beam(a, b, w, h, colour="steel", solid=True, kind="beam"):
     """A w x h beam from point a to point b (u, y, v)."""
     au, ay, av = a
     bu, by, bv = b
@@ -126,7 +270,7 @@ def beam(a, b, w, h, colour="steel", solid=True):
         return
     yaw = math.degrees(math.atan2(du, dv)) if horiz > 0.001 else 0.0
     pitch = -math.degrees(math.asin(max(-1.0, min(1.0, dy / length))))
-    obox((au + bu) / 2, (ay + by) / 2, (av + bv) / 2, w, h, length, yaw, colour, pitch, solid)
+    obox((au + bu) / 2, (ay + by) / 2, (av + bv) / 2, w, h, length, yaw, colour, pitch, solid, kind=kind)
 
 
 def ramp(a, b, width, colour="concrete", t=SLAB_T):
@@ -144,7 +288,7 @@ def ramp(a, b, width, colour="concrete", t=SLAB_T):
     along = -nh * t / 2
     cu = (au + bu) / 2 + du / horiz * along
     cv = (av + bv) / 2 + dv / horiz * along
-    obox(cu, cy, cv, width, t, length, yaw, colour, pitch)
+    obox(cu, cy, cv, width, t, length, yaw, colour, pitch, kind="ramp")
 
 
 def wall(axis, at, a0, a1, y0, h, colour="wall", openings=(), t=WALL_T, solid=True):
@@ -152,14 +296,17 @@ def wall(axis, at, a0, a1, y0, h, colour="wall", openings=(), t=WALL_T, solid=Tr
     (centre, width, bottom, top) cut out of it."""
     a0, a1 = min(a0, a1), max(a0, a1)
     cuts = [(max(c - w / 2, a0), min(c + w / 2, a1), lo, min(hi, h)) for c, w, lo, hi in openings]
+    for c0, c1, lo, hi in cuts:
+        if c1 - c0 > 0.01 and hi - lo > 0.01:
+            _opening(axis, at, c0, c1, y0 + lo, y0 + hi, t, lo)
 
     def piece(p0, p1, b, top):
         if p1 - p0 < 0.01 or top - b < 0.01:
             return
         if axis == "u":
-            box(p0, y0 + b, at - t / 2, p1, y0 + top, at + t / 2, colour, solid)
+            box(p0, y0 + b, at - t / 2, p1, y0 + top, at + t / 2, colour, solid, kind="wall")
         else:
-            box(at - t / 2, y0 + b, p0, at + t / 2, y0 + top, p1, colour, solid)
+            box(at - t / 2, y0 + b, p0, at + t / 2, y0 + top, p1, colour, solid, kind="wall")
 
     edges = sorted({a0, a1} | {v for o in cuts for v in o[:2] if a0 < v < a1})
     for p0, p1 in zip(edges, edges[1:]):
@@ -196,14 +343,15 @@ def slab(u0, u1, v0, v1, top, colour="concrete", cut=(), t=SLAB_T):
                 run = (run[0] if run else us[i], us[i + 1])
                 continue
             if run:
-                box(run[0], top - t, vs[j], run[1], top, vs[j + 1], colour)
+                box(run[0], top - t, vs[j], run[1], top, vs[j + 1], colour, kind="roof" if colour == "roof" else "floor")
                 run = None
         if run:
-            box(run[0], top - t, vs[j], run[1], top, vs[j + 1], colour)
+            box(run[0], top - t, vs[j], run[1], top, vs[j + 1], colour, kind="roof" if colour == "roof" else "floor")
 
 
 def room(u0, u1, v0, v1, y, h, colour="wall", n=(), s=(), w=(), e=(), floor=None, roof="roof", t=WALL_T):
     """Four walls (openings per side), an optional floor and roof."""
+    _room(u0, u1, v0, v1, y, y + h + (SLAB_T if roof else 0.0))
     wall("u", v0, u0, u1, y, h, colour, n, t)
     wall("u", v1, u0, u1, y, h, colour, s, t)
     wall("v", u0, v0, v1, y, h, colour, w, t)
@@ -238,24 +386,35 @@ def footprint(u0, v0, u1, v1):
     footprints.append((min(u0, u1), min(v0, v1), max(u0, u1), max(v0, v1)))
 
 
-def mirror_v(start, v_sum):
-    """Mirror the boxes added since `start` north-south about v = v_sum / 2."""
+def mirror_v(start, v_sum, ostart=None):
+    """Mirror the boxes (and the openings, from `ostart`) added since `start` north-south about v = v_sum / 2."""
     z_sum = v_sum - 2 * HALF
     for i in range(start, len(boxes)):
         cx, cy, cz, sx, sy, sz, yaw, pitch, colour, flag = boxes[i]
         boxes[i] = (cx, cy, z_sum - cz, sx, sy, sz, 180.0 - yaw if (yaw or pitch) else 0.0, pitch, colour, flag)
+    for o in openings[ostart if ostart is not None else len(openings):]:
+        if o[1] == "x":
+            o[2] = z_sum - o[2]
+        else:
+            o[3], o[4] = z_sum - o[4], z_sum - o[3]
 
 
 def stairwell(u0, v0, levels, doors, colour="concrete", roof=True, flip=False):
     """An 8 x 14 m walled switchback stairwell at (u0, v0) serving `levels` (top first), with doors
     {level index: side}. Even levels land on the north landing, odd ones on the south; flip mirrors it."""
-    start = len(boxes)
+    with grouped("stairwell"):
+        _stairwell(u0, v0, levels, doors, colour, roof, flip)
+
+
+def _stairwell(u0, v0, levels, doors, colour, roof, flip):
+    start, ostart = len(boxes), len(openings)
     if flip:
         doors = {k: {"N": "S", "S": "N"}.get(s, s) for k, s in doors.items()}
     u1, v1 = u0 + 8.0, v0 + 14.0
     for k, y in enumerate(levels):
         north = k % 2 == 0
-        slab(u0, u1, v0 if north else v1 - 3.0, v0 + 3.0 if north else v1, y, "concrete")
+        with kinded("landing"):
+            slab(u0, u1, v0 if north else v1 - 3.0, v0 + 3.0 if north else v1, y, "concrete")
         if k + 1 < len(levels):
             y2 = levels[k + 1]
             if north:
@@ -263,7 +422,7 @@ def stairwell(u0, v0, levels, doors, colour="concrete", roof=True, flip=False):
             else:
                 ramp((u0 + 6.1, y, v1 - 3.0), (u0 + 6.1, y2, v0 + 3.0), 3.8)
     top, bottom = levels[0] + 3.2, levels[-1] - SLAB_T
-    box(u0 + 3.8, bottom, v0 + 3.0, u0 + 4.2, top, v1 - 3.0, colour)
+    box(u0 + 3.8, bottom, v0 + 3.0, u0 + 4.2, top, v1 - 3.0, colour, kind="stair_core")
     sides = {"N": [], "S": [], "W": [], "E": []}
     for k, side in doors.items():
         y = levels[k]
@@ -274,6 +433,7 @@ def stairwell(u0, v0, levels, doors, colour="concrete", roof=True, flip=False):
         else:
             sides[side].append((v0 + 1.5 if north else v1 - 1.5, DOOR_W, lo, hi))
     h = top - bottom
+    _room(u0, u1, v0, v1, bottom, top + (SLAB_T if roof else 0.0))
     wall("u", v0, u0, u1, bottom, h, colour, sides["N"])
     wall("u", v1, u0, u1, bottom, h, colour, sides["S"])
     wall("v", u0, v0, v1, bottom, h, colour, sides["W"])
@@ -281,7 +441,7 @@ def stairwell(u0, v0, levels, doors, colour="concrete", roof=True, flip=False):
     if roof:
         slab(u0, u1, v0, v1, top + SLAB_T, "roof")
     if flip:
-        mirror_v(start, 2 * v0 + 14.0)
+        mirror_v(start, 2 * v0 + 14.0, ostart)
     footprint(u0, v0, u1, v1)
 
 
@@ -350,6 +510,17 @@ def grid_building(u0, v0, cell, rows, y, h, colour="wall", doors=(), win_every=0
             elif run is not None:
                 wall("v", u0 + i * cell, v0 + run * cell, v0 + j * cell, y, h, colour, opens)
                 run, opens = None, []
+    for j in range(nj):
+        i = 0
+        while i < ni:
+            if at(i, j) in " #":
+                i += 1
+                continue
+            k = i
+            while k < ni and at(k, j) not in " #":
+                k += 1
+            _room(u0 + i * cell, u0 + k * cell, v0 + j * cell, v0 + (j + 1) * cell, y, y + h + (SLAB_T if roof else 0.0))
+            i = k
     for top, col in ((y, floor), (y + h + SLAB_T, roof)):
         if not col:
             continue
@@ -362,7 +533,8 @@ def grid_building(u0, v0, cell, rows, y, h, colour="wall", doors=(), win_every=0
                 k = i
                 while k < ni and at(k, j) not in " #":
                     k += 1
-                box(u0 + i * cell, top - SLAB_T, v0 + j * cell, u0 + k * cell, top, v0 + (j + 1) * cell, col)
+                box(u0 + i * cell, top - SLAB_T, v0 + j * cell, u0 + k * cell, top, v0 + (j + 1) * cell, col,
+                    kind="roof" if top > y else "floor")
                 i = k
 
 
@@ -373,7 +545,7 @@ def octagon(cu, cv, r, y0, y1, colour, solid=True, n=None):
         va, vb = cv - r + 2 * r * k / n, cv - r + 2 * r * (k + 1) / n
         d = min(abs(va - cv), abs(vb - cv)) if (va - cv) * (vb - cv) > 0 else 0.0
         half = math.sqrt(max(r * r - d * d, 0.0)) * 0.98
-        box(cu - half, y0, va, cu + half, y1, vb, colour, solid)
+        box(cu - half, y0, va, cu + half, y1, vb, colour, solid, kind="platform")
 
 
 def ring_wall(cu, cv, r, y0, h, colour, gaps=(), segs=16, t=0.4):
@@ -384,32 +556,46 @@ def ring_wall(cu, cv, r, y0, h, colour, gaps=(), segs=16, t=0.4):
         a0, a1 = 2 * math.pi * k / segs, 2 * math.pi * (k + 1) / segs
         pu0, pv0 = cu + r * math.cos(a0), cv + r * math.sin(a0)
         pu1, pv1 = cu + r * math.cos(a1), cv + r * math.sin(a1)
-        beam((pu0, y0 + h / 2, pv0), (pu1, y0 + h / 2, pv1), t, h, colour)
+        beam((pu0, y0 + h / 2, pv0), (pu1, y0 + h / 2, pv1), t, h, colour, kind="wall")
 
 
 def paint(u0, v0, u1, v1, colour, lift=0.02):
-    """A flat painted patch on the ground (looks only)."""
-    box(u0, lift - 0.01, v0, u1, lift, v1, colour, solid=False)
+    """A flat painted patch on the ground (looks only). (Art pass) Big patches of the ground's own colours are drawn by
+    the ground's shader; thin lines, pools and the like by their model."""
+    if colour in GROUND_COLOURS and min(abs(u1 - u0), abs(v1 - v0)) >= 0.5:
+        ground_paint.append(len(boxes))
+        box(u0, lift - 0.01, v0, u1, lift, v1, colour, solid=False, kind="ground")
+    else:
+        box(u0, lift - 0.01, v0, u1, lift, v1, colour, solid=False, kind="marking")
 
 
 def path(points, width, colour="path", lift=0.03):
-    """A painted footpath along a polyline (looks only)."""
+    """A painted footpath along a polyline (looks only; the art pass draws it with the ground)."""
+    with kinded("ground"):
+        _path(points, width, colour, lift)
+
+
+def _path(points, width, colour, lift):
     for (au, av), (bu, bv) in zip(points, points[1:]):
+        ground_paint.append(len(boxes))
         length = math.hypot(bu - au, bv - av)
         yaw = math.degrees(math.atan2(bu - au, bv - av))
         obox((au + bu) / 2, lift - 0.005, (av + bv) / 2, width, 0.01, length + width * 0.5, yaw, colour, solid=False)
     for pu, pv in points[1:-1]:
+        n0 = len(boxes)
         octagon(pu, pv, width / 2, lift - 0.012, lift - 0.002, colour, solid=False, n=3)
+        ground_paint.extend(range(n0, len(boxes)))
 
 
 def planter(u0, v0, u1, v1, hedge=False):
     """A low concrete planter with a bush on top (the bush is walk-through and blocks AI sight); hedge=True grows
     a clipped 2 m hedge instead (solid: it hides you and stops shots)."""
-    box(u0, 0, v0, u1, 0.45, v1, "concrete")
-    if hedge:
-        box(u0 + 0.2, 0.45, v0 + 0.2, u1 - 0.2, 2.1, v1 - 0.2, "hedge")
-    else:
-        box(u0 + 0.2, 0.45, v0 + 0.2, u1 - 0.2, 1.15, v1 - 0.2, "bush", solid=False)
+    with grouped("planter"):
+        box(u0, 0, v0, u1, 0.45, v1, "concrete", kind="planter")
+        if hedge:
+            box(u0 + 0.2, 0.45, v0 + 0.2, u1 - 0.2, 2.1, v1 - 0.2, "hedge", kind="hedge")
+        else:
+            box(u0 + 0.2, 0.45, v0 + 0.2, u1 - 0.2, 1.15, v1 - 0.2, "bush", solid=False, kind="bush")
 
 
 def stall(u0, v0, u1, v1, face, colour="wall", h=3.0, place=None, kind="crate"):
@@ -417,7 +603,8 @@ def stall(u0, v0, u1, v1, face, colour="wall", h=3.0, place=None, kind="crate"):
     cu, cv = (u0 + u1) / 2, (v0 + v1) / 2
     sides = {"N": (), "S": (), "W": (), "E": ()}
     sides[face] = [door(cu if face in "NS" else cv)]
-    room(u0, u1, v0, v1, 0, h, colour, n=sides["N"], s=sides["S"], w=sides["W"], e=sides["E"])
+    with grouped(_group[-1][0] if _group[-1] else "stall"):
+        room(u0, u1, v0, v1, 0, h, colour, n=sides["N"], s=sides["S"], w=sides["W"], e=sides["E"])
     footprint(u0, v0, u1, v1)
     if not place:
         return
@@ -427,7 +614,13 @@ def stall(u0, v0, u1, v1, face, colour="wall", h=3.0, place=None, kind="crate"):
 
 def booth(u0, v0, u1, v1, face, colour="red"):
     """A midway game booth: open on side `face` behind a counter, a staff door on the side, an awning."""
+    with grouped("booth"):
+        _booth(u0, v0, u1, v1, face, colour)
+
+
+def _booth(u0, v0, u1, v1, face, colour):
     h = 3.0
+    _room(u0, u1, v0, v1, 0, h)
     side_u = [door((u0 + u1) / 2)] if face in "WE" else []
     side_v = [door((v0 + v1) / 2)] if face in "NS" else []
     if face != "N":
@@ -440,55 +633,61 @@ def booth(u0, v0, u1, v1, face, colour="red"):
         wall("v", u1, v0, v1, 0, h, colour)
     c = 0.6
     if face == "N":
-        box(u0, 0, v0, u1, 1.1, v0 + c, "wood")
+        box(u0, 0, v0, u1, 1.1, v0 + c, "wood", kind="counter")
     elif face == "S":
-        box(u0, 0, v1 - c, u1, 1.1, v1, "wood")
+        box(u0, 0, v1 - c, u1, 1.1, v1, "wood", kind="counter")
     elif face == "W":
-        box(u0, 0, v0, u0 + c, 1.1, v1, "wood")
+        box(u0, 0, v0, u0 + c, 1.1, v1, "wood", kind="counter")
     else:
-        box(u1 - c, 0, v0, u1, 1.1, v1, "wood")
-    box(u0 - 0.3, h, v0 - 0.3, u1 + 0.3, h + 0.3, v1 + 0.3, "yellow")
+        box(u1 - c, 0, v0, u1, 1.1, v1, "wood", kind="counter")
+    box(u0 - 0.3, h, v0 - 0.3, u1 + 0.3, h + 0.3, v1 + 0.3, "yellow", kind="awning")
     footprint(u0, v0, u1, v1)
 
 
 def car(u, v, along="u", colour="car_a"):
     lu, lv = (4.4, 1.9) if along == "u" else (1.9, 4.4)
-    box(u - lu / 2, 0, v - lv / 2, u + lu / 2, 1.0, v + lv / 2, colour)
-    if along == "u":
-        box(u - lu * 0.3, 1.0, v - lv * 0.45, u + lu * 0.2, 1.5, v + lv * 0.45, colour)
-    else:
-        box(u - lu * 0.45, 1.0, v - lv * 0.3, u + lu * 0.45, 1.5, v + lv * 0.2, colour)
+    with grouped("car"):
+        box(u - lu / 2, 0, v - lv / 2, u + lu / 2, 1.0, v + lv / 2, colour, kind="car_body")
+        if along == "u":
+            box(u - lu * 0.3, 1.0, v - lv * 0.45, u + lu * 0.2, 1.5, v + lv * 0.45, colour, kind="car_cabin")
+        else:
+            box(u - lu * 0.45, 1.0, v - lv * 0.3, u + lu * 0.45, 1.5, v + lv * 0.2, colour, kind="car_cabin")
 
 
 def crate_stack(u, v, n=2, s=1.3):
-    for k in range(n):
-        box(u - s / 2, k * s, v - s / 2, u + s / 2, (k + 1) * s, v + s / 2, "wood")
+    with grouped("crates"):
+        for k in range(n):
+            box(u - s / 2, k * s, v - s / 2, u + s / 2, (k + 1) * s, v + s / 2, "wood", kind="crate")
 
 
 # ---------------------------------------------------------------- the edges: highway, parking, lake, fence
 
 def edges():
     # The chain-link fence at the map's edge (it dips into the lake on the east side).
-    wall("u", 0.2, 0, M, 0, 4.0, "fence", t=0.2)
-    wall("u", M - 0.2, 0, M, 0, 4.0, "fence", t=0.2)
-    wall("v", 0.2, 0, M, 0, 4.0, "fence", t=0.2)
-    wall("v", M - 0.2, 0, 118.2, 0, 4.0, "fence", t=0.2)
-    wall("v", M - 0.2, 118.2, 309.4, LAKE_BED, 4.0 - LAKE_BED, "fence", t=0.2)
-    wall("v", M - 0.2, 309.4, M, 0, 4.0, "fence", t=0.2)
+    with grouped("fence"), kinded("fence"):
+        wall("u", 0.2, 0, M, 0, 4.0, "fence", t=0.2)
+        wall("u", M - 0.2, 0, M, 0, 4.0, "fence", t=0.2)
+        wall("v", 0.2, 0, M, 0, 4.0, "fence", t=0.2)
+        wall("v", M - 0.2, 0, 118.2, 0, 4.0, "fence", t=0.2)
+        wall("v", M - 0.2, 118.2, 309.4, LAKE_BED, 4.0 - LAKE_BED, "fence", t=0.2)
+        wall("v", M - 0.2, 309.4, M, 0, 4.0, "fence", t=0.2)
     # The elevated highway along the north edge (deck at 7..8 m), on piers, with the staff yard under it.
-    box(0, 7.0, 2.0, M, 8.0, 20.0, "concrete")
-    box(0, 8.0, 2.0, M, 9.0, 2.6, "concrete")
-    box(0, 8.0, 19.4, M, 9.0, 20.0, "concrete")
-    for u in range(12, 360, 24):
-        for v in (3.5, 16.5):
-            box(u - 0.8, 0, v - 0.8, u + 0.8, 7.0, v + 0.8, "concrete")
-        box(u - 0.8, 6.0, 3.5, u + 0.8, 7.0, 16.5, "concrete")
+    with grouped("highway"):
+        box(0, 7.0, 2.0, M, 8.0, 20.0, "concrete", kind="highway_deck")
+        box(0, 8.0, 2.0, M, 9.0, 2.6, "concrete", kind="parapet")
+        box(0, 8.0, 19.4, M, 9.0, 20.0, "concrete", kind="parapet")
+        for u in range(12, 360, 24):
+            for v in (3.5, 16.5):
+                box(u - 0.8, 0, v - 0.8, u + 0.8, 7.0, v + 0.8, "concrete", kind="pier")
+            box(u - 0.8, 6.0, 3.5, u + 0.8, 7.0, 16.5, "concrete", kind="pier_cap")
     label("HIGHWAY", 60, 11)
     for u, v, along, col in ((40, 12, "u", "car_b"), (100, 8, "u", "car_a"), (170, 14, "u", "car_b"),
                              (205, 9, "u", "car_a"), (260, 13, "u", "car_b")):
-        box(u - 4, 0, v - 1.3, u + 4, 3.2, v + 1.3, col)          # parked trucks
+        with grouped("truck"):
+            box(u - 4, 0, v - 1.3, u + 4, 3.2, v + 1.3, col, kind="truck")          # parked trucks
     for u, v in ((62, 14), (140, 6), (190, 7), (236, 16), (300, 6), (340, 14)):
-        box(u - 3, 0, v - 1.2, u + 3, 2.6, v + 1.2, "metal")      # containers
+        with grouped("container"):
+            box(u - 3, 0, v - 1.2, u + 3, 2.6, v + 1.2, "metal", kind="container")      # containers
     for u, v in ((52, 6), (118, 15), (225, 6), (280, 15)):
         crate_stack(u, v, 2)
     add_loot("Yard", "crate", 54, 0, 8, table="field")
@@ -505,48 +704,62 @@ def edges():
     for k, (u, v) in enumerate(cars):
         car(u + 3, v + 0.5, "v", "car_a" if k % 2 else "car_b")
     for u, v in ((20, 338), (36, 352)):
-        box(u, 0, v - 1.3, u + 12, 3.2, v + 1.3, "yellow")      # buses
-    box(56, 0, 334, 66, 2.8, 337, "metal")                      # bus shelter
-    box(56, 2.8, 334, 66, 3.0, 338.5, "roof")
+        with grouped("bus"):
+            box(u, 0, v - 1.3, u + 12, 3.2, v + 1.3, "yellow", kind="bus")      # buses
+    with grouped("bus_shelter"):
+        box(56, 0, 334, 66, 2.8, 337, "metal", kind="shelter_back")                      # bus shelter
+        box(56, 2.8, 334, 66, 3.0, 338.5, "roof", kind="shelter_roof")
     label("BUS LOOP", 40, 352)
     label("PARKING", 260, 345, 1)
     for u in (100, 150, 222, 300):
-        box(u - 1.5, 0, 322, u + 1.5, 2.6, 325, "teal")          # ticket kiosks
+        with grouped("kiosk"):
+            box(u - 1.5, 0, 322, u + 1.5, 2.6, 325, "teal", kind="kiosk")          # ticket kiosks
     for u0 in list(range(4, 150, 18)) + list(range(214, 322, 18)):
         planter(u0, 326.5, u0 + 10, 328.5, hedge=True)
-        box(u0, 0, 323.5, u0 + 1.2, 2.1, 326.5, "hedge")           # a hedge return, so the walk behind isn't a corridor
+        box(u0, 0, 323.5, u0 + 1.2, 2.1, 326.5, "hedge", kind="hedge")           # a hedge return, so the walk behind isn't a corridor
     # The lake on the east: a kerbed lake walk, ladders out of the water, the boat pier and boathouse.
-    box(328.8, LAKE_BED, 118.2, 330.6, KERB, 309.4, "concrete")
-    box(330.6, LAKE_BED, 118.2, M, KERB, 120.0, "concrete")
-    box(330.6, LAKE_BED, 307.5, M, KERB, 309.4, "concrete")
+    with grouped("lake_walk"), kinded("kerb"):
+        box(328.8, LAKE_BED, 118.2, 330.6, KERB, 309.4, "concrete")
+        box(330.6, LAKE_BED, 118.2, M, KERB, 120.0, "concrete")
+        box(330.6, LAKE_BED, 307.5, M, KERB, 309.4, "concrete")
     label("LAKE", 345, 220, 1)
     for v in (140.0, 192.0, 236.0, 280.0):
         ladder(331.0, LAKE_Y - 1.6, v, 90, KERB - (LAKE_Y - 1.6), "Water")
     ladder(345.0, LAKE_Y - 1.6, 307.1, 180, KERB - (LAKE_Y - 1.6), "Water")
     ladder(345.0, LAKE_Y - 1.6, 120.4, 0, KERB - (LAKE_Y - 1.6), "Water")
-    box(330.6, -0.2, 166.0, 352.0, KERB, 174.0, "wood")         # boat pier
-    for u in (334, 341, 348):
-        for v in (166.5, 173.5):
-            box(u - 0.3, LAKE_BED, v - 0.3, u + 0.3, -0.2, v + 0.3, "wood")
+    with grouped("pier"):
+        box(330.6, -0.2, 166.0, 352.0, KERB, 174.0, "wood", kind="pier_deck")         # boat pier
+        for u in (334, 341, 348):
+            for v in (166.5, 173.5):
+                box(u - 0.3, LAKE_BED, v - 0.3, u + 0.3, -0.2, v + 0.3, "wood", kind="piling")
     ladder(352.4, LAKE_Y - 1.6, 170.0, 90, KERB - (LAKE_Y - 1.6), "Water")
     for k, v in enumerate((164.0, 176.0)):
-        box(336 + k * 6, LAKE_Y - 0.2, v - 1.2, 340 + k * 6, LAKE_Y + 0.4, v + 1.2, "red")   # rowboats
-    stall(321.5, 160, 328.5, 166, "E", "wood", place="Boathouse")
+        with grouped("boat"):
+            box(336 + k * 6, LAKE_Y - 0.2, v - 1.2, 340 + k * 6, LAKE_Y + 0.4, v + 1.2, "red", kind="boat")   # rowboats
+    with grouped("boathouse"):
+        stall(321.5, 160, 328.5, 166, "E", "wood", place="Boathouse")
     label("BOATS", 342, 178)
     # The flume's outflow pontoon: swim out from the Splash Zone and climb on to leave.
-    box(337.0, -0.9, 291.0, 349.0, -0.5, 301.0, "wood")
+    with grouped("pontoon"):
+        box(337.0, -0.9, 291.0, 349.0, -0.5, 301.0, "wood", kind="pontoon")
     ladder(336.6, LAKE_Y - 1.6, 296.0, -90, -0.5 - (LAKE_Y - 1.6), "Water")
     ladder(349.4, LAKE_Y - 1.6, 296.0, 90, -0.5 - (LAKE_Y - 1.6), "Water")
     x, z = G(343, 296)
     extracts.append(("FlumeOut", "FLUME OUTFLOW", x, -0.5, z))
     label("FLUME OUT", 343, 287)
-    stall(334, 314, 346, 324, "W", "wood")                      # boat store by the south kerb
+    with grouped("boathouse"):
+        stall(334, 314, 346, 324, "W", "wood")                      # boat store by the south kerb
 
 
 # ---------------------------------------------------------------- the resort hotel and the monorail (west)
 
 def hotel():
     """The park's resort hotel: 22 x 170 m, four storeys, two stairwells, a lobby, diner and rooms."""
+    with grouped("hotel"):
+        _hotel()
+
+
+def _hotel():
     U0, V0, CELL, NI, NJ = 4.0, 90.0, 2.0, 11, 85
     levels = [14.5, 11.0, 7.5, 4.0, 0.0]
     stairs = [(18.0, 90.0), (18.0, 246.0)]
@@ -610,22 +823,23 @@ def hotel():
     cut = [(su, su + 8.0, sv, sv + 14.0) for su, sv in stairs]
     for y in (4.0, 7.5, 11.0, 14.5):
         slab(U0, U0 + NI * CELL, V0, V0 + NJ * CELL, y, "concrete" if y < 14 else "roof", cut)
-    wall("u", V0, U0, U0 + 22, 14.5, 1.8, "wall")              # roof parapet
-    wall("u", V0 + 170, U0, U0 + 22, 14.5, 1.8, "wall")
-    wall("v", U0, V0, V0 + 170, 14.5, 1.8, "wall")
-    wall("v", U0 + 22, V0, V0 + 170, 14.5, 1.8, "wall")
+    with kinded("parapet"):
+        wall("u", V0, U0, U0 + 22, 14.5, 1.8, "wall")              # roof parapet
+        wall("u", V0 + 170, U0, U0 + 22, 14.5, 1.8, "wall")
+        wall("v", U0, V0, V0 + 170, 14.5, 1.8, "wall")
+        wall("v", U0 + 22, V0, V0 + 170, 14.5, 1.8, "wall")
     # Roof plant: lift motor rooms, AC units and water tanks across the roof (rooftop views stay short).
     for k, v in enumerate(range(112, 246, 16)):
         u0, u1 = (U0 + 1.0, U0 + 14.0) if k % 2 else (U0 + 8.0, U0 + 21.0)
-        box(u0, 14.5, v, u1, 17.0, v + 4.0, "concrete")
+        box(u0, 14.5, v, u1, 17.0, v + 4.0, "concrete", kind="roof_plant")
     # Furniture: the front desk, diner tables and counters, office desks.
-    box(14, 0, 168, 20, 1.1, 170, "wood")
+    box(14, 0, 168, 20, 1.1, 170, "wood", kind="counter")
     for u, v in ((20, 200), (23, 208), (20, 216), (23, 224), (20, 232), (23, 240)):
-        box(u - 0.9, 0, v - 0.9, u + 0.9, 0.8, v + 0.9, "wood")
-    box(4.5, 0, 200, 6, 1.0, 250, "metal")
-    box(9.5, 0, 210, 11, 1.0, 240, "metal")
+        box(u - 0.9, 0, v - 0.9, u + 0.9, 0.8, v + 0.9, "wood", kind="table")
+    box(4.5, 0, 200, 6, 1.0, 250, "metal", kind="kitchen_counter")
+    box(9.5, 0, 210, 11, 1.0, 240, "metal", kind="kitchen_counter")
     for v in (110, 120, 130, 140):
-        box(6, 0, v, 9, 0.6, v + 1.5, "metal")
+        box(6, 0, v, 9, 0.6, v + 1.5, "metal", kind="desk")
     add_loot("Hotel", "safe", 24.5, 0, 140, -90)
     add_loot("Hotel", "locker", 25.0, 0, 118, -90)
     add_loot("Diner", "crate", 6.0, 0, 228, 90)
@@ -637,34 +851,40 @@ def hotel():
     spawn(15, 297)
     # The pool terrace south of the hotel.
     paint(4, 262, 30, 300, "path")
-    box(8, 0, 270, 24, 0.5, 271, "concrete")
-    box(8, 0, 285, 24, 0.5, 286, "concrete")
-    box(8, 0, 271, 9, 0.5, 285, "concrete")
-    box(23, 0, 271, 24, 0.5, 285, "concrete")
-    paint(9, 271, 23, 285, "pool", 0.05)
-    for u in (10, 14, 18):
-        box(u, 0, 290, u + 2, 0.5, 291, "wood")                   # sun loungers
+    with grouped("pool_terrace"):
+        with kinded("pool_rim"):
+            box(8, 0, 270, 24, 0.5, 271, "concrete")
+            box(8, 0, 285, 24, 0.5, 286, "concrete")
+            box(8, 0, 271, 9, 0.5, 285, "concrete")
+            box(23, 0, 271, 24, 0.5, 285, "concrete")
+        with kinded("pool_water"):
+            paint(9, 271, 23, 285, "pool", 0.05)
+        for u in (10, 14, 18):
+            box(u, 0, 290, u + 2, 0.5, 291, "wood", kind="lounger")                   # sun loungers
     add_loot("Hotel", "crate", 26, 0, 292, table="field")
 
 
 def monorail():
     """The monorail beam along the hotel's east side, and its station (an extract that needs power)."""
-    box(27.2, 4.0, 40.0, 28.8, 5.0, 300.0, "concrete")
-    for v in range(44, 300, 20):
-        if 60 <= v <= 86:
-            continue
-        box(27.5, 0, v - 0.5, 28.5, 4.0, v + 0.5, "concrete")
-    box(26.6, 5.0, 64.0, 29.4, 8.4, 82.0, "teal")               # the train
-    box(29.5, 6.0 - SLAB_T, 62.0, 44.0, 6.0, 84.0, "concrete")  # platform
-    for u, v in ((30, 62.5), (43.5, 62.5), (30, 83.5), (43.5, 83.5), (36.5, 62.5), (36.5, 83.5)):
-        box(u - 0.4, 0, v - 0.4, u + 0.4, 6.0 - SLAB_T, v + 0.4, "concrete")
-    wall("u", 62.2, 29.5, 44.0, 6.0, 1.1, "metal", t=0.2)
-    wall("u", 83.8, 29.5, 44.0, 6.0, 1.1, "metal", t=0.2)
-    box(29.5, 6.0, 64.0, 29.7, 6.3, 82.0, "yellow")
-    box(31, 6.0, 70, 33, 9.0, 72, "concrete")
-    box(29.5, 9.5, 62.0, 44.0, 9.75, 84.0, "roof")
-    for u, v in ((43.6, 62.4), (43.6, 83.6)):
-        box(u - 0.2, 6.0, v - 0.2, u + 0.2, 9.5, v + 0.2, "metal")
+    with grouped("monorail"):
+        box(27.2, 4.0, 40.0, 28.8, 5.0, 300.0, "concrete", kind="monorail_beam")
+        for v in range(44, 300, 20):
+            if 60 <= v <= 86:
+                continue
+            box(27.5, 0, v - 0.5, 28.5, 4.0, v + 0.5, "concrete", kind="monorail_pier")
+        box(26.6, 5.0, 64.0, 29.4, 8.4, 82.0, "teal", kind="train")               # the train
+    with grouped("monorail_station"):
+        box(29.5, 6.0 - SLAB_T, 62.0, 44.0, 6.0, 84.0, "concrete", kind="platform")  # platform
+        for u, v in ((30, 62.5), (43.5, 62.5), (30, 83.5), (43.5, 83.5), (36.5, 62.5), (36.5, 83.5)):
+            box(u - 0.4, 0, v - 0.4, u + 0.4, 6.0 - SLAB_T, v + 0.4, "concrete", kind="post")
+        with kinded("rail"):
+            wall("u", 62.2, 29.5, 44.0, 6.0, 1.1, "metal", t=0.2)
+            wall("u", 83.8, 29.5, 44.0, 6.0, 1.1, "metal", t=0.2)
+        box(29.5, 6.0, 64.0, 29.7, 6.3, 82.0, "yellow", kind="platform_edge")
+        box(31, 6.0, 70, 33, 9.0, 72, "concrete", kind="pillar")
+        box(29.5, 9.5, 62.0, 44.0, 9.75, 84.0, "roof", kind="roof")
+        for u, v in ((43.6, 62.4), (43.6, 83.6)):
+            box(u - 0.2, 6.0, v - 0.2, u + 0.2, 9.5, v + 0.2, "metal", kind="post")
     stairwell(44.0, 66.0, [6.0, 3.0, 0.0], {0: "W", 2: "E"})
     x, z = G(36.5, 74.0)
     extracts.append(("Monorail", "MONORAIL", x, 6.0, z, "monorail"))
@@ -678,31 +898,37 @@ def monorail():
 def gate():
     """The Main Gate: the gift shop, the turnstiles under an arch (the way in is centred on u 180), the clock tower
     (a Volt perch) and the ticket office east of it, ticket booths at the sides."""
-    room(156, 173.7, 300, 311, 0, 5.75, "wall", n=[door(165)], s=[door(164, 3.0)], w=[window(305.5, 2.0)],
-         e=[], roof="roof")
-    for v in (302.5, 306.5):
-        box(158, 0, v, 170, 1.4, v + 1.0, "wood")
+    with grouped("gift_shop"):
+        room(156, 173.7, 300, 311, 0, 5.75, "wall", n=[door(165)], s=[door(164, 3.0)], w=[window(305.5, 2.0)],
+             e=[], roof="roof")
+        for v in (302.5, 306.5):
+            box(158, 0, v, 170, 1.4, v + 1.0, "wood", kind="shelf")
     add_loot("GiftShop", "crate", 171, 0, 303)
     add_loot("GiftShop", "locker", 157, 0, 309, 90)
     footprint(156, 300, 174, 311)
-    box(174, 5.5, 300, 186, 6.5, 311, "red")                           # the arch over the turnstiles
-    for u in (176.5, 179.5, 182.5):
-        box(u, 0, 305, u + 0.6, 1.0, 306, "metal")
-    stairwell(186.0, 297.0, [16.0, 12.0, 8.0, 4.0, 0.0], {0: "S", 4: "W"}, colour="red", flip=True)
-    box(186, 16.0 - SLAB_T, 311.0, 194, 16.0, 314.0, "concrete")      # the clock balcony
-    wall("u", 313.9, 186, 194, 16.0, 1.1, "red", t=0.2)
-    wall("v", 186.1, 311.0, 314.0, 16.0, 1.1, "red", t=0.2)
-    wall("v", 193.9, 311.0, 314.0, 16.0, 1.1, "red", t=0.2)
-    box(188, 20.0, 296.6, 192, 23.0, 297.0, "yellow")                  # clock faces
-    box(188, 20.0, 311.0, 192, 23.0, 311.4, "yellow")
+    with grouped("gate_arch"):
+        box(174, 5.5, 300, 186, 6.5, 311, "red", kind="arch")                           # the arch over the turnstiles
+        for u in (176.5, 179.5, 182.5):
+            box(u, 0, 305, u + 0.6, 1.0, 306, "metal", kind="turnstile")
+    with grouped("clock_tower"):
+        stairwell(186.0, 297.0, [16.0, 12.0, 8.0, 4.0, 0.0], {0: "S", 4: "W"}, colour="red", flip=True)
+        box(186, 16.0 - SLAB_T, 311.0, 194, 16.0, 314.0, "concrete", kind="balcony")      # the clock balcony
+        with kinded("rail"):
+            wall("u", 313.9, 186, 194, 16.0, 1.1, "red", t=0.2)
+            wall("v", 186.1, 311.0, 314.0, 16.0, 1.1, "red", t=0.2)
+            wall("v", 193.9, 311.0, 314.0, 16.0, 1.1, "red", t=0.2)
+        box(188, 20.0, 296.6, 192, 23.0, 297.0, "yellow", kind="clock_face")                  # clock faces
+        box(188, 20.0, 311.0, 192, 23.0, 311.4, "yellow", kind="clock_face")
     x, z = G(190, 312.5)
     perches.append((x, 16.0, z, 0, 1, G(182.0, 309.5)))   # (ground: out of the stair's door, for his spotters)
-    room(194.3, 204, 300, 311, 0, 4.0, "wall", n=[door(199)], e=[window(305.5, 2.4, 1.0, 2.0)], s=[window(199, 2.0)])
+    with grouped("ticket_office"):
+        room(194.3, 204, 300, 311, 0, 4.0, "wall", n=[door(199)], e=[window(305.5, 2.4, 1.0, 2.0)], s=[window(199, 2.0)])
     add_loot("Tickets", "safe", 202.5, 0, 309, -90, table="safe")
     footprint(194.3, 300, 204, 311)
     label("MAIN GATE", 180, 318, 1)
     for u in (146, 208):
-        room(u, u + 6, 312, 319, 0, 2.6, "teal", n=[door(u + 3)], s=[window(u + 3, 2.0)])
+        with grouped("ticket_booth"):
+            room(u, u + 6, 312, 319, 0, 2.6, "teal", n=[door(u + 3)], s=[window(u + 3, 2.0)])
         add_loot("Tickets", "crate", u + 3, 0, 314)
     x, z = G(180, 324)
     extracts.append(("MainGate", "MAIN GATE", x, 0.0, z))
@@ -737,7 +963,10 @@ PATHS = [
 def paths():
     for pts, w in PATHS:
         path(pts, w)
-    octagon(180, 180, 21, 0.035, 0.045, "path", solid=False)
+    n0 = len(boxes)
+    with kinded("ground"):
+        octagon(180, 180, 21, 0.035, 0.045, "path", solid=False)
+    ground_paint.extend(range(n0, len(boxes)))
     # A low hedge ring round the Hub, open where the paths come in.
     ins = [22, 90, 158, 209, 270, 331]
     for k in range(16):
@@ -746,36 +975,42 @@ def paths():
             continue
         a = math.radians(deg)
         pu, pv = 180 + 18.5 * math.cos(a), 180 + 18.5 * math.sin(a)
-        obox(pu, 0.225, pv, 4.6, 0.45, 1.6, -90 - deg, "concrete")
-        obox(pu, 0.8, pv, 4.2, 0.7, 1.2, -90 - deg, "bush", solid=False)
+        with grouped("hub_ring"):
+            obox(pu, 0.225, pv, 4.6, 0.45, 1.6, -90 - deg, "concrete", kind="planter")
+            obox(pu, 0.8, pv, 4.2, 0.7, 1.2, -90 - deg, "bush", solid=False, kind="bush")
     label("THE HUB", 180, 158, 1)
 
 
 def hub():
     """The Hub: the carousel in the middle, the food courts south of it, the staff tunnel's stairs."""
-    octagon(180, 180, 7.0, 0, 0.35, "wood")
-    box(178.6, 0.35, 178.6, 181.4, 4.6, 181.4, "purple")
-    octagon(180, 180, 7.4, 4.6, 5.0, "red")
-    box(179.4, 5.0, 179.4, 180.6, 6.6, 180.6, "yellow")
-    for k in range(12):
-        a = 2 * math.pi * k / 12
-        pu, pv = 180 + 6.6 * math.cos(a), 180 + 6.6 * math.sin(a)
-        box(pu - 0.12, 0.35, pv - 0.12, pu + 0.12, 4.6, pv + 0.12, "yellow")
-        if k % 2:
-            hu, hv = 180 + 4.6 * math.cos(a), 180 + 4.6 * math.sin(a)
-            obox(hu, 1.25, hv, 0.5, 1.0, 1.6, -math.degrees(a), "wall")     # horses
+    with grouped("carousel"):
+        with kinded("carousel_base"):
+            octagon(180, 180, 7.0, 0, 0.35, "wood")
+        box(178.6, 0.35, 178.6, 181.4, 4.6, 181.4, "purple", kind="carousel_core")
+        with kinded("carousel_canopy"):
+            octagon(180, 180, 7.4, 4.6, 5.0, "red")
+        box(179.4, 5.0, 179.4, 180.6, 6.6, 180.6, "yellow", kind="carousel_top")
+        for k in range(12):
+            a = 2 * math.pi * k / 12
+            pu, pv = 180 + 6.6 * math.cos(a), 180 + 6.6 * math.sin(a)
+            box(pu - 0.12, 0.35, pv - 0.12, pu + 0.12, 4.6, pv + 0.12, "yellow", kind="carousel_pole")
+            if k % 2:
+                hu, hv = 180 + 4.6 * math.cos(a), 180 + 4.6 * math.sin(a)
+                obox(hu, 1.25, hv, 0.5, 1.0, 1.6, -math.degrees(a), "wall", kind="horse")     # horses
     label("CAROUSEL", 180, 190)
     for u0 in (156, 188):
-        room(u0, u0 + 16, 196, 206, 0, 3.6, "wall",
-             n=[window(u0 + 4, 3.0, 1.0, 2.2), window(u0 + 12, 3.0, 1.0, 2.2)],
-             s=[door(u0 + 8)], w=[door(201)] if u0 == 156 else [], e=[door(201)] if u0 == 188 else [])
-        box(u0 + 1, 0, 197, u0 + 15, 1.0, 198, "metal")
+        with grouped("food_court"):
+            room(u0, u0 + 16, 196, 206, 0, 3.6, "wall",
+                 n=[window(u0 + 4, 3.0, 1.0, 2.2), window(u0 + 12, 3.0, 1.0, 2.2)],
+                 s=[door(u0 + 8)], w=[door(201)] if u0 == 156 else [], e=[door(201)] if u0 == 188 else [])
+            box(u0 + 1, 0, 197, u0 + 15, 1.0, 198, "metal", kind="kitchen_counter")
         add_loot("Diner", "crate", u0 + 3, 0, 203)
         add_loot("Diner", "crate", u0 + 13, 0, 203)
         footprint(u0, 196, u0 + 16, 206)
     label("FOOD COURT", 180, 210)
     for u, v in ((168, 165), (192, 165), (165, 187), (195, 187)):
-        box(u - 0.9, 0, v - 0.4, u + 0.9, 0.5, v + 0.4, "wood")        # benches
+        with grouped("bench"):
+            box(u - 0.9, 0, v - 0.4, u + 0.9, 0.5, v + 0.4, "wood", kind="bench")        # benches
     holes.append((160.0, 146.0, 168.0, 160.0))
     stairwell(160.0, 146.0, [0.0, TUNNEL_Y], {0: "W", 1: "W"}, colour="purple")
     label("STAFF TUNNEL", 164, 142)
@@ -787,8 +1022,9 @@ def staff_tunnel():
     y0, h = TUNNEL_Y, 3.0
     legs = [((146.0, 156.5), (160.0, 160.5)), ((146.0, 28.0), (150.0, 160.5)), ((126.0, 28.0), (150.0, 32.0))]
     for (u0, v0), (u1, v1) in legs:
-        box(u0, y0 - SLAB_T, v0, u1, y0, v1, "concrete")
-        box(u0, y0 + h, v0, u1, y0 + h + SLAB_T, v1, "concrete")
+        _room(u0, u1, v0, v1, y0, y0 + h)
+        box(u0, y0 - SLAB_T, v0, u1, y0, v1, "concrete", kind="floor")
+        box(u0, y0 + h, v0, u1, y0 + h + SLAB_T, v1, "concrete", kind="ceiling")
     wall("u", 156.5, 150.0, 160.0, y0, h, "concrete")
     wall("u", 160.5, 146.0, 160.0, y0, h, "concrete")
     wall("v", 146.0, 32.0, 160.5, y0, h, "concrete")
@@ -797,7 +1033,7 @@ def staff_tunnel():
     wall("u", 32.0, 126.0, 146.0, y0, h, "concrete")
     wall("v", 126.0, 28.0, 32.0, y0, h, "concrete")
     for v in (60, 100, 140):
-        box(146.15, y0, v, 147.3, y0 + 1.2, v + 1.2, "metal")         # cable drums against the wall
+        box(146.15, y0, v, 147.3, y0 + 1.2, v + 1.2, "metal", kind="cable_drum")         # cable drums against the wall
     add_loot("Tunnel", "crate", 128, y0, 30, 90)
     add_loot("Tunnel", "locker", 149.5, y0, 90, -90)
     x, z = G(130, 30)
@@ -808,38 +1044,46 @@ def staff_tunnel():
 
 def frontier():
     """Frontier Street's buildings: saloon, sheriff, arcade, photo studio, candy shop."""
-    room(134, 152, 252, 266, 0, 4.5, "wood", w=[door(259, 3.0)], n=[door(143, 3.0)], e=[window(256), window(262)],
-         s=[door(146)])
-    wall("v", 133.5, 251.5, 266.5, 0, 7.0, "wood", openings=[door(259, 3.0)])     # the false front, on the street
-    box(137, 0, 256, 146, 1.1, 257, "wood")                                      # the bar
+    with grouped("saloon"):
+        room(134, 152, 252, 266, 0, 4.5, "wood", w=[door(259, 3.0)], n=[door(143, 3.0)], e=[window(256), window(262)],
+             s=[door(146)])
+        with kinded("facade"):
+            wall("v", 133.5, 251.5, 266.5, 0, 7.0, "wood", openings=[door(259, 3.0)])     # the false front, on the street
+        box(137, 0, 256, 146, 1.1, 257, "wood", kind="bar")                                      # the bar
     add_loot("Diner", "crate", 149, 0, 263)
     add_loot("Saloon", "crate", 136, 0, 254)
     footprint(134, 252, 152, 266)
     label("SALOON", 143, 270)
-    room(98, 112, 248, 260, 0, 4.0, "wall", e=[door(254)], n=[window(102), window(110)], s=[door(106)])
-    for u in (99, 103):
-        wall("v", u + 3.5, 249, 254, 0, 4.0, "metal", t=0.15)                  # cells
+    with grouped("sheriff"):
+        room(98, 112, 248, 260, 0, 4.0, "wall", e=[door(254)], n=[window(102), window(110)], s=[door(106)])
+        for u in (99, 103):
+            with kinded("cell_bars"):
+                wall("v", u + 3.5, 249, 254, 0, 4.0, "metal", t=0.15)                  # cells
     add_loot("Police", "locker", 111, 0, 249.2)
     add_loot("Police", "crate", 100, 0, 258)
     footprint(98, 248, 112, 260)
     label("SHERIFF", 105, 264)
-    room(82, 96, 238, 248, 0, 4.0, "wall", n=[door(89, 3.0)], s=[window(89, 3.0)])
-    for v in (240, 243, 246):
-        box(83, 0, v - 0.6, 84.2, 1.8, v + 0.6, "purple")                      # arcade cabinets
+    with grouped("arcade"):
+        room(82, 96, 238, 248, 0, 4.0, "wall", n=[door(89, 3.0)], s=[window(89, 3.0)])
+        for v in (240, 243, 246):
+            box(83, 0, v - 0.6, 84.2, 1.8, v + 0.6, "purple", kind="cabinet")                      # arcade cabinets
     add_loot("Arcade", "crate", 93, 0, 246)
     footprint(82, 238, 96, 248)
     label("ARCADE", 89, 252)
-    room(140, 158, 218, 230, 0, 4.0, "wall", s=[door(149)], w=[window(224, 2.4)], e=[door(224)])
+    with grouped("photo_studio"):
+        room(140, 158, 218, 230, 0, 4.0, "wall", s=[door(149)], w=[window(224, 2.4)], e=[door(224)])
     add_loot("BigHouse1", "safe", 142, 0, 219.5, 0)
     add_loot("BigHouse1", "crate", 155, 0, 220)
     footprint(140, 218, 158, 230)
     label("PHOTO STUDIO", 149, 214)
-    room(151, 165, 240, 250, 0, 3.6, "wall", w=[door(245)], s=[window(158, 3.0)], n=[door(158)])
+    with grouped("candy_shop"):
+        room(151, 165, 240, 250, 0, 3.6, "wall", w=[door(245)], s=[window(158, 3.0)], n=[door(158)])
     add_loot("Grocery", "crate", 162, 0, 242)
     footprint(151, 240, 165, 250)
     label("CANDY", 158, 254)
     for u, v in ((136, 288), (118, 245), (124, 222), (150, 268)):
-        box(u - 1.4, 0, v - 0.8, u + 1.4, 1.3, v + 0.8, "wood")               # wagons
+        with grouped("wagon"):
+            box(u - 1.4, 0, v - 0.8, u + 1.4, 1.3, v + 0.8, "wood", kind="wagon")               # wagons
     label("FRONTIER STREET", 128, 296, 1)
 
 
@@ -860,12 +1104,13 @@ def theater():
     ]
     doors = [(5, 10, "S"), (8, 10, "S"), (3, 8, "N"), (10, 8, "N"), (1, 6, "E"), (12, 6, "W"), (7, 0, "N"),
              (0, 9, "W"), (3, 1, "S"), (10, 1, "S")]
-    grid_building(166, 226, 2.0, rows, 0, 7.0, "wall", doors, win_every=0)
-    box(172, 0, 230.5, 188, 1.2, 234, "wood")                                    # the stage
-    ramp((174, 0, 236.5), (174, 1.2, 234), 2.0, "wood")
-    for k, v in enumerate((237.5, 239.5, 241.3)):
-        box(176, 0, v, 186, 0.5 + 0.3 * k, v + 0.7, "red")                    # seats
-    box(184, 0, 244, 190, 1.1, 245, "wood")
+    with grouped("theater"):
+        grid_building(166, 226, 2.0, rows, 0, 7.0, "wall", doors, win_every=0)
+        box(172, 0, 230.5, 188, 1.2, 234, "wood", kind="stage")                                    # the stage
+        ramp((174, 0, 236.5), (174, 1.2, 234), 2.0, "wood")
+        for k, v in enumerate((237.5, 239.5, 241.3)):
+            box(176, 0, v, 186, 0.5 + 0.3 * k, v + 0.7, "red", kind="seats")                    # seats
+        box(184, 0, 244, 190, 1.1, 245, "wood", kind="counter")
     add_loot("Theater", "locker", 167.5, 0, 227.5, 90)
     add_loot("Theater", "crate", 192, 0, 230)
     add_loot("Theater", "crate", 168, 0, 246)
@@ -886,35 +1131,41 @@ def midway():
     add_loot("Midway", "crate", 230, 0, 247.5)
     add_loot("Midway", "crate", 251, 0, 270)
     label("THE MIDWAY", 236, 282, 1)
-    room(256, 274, 194, 205, 0, 4.0, "wall", s=[door(265)], w=[door(199.5)], n=[window(265, 3.0)])
+    with grouped("prize_shop"):
+        room(256, 274, 194, 205, 0, 4.0, "wall", s=[door(265)], w=[door(199.5)], n=[window(265, 3.0)])
+        box(258, 0, 197, 270, 1.2, 198, "wood", kind="counter")
     add_loot("Bank", "safe", 272.5, 0, 195.5, -90)
     add_loot("PrizeShop", "crate", 258, 0, 203)
-    box(258, 0, 197, 270, 1.2, 198, "wood")
     footprint(256, 194, 274, 205)
     label("PRIZE SHOP", 265, 190)
     # Bumper cars: a raised floor under a roof on posts, a low rail round it.
-    box(206, 0, 212, 232, 0.25, 228, "metal")
-    for u in (206.3, 231.7):
-        for v in (212.3, 220, 227.7):
-            box(u - 0.25, 0.25, v - 0.25, u + 0.25, 5.0, v + 0.25, "yellow")
-    box(205.5, 5.0, 211.5, 232.5, 5.4, 228.5, "red")
-    wall("u", 212.3, 206.3, 231.7, 0.25, 0.6, "yellow", openings=[(219, 3.0, 0, 1)])
-    wall("u", 227.7, 206.3, 231.7, 0.25, 0.6, "yellow")
-    wall("v", 206.3, 212.3, 227.7, 0.25, 0.6, "yellow", openings=[(220, 3.0, 0, 1)])
-    wall("v", 231.7, 212.3, 227.7, 0.25, 0.6, "yellow")
-    for k, (u, v) in enumerate(((210, 216), (216, 223), (222, 215), (227, 221), (213, 225))):
-        box(u - 1.0, 0.25, v - 0.7, u + 1.0, 1.0, v + 0.7, "car_a" if k % 2 else "car_b")
+    with grouped("bumper_cars"):
+        box(206, 0, 212, 232, 0.25, 228, "metal", kind="bumper_floor")
+        for u in (206.3, 231.7):
+            for v in (212.3, 220, 227.7):
+                box(u - 0.25, 0.25, v - 0.25, u + 0.25, 5.0, v + 0.25, "yellow", kind="bumper_post")
+        box(205.5, 5.0, 211.5, 232.5, 5.4, 228.5, "red", kind="bumper_roof")
+        with kinded("bumper_rail"):
+            wall("u", 212.3, 206.3, 231.7, 0.25, 0.6, "yellow", openings=[(219, 3.0, 0, 1)])
+            wall("u", 227.7, 206.3, 231.7, 0.25, 0.6, "yellow")
+            wall("v", 206.3, 212.3, 227.7, 0.25, 0.6, "yellow", openings=[(220, 3.0, 0, 1)])
+            wall("v", 231.7, 212.3, 227.7, 0.25, 0.6, "yellow")
+        for k, (u, v) in enumerate(((210, 216), (216, 223), (222, 215), (227, 221), (213, 225))):
+            box(u - 1.0, 0.25, v - 0.7, u + 1.0, 1.0, v + 0.7, "car_a" if k % 2 else "car_b", kind="bumper_car")
     footprint(206, 212, 232, 228)
     label("BUMPER CARS", 219, 232)
     # The swings: a mast with a hat and seats on chains.
-    box(213.5, 0, 149.5, 214.5, 9.0, 150.5, "steel")
-    octagon(214, 150, 4.0, 8.0, 8.6, "yellow")
-    octagon(214, 150, 3.0, 0, 0.3, "concrete")
-    for k in range(10):
-        a = 2 * math.pi * k / 10
-        pu, pv = 214 + 6.0 * math.cos(a), 150 + 6.0 * math.sin(a)
-        box(pu - 0.05, 2.2, pv - 0.05, pu + 0.05, 8.2, pv + 0.05, "metal", solid=False)
-        box(pu - 0.35, 1.6, pv - 0.35, pu + 0.35, 2.2, pv + 0.35, "red")
+    with grouped("swings"):
+        box(213.5, 0, 149.5, 214.5, 9.0, 150.5, "steel", kind="swing_mast")
+        with kinded("swing_hat"):
+            octagon(214, 150, 4.0, 8.0, 8.6, "yellow")
+        with kinded("swing_base"):
+            octagon(214, 150, 3.0, 0, 0.3, "concrete")
+        for k in range(10):
+            a = 2 * math.pi * k / 10
+            pu, pv = 214 + 6.0 * math.cos(a), 150 + 6.0 * math.sin(a)
+            box(pu - 0.05, 2.2, pv - 0.05, pu + 0.05, 8.2, pv + 0.05, "metal", solid=False, kind="swing_chain")
+            box(pu - 0.35, 1.6, pv - 0.35, pu + 0.35, 2.2, pv + 0.35, "red", kind="swing_seat")
     label("SWINGS", 214, 140)
 
 
@@ -922,12 +1173,14 @@ def stalls():
     """Snack stalls, food carts and planters along the paths."""
     for u, v, face, place in ((132, 110, "S", "Snacks"), (216, 180, "W", "Snacks"), (104, 192, "E", None),
                               (126, 316, "N", None), (220, 318, "N", None)):
-        stall(u, v, u + 8, v + 6, face, place=place)
+        with grouped("stall"):
+            stall(u, v, u + 8, v + 6, face, place=place)
     for u, v in ((158, 274), (204, 268), (122, 248), (243, 246), (110, 214), (250, 222), (170, 135), (195, 132),
                  (102, 238), (300, 200), (316, 160), (46, 170), (62, 126), (230, 160), (140, 145), (100, 100),
                  (210, 46), (150, 46), (88, 76), (306, 126)):
-        box(u - 1.2, 0, v - 0.7, u + 1.2, 1.2, v + 0.7, "teal")                    # food carts
-        box(u - 1.3, 1.9, v - 0.8, u + 1.3, 2.1, v + 0.8, "red", solid=False)
+        with grouped("food_cart"):
+            box(u - 1.2, 0, v - 0.7, u + 1.2, 1.2, v + 0.7, "teal", kind="cart")                    # food carts
+            box(u - 1.3, 1.9, v - 0.8, u + 1.3, 2.1, v + 0.8, "red", solid=False, kind="cart_awning")
     for u0, v0, u1, v1 in ((168, 282, 174, 284), (186, 282, 192, 284), (100, 270, 102, 278), (258, 290, 260, 298),
                            (84, 226, 86, 232), (264, 212, 270, 214), (172, 112, 176, 114), (186, 112, 190, 114),
                            (40, 182, 42, 190), (36, 100, 38, 108), (290, 150, 296, 152), (124, 186, 128, 188),
@@ -937,13 +1190,14 @@ def stalls():
 
 def shelter(u0, v0, u1, v1, tables=2):
     """A picnic shelter: four posts, a roof, tables."""
-    for u in (u0 + 0.2, u1 - 0.2):
-        for v in (v0 + 0.2, v1 - 0.2):
-            box(u - 0.15, 0, v - 0.15, u + 0.15, 3.2, v + 0.15, "wood")
-    box(u0 - 0.4, 3.2, v0 - 0.4, u1 + 0.4, 3.5, v1 + 0.4, "red")
-    for k in range(tables):
-        tv = v0 + (v1 - v0) * (k + 0.5) / tables
-        box((u0 + u1) / 2 - 1.5, 0, tv - 0.5, (u0 + u1) / 2 + 1.5, 0.8, tv + 0.5, "wood")
+    with grouped("shelter"):
+        for u in (u0 + 0.2, u1 - 0.2):
+            for v in (v0 + 0.2, v1 - 0.2):
+                box(u - 0.15, 0, v - 0.15, u + 0.15, 3.2, v + 0.15, "wood", kind="post")
+        box(u0 - 0.4, 3.2, v0 - 0.4, u1 + 0.4, 3.5, v1 + 0.4, "red", kind="shelter_roof")
+        for k in range(tables):
+            tv = v0 + (v1 - v0) * (k + 0.5) / tables
+            box((u0 + u1) / 2 - 1.5, 0, tv - 0.5, (u0 + u1) / 2 + 1.5, 0.8, tv + 0.5, "wood", kind="table")
 
 
 def fillers():
@@ -951,24 +1205,31 @@ def fillers():
     shelter(124, 76, 136, 86)
     shelter(84, 88, 92, 98, 1)
     shelter(300, 160, 310, 170, 2)
-    octagon(140, 104, 3.0, 0, 0.3, "concrete")
-    box(139.5, 0.3, 103.5, 140.5, 7.0, 104.5, "steel")
-    for k in range(8):
-        a = 2 * math.pi * k / 8
-        pu, pv = 140 + 6.0 * math.cos(a), 104 + 6.0 * math.sin(a)
-        tilt = 1.5 * math.cos(a)
-        beam((140, 7.0, 104), (pu, 6.4 + tilt, pv), 0.3, 0.3)
-        box(pu - 0.6, 3.6 + tilt, pv - 0.6, pu + 0.6, 4.6 + tilt, pv + 0.6, "purple" if k % 2 else "yellow")
+    with grouped("paratrooper"):
+        with kinded("para_base"):
+            octagon(140, 104, 3.0, 0, 0.3, "concrete")
+        box(139.5, 0.3, 103.5, 140.5, 7.0, 104.5, "steel", kind="para_mast")
+        for k in range(8):
+            a = 2 * math.pi * k / 8
+            pu, pv = 140 + 6.0 * math.cos(a), 104 + 6.0 * math.sin(a)
+            tilt = 1.5 * math.cos(a)
+            beam((140, 7.0, 104), (pu, 6.4 + tilt, pv), 0.3, 0.3, kind="para_arm")
+            box(pu - 0.6, 3.6 + tilt, pv - 0.6, pu + 0.6, 4.6 + tilt, pv + 0.6, "purple" if k % 2 else "yellow",
+                kind="para_car")
     label("PARATROOPER", 140, 114)
-    room(296, 314, 132, 146, 0, 3.6, "wall", w=[door(139, 3.0)], n=[window(305, 4.0, 1.1, 2.4)])
-    box(297, 0, 141, 313, 1.1, 142, "wood")
+    with grouped("shooting_gallery"):
+        room(296, 314, 132, 146, 0, 3.6, "wall", w=[door(139, 3.0)], n=[window(305, 4.0, 1.1, 2.4)])
+        box(297, 0, 141, 313, 1.1, 142, "wood", kind="counter")
     add_loot("Gallery", "crate", 312, 0, 134)
     footprint(296, 132, 314, 146)
     label("SHOOTING GALLERY", 305, 150)
-    stall(31, 140, 39, 146, "E", place="Snacks")
-    stall(31, 250, 39, 256, "E")
+    with grouped("stall"):
+        stall(31, 140, 39, 146, "E", place="Snacks")
+    with grouped("stall"):
+        stall(31, 250, 39, 256, "E")
     for u, v in ((96, 30), (168, 34), (214, 28)):
-        box(u - 1.5, 0, v - 0.9, u + 1.5, 1.5, v + 0.9, "yellow")                # maintenance carts
+        with grouped("maintenance_cart"):
+            box(u - 1.5, 0, v - 0.9, u + 1.5, 1.5, v + 0.9, "yellow", kind="cart")                # maintenance carts
 
 
 # ---------------------------------------------------------------- the west: Haunted House, go-karts, kiddie land
@@ -988,16 +1249,18 @@ def haunted_house():
     doors = [(7, 5, "E"), (6, 5, "W"), (6, 4, "N"), (6, 6, "S"), (4, 5, "N"), (2, 5, "N"), (2, 5, "W"), (3, 5, "S"),
              (4, 3, "N"), (4, 3, "W"), (4, 1, "W"), (5, 1, "E"), (6, 2, "N"), (1, 0, "N"), (0, 5, "S"), (1, 7, "E"),
              (4, 7, "E"), (5, 7, "E"), (7, 7, "S"), (0, 4, "W")]
-    grid_building(36, 206, 5.0, rows, 0, 5.0, "purple", doors, win_every=0)
-    wall("v", 76.3, 220, 238, 0, 9.0, "purple", openings=[door(233.5, 3.0)])     # the facade
-    box(68, 5.25, 220, 76, 12.0, 226, "purple")                                    # the tower
-    for u, v in ((44, 213), (52, 216), (40, 222)):
-        box(u, 0, v, u + 3, 1.0, v + 1.2, "wood")                                 # coffins (props)
-    box(68, 0, 217, 75, 0.9, 219, "wood")
-    for v in (207, 214):
-        box(56.5, 0, v, 59, 2.2, v + 4, "wood")
-    for u, v in ((47, 238), (51, 241), (55, 237), (49, 244)):
-        box(u, 0, v, u + 0.6, 1.2, v + 1.0, "concrete")                           # gravestones
+    with grouped("haunted_house"):
+        grid_building(36, 206, 5.0, rows, 0, 5.0, "purple", doors, win_every=0)
+        with kinded("facade"):
+            wall("v", 76.3, 220, 238, 0, 9.0, "purple", openings=[door(233.5, 3.0)])     # the facade
+        box(68, 5.25, 220, 76, 12.0, 226, "purple", kind="tower")                                    # the tower
+        for u, v in ((44, 213), (52, 216), (40, 222)):
+            box(u, 0, v, u + 3, 1.0, v + 1.2, "wood", kind="coffin")                                 # coffins (props)
+        box(68, 0, 217, 75, 0.9, 219, "wood", kind="counter")
+        for v in (207, 214):
+            box(56.5, 0, v, 59, 2.2, v + 4, "wood", kind="cabinet")
+        for u, v in ((47, 238), (51, 241), (55, 237), (49, 244)):
+            box(u, 0, v, u + 0.6, 1.2, v + 1.0, "concrete", kind="gravestone")                           # gravestones
     add_loot("Bank", "safe", 73, 0, 208, -90)
     add_loot("Bank", "crate", 67, 0, 208)
     add_loot("Haunted", "crate", 38, 0, 208)
@@ -1008,64 +1271,80 @@ def haunted_house():
     label("HAUNTED HOUSE", 56, 250)
     ladder(35.55, 0, 232.5, -90, 5.25, "Roof")
     # The pirate ship: an A-frame and the hull.
-    for u in (54, 72):
-        beam((u, 0, 189), (63, 9, 194.5), 0.5, 0.5)
-        beam((u, 0, 200), (63, 9, 194.5), 0.5, 0.5)
-    box(56, 2.4, 192.5, 70, 5.0, 196.5, "wood")
-    box(62.5, 5.0, 194.2, 63.5, 9.0, 194.8, "metal")
+    with grouped("pirate_ship"):
+        for u in (54, 72):
+            beam((u, 0, 189), (63, 9, 194.5), 0.5, 0.5, kind="pirate_frame")
+            beam((u, 0, 200), (63, 9, 194.5), 0.5, 0.5, kind="pirate_frame")
+        box(56, 2.4, 192.5, 70, 5.0, 196.5, "wood", kind="pirate_hull")
+        box(62.5, 5.0, 194.2, 63.5, 9.0, 194.8, "metal", kind="pirate_mast")
     label("PIRATE SHIP", 63, 186)
 
 
 def west_rides():
     """Go-karts, kiddie land, the spinner, mini golf."""
     paint(56, 150, 96, 176, "asphalt")
-    wall("u", 150.2, 56, 96, 0, 0.8, "car_a", openings=[(76, 4.0, 0, 1)], t=0.4)     # tyre walls
-    wall("u", 175.8, 56, 96, 0, 0.8, "car_a", openings=[(62, 4.0, 0, 1)], t=0.4)
-    wall("v", 56.2, 150, 176, 0, 0.8, "car_a", t=0.4)
-    wall("v", 95.8, 150, 176, 0, 0.8, "car_a", openings=[(163, 4.0, 0, 1)], t=0.4)
-    box(66, 0, 158, 86, 0.8, 168, "car_b")
-    for k, (u, v) in enumerate(((60, 154), (74, 172), (90, 160), (80, 153), (61, 168))):
-        box(u - 0.9, 0, v - 0.6, u + 0.9, 0.7, v + 0.6, "yellow" if k % 2 else "red")
-    room(62, 70, 178, 183, 0, 3.0, "wall", s=[door(66)])                                # pit hut
+    with grouped("go_karts"):
+        with kinded("tyre_wall"):
+            wall("u", 150.2, 56, 96, 0, 0.8, "car_a", openings=[(76, 4.0, 0, 1)], t=0.4)     # tyre walls
+            wall("u", 175.8, 56, 96, 0, 0.8, "car_a", openings=[(62, 4.0, 0, 1)], t=0.4)
+            wall("v", 56.2, 150, 176, 0, 0.8, "car_a", t=0.4)
+            wall("v", 95.8, 150, 176, 0, 0.8, "car_a", openings=[(163, 4.0, 0, 1)], t=0.4)
+        box(66, 0, 158, 86, 0.8, 168, "car_b", kind="kart_island")
+        for k, (u, v) in enumerate(((60, 154), (74, 172), (90, 160), (80, 153), (61, 168))):
+            box(u - 0.9, 0, v - 0.6, u + 0.9, 0.7, v + 0.6, "yellow" if k % 2 else "red", kind="kart")
+    with grouped("pit_hut"):
+        room(62, 70, 178, 183, 0, 3.0, "wall", s=[door(66)])                                # pit hut
     add_loot("Garage", "crate", 64, 0, 181.5)
     footprint(62, 178, 70, 183)
     label("GO-KARTS", 76, 147)
     # Kiddie land: a low fence, teacups, a little train, a hut.
-    wall("u", 150, 122, 156, 0, 1.0, "teal", openings=[(139, 3.0, 0, 1.0)], t=0.15)
-    wall("u", 174, 122, 156, 0, 1.0, "teal", openings=[(150, 3.0, 0, 1.0)], t=0.15)
-    wall("v", 122, 150, 174, 0, 1.0, "teal", openings=[(162, 3.0, 0, 1.0)], t=0.15)
-    wall("v", 156, 150, 174, 0, 1.0, "teal", t=0.15)
-    octagon(132, 162, 6.0, 0, 0.3, "wood")
-    for k in range(6):
-        a = 2 * math.pi * k / 6
-        pu, pv = 132 + 3.8 * math.cos(a), 162 + 3.8 * math.sin(a)
-        box(pu - 1.1, 0.3, pv - 1.1, pu + 1.1, 1.3, pv + 1.1, "purple" if k % 2 else "yellow")
-    for k in range(4):
-        box(143 + k * 2.6, 0, 168, 145.2 + k * 2.6, 1.3, 169.6, "red")
-    room(146, 154, 152, 158, 0, 3.0, "wall", s=[door(150)])
+    with grouped("kiddie_land"):
+        with kinded("fence"):
+            wall("u", 150, 122, 156, 0, 1.0, "teal", openings=[(139, 3.0, 0, 1.0)], t=0.15)
+            wall("u", 174, 122, 156, 0, 1.0, "teal", openings=[(150, 3.0, 0, 1.0)], t=0.15)
+            wall("v", 122, 150, 174, 0, 1.0, "teal", openings=[(162, 3.0, 0, 1.0)], t=0.15)
+            wall("v", 156, 150, 174, 0, 1.0, "teal", t=0.15)
+    with grouped("teacups"):
+        with kinded("teacup_base"):
+            octagon(132, 162, 6.0, 0, 0.3, "wood")
+        for k in range(6):
+            a = 2 * math.pi * k / 6
+            pu, pv = 132 + 3.8 * math.cos(a), 162 + 3.8 * math.sin(a)
+            box(pu - 1.1, 0.3, pv - 1.1, pu + 1.1, 1.3, pv + 1.1, "purple" if k % 2 else "yellow", kind="teacup")
+    with grouped("kiddie_train"):
+        for k in range(4):
+            box(143 + k * 2.6, 0, 168, 145.2 + k * 2.6, 1.3, 169.6, "red", kind="kiddie_train")
+    with grouped("kiddie_hut"):
+        room(146, 154, 152, 158, 0, 3.0, "wall", s=[door(150)])
     add_loot("KiddieLand", "crate", 148, 0, 153.5)
     label("KIDDIE LAND", 139, 146)
     # The spinner.
-    octagon(110, 72, 8.0, 0, 0.35, "concrete")
-    box(108.8, 0.35, 70.8, 111.2, 4.5, 73.2, "steel")
-    for k in range(6):
-        a = 2 * math.pi * k / 6
-        pu, pv = 110 + 6.5 * math.cos(a), 72 + 6.5 * math.sin(a)
-        beam((110, 4.2, 72), (pu, 3.6, pv), 0.4, 0.4)
-        box(pu - 1.0, 0.35, pv - 1.0, pu + 1.0, 1.6, pv + 1.0, "yellow")
+    with grouped("spinner"):
+        with kinded("spinner_base"):
+            octagon(110, 72, 8.0, 0, 0.35, "concrete")
+        box(108.8, 0.35, 70.8, 111.2, 4.5, 73.2, "steel", kind="spinner_hub")
+        for k in range(6):
+            a = 2 * math.pi * k / 6
+            pu, pv = 110 + 6.5 * math.cos(a), 72 + 6.5 * math.sin(a)
+            beam((110, 4.2, 72), (pu, 3.6, pv), 0.4, 0.4, kind="spinner_arm")
+            box(pu - 1.0, 0.35, pv - 1.0, pu + 1.0, 1.6, pv + 1.0, "yellow", kind="spinner_car")
     label("SPINNER", 110, 84)
     # Mini golf: a low wall round a lawn, borders, a windmill, a castle, the club hut.
-    for a, b, along, at in ((36, 82, "u", 262), (36, 82, "u", 292), (262, 292, "v", 36), (262, 292, "v", 82)):
-        wall(along, at, a, b, 0, 0.5, "concrete", openings=[((a + b) / 2, 3.0, 0, 1)], t=0.3)
-    paint(36, 262, 82, 292, "lawn")
-    for u0, v0, u1 in ((40, 268, 56), (60, 266, 78), (42, 278, 60), (64, 276, 78)):
-        wall("u", v0, u0, u1, 0, 0.35, "wood", t=0.2)
-    box(48, 0, 270, 52, 6.0, 274, "red")
-    beam((50, 6.0, 269.5), (50, 9.0, 269.5), 0.3, 6.0, "wood", solid=False)
-    box(68, 0, 282, 74, 4.0, 288, "concrete")
-    for u in (68, 72.5):
-        box(u, 4.0, 282, u + 1.5, 5.0, 288, "concrete")
-    room(37, 45, 284, 291, 0, 3.0, "wood", e=[door(287.5)])
+    with grouped("mini_golf"):
+        for a, b, along, at in ((36, 82, "u", 262), (36, 82, "u", 292), (262, 292, "v", 36), (262, 292, "v", 82)):
+            with kinded("garden_wall"):
+                wall(along, at, a, b, 0, 0.5, "concrete", openings=[((a + b) / 2, 3.0, 0, 1)], t=0.3)
+        paint(36, 262, 82, 292, "lawn")
+        for u0, v0, u1 in ((40, 268, 56), (60, 266, 78), (42, 278, 60), (64, 276, 78)):
+            with kinded("golf_border"):
+                wall("u", v0, u0, u1, 0, 0.35, "wood", t=0.2)
+        box(48, 0, 270, 52, 6.0, 274, "red", kind="windmill")
+        beam((50, 6.0, 269.5), (50, 9.0, 269.5), 0.3, 6.0, "wood", solid=False, kind="windmill_blade")
+        box(68, 0, 282, 74, 4.0, 288, "concrete", kind="castle")
+        for u in (68, 72.5):
+            box(u, 4.0, 282, u + 1.5, 5.0, 288, "concrete", kind="castle")
+    with grouped("golf_hut"):
+        room(37, 45, 284, 291, 0, 3.0, "wood", e=[door(287.5)])
     add_loot("MiniGolf", "crate", 39, 0, 286)
     label("MINI GOLF", 59, 296)
 
@@ -1087,35 +1366,48 @@ def coaster():
             t0, t1 = k / n, (k + 1) / n
             pa = (au + (bu - au) * t0, ah + (bh - ah) * t0 - 0.3, av + (bv - av) * t0)
             pb = (au + (bu - au) * t1, ah + (bh - ah) * t1 - 0.3, av + (bv - av) * t1)
-            beam(pa, pb, 1.6, 0.6, "red")
+            beam(pa, pb, 1.6, 0.6, "red", kind="coaster_track")
             in_station = 98 <= pa[0] <= 122 and 126 <= pa[2] <= 134
             if in_station:
                 continue
             if pa[1] > 2.0:
-                box(pa[0] - 0.3, 0, pa[2] - 0.3, pa[0] + 0.3, pa[1] - 0.3, pa[2] + 0.3, "steel")
+                box(pa[0] - 0.3, 0, pa[2] - 0.3, pa[0] + 0.3, pa[1] - 0.3, pa[2] + 0.3, "steel", kind="coaster_post")
     label("COASTER", 108, 100, 1)
     # The station: the track runs through its north half; the platform is up a stair.
+    with grouped("coaster_station"):
+        _coaster_station()
+    with grouped("lift_hill"):
+        _lift_hill()
+
+
+def _coaster_station():
     room(98, 122, 127, 143, 0, 3.75, "wall", w=[door(138)], e=[door(138)], s=[door(110)], roof=None)
-    box(98, 3.65, 127, 122, 3.9, 133, "concrete")
-    box(98, 4.5 - SLAB_T, 133, 122, 4.5, 143, "concrete")
+    box(98, 3.65, 127, 122, 3.9, 133, "concrete", kind="floor")
+    box(98, 4.5 - SLAB_T, 133, 122, 4.5, 143, "concrete", kind="platform")
     for v in (135.5, 138, 140.5):
-        wall("u", v, 101, 118, 0, 1.0, "metal", openings=[(101.5 if v == 138 else 117.5, 2.4, 0, 1)], t=0.1)
-    box(98, 8.5, 126.5, 122, 8.75, 143.5, "roof")
+        with kinded("queue_rail"):
+            wall("u", v, 101, 118, 0, 1.0, "metal", openings=[(101.5 if v == 138 else 117.5, 2.4, 0, 1)], t=0.1)
+    box(98, 8.5, 126.5, 122, 8.75, 143.5, "roof", kind="roof")
     for u in (98.3, 110, 121.7):
         for v in (126.8, 142.7):
-            box(u - 0.2, 4.5 if v > 130 else 4.0, v - 0.2, u + 0.2, 8.5, v + 0.2, "steel")
-    wall("u", 142.8, 98, 114, 4.5, 1.1, "metal", t=0.2)
+            box(u - 0.2, 4.5 if v > 130 else 4.0, v - 0.2, u + 0.2, 8.5, v + 0.2, "steel", kind="post")
+    with kinded("rail"):
+        wall("u", 142.8, 98, 114, 4.5, 1.1, "metal", t=0.2)
     add_loot("GunStore", "crate", 100, 0, 129)
     add_loot("GunStore", "locker", 120.5, 0, 141.5, -90)
     add_loot("GunStore", "crate", 104, 4.5, 141)
     stairwell(114.0, 143.0, [4.5, 0.0], {0: "N", 1: "S"})
     footprint(98, 127, 122, 143)
     label("COASTER STATION", 110, 122)
+
+
+def _lift_hill():
     # The lift hill: a service stair up to the crest platform.
     stairwell(48.0, 46.0, [21.0, 17.5, 14.0, 10.5, 7.0, 3.5, 0.0], {0: "E", 6: "W"}, colour="steel")
-    box(56, 21.0 - SLAB_T, 44, 64, 21.0, 58, "steel")
-    wall("u", 44.2, 56, 64, 21.0, 1.1, "steel", t=0.2)
-    wall("v", 63.8, 44, 58, 21.0, 1.1, "steel", t=0.2)
+    box(56, 21.0 - SLAB_T, 44, 64, 21.0, 58, "steel", kind="platform")
+    with kinded("rail"):
+        wall("u", 44.2, 56, 64, 21.0, 1.1, "steel", t=0.2)
+        wall("v", 63.8, 44, 58, 21.0, 1.1, "steel", t=0.2)
     x, z = G(60, 50)
     perches.append((x, 21.0, z, 1, 1, G(44.0, 47.5)))
     label("LIFT HILL", 52, 40)
@@ -1126,10 +1418,12 @@ def drop_tower():
     """The Drop Tower (45 m, the tallest point): a stair core to the top deck (a Volt perch), a mid balcony."""
     levels = [42.0 - 3.5 * k for k in range(13)]
     stairwell(176.0, 75.0, levels, {0: "N", 6: "E", 12: "W"}, colour="steel")
-    slab(172, 188, 71, 93, 42.0, "steel", [(176, 184, 75, 89)])
+    with kinded("deck"):
+        slab(172, 188, 71, 93, 42.0, "steel", [(176, 184, 75, 89)])
     for a, b, along, at in ((172, 188, "u", 71.2), (172, 188, "u", 92.8), (71, 93, "v", 172.2), (71, 93, "v", 187.8)):
-        wall(along, at, a, b, 42.0, 1.1, "steel", t=0.2)
-    box(172, 46.2, 71, 188, 46.5, 93, "red", solid=False)                     # the hat
+        with kinded("rail"):
+            wall(along, at, a, b, 42.0, 1.1, "steel", t=0.2)
+    box(172, 46.2, 71, 188, 46.5, 93, "red", solid=False, kind="drop_hat")                     # the hat
     x, z = G(180, 91)
     perches.append((x, 42.0, z, 0, 1, G(180.0, 98.0)))
     # (0.40.21, owner 2026-12-13: Volt stays on the tower and patrols it) his spots up here: lookouts round the deck's
@@ -1142,19 +1436,22 @@ def drop_tower():
     add_loot("Bunker", "crate", 174, 42.0, 73)
     add_loot("Bunker", "safe", 186, 42.0, 91, 180)
     add_loot("Bunker", "locker", 174, 42.0, 91, 90)
-    box(184, 21.0 - SLAB_T, 74, 190, 21.0, 81, "steel")                       # mid balcony
-    wall("v", 189.8, 74, 81, 21.0, 1.1, "steel", t=0.2)
-    wall("u", 74.2, 184, 190, 21.0, 1.1, "steel", t=0.2)
-    wall("u", 80.8, 184, 190, 21.0, 1.1, "steel", t=0.2)
+    box(184, 21.0 - SLAB_T, 74, 190, 21.0, 81, "steel", kind="balcony")                       # mid balcony
+    with kinded("rail"):
+        wall("v", 189.8, 74, 81, 21.0, 1.1, "steel", t=0.2)
+        wall("u", 74.2, 184, 190, 21.0, 1.1, "steel", t=0.2)
+        wall("u", 80.8, 184, 190, 21.0, 1.1, "steel", t=0.2)
     add_loot("DropTower", "crate", 188, 21.0, 79)
-    box(174.8, 29, 73.8, 185.2, 30.2, 75.0, "yellow")                          # the seat ring
-    box(174.8, 29, 89.0, 185.2, 30.2, 90.2, "yellow")
-    box(174.8, 29, 75.0, 176.0, 30.2, 89.0, "yellow")
-    box(184.0, 29, 75.0, 185.2, 30.2, 89.0, "yellow")
-    wall("u", 70, 170, 190, 0, 1.0, "red", openings=[(180, 3.0, 0, 1)], t=0.3)   # base wall
-    wall("u", 94, 170, 190, 0, 1.0, "red", openings=[(180, 3.0, 0, 1)], t=0.3)
-    wall("v", 170, 70, 94, 0, 1.0, "red", t=0.3)
-    wall("v", 190, 70, 94, 0, 1.0, "red", openings=[(88, 3.0, 0, 1)], t=0.3)
+    with kinded("seat_ring"):
+        box(174.8, 29, 73.8, 185.2, 30.2, 75.0, "yellow")                          # the seat ring
+        box(174.8, 29, 89.0, 185.2, 30.2, 90.2, "yellow")
+        box(174.8, 29, 75.0, 176.0, 30.2, 89.0, "yellow")
+        box(184.0, 29, 75.0, 185.2, 30.2, 89.0, "yellow")
+    with kinded("drop_base"):
+        wall("u", 70, 170, 190, 0, 1.0, "red", openings=[(180, 3.0, 0, 1)], t=0.3)   # base wall
+        wall("u", 94, 170, 190, 0, 1.0, "red", openings=[(180, 3.0, 0, 1)], t=0.3)
+        wall("v", 170, 70, 94, 0, 1.0, "red", t=0.3)
+        wall("v", 190, 70, 94, 0, 1.0, "red", openings=[(88, 3.0, 0, 1)], t=0.3)
     add_loot("Bunker", "crate", 172, 0, 72)
     footprint(176, 75, 184, 89)
     label("DROP TOWER", 180, 100, 1)
@@ -1169,30 +1466,33 @@ def sky_wheel():
         a0, a1 = 2 * math.pi * k / 24, 2 * math.pi * (k + 1) / 24
         for dv in (-1.2, 1.2):
             beam((cu + r * math.cos(a0), cy + r * math.sin(a0), cv + dv),
-                 (cu + r * math.cos(a1), cy + r * math.sin(a1), cv + dv), 0.4, 0.4)
+                 (cu + r * math.cos(a1), cy + r * math.sin(a1), cv + dv), 0.4, 0.4, kind="wheel_rim")
     for k in range(8):
         a = 2 * math.pi * k / 8
-        beam((cu, cy, cv), (cu + r * math.cos(a), cy + r * math.sin(a), cv), 0.3, 0.3, solid=False)
+        beam((cu, cy, cv), (cu + r * math.cos(a), cy + r * math.sin(a), cv), 0.3, 0.3, solid=False, kind="wheel_spoke")
     for k in range(12):
         a = 2 * math.pi * (k + 0.5) / 12
         gu, gy = cu + r * math.cos(a), cy + r * math.sin(a)
-        box(gu - 1.1, gy - 2.6, cv - 1.1, gu + 1.1, gy - 0.4, cv + 1.1, "teal" if k % 2 else "yellow")
-    box(cu - 1, cy - 1, cv - 3.5, cu + 1, cy + 1, cv + 3.5, "steel")         # axle
+        box(gu - 1.1, gy - 2.6, cv - 1.1, gu + 1.1, gy - 0.4, cv + 1.1, "teal" if k % 2 else "yellow", kind="gondola")
+    box(cu - 1, cy - 1, cv - 3.5, cu + 1, cy + 1, cv + 3.5, "steel", kind="wheel_axle")         # axle
     for dv in (-3.2, 3.2):
-        beam((cu - 9, 0, cv + dv * 2.2), (cu, cy, cv + dv), 0.7, 0.7)
-        beam((cu + 9, 0, cv + dv * 2.2), (cu, cy, cv + dv), 0.7, 0.7)
-    box(258, 0, 164, 278, 0.6, 172, "wood")                                   # loading deck
+        beam((cu - 9, 0, cv + dv * 2.2), (cu, cy, cv + dv), 0.7, 0.7, kind="wheel_leg")
+        beam((cu + 9, 0, cv + dv * 2.2), (cu, cy, cv + dv), 0.7, 0.7, kind="wheel_leg")
+    box(258, 0, 164, 278, 0.6, 172, "wood", kind="platform")                                   # loading deck
     ramp((262, 0, 175), (262, 0.6, 172), 3.0, "wood")
-    room(284, 306, 184, 192, 0, 3.4, "wall", n=[door(290), window(300, 3.0)], w=[door(188)])
+    with grouped("wheel_hut"):
+        room(284, 306, 184, 192, 0, 3.4, "wall", n=[door(290), window(300, 3.0)], w=[door(188)])
     add_loot("Offices", "crate", 304, 0, 190)
     add_loot("SkyWheel", "locker", 285.5, 0, 191.5, 90)
     footprint(284, 184, 306, 192)
     label("SKY WHEEL", 268, 196, 1)
-    stairwell(288.0, 161.0, [24.0, 20.0, 16.0, 12.0, 8.0, 4.0, 0.0], {0: "N", 6: "W"}, colour="steel")
-    box(286, 24.0 - SLAB_T, 155, 298, 24.0, 161, "steel")
-    wall("u", 155.2, 286, 298, 24.0, 1.1, "steel", t=0.2)
-    wall("v", 286.2, 155, 161, 24.0, 1.1, "steel", t=0.2)
-    wall("v", 297.8, 155, 161, 24.0, 1.1, "steel", t=0.2)
+    with grouped("wheel_tower"):
+        stairwell(288.0, 161.0, [24.0, 20.0, 16.0, 12.0, 8.0, 4.0, 0.0], {0: "N", 6: "W"}, colour="steel")
+        box(286, 24.0 - SLAB_T, 155, 298, 24.0, 161, "steel", kind="platform")
+        with kinded("rail"):
+            wall("u", 155.2, 286, 298, 24.0, 1.1, "steel", t=0.2)
+            wall("v", 286.2, 155, 161, 24.0, 1.1, "steel", t=0.2)
+            wall("v", 297.8, 155, 161, 24.0, 1.1, "steel", t=0.2)
     x, z = G(292, 157)
     perches.append((x, 24.0, z, -1, 0, G(284.0, 162.5)))
     add_loot("SkyWheel", "crate", 296, 24.0, 157)
@@ -1200,19 +1500,25 @@ def sky_wheel():
 
 def stunt_arena():
     """The stunt show arena: stands both sides, gateways at the ends, a jump ramp and wrecked cars."""
+    with grouped("stunt_arena"):
+        _stunt_arena()
+
+
+def _stunt_arena():
     u0, u1, v0, v1 = 222.0, 258.0, 108.5, 132.5
     cv = (v0 + v1) / 2
     for side, sign in ((v0, 1), (v1, -1)):
         for k in range(3):
             a, b = side + sign * (6 - 2 * k), side + sign * (6 - 2 * (k + 1))
-            box(u0 + 2, 0, a, u1 - 2, 1.0 * (k + 1), b, "concrete")
+            box(u0 + 2, 0, a, u1 - 2, 1.0 * (k + 1), b, "concrete", kind="stands")
         wall("u", side, u0, u1, 0, 4.5, "wall")
     wall("v", u0, v0, v1, 0, 4.5, "wall", openings=[gateway(cv, 5.0)])
     wall("v", u1, v0, v1, 0, 4.5, "wall", openings=[gateway(cv, 5.0)])
-    ramp((u0 + 10, 0, cv), (u0 + 14, 1.4, cv), 4.0, "wood")
-    box(u0 + 14, 0, cv - 2, u0 + 15, 1.4, cv + 2, "wood")
+    with kinded("jump_ramp"):
+        ramp((u0 + 10, 0, cv), (u0 + 14, 1.4, cv), 4.0, "wood")
+    box(u0 + 14, 0, cv - 2, u0 + 15, 1.4, cv + 2, "wood", kind="jump_ramp")
     for u, v in ((u0 + 22, cv - 4), (u0 + 28, cv + 4), (u0 + 32, cv - 5)):
-        box(u - 1.2, 0, v - 0.8, u + 1.2, 1.2, v + 0.8, "car_a")
+        box(u - 1.2, 0, v - 0.8, u + 1.2, 1.2, v + 0.8, "car_a", kind="wreck")
     add_loot("Arena", "crate", u0 + 4, 0, cv - 4)
     add_loot("Arena", "crate", u1 - 4, 0, cv + 4)
     footprint(u0, v0, u1, v1)
@@ -1222,10 +1528,11 @@ def stunt_arena():
 def backlot():
     """The Backlot (staff yard): fence and gates, the control room with the monorail's power switch (the Raiders'
     base), the float warehouse, the workshop, the staff offices, yard trucks."""
-    wall("u", 28, 244, 328, 0, 2.4, "fence", openings=[gateway(318, 6.0, 2.4)], t=0.2)
-    wall("u", 108, 244, 328, 0, 2.4, "fence", openings=[gateway(282, 5.0, 2.4)], t=0.2)
-    wall("v", 244, 28, 108, 0, 2.4, "fence", openings=[gateway(67, 6.0, 2.4)], t=0.2)
-    wall("v", 328, 28, 108, 0, 2.4, "fence", openings=[gateway(67, 6.0, 2.4)], t=0.2)
+    with grouped("fence"), kinded("fence"):
+        wall("u", 28, 244, 328, 0, 2.4, "fence", openings=[gateway(318, 6.0, 2.4)], t=0.2)
+        wall("u", 108, 244, 328, 0, 2.4, "fence", openings=[gateway(282, 5.0, 2.4)], t=0.2)
+        wall("v", 244, 28, 108, 0, 2.4, "fence", openings=[gateway(67, 6.0, 2.4)], t=0.2)
+        wall("v", 328, 28, 108, 0, 2.4, "fence", openings=[gateway(67, 6.0, 2.4)], t=0.2)
     label("BACKLOT", 286, 34, 1)
     x, z = G(318, 24)
     extracts.append(("ServiceGate", "SERVICE GATE", x, 0.0, z))
@@ -1246,10 +1553,11 @@ def backlot():
     ]
     doors = [(3, 4, "N"), (10, 4, "N"), (2, 5, "S"), (6, 5, "S"), (10, 5, "S"), (14, 5, "S"), (0, 4, "W"),
              (15, 5, "E"), (8, 11, "S")]
-    grid_building(252, 38, 2.0, rows, 0, 4.0, "wall", doors, win_every=2, win_phase=1, windows_on=("S", "W", "E"))
-    for u in range(268, 284, 3):
-        box(u, 0, 38.6, u + 2, 1.1, 39.6, "metal")                     # control desks
-    box(256, 0, 38.6, 262, 2.0, 39.4, "metal")                           # the power panel
+    with grouped("control_room"):
+        grid_building(252, 38, 2.0, rows, 0, 4.0, "wall", doors, win_every=2, win_phase=1, windows_on=("S", "W", "E"))
+        for u in range(268, 284, 3):
+            box(u, 0, 38.6, u + 2, 1.1, 39.6, "metal", kind="desk")                     # control desks
+        box(256, 0, 38.6, 262, 2.0, 39.4, "metal", kind="panel")                           # the power panel
     x, z = G(259, 40.2)
     switches.append(("MonorailPower", "monorail", "Turn on the monorail's power", x, 1.1, z, 20.0))
     label("CONTROL ROOM", 268, 36)
@@ -1260,31 +1568,53 @@ def backlot():
     add_loot("Raiders", "locker", 283, 0, 54, -90)
     footprint(252, 38, 284, 62)
     # The float warehouse: parade floats inside, a roof ladder.
-    room(290, 324, 36, 62, 0, 9.0, "wall", s=[gateway(300, 6.0, 5.0), door(318)], w=[door(48)],
-         n=[window(298, 3.0, 4.0, 6.0), window(316, 3.0, 4.0, 6.0)])
-    for u, v, col in ((294, 40, "yellow"), (306, 42, "purple"), (296, 52, "teal"), (312, 52, "red")):
-        box(u, 0, v, u + 8, 4.0, v + 5, col)
-        box(u + 2, 4.0, v + 1, u + 6, 6.5, v + 4, col)
-    for a, b, along, at, gap in ((290, 324, "u", 36.15, ()), (290, 324, "u", 61.85, ()), (36, 62, "v", 290.15, ()),
-                                 (36, 62, "v", 323.85, [(48, 3.0, 0, 2)])):
-        wall(along, at, a, b, 9.25, 1.8, "wall", openings=gap, t=0.3)     # roof parapet, open at the ladder
+    with grouped("warehouse"):
+        room(290, 324, 36, 62, 0, 9.0, "wall", s=[gateway(300, 6.0, 5.0), door(318)], w=[door(48)],
+             n=[window(298, 3.0, 4.0, 6.0), window(316, 3.0, 4.0, 6.0)])
+        for u, v, col in ((294, 40, "yellow"), (306, 42, "purple"), (296, 52, "teal"), (312, 52, "red")):
+            with grouped("float"):
+                box(u, 0, v, u + 8, 4.0, v + 5, col, kind="float")
+                box(u + 2, 4.0, v + 1, u + 6, 6.5, v + 4, col, kind="float_top")
+        for a, b, along, at, gap in ((290, 324, "u", 36.15, ()), (290, 324, "u", 61.85, ()), (36, 62, "v", 290.15, ()),
+                                     (36, 62, "v", 323.85, [(48, 3.0, 0, 2)])):
+            with kinded("parapet"):
+                wall(along, at, a, b, 9.25, 1.8, "wall", openings=gap, t=0.3)     # roof parapet, open at the ladder
     add_loot("Warehouse", "crate", 322, 0, 38)
     add_loot("Warehouse", "crate", 292, 0, 60)
     ladder(324.45, 0, 48, 90, 9.25, "Roof")
     footprint(290, 36, 324, 62)
     label("FLOAT WAREHOUSE", 307, 30)
     # The workshop.
-    room(250, 278, 72, 104, 0, 7.0, "wall", n=[gateway(264, 6.0, 5.0)], e=[door(96)], s=[door(256)],
-         w=[window(80, 2.0, 1.5, 3.0), window(92, 2.0, 1.5, 3.0)])
-    for u, v in ((254, 76), (254, 86), (254, 96)):
-        box(u, 0, v, u + 6, 1.0, v + 2, "metal")
-    box(266, 0, 88, 274, 3.0, 98, "yellow")
+    with grouped("workshop"):
+        room(250, 278, 72, 104, 0, 7.0, "wall", n=[gateway(264, 6.0, 5.0)], e=[door(96)], s=[door(256)],
+             w=[window(80, 2.0, 1.5, 3.0), window(92, 2.0, 1.5, 3.0)])
+        for u, v in ((254, 76), (254, 86), (254, 96)):
+            box(u, 0, v, u + 6, 1.0, v + 2, "metal", kind="workbench")
+        box(266, 0, 88, 274, 3.0, 98, "yellow", kind="machine")
     add_loot("Workshop", "crate", 276, 0, 74)
     add_loot("Workshop", "locker", 251, 0, 102, 90)
     add_loot("Raiders", "crate", 270, 0, 102, table="raider")
     footprint(250, 72, 278, 104)
     label("WORKSHOP", 264, 110)
     # The staff offices: two storeys round a stairwell, a corridor (h) between the rooms.
+    with grouped("staff_offices"):
+        _staff_offices()
+    # Yard trucks, crates, the staff car park east of the fence.
+    for u, v in ((300, 66), (316, 70)):
+        with grouped("truck"):
+            box(u - 4, 0, v - 1.3, u + 4, 3.2, v + 1.3, "car_b", kind="truck")
+    for u, v in ((286, 66), (248, 40), (248, 100), (326, 44)):
+        crate_stack(u, v, 2)
+    for u, v in ((338, 40), (346, 40), (338, 60), (346, 60), (354, 80)):
+        car(u, v, "v", "car_a")
+    for v in (92, 102):
+        with grouped("shed"):
+            box(334, 0, v, 344, 2.0, v + 3.0, "wood", kind="shed")
+    spawn(230, 26)
+    spawn(80, 26)
+
+
+def _staff_offices():
     stairwell(286.0, 74.0, [8.0, 4.0, 0.0], {0: "E", 1: "E", 2: "E"})
     rows = [
         "####bbbbbcccccddddd",
@@ -1308,10 +1638,11 @@ def backlot():
                       win_every=2, win_phase=1, roof=None)
     slab(286, 324, 74, 100, 4.0, "concrete", [(286, 294, 74, 88)])
     slab(286, 324, 74, 100, 8.0, "roof", [(286, 294, 74, 88)])
-    wall("u", 100, 286, 324, 8.0, 1.8, "wall")         # roof parapet (high: the roof sees over the fence)
-    wall("v", 324, 74, 100, 8.0, 1.8, "wall")
-    wall("u", 74, 294, 324, 8.0, 1.8, "wall")
-    wall("v", 286, 88, 100, 8.0, 1.8, "wall")
+    with kinded("parapet"):
+        wall("u", 100, 286, 324, 8.0, 1.8, "wall")         # roof parapet (high: the roof sees over the fence)
+        wall("v", 324, 74, 100, 8.0, 1.8, "wall")
+        wall("u", 74, 294, 324, 8.0, 1.8, "wall")
+        wall("v", 286, 88, 100, 8.0, 1.8, "wall")
     add_loot("Offices", "crate", 302, 0, 82)
     add_loot("Offices", "locker", 322.5, 0, 98, -90)
     add_loot("Offices", "crate", 306, 4.0, 98)
@@ -1319,17 +1650,6 @@ def backlot():
     add_loot("Raiders", "crate", 316, 4.0, 82, table="raider")
     footprint(286, 74, 324, 100)
     label("STAFF OFFICES", 305, 104)
-    # Yard trucks, crates, the staff car park east of the fence.
-    for u, v in ((300, 66), (316, 70)):
-        box(u - 4, 0, v - 1.3, u + 4, 3.2, v + 1.3, "car_b")
-    for u, v in ((286, 66), (248, 40), (248, 100), (326, 44)):
-        crate_stack(u, v, 2)
-    for u, v in ((338, 40), (346, 40), (338, 60), (346, 60), (354, 80)):
-        car(u, v, "v", "car_a")
-    for v in (92, 102):
-        box(334, 0, v, 344, 2.0, v + 3.0, "wood")
-    spawn(230, 26)
-    spawn(80, 26)
 
 
 # ---------------------------------------------------------------- the Splash Zone (by the lake)
@@ -1337,32 +1657,40 @@ def backlot():
 def splash_zone():
     """The Splash Zone: the slide tower, the wave pool, the flume out to the lake, first aid, changing rooms."""
     paint(262, 232, 324, 302, "path", 0.025)
-    stairwell(304.0, 248.0, [12.0, 8.0, 4.0, 0.0], {0: "N", 3: "S"}, colour="teal")
-    box(300, 12.0 - SLAB_T, 242, 316, 12.0, 248, "teal")
-    wall("u", 242.2, 300, 316, 12.0, 1.1, "teal", t=0.2)
-    wall("v", 315.8, 242, 248, 12.0, 1.1, "teal", t=0.2)
-    for k, (eu, ev) in enumerate(((284, 268), (290, 280))):
-        beam((301 - k * 0.1, 11.3, 244 + k * 3), (eu, 0.8, ev), 1.4, 1.2, "yellow" if k else "red")   # slides
+    with grouped("slide_tower"):
+        stairwell(304.0, 248.0, [12.0, 8.0, 4.0, 0.0], {0: "N", 3: "S"}, colour="teal")
+        box(300, 12.0 - SLAB_T, 242, 316, 12.0, 248, "teal", kind="platform")
+        with kinded("rail"):
+            wall("u", 242.2, 300, 316, 12.0, 1.1, "teal", t=0.2)
+            wall("v", 315.8, 242, 248, 12.0, 1.1, "teal", t=0.2)
+        for k, (eu, ev) in enumerate(((284, 268), (290, 280))):
+            beam((301 - k * 0.1, 11.3, 244 + k * 3), (eu, 0.8, ev), 1.4, 1.2, "yellow" if k else "red", kind="slide")   # slides
     label("SLIDE TOWER", 308, 240)
     add_loot("SlideTower", "crate", 314, 12.0, 244)
-    ring_wall(278, 282, 9.0, 0, 0.6, "concrete", gaps=(4,), segs=16)                               # wave pool
-    octagon(278, 282, 8.6, 0.04, 0.06, "water", solid=False)
+    with grouped("wave_pool"):
+        with kinded("wave_pool_wall"):
+            ring_wall(278, 282, 9.0, 0, 0.6, "concrete", gaps=(4,), segs=16)                               # wave pool
+        with kinded("wave_water"):
+            octagon(278, 282, 8.6, 0.04, 0.06, "water", solid=False)
     pts = [(268, 256), (292, 262), (300, 270), (320, 288), (328.8, 292)]                           # the flume
     for (au, av), (bu, bv) in zip(pts, pts[1:]):
         dx, dy = bu - au, bv - av
         length = math.hypot(dx, dy)
         nu, nv = -dy / length * 1.8, dx / length * 1.8
-        for s in (-1, 1):
-            beam((au + s * nu, 0.4, av + s * nv), (bu + s * nu, 0.4, bv + s * nv), 0.3, 0.8, "concrete")
-        beam((au, 0.15, av), (bu, 0.15, bv), 3.3, 0.02, "water", solid=False)
+        with grouped("flume"):
+            for s in (-1, 1):
+                beam((au + s * nu, 0.4, av + s * nv), (bu + s * nu, 0.4, bv + s * nv), 0.3, 0.8, "concrete", kind="flume_wall")
+            beam((au, 0.15, av), (bu, 0.15, bv), 3.3, 0.02, "water", solid=False, kind="flume_water")
     label("SPLASH ZONE", 293, 228, 1)
-    room(266, 288, 292, 301, 0, 3.5, "wall", n=[door(272), window(282, 3.0)], w=[door(296.5)])
+    with grouped("first_aid"):
+        room(266, 288, 292, 301, 0, 3.5, "wall", n=[door(272), window(282, 3.0)], w=[door(296.5)])
     add_loot("Pharmacy", "crate", 286, 0, 294)
     add_loot("Pharmacy", "locker", 286.5, 0, 299.5, -90)
     footprint(266, 292, 288, 301)
     label("FIRST AID", 277, 305)
-    room(296, 312, 286, 300, 0, 3.5, "wall", n=[door(300)], w=[door(296)], e=[window(293, 2.0)])
-    wall("v", 304, 286, 296, 0, 3.49, "wall", t=0.15)
+    with grouped("changing_rooms"):
+        room(296, 312, 286, 300, 0, 3.5, "wall", n=[door(300)], w=[door(296)], e=[window(293, 2.0)])
+        wall("v", 304, 286, 296, 0, 3.49, "wall", t=0.15)
     add_loot("Changing", "locker", 297, 0, 298.5, 90)
     add_loot("Changing", "locker", 310.5, 0, 288, -90)
     footprint(296, 286, 312, 300)
@@ -1487,17 +1815,19 @@ def _zone(u, v):
 
 def shop(cu, cv, length, depth, height, yaw, colour, solid_roof=True):
     """A closed little shop or storage building (a turned box) with a roof cap and a sign over the front."""
-    obox(cu, height / 2, cv, length, height, depth, yaw, colour)
-    obox(cu, height + 0.15, cv, length + 0.4, 0.3, depth + 0.4, yaw, "roof", solid=False)
+    with grouped("shop"):
+        obox(cu, height / 2, cv, length, height, depth, yaw, colour, kind="shop")
+        obox(cu, height + 0.15, cv, length + 0.4, 0.3, depth + 0.4, yaw, "roof", solid=False, kind="shop_roof")
 
 
 def rocks(cu, cv, size, height, rng):
     """Themed rockwork: a few overlapping turned boxes."""
-    for k in range(3):
-        du, dv = rng.uniform(-size * 0.25, size * 0.25), rng.uniform(-size * 0.25, size * 0.25)
-        h = height * (1.0 - 0.25 * k)
-        s = size * (0.9 - 0.15 * k)
-        obox(cu + du, h / 2, cv + dv, s, h, s * rng.uniform(0.6, 0.9), rng.uniform(0, 90), "rock")
+    with grouped("rockwork"):
+        for k in range(3):
+            du, dv = rng.uniform(-size * 0.25, size * 0.25), rng.uniform(-size * 0.25, size * 0.25)
+            h = height * (1.0 - 0.25 * k)
+            s = size * (0.9 - 0.15 * k)
+            obox(cu + du, h / 2, cv + dv, s, h, s * rng.uniform(0.6, 0.9), rng.uniform(0, 90), "rock", kind="rock")
 
 
 def dress():
@@ -1519,7 +1849,8 @@ def dress():
     # The hotel garden between the hotel and the west loop: garden walls across it, gaps at alternate ends.
     for k, v in enumerate((113, 132, 160, 186, 212, 236, 276, 296, 316)):
         u0, u1 = (26.4, 38.0) if k % 2 == 0 else (32.0, 42.3)
-        box(u0, 0, v - 0.3, u1, 3.0, v + 0.3, "wall")
+        with grouped("hotel_garden"):
+            box(u0, 0, v - 0.3, u1, 3.0, v + 0.3, "wall", kind="garden_wall")
         free.take((u0 + u1) / 2, v, u1 - u0, 0.6, 0.0)
     # Shop rows along the paths.
     for pts, w in PATHS:
@@ -1552,7 +1883,7 @@ def dress():
     for k, u in enumerate(range(12, 330, 15)):
         v0 = 334.0 if k % 2 else 344.5
         place(u, v0 + 6.0, 2.6, 12.0, 0.0, 3.2, 1.0, 0.5,
-              lambda: box(u - 1.3, 0, v0, u + 1.3, 3.2, v0 + 12.0, rng.choice(("yellow", "teal", "wall"))), EDGE)
+              lambda: box(u - 1.3, 0, v0, u + 1.3, 3.2, v0 + 12.0, rng.choice(("yellow", "teal", "wall")), kind="bus"), EDGE)
     # Vans and pickups fill most bays (taller than cars, so they hide you); pay stations along the front.
     for u in range(6, 330, 6):
         for v in (337.5, 352.5):
@@ -1560,34 +1891,37 @@ def dress():
                 h = rng.choice((1.9, 2.2, 2.4))
                 col = rng.choice(("car_a", "car_b", "wall", "metal"))
                 place(u + 3, v, 2.0, 4.6, 0.0, h, 0.6, 0.6,
-                      lambda: (box(u + 2, 0, v - 2.3, u + 4, h, v + 2.3, col)), EDGE)
+                      lambda: (box(u + 2, 0, v - 2.3, u + 4, h, v + 2.3, col, kind="van")), EDGE)
     for u in list(range(20, 170, 24)) + list(range(196, 330, 24)):
-        place(u, 358.0, 3.0, 2.0, 0.0, 1.9, 0.6, 0.5, lambda: box(u - 1.5, 0, 357.0, u + 1.5, 1.9, 359.0, "teal"), EDGE)
+        place(u, 358.0, 3.0, 2.0, 0.0, 1.9, 0.6, 0.5, lambda: box(u - 1.5, 0, 357.0, u + 1.5, 1.9, 359.0, "teal",
+                                                                     kind="pay_station"), EDGE)
     for u in (30, 52, 75, 98, 120, 140, 160, 205, 228, 250, 272, 292, 315):
         place(u, 330.8, 3.0, 2.4, 0.0, 2.6, 0.3, 0.5,
-              lambda: (box(u - 1.5, 0, 329.6, u + 1.5, 2.6, 332.0, "metal"),
-                       box(u - 1.8, 2.6, 329.3, u + 1.8, 2.8, 332.3, "roof", solid=False)), EDGE)
+              lambda: (box(u - 1.5, 0, 329.6, u + 1.5, 2.6, 332.0, "metal", kind="kiosk"),
+                       box(u - 1.8, 2.6, 329.3, u + 1.8, 2.8, 332.3, "roof", solid=False, kind="kiosk_roof")), EDGE)
     for k, v in enumerate((50.0, 74.0, 98.0)):
         u0, u1 = (329.0, 351.0) if k % 2 else (337.0, 359.5)
         place((u0 + u1) / 2, v, u1 - u0, 1.0, 0.0, 2.4, 0.5, 0.5,
-              lambda: (box(u0, 0, v - 0.5, u1, 1.2, v + 0.5, "concrete"),
-                       box(u0, 1.2, v - 0.5, u1, 2.4, v + 0.5, "concrete")), EDGE)
+              lambda: (box(u0, 0, v - 0.5, u1, 1.2, v + 0.5, "concrete", kind="barrier"),
+                       box(u0, 1.2, v - 0.5, u1, 2.4, v + 0.5, "concrete", kind="barrier")), EDGE)
     for v in range(32, 106, 9):
         for u in (334.0, 342.0, 350.0):
             if rng.random() < 0.6:
                 place(u, v, 2.0, 4.6, 0.0, 2.2, 0.8, 0.8,
-                      lambda: box(u - 1.0, 0, v - 2.3, u + 1.0, 2.2, v + 2.3, rng.choice(("car_a", "car_b", "wall"))), EDGE)
+                      lambda: box(u - 1.0, 0, v - 2.3, u + 1.0, 2.2, v + 2.3, rng.choice(("car_a", "car_b", "wall")),
+                                  kind="van"), EDGE)
     # The staff yard under the highway: containers across the yard.
     for k, u in enumerate(range(14, 340, 20)):
         v = 23.5
         place(u, v, 2.5, 8.0, 0.0, 2.6, 0.5, 0.5,
-              lambda: box(u - 1.25, 0, v - 4.0, u + 1.25, 2.6, v + 4.0, rng.choice(("red", "teal", "metal", "steel"))), EDGE)
+              lambda: box(u - 1.25, 0, v - 4.0, u + 1.25, 2.6, v + 4.0, rng.choice(("red", "teal", "metal", "steel")),
+                          kind="container"), EDGE)
     # The lake walk: boat sheds against the kerb every 40 m (walk round them on the park side).
     for v in (135.0, 182.0, 226.0, 262.0):
         place(325.5, v, 6.0, 7.0, 0.0, 3.5, 0.5, 1.0,
-              lambda: (box(322.5, 0, v - 3.5, 330.6, 3.5, v + 3.5, "wood"),
-                       box(330.6, LAKE_BED, v - 3.5, 337.0, 3.5, v + 3.5, "wood"),     # the boathouse over the water
-                       box(322.2, 3.5, v - 3.8, 337.3, 3.8, v + 3.8, "roof", solid=False)), EDGE)
+              lambda: (box(322.5, 0, v - 3.5, 330.6, 3.5, v + 3.5, "wood", kind="shed"),
+                       box(330.6, LAKE_BED, v - 3.5, 337.0, 3.5, v + 3.5, "wood", kind="shed"),     # the boathouse over the water
+                       box(322.2, 3.5, v - 3.8, 337.3, 3.8, v + 3.8, "roof", solid=False, kind="shed_roof")), EDGE)
     # Along the paths: kiosks, photo spots and topiary stands at alternating edges every 15 m, so you can walk
     # a path but not see down it for more than a few dozen metres.
     for pts, w in PATHS:
@@ -1610,8 +1944,9 @@ def dress():
                 # the box's local x runs across the path (yaw = the path's direction)
                 fr = free.ok(cu, cv, across, 2.4, yaw, 2.6, 0.8, -w, (4.0, 24.0, 326.0, 326.0))
                 if fr:
-                    obox(cu, 1.3, cv, across, 2.6, 2.4, yaw, col)
-                    obox(cu, 2.75, cv, across + 0.4, 0.3, 2.8, yaw, "roof", solid=False)
+                    with grouped("kiosk_row"):
+                        obox(cu, 1.3, cv, across, 2.6, 2.4, yaw, col, kind="kiosk")
+                        obox(cu, 2.75, cv, across + 0.4, 0.3, 2.8, yaw, "roof", solid=False, kind="kiosk_roof")
                 t += 11.0
     # The Hub: kiosks and photo spots round the carousel; the gate plaza: planters with topiary on stands.
     for k in range(10):
@@ -1619,15 +1954,15 @@ def dress():
         cu, cv = 180 + 13.5 * math.cos(a), 180 + 13.5 * math.sin(a)
         yaw = -math.degrees(a)
         place(cu, cv, 3.0, 2.0, yaw, 2.6, 0.5, -10.0,
-              lambda: (obox(cu, 1.3, cv, 3.0, 2.6, 2.0, yaw, rng.choice(("teal", "red", "yellow"))),
-                       obox(cu, 2.75, cv, 3.4, 0.3, 2.4, yaw, "roof", solid=False)))
+              lambda: (obox(cu, 1.3, cv, 3.0, 2.6, 2.0, yaw, rng.choice(("teal", "red", "yellow")), kind="kiosk"),
+                       obox(cu, 2.75, cv, 3.4, 0.3, 2.4, yaw, "roof", solid=False, kind="kiosk_roof")))
     for u in range(146, 216, 12):
         for v in (304.0, 316.0):
             if abs(u - 180) < 9:
                 continue
             place(u, v, 3.0, 3.0, 0.0, 2.4, 1.0, 1.0,
-                  lambda: (box(u - 1.5, 0, v - 1.5, u + 1.5, 2.4, v + 1.5, "concrete"),
-                           box(u - 1.3, 2.4, v - 1.3, u + 1.3, 3.4, v + 1.3, "bush", solid=False)))
+                  lambda: (box(u - 1.5, 0, v - 1.5, u + 1.5, 2.4, v + 1.5, "concrete", kind="topiary_stand"),
+                           box(u - 1.3, 2.4, v - 1.3, u + 1.3, 3.4, v + 1.3, "bush", solid=False, kind="bush")))
     # Rockwork in what is left of the open ground.
     for v in range(26, 326, 7):
         for u in range(8, 326, 7):
@@ -1756,6 +2091,7 @@ def lift_ground_floors():
             continue
         boxes[i] = (cx, cy, cz, sx, sy, sz, yaw, pitch, colour, 2)
         boxes.append((cx, cy + GROUND_LIFT, cz, sx, sy, sz, yaw, pitch, colour, 0))
+        box_meta.append(list(box_meta[i]))
 
 
 LAKE = (330.6, 120.0, M, 307.5)     # u0, v0, u1, v1 of the water
@@ -1784,8 +2120,8 @@ def town(u0, v0, u1, v1, rng, block, street, h0, h1, tall=0.0, tall_h=(0, 0), ke
                     bu0, bu1 = u + a * block + 2, u + c * block - 2
                     bv0, bv1 = v + b * block + 2, v + d * block - 2
                     h = rng.uniform(tall_h[0], tall_h[1]) if rng.random() < tall else rng.uniform(h0, h1)
-                    box(bu0, 0, bv0, bu1, h, bv1, rng.choice(colours), solid=False)
-                    box(bu0 + 0.6, h, bv0 + 0.6, bu1 - 0.6, h + 0.8, bv1 - 0.6, "far_roof", solid=False)
+                    box(bu0, 0, bv0, bu1, h, bv1, rng.choice(colours), solid=False, kind="town_wall")
+                    box(bu0 + 0.6, h, bv0 + 0.6, bu1 - 0.6, h + 0.8, bv1 - 0.6, "far_roof", solid=False, kind="town_roof")
             u += block + street
         v += block + street
 
@@ -1806,28 +2142,29 @@ def outside():
             if 0 < cu < M and 0 < cv < M:
                 continue
             if FAR_WATER[0] < cu < FAR_WATER[2] and FAR_WATER[1] < cv < FAR_WATER[3]:
-                box(a0, LAKE_BED, b0, a1, LAKE_Y, b1, "water", solid=False)
+                box(a0, LAKE_BED, b0, a1, LAKE_Y, b1, "water", solid=False, kind="far_water")
             else:
-                box(a0, -0.4, b0, a1, -0.02, b1, "field", solid=False)
+                box(a0, -0.4, b0, a1, -0.02, b1, "field", solid=False, kind="field")
     # A road round the fence (the park's ring road), and the bus loop's road going on south.
-    box(-20, -0.3, -20, -6, 0.0, M + 20, "asphalt", solid=False)                 # west
-    box(-20, -0.3, M + 6, FAR_WATER[0], 0.0, M + 20, "asphalt", solid=False)    # south
-    box(-20, -0.3, -20, FAR_WATER[0], 0.0, -6, "asphalt", solid=False)           # north, under the highway
-    box(150, -0.3, M + 20, 164, 0.0, M + 700, "asphalt", solid=False)            # the road south into town
-    box(-700, -0.3, 160, -20, 0.0, 174, "asphalt", solid=False)                   # the road west to the city
+    with kinded("road"):
+        box(-20, -0.3, -20, -6, 0.0, M + 20, "asphalt", solid=False)                 # west
+        box(-20, -0.3, M + 6, FAR_WATER[0], 0.0, M + 20, "asphalt", solid=False)    # south
+        box(-20, -0.3, -20, FAR_WATER[0], 0.0, -6, "asphalt", solid=False)           # north, under the highway
+        box(150, -0.3, M + 20, 164, 0.0, M + 700, "asphalt", solid=False)            # the road south into town
+        box(-700, -0.3, 160, -20, 0.0, 174, "asphalt", solid=False)                   # the road west to the city
     # The highway goes on both ways (deck, parapets, piers; over the water on the east).
     for a0, a1 in ((-OUT_R, 0.0), (M, M + OUT_R)):
-        box(a0, 7.0, 2.0, a1, 8.0, 20.0, "concrete", solid=False)
-        box(a0, 8.0, 2.0, a1, 9.0, 2.6, "concrete", solid=False)
-        box(a0, 8.0, 19.4, a1, 9.0, 20.0, "concrete", solid=False)
+        box(a0, 7.0, 2.0, a1, 8.0, 20.0, "concrete", solid=False, kind="highway_deck")
+        box(a0, 8.0, 2.0, a1, 9.0, 2.6, "concrete", solid=False, kind="parapet")
+        box(a0, 8.0, 19.4, a1, 9.0, 20.0, "concrete", solid=False, kind="parapet")
         u = a0 + 12
         while u < a1:
             low = LAKE_BED if FAR_WATER[0] < u < FAR_WATER[2] else 0.0
             for v in (3.5, 16.5):
-                box(u - 0.8, low, v - 0.8, u + 0.8, 7.0, v + 0.8, "concrete", solid=False)
+                box(u - 0.8, low, v - 0.8, u + 0.8, 7.0, v + 0.8, "concrete", solid=False, kind="pier")
             u += 36
     for u, v, col in ((-60, 6, "car_a"), (-210, 14, "car_b"), (420, 13, "car_b"), (700, 7, "car_a"), (-480, 8, "yellow")):
-        box(u - 4, 9.0, v - 1.3, u + 4, 11.8, v + 1.3, col, solid=False)
+        box(u - 4, 9.0, v - 1.3, u + 4, 11.8, v + 1.3, col, solid=False, kind="truck")
     # The town round the park: warehouses north of the highway, houses west and south, the far shore east.
     town(-420, -330, M, -40, rng, 46, 14, 6, 13)
     town(-480, -40, -40, M + 30, rng, 34, 12, 5, 10, tall=0.15, tall_h=(16, 30), keep_out=((-700, 150, -20, 184),))
@@ -1839,8 +2176,9 @@ def outside():
         v = rng.uniform(-260, 520)
         w = rng.uniform(22, 44)
         h = rng.uniform(45, 150)
-        box(u - w / 2, 0, v - w / 2, u + w / 2, h, v + w / 2, rng.choice(("far_wall", "concrete", "steel", "far_wall")), solid=False)
-        box(u - w / 2 + 2, h, v - w / 2 + 2, u + w / 2 - 2, h + 4, v + w / 2 - 2, "far_roof", solid=False)
+        box(u - w / 2, 0, v - w / 2, u + w / 2, h, v + w / 2, rng.choice(("far_wall", "concrete", "steel", "far_wall")), solid=False,
+            kind="skyline")
+        box(u - w / 2 + 2, h, v - w / 2 + 2, u + w / 2 - 2, h + 4, v + w / 2 - 2, "far_roof", solid=False, kind="skyline_roof")
     # Low hills all round, stepped like the rest of the game's blocks, far enough for the fog to soften them.
     cu, cv = HALF, HALF
     for k in range(28):
@@ -1852,12 +2190,12 @@ def outside():
         yaw = math.degrees(ang) + 90
         for step in range(3):
             f = 1 - step * 0.3
-            obox(hu, height * step / 3 + height / 6, hv, width * f, height / 3, 260 * f, yaw, "hill", solid=False)
+            obox(hu, height * step / 3 + height / 6, hv, width * f, height / 3, 260 * f, yaw, "hill", solid=False, kind="hill")
     # Keep players in: an invisible wall over the fence, up past anything they can climb (not drawn, flag 2).
     for u0, v0, u1, v1 in ((-0.4, -0.4, 0.2, M + 0.4), (M - 0.2, -0.4, M + 0.4, M + 0.4),
                            (-0.4, -0.4, M + 0.4, 0.2), (-0.4, M - 0.2, M + 0.4, M + 0.4)):
         x, z = G((u0 + u1) / 2, (v0 + v1) / 2)
-        boxes.append((x, (LAKE_BED + 80) / 2, z, u1 - u0, 80 - LAKE_BED, v1 - v0, 0.0, 0.0, C["fence"], 2))
+        _add((x, (LAKE_BED + 80) / 2, z, u1 - u0, 80 - LAKE_BED, v1 - v0, 0.0, 0.0, C["fence"], 2), "boundary")
 
 
 def terrain():
@@ -1901,7 +2239,112 @@ def lake_nodes():
     return subs, out
 
 
+# ---------------------------------------------------------------- the art pass: which model draws what
+
+# Groups that run across the map (the edge fence, the highway, the lake walk...): each of their boxes goes to the
+# model it stands in; every other group is drawn whole by the model its middle is in.
+LINEAR_GROUPS = ("fence", "highway", "lake_walk", "monorail", "flume", "hotel_garden")
+
+
+def _box_bounds(b):
+    cx, cy, cz, sx, sy, sz, yaw, pitch = b[:8]
+    if yaw or pitch:
+        r = 0.5 * math.sqrt(sx * sx + sy * sy + sz * sz)
+        return cx - r, cz - r, cx + r, cz + r
+    return cx - sx / 2, cz - sz / 2, cx + sx / 2, cz + sz / 2
+
+
+def assign_models():
+    """Each drawn box's model (None for the ground's paint and anything never drawn); the openings' models."""
+    ground = set(ground_paint)
+    spans = {}
+    for i, (b, (forced, kind, group, gid)) in enumerate(zip(boxes, box_meta)):
+        if gid and not forced and group not in LINEAR_GROUPS:
+            x0, z0, x1, z1 = _box_bounds(b)
+            s0 = spans.setdefault(gid, [x0, z0, x1, z1])
+            s0[:] = [min(s0[0], x0), min(s0[1], z0), max(s0[2], x1), max(s0[3], z1)]
+    group_model = {gid: region((sp[0] + sp[2]) / 2 + HALF, (sp[1] + sp[3]) / 2 + HALF) for gid, sp in spans.items()}
+    out = []
+    for i, (b, (forced, kind, group, gid)) in enumerate(zip(boxes, box_meta)):
+        if b[9] not in (0, 1) or i in ground:
+            out.append(None)
+        elif forced:
+            out.append(forced)
+        elif gid in group_model:
+            out.append(group_model[gid])
+        else:
+            out.append(region(b[0] + HALF, b[2] + HALF))
+    for o in openings:
+        if not o[0]:
+            o[0] = group_model.get(o[8]) or region((o[3] + o[4]) / 2 + HALF if o[1] == "x" else o[2] + HALF,
+                                                   o[2] + HALF if o[1] == "x" else (o[3] + o[4]) / 2 + HALF)
+    return out
+
+
+def write_models(owner):
+    """art_source/buildings/<model>.json for every model, park_ground.json for the ground; returns
+    {model: origin (x, z)} and the boxes with the flags the scene gets (a model's boxes hidden once it's built)."""
+    names = {i: n for n, i in C.items()}
+    os.makedirs(MODEL_JSON_DIR, exist_ok=True)
+    members = {}
+    for i, m in enumerate(owner):
+        if m:
+            members.setdefault(m, []).append(i)
+    origins = {}
+    for m, ids in sorted(members.items()):
+        xs = [v for i in ids for v in _box_bounds(boxes[i])[0::2]]
+        zs = [v for i in ids for v in _box_bounds(boxes[i])[1::2]]
+        ox, oz = round((min(xs) + max(xs)) / 2), round((min(zs) + max(zs)) / 2)
+        origins[m] = (ox, oz)
+        bx0, bz0, bx1, bz1 = min(xs) - 1.0, min(zs) - 1.0, max(xs) + 1.0, max(zs) + 1.0
+        rows = []
+        for i in ids:
+            b = boxes[i]
+            forced, kind, group, gid = box_meta[i]
+            rows.append({"pos": [round(b[0] - ox, 3), round(b[1], 3), round(b[2] - oz, 3)],
+                         "size": [round(v, 3) for v in b[3:6]], "yaw": round(b[6], 3), "pitch": round(b[7], 3),
+                         "colour": names[b[8]], "solid": b[9] == 1, "kind": kind, "group": group, "gid": gid})
+        opens = [{"axis": o[1], "at": round(o[2] - (oz if o[1] == "x" else ox), 3),
+                  "a0": round(o[3] - (ox if o[1] == "x" else oz), 3), "a1": round(o[4] - (ox if o[1] == "x" else oz), 3),
+                  "y0": round(o[5], 3), "y1": round(o[6], 3), "t": o[7], "gid": o[8], "kind": o[9],
+                  "door": o[10] < 0.05}
+                 for o in openings if o[0] == m]
+        inside = [[round(r[0] - ox, 3), round(r[1], 3), round(r[2] - oz, 3), round(r[3] - ox, 3), round(r[4], 3),
+                   round(r[5] - oz, 3)] for r in rooms if r[3] > bx0 and r[0] < bx1 and r[5] > bz0 and r[2] < bz1]
+        with open(os.path.join(MODEL_JSON_DIR, m + ".json"), "w") as f:
+            f.write('{"note": "Generated by tools/gen_park.py: the gray-box pieces this model draws, in Godot space (y up, '
+                    '-z north) relative to the model\'s origin.",\n"map": "park",\n'
+                    f'"origin": [{ox}, 0, {oz}],\n"openings": [\n' + ",\n".join(json.dumps(o) for o in opens) + '\n],\n'
+                    '"rooms": [\n' + ",\n".join(json.dumps(r) for r in inside) + '\n],\n'
+                    '"boxes": [\n' + ",\n".join(json.dumps(r) for r in rows) + "\n]}\n")
+    paint_rows = [{"pos": [round(boxes[i][0], 3), round(boxes[i][1], 3), round(boxes[i][2], 3)],
+                   "size": [round(v, 3) for v in boxes[i][3:6]], "yaw": round(boxes[i][6], 3),
+                   "colour": names[boxes[i][8]]} for i in ground_paint]
+    floors = [[round(r[0], 3), round(r[2], 3), round(r[3], 3), round(r[5], 3)] for r in rooms if abs(r[1]) < 0.05]
+    # the footpaths as lines with round joins, and the Hub's round plaza (its paint is too thin to be a box)
+    path_rows = [{"points": [list(G(u, v)) for u, v in pts], "width": w} for pts, w in PATHS]
+    plazas = [[*G(180, 180), 21.0]]
+    with open(GROUND_JSON, "w") as f:
+        f.write('{"note": "Generated by tools/gen_park.py: the flat paint on the park\'s ground (Godot metres) and the '
+                'ground-floor rooms (x0, z0, x1, z1), for art_source/scripts/make_park.py ground.",\n'
+                f'"size": {fmt(M)},\n"paths": {json.dumps(path_rows)},\n"plazas": {json.dumps(plazas)},\n'
+                '"paint": [\n' + ",\n".join(json.dumps(r) for r in paint_rows) + '\n],\n'
+                '"footprints": ' + json.dumps([[round(G(f[0], f[1])[0], 3), round(G(f[0], f[1])[1], 3), round(G(f[2], f[3])[0], 3),
+                                                round(G(f[2], f[3])[1], 3)] for f in footprints]) + ',\n'
+                '"rooms": [\n' + ",\n".join(json.dumps(r) for r in floors) + "\n]}\n")
+    built = {m for m in members if os.path.exists(model_path(m))}
+    ground_built = os.path.exists(GROUND_MASK)
+    ground = set(ground_paint)
+    out = []
+    for i, b in enumerate(boxes):
+        hide = (owner[i] in built) or (i in ground and ground_built)
+        out.append(b[:9] + ({1: 2, 0: 3}[b[9]],) if hide and b[9] in (0, 1) else b)
+    return origins, built, out
+
+
 def write_scene():
+    origins, built, drawn = write_models(assign_models())
+    shown = sorted(built)
     xs, zs, hs, cells = terrain()
     subs, lake = lake_nodes()
     scenes = {"crate": "res://scenes/loot_crate.tscn", "locker": "res://scenes/loot_locker.tscn",
@@ -1915,6 +2358,13 @@ def write_scene():
     for n, (kind, p) in enumerate(scenes.items(), start=3):
         ids[kind] = f"{n}_{kind}"
         out.append(f'[ext_resource type="PackedScene" path="{p}" id="{ids[kind]}"]')
+    ground_built = os.path.exists(GROUND_MASK)
+    if ground_built:     # (art pass: the paved, path, asphalt and lawn ground, assets/materials/park_ground.tres)
+        out.append('[ext_resource type="Material" path="res://assets/materials/park_ground.tres" id="12_ground"]')
+    if shown:
+        out.append('[ext_resource type="Script" path="res://scripts/pixel_model.gd" id="m_pixel"]')
+    for m in shown:
+        out.append(f'[ext_resource type="PackedScene" path="res://assets/models/buildings/{m}.glb" id="m_{m}"]')
     out += [""] + subs
     out += ["; Generated by tools/gen_park.py: edit that script and re-run it, don't edit this file.", "",
             '[node name="Park" type="Node3D"]',
@@ -1928,9 +2378,9 @@ def write_scene():
             '[node name="Blocks" type="StaticBody3D" parent="Level"]',
             'script = ExtResource("1_boxmap")',
             "colors = PackedColorArray(" + ", ".join(f"{fmt(r)}, {fmt(g)}, {fmt(b)}, 1" for _, (r, g, b) in COLOURS) + ")",
-            "boxes = PackedFloat32Array(" + ", ".join(fmt(v) for b in boxes for v in b) + ")",
+            "boxes = PackedFloat32Array(" + ", ".join(fmt(v) for b in drawn for v in b) + ")",
             "colour_names = PackedStringArray(" + ", ".join(f'"{name}"' for name, _ in COLOURS) + ")",
-            f"terrain_colour = {C['paving']}",
+            f"terrain_colour = {C['paving']}"] + (['ground_material = ExtResource("12_ground")'] if ground_built else []) + [
             "terrain_xs = PackedFloat32Array(" + ", ".join(fmt(x) for x in xs) + ")",
             "terrain_zs = PackedFloat32Array(" + ", ".join(fmt(z) for z in zs) + ")",
             "terrain_heights = PackedFloat32Array(" + ", ".join(fmt(h) for h in hs) + ")",
@@ -1941,6 +2391,11 @@ def write_scene():
         out += [f'[node name="{name}" type="StaticBody3D" parent="Level"]', f"transform = {xform(x, y, z)}",
                 'script = ExtResource("9_switch")', f'switch_id = "{sid}"', f'prompt_text = "{text}"']
         out += ([f"open_delay = {fmt(delay[0])}"] if delay else []) + [""]
+    if shown:
+        out += ['[node name="Models" type="Node3D" parent="Level"]', ""]
+    for m in shown:
+        out += [f'[node name="{m}" parent="Level/Models" instance=ExtResource("m_{m}")]',
+                f"transform = {xform(origins[m][0], 0.0, origins[m][1])}", 'script = ExtResource("m_pixel")', ""]
     out += ['[node name="Ladders" type="Node3D" parent="Level"]', ""]
     for i, (x, y, z, yaw, height, place) in enumerate(ladders):
         out += [f'[node name="Ladder{i + 1}" parent="Level/Ladders" instance=ExtResource("{ids["ladder"]}")]',
@@ -1976,21 +2431,26 @@ def write_scene():
 
 def main():
     edges()
-    hotel()
-    monorail()
+    with modeled("park_hotel"):
+        hotel()
+        monorail()
     gate()
     paths()
     hub()
-    staff_tunnel()
+    with modeled("park_tunnel"):
+        staff_tunnel()
     frontier()
     theater()
     midway()
     stalls()
     haunted_house()
     west_rides()
-    coaster()
-    drop_tower()
-    sky_wheel()
+    with modeled("park_coaster"):
+        coaster()
+    with modeled("park_drop_tower"):
+        drop_tower()
+    with modeled("park_sky_wheel"):
+        sky_wheel()
     stunt_arena()
     backlot()
     splash_zone()
