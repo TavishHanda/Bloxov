@@ -64,6 +64,10 @@ def wagon(m, row):
         blk(a - 0.06, a + 0.06, r + 0.04, bed0, -W / 2 + 0.3, W / 2 - 0.3, "pk_wood_dark")      # the bolster
         for w in (-W / 2 + 0.1, W / 2 - 0.1):
             cyl_wheel(m, P(a, r, w), sd, r, 0.08, spokes=True, sides=12)
+    # the reach pole down the middle, a cross bar at each end
+    rod(m, P(-L / 2 + 0.05, 0.22, 0.0), P(L / 2 - 0.05, 0.22, 0.0), 0.12, "pk_wood_dark")
+    for a in (-L / 2 + 0.08, L / 2 - 0.08):
+        blk(a - 0.05, a + 0.05, 0.12, 0.3, -W / 2 + 0.3, W / 2 - 0.3, "pk_wood_dark")
     # the load: barrels and a crate
     rng = S._h(m.name, row["gid"], "wagon")
     for k, a in enumerate((-L / 2 + 0.55, -L / 2 + 1.15)):
@@ -89,11 +93,15 @@ def wall_face(m, x0, z0, x1, z1, n, h):
     return Face(m, (x0, 0.0, z0), n, x1 - x0, h)
 
 
-def cornice(f, y, a0=0.0, a1=None):
+def cornice(f, y, a0=0.0, a1=None, skip=None):
+    """A plank cornice on brackets (no bracket over a board: skip = (a0, a1))."""
     a1 = f.w if a1 is None else a1
     f.block(a0 - 0.1, a1 + 0.1, y, y + 0.22, 0.0, 0.22, "pk_wood_dark")
     a = a0 + 0.3
     while a < a1 - 0.2:
+        if skip and skip[0] - 0.1 < a < skip[1] + 0.1:
+            a += 0.8
+            continue
         f.block(a - 0.05, a + 0.05, y - 0.22, y, 0.0, 0.14, "pk_wood_dark")
         a += 0.8
 
@@ -158,7 +166,7 @@ def details(m):
         gz = (g.base[2] - zd) if g.r[2] < 0 else (zd - g.base[2])
         bw, bh = SIGN_SIZE[S.set_sign(key)]
         sign_on(g, S.set_sign(key), gz, h - 0.35 - bh, 0.0, 0.06, edge="pk_wood_dark")
-        cornice(g, h - 0.28)
+        cornice(g, h - 0.28, skip=(gz - bw / 2, gz + bw / 2))
     # ---- the chuck wagon (the food court): its board on the roof, awnings over the serving windows (north side)
     fr = [r for r in m.rows_of("roof") if r.get("group") == "food_court"][0]
     c, s = fr["pos"], fr["size"]

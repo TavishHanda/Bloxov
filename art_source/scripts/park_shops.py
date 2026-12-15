@@ -880,7 +880,7 @@ def kiosk_roof(m, row, owner=None):
     y0 = row["pos"][1] - row["size"][1] / 2
     for dd in ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1)):
         f = row_face(m, row, dd)
-        valance(m, f.P(0.0, 0.0, 0.01), f.P(f.w, 0.0, 0.01), 0.24, f.n, cloth)
+        valance(m, f.P(0.0, 0.0, 0.0), f.P(f.w, 0.0, 0.0), max(0.08, min(0.24, y0 - 2.5)), f.n, cloth)
     top = row["pos"][1] + row["size"][1] / 2
     c = (row["pos"][0], top, row["pos"][2])
     t = lk["topper"]
@@ -888,7 +888,7 @@ def kiosk_roof(m, row, owner=None):
     if t == "tub":                    # a striped popcorn tub, popcorn heaped on it
         frustum(m, c, 0.32, 0.42, 0.7, "pk_awning_red", sides=8, top=True, cap_mat="pk_cloth_yellow")
         for dx, dz, r in ((0, 0, 0.3), (0.15, 0.1, 0.18), (-0.15, -0.05, 0.2), (0.0, -0.18, 0.16)):
-            frustum(m, (c[0] + dx, c[1] + 0.68, c[2] + dz), r, r * 0.4, r * 0.9, "pk_cloth_yellow", sides=6)
+            frustum(m, (c[0] + dx, c[1] + 0.7, c[2] + dz), r, r * 0.4, r * 0.9, "pk_cloth_yellow", sides=6)
     elif t == "cone":                 # an ice-cream cone and its scoops
         frustum(m, c, 0.18, 0.18, 0.12, "pk_steel_grey", sides=6)
         frustum(m, (c[0], c[1] + 0.12, c[2]), 0.02, 0.34, 0.8, "pk_planks", sides=8, top=False)
@@ -998,9 +998,12 @@ def cart(m, row):
     for z in (-0.4, 0.4):                                                                          # the handle
         rod(m, P(hl - 0.25, 0.95, z), P(hl - 0.04, 1.0, z), 0.04, "pk_iron")
     rod(m, P(hl - 0.04, 1.0, -0.45), P(hl - 0.04, 1.0, 0.45), 0.05, "pk_wood_dark")
-    # a glass display box on top, between the awning's posts
-    bx(-hl + 0.35, hl - 0.6, H, H + 0.3, -D / 2 + 0.2, D / 2 - 0.2,
-       lambda n, mid, q: "pk_steel_grey" if n[1] > 0.7 else "pk_glass_dark")
+    # two legs under the awning's posts at the handle end (the body stops short of it)
+    for z in (-1, 1):
+        rod(m, P(hl - 0.06, 0.0, z * (D / 2 - 0.06)), P(hl - 0.06, H, z * (D / 2 - 0.06)), 0.06, "pk_iron")
+    # a glass display window in the top of the body (2 cm proud)
+    bx(-hl + 0.35, hl - 0.6, H, H + 0.02, -D / 2 + 0.2, D / 2 - 0.2,
+       lambda n, mid, q: "pk_glass_dark" if n[1] > 0.7 else "pk_iron")
     for z in (-1, 1):
         f = row_face(m, row, (0, 0, z))
         key = text_sign(lk["name"], lk["style"], *CART_BOARD)
@@ -1045,14 +1048,15 @@ def cart_awning(m, row):
     cloth = "pk_awning_" + {"red": "red", "yellow": "yellow", "teal": "teal"}.get(row["colour"], "red")
     if row.get("group") == "maintenance_cart":
         cloth = "pk_awning_yellow"
-    m.box(c, (s[0], 0.06, s[2]), lambda n, mid, q: cloth if n[1] > 0.7 else ("pk_iron" if n[1] < -0.7 else cloth),
-          yaw=yaw, cull=False)
+    yb = c[1] - s[1] / 2                     # (the frame sits on the posts' tops)
+    m.box((c[0], yb + 0.03, c[2]), (s[0], 0.06, s[2]), lambda n, mid, q: cloth if n[1] > 0.7 else
+          ("pk_iron" if n[1] < -0.7 else cloth), yaw=yaw, cull=False)
     def P(x, y, z):
         o = rot((x, 0.0, z), yaw, 0.0)
         return (c[0] + o[0], y, c[2] + o[2])
     hx, hz = s[0] / 2, s[2] / 2
-    ridge = c[1] + 0.03 + 0.35
-    yt = c[1] + 0.03
+    ridge = yb + 0.06 + 0.35
+    yt = yb + 0.06
     for z in (-1, 1):
         pts = [P(-hx, yt, z * hz), P(hx, yt, z * hz), P(hx, ridge, 0.0), P(-hx, ridge, 0.0)]
         nn = norm(cross(v_sub(pts[1], pts[0]), v_sub(pts[3], pts[0])))
@@ -1064,7 +1068,7 @@ def cart_awning(m, row):
         m.b.poly(tri, rot((x, 0, 0), yaw, 0.0), cloth, m.uv())
     for dd in ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1)):
         f = row_face(m, {"pos": c, "size": s, "yaw": yaw}, dd)
-        valance(m, f.P(0.0, 0.0, 0.005), f.P(f.w, 0.0, 0.005), 0.16, f.n, cloth)
+        valance(m, f.P(0.0, 0.0, 0.0), f.P(f.w, 0.0, 0.0), 0.16, f.n, cloth)
     return True
 
 
@@ -1081,7 +1085,7 @@ def awning(m, row):
     counter = [r for r in m.data["boxes"] if r.get("gid") == row["gid"] and r.get("kind") == "counter"]
     for dd in ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1)):
         f = row_face(m, row, dd)
-        valance(m, f.P(0.0, 0.0, 0.01), f.P(f.w, 0.0, 0.01), 0.3, f.n, cloth)
+        valance(m, f.P(0.0, 0.0, 0.0), f.P(f.w, 0.0, 0.0), 0.3, f.n, cloth)
     if not counter:
         return True
     k = counter[0]

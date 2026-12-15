@@ -88,7 +88,6 @@ def coffin(m, row):
         if dot3(cross(v_sub(p[1], p[0]), v_sub(p[3], p[0])), nn) < 0:
             p = list(reversed(p))
         m.b.poly(p, nn, "pk_planks_dark", m.uv())
-    m.box((c[0], yt - 0.12, c[2]), (L - 0.3, 0.04, 0.02), solid("pk_brass"), cull=False)
     return True
 
 
@@ -105,10 +104,13 @@ def kart(m, row):
         rod(m, (x, y0 + r, z0 + 0.16), (x, y0 + r, z1 - 0.16), 0.04, "pk_iron")
     m.box((c[0], y0 + 0.12, c[2]), (s[0] - 0.5, 0.05, s[2] - 0.5), solid("pk_iron"), cull=False)      # the pan
     m.box((x1 - 0.12, y0 + 0.2, c[2]), (0.22, 0.16, s[2] - 0.45), solid(paint))                      # the nose
-    m.box((c[0] + 0.25, y0 + 0.2, c[2]), (0.5, 0.12, 0.45), solid(paint))                             # the cowl
-    for z in (z0 + 0.3, z1 - 0.3):                                                                    # side pods
-        m.box((c[0] + 0.05, y0 + 0.22, z), (0.8, 0.12, 0.12), solid(paint))
-    m.box((c[0] - 0.3, y0 + 0.24, c[2]), (0.35, 0.1, 0.36), solid("pk_rubber"))                     # seat
+    # the front fairing (up over the driver's legs) and its number plate
+    m.box((c[0] + 0.42, y0 + 0.28, c[2]), (0.66, 0.16, 0.9), lambda n, mid, q: None if n[1] < -0.7 else paint)
+    m.box((x1 - 0.2, y0 + 0.42, c[2]), (0.04, 0.24, 0.5), solid("pk_steel_white"))
+    for z in (z0 + 0.2, z1 - 0.2):                                                                    # side pods
+        m.box((c[0] + 0.05, y0 + 0.35, z), (0.8, 0.14, 0.16), lambda n, mid, q: None if n[1] < -0.7 else paint)
+        m.box((c[0] + 0.05, y0 + 0.2, z), (0.06, 0.16, 0.04), solid("pk_iron"))
+    m.box((c[0] - 0.3, y0 + 0.195, c[2]), (0.35, 0.1, 0.36), solid("pk_rubber"))                     # seat
     m.box((c[0] - 0.48, y0 + 0.42, c[2]), (0.08, 0.36, 0.36), solid("pk_rubber"))
     rod(m, (c[0] + 0.35, y0 + 0.2, c[2]), (c[0] + 0.12, y0 + 0.5, c[2]), 0.03, "pk_iron")
     m.box((c[0] + 0.1, y0 + 0.52, c[2]), (0.04, 0.05, 0.3), solid("pk_rubber"))
@@ -147,6 +149,9 @@ def pirate_hull(m, row):
     c, s = row["pos"], row["size"]
     L, H, W = s[0], s[1], s[2]
     yb, yt = c[1] - H / 2, c[1] + H / 2
+    # the ride's steel cradle under the hull (the box's whole underside: you can reach up to it)
+    m.box((c[0], yb + 0.1, c[2]), (L, 0.2, W), lambda n, mid, q: "pk_steel_blue" if n[1] < 0.7 else None)
+    yb += 0.2
     xs = [-L / 2, -L / 2 + 0.6, -L / 2 + 2.0, -2.0, 0.0, 2.0, L / 2 - 3.0, L / 2 - 1.4, L / 2]
     hw = [W * 0.36, W * 0.45, W * 0.5, W * 0.5, W * 0.5, W * 0.5, W * 0.44, W * 0.3, 0.02]
     keel = 0.45                                      # (the keel's half-width relative to the top: the sides lean in)
