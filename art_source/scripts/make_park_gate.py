@@ -161,8 +161,28 @@ def details(m):
     tx0, tx1, tz0, tz1, top = X(186), X(194), Z(297), Z(311), 19.45
     m.box(((tx0 + tx1) / 2, top - 0.35, (tz0 + tz1) / 2), (tx1 - tx0 + 0.3, 0.3, tz1 - tz0 + 0.3),
           lambda n, mid, q: None if n[1] > 0.7 else ("pk_coping" if n[1] < -0.7 else "pk_coping"), cull=False)
-    gable_roof(m, tx0 + 0.3, tx1 - 0.3, tz0 + 0.6, tz1 - 0.6, top + 0.05, 26.0, "pk_shingles", eave=0.25)
-    for z in (tz0 + 0.6, tz1 - 0.6):                                  # the ridge's finials
+    gable_roof(m, tx0 + 0.3, tx1 - 0.3, tz0 - 0.15, tz1 + 0.15, top + 0.05, 26.0, "pk_shingles", eave=0.25)
+    # stone string courses and quoins up the brick shaft (all above 5 m: out of reach)
+    for f in (Face(m, (tx0 - 0.15, 0.0, tz1 + 0.15), (0.0, 0.0, 1.0), tx1 - tx0 + 0.3, top),
+              Face(m, (tx1 + 0.15, 0.0, tz0 - 0.15), (0.0, 0.0, -1.0), tx1 - tx0 + 0.3, top),
+              Face(m, (tx1 + 0.15, 0.0, tz1 + 0.15), (1.0, 0.0, 0.0), tz1 - tz0 + 0.3, top),
+              Face(m, (tx0 - 0.15, 0.0, tz0 - 0.15), (-1.0, 0.0, 0.0), tz1 - tz0 + 0.3, top)):
+        for y in (8.0, 12.5):
+            f.block(-0.05, f.w + 0.05, y, y + 0.3, 0.0, 0.05, "pk_coping")
+        for a0, a1 in ((-0.05, 0.55), (f.w - 0.55, f.w + 0.05)):
+            y = 7.0
+            while y < top - 0.8:
+                if not (7.6 < y < 8.6 or 12.1 < y < 13.1):
+                    f.block(a0 if (int(y / 0.6) % 2 == 0) else a0 + (0.0 if a0 < 0 else 0.2),
+                            a1 if (int(y / 0.6) % 2 == 0) else a1 - (0.2 if a0 < 0 else 0.0),
+                            y, y + 0.5, 0.0, 0.04, "pk_block_buff")
+                y += 0.6
+    # stone knee brackets under the clock balcony (it hangs off the tower's south face)
+    for x in (tx0 + 0.4, (tx0 + tx1) / 2, tx1 - 0.4):
+        for k in range(4):
+            dz = 0.6 * (k + 1)
+            m.box((x, 15.755 - 0.175 - 0.35 * (3 - k), tz1 + 0.15 + dz / 2), (0.3, 0.35, dz), solid("pk_coping"))
+    for z in (tz0 - 0.15, tz1 + 0.15):                                  # the ridge's finials
         frustum(m, ((tx0 + tx1) / 2, 25.9, z), 0.06, 0.06, 0.9, "pk_iron", sides=6)
         frustum(m, ((tx0 + tx1) / 2, 26.8, z), 0.14, 0.0, 0.3, "pk_brass", sides=6)
     rod(m, ((tx0 + tx1) / 2, 26.02, tz0 + 0.35), ((tx0 + tx1) / 2, 26.02, tz1 - 0.35), 0.12, "pk_iron")   # ridge cap
