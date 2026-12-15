@@ -1224,6 +1224,8 @@ OVER_OK = {"horse": "the carousel pole over a horse: the capsule stays 0.4 m off
                     "above a jump from the platform",
            "spinner_car": "the spinner's drop rod from the arm down to the middle of its car: 1 m in from the car's "
                           "2 m box, whose top (1.6 m) is above a jump",
+           "gondola": "a Sky Wheel gondola's hanger, straight up from the middle of its roof (the gondola's box, 2.2 m "
+                      "or more up, is above a jump)",
            "para_car": "the paratrooper seat's hanger rod: over its own car's box, 2.1 m up or more"}
 # Gray-box matters for the lead (need a collision or layout change, which art passes may not make): by kind, or by
 # node name for things that aren't park models.

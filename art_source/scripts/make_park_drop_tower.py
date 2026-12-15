@@ -90,12 +90,13 @@ STYLES["wall"] = _wall_hook
 
 # ------------------------------------------------------------------------------------------------ details
 def columns(m):
-    """Red corner posts the full height (8-sided, set into the corner so they stand at most 0.12 m off the walls)."""
+    """Red corner posts the full height (8-sided, set into the corner so they stand at most 0.14 m off the walls
+    and never reach into the stairwell)."""
     cx, cz = CORE
     for sx in (-1, 1):
         for sz in (-1, 1):
-            p = (sx * (cx - 0.14), 0.0, sz * (cz - 0.14))
-            tube(m, (p[0], 0.0, p[2]), (p[0], TOP + 0.35, p[2]), 0.28, "pk_ride_red", sides=8)
+            p = (sx * (cx - 0.06), 0.0, sz * (cz - 0.06))
+            tube(m, (p[0], 0.0, p[2]), (p[0], TOP + 0.35, p[2]), 0.2, "pk_ride_red", sides=8)
             blob(m, (p[0], TOP + 0.45, p[2]), 0.14, "pk_ride_red")
 
 
@@ -146,7 +147,7 @@ def carriage(m):
             m.box(P(0.3, 29.12), (0.44, 0.1, 0.52) if n[0] else (0.52, 0.1, 0.44), mat("pk_rubber"))
             m.box(P(0.25, 29.45), (0.14, 0.62, 0.46) if n[0] else (0.46, 0.62, 0.14), mat("pk_ride_yellow"))
             tube(m, P(0.12, 30.25), P(0.25, 29.8), 0.05, "pk_ride_yellow", sides=6)
-            rod(m, P(0.12, 28.95), P(0.48, 28.55), 0.06, 0.06, "pk_steel_grey")
+            rod(m, P(-0.05, 29.1), P(0.48, 28.55), 0.06, 0.06, "pk_steel_grey")
             m.box(P(0.52, 28.55), (0.12, 0.05, 0.5) if n[0] else (0.5, 0.05, 0.12), mat("pk_steel_grey"))
     # the carriage's top frame: a yellow cap on the ring with a light row
     for n, at, a, hw in sides:
@@ -155,7 +156,7 @@ def carriage(m):
 
 
 def deck_brackets(m):
-    """Brackets under the deck (from the core 3.5 m down out to its edge) and under the mid balcony."""
+    """Brackets under the deck (from the core 1.5 m down out to its edge) and under the mid balcony."""
     cx, cz = CORE
     for n, c, a, hw in faces():
         out = 4.0 - 0.15
@@ -163,7 +164,7 @@ def deck_brackets(m):
         nb = 3 if hw > 5 else 2
         for k in range(nb + 1):
             o = -hw + 0.4 + (span - 0.8) * k / nb
-            p0 = (c[0] + a[0] * o, DECK - 4.0, c[2] + a[2] * o)
+            p0 = (c[0] + a[0] * o, DECK - 1.5, c[2] + a[2] * o)
             p1 = (c[0] + n[0] * out + a[0] * o, DECK - 0.3, c[2] + n[2] * out + a[2] * o)
             rod(m, p0, p1, 0.22, 0.22, "pk_ride_red")
             rod(m, (c[0] + a[0] * o, DECK - 0.4, c[2] + a[2] * o), (p1[0], DECK - 0.4, p1[2]), 0.2, 0.3, "pk_ride_red")
@@ -203,6 +204,7 @@ def the_hat(m):
     # the beacon mast on the ridge
     tube(m, (0.0, ry - 0.1, 0.0), (0.0, ry + 2.4, 0.0), 0.12, "pk_steel_grey", sides=6)
     blob(m, (0.0, ry + 2.6, 0.0), 0.28, "pk_steel_red")
+    rod(m, (0.0, ry + 0.05, -ridge), (0.0, ry + 0.05, ridge), 0.12, 0.12, "pk_steel_grey")   # the ridge cap
     for zz in (-ridge, ridge):
         tube(m, (0.0, ry - 0.1, zz), (0.0, ry + 0.9, zz), 0.07, "pk_steel_grey", sides=6)
         blob(m, (0.0, ry + 1.0, zz), 0.16, "pk_steel_red")
@@ -220,7 +222,7 @@ def signs(m):
         cell, rect, (pw, ph) = R.SIGN_RECTS["drop_tall"]
         w = 1.7
         h = w * ph / pw
-        sign(m, "drop_tall", (0.0, 8.0 + h / 2, sz * (CORE[1] + 0.09)), (0, 0, sz), w, depth=0.18, back="pk_ride_red")
+        sign(m, "drop_tall", (0.0, 8.0 + h / 2, sz * (CORE[1] + 0.06)), (0, 0, sz), w, depth=0.12, back="pk_ride_red")
     # over the ground door (west face, z -6.6 .. -4.4, 2.4 m high)
     sign(m, "drop", (-(CORE[0] + 0.05), 2.82, -4.9), (-1, 0, 0), 4.4, depth=0.1, back="pk_ride_red")
 

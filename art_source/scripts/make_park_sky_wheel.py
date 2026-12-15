@@ -53,7 +53,7 @@ def gondola(m, row):
         m.box((c[0] + sx * (hx + 0.01), yb + 0.02, c[2]), (0.06, 0.08, s[2] - 0.1), mat("pk_ride_white"))
     # the capped roof (a low pyramid) and the hanger up to the cross axle between the rims
     R.cone(m, (c[0], 0, c[2]), 1.0, y1, 0.0, y1 + 0.12, 4, "pk_ride_white", phase=math.pi / 4)
-    pivot = y1 + 0.4
+    pivot = y1 + 0.5
     tube(m, (c[0], y1 + 0.05, c[2]), (c[0], pivot, c[2]), 0.07, "pk_steel_grey", sides=6)
     tube(m, (c[0], pivot, C[2] - DZ), (c[0], pivot, C[2] + DZ), 0.08, "pk_steel_grey", sides=6)
     return True
@@ -103,13 +103,17 @@ def wheel(m):
                 rod(m, P(a0 - ext / INNER, INNER, dz), P(a1 + ext / INNER, INNER, dz), 0.22, 0.22, "pk_ride_white")
             # the truss: a diagonal from the inner ring to the rim, every segment the other way
             q0, q1 = (P(a0, INNER, dz), P(a1, RIM - 0.15, dz)) if k % 2 else (P(a1, INNER, dz), P(a0, RIM - 0.15, dz))
-            if min(q0[1], q1[1]) > 2.9:
+            if min(q0[1], q1[1]) > 3.3:
                 rod(m, q0, q1, 0.12, 0.12, "pk_ride_white")
-            if C[1] + INNER * math.sin(a0) > 2.9:
+            if C[1] + INNER * math.sin(a0) > 3.3 and C[1] + RIM * math.sin(a0) > 3.0:
                 rod(m, P(a0, INNER, dz), P(a0, RIM - 0.15, dz), 0.14, 0.14, "pk_ride_white")
     # cross bars between the rims at every other node (out of reach), and the spokes
+    pivots = [(g["pos"][0], g["pos"][1] + g["size"][1] / 2 + 0.5) for g in m.rows_of("gondola")]
     for k in range(0, n, 2):
         a = 2 * math.pi * k / n
+        q = P(a, RIM - 0.1, 0.0)
+        if any(math.hypot(q[0] - px, q[1] - py) < 0.4 for px, py in pivots):
+            continue                       # (a gondola's own pivot shaft runs there)
         if C[1] + RIM * math.sin(a) > 3.2:
             rod(m, P(a, RIM - 0.1, -DZ), P(a, RIM - 0.1, DZ), 0.16, 0.16, "pk_ride_white")
         if C[1] + INNER * math.sin(a) > 3.2:

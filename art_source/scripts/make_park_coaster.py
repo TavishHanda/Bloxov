@@ -24,11 +24,11 @@ TRACKS = []
 def track(m, row):
     TRACKS.append(row)
     L = row["size"][2]
-    e = L / 2 + 0.1
+    e = L / 2 + 0.04                    # (a hair past the box end: closes the joins, never pokes out at bends)
     lift = abs(row["pitch"]) > 15 and row["pos"][0] < -76
     for x in (-0.55, 0.55):
         tube(m, local_pt(row, x, 0.21, -e), local_pt(row, x, 0.21, e), 0.09, "pk_steel_grey", sides=6)
-    tube(m, local_pt(row, 0, -0.06, -L / 2 - 0.2), local_pt(row, 0, -0.06, L / 2 + 0.2), 0.22, "pk_ride_red", sides=8)
+    tube(m, local_pt(row, 0, -0.06, -L / 2 - 0.04), local_pt(row, 0, -0.06, L / 2 + 0.04), 0.22, "pk_ride_red", sides=8)
     n = max(2, int(L / 1.2))
     for k in range(n):
         z = -L / 2 + (k + 0.5) * L / n
@@ -55,7 +55,7 @@ def post(m, row):
     c, s = row["pos"], row["size"]
     top = c[1] + s[1] / 2
     x, z = c[0], c[2]
-    m.box((x, 0.03, z), (0.72, 0.06, 0.72), mat("pk_conc_dark"))
+    m.box((x, 0.05, z), (0.72, 0.1, 0.72), mat("pk_conc_dark"))
     if top < 10.0:
         tube(m, (x, 0.0, z), (x, top, z), 0.3, "pk_ride_teal", sides=8, caps=(False, True))
         if top * 0.5 > 2.6:            # a collar half way up (a bolted splice)
@@ -108,12 +108,12 @@ def signs(m):
     # over the station's south door (z 46 wall, door x -31.1 .. -28.9, 2.4 m)
     sign(m, "cyclone", (-30.0, 3.05, 46.15 + 0.04), (0, 0, 1), 4.4, depth=0.08, back="pk_ride_red")
     # the big one stood on the roof's south edge (roof top 8.75, edge z 46.5), braced back onto the roof
-    w = 13.0
+    w = 7.5
     _, _, (pw, ph) = R.SIGN_RECTS["cyclone"]
     h = w * ph / pw
     yb = 8.75 + 0.35
     sign(m, "cyclone", (-30.0, yb + h / 2, 46.1), (0, 0, 1), w, depth=0.12, back="pk_ride_red")
-    for dx in (-5.5, -1.8, 1.8, 5.5):
+    for dx in (-3.0, 0.0, 3.0):
         rod(m, (-30.0 + dx, 8.75, 46.1), (-30.0 + dx, yb + 0.05, 46.1), 0.12, 0.12, "pk_steel_grey")
         rod(m, (-30.0 + dx, 8.75, 44.3), (-30.0 + dx, yb + h - 0.2, 46.0), 0.08, 0.08, "pk_steel_grey")
     R.blob(m, (-30.0 - w / 2 - 0.15, yb + h / 2, 46.1), 0.18, "pk_ride_yellow")
