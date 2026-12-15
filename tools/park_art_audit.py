@@ -7,7 +7,9 @@ collision faces are open air (invisible), what rays from reachable eyes hit firs
 is off what's under it. Later stages read the answers, then write <out>/report.txt and <out>/findings.json.
 Each finding: check, severity (high/med/low), pos (world x, y, z), what (model or box, material), detail, n.
 
-Whitelists (things meant to be that way) are the *_OK lists below: add to them by material or node name.
+Whitelists (things meant to be that way) are the *_OK lists below: add to them by material or node name; on the
+park, KIND_OK / FOR_LEAD judge a finding by the gray-box row it lies in (park_judge). After editing them,
+`python3 tools/park_art_audit.py out=<out> stage=judge` re-judges the last run without Godot.
 """
 
 import json
@@ -26,7 +28,8 @@ WALK_OK = ["bush", "leaves", "glass", "water", "sea", "lake", "pool", "ground", 
 # Pieces allowed to hang in the air (or float on nothing): lamps on cables, signs on wires, flags, birds, glass.
 FLOAT_OK = ["glass", "lamp", "light", "cable", "wire", "rope", "chain", "flag", "bunting", "balloon", "bird",
             "cloud", "sign", "banner", "smoke", "leaves", "water", "sea", "lake", "pool", "far_wall", "far_roof",
-            "hill", "field", "ladder"]
+            "hill", "field", "ladder",
+            "extract"]          # (the extract zones' beams and mast whips: game markers that hang by design)
 # Back faces it's fine to see (two-sided by design or see-through).
 SEE_OK = ["glass", "water", "sea", "lake", "pool", "leaves", "bush", "decal", "fence", "flag", "smoke", "grass",
           "foliage"]
@@ -1183,8 +1186,107 @@ def stage4(G=None, st=None):
     nxt(done=True, shots=views)
 
 
+# ------------------------------------------------------------------------------------------------- the park's own judgement
+# A park model is one mesh per zone, so names can't tell its pieces apart: on map=park each finding on a model is
+# matched to the gray-box row it lies in (art_source/buildings/<model>.json, written by tools/gen_park.py) and judged
+# by that row's kind. Whitelisted findings go to <out>/whitelisted.json with the reason; gray-box matters that need a
+# collision or layout change (frozen in art passes) go to <out>/for_lead.json. Neither counts as a finding.
+KIND_OK = {
+    "walk": {
+        "bush": "bushes are looks-only on purpose (you push through them; the gray box gives them no collision)",
+        "flume_water": "water: you wade or swim through it", "wave_water": "water: you wade or swim through it",
+        "pool_water": "water: you wade or swim through it", "far_water": "water",
+        "field": "the land outside the fence, below the park's ground (never reached)",
+        "hill": "the land outside the fence", "road": "the roads outside the fence, below the park's ground",
+        "marking": "paint on the ground",
+        "cart_awning": "1.9 m up and only 0.1 m past the cart under it: the capsule (0.4 m round, 1.8 m tall) stays "
+                       "0.4 m off the cart and fits under 1.9 m, and the 1.2 m cart is above a jump (0.99 m)",
+    },
+    "float": {
+        "marking": "paint on the ground", "flume_water": "water surface", "wave_water": "water surface",
+    },
+}
+# Gray-box matters for the lead (need a collision or layout change, which art passes may not make).
+FOR_LEAD = {}
+# The map's edge: invisible walls round the play area on purpose (as on every map).
+EDGE = 180.0
+# Walk findings this close to player collision: the eye sits on the capsule's axis, at least its radius (0.4 m) from
+# any collision, so a surface within 0.15 m of collision is 0.25 m or more from every eye (door and window frames,
+# sills, eaves, the corner fills at wall ends: art detail proud of a wall by design).
+WALK_NEAR_OK = "0.05-0.15 m"
+
+
+def _park_rows():
+    rows = {}
+    base = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "art_source", "buildings")
+    if not os.path.isdir(base):
+        return rows
+    for f in os.listdir(base):
+        if not (f.startswith("park_") and f.endswith(".json")):
+            continue
+        d = json.load(open(os.path.join(base, f)))
+        if "origin" not in d:
+            continue
+        ox, _, oz = d["origin"]
+        rows[f[:-5]] = [(b, (b["pos"][0] + ox, b["pos"][1], b["pos"][2] + oz)) for b in d["boxes"]]
+    return rows
+
+
+def _row_at(rows, pos, tol=0.4):
+    """The gray-box row a point lies in (or the nearest within tol m): its kind, or ""."""
+    best = (tol, "")
+    for b, c in rows:
+        s = b["size"]
+        d = [pos[0] - c[0], pos[1] - c[1], pos[2] - c[2]]
+        if abs(d[0]) > max(s) + tol or abs(d[2]) > max(s) + tol or abs(d[1]) > max(s) + tol:
+            continue
+        # into the box's frame: undo yaw (about y), then pitch (about x)
+        ya, pi = math.radians(b.get("yaw", 0.0)), math.radians(b.get("pitch", 0.0))
+        x = d[0] * math.cos(ya) - d[2] * math.sin(ya)
+        z = d[0] * math.sin(ya) + d[2] * math.cos(ya)
+        y = d[1] * math.cos(pi) + z * math.sin(pi)
+        z = -d[1] * math.sin(pi) + z * math.cos(pi)
+        q = [max(abs(x) - s[0] / 2, 0.0), max(abs(y) - s[1] / 2, 0.0), max(abs(z) - s[2] / 2, 0.0)]
+        dist = math.sqrt(sum(v * v for v in q))
+        if dist < best[0] or (dist == 0.0 and best[0] == 0.0 and not b.get("solid")):
+            best = (dist, b.get("kind") or "")
+    return best[1]
+
+
+def park_judge(fs):
+    """Splits findings into (kept, whitelisted, for_lead) for map=park."""
+    if O.get("map", "park") != "park":
+        return fs, [], []
+    rows = _park_rows()
+    keep, ok, lead = [], [], []
+    for f in fs:
+        model = f["what"].split(" ")[0]
+        kind = _row_at(rows[model], f["pos"]) if model in rows else ""
+        f["kind"] = kind
+        why = None
+        if f["check"] == "walk" and WALK_NEAR_OK in f["detail"]:
+            why = "within 0.15 m of collision: 0.25 m or more from every eye"
+        elif kind in KIND_OK.get(f["check"], {}):
+            why = KIND_OK[f["check"]][kind]
+        elif f["check"] == "invisible" and max(abs(f["pos"][0]), abs(f["pos"][2])) >= EDGE:
+            why = "the map's edge wall"
+        if (f["check"], kind) in FOR_LEAD:
+            f["why"] = FOR_LEAD[(f["check"], kind)]
+            lead.append(f)
+        elif why:
+            f["why"] = why
+            ok.append(f)
+        else:
+            keep.append(f)
+    return keep, ok, lead
+
+
 def write_report(G, st):
     fs = st["findings"]
+    json.dump(fs, open(os.path.join(OUT, "findings_all.json"), "w"), indent=0)
+    fs, ok, lead = park_judge(fs)
+    json.dump(ok, open(os.path.join(OUT, "whitelisted.json"), "w"), indent=0)
+    json.dump(lead, open(os.path.join(OUT, "for_lead.json"), "w"), indent=0)
     json.dump(fs, open(os.path.join(OUT, "findings.json"), "w"), indent=0)
     checks = ["zfight", "walk", "see", "float", "uv", "invisible"]
     lines = ["Map art audit: map=%s  only=%s%s%s" % (O.get("map", "park"), O["only"],
@@ -1200,7 +1302,11 @@ def write_report(G, st):
         lines.append("%-10s %6d %6d %6d" % (c, *cnt))
     total = len(fs)
     lines.append("")
-    lines.append("ART AUDIT: " + ("OK" if total == 0 else "%d findings" % total))
+    lines.append("ART AUDIT: " + ("OK" if total == 0 else "%d findings" % total) +
+                 "  (%d whitelisted, %d gray-box for the lead)" % (len(ok), len(lead)))
+    for key in sorted({(f["check"], f.get("kind", "")) for f in lead}):
+        sel = [f for f in lead if (f["check"], f.get("kind", "")) == key]
+        lines.append("  lead: %d x %s %s, e.g. at (%.1f, %.1f, %.1f) -- %s" % (len(sel), *key, *sel[0]["pos"], sel[0]["why"]))
     for c in checks:
         sel = [f for f in fs if f["check"] == c]
         if not sel:
@@ -1208,14 +1314,29 @@ def write_report(G, st):
         lines.append("")
         lines.append("== %s (%d) ==" % (c, len(sel)))
         for f in sel[:int(O.get("lines", "60"))]:
-            lines.append("  %-4s at (%7.2f, %6.2f, %7.2f)  %s  -- %s%s" % (
-                f["severity"], *f["pos"], f["what"], f["detail"], ("  [%s.png]" % f["shot"]) if "shot" in f else ""))
+            lines.append("  %-4s at (%7.2f, %6.2f, %7.2f)  %s%s  -- %s%s" % (
+                f["severity"], *f["pos"], f["what"], (" {%s}" % f["kind"]) if f.get("kind") else "", f["detail"],
+                ("  [%s.png]" % f["shot"]) if "shot" in f else ""))
         if len(sel) > int(O.get("lines", "60")):
             lines.append("  ... %d more in findings.json" % (len(sel) - int(O.get("lines", "60"))))
     open(os.path.join(OUT, "report.txt"), "w").write("\n".join(lines) + "\n")
     print("\n".join(lines[:4 + len(checks) + 3]))
 
 
+def rejudge():
+    """stage=judge: re-run the park's judgement on <out>/findings_all.json (no Godot) after editing the lists above."""
+    class _G(dict):
+        pass
+    head = open(os.path.join(OUT, "report.txt")).read().splitlines()[1]
+    n = [int(t) for t in head.replace("(", " ").replace(")", " ").replace(",", " ").split() if t.isdigit()]
+    G = {"P": [0] * n[0], "CP": [0] * n[1], "floors": np.array([[0, 0, 0, 1, 0]] * 0)}
+    G["floors"] = np.zeros((n[2], 5)); G["floors"][:n[3], 3] = 1
+    write_report(G, {"findings": json.load(open(os.path.join(OUT, "findings_all.json")))})
+
+
 if __name__ == "__main__":
+    if O.get("stage") == "judge":
+        rejudge()
+        sys.exit(0)
     s = int(O.get("stage", "1"))
     {1: stage1, 2: stage2, 3: stage3, 4: stage4}.get(s, stage4)()

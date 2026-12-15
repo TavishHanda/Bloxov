@@ -31,6 +31,13 @@ const VIEWS := {
 	"close_saloon": [Vector3(149, 1.7, 259), Vector3(137.8, 2.5, 252), 70.0],
 	"close_cars": [Vector3(126, 1.7, 329), Vector3(119, 0.8, 337.5), 70.0],
 	"close_haunted": [Vector3(62, 1.7, 214), Vector3(39, 3, 206), 70.0],
+	# (art step 1, round 2): a door, paving and a kerb, an eave from under it, the hotel front, the lake edge, rides
+	"close_door": [Vector3(267, 1.7, 211), Vector3(265, 1.8, 205), 70.0],
+	"close_kerb": [Vector3(165, 1.7, 180), Vector3(162, 0, 176.4), 70.0],
+	"close_eave": [Vector3(57, 1.7, 153), Vector3(54.4, 4.4, 151), 70.0],
+	"close_hotel": [Vector3(38, 1.7, 182), Vector3(22, 3.5, 176), 70.0],
+	"close_lake": [Vector3(326, 1.7, 210), Vector3(340, 0, 216), 70.0],
+	"close_swings": [Vector3(204, 1.7, 162), Vector3(214, 5, 150), 70.0],
 }
 
 

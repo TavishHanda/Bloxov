@@ -51,7 +51,7 @@ def mix(a, b, t):
 
 
 # Base colours (mid-tone, weathered; nothing brighter than the sandstone at about #a09378 on a building).
-SAND, GREY, BUFF, BRICK = "877c66", "7f7e79", "857864", "784b3e"
+SAND, GREY, BUFF, BRICK = "6a6253", "6e6d68", "6b6356", "784b3e"   # muted: the locked sun lifts a lit wall ~1.6x (lit sand ~#ac9e88)
 CONC, CONC_DARK = "8a8780", "6c6a64"
 WOOD, WOOD_DARK, WOOD_GREY = "6e573f", "4c3b2b", "7d7568"
 PAINT = {   # faded amusement-park paint (ride steel, booths, trims, awnings)
@@ -112,7 +112,7 @@ def weeds(c, rng, joints, n=30):
 
 
 # ------------------------------------------------------------------------------------------------ masonry
-def blocks(base, bw=8, bh=4, joint=0.72, soot=True):
+def blocks(base, bw=8, bh=4, joint=0.64, soot=True):
     def paint(rng):
         """Masonry: blocks (bw x bh px, staggered), dark joints, a few blocks a shade off, soot at the foot, stains
         running from the joints, a few chips."""
@@ -138,7 +138,7 @@ def blocks(base, bw=8, bh=4, joint=0.72, soot=True):
         streaks(c, [shade(base, 0.8), shade(base, 0.86)], 10, rng, starts=(63, 47, 31), length=(3, 12))
         chips(c, [shade(base, 0.78), shade(base, 1.1)], 6, rng)
         if soot:
-            soot_bottom(c, base, rng, rows=6, strength=0.3)
+            soot_bottom(c, base, rng, rows=10, strength=0.45)
         return c
     return paint
 
@@ -365,16 +365,23 @@ def shutter(base):
 
 def stripes(a, b, width=8, vertical=True, scallop=False):
     def paint(rng):
-        """Awning canvas: faded stripes (50 cm), stained, a few tears showing the dark frame behind."""
+        """Painted stripes (awning canvas, booth boards; 50 cm): each stripe a faded flat coat with only its own soft
+        mottling (never the other colour sprinkled over it), a few chips down to grey primer, grime running down."""
         c = Canvas(64, 64, C(a))
         for y in range(64):
             for x in range(64):
                 k = x if vertical else y
-                if (k // width) % 2:
-                    c.put(x, y, C(b))
-        c.noise(0, 0, 64, 64, [shade(a, 0.88), shade(b, 0.9)], 0.1, rng)
-        streaks(c, [shade(a, 0.8), shade(b, 0.8), C("6b675d")], 12, rng, starts=(63,), length=(4, 18))
-        c.blotch([C("5e5a50"), shade(b, 0.85)], 6, rng, size=(2, 4))
+                col = b if (k // width) % 2 else a
+                v = rng.random()
+                c.put(x, y, shade(col, 0.95) if v < 0.1 else (shade(col, 1.03) if v < 0.16 else C(col)))
+        primer = C("6b675d")
+        chips(c, [primer, shade(b, 0.82)], 5, rng, size=(1, 2))
+        streaks(c, [shade(a, 0.86), shade(b, 0.86)], 8, rng, starts=(63,), length=(6, 20))
+        for x in range(64):        # a darker grubby band at the foot
+            for y in range(4):
+                if rng.random() < 0.35 - y * 0.08:
+                    k = x if vertical else y
+                    c.put(x, y, shade(b if (k // width) % 2 else a, 0.82))
         if scallop:
             for x in range(64):
                 if x % 8 in (0, 7):
@@ -908,19 +915,24 @@ def skyline(rng):
 
 
 def field(rng):
-    """The land round the park: dry rough grass and scrub."""
-    base = "7a7651"
+    """The land round the park: rough grass in the lawn's greens (seen from far off, so broad patches and mown strips
+    rather than fine noise, which a far mip would average to a flat mustard)."""
+    base = "56633a"
     c = Canvas(64, 64, C(base))
-    c.noise(0, 0, 64, 64, [shade(base, 0.88), shade(base, 1.1), C("6b7046")], 0.4, rng)
-    c.blotch([C("666b42"), C("85805a")], 12, rng, size=(4, 9))
+    for y in range(64):            # broad strips, 2 m, alternately a shade lighter
+        if (y // 16) % 2:
+            for x in range(64):
+                c.put(x, y, C("5e6a3f"))
+    c.noise(0, 0, 64, 64, [shade(base, 0.9), shade(base, 1.08), C("4d5a33")], 0.25, rng)
+    c.blotch([C("4a5631"), C("66703f"), C("6a6a44")], 14, rng, size=(4, 10))
     return c
 
 
 def hill(rng):
-    base = "6f7556"
+    base = "5a6440"
     c = Canvas(64, 64, C(base))
-    c.noise(0, 0, 64, 64, [shade(base, 0.9), shade(base, 1.08)], 0.35, rng)
-    c.blotch([C("62684b"), C("7b8060")], 12, rng, size=(4, 9))
+    c.noise(0, 0, 64, 64, [shade(base, 0.9), shade(base, 1.08)], 0.3, rng)
+    c.blotch([C("4c5636"), C("646a48"), C("5e5f4a")], 14, rng, size=(4, 10))
     return c
 
 
@@ -946,8 +958,8 @@ KIT = {
     "pk_shutter_yellow": shutter("94804e"),
     "pk_awning_red": stripes(PAINT["red"], "a39e8f"), "pk_awning_yellow": stripes(PAINT["yellow"], "a39e8f"),
     "pk_awning_teal": stripes(PAINT["teal"], "a39e8f"), "pk_awning_purple": stripes(PAINT["purple"], "a39e8f"),
-    "pk_booth_red": stripes(SIDING["red"], "958f80", width=8), "pk_booth_yellow": stripes(SIDING["yellow"], "958f80", width=8),
-    "pk_booth_teal": stripes(SIDING["teal"], "958f80", width=8), "pk_booth_purple": stripes(SIDING["purple"], "958f80", width=8),
+    "pk_booth_red": stripes(SIDING["red"], "8b8677", width=8), "pk_booth_yellow": stripes(SIDING["yellow"], "8b8677", width=8),
+    "pk_booth_teal": stripes(SIDING["teal"], "8b8677", width=8), "pk_booth_purple": stripes(SIDING["purple"], "8b8677", width=8),
     "pk_roof_tar": roof_tar, "pk_roof_corr": roof_corr("6f716f"), "pk_roof_red": roof_corr("7a4538"),
     "pk_shingles": shingles("4f4b48"), "pk_fascia": fascia("5b5e5c"), "pk_fascia_red": fascia(PAINT["red"]),
     "pk_fascia_yellow": fascia(PAINT["yellow"]), "pk_fascia_teal": fascia(PAINT["teal"]),

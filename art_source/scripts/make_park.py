@@ -37,7 +37,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_building as mb   # noqa: E402
 import bake_light            # noqa: E402
 import park_kit as K         # noqa: E402
-from make_building import Builder, uv_fit, dot, cross, v_sub, v_add, v_scale, norm   # noqa: E402
+from make_building import Builder, uv_fit, dot, cross, v_sub, v_add, v_scale, norm, rot   # noqa: E402
 from make_riptide import drop_buried   # noqa: E402
 
 ROOT = mb.ROOT
@@ -159,15 +159,19 @@ class ParkModel:
                 if b[0] <= q[0] <= b[3] and b[1] <= q[1] <= b[4] and b[2] <= q[2] <= b[5]:
                     return True
             return False
-        pts = [mid] + [tuple(m + (c - m) * 0.9 for m, c in zip(mid, q)) for q in corners]
+        c0, c1, c3 = corners[0], corners[1], corners[3]
+        lu, lv = math.dist(c0, c1), math.dist(c0, c3)
+        # samples 2 cm in from the edges (not 5 %: an eave 20 cm past a 5 m wall is under 5 % and was left open)
+        eu, ev = min(0.25, 0.02 / lu) if lu else 0.25, min(0.25, 0.02 / lv) if lv else 0.25
+        pts = [mid] + [tuple(c0[k] + (c1[k] - c0[k]) * u + (c3[k] - c0[k]) * v for k in range(3))
+                       for u in (eu, 1 - eu) for v in (ev, 1 - ev)]
         if not all(covered(p) for p in pts):
             return False
-        c0, c1, c3 = corners[0], corners[1], corners[3]
-        nu = max(2, min(60, int(math.dist(c0, c1) / 0.4) + 1))
-        nv = max(2, min(60, int(math.dist(c0, c3) / 0.4) + 1))
+        nu = max(2, min(60, int(lu / 0.4) + 1))
+        nv = max(2, min(60, int(lv / 0.4) + 1))
         for i in range(nu):
             for j in range(nv):
-                u, v = 0.05 + 0.9 * i / (nu - 1), 0.05 + 0.9 * j / (nv - 1)
+                u, v = eu + (1 - 2 * eu) * i / (nu - 1), ev + (1 - 2 * ev) * j / (nv - 1)
                 if not covered(tuple(c0[k] + (c1[k] - c0[k]) * u + (c3[k] - c0[k]) * v for k in range(3))):
                     return False
         return True
@@ -178,6 +182,8 @@ class ParkModel:
         def st(n, mid, corners):
             if n[1] < -0.7 and -0.5 <= mid[1] <= 0.021:
                 return None                           # (standing on the ground)
+            if self.outside and n[1] < 0.7 and max(q[1] for q in corners) <= 0.011:
+                return None                           # (the sides of the land and roads outside: under the ground)
             if cull and not yaw % 90 and not pitch and self.hidden(n, mid, corners):
                 return None
             got = style(n, mid, corners)
@@ -424,6 +430,20 @@ def draw_row(m, row):
     if hook and hook(m, row):
         return
 
+    if kind == "truck":                       # (outside: the gray box's lorries hang 1 m over the highway deck)
+        bottom = c[1] - s[1] / 2
+        decks = [r["pos"][1] + r["size"][1] / 2 for r in m.rows_of("highway_deck")
+                 if abs(c[0] - r["pos"][0]) <= r["size"][0] / 2 and abs(c[2] - r["pos"][2]) <= r["size"][2] / 2
+                 and 0.05 < bottom - (r["pos"][1] + r["size"][1] / 2) < 1.5]
+        if decks:
+            c = (c[0], c[1] - (bottom - max(decks)), c[2])
+    elif kind == "marking" and 0.0 <= c[1] - s[1] / 2 < 0.05:
+        c, s = (c[0], 0.006, c[2]), (s[0], 0.012, s[2])   # (painted on the ground: 1.2 cm up, not 4)
+    elif kind in ("flume_wall", "wave_pool_wall") and m.data["boxes"].index(row) % 2:
+        # neighbouring segments of a curved channel overlap at their ends in one plane (they flickered): every
+        # other one is drawn 8 mm in on each side and 12 mm lower (inside its collision; nothing you'd see)
+        c, s = (c[0], c[1] - 0.006, c[2]), (s[0] - 0.016, s[1] - 0.012, s[2] - 0.016)
+
     def put(style, cull=True):
         m.box(c, s, style, yaw=yaw, pitch=pitch, cull=cull)
     paint = STEEL.get(col, BY_COLOUR.get(col, "pk_concrete"))
@@ -527,7 +547,7 @@ def draw_row(m, row):
     elif kind == "swing_hat":
         put(per_face("pk_awning_yellow", "pk_fascia_yellow", "pk_steel_yellow"))
     elif kind == "swing_chain":
-        put(lambda n, mid, q: "pk_chain", cull=False)
+        pass                                  # (drawn swung out to the hat's rim by hangers())
     elif kind == "coaster_track":
         put(per_face("pk_track", "pk_steel_red"))
     elif kind == "clock_face":
@@ -572,7 +592,7 @@ def frames(m):
         if o["kind"] not in ("wall", "facade") or o["y1"] - o["y0"] < 1.5:
             continue
         a0, a1, y0, y1, t, at = o["a0"], o["a1"], o["y0"], o["y1"], o["t"], o["at"]
-        window = not o["door"]
+        window = not o["door"] and o["y1"] - o["y0"] < 2.0     # (a 2 m+ opening is a doorway: no sill on the floor)
         for sg in (-1, 1):
             face = at + sg * t / 2
             pieces = [(a0 - fw, a0, y0 - (fw if window else 0.0), y1 + fw), (a1, a1 + fw, y0 - (fw if window else 0.0), y1 + fw),
@@ -592,6 +612,104 @@ def frames(m):
                         m.box(((a0 + a1) / 2, y0 - fw - 0.04, face + sg * sd / 2), (a1 - a0 + 0.3, 0.08, sd), lambda n, mid, q: "pk_coping")
                     else:
                         m.box((face + sg * sd / 2, y0 - fw - 0.04, (a0 + a1) / 2), (sd, 0.08, a1 - a0 + 0.3), lambda n, mid, q: "pk_coping")
+
+
+def beam(m, p0, p1, w, mat):
+    """A thin square bar from p0 to p1 (looks only: chains, rods), its four sides."""
+    d = norm(v_sub(p1, p0))
+    u = norm(cross(d, (0.0, 1.0, 0.0) if abs(d[1]) < 0.9 else (1.0, 0.0, 0.0)))
+    v = norm(cross(d, u))
+    h = w / 2
+    for a, b in ((u, v), (v, v_scale(u, -1.0)), (v_scale(u, -1.0), v_scale(v, -1.0)), (v_scale(v, -1.0), u)):
+        off = v_scale(a, h)
+        side = v_scale(b, h)
+        pts = [v_add(v_add(p0, off), v_scale(side, -1.0)), v_add(v_add(p0, off), side),
+               v_add(v_add(p1, off), side), v_add(v_add(p1, off), v_scale(side, -1.0))]
+        m.b.poly(pts, a, mat, m.uv())
+
+
+def top_under(m, x, z, below, kinds=None):
+    """The highest top of a solid box under (x, z) that is no higher than `below`."""
+    best = None
+    for r in m.data["boxes"]:
+        if not r["solid"] or r["pitch"] or (kinds and r.get("kind") not in kinds):
+            continue
+        c, s = r["pos"], r["size"]
+        lx, lz = x - c[0], z - c[2]
+        ya = math.radians(r["yaw"])
+        ax, az = lx * math.cos(ya) - lz * math.sin(ya), lx * math.sin(ya) + lz * math.cos(ya)
+        if abs(ax) > s[0] / 2 or abs(az) > s[2] / 2:
+            continue
+        t = c[1] + s[1] / 2
+        if t <= below + 0.01 and (best is None or t > best):
+            best = t
+    return best
+
+
+def hangers(m):
+    """What the gray box leaves hanging (art step 1 audit): the parts that hold up its ride seats, horses, awnings,
+    clock faces and the drop tower's hat. All looks only, all inside or over the solid boxes they join."""
+    rows = m.data["boxes"]
+    by_gid = {}
+    for r in rows:
+        by_gid.setdefault(r.get("gid"), []).append(r)
+    masts = [r for r in rows if r.get("kind") in ("swing_mast", "para_mast")]
+    hats = [r for r in rows if r.get("kind") == "swing_hat"]
+    for r in rows:
+        k, c, s = r.get("kind"), r["pos"], r["size"]
+        if k == "cart_awning":                  # four corner posts from the cart's top up to its awning
+            cart = next((q for q in by_gid.get(r.get("gid"), []) if q.get("kind") == "cart"), None)
+            if cart is None:
+                continue
+            t0, t1 = cart["pos"][1] + cart["size"][1] / 2, c[1] - s[1] / 2
+            if t1 - t0 < 0.05:
+                continue
+            hx, hz = cart["size"][0] / 2 - 0.06, cart["size"][2] / 2 - 0.06
+            for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                o = rot((sx * hx, 0.0, sz * hz), cart["yaw"], 0.0)
+                m.box((cart["pos"][0] + o[0], (t0 + t1) / 2, cart["pos"][2] + o[2]), (0.06, t1 - t0, 0.06),
+                      lambda n, mid, q: "pk_iron", cull=False)
+        elif k == "swing_seat" and masts and hats:   # the chains run from the seat out to the hat's rim, swung out
+            mast = min(masts, key=lambda q: math.hypot(q["pos"][0] - c[0], q["pos"][2] - c[2]))
+            hat_r = max(max(h["size"][0], h["size"][2]) for h in hats) / 2 - 0.25
+            hat_y = min(h["pos"][1] - h["size"][1] / 2 for h in hats)
+            dx, dz = c[0] - mast["pos"][0], c[2] - mast["pos"][2]
+            dl = math.hypot(dx, dz) or 1.0
+            top = (mast["pos"][0] + dx / dl * hat_r, hat_y, mast["pos"][2] + dz / dl * hat_r)
+            side = (-dz / dl * 0.28, 0.0, dx / dl * 0.28)
+            for sg in (-1, 1):
+                beam(m, (c[0] + side[0] * sg, c[1] + s[1] / 2, c[2] + side[2] * sg),
+                     (top[0] + side[0] * sg, top[1], top[2] + side[2] * sg), 0.05, "pk_chain")
+        elif k == "para_car":                    # a rod from the car's roof up to the end of its arm
+            arms = [q for q in rows if q.get("kind") == "para_arm"]
+            best = None
+            for a in arms:
+                L = a["size"][2] / 2
+                for sg in (-1, 1):
+                    e = v_add(tuple(a["pos"]), rot((0.0, 0.0, sg * L), a["yaw"], a["pitch"]))
+                    dd = math.hypot(e[0] - c[0], e[2] - c[2])
+                    if best is None or dd < best[0]:
+                        best = (dd, e)
+            if best and best[0] < 0.6 and best[1][1] > c[1] + s[1] / 2:
+                beam(m, (c[0], c[1] + s[1] / 2, c[2]), (c[0], best[1][1], c[2]), 0.1, "pk_steel_grey")
+        elif k == "horse":                      # a brass pole through the horse, platform to canopy
+            base = top_under(m, c[0], c[2], c[1] - s[1] / 2)
+            canopy = [q["pos"][1] - q["size"][1] / 2 for q in rows if q.get("kind") == "carousel_canopy"]
+            if base is not None and canopy:
+                y1 = min(canopy)
+                m.box((c[0], (base + y1) / 2, c[2]), (0.08, y1 - base, 0.08), lambda n, mid, q: "pk_brass", cull=False)
+        elif k == "clock_face":                 # the clock's plinth down onto the tower's roof
+            y0 = c[1] - s[1] / 2
+            tops = [top_under(m, c[0], c[2] + dz, y0, ("roof",)) for dz in (-0.3, 0.3)]
+            under = max((t for t in tops if t is not None), default=None)
+            if under is not None and 0.05 < y0 - under < 3.0:
+                m.box((c[0], (under + y0) / 2, c[2]), (s[0] - 0.4, y0 - under, s[2]),
+                      per_face("pk_coping", "pk_brick"))
+        elif k == "drop_hat":                   # a collar from the stair tower's roof up to the hat
+            y0 = c[1] - s[1] / 2
+            under = top_under(m, c[0], c[2], y0)
+            if under is not None and 0.05 < y0 - under < 3.0:
+                m.box((c[0], (under + y0) / 2, c[2]), (6.0, y0 - under, 6.0), per_face("pk_steel_grey", "pk_steel_red"))
 
 
 def corner_fills(m):
@@ -700,10 +818,15 @@ def build(name):
     if not m.outside:
         frames(m)
         corner_fills(m)
+        hangers(m)
     if zone is not None and hasattr(zone, "details"):
         zone.details(m)
     b = m.b
     drop_buried(b, {})
+    if name in ("park_outside_w", "park_outside_e"):
+        # the west and east land overlap the north and south land at the corners, in one plane (it flickered from
+        # the towers): these two sit 1.2 cm lower
+        b.verts = [(v[0], v[1] - 0.012, v[2]) for v in b.verts]
     if m.outside:
         b.colors = [[(1.0, 1.0, 1.0)] * len(f) for f in b.faces]
     else:
