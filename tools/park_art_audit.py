@@ -1203,6 +1203,10 @@ KIND_OK = {
                       "0.4 m off it",
         "jump_ramp": "the stunt ramp's closed plank sides and bracing, under its sloped deck: the deck's edge keeps the "
                      "capsule out (under the high end the deck is 0.9-1.4 m up, below a 1.8 m capsule's head)",
+        "stair_core": "the Drop Tower carriage's seats, 29 m up outside the core walls: the only floors near are the "
+                      "stair landings inside the core (the wall's collision is between)",
+        "deck": "the Drop Tower's deck brackets under the 42 m deck slab, outside the core: the floors near are the deck "
+                "above them and the landings inside the core walls",
         "cart_awning": "1.9 m up and only 0.1 m past the cart under it: the capsule (0.4 m round, 1.8 m tall) stays "
                        "0.4 m off the cart and fits under 1.9 m, and the 1.2 m cart is above a jump (0.99 m)",
     },

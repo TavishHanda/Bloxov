@@ -73,7 +73,7 @@ def para_car(m, row):
                 best = (d, e)
     if best and best[0] < 0.8:
         e = best[1]
-        tube(m, (c[0], y1 + 0.2, c[2]), (e[0], e[1] + 0.05, e[2]), 0.05, "pk_steel_grey", sides=6)
+        tube(m, (c[0], y1 + 0.3, c[2]), (e[0], e[1] + 0.05, e[2]), 0.08, "pk_steel_grey", sides=6)   # (sleeve over the hanger rod)
         blob(m, (e[0], e[1], e[2]), 0.2, "pk_steel_grey")          # the pivot at the arm's end
     return True
 
@@ -116,7 +116,7 @@ def spinner_car(m, row):
     m.b.poly(HUB.squircle(c, a - 0.3, y0 + 0.3, 3.2), (0.0, 1.0, 0.0), "pk_planks_dark", m.uv())
     yaw = math.degrees(math.atan2(o[0], o[2]))
     back = (c[0] + o[0] * (a - 0.2), (y0 + 0.5 + y1) / 2, c[2] + o[2] * (a - 0.2))
-    m.box(back, (1.6, y1 - y0 - 0.5, 0.28), lambda n, mid, q: "pk_ride_red", yaw=yaw, cull=False)
+    m.box(back, (1.1, y1 - y0 - 0.5, 0.28), lambda n, mid, q: "pk_ride_red", yaw=yaw, cull=False)
     seat = (c[0] + o[0] * (a - 0.55), y0 + 0.62, c[2] + o[2] * (a - 0.55))
     m.box(seat, (1.4, 0.12, 0.45), mat("pk_ride_red"), yaw=yaw, cull=False)
     w = (c[0] - o[0] * 0.25, 0.0, c[2] - o[2] * 0.25)

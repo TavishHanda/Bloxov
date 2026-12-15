@@ -163,7 +163,7 @@ def swing_hat(m):
     for k in range(n):
         m.b.poly([ring[k], ring[(k + 1) % n], (cx, 8.0, cz)], (0.0, -1.0, 0.0),
                  "pk_canopy_cream" if k % 2 else "pk_canopy_teal", m.uv())
-    tube(m, (cx, 9.9, cz), (cx, 10.7, cz), 0.04, "pk_brass", sides=6)
+    tube(m, (cx, 9.99, cz), (cx, 10.7, cz), 0.04, "pk_brass", sides=6)
     blob(m, (cx, 10.75, cz), 0.13, "pk_brass")
     for sz in (1, -1):
         ap = r * math.cos(math.pi / n)
@@ -194,7 +194,7 @@ def swing_seat(m, row):
     m.box(P(-h + 0.04, y0 + 0.04, 0.0), (0.4, 0.04, 0.06), mat("pk_steel_grey"), yaw=yaw, cull=False)
     for a in (-h + 0.06, h - 0.06):                                                       # the chains' four legs
         for b in (-h + 0.03, h - 0.03):
-            R.chain(m, P(a, y0 + 0.42 if a < 0 else y1 - 0.02, b), (c[0], y1 + 0.02, c[2]), 0.03)
+            R.chain(m, P(a, y0 + 0.42 if a < 0 else y1 - 0.02, b), P(0.0, y1 + 0.02, 0.28 if b > 0 else -0.28), 0.03)
     return True
 
 
@@ -287,6 +287,8 @@ def train(m, row):
         tube(m, (c[0] - hx + 0.06, 0.86, c[2]), (c[0] - hx + 0.12, 0.86, c[2]), 0.36, "pk_iron", sides=10)
         tube(m, (c[0] - hx + 0.45, 1.15, c[2]), (c[0] - hx + 0.45, 1.28, c[2]), 0.1, "pk_iron", sides=8, r1=0.17)
         blob(m, (c[0] - 0.25, 1.2, c[2]), 0.1, "pk_brass")
+        for sz in (-1, 1):                     # side tanks along the boiler, out to the car's sides
+            m.box((c[0] - 0.3, 0.8, c[2] + sz * (hz - 0.3)), (1.2, 0.5, 0.5), mat(paint))
         blob(m, (c[0] - hx + 0.05, 1.08, c[2]), 0.07, "pk_brass")
         m.box((c[0] + 0.62, 0.92, c[2]), (0.9, 0.74, s[2] - 0.1), lambda n, mid, q: "pk_glass_dark" if (
             abs(n[2]) > 0.7 and mid[1] > 1.0) else paint)
