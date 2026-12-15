@@ -205,7 +205,7 @@ def bulb_ceiling(rng):
 
 KIT_ADD = {
     "pk_bulb_ceiling": bulb_ceiling,
-    "pk_ride_white": lattice_paint("a29d8e", 0.8), "pk_ride_red": lattice_paint("8a4538"),
+    "pk_ride_white": lattice_paint("8f8a7c", 0.8), "pk_ride_red": lattice_paint("8a4538"),
     "pk_ride_yellow": lattice_paint("a8873e"), "pk_ride_teal": lattice_paint("3f7572"),
     "pk_ride_purple": lattice_paint("62527a"), "pk_ride_blue": lattice_paint("52687e"),
     "pk_bulbs": bulbs,
@@ -264,7 +264,7 @@ def _sign_painter(cell):
             for yy in range(y0 + 1, y - 1):           # worn: chipped letters, grime on the board
                 for xx in range(1, 63):
                     q = r.random()
-                    if c.px[yy][xx] == K.C(fg) and q < 0.07:
+                    if c.px[yy][xx] == K.C(fg) and q < (0.03 if scale == 2 else 0.0):
                         c.put(xx, yy, K.shade(bg, 0.85))
                     elif c.px[yy][xx] == K.C(bg) and q < 0.06:
                         c.put(xx, yy, K.shade(bg, 0.8))
@@ -332,6 +332,27 @@ def sign_on_wall(m, key, row, side, width, y_mid, along=None, proud=0.06, back="
 
 
 # ------------------------------------------------------------------------------------------------ rows
+def recolour_wall(m, row, swap, plinth=None):
+    """A wall row drawn by the base pass's wall style, its outside paint swapped ({kit name: kit name}); plinth: a
+    paint for its first 0.6 m above the ground."""
+    import make_park as MP
+    base = MP.wall_style(m, row)
+
+    def st(n, mid, corners):
+        got = base(n, mid, corners)
+        if isinstance(got, str) and got in swap:
+            if plinth:
+                yb = min(p[1] for p in corners)
+                h = MP.face_height(corners)
+                out = [(0.0, 1e9, 0.0, 0.6 - yb, plinth)] if yb < 0.6 else []
+                return out + [(0.0, 1e9, max(0.0, 0.6 - yb), h, swap[got])]
+            return swap[got]
+        return got
+    m.box(row["pos"], row["size"], st)
+    return True
+
+
+
 def row_frame(row):
     """(centre, right, up, fwd, half sizes) of a gray-box row in model space."""
     c = tuple(row["pos"])

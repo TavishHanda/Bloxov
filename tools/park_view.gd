@@ -7,6 +7,20 @@ extends SceneTree
 ## name -> [camera position (layout metres u, height, v), look-at point (u, height, v), field of view]
 const VIEWS := {
 	# art step 2, agent C (rides): head-height and close views of the set-pieces
+	"c_wheel": [Vector3(222, 1.7, 196), Vector3(268, 17, 168), 70.0],
+	"c_wheel_gondola": [Vector3(262, 2.3, 178), Vector3(266, 3, 168), 70.0],
+	"c_wheel_hub": [Vector3(292, 25.7, 157), Vector3(268, 20, 168), 50.0],
+	"c_wheel_hut": [Vector3(290, 1.7, 174), Vector3(290, 2.5, 184), 70.0],
+	"c_coaster": [Vector3(112, 1.7, 160), Vector3(100, 6, 130), 70.0],
+	"c_coaster_lift": [Vector3(70, 1.7, 100), Vector3(56, 14, 70), 70.0],
+	"c_coaster_track": [Vector3(110, 6.3, 140), Vector3(90, 4, 128), 70.0],
+	"c_coaster_far": [Vector3(150, 1.7, 30), Vector3(110, 8, 60), 70.0],
+	"c_carousel": [Vector3(180, 1.7, 197), Vector3(180, 4, 180), 70.0],
+	"c_carousel_in": [Vector3(184.5, 2.05, 185.5), Vector3(178, 1.8, 176), 70.0],
+	"c_horse": [Vector3(182.2, 1.9, 186.6), Vector3(180, 1.3, 184.6), 60.0],
+	"c_swings": [Vector3(206, 1.7, 164), Vector3(214, 6, 150), 70.0],
+	"c_teacups": [Vector3(126, 1.7, 172), Vector3(132, 0.8, 162), 70.0],
+	"c_kiddie": [Vector3(148, 1.7, 178), Vector3(144, 1, 168.8), 70.0],
 	"c_drop": [Vector3(180, 1.7, 128), Vector3(180, 22, 82), 70.0],
 	"c_drop_base": [Vector3(165, 1.7, 94), Vector3(176, 3, 77), 70.0],
 	"c_drop_deck": [Vector3(186, 43.7, 91), Vector3(176, 45, 73), 70.0],
