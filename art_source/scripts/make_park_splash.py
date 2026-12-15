@@ -96,7 +96,17 @@ def water(m, row):
         half = [pool_half(z - POOL[1]) for z in zs]
         pts = [(POOL[0] - h, top, z) for h, z in zip(half, zs)] + [(POOL[0] + h, top, z) for h, z in reversed(list(zip(half, zs)))]
         f = P.Frame(m, (0.0, 0.0, 0.0), 0.0)
-        f.poly(pts, "pk_water_pool", inside=(POOL[0], top - 1.0, c[2]))
+        out = []
+        for q in pts:                         # (no repeated corners where a band ends at the wall's tip)
+            if not out or math.dist(q, out[-1]) > 0.005:
+                out.append(q)
+        if len(out) > 2 and math.dist(out[0], out[-1]) <= 0.005:
+            out.pop()
+        w = [f.p(*q) for q in out]
+        mid = tuple(sum(q[k] for q in w) / len(w) for k in range(3))
+        for k in range(len(w)):               # a fan from the middle (no three corners in a line decide its facing)
+            m.b.poly([mid, w[k], w[(k + 1) % len(w)]], (0.0, 1.0, 0.0), "pk_water_pool", m.uv())
+        return True
         return True
     c, s = P.keep_apart(m, row) if row["kind"] == "flume_water" else (row["pos"], row["size"])
     tex = "pk_water_flume" if row["kind"] == "flume_water" else "pk_water_pool"
