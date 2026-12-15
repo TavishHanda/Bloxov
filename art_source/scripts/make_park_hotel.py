@@ -72,13 +72,33 @@ def beam(m, row):
         if abs(n[0]) > 0.7:
             return [(0.0, s[2], 0.0, 0.12, "pk_conc_dark"), (0.0, s[2], 0.12, s[1], "pk_concrete")]
         return "pk_concrete"
-    m.box(c, s, st)
+    m.box(c, s, st, cull=False)
     for sx in (-1, 1):                     # a guide plate 4 cm proud, under the train's skirt line
         m.box((c[0] + sx * (s[0] / 2 + 0.02), c[1] + 0.25, c[2]), (0.04, 0.3, s[2]), solid("pk_steel_grey"))
     return True
 
 
-STYLES = {"train": train, "monorail_beam": beam}
+def pool_rim(m, row):
+    """The pool's kerb: a stone coping on top, the inside faces in pool tile with a dark waterline band, the outside
+    in plain concrete."""
+    c, s = row["pos"], row["size"]
+    pc = (-11.0, 98.0)
+
+    def st(n, mid, q):
+        if n[1] > 0.7:
+            return "pk_coping"
+        if n[1] < -0.7:
+            return None
+        inward = n[0] * (pc[0] - mid[0]) + n[2] * (pc[1] - mid[2]) > 0
+        if inward:
+            w = s[2] if abs(n[0]) > 0.7 else s[0]
+            return [(0.0, w, 0.0, 0.32, "pk_pool"), (0.0, w, 0.32, 0.4, "pk_steel_blue"), (0.0, w, 0.4, s[1], "pk_pool")]
+        return "pk_concrete"
+    m.box(c, s, st, cull=False)
+    return True
+
+
+STYLES = {"train": train, "monorail_beam": beam, "pool_rim": pool_rim}
 
 
 def face_of(o):
