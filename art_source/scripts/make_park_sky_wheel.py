@@ -97,7 +97,7 @@ def wheel(m):
         for k in range(n):
             a0, a1 = 2 * math.pi * k / n, 2 * math.pi * (k + 1) / n
             ext = 0.06                     # (a hair past each node: no gaps at the joins)
-            w = 0.38 if k % 2 else 0.4       # (alternate widths: overlapping ends never share a plane)
+            w = 0.37 if k % 2 else 0.4       # (alternate widths: overlapping ends never share a plane)
             rod(m, P(a0 - ext / RIM, RIM, dz), P(a1 + ext / RIM, RIM, dz), w, w,
                 "pk_ride_white" if k % 2 else "pk_ride_red")
             if C[1] + INNER * math.sin(a0) > 3.0 or C[1] + INNER * math.sin(a1) > 3.0:
