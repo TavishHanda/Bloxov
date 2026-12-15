@@ -1,0 +1,255 @@
+"""The resort hotel and the monorail (park art step 2, agent D).
+
+The hotel (22 x 170 m, four storeys of sand block): every outside window gets a stone lintel with a keystone; the upper
+floors' windows wooden louvred shutters, and on the east (park) and south (pool) fronts every other one a little
+wrought-iron balcony on two stone brackets (40 cm deep, its sill 1 m up the window: nothing to walk onto); buff stone
+pilasters and quoins, a cornice under the parapet and a coping on it; a cantilevered entrance canopy on tie rods over
+the lobby doors (HOTEL), a DINER sign and awning, a POOL sign over the south door; the big GRAND LAKESIDE HOTEL board
+standing on the east parapet (its legs stand on the parapet, its bottom 17 m up: out of reach from the roof).
+The monorail: stepped pier caps and steel guideway plates along the beam (all above 3.4 m), the train painted (skirt,
+a window band, doors on the platform side, a stripe, windscreens), the station's MONORAIL board.
+
+Local metres: x = u - 27, z = v - 180 (the model's origin is world (-153, 0)).
+"""
+import math
+
+import park_shops as S
+from park_shops import Face, solid, rod, frustum, SIGN_SIZE
+from make_park_gate import sign_on
+
+W_X, E_X, N_Z, S_Z, T = -23.0, -1.0, -90.0, 80.0, 0.3      # the hotel's outside wall planes, their thickness
+TOP = 14.5
+
+
+def X(u):
+    return u - 27.0
+
+
+def Z(v):
+    return v - 180.0
+
+
+def train(m, row):
+    c, s = row["pos"], row["size"]
+    L = s[2]
+
+    def st(n, mid, q):
+        if n[1] > 0.7:
+            return "pk_steel_grey"
+        if n[1] < -0.7:
+            return None
+        if abs(n[0]) > 0.7:                       # the long sides: skirt, body, window band (doors on the east)
+            rs = [(0.0, L, 0.0, 0.55, "pk_steel_grey"), (0.0, L, 0.55, 1.45, "pk_steel_teal"),
+                  (0.0, L, 2.55, 2.75, "pk_steel_white"), (0.0, L, 2.75, s[1], "pk_steel_teal")]
+            a = 0.0
+            k = 0
+            while a < L - 0.01:
+                w = 1.7 if k % 2 == 0 else 0.45
+                if k % 2 == 0 and n[0] > 0 and k % 6 == 2:
+                    rs.append((a, a + w, 0.55, 2.55, "pk_glass_dark"))        # a door (on the platform side)
+                    rs.append((a - 0.0, a + w, 1.45, 1.5, "pk_frame"))
+                else:
+                    rs.append((a, a + w, 1.45, 2.55, "pk_glass_dark" if k % 2 == 0 else "pk_steel_teal"))
+                a += w
+                k += 1
+            # the end posts (no window right at a corner)
+            rs = [r for r in rs if not (r[4] == "pk_glass_dark" and (r[0] < 0.3 or r[1] > L - 0.3))] + \
+                [(0.0, 0.3, 1.45, 2.55, "pk_steel_teal"), (L - 0.3, L, 1.45, 2.55, "pk_steel_teal")]
+            return rs
+        w = s[0]
+        return [(0.0, w, 0.0, 0.55, "pk_steel_grey"), (0.0, w, 0.55, 1.5, "pk_steel_teal"),
+                (0.0, 0.25, 1.5, 2.75, "pk_steel_teal"), (w - 0.25, w, 1.5, 2.75, "pk_steel_teal"),
+                (0.25, w - 0.25, 1.5, 2.75, "pk_glass_dark"), (0.0, w, 2.75, s[1], "pk_steel_teal")]
+    m.box(row["pos"], row["size"], st)
+    return True
+
+
+def beam(m, row):
+    """The beam: concrete, with dark steel guideway plates down both sides."""
+    c, s = row["pos"], row["size"]
+
+    def st(n, mid, q):
+        if abs(n[0]) > 0.7:
+            return [(0.0, s[2], 0.0, 0.12, "pk_conc_dark"), (0.0, s[2], 0.12, s[1], "pk_concrete")]
+        return "pk_concrete"
+    m.box(c, s, st)
+    for sx in (-1, 1):                     # a guide plate 4 cm proud, under the train's skirt line
+        m.box((c[0] + sx * (s[0] / 2 + 0.02), c[1] + 0.25, c[2]), (0.04, 0.3, s[2]), solid("pk_steel_grey"))
+    return True
+
+
+STYLES = {"train": train, "monorail_beam": beam}
+
+
+def face_of(o):
+    """(Face, a0, a1) for an opening in an outside wall, or None."""
+    at = o["at"]
+    if o["axis"] == "z" and at in (W_X, E_X):
+        sg = -1.0 if at == W_X else 1.0
+        f = (at + sg * T / 2, 0.0, 0.0), (sg, 0.0, 0.0)
+        a0, a1 = sorted((-sg * o["a0"], -sg * o["a1"]))
+    elif o["axis"] == "x" and at in (N_Z, S_Z):
+        sg = -1.0 if at == N_Z else 1.0
+        f = (0.0, 0.0, at + sg * T / 2), (0.0, 0.0, sg)
+        a0, a1 = sorted((sg * o["a0"], sg * o["a1"]))
+    else:
+        return None
+    return f, a0, a1
+
+
+def balcony(f, a0, a1, y0):
+    """A little iron balcony under a window: a stone slab on two brackets, railings round it."""
+    sb = y0 - 0.18                                     # (the sill's bottom)
+    f.block(a0 - 0.3, a1 + 0.3, sb - 0.12, sb, 0.0, 0.42, "pk_coping")
+    for a in (a0 - 0.1, a1 + 0.1):
+        for k, dd in enumerate((0.3, 0.18)):
+            f.block(a - 0.08, a + 0.08, sb - 0.12 - 0.14 * (k + 1), sb - 0.12 - 0.14 * k, 0.0, dd, "pk_coping")
+    top = y0 + 0.55
+    L, R, D = a0 - 0.25, a1 + 0.25, 0.37
+    for p0, p1 in ((f.P(L, top, D), f.P(R, top, D)), (f.P(L, top, D), f.P(L, top, 0.0)),
+                   (f.P(R, top, D), f.P(R, top, 0.0)), (f.P(L, sb + 0.1, D), f.P(R, sb + 0.1, D))):
+        rod(f.m, p0, p1, 0.04, "pk_iron")
+    a = L
+    while a <= R + 0.01:
+        rod(f.m, f.P(a, sb, D), f.P(a, top, D), 0.025, "pk_iron")
+        a += (R - L) / 8
+    for a in (L, R):
+        for d in (0.12, 0.25):
+            rod(f.m, f.P(a, sb, d), f.P(a, top, d), 0.025, "pk_iron")
+
+
+def windows(m):
+    n_bal = 0
+    for o in m.openings:
+        if o["door"] or o["kind"] != "wall":
+            continue
+        got = face_of(o)
+        if not got:
+            continue
+        (base, n), a0, a1 = got
+        f = Face(m, base, n, 200.0, 20.0)
+        y0, y1 = o["y0"], o["y1"]
+        # the lintel and its keystone, over the frame (which runs to y1 + 0.1)
+        f.block(a0 - 0.22, a1 + 0.22, y1 + 0.1, y1 + 0.32, 0.0, 0.06, "pk_coping")
+        am = (a0 + a1) / 2
+        f.block(am - 0.12, am + 0.12, y1 + 0.32, y1 + 0.42, 0.0, 0.06, "pk_coping")
+        if y0 < 3.5:
+            continue
+        # louvred shutters, folded back beside the frame
+        w = (a1 - a0) / 2
+        for s0, s1 in ((a0 - 0.15 - w, a0 - 0.15), (a1 + 0.15, a1 + 0.15 + w)):
+            f.block(s0, s1, y0 - 0.08, y1 + 0.08, 0.0, 0.05,
+                    lambda nn, mid, q: "pk_wood_dark" if abs(nn[1]) > 0.7 else "pk_shutter_teal")
+        front = n[0] > 0.5 or n[2] > 0.5
+        if front and int(round(am / 6.0)) % 2 == 0:
+            balcony(f, a0, a1, y0)
+            n_bal += 1
+    return n_bal
+
+
+def pilasters(m):
+    """Buff stone pilasters between the window bays and quoins at the corners, a cornice under the parapet, its
+    coping on top; skipped wherever an opening is."""
+    walls = []
+    for base, n, length in (((E_X + T / 2, 0.0, S_Z + T / 2), (1.0, 0.0, 0.0), S_Z - N_Z + T),
+                            ((W_X - T / 2, 0.0, N_Z - T / 2), (-1.0, 0.0, 0.0), S_Z - N_Z + T),
+                            ((W_X - T / 2, 0.0, S_Z + T / 2), (0.0, 0.0, 1.0), E_X - W_X + T),
+                            ((E_X + T / 2, 0.0, N_Z - T / 2), (0.0, 0.0, -1.0), E_X - W_X + T)):
+        walls.append(Face(m, base, n, length, 16.3))
+    for f in walls:
+        busy = []
+        for o in m.openings:
+            got = face_of(o)
+            if got and got[0][1] == f.n:
+                (b, n), a0, a1 = got
+                off = (b[0] - f.base[0]) * f.r[0] + (b[2] - f.base[2]) * f.r[2]
+                busy.append((a0 + off - 0.5, a1 + off + 0.5))
+        # cornice and parapet coping (both above 14 m)
+        f.block(-0.12, f.w + 0.12, TOP - 0.35, TOP - 0.05, 0.0, 0.14, "pk_coping")
+        f.block(-0.12, f.w + 0.12, TOP - 0.55, TOP - 0.35, 0.0, 0.07, "pk_block_buff")
+        f.block(-0.06, f.w + 0.06, 16.3, 16.42, -0.36, 0.06, "pk_coping")
+        # quoins
+        for k in range(int((TOP - 0.7) / 0.5)):
+            y = 0.6 + k * 0.5
+            wq = 0.7 if k % 2 == 0 else 0.45
+            for a0, a1 in ((0.0, wq), (f.w - wq, f.w)):
+                if not any(b0 < a1 and a0 < b1 for b0, b1 in busy):
+                    f.block(a0, a1, y, y + 0.45, 0.0, 0.04, "pk_block_buff")
+        # pilasters every 12 m where the wall is blank, floor to cornice
+        a = 6.0
+        while a < f.w - 3.0:
+            for shift in (0.0, 1.0, -1.0, 2.0, -2.0, 3.0):
+                p0, p1 = a + shift - 0.35, a + shift + 0.35
+                if not any(b0 < p1 and p0 < b1 for b0, b1 in busy):
+                    f.block(p0, p1, 0.6, TOP - 0.55, 0.0, 0.05, "pk_block_buff")
+                    f.block(p0 - 0.08, p1 + 0.08, 0.3, 0.6, 0.0, 0.08, "pk_coping")
+                    break
+            a += 12.0
+    return walls
+
+
+def canopy(m, f, a0, a1, y, out, key=None, cloth=None):
+    """A cantilevered canopy: a deck with a fascia, hung from the wall on tie rods (its underside `y`, out of reach)."""
+    f.block(a0, a1, y, y + 0.12, 0.0, out, lambda n, mid, q: "pk_roof_tar" if n[1] > 0.7 else "pk_planks_dark")
+    f.block(a0, a1, y - 0.2, y + 0.3, out, out + 0.08, "pk_fascia_teal" if not cloth else "pk_steel_grey")
+    f.block(a0 - 0.08, a0, y - 0.2, y + 0.3, 0.0, out + 0.08, "pk_fascia_teal")
+    f.block(a1, a1 + 0.08, y - 0.2, y + 0.3, 0.0, out + 0.08, "pk_fascia_teal")
+    for a in (a0 + 0.3, a1 - 0.3):
+        rod(m, f.P(a, y + 0.3, out - 0.1), f.P(a, y + 1.6, 0.0), 0.05, "pk_iron")
+        f.block(a - 0.12, a + 0.12, y + 1.5, y + 1.75, 0.0, 0.05, "pk_iron")
+    if key:
+        bw, bh = SIGN_SIZE[key]
+        cell, rect = S.SHEETS.regions[key]
+        am = (a0 + a1) / 2
+        from make_building import uv_fit
+        fn = f.n
+        st = lambda n, mid, q: (cell, uv_fit(rect)) if (n[0] * fn[0] + n[2] * fn[2]) > 0.9 else "pk_iron"
+        f.block(am - bw / 2, am + bw / 2, y + 0.32, y + 0.32 + bh, out - 0.06, out + 0.02, st)
+        for a in (am - bw / 2 + 0.2, am + bw / 2 - 0.2):
+            f.block(a - 0.03, a + 0.03, y + 0.12, y + 0.32, out - 0.05, out - 0.01, "pk_iron")
+
+
+def details(m):
+    windows(m)
+    walls = pilasters(m)
+    east, west, south, north = walls
+    # ---- the lobby entrance (east doors at z -7..-3): a canopy under the monorail beam, HOTEL on its fascia
+    ea = lambda z: east.base[2] - z                                    # a along the east face, for a z
+    za0, za1 = ea(-1.6), ea(-8.4)
+    canopy(m, east, za0, za1, 3.0, 2.6, S.set_sign("hotel_entry"))
+    # the diner (east door at z 39): a striped awning and its sign
+    da0, da1 = ea(41.2), ea(36.8)
+    S.awning_on(east, da0, da1, 3.1, 1.3, 0.5, "pk_awning_red")
+    sign_on(east, S.set_sign("hotel_diner"), (da0 + da1) / 2, 3.25, 0.0, 0.05)
+    # the south door (x -10): POOL over it, a small canopy
+    sa = lambda x: x - south.base[0]
+    canopy(m, south, sa(-12.0), sa(-8.0), 2.9, 1.6)
+    sign_on(south, S.set_sign("hotel_pool"), sa(-10.0), 3.4, 0.0, 0.05)
+    # ---- the roof sign: standing on the east parapet, facing the park
+    key = S.set_sign("hotel_name")
+    bw, bh = SIGN_SIZE[key]
+    am = ea(-5.0)
+    y0 = 17.0
+    sign_on(east, key, am, y0, -0.12, -0.02, edge="pk_steel_grey")
+    for a in (am - bw / 2 + 0.8, am - bw / 4, am, am + bw / 4, am + bw / 2 - 0.8):
+        east.block(a - 0.08, a + 0.08, 16.42, y0 + bh + 0.1, -0.27, -0.12, "pk_steel_grey")
+    for y in (y0 + 0.4, y0 + bh - 0.4):
+        rod(m, east.P(am - bw / 2 + 0.6, y, -0.3), east.P(am + bw / 2 - 0.6, y, -0.3), 0.08, "pk_steel_grey")
+    a = am - bw / 2 + 0.3
+    while a < am + bw / 2:
+        east.block(a - 0.07, a + 0.07, y0 + bh, y0 + bh + 0.12, -0.1, -0.03, "pk_cloth_cream")
+        east.block(a - 0.07, a + 0.07, y0 - 0.12, y0, -0.1, -0.03, "pk_cloth_cream")
+        a += 0.6
+    # ---- the monorail: stepped pier caps under the beam, the station's board
+    for r in m.rows_of("monorail_pier"):
+        c, s = r["pos"], r["size"]
+        top = c[1] + s[1] / 2
+        m.box((c[0], top - 0.2, c[2]), (s[0] + 0.5, 0.4, s[2] + 0.5), solid("pk_concrete"))
+        m.box((c[0], top - 0.5, c[2]), (s[0] + 0.25, 0.3, s[2] + 0.25), solid("pk_concrete"))
+    for r in m.rows_of("roof"):
+        if r.get("group") == "monorail_station":
+            c, s = r["pos"], r["size"]
+            f = Face(m, (c[0] - s[0] / 2, c[1] - s[1] / 2, c[2] + s[2] / 2), (0.0, 0.0, 1.0), s[0], 1.0)
+            sign_on(f, S.set_sign("hotel_monorail"), s[0] / 2, s[1] + 0.05, -0.1, -0.02, both=True)
+            for a in (s[0] / 2 - 2.0, s[0] / 2 + 2.0):
+                f.block(a - 0.05, a + 0.05, s[1], s[1] + 0.05, -0.09, -0.03, "pk_iron")
