@@ -28,7 +28,7 @@ def para_mast(m, row):
     cone(m, (c[0], 0, c[2]), 0.75, top + 0.45, 0.0, top + 1.1, 12, "pk_canopy_cream", alt="pk_canopy_red")
     blob(m, (c[0], top + 1.2, c[2]), 0.12, "pk_brass")
     for sz in (1, -1):
-        sign(m, "para", (c[0], 2.9, c[2] + sz * (s[2] / 2 + 0.04)), (0, 0, sz), 3.4, depth=0.08, back="pk_ride_purple")
+        sign(m, "para", (c[0], 3.7, c[2] + sz * (s[2] / 2 + 0.04)), (0, 0, sz), 3.4, depth=0.08, back="pk_ride_purple")
     return True
 
 
@@ -53,17 +53,28 @@ def para_car(m, row):
     def P(a, y, b):
         return (c[0] + o[0] * a + t[0] * b, y, c[2] + o[2] * a + t[2] * b)
     # the bench faces outward: its back on the mast's side
-    m.box(P(0.0, y0 + 0.3, 0.0), (2 * h, 0.1, 2 * h - 0.1), mat(paint), yaw=yaw)
-    m.box(P(-h + 0.05, y0 + 0.62, 0.0), (2 * h, 0.64, 0.1), mat(paint), yaw=yaw + 90)
+    m.box(P(0.0, y0 + 0.3, 0.0), (2 * h, 0.1, 2 * h - 0.1), mat(paint), yaw=yaw, cull=False)
+    m.box(P(-h + 0.05, y0 + 0.62, 0.0), (2 * h, 0.64, 0.1), mat(paint), yaw=yaw + 90, cull=False)
     for b in (-h + 0.05, h - 0.05):
-        m.box(P(0.0, y0 + 0.5, b), (0.1, 0.42, 2 * h - 0.1), mat(paint), yaw=yaw + 90)
+        m.box(P(0.0, y0 + 0.5, b), (0.1, 0.42, 2 * h - 0.1), mat(paint), yaw=yaw + 90, cull=False)
     rod(m, P(h - 0.1, y0 + 0.55, -h + 0.05), P(h - 0.1, y0 + 0.55, h - 0.05), 0.05, 0.05, "pk_steel_grey")
     rod(m, P(h - 0.1, y0 + 0.25, 0.0), P(h, y0 + 0.02, 0.0), 0.05, 0.05, "pk_steel_grey")
-    m.box(P(h, y0 + 0.02, 0.0), (0.08, 0.04, 0.6), mat("pk_steel_grey"), yaw=yaw)
+    m.box(P(h, y0 + 0.02, 0.0), (0.08, 0.04, 0.6), mat("pk_steel_grey"), yaw=yaw, cull=False)
     # the umbrella over it and the frame from the bench up to it
     tube(m, P(-h + 0.05, y0 + 0.94, 0.0), P(-h + 0.05, y1 - 0.02, 0.0), 0.04, "pk_steel_grey", sides=6)
     cone(m, (c[0], 0, c[2]), 0.85, y1 - 0.05, 0.0, y1 + 0.32, 8, "pk_canopy_cream",
          alt="pk_canopy_red" if paint == "pk_ride_purple" else "pk_canopy_teal", inner="pk_steel_grey")
+    best = None
+    for ar in m.rows_of("para_arm"):
+        for sg in (-1, 1):
+            e = local_pt(ar, 0, 0, sg * ar["size"][2] / 2)
+            d = math.hypot(e[0] - c[0], e[2] - c[2])
+            if best is None or d < best[0]:
+                best = (d, e)
+    if best and best[0] < 0.8:
+        e = best[1]
+        tube(m, (c[0], y1 + 0.2, c[2]), (e[0], e[1] + 0.05, e[2]), 0.05, "pk_steel_grey", sides=6)
+        blob(m, (e[0], e[1], e[2]), 0.2, "pk_steel_grey")          # the pivot at the arm's end
     return True
 
 
@@ -77,7 +88,7 @@ def spinner_hub(m, row):
             m.box((c[0] + sx * hh, (y0 + y1) / 2, c[2] + sz * hh), (0.16, y1 - y0, 0.16), mat("pk_brass"))
     cone(m, (c[0], 0, c[2]), 1.75, y1, 0.0, y1 + 1.2, 8, "pk_canopy_cream", phase=math.pi / 8, alt="pk_canopy_red",
          inner="pk_ride_red")
-    tube(m, (c[0], y1 + 1.1, c[2]), (c[0], y1 + 1.7, c[2]), 0.04, "pk_brass", sides=6)
+    tube(m, (c[0], y1 + 1.15, c[2]), (c[0], y1 + 1.7, c[2]), 0.04, "pk_brass", sides=6)
     blob(m, (c[0], y1 + 1.75, c[2]), 0.13, "pk_brass")
     for n in ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1)):
         p = (c[0] + n[0] * (hh + 0.03), 3.3, c[2] + n[2] * (hh + 0.03))
@@ -105,9 +116,9 @@ def spinner_car(m, row):
     m.b.poly(HUB.squircle(c, a - 0.3, y0 + 0.3, 3.2), (0.0, 1.0, 0.0), "pk_planks_dark", m.uv())
     yaw = math.degrees(math.atan2(o[0], o[2]))
     back = (c[0] + o[0] * (a - 0.2), (y0 + 0.5 + y1) / 2, c[2] + o[2] * (a - 0.2))
-    m.box(back, (1.6, y1 - y0 - 0.5, 0.18), lambda n, mid, q: "pk_ride_red", yaw=yaw)
+    m.box(back, (1.6, y1 - y0 - 0.5, 0.28), lambda n, mid, q: "pk_ride_red", yaw=yaw, cull=False)
     seat = (c[0] + o[0] * (a - 0.55), y0 + 0.62, c[2] + o[2] * (a - 0.55))
-    m.box(seat, (1.4, 0.12, 0.45), mat("pk_ride_red"), yaw=yaw)
+    m.box(seat, (1.4, 0.12, 0.45), mat("pk_ride_red"), yaw=yaw, cull=False)
     w = (c[0] - o[0] * 0.25, 0.0, c[2] - o[2] * 0.25)
     tube(m, (w[0], y0 + 0.3, w[2]), (w[0], y0 + 0.85, w[2]), 0.06, "pk_steel_grey", sides=6)
     tube(m, (w[0], y0 + 0.85, w[2]), (w[0], y0 + 0.9, w[2]), 0.28, "pk_steel_grey", sides=10)

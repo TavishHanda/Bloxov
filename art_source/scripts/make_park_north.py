@@ -138,14 +138,14 @@ def wreck(m, row):
 
     def box(x, y0, y1, z, sx, sz, paint, yaw=0.0, pitch=0.0):
         a, b = Y(y0), Y(y1)
-        m.box((cx + x, (a + b) / 2, cz + z), (sx, abs(b - a), sz), mat(paint), yaw=yaw, pitch=pitch)
+        m.box((cx + x, (a + b) / 2, cz + z), (sx, abs(b - a), sz), mat(paint), yaw=yaw, pitch=pitch, cull=False)
 
     # the body tub and its rear deck
     box(-0.15, 0.3, 0.75, 0.0, 1.9, 1.5, body)
     box(-1.12, 0.34, 0.72, 0.0, 0.03, 1.46, "pk_steel_grey")                       # the rear bumper face
     # the crushed nose: the bonnet bent down to the front
-    m.box((cx + 0.95, Y(0.55), cz), (0.55, 0.36, 1.46), mat(body), pitch=0.0, yaw=0.0)
-    rod(m, (cx + 0.8, Y(0.76), cz), (cx + 1.18, Y(0.5), cz), 1.44, 0.05, body)
+    m.box((cx + 0.95, Y(0.55), cz), (0.55, 0.36, 1.46), mat(body), cull=False)
+    rod(m, (cx + 0.7, Y(0.76), cz), (cx + 1.1, Y(1.02), cz), 1.44, 0.05, body)   # buckled up
     # the cabin: pillars, dark windows, the roof (caved in on the red car, gone on the burnt one)
     roof_y = 1.12 if not flip else 1.1
     if burnt:
@@ -153,6 +153,7 @@ def wreck(m, row):
             for sz in (-0.66, 0.66):
                 rod(m, (cx + sx, 0.75, cz + sz), (cx + sx + 0.12, 1.02, cz + sz * 0.95), 0.07, 0.07, "pk_rust")
         box(-0.15, 0.3, 0.32, 0.0, 1.7, 1.3, "pk_soot" if "pk_soot" in K.KIT else "pk_conc_dark")
+        rod(m, (cx - 0.8, 1.06, cz), (cx + 0.5, 0.96, cz), 1.3, 0.04, "pk_rust")      # the roof, dropped in
     else:
         box(-0.2, 0.75, roof_y - 0.06, 0.0, 1.1, 1.3, "pk_glass_dark")
         for sx in (-0.73, 0.33):
@@ -162,6 +163,10 @@ def wreck(m, row):
             box(-0.2, roof_y - 0.06, 1.18, 0.0, 1.16, 1.34, body)                  # flattened onto the ground
         else:
             rod(m, (cx - 0.78, roof_y, cz), (cx + 0.38, roof_y - 0.1, cz), 1.34, 0.06, body)
+    if flip:             # the floor pan and the axles, up in the air
+        box(-0.15, 0.1, 0.3, 0.0, 1.8, 1.3, "pk_rust")
+        for wx in (-0.75, 0.78):
+            rod(m, (cx + wx, Y(0.3), cz - 0.62), (cx + wx, Y(0.3), cz + 0.62), 0.08, 0.08, "pk_steel_grey")
     # a faded racing stripe down the middle of the tub's top (not on the burnt one)
     if not burnt:
         box(-0.6, 0.75, 0.78, 0.0, 0.9, 0.36, "pk_car_white")
