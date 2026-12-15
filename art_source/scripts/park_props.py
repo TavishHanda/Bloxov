@@ -382,9 +382,9 @@ TINTS = ("pk_rockwork_sand", "pk_rockwork_grey", "pk_rockwork_red")
 # (height fraction, inset in metres): the rockwork hugs its gray box (within ~0.35 m of every face, so what you bump
 # into is drawn), the shape comes from ledges, lean and the chipped corners.
 PROFILES = (
-    [(0.0, 0.06), (0.3, 0.0), (0.62, 0.04), (0.88, 0.22)],                    # a boulder
-    [(0.0, 0.04), (0.42, 0.0), (0.47, 0.22), (0.82, 0.26), (0.9, 0.34)],       # a ledge half way up
-    [(0.0, 0.0), (0.28, 0.06), (0.33, 0.24), (0.7, 0.28), (0.78, 0.36)],       # stepped, a narrower top
+    [(0.0, 0.06), (0.3, 0.0), (0.62, 0.04), (0.92, 0.14)],                    # a boulder
+    [(0.0, 0.04), (0.42, 0.0), (0.47, 0.18), (0.84, 0.14), (0.93, 0.2)],       # a ledge half way up
+    [(0.0, 0.0), (0.28, 0.04), (0.33, 0.18), (0.72, 0.12), (0.9, 0.2)],        # stepped, a narrower top
 )
 
 
@@ -395,7 +395,7 @@ def rock(m, row):
         tint = TINTS[(row.get("gid") or 0) % 3]
         prof = PROFILES[rng.randrange(3)]
         hx, hz = W / 2, L / 2
-        ch = min(min(hx, hz) * rng.uniform(0.3, 0.5), 0.42)
+        ch = min(min(hx, hz) * rng.uniform(0.3, 0.5), 0.36)
         base = chamfer_ring(hx, hz, ch, 0.7)
         rings = []
         foot = -0.05
@@ -412,7 +412,7 @@ def rock(m, row):
                           (rng.uniform(-lean, lean), rng.uniform(-lean, lean))))
         lx, lz = rings[-1][2]
         apex = (lx + rng.uniform(-0.2, 0.2) * hx * 0.4, H, lz + rng.uniform(-0.2, 0.2) * hz * 0.4)
-        loft(f, base, rings, apex, tint, "pk_rock_moss", rng, jit=0.18, jit_max=0.16)
+        loft(f, base, rings, apex, tint, "pk_rock_moss", rng, jit=0.18, jit_max=0.1)
         return True
     junk(m, row, f, W, H, L, rng)
     return True
@@ -592,7 +592,7 @@ def fence(m, row):
     rng = seed(m, row)
     for k in range(n + 1):
         z = -L / 2 + 0.06 + (L - 0.12) * k / n
-        f.box(0.0, H / 2, z, W, H, 0.12, "pk_steel_grey")
+        f.box(0.0, (H - 0.02) / 2, z, W, H - 0.02, 0.12, "pk_steel_grey")   # (its top 2 cm under the rail's)
     for k in range(n):
         z = -L / 2 + seg * (k + 0.5)
         mat = "pk_hoarding" if rng.random() < 0.8 else rng.choice(("pk_corr_fence", "pk_plywood"))
@@ -1039,7 +1039,7 @@ def pier(m, row):
     c, s = row["pos"], row["size"]
     for r in m.rows_of("pier_cap"):           # (stop under the cap it holds up: no faces inside its sides)
         rc, rs = r["pos"], r["size"]
-        if abs(rc[0] - c[0]) < rs[0] / 2 and abs(rc[2] - c[2]) < rs[2] / 2 and \
+        if abs(rc[0] - c[0]) < (rs[0] + s[0]) / 2 and abs(rc[2] - c[2]) < (rs[2] + s[2]) / 2 and \
                 c[1] - s[1] / 2 < rc[1] - rs[1] / 2 < c[1] + s[1] / 2:
             top = min(top, rc[1] - rs[1] / 2 - (c[1] - s[1] / 2))
     rings = [(0.0, 1.0, (0, 0)), (top, 1.0, (0, 0))]
