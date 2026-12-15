@@ -46,6 +46,8 @@ const VIEWS := {
 	"d_w_windmill": [Vector3(53.0, 1.7, 259.0), Vector3(50.0, 6.0, 272.0), 70.0],
 	"d_w_castle": [Vector3(68.0, 1.7, 277.0), Vector3(71.0, 2.0, 285.0), 70.0],
 	"d_w_arcade": [Vector3(88.0, 1.7, 244.0), Vector3(83.6, 1.2, 242.0), 70.0],
+	"d_tunnel": [Vector3(148.0, -2.3, 125.0), Vector3(148.0, -2.6, 145.0), 70.0],
+	"d_tunnel_exit": [Vector3(148.0, -2.3, 45.0), Vector3(145.0, -2.3, 32.0), 75.0],
 	"d_monorail": [Vector3(38.0, 7.7, 82.0), Vector3(28.0, 6.0, 100.0), 70.0],
 	"sky_south": [Vector3(180, 110, 350), Vector3(180, 0, 170), 55.0],
 	"sky_west": [Vector3(5, 90, 180), Vector3(170, 0, 180), 55.0],
