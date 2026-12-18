@@ -272,5 +272,6 @@ def details(m):
             c, s = r["pos"], r["size"]
             f = Face(m, (c[0] - s[0] / 2, c[1] - s[1] / 2, c[2] + s[2] / 2), (0.0, 0.0, 1.0), s[0], 1.0)
             sign_on(f, S.set_sign("hotel_monorail"), s[0] / 2, s[1] + 0.05, -0.1, -0.02, both=True)
-            for a in (s[0] / 2 - 2.0, s[0] / 2 + 2.0):
+            bw = SIGN_SIZE[S.set_sign("hotel_monorail")][0]
+            for a in (s[0] / 2 - bw / 2 + 0.3, s[0] / 2 + bw / 2 - 0.3):        # (its legs, under the board)
                 f.block(a - 0.05, a + 0.05, s[1], s[1] + 0.05, -0.09, -0.03, "pk_iron")

@@ -398,8 +398,9 @@ def rock(m, row):
         ch = min(min(hx, hz) * rng.uniform(0.3, 0.5), 0.26)
         base = chamfer_ring(hx, hz, ch, 0.7)
         rings = []
-        foot = -0.1                           # (sunk 10 cm: no hairline gap on sloped or rough ground)
         c, s = row["pos"], row["size"]
+        # (on the ground: sunk 10 cm, no hairline gap on rough ground; on a box: sat on its top)
+        foot = -0.1 if c[1] - s[1] / 2 < 0.2 else 0.0
         for r in m.rows_of("rock"):           # (stacked on another rock: reach down into it, no gap under the overhang)
             if r is not row and abs(r["pos"][1] + r["size"][1] / 2 - (c[1] - s[1] / 2)) < 0.15 and \
                     abs(r["pos"][0] - c[0]) < (max(r["size"][0], r["size"][2]) + max(s[0], s[2])) / 2 and \
@@ -449,7 +450,8 @@ def junk(m, row, f, W, H, L, rng):
         f.box(0.0, ph + (H - ph) / 2, 0.0, W - 0.1, H - ph, L - 0.1, "pk_plywood")
         for sx in (-1, 1):                    # corner battens
             for sz in (-1, 1):
-                f.box(sx * (W / 2 - 0.05), ph + (H - ph) / 2, sz * (L / 2 - 0.05), 0.1, H - ph, 0.1, "pk_wood_dark")
+                f.box(sx * (W / 2 - 0.05), ph + (H - ph + 0.01) / 2, sz * (L / 2 - 0.05), 0.1, H - ph + 0.01, 0.1,
+                      "pk_wood_dark")             # (1 cm over the crate's top: not in its plane)
 
 
 # ------------------------------------------------------------------------------------------------ small props

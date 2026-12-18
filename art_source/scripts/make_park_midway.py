@@ -23,7 +23,7 @@ def bumper_car(m, row):
     paint = "pk_car_red" if row["colour"] == "car_a" else "pk_car_blue"
     x0, y0, z0 = c[0] - s[0] / 2, c[1] - s[1] / 2, c[2] - s[2] / 2
     x1, z1 = x0 + s[0], z0 + s[2]
-    m.box((c[0], y0 + 0.08, c[2]), (s[0] - 0.3, 0.16, s[2] - 0.3), lambda n, mid, q: None if n[1] < -0.7 else "pk_iron")
+    m.box((c[0], y0 + 0.065, c[2]), (s[0] - 0.3, 0.19, s[2] - 0.3), lambda n, mid, q: None if n[1] < -0.7 else "pk_iron")
     m.box((c[0], y0 + 0.3, c[2]), (s[0], 0.24, s[2]), lambda n, mid, q: None if n[1] < -0.7 else "pk_rubber")
     # the tub: a rim round an open seat well
     for (cx, cz, sx, sz) in ((c[0], z0 + 0.15, s[0] - 0.1, 0.25), (c[0], z1 - 0.15, s[0] - 0.1, 0.25),
@@ -94,16 +94,15 @@ def booth_dressing(m):
             back = max((r for r in walls if r["size"][0] > 3), key=lambda r: abs(r["pos"][2] - k["pos"][2]))
             f = row_face(m, back, (0, 0, 1 if dz > 0 else -1))
         rng = S._h(m.name, gid, "shelves")
-        # a prize shelf on brackets, big toys sitting on it (2.52 m up and over: out of reach, the brackets within
-        # 0.15 m of the wall; the toys' ears just under the canopy at 3 m)
-        for y in (2.56,):
-            f.block(0.3, f.w - 0.3, y - 0.04, y, 0.0, 0.32, "pk_planks")
-            for a in (0.5, f.w / 2, f.w - 0.5):
-                f.block(a - 0.03, a + 0.03, y - 0.18, y - 0.04, 0.0, 0.14, "pk_iron")
+        # prizes hung flat on the back wall from a rail (all within 0.15 m of the wall: a player against it keeps
+        # the eye 0.25 m off them)
+        for y in (2.75,):
+            f.block(0.3, f.w - 0.3, y - 0.03, y, 0.0, 0.04, "pk_iron")
             a = 0.55
             while a < f.w - 0.55:
                 sz = rng.choice((0.17, 0.19, 0.21))
-                teddy(m, f, a, y + 1.25 * sz + 0.1, 0.18, sz, rng.choice(PLUSH))
+                rod(m, f.P(a, y - 0.02, 0.03), f.P(a, y - 0.1, 0.07), 0.015, "pk_iron")
+                teddy(m, f, a, y - 0.1, 0.07, sz, rng.choice(PLUSH))
                 a += rng.uniform(0.5, 0.7)
         # the game's props on the counter's top
         name, style = booth_name(m.name, gid)

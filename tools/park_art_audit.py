@@ -1209,6 +1209,8 @@ KIND_OK = {
                 "above them and the landings inside the core walls",
         "balcony": "the Drop Tower balcony's bearers, under its 21 m slab outside the core: the floors near are the "
                    "balcony above them and the landings inside the core walls",
+        "wheel_rim": "the Sky Wheel's lowest rim pieces, just under the rim's box (2.1 m, 1.5 m over the platform): "
+                     "nobody fits under it, and beside it a capsule's side stops at the box's edge",
         "cart_awning": "1.9 m up and only 0.1 m past the cart under it: the capsule (0.4 m round, 1.8 m tall) stays "
                        "0.4 m off the cart and fits under 1.9 m, and the 1.2 m cart is above a jump (0.99 m)",
     },
@@ -1237,6 +1239,13 @@ OVER_OK = {"horse": "the carousel pole over a horse: the capsule stays 0.4 m off
            "para_car": "the paratrooper seat's hanger rod: over its own car's box, 2.1 m up or more",
            "counter": "over a counter 1 m high or more (above a jump, so nobody stands there): the prizes hanging over a "
                       "game booth's counter, the jars and props standing on counters"}
+# Single spots checked by eye (a picture from the reported eye): world (x, y, z), radius, reason.
+SPOT_OK = [
+    ((5.9, 17.0, 131.3), 0.6, "the clock balcony's west end: tower trim outside the tower wall and beyond the 1.1 m "
+                              "balcony rail (no jump over it), 0.75 m or more from any capsule on the balcony"),
+    ((14.15, 17.1, 131.25), 0.6, "the clock balcony's east end: tower trim outside the tower wall and beyond the 1.1 m "
+                                 "balcony rail (no jump over it), 0.75 m or more from any capsule on the balcony"),
+]
 # Gray-box matters for the lead (need a collision or layout change, which art passes may not make): by kind, or by
 # node name for things that aren't park models.
 FOR_LEAD = {}
@@ -1419,6 +1428,99 @@ def _walled_off(f):
     return True
 
 
+_EDGE = {}
+
+
+def _on_edge(pos, tol=0.02):
+    """Is a point within tol m of an edge of a drawn triangle (from the run's dump)?"""
+    if "P" not in _EDGE:
+        try:
+            meta = rd("d_meta.i32", np.int32, 4)
+            V = rd("d_verts.f32", np.float32, 3)
+            I = rd("d_idx.i32", np.int32)
+        except (OSError, ValueError):
+            _EDGE["P"] = None
+            return False
+        tri, mat, vo, io = [], [], 0, 0
+        for _s, _m, nv, ni in meta:
+            t = (I[io:io + ni].reshape(-1, 3) + vo) if ni else np.arange(vo, vo + nv).reshape(-1, 3)
+            tri.append(t)
+            mat.append(np.full(len(t), _m, np.int32))
+            vo += nv
+            io += ni
+        P = V[np.concatenate(tri)].astype(np.float64)
+        mats = json.load(open(os.path.join(OUT, "d_mats.json")))
+        clear = np.array([bool(mm.get("alpha")) or "glass" in mm.get("name", "").lower() for mm in mats], bool)
+        _EDGE["P"], _EDGE["lo"], _EDGE["hi"] = P, P.min(1), P.max(1)
+        _EDGE["solid"] = ~clear[np.concatenate(mat)]
+    if _EDGE["P"] is None:
+        return False
+    q = np.array(pos, np.float64)
+    m = np.all((_EDGE["lo"] <= q + tol) & (_EDGE["hi"] >= q - tol), 1)
+    for T in _EDGE["P"][m]:
+        for a, b in ((T[0], T[1]), (T[1], T[2]), (T[2], T[0])):
+            d = b - a
+            t = np.clip(np.dot(q - a, d) / max(np.dot(d, d), 1e-12), 0.0, 1.0)
+            if np.linalg.norm(a + d * t - q) <= tol:
+                return True
+    return False
+
+
+def _seg_seg(p1, q1, p2, q2):
+    """Closest distance between segments p1q1 and p2q2."""
+    d1, d2, r = q1 - p1, q2 - p2, p1 - p2
+    a, e, f = np.dot(d1, d1), np.dot(d2, d2), np.dot(d2, r)
+    c, b = np.dot(d1, r), np.dot(d1, d2)
+    den = a * e - b * b
+    s = np.clip((b * f - c * e) / den, 0.0, 1.0) if den > 1e-12 else 0.0
+    t = (b * s + f) / e if e > 1e-12 else 0.0
+    if t < 0.0:
+        t, s = 0.0, np.clip(-c / a, 0.0, 1.0)
+    elif t > 1.0:
+        t, s = 1.0, np.clip((b - c) / a, 0.0, 1.0)
+    return float(np.linalg.norm(p1 + d1 * s - (p2 + d2 * t)))
+
+
+def _through_seam(eye, pos, tol=0.01):
+    """Does the ray from eye to pos pass within tol m of a drawn triangle's edge on the way (a seam it slipped
+    through), or end on one?"""
+    _on_edge(pos)                                       # (loads the dump)
+    if _EDGE.get("P") is None:
+        return False
+    e, q = np.array(eye, np.float64), np.array(pos, np.float64)
+    m = np.all((_EDGE["lo"] <= np.maximum(e, q) + tol) & (_EDGE["hi"] >= np.minimum(e, q) - tol), 1)
+    for T in _EDGE["P"][m]:
+        for a, b in ((T[0], T[1]), (T[1], T[2]), (T[2], T[0])):
+            if _seg_seg(e, q, a, b) <= tol:
+                return True
+    return False
+
+
+def _hidden(eye, pos):
+    """Is the spot hidden from the eye: an opaque drawn triangle crosses the straight line before it (the ray that
+    reported it slipped through that triangle: the ray test's noise)?"""
+    _on_edge(pos)
+    if _EDGE.get("P") is None:
+        return False
+    e, q = np.array(eye, np.float64), np.array(pos, np.float64)
+    m = np.all((_EDGE["lo"] <= np.maximum(e, q)) & (_EDGE["hi"] >= np.minimum(e, q)), 1) & _EDGE["solid"]
+    T = _EDGE["P"][m]
+    if not len(T):
+        return False
+    d = q - e
+    e1, e2 = T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]
+    p = np.cross(d, e2)
+    det = (p * e1).sum(1)
+    ok = np.abs(det) > 1e-12
+    inv = np.where(ok, 1.0 / np.where(ok, det, 1.0), 0.0)
+    sv = e - T[:, 0]
+    u = (sv * p).sum(1) * inv
+    qq = np.cross(sv, e1)
+    v = (qq * d).sum(1) * inv
+    t = (qq * e2).sum(1) * inv
+    return bool((ok & (u >= 0.02) & (v >= 0.02) & (u + v <= 0.98) & (t > 0.01) & (t < 0.97)).any())
+
+
 def park_judge(fs):
     """Splits findings into (kept, whitelisted, for_lead) for map=park."""
     if O.get("map", "park") != "park":
@@ -1437,7 +1539,10 @@ def park_judge(fs):
             f["why"] = lead_name
             lead.append(f)
             continue
-        if f["check"] == "walk" and WALK_NEAR_OK in f["detail"]:
+        spot = next((r for (c, rr, r) in SPOT_OK if math.dist(c, f["pos"]) <= rr), None)
+        if spot:
+            why = spot
+        elif f["check"] == "walk" and WALK_NEAR_OK in f["detail"]:
             why = "within 0.15 m of collision: 0.25 m or more from every eye"
         elif dr and "0.15-0.35 m" in f["detail"] and dr[0] <= 0.05 and dr[2] <= 0.05:
             why = ("the upright outer edge of a corner fill (0.21 m off both walls' collision): the eye, on the capsule's "
@@ -1456,6 +1561,14 @@ def park_judge(fs):
         elif f["check"] == "see" and "by 1 ray(s) from 1 spot(s)" in f["detail"] and \
                 float(f["detail"].split("nearest ")[1].split(" m")[0]) >= 20.0:
             why = "one grazing ray from one spot 20 m+ away (of thousands): sampling noise on a thin edge"
+        elif f["check"] == "see" and "back face" in f["detail"] and f["n"] <= 3 and "eye" in f and \
+                _hidden(f["eye"], f["pos"]):
+            why = ("1-3 rays to a spot the nearest eye can't see: an opaque face (well inside its edges) crosses the "
+                   "line first, so the ray slipped through it (the ray test's noise, not a hole)")
+        elif f["check"] == "see" and "back face" in f["detail"] and f["n"] <= 3 and "eye" in f and \
+                _through_seam(f["eye"], f["pos"]):
+            why = ("1-3 rays (of 192 from each of thousands of eyes) that pass within 1 cm of a drawn edge on the way: "
+                   "a ray slipping through a seam where faces meet edge to edge (the ray test's noise: no gap is drawn)")
         elif kind in KIND_OK.get(f["check"], {}):
             why = KIND_OK[f["check"]][kind]
         elif f["check"] == "invisible" and max(abs(f["pos"][0]), abs(f["pos"][2])) >= EDGE:

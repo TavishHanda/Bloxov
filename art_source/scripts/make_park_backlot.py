@@ -183,7 +183,7 @@ def float_top(m, row):
     f.box(0.0, y1 / 2, 0.0, W - 0.04, y1, L - 0.04, "pk_skirt_" + col)
     f.box(0.0, y1 + 0.06, 0.0, W - 0.02, 0.12, L - 0.02, "pk_brass")
     f.box(0.0, (y1 + 0.12 + H - 0.12) / 2, 0.0, W - 0.24, H - 0.24 - y1, L - 0.24, paint)
-    f.box(0.0, H - 0.06, 0.0, W - 0.12, 0.12, L - 0.12, lambda n: "pk_planks" if n[1] > 0.7 else "pk_brass")
+    f.box(0.0, H - 0.06, 0.0, W - 0.22, 0.12, L - 0.22, lambda n: "pk_planks" if n[1] > 0.7 else "pk_brass", bottom=True)
     # gold stars (little lozenges) round the upper tier
     ym = (y1 + 0.12 + H - 0.12) / 2
     for side, half, span in ((1, (W - 0.24) / 2, L - 0.24), (-1, (W - 0.24) / 2, L - 0.24)):

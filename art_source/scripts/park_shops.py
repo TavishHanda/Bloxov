@@ -573,6 +573,12 @@ def valance(m, p0, p1, drop, n, mat, two_sided=True):
         m.b.poly(pts, n, mat, m.uv())
         if two_sided:
             back_poly(m, pts, n, mat)
+            off = v_scale(n, -0.004)            # (the scallop's lower edges closed across the 4 mm between the sides)
+            for a, b in ((pts[2], pts[3]), (pts[3], pts[4])):
+                c = norm(cross(n, v_sub(b, a)))
+                if c[1] > 0:
+                    c = v_scale(c, -1.0)
+                m.b.poly([a, b, v_add(b, off), v_add(a, off)], c, mat, m.uv())
 
 
 def awning_on(face, a0, a1, y_top, out, slope, cloth, frame="pk_iron", drop=0.22, sides=True):
