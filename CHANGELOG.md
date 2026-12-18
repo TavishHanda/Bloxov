@@ -22,6 +22,7 @@ when every other way out of the hall is a straight tunnel. Three layouts were dr
 - Nav and roof re-baked. Looks only: nothing synced, nothing on the server, no gameplay change.
 - The smoke test's watchdog is 900 game seconds (was 600): the test now runs about 550, and a Windows CI run hit the
   limit part-way through with no error.
+
 ## 0.40.28 (AI cleanup: bug fixes)
 The owner (2026-12-18) asked for the AI of every enemy to be cleaned up so it feels real ("scavs need to be easy, but
 they need to feel real"). An audit of scavs, Raiders, snipers, the bosses and AI PMCs found these bugs, where the AI
