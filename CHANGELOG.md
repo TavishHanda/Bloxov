@@ -7,6 +7,29 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.26 (Containers that open)
+The owner (2026-12-18): "look at the entire game" and give opening and shutting things a proper animation; the duffel
+bag on Frontlines "is not rendered in properly". Every container look was checked shut and open.
+- **The duffel bag is a real bag:** a rounded canvas roll lying on its side (it was a green block), darker ends,
+  webbing bands, a grab handle, a name tag and a shoulder strap lying slack on the floor. Its zip flap folds back over
+  a lining with kit packed inside.
+- **Lids no longer vanish when they open:** a lid's underside wasn't drawn, so an opened chest, hard case, weapon case,
+  tool chest or duffel showed a lid that turned into a thin line (the tool chest's looked like it flew off). Every lid
+  draws its underside now, the chest's swings from its back edge (it floated above the chest), and the tool chest's
+  top box stays put while its own lid lifts.
+- **Insides:** every cabinet, chest and case is hollow with an inside colour and things kept in it, instead of a flat
+  dark panel (or the floor showing through the locker's back): shelves of bottles in the medicine and lab cabinets,
+  coats on a rail in the wardrobe, rifles racked in the gun cabinet and the arms locker, jackets and boots in the
+  lockers, tins in the kitchen cabinet, bars and boxes in the safe, folded clothes in the chest and the dresser drawer,
+  ammo and boxes in the hard case, a rifle in the weapon case's foam, tools in the tool chest, cargo on packing straw,
+  vials in the sample case. Looks only: what you find is still rolled from the loot table.
+- **More things open:** the filing cabinet's drawer slides out (it used to sit out all the time), and the top carton
+  of the shop's box piles and the pharmacy's medicine boxes fold their flaps open (the front flap forward: "LidF").
+- **The motion:** lids and doors swing open with a little bounce and shut with a firm stop; when there are two doors
+  or flaps, the second follows a moment later. Opening then shutting quickly no longer leaves two moves fighting.
+- `art_source/scripts/make_loot.py`: `hollow`, `goods`, `lid_style`, `loft_x` (round things), the duffel's canvas.
+  Smoke test (containers): a front flap folds forward, and shutting straight after opening wins.
+
 ## 0.40.25 (Hideout sweep: faces, arms, crew walks)
 The owner (2026-12-15) asked for the same sweep the maps got, for the hideout ("arms going through their model", "the
 faces don't load until you're close up").
