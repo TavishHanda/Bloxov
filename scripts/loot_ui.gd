@@ -1264,7 +1264,7 @@ static func _guns_it_fits(part_id: String) -> PackedStringArray:
 
 func _update_labels() -> void:
 	if _value_label != null:
-		_value_label.text = "Carrying %s" % ItemDB.money(inventory.total_value())
+		_value_label.text = "CARRYING %s" % ItemDB.money(inventory.total_value())
 
 
 # --- Layout --------------------------------------------------------------------
@@ -1315,10 +1315,9 @@ func _build_other_column() -> void:
 		# What it's all worth (0.21.8: moved here off the hideout's top bar).
 		var worth := Label.new()
 		worth.name = "Worth"
-		worth.text = "worth %s" % ItemDB.money(stash.total_value())
-		HudStyle.style_label(worth, 20, HudStyle.INK_DIM)
-		worth.add_theme_font_override("font", HudStyle.spaced_font(20))
-		worth.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		worth.text = "WORTH %s" % ItemDB.money(stash.total_value())
+		value_tag(worth)
+		worth.size_flags_horizontal = Control.SIZE_EXPAND   # (takes the room, the tag stays its own size)
 		worth.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		header.add_child(worth)
 		var sort_button := Button.new()
@@ -1385,8 +1384,9 @@ func _add_slot_view(box: Container, slot: String, cells: Vector2i) -> void:
 ## Left column: your character and the equipment slots.
 func _build_equipment_column() -> void:
 	_player_box.add_child(_title("EQUIPMENT"))
-	_value_label = _title("", 20)
-	_value_label.add_theme_color_override("font_color", HudStyle.BRASS)
+	_value_label = Label.new()
+	value_tag(_value_label)
+	_value_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_player_box.add_child(_value_label)
 	_player_box.add_child(_doll)
 	_add_slot_rows(_player_box, _add_slot)
@@ -1648,6 +1648,23 @@ func _section(text: String) -> Label:
 	label.text = text.to_upper()
 	HudStyle.style_label(label, 20, HudStyle.INK_DIM)
 	return label
+
+
+## What things are worth (0.40.27, owner: the worth text "looks off"): brass words on a dark tag with a brass edge,
+## like a price tag, instead of loose text.
+static func value_tag(label: Label) -> void:
+	HudStyle.style_label(label, 20, HudStyle.BRASS_HI)
+	label.add_theme_font_override("font", HudStyle.spaced_font(20))
+	var tag := StyleBoxFlat.new()
+	tag.bg_color = HudStyle.DEEP
+	tag.border_color = HudStyle.BRASS_DK
+	tag.set_border_width_all(2)
+	tag.content_margin_left = 8
+	tag.content_margin_right = 8
+	tag.content_margin_top = 1
+	tag.content_margin_bottom = 2
+	label.add_theme_stylebox_override("normal", tag)
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 
 ## Gives a Button the gunmetal look (lighter when hovered, darker when pressed) with the pixel font.

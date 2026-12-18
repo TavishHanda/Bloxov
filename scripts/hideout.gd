@@ -52,6 +52,8 @@ var _message_tween: Tween
 const MESSAGE_MAX_WIDTH := 800.0
 ## The SHOP button's colour: a gem purple beside the brass money tag (0.40.0).
 const GEM_FACE := Color(0.42, 0.31, 0.62)
+## The free kit button on the top bar (0.40.27): army green, so it stands out from the grey buttons.
+const FREE_KIT_FACE := Color("3f7a35")
 var _online_button: Button
 ## START RAID: solo in PvE; in PvP it opens the queue and party panel (owner, 2026-11-07: no separate ONLINE button).
 var _raid_button: Button
@@ -65,8 +67,9 @@ var map_select: MapSelect
 var warm_picked_map := true
 ## Next to the switch in PvP: the account page (sign in, or sign out / download / delete) (owner, 2026-11-07).
 var _account_button: Button
-## The top bar's MENU (0.40.0, owner: the bar was "so cluttered"): OPTIONS, CRAFT, LOADOUTS and the free kit drop down
-## from it. `_menu_layer` covers the screen while it's open (a click outside closes it); `_menu_box` holds the buttons.
+## The top bar's MENU (0.40.0, owner: the bar was "so cluttered"): OPTIONS, CRAFT and LOADOUTS drop down from it (the
+## free kit moved back onto the bar in 0.40.27). `_menu_layer` covers the screen while it's open (a click outside closes
+## it); `_menu_box` holds the buttons.
 var _menu_layer: Control
 var _menu_panel: PanelContainer
 var _menu_box: VBoxContainer
@@ -1385,19 +1388,22 @@ func _build_top_bar() -> void:
 		else:
 			open_loadouts())
 	_menu_box.add_child(loadouts_button)
+	for item: Node in _menu_box.get_children():
+		(item as Button).pressed.connect(close_menu_dropdown)
+	# The free kit on the bar itself, in green, by MENU (0.40.27, owner: "a really big button that's hidden"). Only
+	# there while you can take it (nothing on you).
 	_free_kit_button = Button.new()
+	_free_kit_button.name = "FreeKitButton"
 	_free_kit_button.text = "RAID WITH FREE KIT"
 	_free_kit_button.tooltip_text = FREE_KIT_HINT
 	_free_kit_button.focus_mode = Control.FOCUS_NONE
 	_free_kit_button.pressed.connect(start_with_free_kit)
-	LootUI.style_button(_free_kit_button)
-	_menu_box.add_child(_free_kit_button)
-	for item: Node in _menu_box.get_children():
-		(item as Button).pressed.connect(close_menu_dropdown)
+	LootUI.style_button(_free_kit_button, 20, FREE_KIT_FACE)
+	row.add_child(_free_kit_button)
 	_menu_button = Button.new()
 	_menu_button.name = "MenuButton"
 	_menu_button.text = "MENU"
-	_menu_button.tooltip_text = "Options, the workbench, saved loadouts and the free kit"
+	_menu_button.tooltip_text = "Options, the workbench and saved loadouts"
 	_menu_button.focus_mode = Control.FOCUS_NONE
 	LootUI.style_button(_menu_button)
 	_menu_button.pressed.connect(func() -> void:
