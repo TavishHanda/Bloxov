@@ -18,7 +18,7 @@ extends SceneTree
 ## Every section, in the order they run.
 const SECTIONS: Array[String] = [
 	"shoot", "reload", "ads", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "hud", "touch", "free_cam",
-	"movement", "stealth", "jump", "reacts", "vault", "window_vault", "bushes_bars", "fall", "stuck", "ladder", "prone", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
+	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "ladder", "prone", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
 	"sound", "sound_polish", "netlock", "web_packs", "web_engine", "raid_prep",
@@ -671,7 +671,8 @@ func _section_jump() -> void:
 		await physics_frame
 		peak = maxf(peak, player.global_position.y)
 	var jump_height := peak - ground_y
-	_check(jump_height > 0.85 and jump_height < 1.15, "jump height %.2fm (0.18.3: about 1 m)" % jump_height)
+	# (0.40.28, owner: no jumping onto cars, whose bonnets are 0.86 m: about 0.8 m now, was 1 m)
+	_check(jump_height > 0.7 and jump_height < 0.86, "jump height %.2fm (0.40.28: about 0.8 m)" % jump_height)
 
 
 ## Vaulting (0.13.0): Space while walking into waist-high cover goes over it, chest-high climbs onto it,
@@ -752,6 +753,135 @@ func _section_vault() -> void:
 			on_ramp.append("%.1f m in: %s" % [along, move["path"]])
 	_check(on_ramp.is_empty(), "no vault up a stair ramp (%s)" % [on_ramp])
 	ramp.queue_free()
+	await physics_frame
+
+
+## A box with the map's kind of collision (triangles, solid from both sides) at `pos` (its middle), turned `yaw`.
+func _trimesh_box(size: Vector3, pos: Vector3, yaw := 0.0, pitch := 0.0) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	shape.shape = mesh.create_trimesh_shape()
+	(shape.shape as ConcavePolygonShape3D).backface_collision = true
+	body.add_child(shape)
+	main.add_child(body)
+	body.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)) * Basis(Vector3.RIGHT, deg_to_rad(pitch)), pos)
+	return body
+
+
+## Walks forward (W) for `secs`; true Space presses at `jump_at` (s) and holds it `hold` s. Returns the highest feet.
+func _walk_for(secs: float, jump_at := -1.0, hold := 0.05) -> float:
+	var top := player.global_position.y
+	Input.action_press("move_forward")
+	var t := 0.0
+	while t < secs:
+		if jump_at >= 0.0 and t >= jump_at and t < jump_at + 1.0 / 60.0 + 0.001:
+			Input.action_press("jump")
+		if jump_at >= 0.0 and t >= jump_at + hold:
+			Input.action_release("jump")
+		await physics_frame
+		t += 1.0 / 60.0
+		top = maxf(top, player.global_position.y)
+	Input.action_release("move_forward")
+	Input.action_release("jump")
+	return top
+
+
+## Walking over things (0.40.28, owner: rubble "if you hold W ... you should be able to walk over it", and stuck on the
+## station's last stair): knee-high rubble is walked over, a stair ramp ending under a platform's lip is walked up,
+## Space at a ledge mid-jump climbs it, and cars are vaulted over, never climbed or jumped onto.
+func _section_step_over() -> void:
+	var spot := Vector3(40, 0, -40)
+	for case: Array in [[0.3, 30.0], [0.5, 30.0], [0.55, 0.0], [0.5, 75.0]]:
+		var chunk := _trimesh_box(Vector3(1.0, case[0], 0.9), spot + Vector3(0, case[0] * 0.5, 1.6), case[1])
+		player.teleport_to(spot + Vector3(0, 0.1, 0))
+		player.rotation.y = PI   # facing +z
+		await create_timer(0.3).timeout
+		var top := await _walk_for(1.6)
+		_check(player.global_position.z > spot.z + 2.6 and top > case[0] - 0.05 and not player.is_vaulting(),
+			"walked over %.2f m rubble turned %d degrees, no jump (z %.2f, top %.2f)" % [case[0], case[1], player.global_position.z, top])
+		chunk.queue_free()
+		await physics_frame
+	# Too high to walk over (0.7 m): stops you, unless you vault it.
+	var low_wall := _trimesh_box(Vector3(3.0, 0.75, 0.4), spot + Vector3(0, 0.375, 1.6))
+	player.teleport_to(spot + Vector3(0, 0.1, 0))
+	player.rotation.y = PI
+	await create_timer(0.3).timeout
+	await _walk_for(1.2)
+	_check(player.global_position.z < spot.z + 1.4, "a 0.75 m wall isn't walked over (z %.2f)" % player.global_position.z)
+	low_wall.queue_free()
+	# The station's steps: a 33-degree ramp whose top end is 0.26 m under the platform's edge.
+	var t := atan2(0.8, 1.25)
+	var ramp := _trimesh_box(Vector3(2.2, 0.16, Vector2(1.25, 0.8).length()),
+		spot + Vector3(0, 0.4 - 0.08 * cos(t) + 0.06, 1.5 + 0.625 + 0.08 * sin(t)), 0.0, -rad_to_deg(t))
+	var platform := _trimesh_box(Vector3(4.0, 0.86, 3.0), spot + Vector3(0, 0.43, 1.5 + 1.25 + 1.5 - 0.4))
+	await physics_frame
+	player.teleport_to(spot + Vector3(0, 0.1, 0))
+	player.rotation.y = PI
+	await create_timer(0.3).timeout
+	await _walk_for(1.5)
+	_check(player.global_position.y > 0.75 and player.global_position.z > spot.z + 2.9,
+		"walked up steps that end under a platform's lip (y %.2f, z %.2f)" % [player.global_position.y, player.global_position.z])
+	ramp.queue_free()
+	platform.queue_free()
+	await physics_frame
+	# A ledge 1.45 m up (over a jump, 0.8 m): jump at it holding Space and you climb on; a tap too late (falling past
+	# the top) still catches it on the way down.
+	var ledge := _trimesh_box(Vector3(4.0, 1.45, 3.0), spot + Vector3(0, 0.725, 3.2))
+	player.teleport_to(spot + Vector3(0, 0.1, 0))
+	player.rotation.y = PI
+	await create_timer(0.3).timeout
+	await _walk_for(1.6, 0.05, 1.0)
+	_check(player.global_position.y > 1.4, "Space held through a jump climbs a 1.45 m ledge (y %.2f)" % player.global_position.y)
+	ledge.queue_free()
+	await physics_frame
+	# A car (Models/Cars, as the map has them): a bonnet 0.86 m high and 1.8 m across. Space vaults over it; a plain
+	# jump at it doesn't land you on it.
+	var models := Node3D.new()
+	models.name = "Models"
+	main.add_child(models)
+	var cars := Node3D.new()
+	cars.name = "Cars"
+	models.add_child(cars)
+	var car := Node3D.new()
+	cars.add_child(car)
+	var look := MeshInstance3D.new()
+	var look_mesh := BoxMesh.new()
+	look_mesh.size = Vector3(4.2, 0.86, 1.8)
+	look.mesh = look_mesh
+	look.position.y = 0.43
+	car.add_child(look)
+	car.global_position = spot + Vector3(0, 0, 2.2)
+	var body := _trimesh_box(Vector3(4.2, 0.86, 1.8), spot + Vector3(0, 0.43, 2.2))
+	await physics_frame
+	player.teleport_to(spot + Vector3(0, 0.1, 0))
+	player.rotation.y = PI
+	await create_timer(0.3).timeout
+	var top := await _walk_for(1.2, 0.3, 0.05)
+	var vaulted := player.global_position.z > spot.z + 3.1
+	await create_timer(0.3).timeout
+	_check(vaulted and player.global_position.y < 0.3,
+		"Space at a car's bonnet vaults over the car, not onto it (z %.2f, y %.2f, top %.2f)" % [player.global_position.z, player.global_position.y, top])
+	player.teleport_to(spot + Vector3(0, 0.1, 0))
+	player.rotation.y = PI
+	await create_timer(0.3).timeout
+	# (a jump from further back, so it isn't a vault: you'd need the bonnet under you at the top of the jump)
+	car.global_position.z += 0.8
+	body.global_position.z += 0.8
+	await physics_frame
+	Input.action_press("move_forward")
+	await create_timer(0.35).timeout
+	Input.action_press("jump")
+	await physics_frame
+	await physics_frame
+	Input.action_release("jump")
+	await create_timer(1.0).timeout
+	Input.action_release("move_forward")
+	_check(player.global_position.y < 0.3,
+		"a jump doesn't land you on a car (y %.2f)" % player.global_position.y)
+	body.queue_free()
+	models.queue_free()
 	await physics_frame
 
 

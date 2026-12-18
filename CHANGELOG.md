@@ -7,6 +7,27 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.28 (Clean movement: jump, vault, ladders, rubble, stairs)
+The owner (2026-12-18): jumping and vaulting feel "clunky", "you shouldn't be able to just fully jump on cars", rubble
+should be walked over holding W, and walking up the station's steps got stuck at the last stair. Plan with numbers in
+the thread, measured with a ladder audit and a vault audit of all three maps.
+- **Walking over things:** steps up to knee high (0.6 m, was 0.35 m) are walked over, so rubble chunks no longer stop
+  you; the eyes ease up over a moment instead of popping. The station's steps end 0.26 m under the platform (the
+  slope made it 0.44 m from the feet): walked up now. Vaulting starts above that (0.6 m, was 0.5 m).
+- **Jumping:** about 0.8 m high (was 1 m: a car's bonnet is 0.86 m), gravity x1.35 on the way down (less floaty), the
+  0.25 s jump cooldown counts from landing (was 0.45 s from takeoff, which ate quick jumps), and a press up to 0.2 s
+  before landing still jumps (was 0.15 s).
+- **Vaulting:** Space at cover vaults when walking in or standing facing it (W no longer needed); reach 0.9 m (was
+  0.7 m), 1.1 m sprinting. Space pressed or held in the air at a ledge climbs it. Your speed carries in and out (a
+  sprint vault takes 0.35 s, walking 0.45 s; climbing on 0.55 s, was 0.7 s, and you walk on instead of stopping dead).
+  One smooth move (`Vault.glide_at`) with a small dip and tilt of the view.
+- **Cars** (`Vault.is_car`, the map's Models/Cars): Space at a bonnet or boot vaults over the car; never climbed onto.
+- **Ladders:** climbing out at the top is one glide that hands you off walking (it raced, stopped dead and bobbed over
+  the floor); getting on from the top takes 0.7 s (was 0.5 s, a 180-degree spin); no sideways glide after grabbing;
+  climbing eases in and out over about 0.1 s (was 0.05 s); Space lets go with a small hop back (up 2.6 m/s, was 1.5).
+- Smoke test `step_over`: rubble walked over, a 0.75 m wall not, the station's lip, a ledge caught mid-jump, a car
+  vaulted over and not jumped onto. `jump` now expects about 0.8 m.
+
 ## 0.40.27 (The new SHOP)
 The owner (2026-12-18): the SHOP "looks so nooby", a grey screen with rows of text ("FREE $5000", "PAID 60 tokens");
 wants it cooler, an obvious place to buy gems, and TAKE FREE KIT on the main bar. Three mock-ups were shown; the owner
