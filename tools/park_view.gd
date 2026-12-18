@@ -2,6 +2,7 @@ extends SceneTree
 ## Pictures of map 3, the park (gray box, 2026-12-08): a top-down view of the whole map and views from the sky and
 ## from head height, for showing Tavish the layout. No player view, no AI.
 ##   xvfb-run -a godot --rendering-driver opengl3 -s tools/park_view.gd -- out=/tmp/park [only=top,gate,...]
+##   ad-hoc views in world metres: [shots=name,ex,ey,ez,ax,ay,az[,fov];name2,...] (only those are taken)
 ## Views: top (whole map, north up), then the named ones in VIEWS.
 
 ## name -> [camera position (layout metres u, height, v), look-at point (u, height, v), field of view]
@@ -151,9 +152,11 @@ func _initialize() -> void:
 func _run() -> void:
 	var out := "/tmp/park"
 	var only: Array = []
+	var shots: Array = []
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("out="): out = a.substr(4)
 		if a.begins_with("only="): only = a.substr(5).split(",")
+		if a.begins_with("shots="): shots = a.substr(6).split(";")
 	DirAccess.make_dir_recursive_absolute(out)
 	RaidMap.scene_path = "res://scenes/maps/park.tscn"
 	root.size = Vector2i(1600, 900)
@@ -181,6 +184,15 @@ func _run() -> void:
 	cam.far = 1500.0
 	main.add_child(cam)
 	cam.make_current()
+	for sh: String in shots:
+		var q := sh.split(",")
+		cam.fov = float(q[7]) if q.size() > 7 else 70.0
+		cam.global_position = Vector3(float(q[1]), float(q[2]), float(q[3]))
+		cam.look_at(Vector3(float(q[4]), float(q[5]), float(q[6])))
+		await _shot("%s/%s.png" % [out, q[0]])
+	if not shots.is_empty():
+		quit(0)
+		return
 	if only.is_empty() or only.has("top"):
 		root.size = Vector2i(1500, 1500)
 		cam.projection = Camera3D.PROJECTION_ORTHOGONAL

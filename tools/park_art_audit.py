@@ -1232,7 +1232,9 @@ OVER_OK = {"horse": "the carousel pole over a horse: the capsule stays 0.4 m off
                           "2 m box, whose top (1.6 m) is above a jump",
            "gondola": "a Sky Wheel gondola's hanger, straight up from the middle of its roof (the gondola's box, 2.2 m "
                       "or more up, is above a jump)",
-           "para_car": "the paratrooper seat's hanger rod: over its own car's box, 2.1 m up or more"}
+           "para_car": "the paratrooper seat's hanger rod: over its own car's box, 2.1 m up or more",
+           "counter": "over a counter 1 m high or more (above a jump, so nobody stands there): the prizes hanging over a "
+                      "game booth's counter, the jars and props standing on counters"}
 # Gray-box matters for the lead (need a collision or layout change, which art passes may not make): by kind, or by
 # node name for things that aren't park models.
 FOR_LEAD = {}
@@ -1295,7 +1297,7 @@ def _over(rows, pos):
         ya = math.radians(b.get("yaw", 0.0))
         x, z = dx * math.cos(ya) - dz * math.sin(ya), dx * math.sin(ya) + dz * math.cos(ya)
         if abs(x) <= s[0] / 2 and abs(z) <= s[2] / 2 and c[1] + s[1] / 2 <= pos[1]:
-            if b.get("kind") in OVER_OK:
+            if b.get("kind") in OVER_OK and (b["kind"] != "counter" or c[1] + s[1] / 2 >= 1.0):
                 return b["kind"]
     return ""
 
@@ -1337,6 +1339,83 @@ def _drawn(detail):
         return None
 
 
+_WALL = {}
+
+
+def _seg_hits(e, q, T):
+    """Per segment e[i] -> q[i]: does it cross any triangle of T (Moller-Trumbore, all pairs)?"""
+    d = q - e
+    e1, e2 = T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]
+    p = np.cross(d[:, None, :], e2[None, :, :])
+    det = np.einsum("stk,tk->st", p, e1)
+    ok = np.abs(det) > 1e-12
+    inv = np.where(ok, 1.0 / np.where(ok, det, 1.0), 0.0)
+    s = e[:, None, :] - T[None, :, 0]
+    u = np.einsum("stk,stk->st", s, p) * inv
+    qq = np.cross(s, e1[None, :, :])
+    v = np.einsum("sk,stk->st", d, qq) * inv
+    t = np.einsum("tk,stk->st", e2, qq) * inv
+    return (ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 0.0) & (t < 1.0)).any(1)
+
+
+def _walled_off(f):
+    """True when a walk finding can't be touched: the band is 'within 1 m of a reachable floor' and so reaches through
+    walls and slabs, so here every corner and the middle of the finding's drawn box is checked against every
+    reachable floor cell within 2 m (and 0.5 m above to 2.25 m below the point): the segment from the capsule's axis
+    over that cell (at the point's height, kept 0.3-1.7 m over the floor) to the point must cross player collision,
+    for every pair, or the capsule's body (0.5, 1 and 1.5 m up) must be stopped on its way to 0.35 m short of it.
+    (Cornices outside a parapet, Juliet balconies outside a window's wall, things under a deck.)"""
+    if "F" not in _WALL:
+        try:
+            F = rd("floors.f32", np.float32, 5).astype(np.float64)
+            CT = rd("c_tris.f32", np.float32, 9).reshape(-1, 3, 3).astype(np.float64)
+            CL = rd("c_layer.i32", np.int32)
+        except (OSError, ValueError):
+            _WALL["F"] = None
+            return False
+        _WALL["F"] = F[F[:, 3] > 0][:, :3]
+        CT = CT[(CL & PLAYER_MASK) != 0]
+        _WALL["CT"], _WALL["lo"], _WALL["hi"] = CT, CT.min(1), CT.max(1)
+    if _WALL["F"] is None:
+        return False
+    F, CT = _WALL["F"], _WALL["CT"]
+    dr = _drawn(f["detail"])
+    if not dr:
+        return False
+    c = np.array(f["pos"], np.float64)
+    h = np.array(dr) * 0.45
+    qs = [c] + [c + h * np.array(s) for s in ((sx, sy, sz) for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1))]
+    for q in qs:
+        near = F[(np.abs(F[:, 0] - q[0]) <= 2.0) & (np.abs(F[:, 2] - q[2]) <= 2.0) & (F[:, 1] <= q[1] + 2.25) &
+                 (F[:, 1] >= q[1] - 2.5)]
+        if not len(near):
+            continue
+        e = near.copy()
+        e[:, 1] = np.clip(q[1], near[:, 1] + 0.3, near[:, 1] + 1.7)
+        lo = np.minimum(np.minimum(e.min(0), q), near.min(0) + [0, 0.5, 0])
+        hi = np.maximum(np.maximum(e.max(0), q), near.max(0) + [0, 1.5, 0])
+        m = np.all((_WALL["hi"] >= lo - 0.01) & (_WALL["lo"] <= hi + 0.01), 1)
+        T = CT[m]
+        if not len(T):
+            return False
+        blocked = _seg_hits(e, np.repeat(q[None, :], len(e), 0), T)
+        # the body: the capsule must also get its whole height (0.5, 1.0, 1.5 m over the floor) to 0.35 m short of
+        # the point, so a sill or a parapet under an opening keeps it out even where the eye could see through
+        hv = q[None, [0, 2]] - e[:, [0, 2]]
+        hl = np.linalg.norm(hv, axis=1)
+        k = np.maximum(hl - 0.35, 0.0) / np.maximum(hl, 1e-9)
+        for dy in (0.5, 1.0, 1.5):
+            a0 = near.copy()
+            a0[:, 1] += dy
+            a1 = a0.copy()
+            a1[:, 0] += hv[:, 0] * k
+            a1[:, 2] += hv[:, 1] * k
+            blocked |= _seg_hits(a0, a1, T)
+        if not blocked.all():
+            return False
+    return True
+
+
 def park_judge(fs):
     """Splits findings into (kept, whitelisted, for_lead) for map=park."""
     if O.get("map", "park") != "park":
@@ -1362,6 +1441,9 @@ def park_judge(fs):
                    "axis, stays 0.28 m or more from it")
         elif dr and dr[1] < 0.01 and model in rows and _water_near(rows[model], f["pos"]):
             why = "a water surface: you wade through it"
+        elif f["check"] == "walk" and _walled_off(f):
+            why = ("walled off: from every reachable floor within 2 m, the way to it crosses player collision (behind a "
+                   "wall, a parapet or a slab)")
         elif f["check"] == "walk" and model in rows and _over(rows[model], f["pos"]):
             why = OVER_OK[_over(rows[model], f["pos"])]
         elif f["check"] == "see" and "pinhole" in f["detail"] and model in PINHOLE_OK_MODELS:

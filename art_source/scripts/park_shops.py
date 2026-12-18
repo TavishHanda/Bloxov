@@ -530,6 +530,14 @@ def frustum(m, c, r0, r1, h, mat, sides=8, top=True, bottom=False, cap_mat=None)
         m.b.poly([(c[0] + u * r0, c[1], c[2] + v * r0) for u, v in ring], (0.0, -1.0, 0.0), cap_mat or mat, m.uv())
 
 
+def back_poly(m, pts, n, mat, gap=0.004):
+    """The back of a thin sheet drawn as one polygon facing n: the same polygon turned round, set `gap` behind it
+    (two faces in one plane give a ray, and the depth test at a glance, either one: 4 mm apart they cull each
+    other cleanly)."""
+    off = v_scale(n, -gap)
+    m.b.poly([v_add(p, off) for p in reversed(pts)], v_scale(n, -1.0), mat, m.uv())
+
+
 def rod(m, p0, p1, w, mat):
     """A thin square bar between two points (a frame rod, a string, a pole)."""
     d = norm(v_sub(p1, p0))
@@ -564,7 +572,7 @@ def valance(m, p0, p1, drop, n, mat, two_sided=True):
         pts = [P(a0, 0), P(a1, 0), P(a1, drop * 0.6), P(am, drop), P(a0, drop * 0.6)]
         m.b.poly(pts, n, mat, m.uv())
         if two_sided:
-            m.b.poly(list(reversed(pts)), (-n[0], -n[1], -n[2]), mat, m.uv())
+            back_poly(m, pts, n, mat)
 
 
 def awning_on(face, a0, a1, y_top, out, slope, cloth, frame="pk_iron", drop=0.22, sides=True):
@@ -577,13 +585,13 @@ def awning_on(face, a0, a1, y_top, out, slope, cloth, frame="pk_iron", drop=0.22
     if up[1] < 0:
         up = v_scale(up, -1.0)
     m.b.poly(pts, up, cloth, m.uv())
-    m.b.poly(list(reversed(pts)), v_scale(up, -1.0), cloth, m.uv())
+    back_poly(m, pts, up, cloth)
     valance(m, face.P(a0, y_front, out), face.P(a1, y_front, out), drop, face.n, cloth)
     if sides:
         for a in (a0, a1):
             tri = [face.P(a, y_top, 0.01), face.P(a, y_front, out), face.P(a, y_front - drop * 0.6, out)]
             m.b.poly(tri, face.r, cloth, m.uv())
-            m.b.poly(list(reversed(tri)), v_scale(face.r, -1.0), cloth, m.uv())
+            back_poly(m, tri, face.r, cloth)
     rod(m, face.P(a0, y_front, out), face.P(a1, y_front, out), 0.04, frame)
 
 
@@ -1100,10 +1108,11 @@ def awning(m, row):
             "pk_iron")
     for x in (a - bw / 2 + 0.3, a + bw / 2 - 0.3):
         f.block(x - 0.04, x + 0.04, s[1], s[1] + 0.12, -0.32, -0.26, "pk_iron")
-    # prizes: plush toys hanging on a rail under the front, 2.3 to 2.9 m (out of reach), inside the booth
+    # prizes: plush toys hanging on a rail right under the canopy, over the middle of the counter (1.1 m high, above
+    # a jump: nobody stands under them, and a capsule beside the counter stays clear of them)
     kf = row_face(m, k, d)
-    rail_d = -0.75                     # (behind the counter's front, over the booth's floor)
-    yr = (c[1] - s[1] / 2) - 0.08
+    rail_d = -(k["size"][0] if d[0] else k["size"][2]) / 2
+    yr = (c[1] - s[1] / 2) - 0.02
     top = yr - (k["pos"][1] - k["size"][1] / 2)
     rod(m, kf.P(0.3, top, rail_d), kf.P(kf.w - 0.3, top, rail_d), 0.04, "pk_iron")
     rng = _h(m.name, row["gid"], "prizes")

@@ -95,7 +95,7 @@ def gable_roof(m, x0, x1, z0, z1, y0, ridge, mat, axis="z", eave=0.3):
             if nn[1] < 0:
                 nn = v_scale(nn, -1.0)
             m.b.poly(pts, nn, mat, m.uv())
-            m.b.poly(list(reversed(pts)), v_scale(nn, -1.0), "pk_planks_dark", m.uv())
+            S.back_poly(m, pts, nn, "pk_planks_dark")
         for z, sz in ((z0, -1), (z1, 1)):
             m.b.poly([(x0, y0, z), (x1, y0, z), (xm, ridge - (ridge - y0) * 0.0, z)], (0.0, 0.0, sz), "pk_brick",
                      m.uv())

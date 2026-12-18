@@ -24,7 +24,7 @@ def poly2(m, pts, mat, n=None):
     """A flat polygon facing n (or its own winding's normal), drawn both sides."""
     nn = n or norm(cross(v_sub(pts[1], pts[0]), v_sub(pts[2], pts[0])))
     m.b.poly(pts, nn, mat, m.uv())
-    m.b.poly(list(reversed(pts)), v_scale(nn, -1.0), mat, m.uv())
+    S.back_poly(m, pts, nn, mat)
 
 
 # ------------------------------------------------------------------------------------------------ haunted house
