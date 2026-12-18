@@ -177,11 +177,13 @@ func _physics_process(delta: float) -> void:
 					_face(desired, delta)
 			if _spotting(delta, to_target, dist, spot_suspicious_mult):
 				_alert(_target.global_position)
-			elif _arrived(_goal) or _state_time > 15.0:
+			elif _arrived(_goal) or _state_time > _investigate_limit:
 				_set_state(State.SEARCH)
 		State.SEARCH:
 			if _hunting and not holds_position:
 				desired = _hunt(delta)
+			elif holds_position:
+				desired = _scan(delta)   # (0.40.28: a sniper looks out over the area as on its perch, no spinning on the spot)
 			else:
 				# Look around the spot, then go back to wandering.
 				rotation.y += delta * 1.2 * _side
