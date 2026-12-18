@@ -829,6 +829,10 @@ class Tunnel:
         top = self.crown + 0.3
 
         def box(u0, y0, a0, u1, y1, a1_, kind=None):
+            if self.D[0] * self.D[1] != 0.0:                           # (0.40.27: a tunnel on the slant, the garage:
+                c = self.P((u0 + u1) / 2, 0.0, (a0 + a1_) / 2)         # its boxes turned along it, not their bounds)
+                put(c[0], y0, c[2], c[0], y1, c[2], kind=kind, size_xz=(abs(u1 - u0), abs(a1_ - a0)), yaw=self.yaw())
+                return
             p, q = self.P(u0, y0, a0), self.P(u1, y1, a1_)
             put(min(p[0], q[0]), y0, min(p[2], q[2]), max(p[0], q[0]), y1, max(p[2], q[2]), kind=kind)
         box(-hw - 0.3, -0.3, self.a0, hw + 0.3, 0.0, a1 + (0.0 if self.into is not None and self.into.drop else 0.3))
@@ -1004,10 +1008,23 @@ def cave_layout():
 # with steel stairs runs down into the rock to the den, HANG_DEPTH below the hall.
 # The den is drawn as it was built, round its own middle with the passage coming in from +z (H's "plan" frame), then
 # turned and lowered into place (H.w): its passage runs on from the armory's end.
-GARAGE_X = 11.5                                    # (0.38.1) the garage tunnel's middle line (x), running north
+# The garage (0.38.1). 0.40.27 (owner 2026-12-18, picked A of three: it had sat off-centre beside the range, "not even
+# flush in the corner"): it runs straight out of the hall's middle through the north-east corner, like the other four
+# tunnels do through their walls, so from the war table you look straight down it at the truck.
+GARAGE_D = (math.sqrt(0.5), -math.sqrt(0.5))       # its way out (x, z): north-east
+GARAGE_U = (-GARAGE_D[1], GARAGE_D[0])             # across it, + to the right looking out
+GARAGE_YAW = math.degrees(math.atan2(-GARAGE_U[1], GARAGE_U[0]))   # a box's yaw that turns its x across it
 GARAGE_HW = 3.3                                    # its half width (the truck is 2.7 m wide)
-GARAGE_A0, GARAGE_A1, GARAGE_LIP = 14.5, 38.0, 5.0  # where its floor starts and ends (-z), how far its mouth stands out
-GARAGE_TRUCK = (GARAGE_X, -26.0)                   # the truck's middle (x, z), nose to the shutter (-z)
+GARAGE_A0, GARAGE_A1 = 15.5, 39.0                  # where its floor starts and ends, from the hall's middle
+GARAGE_TRUCK_A = 27.0                              # the truck's middle, nose to the shutter
+
+
+def garage_at(u, a):
+    """(x, z) of a spot in the garage: u across it (+ right, looking out), a out from the hall's middle."""
+    return (GARAGE_D[0] * a + GARAGE_U[0] * u, GARAGE_D[1] * a + GARAGE_U[1] * u)
+
+
+GARAGE_TRUCK = garage_at(0.0, GARAGE_TRUCK_A)      # the truck's middle (x, z)
 HANG_R = 8.0                                       # the den's radius, on average (0.25.26: was 6.6, and squarish)
 HANG_CROWN = 8.5                                   # (the rock over it all; 0.25.35: room for the loft)
 CEIL = 3.4                                         # the ground floor's ceiling (0.25.35, owner: "make the roof match
@@ -1125,6 +1142,12 @@ def post_layout(rock=False):
         j = bumps[i] * (1 - (k - i)) + bumps[(i + 1) % 24] * (k - i)
         return R + 4.0 * abs(math.sin(2 * a)) ** 1.3 + j * abs(math.sin(2 * a))
     concrete = ("bk_old", "bk_old_ceiling", "bk_dirt", "bk_old")
+    # The garage (0.38.1, Expeditions; owner 2026-11-20 picked "a new tunnel off the hall"): the truck's own tunnel, a
+    # shutter at its far end (the leaving cutscene drives out of it). 0.40.27: straight out through the north-east
+    # corner (GARAGE_D), its mouth set into the rock like the others.
+    g = Tunnel("garage", L.C, GARAGE_D, GARAGE_A0, GARAGE_A1, GARAGE_HW, 3.2, 5.4, 0.4, concrete,
+               ribs=("bk_old", 4.6, 0.3))
+    g.snap = 6.0
     L.tunnels = [Tunnel("range", L.C, (0.0, -1.0), math.sqrt(R * R - 9.0), 118.0, 3.0, 2.6, 4.0, 0.4, concrete,
                         ribs=("bk_old", 4.8, 0.3)),
                  Tunnel("market", L.C, (-1.0, 0.0), math.sqrt(R * R - 25.0), 40.0, 5.0, 3.4, 6.2, 0.4, concrete,
@@ -1132,18 +1155,10 @@ def post_layout(rock=False):
                  Tunnel("armory", L.C, (1.0, 0.0), math.sqrt(R * R - 20.25), 31.0, 4.5, 3.2, 5.8, 0.4, concrete,
                         ribs=("bk_old", 4.6, 0.3)),
                  Tunnel("mess", L.C, (0.0, 1.0), math.sqrt(R * R - 20.25), 41.06, 4.5, 3.2, 5.8, 0.4, concrete,
-                        ribs=("bk_old", 4.6, 0.3))]
+                        ribs=("bk_old", 4.6, 0.3)), g]
     if rock:                           # the concrete mouths stand out of the rock as far as the cave curves in over them
         for t in L.tunnels:
             t.lip = t.a0 * (1.0 - L.f_at(t.crown + 1.3)) + 0.6
-    # The garage (0.38.1, Expeditions; owner 2026-11-20 picked "a new tunnel off the hall"): the truck's own tunnel,
-    # north-east beside the range, a shutter at its far end (the leaving cutscene drives out of it). Off the hall's
-    # middle, so it sets its own start (GARAGE_A0: past the rock everywhere across its mouth) and lip.
-    g = Tunnel("garage", (GARAGE_X, 0.0), (0.0, -1.0), GARAGE_A0, GARAGE_A1, GARAGE_HW, 3.2, 5.4, GARAGE_LIP, concrete,
-               ribs=("bk_old", 4.6, 0.3))
-    g.cut = GARAGE_A0 - GARAGE_LIP - 0.6
-    g.snap = 6.0
-    L.tunnels.append(g)
     L.hang = hangout_layout(L.tunnels[2]) if rock else None
     # the circle, with a straight chord across each tunnel's mouth (corners every half metre)
     pts = []
@@ -1222,7 +1237,7 @@ def post_layout(rock=False):
                 return p
         return None                    # (no room left: that heap goes)
     # (the lamp that was at 330 degrees lights the garage's mouth from the nook beside it, out of the way in)
-    garage_nook = (GARAGE_X + GARAGE_HW + 0.5, -7.8)
+    garage_nook = garage_at(GARAGE_HW + 0.5, g.a0 - g.lip - 1.7)
     taken.append(garage_nook + (0.4,))
     lamps = [clear_at(2.0, 70, 0.4), clear_at(2.0, 150, 0.4), clear_at(2.5, 250, 0.4), garage_nook] if rock else []
     L.crates = [clear_at(2.6, 115, 1.3), clear_at(2.6, 290, 1.3)] if rock else [at(2.6, 115), at(2.6, 290)]
@@ -1231,19 +1246,21 @@ def post_layout(rock=False):
     L.duffels = [d + (n,) for d, n in zip(L.duffels, (4, 5, 3, 5, 4)) if d]
     L.duffels += [(29.6, 3.0, 4)]                                       # (0.36.39: the market's far end is the gym now)
     L.gym = (-40.0, 5.0)                                                # the market's end wall (x) and its half width
-    L.generator = (GARAGE_X + GARAGE_HW - 1.0, -18.0)                  # (0.38.1: in the garage, was out in the hall)
+    L.generator = garage_at(GARAGE_HW - 1.0, 19.0)                     # (0.38.1: in the garage, was out in the hall)
+    L.generator_yaw = GARAGE_YAW                                       # (0.40.27: along the garage's wall)
     L.keep_clear = []
     # The quests and stats boards stand out in the hall on their own, lit, both facing where you spawn (owner
     # 2026-10-25: the quests board was "shoved in the corner", the stats board hard to see).
     L.boards = []
-    # (0.38.1: the quests board 2.8 m further west, out of the way of the garage's mouth)
-    for bid, (x, z) in (("quests", (4.6, -6.6)), ("stats", (-7.5, -7.0))):
+    # (0.38.1: the quests board 2.8 m further west, out of the way of the garage's mouth; 0.40.27: further again, off
+    # the line from the war table down the garage, now it runs out through the corner)
+    for bid, (x, z) in (("quests", (3.2, -7.2)), ("stats", (-7.5, -7.0))):
         dx, dz = L.spawn[0] - x, L.spawn[1] + 1.0 - z
         ln = math.hypot(dx, dz)
         L.boards.append((bid, (x, z), (dx / ln, dz / ln)))
     L.strings = [(20, 200, 7.0), (70, 250, 7.6), (110, 290, 7.2), (160, 340, 7.4)]
     L.work_lamps = [(2.8, -4.6, 1.1, 3.2), (-33.9, 4.3, 0.9, 3.0), (29.0, 3.0, 1.0, 3.0), (5.0, 8.5, 0.9, 3.0),
-                    (GARAGE_X + GARAGE_HW - 0.6, -22.5, 1.1, 3.4), (GARAGE_X - GARAGE_HW + 0.6, -34.0, 1.1, 3.4)]
+                    garage_at(GARAGE_HW - 0.6, 23.5) + (1.1, 3.4), garage_at(-GARAGE_HW + 0.6, 35.0) + (1.1, 3.4)]
     if rock:
         L.work_lamps += [p + (1.0, 3.2) for p in lamps if p] + [(3.0, 15.5, 0.9, 3.2)]
     return L
@@ -1749,43 +1766,57 @@ def plate(b, x, y, z, size, yaw=0.0):
 def garage(ctx):
     """The garage (0.38.1, Expeditions): the truck's bay, painted lines round where it parks, a roller shutter across the
     far end (the way out: the leaving cutscene drives through it), tools, drums and tyres along the walls. The truck
-    itself is drawn by the hideout (scripts/hideout_garage.gd: only the parts you've built), on the Truck marker."""
+    itself is drawn by the hideout (scripts/hideout_garage.gd: only the parts you've built), on the Truck marker.
+    (0.40.27: drawn along the garage's own way, garage_at(u, a), now that it runs out through the corner.)"""
     b, rng = ctx.b, random.Random("garage")
-    gx, gz = GARAGE_TRUCK
-    x0, x1 = GARAGE_X - GARAGE_HW, GARAGE_X + GARAGE_HW
-    end = -GARAGE_A1
+    Y, hw, ta, end = GARAGE_YAW, GARAGE_HW, GARAGE_TRUCK_A, GARAGE_A1
+
+    def at(u, a, y=0.0):
+        x, z = garage_at(u, a)
+        return (x, y, z)
+
+    def bx(u, y, a, size, mat, yaw=0.0, solid=True):
+        b.box(at(u, a, y), size, yaw=Y + yaw, style=(mb._solid if solid else mb._nb)(mat))
+
+    def blk(u, a, sx, sy, sz, yaw=0.0):
+        x, _, z = at(u, a)
+        block(x, 0.0, z, sx, sy, sz, yaw=Y + yaw)
     # The parking bay: hazard lines round the truck's spot, 0.4 m off its sides.
-    for sx in (-1.0, 1.0):
-        b.box((gx + sx * 1.85, 0.012, gz), (0.12, 0.024, 7.8), style=mb._solid("bk_hazard"))
-    b.box((gx, 0.012, gz + 3.9), (3.82, 0.024, 0.12), style=mb._solid("bk_hazard"))
-    block(gx, 0.0, gz, 2.8, 2.4, 6.8)                                   # (the truck: its frame is always there)
+    for su in (-1.0, 1.0):
+        bx(su * 1.85, 0.012, ta, (0.12, 0.024, 7.8), "bk_hazard")
+    bx(0.0, 0.012, ta - 3.9, (3.82, 0.024, 0.12), "bk_hazard")
+    blk(0.0, ta, 2.8, 2.4, 6.8)                                       # (the truck: its frame is always there)
     # The roller shutter: corrugated sheet in rails, its drum housing over it, a hazard band along its foot.
-    w, h = 2 * GARAGE_HW - 1.2, 4.0
-    b.box((GARAGE_X, h / 2, end + 0.12), (w, h, 0.08), style=mb._solid("shed_metal"))
-    b.box((GARAGE_X, 0.15, end + 0.18), (w, 0.3, 0.06), style=mb._solid("bk_hazard"))
-    b.box((GARAGE_X, h + 0.3, end + 0.35), (w + 0.4, 0.6, 0.6), style=mb._solid("bk_iron"))
-    for sx in (-1.0, 1.0):
-        b.box((GARAGE_X + sx * (w / 2 + 0.1), h / 2, end + 0.16), (0.16, h, 0.2), style=mb._solid("bk_iron"))
+    w, h = 2 * hw - 1.2, 4.0
+    bx(0.0, h / 2, end - 0.12, (w, h, 0.08), "shed_metal")
+    bx(0.0, 0.15, end - 0.18, (w, 0.3, 0.06), "bk_hazard")
+    bx(0.0, h + 0.3, end - 0.35, (w + 0.4, 0.6, 0.6), "bk_iron")
+    for su in (-1.0, 1.0):
+        bx(su * (w / 2 + 0.1), h / 2, end - 0.16, (0.16, h, 0.2), "bk_iron")
     # (a drum and crates by the shutter, tyres stacked against the left wall, the toolbench on the right)
-    drum(b, x0 + 0.55, end + 1.0, mat="cabin_tin_d")
-    drum(b, x0 + 1.15, end + 0.9, mat="shed_metal")
-    block(x0 + 0.85, 0.0, end + 0.95, 1.3, 0.95, 0.7)
+    x, _, z = at(-hw + 0.55, end - 1.0)
+    drum(b, x, z, mat="cabin_tin_d")
+    x, _, z = at(-hw + 1.15, end - 0.9)
+    drum(b, x, z, mat="shed_metal")
+    blk(-hw + 0.85, end - 0.95, 1.3, 0.95, 0.7)
     for k in range(4):
         # (0.39.13: 0.65 in from the wall, not 0.5: the turned ones poked into it)
-        b.box((x0 + 0.65, 0.12 + k * 0.25, -30.5), (0.85, 0.24, 0.85), yaw=k * 11.0, style=mb._solid("black"))
-        b.box((x0 + 0.65, 0.12 + k * 0.25, -30.5), (0.4, 0.25, 0.4), yaw=k * 11.0, style=mb._solid("steel_light"))
-    block(x0 + 0.65, 0.0, -30.5, 0.9, 1.0, 0.9)
-    tx, tz = x1 - 0.5, -29.0                                           # the toolbench: a steel top on legs, a vice
-    b.box((tx, 0.9, tz), (0.8, 0.08, 2.2), style=mb._solid("bk_iron"))
-    for dz in (-1.0, 1.0):
-        b.box((tx, 0.43, tz + dz), (0.7, 0.86, 0.08), style=mb._solid("bk_iron"))
-    b.box((tx - 0.1, 1.02, tz - 0.6), (0.25, 0.16, 0.18), style=mb._solid("steel_light"))
-    crate(b, tx, 0.94, tz + 0.5, 0.5, 0.3, 0.7, mat="olive_dark")
-    block(tx, 0.0, tz, 0.8, 1.0, 2.2)
+        bx(-hw + 0.65, 0.12 + k * 0.25, 31.5, (0.85, 0.24, 0.85), "black", yaw=k * 11.0)
+        bx(-hw + 0.65, 0.12 + k * 0.25, 31.5, (0.4, 0.25, 0.4), "steel_light", yaw=k * 11.0)
+    blk(-hw + 0.65, 31.5, 0.9, 1.0, 0.9)
+    tu, tb = hw - 0.5, 30.0                                            # the toolbench: a steel top on legs, a vice
+    bx(tu, 0.9, tb, (0.8, 0.08, 2.2), "bk_iron")
+    for da in (-1.0, 1.0):
+        bx(tu, 0.43, tb + da, (0.7, 0.86, 0.08), "bk_iron")
+    bx(tu - 0.1, 1.02, tb + 0.6, (0.25, 0.16, 0.18), "steel_light")
+    x, _, z = at(tu, tb - 0.5)
+    crate(b, x, 0.94, z, 0.5, 0.3, 0.7, yaw=Y, mat="olive_dark")
+    blk(tu, tb, 0.8, 1.0, 2.2)
     for k in range(3):                                                 # crates stacked by the mouth, out of the way
-        crate(b, x0 + 0.6, k * 0.62, -17.0 + (k % 2) * 0.1, 0.9, 0.6, 0.9, yaw=rng.uniform(-8, 8),
+        x, _, z = at(-hw + 0.6, 18.0 - (k % 2) * 0.1)
+        crate(b, x, k * 0.62, z, 0.9, 0.6, 0.9, yaw=Y + rng.uniform(-8, 8),
               mat=("olive", "olive_dark", "olive")[k])
-    block(x0 + 0.6, 0.0, -17.0, 1.0, 1.86, 1.0)
+    blk(-hw + 0.6, 18.0, 1.0, 1.86, 1.0)
 
 
 def gym(ctx):
@@ -2098,12 +2129,15 @@ def dress_props(ctx):
         drum(b, cx + 1.5, cz + 0.3, y, mat=rng.choice(TINS))
         block(cx + 1.5, y, cz + 0.3, 0.6, 0.95, 0.6)
     gx, gz = LAY.generator                                             # the generator, its cable off along the floor
-    b.box((gx, 0.5, gz), (1.8, 1.0, 0.9), style=mb._nb("cabin_tin_d"))
-    b.box((gx, 1.05, gz), (1.9, 0.1, 1.0), style=mb._solid("bk_iron"))
-    pipe(b, (gx + 0.8, 1.1, gz), (gx + 0.8, 2.6, gz), "bk_iron", 0.12)
-    pipe(b, (gx - 0.9, 0.03, gz), (LAY.war_table[0] - 2.5, 0.03, LAY.war_table[1] + 1.0), "bk_cable", 0.04)
-    block(gx, 0.0, gz, 1.9, 1.1, 1.0)
+    gy = getattr(LAY, "generator_yaw", 0.0)                            # (0.40.27: turned along the garage's wall)
+    ex, ez = mb.rot((1.0, 0.0, 0.0), gy, 0.0)[0], mb.rot((1.0, 0.0, 0.0), gy, 0.0)[2]   # its +x (the exhaust's end)
+    b.box((gx, 0.5, gz), (1.8, 1.0, 0.9), yaw=gy, style=mb._nb("cabin_tin_d"))
+    b.box((gx, 1.05, gz), (1.9, 0.1, 1.0), yaw=gy, style=mb._solid("bk_iron"))
+    pipe(b, (gx + ex * 0.8, 1.1, gz + ez * 0.8), (gx + ex * 0.8, 2.6, gz + ez * 0.8), "bk_iron", 0.12)
+    pipe(b, (gx - ex * 0.9, 0.03, gz - ez * 0.9), (LAY.war_table[0] - 2.5, 0.03, LAY.war_table[1] + 1.0), "bk_cable", 0.04)
+    block(gx, 0.0, gz, 1.9, 1.1, 1.0, yaw=gy)
     LIFE["generator"] = (gx, 0.5, gz)                                  # (lively hideout: it shakes and hums, its fan turns)
+    LIFE["generator_dir"] = (ex, 0.0, ez)                              # (its +x: the fan is at its -x end)
     if SHAPE == "cave":                                                # rocks fallen along the walls
         C = LAY.C
         for k, (x, z) in enumerate(LAY.outline[::5]):
@@ -3021,7 +3055,7 @@ def stations():
         # (0.34.12: the washroom sink: stand in front of the trough, USE runs the tap)
         out.append(("sink", (LAY.wc[0] + LAY.wc[2]) / 2 - 0.1, LAY.wc[3] - 1.15, 1.8))
     # (0.38.1) the truck: USE opens its screen, from beside the driver's door
-    out.append(("garage", GARAGE_TRUCK[0] - 2.4, GARAGE_TRUCK[1] + 0.8, 2.6))
+    out.append(("garage",) + garage_at(-2.4, GARAGE_TRUCK_A - 0.8) + (2.6,))
     if LAY.gym:
         out.append(("bag", GYM_BAG[0] + 0.85, GYM_BAG[1], 1.4))        # (0.36.39: the gym's bag, punched by looking at it)
     if LAY.hang:
@@ -3193,8 +3227,11 @@ def write_level(rows):
                     % ((round(LAY.hang.Cw[0], 3), -HANG_DEPTH, round(LAY.hang.Cw[1], 3))
                        + tuple(round(v, 3) for v in LAY.hang.w((jx + 0.3, 0.95, jz)))))
         # (0.38.1) the truck's spot in the garage: a Marker3D looking down its -z, the shutter's way
+        a = math.atan2(-GARAGE_D[0], -GARAGE_D[1])
         f.write('\n[node name="Truck" type="Marker3D" parent="."]\n'
-                'transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, %g, 0, %g)\n' % GARAGE_TRUCK)
+                'transform = Transform3D(%g, 0, %g, 0, 1, 0, %g, 0, %g, %g, 0, %g)\n'
+                % (round(math.cos(a), 5), round(math.sin(a), 5), round(-math.sin(a), 5), round(math.cos(a), 5),
+                   round(GARAGE_TRUCK[0], 3), round(GARAGE_TRUCK[1], 3)))
         if TRADER_SPOTS:
             f.write('\n[node name="Traders" type="Node3D" parent="."]\n')
             for bid in sorted(TRADER_SPOTS):                           # (a Marker3D looks down its -z: the counter)

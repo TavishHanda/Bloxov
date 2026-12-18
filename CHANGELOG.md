@@ -7,6 +7,20 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.27 (The garage lines up)
+The owner (2026-12-18): the garage "just sits in the corner looking in one direction, not even flush in the corner",
+when every other way out of the hall is a straight tunnel. Three layouts were drawn (project file
+`hideout/garage-entrance/options.png`); the owner picked A, straight out of the corner.
+- The garage tunnel now runs straight out from the hall's middle through the north-east corner (`GARAGE_D` in
+  `art_source/scripts/make_hideout.py`), its concrete mouth set into the rock like the other four, so from the war
+  table you look straight down it at the truck and its shutter. Everything in it (bay lines, shutter, tyres, toolbench,
+  crates, generator, work lamps, the truck's spot and its USE spot) is placed along it with `garage_at(u, a)`.
+- The quests board moved a little west (3.2, -7.2), out of the line from the war table down the garage.
+- A tunnel on the slant gets collision boxes turned along it (`Tunnel.rows`), not their axis-aligned bounds (which
+  would have filled it). The generator can stand turned (`LIFE` `generator_dir`: its fan, guard and exhaust follow,
+  and the crew's mechanic kneels on its near side).
+- Nav and roof re-baked. Looks only: nothing synced, nothing on the server, no gameplay change.
+
 ## 0.40.26 (Containers that open)
 The owner (2026-12-18): "look at the entire game" and give opening and shutting things a proper animation; the duffel
 bag on Frontlines "is not rendered in properly". Every container look was checked shut and open.

@@ -125,7 +125,9 @@ func _crew(level: Node3D) -> void:
 				acts[acts.size() - 1]["seat"] = seat
 	if life != null and life.has_meta(&"generator"):
 		var gen: Vector3 = life.get_meta(&"generator")
-		_act("fix", "fix", Vector3(gen.x, 0.0, gen.z + 0.95), Vector3.BACK, Vector2(30, 70))
+		# (0.40.27: on the generator's +z side whichever way it's turned; `generator_dir` is its +x)
+		var back: Vector3 = (life.get_meta(&"generator_dir", Vector3.RIGHT) as Vector3).cross(Vector3.UP)
+		_act("fix", "fix", Vector3(gen.x, 0.0, gen.z) + back * 0.95, back, Vector2(30, 70))
 	if life != null and life.has_meta(&"bag_bottom"):   # (0.36.39: working the gym's bag)
 		var bag: Vector3 = life.get_meta(&"bag_bottom")
 		_act("gym", "punch", Vector3(bag.x + 0.85, 0.0, bag.z), Vector3.RIGHT, Vector2(30, 80))
