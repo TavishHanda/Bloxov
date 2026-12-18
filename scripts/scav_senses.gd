@@ -64,6 +64,7 @@ func hear_noise(pos: Vector3, radius: float, gunshot := false) -> void:
 		return
 	var offset := Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, 1.0)).normalized() * randf() * noise_uncertainty
 	_goal = pos + offset
+	_looting_left = 0.0   # (0.40.28: off to look: no longer bent over a container, so no slower spotting)
 	# First it snaps round to look where the sound came from (0.12.30, owner: walking right past them, they never
 	# looked); then it walks over. (Not again for every footstep it's already looking toward.)
 	var to_sound := _flat(pos - global_position)
@@ -72,8 +73,18 @@ func hear_noise(pos: Vector3, radius: float, gunshot := false) -> void:
 		_look_at_sound_left = 0.85
 	if state != State.INVESTIGATE:
 		_set_state(State.INVESTIGATE)
+	else:
+		_state_time = 0.0   # (0.40.28: a fresh noise is a fresh look: it doesn't give up halfway there)
+	_set_investigate_limit()
 	if radius >= alarm_noise:
 		_alarmed = true
+
+
+## How long it may take getting over to `_goal` before it gives up and looks around where it is (0.40.28: was a flat
+## 15 s, too short to walk to a far gunshot): 15 s, or the walk there at half its pace if that's longer.
+var _investigate_limit := 15.0
+func _set_investigate_limit() -> void:
+	_investigate_limit = maxf(15.0, _flat(_goal - global_position).length() / maxf(move_speed * 0.5, 0.5))
 
 
 ## Fills the spot meter while the target is in view (by distance, stance, movement); true once it's noticed.
@@ -138,6 +149,8 @@ func hear_bot_shot(pos: Vector3, radius: float) -> void:
 		return
 	if stays_home and not _near_home(pos):
 		return
+	if uses_fight_budget and _responders() >= max_responders:
+		return   # (0.40.28: it wouldn't go anyway: it leaves that fight's one ticket for another AI)
 	if BotFight.take(self, pos):
 		hear_noise(pos, radius, true)
 
@@ -177,26 +190,36 @@ func _call_for_help(known_pos: Vector3) -> bool:
 		var ally := node as Scav
 		if ally != null and ally != self and ally.faction == faction and global_position.distance_to(ally.global_position) <= help_radius:
 			if bot_fight and (ally.state not in [State.IDLE, State.INVESTIGATE, State.SEARCH] or ally._is_responding()
-					or not BotFight.take(self, known_pos)):
-				continue
+					or not ally._would_answer(known_pos) or not BotFight.take(self, known_pos)):
+				continue   # (0.40.28: one that wouldn't come doesn't use up the fight's ticket)
 			ally.answer_call(known_pos)
 			called = true
 	return called
 
 
+## Whether it would come over to a fight at `pos` if called (0.40.28; answer_call's own checks, before any ticket).
+func _would_answer(pos: Vector3) -> bool:
+	return (not puppet and not holds_position and state in [State.IDLE, State.INVESTIGATE, State.SEARCH]
+		and not (stays_home and not _near_home(pos))
+		and (_is_responding() or not uses_fight_budget or _responders() < max_responders))
+
+
 ## Another AI called for help: if unaware, jog over toward where the fight is (not exactly where you are).
-func answer_call(pos: Vector3) -> void:
+## True if it's coming (0.40.28).
+func answer_call(pos: Vector3) -> bool:
 	if puppet or holds_position or state not in [State.IDLE, State.INVESTIGATE, State.SEARCH]:
-		return
+		return false
 	if stays_home and not _near_home(pos):
-		return
+		return false
 	if not _is_responding() and (_responders() >= max_responders or not _fight_ticket(pos)):
 		_hold_alert(pos)
-		return
+		return false
 	_goal = pos + Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, 1.0)).normalized() * randf() * noise_uncertainty
 	_looting_left = 0.0
 	_answering_call = true
 	_set_state(State.INVESTIGATE)
+	_set_investigate_limit()
+	return true
 
 
 ## Heading over to a fight it heard or was called to.

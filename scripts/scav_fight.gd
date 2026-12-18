@@ -76,12 +76,10 @@ func _fight(delta: float, sees: bool, to_target: Vector3, dist: float) -> Vector
 	if (not sees and _lost_sight_time < track_time and _target != null and is_instance_valid(_target)
 			and dist < track_range):
 		_last_seen = _target.global_position   # still knows where you are for a few seconds after losing sight
-	# The cover plans (cover + peeking, flanking, falling back to heal) run their own steps until they end.
-	if _cover_phase != Cover.NONE:
-		var move := _update_cover(delta, sees, to_target, dist)
-		if _cover_phase == Cover.NONE:
-			tactic = Tactic.NONE   # done: decide again next frame
-		return move
+	# A bash wound up but cut off (lost sight, off to cover): dropped, not frozen half-done (0.40.28: a frozen
+	# wind-up blocked healing for the rest of the raid and landed later from any range).
+	if _windup_left > 0.0 and (not sees or _cover_phase != Cover.NONE):
+		_windup_left = 0.0
 	if sees:
 		_fled_left = 0.0
 		_suppress_left = 0.0
@@ -90,6 +88,15 @@ func _fight(delta: float, sees: bool, to_target: Vector3, dist: float) -> Vector
 		_suppress_at = _last_seen   # (pinning you down: where it last SAW you, not where it knows you went)
 		_lost_sight_time = 0.0
 		_spot = 0.0
+	# The cover plans (cover + peeking, flanking, falling back to heal) run their own steps until they end.
+	# (0.40.28: what it saw is noted above first, so it never pins down a spot it saw you leave long ago.)
+	if _cover_phase != Cover.NONE:
+		var move := _update_cover(delta, sees, to_target, dist)
+		if _cover_phase == Cover.NONE:
+			tactic = Tactic.NONE   # done: decide again next frame
+			_hit_since_decide = false   # (a hit during the cover plan was answered by it: not "sniped" later)
+		return move
+	if sees:
 		# Reflexes.
 		if _windup_left > 0.0 or (dist < melee_range and _melee_cooldown_left <= 0.0):
 			_face(to_target, delta)
@@ -119,9 +126,16 @@ func _fight(delta: float, sees: bool, to_target: Vector3, dist: float) -> Vector
 				return _clear_of_walls(to_target.normalized().cross(Vector3.UP) * _dodge_dir * move_speed * 0.8)
 			return Vector3.ZERO
 		Tactic.PUSH:
-			_face(to_target, delta)
-			_update_shooting(delta, dist)
-			return _path_velocity(_target.global_position, move_speed * push_speed)
+			# (0.40.28: like CHASE, where the path bends it faces where it's going and holds fire: no sideways or
+			# backwards walking across your view, 0.12.28.)
+			var push_move := _path_velocity(_target.global_position, move_speed * push_speed)
+			if push_move.length() > 0.1 and _flat(push_move).normalized().dot(_flat(to_target).normalized()) < 0.5:
+				_face(push_move, delta)
+				_hold_fire()
+			else:
+				_face(to_target, delta)
+				_update_shooting(delta, dist)
+			return push_move
 		Tactic.CHASE:
 			# Walks straight at you shooting. Where the path bends round something it faces where it's going and
 			# holds fire for those steps, so it never walks sideways across your view.
@@ -473,11 +487,14 @@ func _tick_heal(delta: float) -> bool:
 	_was_wounded = is_wounded()
 	_cover_phase = Cover.NONE
 	_lost_sight_time = 0.0
+	_may_suppress = false   # (0.40.28: "just lost you" was long ago: no pinning down an old spot)
 	return true
 
 
 func _start_heal() -> void:
 	_cover_phase = Cover.HEALING
+	_suppress_left = 0.0   # (0.40.28: pinning-down time left over doesn't come back after the heal)
+	_may_suppress = false
 	_heal_left = heal_time
 	_hold_fire()
 	_bark("heal")
@@ -513,6 +530,8 @@ func _find_cover(radius := -1.0, farther := 0.0) -> Vector3:
 		if hides == 0 or _spot_taken(spot) or _flat(spot - _target.global_position).length() < my_dist + farther:
 			continue  # the target could see it there, or a friend is already hiding there
 		# (Low cover, where it has to crouch, counts as a few meters farther: it prefers a spot it can stand at.)
+		if _flat(spot - global_position).length() + (3.0 if hides == 1 else 0.0) >= best_walk:
+			continue   # (can't beat the best so far even in a straight line: no path worked out, 0.40.28)
 		var walk := AINav.path_length(AINav.path(self, global_position, spot))
 		if walk <= radius * 1.6 and walk + (3.0 if hides == 1 else 0.0) < best_walk:
 			best = spot
@@ -529,6 +548,8 @@ func _find_cover(radius := -1.0, farther := 0.0) -> Vector3:
 			if _hides_at(space, eyes, spot) != 2 or _spot_taken(spot) or _flat(spot - _target.global_position).length() < my_dist + farther:
 				continue  # the target could see it there, or a friend is already hiding there
 			# Judge by walking distance: a spot inside a building may be close in a straight line but far around.
+			if _flat(spot - global_position).length() >= best_walk:
+				continue
 			var walk := AINav.path_length(AINav.path(self, global_position, spot))
 			if walk <= ring * 1.6 and walk < best_walk:
 				best = spot
@@ -567,7 +588,10 @@ func _spot_taken(spot: Vector3) -> bool:
 
 ## Whether `spot` is hidden from `eyes`: 2 standing up, 1 only crouched (low cover), 0 not at all.
 func _hides_at(space: PhysicsDirectSpaceState3D, eyes: Vector3, spot: Vector3) -> int:
-	if not space.intersect_ray(PhysicsRayQueryParameters3D.create(eyes, spot + Vector3(0, 1.3, 0), 1)).is_empty():
+	# (0.40.28: the head, not just the chest, must be hidden to count as cover standing up; chest-high walls left
+	# heads showing over the top while it thought it was hidden.)
+	if (not space.intersect_ray(PhysicsRayQueryParameters3D.create(eyes, spot + Vector3(0, 1.3, 0), 1)).is_empty()
+			and not space.intersect_ray(PhysicsRayQueryParameters3D.create(eyes, spot + Vector3(0, 1.75, 0), 1)).is_empty()):
 		return 2
 	var head := spot + Vector3(0, 1.71 * CROUCH_HEIGHT + 0.2, 0)
 	if (not space.intersect_ray(PhysicsRayQueryParameters3D.create(eyes, head, 1)).is_empty()
@@ -894,9 +918,17 @@ func _fire_at_point(point: Vector3) -> void:
 			Effects.impact(get_tree().current_scene, end, result.normal, Color(0.85, 0.8, 0.6))
 			WorldSounds.impact(get_tree().current_scene, end, result.normal, true)
 			_near_miss_rival(from, end)
+	BoxMap.break_window_along(self, from, end, false)   # (0.40.28: pinning-down shots break glass like aimed ones)
 	fired.emit(end)
 	_shot_noise()
 	net_fired(end)
+
+
+## Its shots from the eyes reach `point` (within 3 m) past the world's walls: worth pinning down (0.40.28).
+func _has_line_to(point: Vector3) -> bool:
+	var eyes := global_position + Vector3(0, 1.65, 0)
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(eyes, point, 1, [get_rid()]))
+	return hit.is_empty() or (hit.position as Vector3).distance_to(point) < 3.0
 
 
 ## A shut door between its eyes and `point` (0.23.2, owner: the AI still tried to shoot through shut doors; their
@@ -917,6 +949,8 @@ func _try_suppress() -> bool:
 		return false
 	if _door_in_way(_suppress_at + Vector3(0, 1.1, 0)):
 		return false   # (gone through a door and shut it: nothing to pin down, 0.23.2)
+	if not _has_line_to(_suppress_at + Vector3(0, 1.1, 0)):
+		return false   # (0.40.28: a wall between it and that spot: its bursts would only hit the wall)
 	var flanker: Scav = null
 	var best := 40.0
 	for node in RaidScope.nodes(self, &"enemies"):

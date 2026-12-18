@@ -7,6 +7,31 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.28 (AI cleanup: bug fixes)
+The owner (2026-12-18) asked for the AI of every enemy to be cleaned up so it feels real ("scavs need to be easy, but
+they need to feel real"). An audit of scavs, Raiders, snipers, the bosses and AI PMCs found these bugs, where the AI
+didn't do what it was built to do. No accuracy, damage or behaviour numbers changed; the behaviour changes from the
+audit wait for the owner (plan: https://claude.ai/artifact/PEQVHvqza9vCWdmrZrVj2f).
+- A bash wound up and then cut off (lost sight, off to cover) froze half-done: that AI never healed again and could
+  land the bash later from any range. It's dropped now.
+- Suppressing fire: it no longer starts on a spot behind a wall (bursts into the wall), no longer comes back after a
+  heal to fire at an old spot, what it saw while in cover counts (no pinning down a spot it saw you leave), and its
+  shots break glass like aimed ones.
+- Snipers (and Volt) that lost you spun on the spot for up to 30 s; they now look out slowly as on their perch.
+- Cover only counts as full standing cover if it hides the head too: behind chest-high walls the AI crouches instead
+  of standing with its head showing.
+- Pushing AI no longer walk sideways or backwards across your view while firing (the 0.12.28 rule now covers pushes).
+- A hit taken during a cover run no longer makes it think it was sniped later (and hide for 20 s).
+- A duo partner or guard whose leader died could walk off to the map's middle; it starts its own patrol.
+- A call for help in an AI PMC fight could use up the fight's one helper on an AI that then didn't come.
+- AI checking a far noise gave up halfway (a flat 15 s); now they get the walk's time, and a new noise restarts it.
+- The spawner retried a spawn with no safe spot every frame, and a Raider waiting for a spot held up every scav.
+- An AI that heard a noise while searching a container stayed slow to spot you on its way over.
+- On stairs and in buildings with floors, a spot right above or below counted as reached.
+- A far gunshot made an AI PMC finish searching a container instantly.
+- Cover search skips path work for spots that can't beat the best one so far (less server time).
+- Smoke section `ai_cleanup`; the senses section's strafe-to-cover block is bigger (the old one only hid the chest).
+
 ## 0.40.27 (The new SHOP)
 The owner (2026-12-18): the SHOP "looks so nooby", a grey screen with rows of text ("FREE $5000", "PAID 60 tokens");
 wants it cooler, an obvious place to buy gems, and TAKE FREE KIT on the main bar. Three mock-ups were shown; the owner
