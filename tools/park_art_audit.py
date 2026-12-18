@@ -1201,6 +1201,14 @@ KIND_OK = {
         "marking": "paint on the ground",
         "kiosk_roof": "a kiosk's eave 2.6 m up: over a 1.8 m capsule's head, and beside the kiosk the capsule stays "
                       "0.4 m off it",
+        "jump_ramp": "the stunt ramp's closed plank sides and bracing, under its sloped deck: the deck's edge keeps the "
+                     "capsule out (under the high end the deck is 0.9-1.4 m up, below a 1.8 m capsule's head)",
+        "stair_core": "the Drop Tower carriage's seats, 29 m up outside the core walls: the only floors near are the "
+                      "stair landings inside the core (the wall's collision is between)",
+        "deck": "the Drop Tower's deck brackets under the 42 m deck slab, outside the core: the floors near are the deck "
+                "above them and the landings inside the core walls",
+        "balcony": "the Drop Tower balcony's bearers, under its 21 m slab outside the core: the floors near are the "
+                   "balcony above them and the landings inside the core walls",
         "cart_awning": "1.9 m up and only 0.1 m past the cart under it: the capsule (0.4 m round, 1.8 m tall) stays "
                        "0.4 m off the cart and fits under 1.9 m, and the 1.2 m cart is above a jump (0.99 m)",
     },
@@ -1219,7 +1227,12 @@ PINHOLE_OK_MODELS = {"park_sky_wheel": "the wheel is an open lattice", "park_coa
 # Pieces hung off a solid box above its footprint (the capsule is kept 0.4 m off that box, and its top is above a
 # jump): the carousel's poles over the horses.
 OVER_OK = {"horse": "the carousel pole over a horse: the capsule stays 0.4 m off the horse, whose top (1.75 m) is "
-                    "above a jump from the platform"}
+                    "above a jump from the platform",
+           "spinner_car": "the spinner's drop rod from the arm down to the middle of its car: 1 m in from the car's "
+                          "2 m box, whose top (1.6 m) is above a jump",
+           "gondola": "a Sky Wheel gondola's hanger, straight up from the middle of its roof (the gondola's box, 2.2 m "
+                      "or more up, is above a jump)",
+           "para_car": "the paratrooper seat's hanger rod: over its own car's box, 2.1 m up or more"}
 # Gray-box matters for the lead (need a collision or layout change, which art passes may not make): by kind, or by
 # node name for things that aren't park models.
 FOR_LEAD = {}
