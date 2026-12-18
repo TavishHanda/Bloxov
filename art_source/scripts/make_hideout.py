@@ -829,7 +829,7 @@ class Tunnel:
         top = self.crown + 0.3
 
         def box(u0, y0, a0, u1, y1, a1_, kind=None):
-            if self.D[0] * self.D[1] != 0.0:                           # (0.40.28: a tunnel on the slant, the garage:
+            if self.D[0] * self.D[1] != 0.0:                           # (0.40.29: a tunnel on the slant, the garage:
                 c = self.P((u0 + u1) / 2, 0.0, (a0 + a1_) / 2)         # its boxes turned along it, not their bounds)
                 put(c[0], y0, c[2], c[0], y1, c[2], kind=kind, size_xz=(abs(u1 - u0), abs(a1_ - a0)), yaw=self.yaw())
                 return
@@ -1008,7 +1008,7 @@ def cave_layout():
 # with steel stairs runs down into the rock to the den, HANG_DEPTH below the hall.
 # The den is drawn as it was built, round its own middle with the passage coming in from +z (H's "plan" frame), then
 # turned and lowered into place (H.w): its passage runs on from the armory's end.
-# The garage (0.38.1). 0.40.28 (owner 2026-12-18, picked A of three: it had sat off-centre beside the range, "not even
+# The garage (0.38.1). 0.40.29 (owner 2026-12-18, picked A of three: it had sat off-centre beside the range, "not even
 # flush in the corner"): it runs straight out of the hall's middle through the north-east corner, like the other four
 # tunnels do through their walls, so from the war table you look straight down it at the truck.
 GARAGE_D = (math.sqrt(0.5), -math.sqrt(0.5))       # its way out (x, z): north-east
@@ -1143,7 +1143,7 @@ def post_layout(rock=False):
         return R + 4.0 * abs(math.sin(2 * a)) ** 1.3 + j * abs(math.sin(2 * a))
     concrete = ("bk_old", "bk_old_ceiling", "bk_dirt", "bk_old")
     # The garage (0.38.1, Expeditions; owner 2026-11-20 picked "a new tunnel off the hall"): the truck's own tunnel, a
-    # shutter at its far end (the leaving cutscene drives out of it). 0.40.28: straight out through the north-east
+    # shutter at its far end (the leaving cutscene drives out of it). 0.40.29: straight out through the north-east
     # corner (GARAGE_D), its mouth set into the rock like the others.
     g = Tunnel("garage", L.C, GARAGE_D, GARAGE_A0, GARAGE_A1, GARAGE_HW, 3.2, 5.4, 0.4, concrete,
                ribs=("bk_old", 4.6, 0.3))
@@ -1247,12 +1247,12 @@ def post_layout(rock=False):
     L.duffels += [(29.6, 3.0, 4)]                                       # (0.36.39: the market's far end is the gym now)
     L.gym = (-40.0, 5.0)                                                # the market's end wall (x) and its half width
     L.generator = garage_at(GARAGE_HW - 1.0, 19.0)                     # (0.38.1: in the garage, was out in the hall)
-    L.generator_yaw = GARAGE_YAW                                       # (0.40.28: along the garage's wall)
+    L.generator_yaw = GARAGE_YAW                                       # (0.40.29: along the garage's wall)
     L.keep_clear = []
     # The quests and stats boards stand out in the hall on their own, lit, both facing where you spawn (owner
     # 2026-10-25: the quests board was "shoved in the corner", the stats board hard to see).
     L.boards = []
-    # (0.38.1: the quests board 2.8 m further west, out of the way of the garage's mouth; 0.40.28: further again, off
+    # (0.38.1: the quests board 2.8 m further west, out of the way of the garage's mouth; 0.40.29: further again, off
     # the line from the war table down the garage, now it runs out through the corner)
     for bid, (x, z) in (("quests", (3.2, -7.2)), ("stats", (-7.5, -7.0))):
         dx, dz = L.spawn[0] - x, L.spawn[1] + 1.0 - z
@@ -1767,7 +1767,7 @@ def garage(ctx):
     """The garage (0.38.1, Expeditions): the truck's bay, painted lines round where it parks, a roller shutter across the
     far end (the way out: the leaving cutscene drives through it), tools, drums and tyres along the walls. The truck
     itself is drawn by the hideout (scripts/hideout_garage.gd: only the parts you've built), on the Truck marker.
-    (0.40.28: drawn along the garage's own way, garage_at(u, a), now that it runs out through the corner.)"""
+    (0.40.29: drawn along the garage's own way, garage_at(u, a), now that it runs out through the corner.)"""
     b, rng = ctx.b, random.Random("garage")
     Y, hw, ta, end = GARAGE_YAW, GARAGE_HW, GARAGE_TRUCK_A, GARAGE_A1
 
@@ -2129,7 +2129,7 @@ def dress_props(ctx):
         drum(b, cx + 1.5, cz + 0.3, y, mat=rng.choice(TINS))
         block(cx + 1.5, y, cz + 0.3, 0.6, 0.95, 0.6)
     gx, gz = LAY.generator                                             # the generator, its cable off along the floor
-    gy = getattr(LAY, "generator_yaw", 0.0)                            # (0.40.28: turned along the garage's wall)
+    gy = getattr(LAY, "generator_yaw", 0.0)                            # (0.40.29: turned along the garage's wall)
     ex, ez = mb.rot((1.0, 0.0, 0.0), gy, 0.0)[0], mb.rot((1.0, 0.0, 0.0), gy, 0.0)[2]   # its +x (the exhaust's end)
     b.box((gx, 0.5, gz), (1.8, 1.0, 0.9), yaw=gy, style=mb._nb("cabin_tin_d"))
     b.box((gx, 1.05, gz), (1.9, 0.1, 1.0), yaw=gy, style=mb._solid("bk_iron"))
