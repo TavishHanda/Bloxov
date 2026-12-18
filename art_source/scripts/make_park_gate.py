@@ -112,8 +112,9 @@ def hipped(m, cx, cz, hx, hz, y0, h, mat, finial=True):
         m.b.poly([a, b, apex], nn, mat, m.uv())
     m.b.poly(cs, (0.0, -1.0, 0.0), "pk_planks_dark", m.uv())
     if finial:
-        frustum(m, (apex[0], apex[1] - 0.1, apex[2]), 0.05, 0.05, 0.45, "pk_brass", sides=6)
-        frustum(m, (apex[0], apex[1] + 0.3, apex[2]), 0.1, 0.0, 0.25, "pk_brass", sides=6, bottom=True)
+        # (the post's foot narrows to the apex point and the spike sits on the post's top: each piece meets the next)
+        frustum(m, apex, 0.012, 0.05, 0.35, "pk_brass", sides=6)
+        frustum(m, (apex[0], apex[1] + 0.35, apex[2]), 0.1, 0.0, 0.25, "pk_brass", sides=6, bottom=True)
 
 
 def details(m):

@@ -747,7 +747,7 @@ def shop(m, row):
     # dressing: an awning over the openings, a menu board, a poster
     if lk["awning"] and lk["trade"] != "closed" and not west:
         cloth = "pk_awning_" + {"green": "teal", "blue": "teal"}.get(lk["paint"], lk["paint"])
-        awning_on(f, lo + 0.05, hi - 0.05, 2.92, 1.1, 0.4, cloth)
+        awning_on(f, lo + 0.05, hi - 0.05, 2.92, 1.1, 0.2, cloth, drop=0.18)     # (its lowest point 2.54 m: out of reach)
     if lk["trade"] == "food":
         door = [h for h in holes if h[4] == "door_steel"][0]
         a = door[0] - 0.85 if lk["door_left"] is False else door[1] + 0.12
@@ -900,7 +900,7 @@ def kiosk_roof(m, row, owner=None):
     elif t == "cone":                 # an ice-cream cone and its scoops
         frustum(m, c, 0.18, 0.18, 0.12, "pk_steel_grey", sides=6)
         frustum(m, (c[0], c[1] + 0.12, c[2]), 0.02, 0.34, 0.8, "pk_planks", sides=8, top=False)
-        frustum(m, (c[0], c[1] + 0.92, c[2]), 0.36, 0.38, 0.16, "pk_plush_pink", sides=8, top=False)
+        frustum(m, (c[0], c[1] + 0.92, c[2]), 0.34, 0.38, 0.16, "pk_plush_pink", sides=8, top=False)
         frustum(m, (c[0], c[1] + 1.08, c[2]), 0.38, 0.0, 0.42, "pk_plush_pink", sides=8)
     elif t == "cup":                  # a drink cup, lid and straw
         frustum(m, c, 0.26, 0.36, 0.85, "pk_cloth_cream", sides=8, top=False)
@@ -928,7 +928,7 @@ def kiosk_roof(m, row, owner=None):
                                                 (-0.2, -0.2, 1.3, "pk_cloth_blue"))):
             top_p = (c[0] + dx, c[1] + hh, c[2] + dz)
             rod(m, (c[0], c[1], c[2]), top_p, 0.015, "pk_iron")
-            frustum(m, (top_p[0], top_p[1], top_p[2]), 0.05, 0.22, 0.25, mat, sides=6, top=False)
+            frustum(m, (top_p[0], top_p[1], top_p[2]), 0.012, 0.22, 0.25, mat, sides=6, top=False)   # (on its string)
             frustum(m, (top_p[0], top_p[1] + 0.25, top_p[2]), 0.22, 0.0, 0.2, mat, sides=6)
     elif t == "pyramid":              # a little hipped roof with a ball finial
         s = row["size"]
@@ -941,14 +941,14 @@ def kiosk_roof(m, row, owner=None):
             if nn[1] < 0:
                 nn = v_scale(nn, -1.0)
             m.b.poly([a, b, apex], nn, "pk_roof_red", m.uv())
-        frustum(m, apex, 0.05, 0.05, 0.25, "pk_brass", sides=6)
+        frustum(m, apex, 0.015, 0.05, 0.25, "pk_brass", sides=6)        # (a finial spike, its point on the apex)
     elif t == "sign":                 # a name board on the roof's front edge
         f = row_face(m, row, d)
         key = text_sign(lk["name"], lk["style"], 2.2, 0.55)
         bw, bh = SIGN_SIZE[key]
         f.decal(key, f.w / 2 - bw / 2, f.w / 2 + bw / 2, row["size"][1] + 0.05, row["size"][1] + 0.05 + bh, -0.3,
                 -0.24, "pk_iron")
-        for a in (f.w / 2 - 0.8, f.w / 2 + 0.8):
+        for a in (f.w / 2 - bw / 2 + 0.2, f.w / 2 + bw / 2 - 0.2):        # (its legs, under the board)
             f.block(a - 0.03, a + 0.03, row["size"][1], row["size"][1] + 0.05, -0.3, -0.24, "pk_iron")
     return True
 

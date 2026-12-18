@@ -16,8 +16,9 @@ PLUSH = ("pk_plush_pink", "pk_plush_brown", "pk_plush_blue", "pk_plush_yellow", 
 
 
 def bumper_car(m, row):
-    """A bumper car: a black rubber bumper ring round a painted tub, a seat at the back, a steering wheel, the pole
-    (rising from the car's back into the ceiling grid, inside the box's column)."""
+    """A bumper car: a black rubber bumper ring round a painted tub, a seat at the back, a steering wheel (all inside
+    the car's box: you can jump on it), the pole (rising from the car's back into the ceiling grid, inside the box's
+    column)."""
     c, s = row["pos"], row["size"]
     paint = "pk_car_red" if row["colour"] == "car_a" else "pk_car_blue"
     x0, y0, z0 = c[0] - s[0] / 2, c[1] - s[1] / 2, c[2] - s[2] / 2
@@ -30,9 +31,9 @@ def bumper_car(m, row):
         m.box((cx, y0 + 0.57, cz), (sx, 0.3, sz), solid(paint))
     m.box((c[0] - 0.1, y0 + 0.44, c[2]), (s[0] - 0.9, 0.04, s[2] - 0.55), solid("pk_rubber"))      # the well's floor
     m.box((x0 + 0.5, y0 + 0.55, c[2]), (0.4, 0.2, s[2] - 0.6), solid("pk_rubber"))                   # seat
-    m.box((x0 + 0.38, y0 + 0.78, c[2]), (0.12, 0.5, s[2] - 0.6), solid("pk_rubber"))                 # seat back
-    rod(m, (x1 - 0.5, y0 + 0.72, c[2]), (x1 - 0.75, y0 + 0.95, c[2]), 0.05, "pk_iron")              # column
-    m.box((x1 - 0.77, y0 + 0.97, c[2]), (0.06, 0.06, 0.34), solid("pk_iron"))                         # wheel
+    m.box((x0 + 0.38, y0 + 0.59, c[2]), (0.12, 0.3, s[2] - 0.6), solid("pk_rubber"))                 # seat back
+    rod(m, (x1 - 0.5, y0 + 0.5, c[2]), (x1 - 0.68, y0 + 0.68, c[2]), 0.05, "pk_iron")               # column
+    m.box((x1 - 0.7, y0 + 0.7, c[2]), (0.06, 0.06, 0.34), solid("pk_iron"))                           # wheel
     # the pole: from the back of the car up to the ceiling grid, a spring shoe at its top
     px = x0 + 0.15
     rod(m, (px, y0 + 0.72, c[2]), (px, 4.85, c[2]), 0.06, "pk_steel_grey")
@@ -93,14 +94,15 @@ def booth_dressing(m):
             back = max((r for r in walls if r["size"][0] > 3), key=lambda r: abs(r["pos"][2] - k["pos"][2]))
             f = row_face(m, back, (0, 0, 1 if dz > 0 else -1))
         rng = S._h(m.name, gid, "shelves")
-        # a prize shelf on brackets, big toys sitting on it
-        for y in (2.3,):
+        # a prize shelf on brackets, big toys sitting on it (2.52 m up and over: out of reach, the brackets within
+        # 0.15 m of the wall; the toys' ears just under the canopy at 3 m)
+        for y in (2.56,):
             f.block(0.3, f.w - 0.3, y - 0.04, y, 0.0, 0.32, "pk_planks")
             for a in (0.5, f.w / 2, f.w - 0.5):
-                f.block(a - 0.03, a + 0.03, y - 0.2, y - 0.04, 0.0, 0.25, "pk_iron")
+                f.block(a - 0.03, a + 0.03, y - 0.18, y - 0.04, 0.0, 0.14, "pk_iron")
             a = 0.55
             while a < f.w - 0.55:
-                sz = rng.choice((0.22, 0.25, 0.28))
+                sz = rng.choice((0.17, 0.19, 0.21))
                 teddy(m, f, a, y + 1.25 * sz + 0.1, 0.18, sz, rng.choice(PLUSH))
                 a += rng.uniform(0.5, 0.7)
         # the game's props on the counter's top

@@ -1214,6 +1214,8 @@ KIND_OK = {
     },
     "float": {
         "marking": "paint on the ground", "flume_water": "water surface", "wave_water": "water surface",
+        "bench": "a bench's middle slats: they rest on its iron bearers, crossing them mid-edge (no corner near "
+                 "the bearer, so the contact test can't see it; checked in a picture, 2026-12-18)",
     },
     "zfight": {
         "wheel_spoke": "spokes crossing at the Sky Wheel's hub (one paint, 0.02 m2): the wheel is a step 2 set-piece",
@@ -1363,7 +1365,7 @@ def _walled_off(f):
     walls and slabs, so here every corner and the middle of the finding's drawn box is checked against every
     reachable floor cell within 2 m (and 0.5 m above to 2.25 m below the point): the segment from the capsule's axis
     over that cell (at the point's height, kept 0.3-1.7 m over the floor) to the point must cross player collision,
-    for every pair, or the capsule's body (0.5, 1 and 1.5 m up) must be stopped on its way to 0.35 m short of it.
+    for every pair, or the capsule's body (0.5, 1 and 1.5 m up) must be stopped on its way to it.
     (Cornices outside a parapet, Juliet balconies outside a window's wall, things under a deck.)"""
     if "F" not in _WALL:
         try:
@@ -1399,11 +1401,12 @@ def _walled_off(f):
         if not len(T):
             return False
         blocked = _seg_hits(e, np.repeat(q[None, :], len(e), 0), T)
-        # the body: the capsule must also get its whole height (0.5, 1.0, 1.5 m over the floor) to 0.35 m short of
-        # the point, so a sill or a parapet under an opening keeps it out even where the eye could see through
+        # the body: the capsule (upright, rigid) must also get its whole height (0.5, 1.0, 1.5 m over the floor) to
+        # under or beside the point: collision crossed on the way stops the capsule 0.4 m (its radius) before it, so
+        # the point is out of its reach (a sill or a parapet under an opening keeps it out where the eye sees through)
         hv = q[None, [0, 2]] - e[:, [0, 2]]
         hl = np.linalg.norm(hv, axis=1)
-        k = np.maximum(hl - 0.35, 0.0) / np.maximum(hl, 1e-9)
+        k = np.ones_like(hl)
         for dy in (0.5, 1.0, 1.5):
             a0 = near.copy()
             a0[:, 1] += dy

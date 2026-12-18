@@ -64,10 +64,9 @@ def wagon(m, row):
         blk(a - 0.06, a + 0.06, r + 0.04, bed0, -W / 2 + 0.3, W / 2 - 0.3, "pk_wood_dark")      # the bolster
         for w in (-W / 2 + 0.1, W / 2 - 0.1):
             cyl_wheel(m, P(a, r, w), sd, r, 0.08, spokes=True, sides=12)
-    # the reach pole down the middle, a cross bar at each end
-    rod(m, P(-L / 2 + 0.05, 0.22, 0.0), P(L / 2 - 0.05, 0.22, 0.0), 0.12, "pk_wood_dark")
-    for a in (-L / 2 + 0.08, L / 2 - 0.08):
-        blk(a - 0.05, a + 0.05, 0.12, 0.3, -W / 2 + 0.3, W / 2 - 0.3, "pk_wood_dark")
+    # the reach pole down the middle, from axle to axle, hung right under them
+    ae = L / 2 - r - 0.05
+    rod(m, P(-ae, r - 0.1, 0.0), P(ae, r - 0.1, 0.0), 0.12, "pk_wood_dark")
     # the load: barrels and a crate
     rng = S._h(m.name, row["gid"], "wagon")
     for k, a in enumerate((-L / 2 + 0.55, -L / 2 + 1.15)):

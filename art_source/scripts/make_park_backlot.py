@@ -162,7 +162,7 @@ def float_base(m, row):
     f.box(0.0, 0.12, 0.0, W - 0.6, 0.24, L - 0.6, "pk_iron")              # the chassis under the skirt
     for sx in (-1, 1):                                                     # wheels, just showing under the skirt
         for z in (-L / 2 + 1.2, L / 2 - 1.2):
-            f.cyl(sx * (W / 2 - 0.45), 0.3, z, 0.3, 0.25, "pk_rubber", axis="x", sides=8)
+            f.cyl(sx * (W / 2 - 0.45), 0.28, z, 0.3, 0.25, "pk_rubber", axis="x", sides=8)   # (flat at the bottom)
     f.box(0.0, 0.25 + (sk - 0.25) / 2, 0.0, W - 0.04, sk - 0.25, L - 0.04, "pk_skirt_" + col)
     f.box(0.0, sk + 0.1, 0.0, W, 0.2, L, lambda n: "pk_planks" if n[1] > 0.7 else "pk_brass")
     # tiered decks up to the top
@@ -176,34 +176,41 @@ def float_base(m, row):
 
 
 def float_top(m, row):
+    """The float's upper tier fills its whole (solid) box: a draped deck like the base's, a brass band and planks on
+    top; the figure stands on it, above the box (out of reach from the float's deck, under the warehouse roof)."""
     f, W, H, L = P.row_frame(m, row, turn_long=True)
     k = [r["gid"] for r in m.rows_of("float_top")].index(row["gid"]) % 4
     fig = FIGURES[k]
     col = row["colour"] if row["colour"] in ("yellow", "purple", "teal", "red") else "red"
     paint = "pk_steel_" + col
     rng = P.seed(m, row)
-    r = min(W, L) / 2 - 0.05
+    f.box(0.0, (H - 0.2) / 2, 0.0, W - 0.04, H - 0.2, L - 0.04, "pk_skirt_" + col)
+    f.box(0.0, H - 0.1, 0.0, W, 0.2, L, lambda n: "pk_planks" if n[1] > 0.7 else "pk_brass")
+    Y, Hf = H, 1.7
+    r = min(W, L) / 2 - 0.25
     if fig == "cupcake":
-        f.cyl(0.0, H * 0.25, 0.0, r * 0.8, H * 0.5, "pk_booth_" + col, sides=12)
+        f.cyl(0.0, Y + Hf * 0.25, 0.0, r * 0.8, Hf * 0.5, "pk_booth_" + col, sides=12)
         ring = [(r * math.cos(2 * math.pi * i / 12), r * math.sin(2 * math.pi * i / 12)) for i in range(12)]
-        P.loft(f, ring, [(H * 0.5, 0.8, (0, 0)), (H * 0.62, 1.0, (0, 0)), (H * 0.85, 0.7, (0, 0))],
-               (0.0, H, 0.0), "pk_steel_white", "pk_steel_white", rng, jit=0.0)
+        P.loft(f, ring, [(Y + Hf * 0.5, 0.8, (0, 0)), (Y + Hf * 0.62, 1.0, (0, 0)), (Y + Hf * 0.85, 0.7, (0, 0))],
+               (0.0, Y + Hf, 0.0), "pk_steel_white", "pk_steel_white", rng, jit=0.0)
     elif fig == "turret":
-        f.cyl(0.0, H * 0.3, 0.0, r * 0.7, H * 0.6, "pk_block_grey", sides=10)
+        f.cyl(0.0, Y + Hf * 0.3, 0.0, r * 0.7, Hf * 0.6, "pk_block_grey", sides=10)
         ring = [(r * math.cos(2 * math.pi * i / 10), r * math.sin(2 * math.pi * i / 10)) for i in range(10)]
-        P.loft(f, ring, [(H * 0.6, 0.7, (0, 0)), (H * 0.64, 0.85, (0, 0))], (0.0, H, 0.0), paint, paint, rng, jit=0.0)
+        P.loft(f, ring, [(Y + Hf * 0.6, 0.7, (0, 0)), (Y + Hf * 0.64, 0.85, (0, 0))], (0.0, Y + Hf, 0.0), paint, paint,
+               rng, jit=0.0)
     elif fig == "globe":
         ring = [(r * math.cos(2 * math.pi * i / 12), r * math.sin(2 * math.pi * i / 12)) for i in range(12)]
         rings = []
         for j in range(1, 6):
             a = -math.pi / 2 + math.pi * j / 6
-            rings.append((H * 0.5 + H * 0.5 * math.sin(a), max(0.25, math.cos(a)), (0, 0)))
-        f.cyl(0.0, 0.1, 0.0, r * 0.3, 0.2, "pk_brass", sides=8)
-        P.loft(f, ring, [(0.2, 0.3, (0, 0))] + [q for q in rings if q[0] > 0.2], (0.0, H, 0.0), paint, paint, rng, jit=0.0)
+            rings.append((Y + Hf * 0.5 + Hf * 0.5 * math.sin(a), max(0.25, math.cos(a)), (0, 0)))
+        f.cyl(0.0, Y + 0.1, 0.0, r * 0.3, 0.2, "pk_brass", sides=8)
+        P.loft(f, ring, [(Y + 0.2, 0.3, (0, 0))] + [q for q in rings if q[0] > Y + 0.2], (0.0, Y + Hf, 0.0), paint,
+               paint, rng, jit=0.0)
     else:
-        f.cyl(0.0, 0.06, 0.0, r, 0.12, "pk_iron", sides=12)
-        f.cyl(0.0, 0.12 + (H - 0.12) / 2, 0.0, r * 0.62, H - 0.12, "pk_iron", sides=12)
-        f.cyl(0.0, 0.45, 0.0, r * 0.63, 0.3, paint, sides=12, caps=(False, False))
+        f.cyl(0.0, Y + 0.06, 0.0, r, 0.12, "pk_iron", sides=12)
+        f.cyl(0.0, Y + 0.12 + (Hf - 0.12) / 2, 0.0, r * 0.62, Hf - 0.12, "pk_iron", sides=12)
+        f.cyl(0.0, Y + 0.45, 0.0, r * 0.63, 0.3, paint, sides=12, caps=(False, False))
     return True
 
 

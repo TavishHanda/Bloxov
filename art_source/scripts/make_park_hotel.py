@@ -237,7 +237,7 @@ def details(m):
     canopy(m, east, za0, za1, 3.0, 2.6, S.set_sign("hotel_entry"))
     # the diner (east door at z 39): a striped awning and its sign
     da0, da1 = ea(41.2), ea(36.8)
-    S.awning_on(east, da0, da1, 3.1, 1.3, 0.5, "pk_awning_red")
+    S.awning_on(east, da0, da1, 3.1, 1.3, 0.36, "pk_awning_red")      # (its valance ends 2.52 m up: out of reach)
     sign_on(east, S.set_sign("hotel_diner"), (da0 + da1) / 2, 3.25, 0.0, 0.05)
     # the south door (x -10): POOL over it, a small canopy
     sa = lambda x: x - south.base[0]
