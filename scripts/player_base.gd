@@ -18,12 +18,12 @@ extends CharacterBody3D
 @export var ground_deceleration := 20.0
 ## How much you can steer in the air (m/s per second). Low = jumps commit you.
 @export var air_control := 2.5
-## About 0.8 m high (0.40.28, owner: "shouldn't be able to just fully jump on cars": a car's bonnet is 0.86 m; vaulting
+## About 0.8 m high (0.40.29, owner: "shouldn't be able to just fully jump on cars": a car's bonnet is 0.86 m; vaulting
 ## gets you over and onto things now). 0.18.3 to 0.40: 4.4, about 1 m.
 @export var jump_velocity := 3.96
-## Seconds after landing before the next jump (0.40.28: 0.45 from takeoff until then, which ate quick re-jumps).
+## Seconds after landing before the next jump (0.40.29: 0.45 from takeoff until then, which ate quick re-jumps).
 @export var jump_cooldown := 0.25
-## Gravity is this much stronger on the way down (0.40.28, owner: jumping felt "clunky"): less floaty, same height.
+## Gravity is this much stronger on the way down (0.40.29, owner: jumping felt "clunky"): less floaty, same height.
 @export var fall_gravity_multiplier := 1.35
 ## Landing from a jump or fall slows you briefly.
 @export var landing_slowdown_time := 0.3
@@ -43,7 +43,7 @@ extends CharacterBody3D
 @export var vault_reach := 0.9
 ## Sprinting, cover this much further away still counts (you're further off when you press Space).
 @export var vault_sprint_reach := 0.2
-## Seconds to vault over (walking in; sprinting in, sprint_vault_time) / climb onto something (0.40.28: 0.7 until then).
+## Seconds to vault over (walking in; sprinting in, sprint_vault_time) / climb onto something (0.40.29: 0.7 until then).
 @export var vault_time := 0.45
 @export var sprint_vault_time := 0.35
 @export var mantle_time := 0.55

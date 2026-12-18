@@ -282,7 +282,9 @@ func _path_velocity(goal: Vector3, speed: float) -> Vector3:
 			return Vector3.ZERO
 		var straight := direct.normalized() * speed
 		return straight.rotated(Vector3.UP, PI * 0.4 * _side) if is_on_wall() else straight
-	while _path_index < _path.size() - 1 and _flat(_path[_path_index] - global_position).length() < 0.6:
+	# (0.40.28: a point a floor above or below isn't passed just by standing under or over it)
+	while (_path_index < _path.size() - 1 and _flat(_path[_path_index] - global_position).length() < 0.6
+			and absf(_path[_path_index].y - global_position.y) < ARRIVE_HEIGHT):
 		_path_index += 1
 	var to_next := _flat(_path[_path_index] - global_position)
 	if to_next.length() < 0.1:
@@ -291,8 +293,11 @@ func _path_velocity(goal: Vector3, speed: float) -> Vector3:
 
 
 ## Reached `goal` (or the closest reachable point to it, if the path ended short).
+## How far above or below a spot it can be and still count as there (0.40.28: on stairs and in buildings with floors,
+## a spot right overhead or underfoot counted as reached, so it turned round under it).
+const ARRIVE_HEIGHT := 2.0
 func _arrived(goal: Vector3) -> bool:
-	if _flat(goal - global_position).length() < 1.2:
+	if _flat(goal - global_position).length() < 1.2 and absf(goal.y - global_position.y) < ARRIVE_HEIGHT:
 		return true
 	return (not _path.is_empty() and _flat(goal - _path_goal).length() <= 1.0
 		and _flat(_path[_path.size() - 1] - global_position).length() < 1.2)
@@ -357,6 +362,12 @@ func _wander(delta: float) -> Vector3:
 		var follow := _path_velocity(spot, move_speed * (jog_speed if catch_up else patrol_speed) * 1.1)
 		_face(follow, delta, 4.0)
 		return follow
+	if leader != null and not _lost_leader:
+		# Its leader died (0.40.28): it starts a patrol of its own from here, not the last leg it never walked
+		# (that was the map's middle for one that only ever followed).
+		_lost_leader = true
+		_wander_dir = Vector3.ZERO
+		_wander_time = 0.0
 	if _wander_dir == Vector3.ZERO:
 		_wander_time -= delta
 		_looting_left -= delta
@@ -394,6 +405,7 @@ func _wander(delta: float) -> Vector3:
 
 
 var _waited := 0.0
+var _lost_leader := false
 var _has_followers := false
 
 ## A follower of this one is more than `dist` meters away (not one that's in a fight or dead).

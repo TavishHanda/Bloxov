@@ -4,9 +4,9 @@ extends RefCounted
 ## `plan()` looks straight ahead of a body for something waist-to-chest high and works out the move;
 ## `position_at()` walks it. Heights are from the body's feet (its origin).
 
-## Lower than this is a step (walked over, Player.STEP_HEIGHT) or a jump, not a vault (0.40.28: 0.5 until then).
+## Lower than this is a step (walked over, Player.STEP_HEIGHT) or a jump, not a vault (0.40.29: 0.5 until then).
 const MIN_HEIGHT := 0.6
-## In the air (catching a ledge mid-jump, 0.40.28), a top this little above the feet still counts.
+## In the air (catching a ledge mid-jump, 0.40.29), a top this little above the feet still counts.
 const AIR_MIN_HEIGHT := 0.15
 ## Up to this, thin cover (fences, sandbags, low walls) is vaulted: over and down the other side.
 const VAULT_HEIGHT := 1.25
@@ -18,7 +18,7 @@ const MAX_THICKNESS := 0.9
 const SPLIT := 0.6
 ## How far behind something low (a crate under a window) cover further back still counts.
 const BEHIND := 1.2
-## Cars (0.40.28, owner: "you shouldn't be able to just fully jump on cars"): never climbed onto, only vaulted over
+## Cars (0.40.29, owner: "you shouldn't be able to just fully jump on cars"): never climbed onto, only vaulted over
 ## across the bonnet or boot (a slide over), up to this wide.
 const CAR_THICKNESS := 2.1
 
@@ -145,7 +145,7 @@ static func _finish(body: CollisionObject3D, space: PhysicsDirectSpaceState3D, f
 	return {"path": PackedVector3Array([feet, over, end]), "over": vault_over, "crouch_after": crouch_after}
 
 
-## Where the body is `t` (0-1) of the way through a vault or climb (0.40.28, owner: vaulting felt "clunky"): one
+## Where the body is `t` (0-1) of the way through a vault or climb (0.40.29, owner: vaulting felt "clunky"): one
 ## smooth move instead of two straight legs. The time is shared out by each leg's length, so the speed doesn't jump at
 ## the corner; going up it rises fast then slows into the top (hands on it), and coming down the far side it drops
 ## like a fall. Across the ground it keeps an even speed, so you carry your run in and out.
@@ -172,7 +172,7 @@ static func glide_at(path: PackedVector3Array, t: float) -> Vector3:
 	return Vector3(lerpf(from.x, to.x, k), lerpf(from.y, to.y, rise), lerpf(from.z, to.z, k))
 
 
-## Cars (0.40.28): true if `point` is on or in one of the map's drawn cars (Level/Models/Cars), found once per map.
+## Cars (0.40.29): true if `point` is on or in one of the map's drawn cars (Level/Models/Cars), found once per map.
 static func is_car(body: Node, point: Vector3) -> bool:
 	var cars: Array = _cars(body)
 	for car: Array in cars:
