@@ -24,7 +24,7 @@ def bumper_car(m, row):
     x0, y0, z0 = c[0] - s[0] / 2, c[1] - s[1] / 2, c[2] - s[2] / 2
     x1, z1 = x0 + s[0], z0 + s[2]
     m.box((c[0], y0 + 0.08, c[2]), (s[0] - 0.3, 0.16, s[2] - 0.3), lambda n, mid, q: None if n[1] < -0.7 else "pk_iron")
-    m.box((c[0], y0 + 0.3, c[2]), (s[0], 0.24, s[2]), lambda n, mid, q: "pk_rubber" if n[1] < 0.7 else None)
+    m.box((c[0], y0 + 0.3, c[2]), (s[0], 0.24, s[2]), lambda n, mid, q: None if n[1] < -0.7 else "pk_rubber")
     # the tub: a rim round an open seat well
     for (cx, cz, sx, sz) in ((c[0], z0 + 0.15, s[0] - 0.1, 0.25), (c[0], z1 - 0.15, s[0] - 0.1, 0.25),
                              (x1 - 0.35, c[2], 0.6, s[2] - 0.55), (x0 + 0.2, c[2], 0.3, s[2] - 0.55)):

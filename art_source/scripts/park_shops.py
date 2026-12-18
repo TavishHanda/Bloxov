@@ -754,7 +754,7 @@ def shop(m, row):
         if lo + 0.05 < a and a + 0.7 < hi:
             f.decal(menu_board(), a, a + 0.7, 1.05, 2.15, 0.0, 0.03, "pk_wood_dark")
     elif lk["trade"] == "closed":
-        f.decal(poster(lk["poster"]), lo + 0.4, lo + 1.1, 1.0, 2.0, 0.0, 0.015, "pk_cloth_cream")
+        f.decal(poster(lk["poster"]), lo + 0.4, lo + 1.1, 1.0, 2.0, -0.12, -0.105, "pk_cloth_cream")   # (on the shutter)
     if west:
         # a hanging sign on an iron bracket off the front corner, above reach
         a = W - 0.25

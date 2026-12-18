@@ -53,7 +53,10 @@ def train(m, row):
                 a += w
                 k += 1
             # the end posts (no window right at a corner)
-            rs = [r for r in rs if not (r[4] == "pk_glass_dark" and (r[0] < 0.3 or r[1] > L - 0.3))] + \
+            # (pieces are clipped to the posts, never dropped: a dropped one left a hole in the window band)
+            rs = [(max(r[0], 0.3), min(r[1], L - 0.3)) + r[2:] if (r[2], r[3]) == (1.45, 2.55) else
+                  (r[0], min(r[1], L)) + r[2:] for r in rs]
+            rs = [r for r in rs if r[1] - r[0] > 0.005] + \
                 [(0.0, 0.3, 1.45, 2.55, "pk_steel_teal"), (L - 0.3, L, 1.45, 2.55, "pk_steel_teal")]
             return rs
         w = s[0]

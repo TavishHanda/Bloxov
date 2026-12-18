@@ -398,7 +398,7 @@ def rock(m, row):
         ch = min(min(hx, hz) * rng.uniform(0.3, 0.5), 0.26)
         base = chamfer_ring(hx, hz, ch, 0.7)
         rings = []
-        foot = -0.05
+        foot = -0.1                           # (sunk 10 cm: no hairline gap on sloped or rough ground)
         c, s = row["pos"], row["size"]
         for r in m.rows_of("rock"):           # (stacked on another rock: reach down into it, no gap under the overhang)
             if r is not row and abs(r["pos"][1] + r["size"][1] / 2 - (c[1] - s[1] / 2)) < 0.15 and \
@@ -434,8 +434,8 @@ def junk(m, row, f, W, H, L, rng):
                 mat = rng.choice(("pk_crate", "pk_crate", "pk_crate_b", "pk_plywood"))
                 for k in range(nl):
                     ins = rng.uniform(0.04, 0.12)
-                    crate_box(f, -W / 2 + cw * (i + 0.5), ch * k, -L / 2 + cd * (j + 0.5), cw - ins, ch - 0.02,
-                              cd - ins, mat)
+                    crate_box(f, -W / 2 + cw * (i + 0.5), ch * k, -L / 2 + cd * (j + 0.5), cw - ins, ch,
+                              cd - ins, mat)          # (stacked flush: a gap between layers showed light through)
         return
     # (pallets under, then a tarp or a plywood crate over the stack)
     ph = 0.15 * rng.randint(1, 2)
@@ -529,21 +529,21 @@ def bench(m, row):
     for k in range(4):
         x = -W / 2 + 0.06 + k * (W - 0.12) / 3.0
         x = max(-W / 2 + 0.05, min(W / 2 - 0.05, x))
-        f.box(x, H - 0.025, 0.0, 0.1 if k in (0, 3) else 0.14, 0.05, L, "pk_planks")
+        f.box(x, H - 0.025, 0.0, 0.1 if k in (0, 3) else 0.14, 0.05, L, "pk_planks", bottom=True)
     return True
 
 
 def table(m, row):
     f, W, H, L = row_frame(m, row, turn_long=True)
     if abs(W - L) < 0.3:                       # a square patio table: top, four legs
-        f.box(0.0, H - 0.03, 0.0, W, 0.06, L, "pk_planks")
+        f.box(0.0, H - 0.03, 0.0, W, 0.06, L, "pk_planks", bottom=True)
         for sx in (-1, 1):
             for sz in (-1, 1):
                 f.box(sx * (W / 2 - 0.12), (H - 0.05) / 2, sz * (L / 2 - 0.12), 0.08, H - 0.05, 0.08, "pk_wood_dark")
         return True
     for k in range(3):                         # a picnic table: three boards, A-frame legs
         x = -W / 2 + W / 6 + k * W / 3
-        f.box(x, H - 0.03, 0.0, W / 3 - 0.03, 0.06, L, "pk_planks")
+        f.box(x, H - 0.03, 0.0, W / 3 - 0.03, 0.06, L, "pk_planks", bottom=True)
     for z in (-L / 2 + 0.3, L / 2 - 0.3):
         for sx in (-1, 1):
             f.bar((sx * (W / 2 - 0.05), 0.0, z), (sx * 0.08, H - 0.06, z), 0.08, "pk_wood_dark")

@@ -185,7 +185,7 @@ def details(m):
             m.box((x, 15.755 - 0.175 - 0.35 * (3 - k), tz1 + 0.15 + dz / 2), (0.3, 0.35, dz), solid("pk_coping"))
     for z in (tz0 - 0.15, tz1 + 0.15):                                  # the ridge's finials
         frustum(m, ((tx0 + tx1) / 2, 25.9, z), 0.06, 0.06, 0.9, "pk_iron", sides=6)
-        frustum(m, ((tx0 + tx1) / 2, 26.8, z), 0.14, 0.0, 0.3, "pk_brass", sides=6)
+        frustum(m, ((tx0 + tx1) / 2, 26.8, z), 0.14, 0.0, 0.3, "pk_brass", sides=6, bottom=True)
     rod(m, ((tx0 + tx1) / 2, 26.02, tz0 + 0.35), ((tx0 + tx1) / 2, 26.02, tz1 - 0.35), 0.12, "pk_iron")   # ridge cap
     for r in m.rows_of("clock_face"):
         c, s = r["pos"], r["size"]

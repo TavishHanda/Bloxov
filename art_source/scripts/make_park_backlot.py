@@ -3,8 +3,8 @@
 The control room's ride-control consoles (a sloped button deck, a row of dead screens) and the power panel (a bank
 of grey electrical cabinets; the monorail's switch box sits on its face), the workshop's workbenches (a worktop on a
 steel frame, a shelf under) and its big yellow generator (louvres, a skid, an exhaust), the float warehouse's four
-parade floats (fringed skirts, tiered decks in faded paint, a figure on each: a cupcake, a castle turret, a globe, a
-top hat), strip lights on every ceiling, signs over the buildings' doors and STAFF ONLY at the gates. The fence,
+parade floats (fringed skirts, tiered decks in faded paint, a stepped, starred top tier filling its box: its top can
+be stood on, so no figure stands there), strip lights on every ceiling, signs over the buildings' doors and STAFF ONLY at the gates. The fence,
 lorries, cars and crates are park_props'.
 """
 import math
@@ -151,9 +151,6 @@ def machine(m, row):
     return True
 
 
-FIGURES = ("cupcake", "turret", "globe", "hat")
-
-
 def float_base(m, row):
     f, W, H, L = P.row_frame(m, row, turn_long=True)
     col = row["colour"] if row["colour"] in ("yellow", "purple", "teal", "red") else "red"
@@ -176,41 +173,29 @@ def float_base(m, row):
 
 
 def float_top(m, row):
-    """The float's upper tier fills its whole (solid) box: a draped deck like the base's, a brass band and planks on
-    top; the figure stands on it, above the box (out of reach from the float's deck, under the warehouse roof)."""
+    """The float's upper tier fills its whole (solid) box, and its top can be stood on (so nothing may stand on it):
+    a draped lower tier, a gold band, a stepped upper tier in faded paint with gold stars round it, a brass rail
+    round the planked top."""
     f, W, H, L = P.row_frame(m, row, turn_long=True)
-    k = [r["gid"] for r in m.rows_of("float_top")].index(row["gid"]) % 4
-    fig = FIGURES[k]
     col = row["colour"] if row["colour"] in ("yellow", "purple", "teal", "red") else "red"
     paint = "pk_steel_" + col
-    rng = P.seed(m, row)
-    f.box(0.0, (H - 0.2) / 2, 0.0, W - 0.04, H - 0.2, L - 0.04, "pk_skirt_" + col)
-    f.box(0.0, H - 0.1, 0.0, W, 0.2, L, lambda n: "pk_planks" if n[1] > 0.7 else "pk_brass")
-    Y, Hf = H, 1.7
-    r = min(W, L) / 2 - 0.25
-    if fig == "cupcake":
-        f.cyl(0.0, Y + Hf * 0.25, 0.0, r * 0.8, Hf * 0.5, "pk_booth_" + col, sides=12)
-        ring = [(r * math.cos(2 * math.pi * i / 12), r * math.sin(2 * math.pi * i / 12)) for i in range(12)]
-        P.loft(f, ring, [(Y + Hf * 0.5, 0.8, (0, 0)), (Y + Hf * 0.62, 1.0, (0, 0)), (Y + Hf * 0.85, 0.7, (0, 0))],
-               (0.0, Y + Hf, 0.0), "pk_steel_white", "pk_steel_white", rng, jit=0.0)
-    elif fig == "turret":
-        f.cyl(0.0, Y + Hf * 0.3, 0.0, r * 0.7, Hf * 0.6, "pk_block_grey", sides=10)
-        ring = [(r * math.cos(2 * math.pi * i / 10), r * math.sin(2 * math.pi * i / 10)) for i in range(10)]
-        P.loft(f, ring, [(Y + Hf * 0.6, 0.7, (0, 0)), (Y + Hf * 0.64, 0.85, (0, 0))], (0.0, Y + Hf, 0.0), paint, paint,
-               rng, jit=0.0)
-    elif fig == "globe":
-        ring = [(r * math.cos(2 * math.pi * i / 12), r * math.sin(2 * math.pi * i / 12)) for i in range(12)]
-        rings = []
-        for j in range(1, 6):
-            a = -math.pi / 2 + math.pi * j / 6
-            rings.append((Y + Hf * 0.5 + Hf * 0.5 * math.sin(a), max(0.25, math.cos(a)), (0, 0)))
-        f.cyl(0.0, Y + 0.1, 0.0, r * 0.3, 0.2, "pk_brass", sides=8)
-        P.loft(f, ring, [(Y + 0.2, 0.3, (0, 0))] + [q for q in rings if q[0] > Y + 0.2], (0.0, Y + Hf, 0.0), paint,
-               paint, rng, jit=0.0)
-    else:
-        f.cyl(0.0, Y + 0.06, 0.0, r, 0.12, "pk_iron", sides=12)
-        f.cyl(0.0, Y + 0.12 + (Hf - 0.12) / 2, 0.0, r * 0.62, Hf - 0.12, "pk_iron", sides=12)
-        f.cyl(0.0, Y + 0.45, 0.0, r * 0.63, 0.3, paint, sides=12, caps=(False, False))
+    y1 = H * 0.55
+    f.box(0.0, y1 / 2, 0.0, W - 0.04, y1, L - 0.04, "pk_skirt_" + col)
+    f.box(0.0, y1 + 0.06, 0.0, W - 0.02, 0.12, L - 0.02, "pk_brass")
+    f.box(0.0, (y1 + 0.12 + H - 0.12) / 2, 0.0, W - 0.24, H - 0.24 - y1, L - 0.24, paint)
+    f.box(0.0, H - 0.06, 0.0, W - 0.12, 0.12, L - 0.12, lambda n: "pk_planks" if n[1] > 0.7 else "pk_brass")
+    # gold stars (little lozenges) round the upper tier
+    ym = (y1 + 0.12 + H - 0.12) / 2
+    for side, half, span in ((1, (W - 0.24) / 2, L - 0.24), (-1, (W - 0.24) / 2, L - 0.24)):
+        k = 0.6
+        while k < span - 0.4:
+            f.box(side * (half + 0.02), ym, -span / 2 + k, 0.04, 0.22, 0.22, "pk_brass")
+            k += 0.8
+    for side, half, span in ((1, (L - 0.24) / 2, W - 0.24), (-1, (L - 0.24) / 2, W - 0.24)):
+        k = 0.6
+        while k < span - 0.4:
+            f.box(-span / 2 + k, ym, side * (half + 0.02), 0.22, 0.22, 0.04, "pk_brass")
+            k += 0.8
     return True
 
 

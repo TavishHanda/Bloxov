@@ -106,7 +106,7 @@ def cornice(f, y, a0=0.0, a1=None, skip=None):
 
 
 def lantern(m, f, a, y, d):
-    """A hanging lantern: a bracket out of the wall, a little glass box under it (all above 2.4 m)."""
+    """A hanging lantern: a bracket out of the wall, a little glass box under it (all above 2.5 m: out of reach)."""
     rod(m, f.P(a, y + 0.35, 0.0), f.P(a, y + 0.35, d), 0.04, "pk_iron")
     rod(m, f.P(a, y + 0.35, d), f.P(a, y + 0.22, d), 0.02, "pk_iron")
     f.block(a - 0.1, a + 0.1, y, y + 0.22, d - 0.1, d + 0.1,
@@ -146,7 +146,7 @@ def details(m):
     for a in (0.6, am - 3.0, am + 3.0, f.w - 0.6):
         rod(m, f.P(a, y + 0.12, 1.9), f.P(a, y + 1.6, 0.0), 0.05, "pk_iron")
     for a in (am - 2.2, am + 2.2):
-        lantern(m, f, a, 2.45, 0.45)
+        lantern(m, f, a, 2.55, 0.45)
     # ---- the sheriff's office (east front x -26.85 on the street), the jail's hanging board on its north side
     sh = Face(m, (-26.85, 0.0, -9.15), (1.0, 0.0, 0.0), 12.3, 4.0)
     if sh.r[2] < 0:
@@ -155,7 +155,7 @@ def details(m):
     sign_on(sh, S.set_sign("frontier_sheriff"), sz(-3.0), 2.8, 0.0, 0.06, edge="pk_wood_dark")
     cornice(sh, 3.72)
     hanging_sign(m, sh, S.set_sign("frontier_jail"), sz(-7.5), 3.2)
-    lantern(m, sh, sz(-1.4), 2.45, 0.4)
+    lantern(m, sh, sz(-1.4), 2.55, 0.4)
     # ---- the photo studio (west front x 0.85) and the candy shop (west front x 11.85)
     for x, z0, z1, zd, key, h in ((0.85, -39.15, -26.85, -33.0, "frontier_photo", 4.0),
                                   (11.85, -17.15, -6.85, -12.0, "frontier_candy", 3.6)):
