@@ -54,7 +54,7 @@ const LOOK_MOST := 75.0
 ## walking into the camera cut the arm open): how close they let you be, and how far off their path they'll go.
 const ROOM := 0.85
 const DODGE_MOST := 0.35
-## Arms kept out of the chest (0.40.24, owner: "their arms are going through their model"): the chest's box in the
+## Arms kept out of the chest (0.40.25, owner: "their arms are going through their model"): the chest's box in the
 ## Spine joint's own space (make_character.py's torso, a vest's thickness on the front), and half an arm's thickness.
 ## A hand put closer in front than that is moved out to the front of the box, and the elbow swings round the line
 ## from shoulder to hand (as little as it takes) till neither the upper arm nor the forearm cuts into the chest.
@@ -291,7 +291,7 @@ func _live(m: Dictionary, delta: float) -> void:
 		_next(m)
 
 
-## How far they still have to walk along `path` from `at` (0.40.24: it was the straight line to the end, so a path
+## How far they still have to walk along `path` from `at` (0.40.25: it was the straight line to the end, so a path
 ## round a wall that took 3 s without getting nearer counted as stuck, and the second time they slid to their spot
 ## through the wall).
 static func _left(at: Vector3, path: PackedVector3Array) -> float:

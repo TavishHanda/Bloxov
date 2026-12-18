@@ -196,7 +196,9 @@ def drop_buried(b, mat_info=None, log=None):
                 pa = a0 if round(sa) == 0 else a1
                 pc = c0 if round(ta) == 0 else c1
                 p = [0.0, 0.0, 0.0]
-                p[ax] = corners[0][ax]
+                nn = b.normals[i]
+                # (on the face's own plane: a turned upright face isn't at one depth along its main axis)
+                p[ax] = corners[0][ax] - (nn[u] * (pa - corners[0][u]) + nn[v] * (pc - corners[0][v])) / nn[ax]
                 p[u], p[v] = pa, pc
                 pts.append(tuple(p))
                 uvs.append(uv_at((pa - x0) / (x1 - x0), (pc - y0) / (y1 - y0)))

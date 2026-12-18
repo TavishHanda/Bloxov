@@ -3404,7 +3404,7 @@ func _section_hideout_world() -> void:
 			trader_work += 1 if idle.beat == "work" else 0
 			for side: String in ["L", "R"]:
 				var hand := idle.pose.joint("Elbow" + side).global_transform * Vector3(0, -BodyPose.REACH, 0)
-				var miss := hand.distance_to(idle._clear[side + "_at"])   # (0.40.24: where it went, kept out of the chest)
+				var miss := hand.distance_to(idle._clear[side + "_at"])   # (0.40.25: where it went, kept out of the chest)
 				var moved := idle.model.to_local(idle._clear[side + "_at"]).distance_to(idle._hand_l if side == "L" else idle._hand_r)
 				trader_moved = maxf(trader_moved, moved)
 				trader_miss = maxf(trader_miss, miss)
@@ -3412,7 +3412,7 @@ func _section_hideout_world() -> void:
 		for k in crew_only.size():
 			var m: Dictionary = crew_only[k]
 			if m.has("hands") and i > 20:   # (0.40.17: hands where they're put, necks never wrung round)
-				var clear: Dictionary = m["clear"]   # (0.40.24: where each hand went, kept out of the chest)
+				var clear: Dictionary = m["clear"]   # (0.40.25: where each hand went, kept out of the chest)
 				var model: Node3D = m["model"]
 				var off_l := HideoutCrew.hand_at(m, "L").distance_to(model.to_local(clear["L_at"]))
 				var off_r := HideoutCrew.hand_at(m, "R").distance_to(model.to_local(clear["R_at"]))
@@ -7658,6 +7658,31 @@ func _section_park() -> void:
 		"the park has Volt and two spotters (its perches are his: no sniper scavs), every perch with a spot below for them")
 	_check(map.find_children("*", "Area3D", true, false).any(func(a: Node) -> bool: return a is SwimZone),
 		"the park's lake is swimmable")
+	# Art step 1 (make_park.py): every drawn surface is a textured model on the park's own atlas, the gray boxes
+	# stay only as collision (none drawn), and the ground is drawn by its own shader (paths, asphalt, lawn).
+	var models := map.get_node_or_null("Level/Models")
+	var kinds := {}
+	var untextured := []
+	if models != null:
+		for model: Node in models.get_children():
+			if not String(model.scene_file_path).begins_with("res://assets/models/buildings/park_"):
+				untextured.append(model.name)
+				continue
+			for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false) + ([model] if model is MeshInstance3D else []):
+				for i in mesh.mesh.get_surface_count():
+					var mat := mesh.mesh.surface_get_material(i)
+					kinds[mat.resource_name if mat != null else "none"] = true
+	_check(models != null and models.get_child_count() >= 20 and untextured.is_empty() and kinds.keys() == ["park_atlas"],
+		"the park's models load, all on the park atlas (%d models, materials %s, odd %s)"
+			% [models.get_child_count() if models != null else 0, kinds.keys(), untextured])
+	var blocks := map.get_node("Level/Blocks")
+	var drawn := 0
+	for i in range(9, blocks.boxes.size(), 10):
+		if int(blocks.boxes[i]) < 2:
+			drawn += 1
+	var ground: Material = blocks.get("ground_material")
+	_check(drawn == 0 and ground != null and ground.resource_name == "park_ground",
+		"the park's gray boxes are collision only (%d still drawn), its ground on the park ground shader" % drawn)
 	map.free()
 
 
