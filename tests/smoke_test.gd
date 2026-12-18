@@ -3757,6 +3757,7 @@ func _section_hideout() -> void:
 	Network.main.mode = Network.Mode.CLIENT
 	hideout._refresh()
 	_check(hideout._free_kit_button.visible and hideout._free_kit_button.text == "TAKE FREE KIT", "online, the free kit button reads TAKE FREE KIT")
+	_check(hideout._free_kit_button.get_parent() == hideout._top_row, "the free kit button is on the top bar, not in MENU")
 	hideout.start_with_free_kit()
 	_check(hideout_inv.equipped("secondary") != null and Network.main.is_client() and hideout.is_inside_tree(),
 		"online, the free kit goes on you and you stay online in the hideout to queue")
@@ -5495,6 +5496,19 @@ func _section_wallet() -> void:
 	root.add_child(shop)
 	shop.open()
 	_check(shop._cover.visible and shop._cover_text.text.contains("Sign in"), "the SHOP asks you to sign in to your PvP account")
+	# (0.40.27, look B) Tabs: the pass as reward tiles, skins as cards with pictures, gem packs shown but not on sale.
+	_check(ShopScreen.TABS.all(func(t: String) -> bool: return shop.find_child("Tab_" + t, true, false) != null), "the SHOP has its four tabs")
+	_check(shop._track.get_child_count() == 2 * (ShopScreen.PAGE + 1), "the pass shows a page of free and paid reward tiles")
+	var cards := shop._shop.find_children("Card_*", "", true, false)
+	_check(cards.size() == WalletRules.SHOP.size() and cards.all(func(c: Node) -> bool:
+		return (c.find_children("*", "TextureRect", true, false) as Array).any(func(r: TextureRect) -> bool: return r.texture is CompressedTexture2D)),
+		"every shop skin has a card with its picture (%d)" % cards.size())
+	var packs := shop.find_child("Packs", true, false)
+	_check(packs != null and packs.get_child_count() == WalletRules.GEM_PACKS.size()
+		and packs.find_children("Pack*", "Button", true, false).all(func(b: Button) -> bool: return b.disabled == not ShopScreen.GEM_PACKS_ON),
+		"GET GEMS shows the gem packs, not for sale until real purchases exist")
+	shop.show_tab("gems")
+	_check(shop.find_child("GemsPage", true, false).visible and not shop.find_child("PassPage", true, false).visible, "a tab shows only its page")
 	shop.queue_free()
 	stand_in.free()
 	a.go_offline()

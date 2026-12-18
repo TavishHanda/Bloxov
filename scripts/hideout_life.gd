@@ -289,7 +289,7 @@ func _build_sink() -> void:
 
 
 ## The generator (its body is in the model): a fan turning behind a guard on its west end, puffs off the exhaust
-## pipe and its chug, heard only near it. `along` is its +x (0.40.27: it stands turned along the garage's wall).
+## pipe and its chug, heard only near it. `along` is its +x (0.40.28: it stands turned along the garage's wall).
 func _generator(at: Vector3, along: Vector3 = Vector3.RIGHT) -> void:
 	_generator_at = at
 	var facing := Basis(Vector3.UP, atan2(-along.z, along.x))
