@@ -149,6 +149,15 @@ const VIEWS := {
 	"h_slide_end": [Vector3(281, 1.2, 272.5), Vector3(286, 1.2, 264), 70.0],
 	"h_wave": [Vector3(264, 2.2, 291), Vector3(278, -0.8, 281), 70.0],
 	"h_wave_deep": [Vector3(272, 1.7, 272), Vector3(282, -1.5, 282), 70.0],
+	"h_cover_air": [Vector3(262, 22, 200), Vector3(255, 0, 175), 60.0],
+	"h_cover_air_n": [Vector3(200, 24, 120), Vector3(180, 0, 90), 60.0],
+	"h_bandstand": [Vector3(192, 1.7, 274), Vector3(184.2, 2, 267.9), 70.0],
+	"h_shelter": [Vector3(202, 1.7, 216), Vector3(195.4, 1.5, 211.1), 70.0],
+	"h_nook": [Vector3(160, 1.7, 73), Vector3(154.2, 1.2, 67.9), 70.0],
+	"h_statue": [Vector3(159, 1.7, 107), Vector3(154.6, 2.5, 101.4), 70.0],
+	"h_topiary": [Vector3(85, 1.7, 68), Vector3(78.9, 1.5, 63.1), 70.0],
+	"h_shed_bins": [Vector3(218, 1.7, 72), Vector3(211.5, 1.5, 64), 70.0],
+	"h_fountain": [Vector3(200, 1.7, 87), Vector3(195, 1.2, 81.9), 70.0],
 }
 
 
