@@ -1976,15 +1976,15 @@ def dress():
 
 # Zones: (name, u, v, y, radius, scavs, raiders, trickle). Volt and his spotters come in the next step.
 AI_ZONES = [
-    ("Hub", 180, 180, 0.0, 40, 3, 0, 1.0),
-    ("Frontier", 130, 255, 0.0, 40, 3, 0, 1.0),
-    ("Midway", 238, 255, 0.0, 40, 3, 0, 1.0),
-    ("Coaster", 105, 95, 0.0, 50, 3, 0, 1.0),
-    ("Haunted", 56, 226, 0.0, 26, 2, 0, 0.8),
-    ("Splash", 293, 262, 0.0, 35, 2, 0, 0.8),
-    ("Hotel", 15, 175, 0.0, 90, 3, 0, 0.8),
-    ("Backlot", 286, 68, 0.0, 44, 0, 4, 1.5),
-    ("Gate", 180, 300, 0.0, 26, 2, 0, 0.6),
+    ("Hub", 180, 180, 0.0, 40, 2, 0, 1.0),
+    ("Frontier", 130, 255, 0.0, 40, 1, 0, 1.0),
+    ("Midway", 238, 255, 0.0, 40, 1, 0, 1.0),
+    ("Coaster", 105, 95, 0.0, 50, 2, 0, 1.0),
+    ("Haunted", 56, 226, 0.0, 26, 1, 0, 0.8),
+    ("Splash", 293, 262, 0.0, 35, 1, 0, 0.8),
+    ("Hotel", 15, 175, 0.0, 90, 2, 0, 0.8),
+    ("Backlot", 286, 68, 0.0, 44, 0, 2, 1.5),
+    ("Gate", 180, 300, 0.0, 26, 0, 0, 0.6),
 ]
 ZONE_SPOTS = {
     "Hub": [(180, 160), (200, 180), (160, 180), (180, 212), (150, 170)],
@@ -1999,6 +1999,8 @@ ZONE_SPOTS = {
 }
 ROAMER_SPOTS = [(45, 160), (318, 150), (200, 42), (240, 300)]
 AI_ROAMERS = 2
+AI_SCAV_TOTAL = 31     # whole raid, start + later (the same total as before 0.40.26)
+AI_RAIDER_TOTAL = 7
 AI_SNIPERS = 0   # (0.40.21: the perches are Volt's now)
 AI_LOOKS = {}
 
@@ -2018,12 +2020,14 @@ def spawner_meta():
         f'{{"name": "{n}", "center": Vector3({fmt(G(u, v)[0])}, {fmt(y)}, {fmt(G(u, v)[1])}), "radius": '
         f'{fmt(r)}, "scavs": {s}, "raiders": {rd}, "trickle": {fmt(t)}}}'
         for n, u, v, y, r, s, rd, t in AI_ZONES)
-    scavs = sum(z[5] for z in AI_ZONES) + AI_ROAMERS
-    raiders = sum(z[6] for z in AI_ZONES)
+    # (0.40.26, owner picked "Riptide-like start, trickle in" 2026-12-18: 27 AI at 0:00 jumped him at his spawn) the
+    # zones start 10 scavs + the roamers + 2 Raiders; the rest of the same totals come in over the raid
+    scavs = AI_SCAV_TOTAL
+    raiders = AI_RAIDER_TOTAL
     return (f'metadata/spawner = {{"zones": [{zones}], "roamers": {AI_ROAMERS}, "snipers": {AI_SNIPERS}, '
-            f'"initial_count": 0, "bosses": [{VOLT}], "max_alive": 32, "scav_budget": {scavs + 8}, '
-            f'"raider_budget": {raiders + 3}, "scav_interval_min": 40.0, "scav_interval_max": 60.0, '
-            f'"raider_times": PackedFloat32Array(200, 400, 560), "min_distance_from_player": 40.0}}')
+            f'"initial_count": 0, "bosses": [{VOLT}], "max_alive": 32, "scav_budget": {scavs}, '
+            f'"raider_budget": {raiders}, "scav_interval_min": 25.0, "scav_interval_max": 40.0, '
+            f'"raider_times": PackedFloat32Array(200, 400, 540), "min_distance_from_player": 40.0}}')
 
 
 # Volt (0.40.21, owner OK'd 2026-12-12): the sniper boss on the four perches, his two spotters on the ground below him.
