@@ -142,6 +142,13 @@ const VIEWS := {
 	"e_picnic": [Vector3(130, 1.7, 86), Vector3(130, 0.6, 78), 70.0],
 	"e_sky_park": [Vector3(180, 70, 330), Vector3(180, 0, 220), 60.0],
 	"close_swings": [Vector3(204, 1.7, 162), Vector3(214, 5, 150), 70.0],
+	# (park cover round, agent H): the Splash Zone's pools and slide ends, the new cover in the grass
+	"h_pools_air": [Vector3(270, 20, 300), Vector3(288, 0, 272), 60.0],
+	"h_pool_red": [Vector3(276, 1.7, 274), Vector3(285, 0.5, 266), 70.0],
+	"h_pool_yellow": [Vector3(300.5, 1.7, 274), Vector3(291, 0, 280), 70.0],
+	"h_slide_end": [Vector3(281, 1.2, 272.5), Vector3(286, 1.2, 264), 70.0],
+	"h_wave": [Vector3(264, 2.2, 291), Vector3(278, -0.8, 281), 70.0],
+	"h_wave_deep": [Vector3(272, 1.7, 272), Vector3(282, -1.5, 282), 70.0],
 }
 
 

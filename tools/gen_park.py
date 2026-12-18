@@ -367,6 +367,53 @@ def ladder(u, y, v, yaw, height, place):
     ladders.append((x, y, z, yaw, height, place))
 
 
+POOL_Y = -0.35       # (park cover round) the sunken pools' water: 35 cm under the paving, 8 cm coping over it
+keep_out = []        # (park cover round) (u0, v0, u1, v1) the dressing keeps off (not buildings: not on the minimap)
+pools = []           # (u0, v0, u1, v1, surface y, deep v0, deep v1) in layout metres: swim water and its look
+
+
+def sunk_pool(u0, v0, u1, v1, depth, ladders=(), beach=0.0):
+    """(park cover round) A real pool sunk in the paving (layout metres u0..u1, v0..v1 = the water): tiled walls 30 cm
+    thick with an 8 cm coping round the top, a floor `depth` under the water, deep enough to swim (a SwimZone), and
+    ladders out (side "N"/"S"/"W"/"E", where along it). beach > 0: the south `beach` metres slope up out of the water
+    (a wave pool's beach); the swim water stops where the beach starts."""
+    T = 0.3
+    holes.append((u0 - T, v0 - T, u1 + T, v1 + T))
+    bottom = POOL_Y - depth
+    for y0, y1, kind in ((bottom - 0.3, 0.0, "pool_wall"), (0.0, 0.08, "pool_coping")):
+        with kinded(kind):
+            box(u0 - T, y0, v0 - T, u1 + T, y1, v0, "concrete")
+            box(u0 - T, y0, v1, u1 + T, y1, v1 + T, "concrete")
+            box(u0 - T, y0, v0, u0, y1, v1, "concrete")
+            box(u1, y0, v0, u1 + T, y1, v1, "concrete")
+    deep1 = v1 - beach
+    box(u0, bottom - 0.3, v0, u1, bottom, deep1, "pool", kind="pool_floor")
+    if beach:
+        low = POOL_Y - 0.8
+        with kinded("pool_floor"):
+            box(u0, bottom - 0.3, deep1, u1, low - 0.3, v1, "pool")           # (under the beach: no gap below it)
+        ramp(((u0 + u1) / 2, low, deep1), ((u0 + u1) / 2, -0.02, v1), u1 - u0, "pool", t=0.3)
+        boxes_meta_kind("pool_beach")
+    box(u0, POOL_Y - 0.02, v0, u1, POOL_Y, v1, "pool", solid=False, kind="pool_water")
+    pools.append((u0, v0, u1, v1, POOL_Y, v0, deep1, bottom))
+    keep_out.append((u0 - T, v0 - T, u1 + T, v1 + T))   # (no cover dressing in the water)
+    for side, at in ladders:
+        top = 0.08 - (POOL_Y - 1.6)
+        if side == "N":
+            ladder(at, POOL_Y - 1.6, v0 + 0.4, 0, top, "Water")
+        elif side == "S":
+            ladder(at, POOL_Y - 1.6, deep1 - 0.4, 180, top, "Water")
+        elif side == "W":
+            ladder(u0 + 0.4, POOL_Y - 1.6, at, 90, top, "Water")
+        else:
+            ladder(u1 - 0.4, POOL_Y - 1.6, at, -90, top, "Water")
+
+
+def boxes_meta_kind(kind):
+    """The last box made gets this kind (ramp() names its own)."""
+    box_meta[-1][1] = kind
+
+
 def add_loot(place, kind, u, y, v, yaw=0.0, table=None):
     n = sum(1 for item in loot if item[0].startswith(place + "_")) + 1
     x, z = G(u, v)
@@ -1663,15 +1710,15 @@ def splash_zone():
         with kinded("rail"):
             wall("u", 242.2, 300, 316, 12.0, 1.1, "teal", t=0.2)
             wall("v", 315.8, 242, 248, 12.0, 1.1, "teal", t=0.2)
-        for k, (eu, ev) in enumerate(((284, 268), (290, 280))):
-            beam((301 - k * 0.1, 11.3, 244 + k * 3), (eu, 0.8, ev), 1.4, 1.2, "yellow" if k else "red", kind="slide")   # slides
+        # (park cover round: each slide runs out over its own splash-down pool, below)
+        for k, (eu, ev) in enumerate(((284.2, 268.5), (292.0, 278.0))):
+            beam((301 - k * 0.1, 11.3, 244 + k * 3), (eu, 0.65, ev), 1.4, 1.2, "yellow" if k else "red", kind="slide")   # slides
     label("SLIDE TOWER", 308, 240)
     add_loot("SlideTower", "crate", 314, 12.0, 244)
     with grouped("wave_pool"):
-        with kinded("wave_pool_wall"):
-            ring_wall(278, 282, 9.0, 0, 0.6, "concrete", gaps=(4,), segs=16)                               # wave pool
-        with kinded("wave_water"):
-            octagon(278, 282, 8.6, 0.04, 0.06, "water", solid=False)
+        # (park cover round, Tavish 2026-12-18: "I don't know if it has like proper water") A real sunken wave pool:
+        # deep (swim) at the north end under the wave machine's grilles, a beach sloping out of the water at the south.
+        sunk_pool(270, 274, 286, 290, 2.4, ladders=(("N", 274), ("N", 282), ("W", 278), ("E", 278)), beach=6.0)
     pts = [(268, 256), (292, 262), (300, 270), (320, 288), (328.8, 292)]                           # the flume
     for (au, av), (bu, bv) in zip(pts, pts[1:]):
         dx, dy = bu - au, bv - av
@@ -1680,7 +1727,7 @@ def splash_zone():
         with grouped("flume"):
             for s in (-1, 1):
                 beam((au + s * nu, 0.4, av + s * nv), (bu + s * nu, 0.4, bv + s * nv), 0.3, 0.8, "concrete", kind="flume_wall")
-            beam((au, 0.15, av), (bu, 0.15, bv), 3.3, 0.02, "water", solid=False, kind="flume_water")
+            beam((au, 0.55, av), (bu, 0.55, bv), 3.3, 0.02, "water", solid=False, kind="flume_water")   # (full: 25 cm under the rim)
     label("SPLASH ZONE", 293, 228, 1)
     with grouped("first_aid"):
         room(266, 288, 292, 301, 0, 3.5, "wall", n=[door(272), window(282, 3.0)], w=[door(296.5)])
@@ -1694,6 +1741,11 @@ def splash_zone():
     add_loot("Changing", "locker", 297, 0, 298.5, 90)
     add_loot("Changing", "locker", 310.5, 0, 288, -90)
     footprint(296, 286, 312, 300)
+    # (park cover round) The slides' splash-down pools: each slide's run-out ends over deep water, ladders out.
+    with grouped("splash_pool"):
+        sunk_pool(279, 264, 289, 272, 2.2, ladders=(("S", 281.5), ("W", 267.5), ("E", 269.5)))
+    with grouped("splash_pool"):
+        sunk_pool(288.5, 275.5, 296, 284, 2.2, ladders=(("S", 291), ("E", 281), ("W", 279)))
     spawn(345, 170, KERB)
     spawn(353, 318)
 
@@ -1756,7 +1808,7 @@ class _Free:
 
     def __init__(self):
         self.solids = _solid_obstacles()
-        self.rects = list(footprints)
+        self.rects = list(footprints) + list(keep_out)
         self.points = _keep_clear_points()
         self.segs = [(a, b, w) for pts, w in PATHS for a, b in zip(pts, pts[1:])]
 
@@ -2236,6 +2288,21 @@ def lake_nodes():
     subs = ['[sub_resource type="StandardMaterial3D" id="lake_mat"]', "transparency = 1",
             "albedo_color = Color(0.14, 0.3, 0.36, 0.86)", "roughness = 0.15", "metallic_specular = 0.6", "",
             '[sub_resource type="PlaneMesh" id="lake_mesh"]', f"size = Vector2({fmt(u1 - u0)}, {fmt(v1 - v0)})", ""]
+    # (park cover round) The Splash Zone's sunken pools: swim water over the deep part, a clear blue surface over the
+    # tiles (the same kind of material as the lake's, so no new shader).
+    if pools:
+        subs += ['[sub_resource type="StandardMaterial3D" id="pool_mat"]', "transparency = 1",
+                 "albedo_color = Color(0.2, 0.52, 0.6, 0.62)", "roughness = 0.08", "metallic_specular = 0.7", ""]
+    for i, (pu0, pv0, pu1, pv1, y, d0, d1, bottom) in enumerate(pools):
+        x, z = G((pu0 + pu1) / 2, (d0 + d1) / 2)
+        out += [f'[node name="Swim{i + 1}" type="Area3D" parent="Level"]',
+                f"transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, {fmt(x)}, {fmt(y)}, {fmt(z)})",
+                'script = ExtResource("10_swim")', f"size = Vector3({fmt(pu1 - pu0)}, {fmt(y - bottom + 1.0)}, {fmt(d1 - d0)})", ""]
+        x, z = G((pu0 + pu1) / 2, (pv0 + pv1) / 2)
+        subs += [f'[sub_resource type="PlaneMesh" id="pool_mesh{i}"]', f"size = Vector2({fmt(pu1 - pu0)}, {fmt(pv1 - pv0)})", ""]
+        out += [f'[node name="PoolWater{i + 1}" type="MeshInstance3D" parent="Level"]',
+                f"transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, {fmt(x)}, {fmt(y)}, {fmt(z)})",
+                f'mesh = SubResource("pool_mesh{i}")', 'material_override = SubResource("pool_mat")', "cast_shadow = 0", ""]
     return subs, out
 
 

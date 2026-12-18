@@ -114,10 +114,77 @@ def water(m, row):
     return True
 
 
-STYLES = {"slide": slide, "wave_pool_wall": wave_wall, "wave_water": water, "flume_water": water}
+def _pool_of(m, row):
+    """(park cover round) The middle (x, z) of the sunken pool this wall/floor row belongs to (its water row)."""
+    for r in m.rows_of("pool_water"):
+        if r.get("gid") == row.get("gid"):
+            return r["pos"][0], r["pos"][2]
+    return row["pos"][0], row["pos"][2]
+
+
+def pool_wall(m, row):
+    """A sunken pool's wall: tiles on the face toward the water, the coping on top and on the 8 cm lip outside."""
+    c, s = row["pos"], row["size"]
+    px, pz = _pool_of(m, row)
+    toward = (px - c[0], pz - c[2])
+
+    def st(n, mid, q):
+        if n[1] > 0.7:
+            return "pk_coping"
+        if n[1] < -0.7:
+            return None
+        if n[0] * toward[0] + n[2] * toward[1] > 0:
+            return "pk_pool" if row["kind"] == "pool_wall" else "pk_coping"
+        return "pk_coping" if row["kind"] == "pool_coping" else None
+    m.box(c, s, st, yaw=row["yaw"], pitch=row["pitch"], cull=False, ground=False)
+    return True
+
+
+def pool_floor(m, row):
+    c, s = row["pos"], row["size"]
+    m.box(c, s, lambda n, mid, q: None if n[1] < -0.7 else "pk_pool", yaw=row["yaw"], pitch=row["pitch"], cull=False,
+          ground=False)
+    return True
+
+
+def pool_details(m):
+    """The pools' dressing: the wave machine's grilles under the deep end, lane lines on the floors, depth marks."""
+    for w in m.rows_of("pool_water"):
+        if w.get("group") not in ("wave_pool", "splash_pool"):
+            continue
+        c, s = w["pos"], w["size"]
+        x0, x1 = c[0] - s[0] / 2, c[0] + s[0] / 2
+        z0, z1 = c[2] - s[2] / 2, c[2] + s[2] / 2
+        floor = [r for r in m.rows_of("pool_floor") if r.get("gid") == w.get("gid")]
+        fy = min(r["pos"][1] + r["size"][1] / 2 for r in floor) if floor else c[1] - 2.2
+        f = P.Frame(m, (0.0, 0.0, 0.0), 0.0)
+        if w.get("group") == "wave_pool":
+            n = 5
+            for k in range(n):               # the wave machine's grilles on the deep end's wall
+                gx = x0 + (x1 - x0) * (k + 0.5) / n
+                f.box(gx, fy + 0.9, z0 + 0.03, 1.6, 1.1, 0.06, "pk_grille")
+        # dark tile lines along the floor (8 mm proud, so they don't fight the tiles)
+        long_x = (x1 - x0) > (z1 - z0)
+        lanes = 2 if w.get("group") == "splash_pool" else 4
+        for k in range(lanes):
+            if long_x:
+                z = z0 + (z1 - z0) * (k + 0.5) / lanes
+                f.box((x0 + x1) / 2, fy + 0.004, z, (x1 - x0) - 2.0, 0.008, 0.25, "pk_line_worn")
+            else:
+                x = x0 + (x1 - x0) * (k + 0.5) / lanes
+                deep = [r for r in floor if r["pos"][1] + r["size"][1] / 2 <= fy + 0.01]
+                dz0 = min(r["pos"][2] - r["size"][2] / 2 for r in deep) if deep else z0
+                dz1 = max(r["pos"][2] + r["size"][2] / 2 for r in deep) if deep else z1
+                f.box(x, fy + 0.004, (dz0 + dz1) / 2, 0.25, 0.008, (dz1 - dz0) - 2.0, "pk_line_worn")
+
+
+STYLES = {"slide": slide, "wave_pool_wall": wave_wall, "wave_water": water, "flume_water": water,
+          "pool_wall": pool_wall, "pool_coping": pool_wall, "pool_floor": pool_floor, "pool_beach": pool_floor,
+          "pool_water": lambda m, row: True}       # (the pools' water is the scene's clear surface, not the model's)
 
 
 def details(m):
+    pool_details(m)
     for o in m.openings:
         if o.get("door") and o["gid"] == 208 and o["axis"] == "x":
             P.sign_over_door(m, o, "CHANGING ROOMS", height=0.3)
