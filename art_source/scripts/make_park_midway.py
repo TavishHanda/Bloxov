@@ -101,8 +101,8 @@ def booth_dressing(m):
             a = 0.55
             while a < f.w - 0.55:
                 sz = rng.choice((0.17, 0.19, 0.21))
-                rod(m, f.P(a, y - 0.02, 0.03), f.P(a, y - 0.1, 0.07), 0.015, "pk_iron")
-                teddy(m, f, a, y - 0.1, 0.07, sz, rng.choice(PLUSH))
+                rod(m, f.P(a, y - 0.02, 0.03), f.P(a, y - 0.1, 0.06), 0.015, "pk_iron")
+                teddy(m, f, a, y - 0.1, 0.06, sz, rng.choice(PLUSH))
                 a += rng.uniform(0.5, 0.7)
         # the game's props on the counter's top
         name, style = booth_name(m.name, gid)

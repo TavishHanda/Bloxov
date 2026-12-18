@@ -1237,6 +1237,8 @@ OVER_OK = {"horse": "the carousel pole over a horse: the capsule stays 0.4 m off
            "gondola": "a Sky Wheel gondola's hanger, straight up from the middle of its roof (the gondola's box, 2.2 m "
                       "or more up, is above a jump)",
            "para_car": "the paratrooper seat's hanger rod: over its own car's box, 2.1 m up or more",
+           "swing_seat": "a swing's chains just over its seat's box (1.6-2.2 m up: nobody fits under it or jumps onto "
+                         "it, and beside it the capsule stays 0.4 m off)",
            "counter": "over a counter 1 m high or more (above a jump, so nobody stands there): the prizes hanging over a "
                       "game booth's counter, the jars and props standing on counters"}
 # Single spots checked by eye (a picture from the reported eye): world (x, y, z), radius, reason.

@@ -1139,7 +1139,7 @@ def teddy(m, f, a, top, d, sz, mat):
     f.block(a - hd / 2, a + hd / 2, top - hd, top, d - hd / 2, d + hd / 2, mat)
     for e in (-1, 1):
         f.block(a + e * hd * 0.4 - 0.04, a + e * hd * 0.4 + 0.04, top - 0.02, top + 0.06, d - 0.03, d + 0.03, mat)
-    f.block(a - 0.03, a + 0.03, top - hd * 0.55, top - hd * 0.35, d + hd / 2, d + hd / 2 + 0.04, "pk_iron")   # nose
+    f.block(a - 0.03, a + 0.03, top - hd * 0.55, top - hd * 0.35, d + hd / 2, d + hd / 2 + 0.025, "pk_iron")  # nose
     bw_ = sz * 0.6
     by1 = top - hd
     by0 = by1 - sz * 0.7

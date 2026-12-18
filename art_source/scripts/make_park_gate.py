@@ -229,6 +229,7 @@ def details(m):
         x0, x1, z0, z1 = X(u), X(u + 6), Z(312), Z(319)
         hipped(m, (x0 + x1) / 2, (z0 + z1) / 2, 3.35, 3.85, 2.85, 1.3, "pk_roof_red")
         f = Face(m, (x0 - 0.15, 0.0, z1 + 0.15), (0.0, 0.0, 1.0), 6.3, 2.6)
-        sign_on(f, S.set_sign("gate_tickets"), 3.15, 2.1, 0.0, 0.05, edge="pk_steel_teal")
+        sign_on(f, S.set_sign("gate_tickets"), 3.15, 2.2, 0.0, 0.05, edge="pk_steel_teal")   # (on the lintel: none
+        # of its unpainted back over the window)
         fn = Face(m, (x1 + 0.15, 0.0, z0 - 0.15), (0.0, 0.0, -1.0), 6.3, 2.6)
         fn.block(1.5, 4.8, 2.35, 2.6, 0.0, 0.04, "pk_steel_yellow")

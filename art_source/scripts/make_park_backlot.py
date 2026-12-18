@@ -159,7 +159,7 @@ def float_base(m, row):
     f.box(0.0, 0.12, 0.0, W - 0.6, 0.24, L - 0.6, "pk_iron")              # the chassis under the skirt
     for sx in (-1, 1):                                                     # wheels, just showing under the skirt
         for z in (-L / 2 + 1.2, L / 2 - 1.2):
-            f.cyl(sx * (W / 2 - 0.45), 0.28, z, 0.3, 0.25, "pk_rubber", axis="x", sides=8)   # (flat at the bottom)
+            f.cyl(sx * (W / 2 - 0.45), 0.27, z, 0.3, 0.25, "pk_rubber", axis="x", sides=8)   # (its flat on the floor)
     f.box(0.0, 0.25 + (sk - 0.25) / 2, 0.0, W - 0.04, sk - 0.25, L - 0.04, "pk_skirt_" + col)
     f.box(0.0, sk + 0.1, 0.0, W, 0.2, L, lambda n: "pk_planks" if n[1] > 0.7 else "pk_brass")
     # tiered decks up to the top

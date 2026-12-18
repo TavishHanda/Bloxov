@@ -37,7 +37,7 @@ def train(m, row):
         if n[1] > 0.7:
             return "pk_steel_grey"
         if n[1] < -0.7:
-            return None
+            return "pk_steel_grey"                # (its underside: seen from below beside the beam)
         if abs(n[0]) > 0.7:                       # the long sides: skirt, body, window band (doors on the east)
             rs = [(0.0, L, 0.0, 0.55, "pk_steel_grey"), (0.0, L, 0.55, 1.45, "pk_steel_teal"),
                   (0.0, L, 2.55, 2.75, "pk_steel_white"), (0.0, L, 2.75, s[1], "pk_steel_teal")]
