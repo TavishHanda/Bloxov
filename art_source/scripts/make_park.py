@@ -819,6 +819,8 @@ def build(name):
     mb.BUILDING_NAME[0] = name
     STYLES.clear()
     STYLES.update(park_props.STYLES)
+    import park_shops                              # (art step 2: shops, kiosks, carts, booths everywhere)
+    STYLES.update(park_shops.STYLES)
     zone = zone_module(name)
     if zone is not None:
         STYLES.update(getattr(zone, "STYLES", {}))
