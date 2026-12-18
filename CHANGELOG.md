@@ -7,6 +7,31 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.24 (The Park gets its art)
+The owner (2026-12-15): finish and texture the amusement park map, "no silly little graphic mistakes". Layout,
+collision and gameplay are unchanged (one bug fix below).
+- **Art pipeline:** `tools/gen_park.py` now wraps the park in 22 zone models (`modeled()`/`kinded()`, like Riptide);
+  `art_source/scripts/make_park.py <model>|all` draws them on the park's own texture sheet (`park_kit.py`,
+  `assets/textures/park_atlas.png`), with shared modules `park_props.py` (rockwork, junk piles, benches, fences, cars),
+  `park_shops.py` (shops, kiosks, carts, awnings, booths, their signs), `park_rides.py` and one
+  `make_park_<zone>.py` per zone. Frontlines and Riptide are untouched.
+- **What's drawn:** block masonry, paving, lawn and asphalt everywhere; the Main Gate (WONDERLAND PARK arch, clock
+  tower with real clock hands, ticket booths, turnstiles); the GRAND LAKESIDE HOTEL and the monorail; the carousel,
+  teacups, swings and kiddie train in the Hub; the Sky Wheel; THE CYCLONE coaster; the DROP ZONE tower (Volt's
+  lookout); paratrooper, spinner and the stunt arena; Midway game booths (decoration only: no prizes odds, no money),
+  bumper cars and the food court; Frontier Street's saloon, sheriff, jail and wagons; the haunted mansion, go-karts,
+  pirate ship and mini golf; Splash Zone flume, wave pool and slides; the lake's docks; the Backlot's yard, rooms and
+  parade floats; parking, buses and the highway; the town, fields and hills outside. Names are placeholders.
+- **Mistake finder:** `tools/park_art_audit.gd` (+ `.py`) checks any map for flicker (coplanar faces), drawn things you
+  can walk into, see-through gaps and missing faces, floating pieces, stretched textures and invisible walls. The park
+  went from 1,381 findings after the build to 107 (49 are thin collision strips along fences with nothing drawn on
+  them, the rest tiny); 1,987 intentional ones are listed with reasons.
+- Park models import uncompressed (`force_disable_compression`): compression snapped faces ~5 mm and made them flicker.
+- `drop_buried` (shared with Riptide's art scripts) keeps cut pieces of turned faces on their own plane (only matters
+  for the next Riptide rebuild; axis-aligned faces are unchanged).
+- **Fix:** the Backlot's monorail power switch hung 0.65 m up in the air in front of its panel; it now sits on it.
+- The map card no longer says "gray boxes, no art yet" or "Volt coming soon".
+
 ## 0.40.23 (Frontlines rebuilds match the live map)
 The owner (2026-12-15) picked "find the cause first" after the map sweep found that re-running
 `tools/gen_old_bloxov.py` gave a different Frontlines (ground near the church moved up to 1.3 m, spawns and bushes moved).

@@ -19,7 +19,13 @@ const MODELS := "res://assets/models/buildings/"
 ## Leviathan's hull is 214 m long with its hold and Site Zero inside it, so you can stand in it 100 m from its
 ## middle; its far mesh (only what's seen from outside) would drop the hull's insides around you. It has no rooms
 ## to trim anyway, so a far mesh would save little.
-const NO_FAR := ["leviathan_hull", "bridge_tower", "below_decks", "site_zero", "quay_front", "harbor_plaza", "north_point", "south_port"]
+## The park's models (map 3, art step 1, make_park.py) have none either: they are cut by zone, each up to ~100 m across,
+## with the open park all round, and the whole park drew under the budgets without one (perf_view map=park).
+const NO_FAR := ["leviathan_hull", "bridge_tower", "below_decks", "site_zero", "quay_front", "harbor_plaza", "north_point", "south_port",
+	"park_backlot", "park_coaster", "park_drop_tower", "park_east", "park_frontier", "park_gate", "park_highway",
+	"park_hotel", "park_hub", "park_lake", "park_midway", "park_north", "park_north_west", "park_outside_e",
+	"park_outside_n", "park_outside_s", "park_outside_w", "park_parking", "park_sky_wheel", "park_splash",
+	"park_tunnel", "park_west"]
 const FAR := "res://assets/models/far/"
 
 

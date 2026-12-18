@@ -12,6 +12,8 @@ const SWAY_MATERIAL := "res://assets/materials/kit_sway.tres"
 ## Riptide's models (art_source/scripts/make_riptide.py): the same shader on Riptide's own sheet, so Frontlines' atlas
 ## never changes for them.
 const RIPTIDE_MATERIAL := "res://assets/materials/riptide_atlas.tres"
+## The park's models (map 3, art_source/scripts/make_park.py): the same shader on the park's own sheet.
+const PARK_MATERIAL := "res://assets/materials/park_atlas.tres"
 ## The outdoor kit's small clutter ("Small_x_z" pieces, make_outdoor.py SMALL_KINDS): not drawn beyond this many metres
 ## from the camera (measured to each 30 m square's middle, each piece is up to ~20 m off that; the margin keeps it from flickering).
 const SMALL_FAR := 80.0
@@ -23,6 +25,7 @@ func _post_import(scene: Node) -> Object:
 	var ground: Material = load(GROUND_MATERIAL) if ResourceLoader.exists(GROUND_MATERIAL) else null
 	var sway: Material = load(SWAY_MATERIAL) if ResourceLoader.exists(SWAY_MATERIAL) else null
 	var riptide: Material = load(RIPTIDE_MATERIAL) if ResourceLoader.exists(RIPTIDE_MATERIAL) else null
+	var park: Material = load(PARK_MATERIAL) if ResourceLoader.exists(PARK_MATERIAL) else null
 	for node in [scene] + scene.find_children("*", "MeshInstance3D", true, false):
 		var mesh_instance := node as MeshInstance3D
 		if mesh_instance == null or mesh_instance.mesh == null:
@@ -42,4 +45,6 @@ func _post_import(scene: Node) -> Object:
 				mesh_instance.mesh.surface_set_material(i, sway)
 			elif surface != null and surface.resource_name == "riptide_atlas" and riptide != null:
 				mesh_instance.mesh.surface_set_material(i, riptide)
+			elif surface != null and surface.resource_name == "park_atlas" and park != null:
+				mesh_instance.mesh.surface_set_material(i, park)
 	return scene
