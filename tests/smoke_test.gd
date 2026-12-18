@@ -1198,14 +1198,19 @@ func _section_containers() -> void:
 	var drawer := Node3D.new()
 	drawer.name = "Drawer"
 	box.add_child(drawer)
+	var flap := Node3D.new()   # (0.40.26: a carton's front flap folds forward)
+	flap.name = "LidF"
+	box.add_child(flap)
 	box.set_open(true)
-	await create_timer(0.4).timeout
-	_check(lid.rotation.y < -1.0 and drawer.position.z < -0.2,
-		"opening swings a right-hand door the other way and slides a drawer out (%.2f rad, %.2f m)" % [
-			lid.rotation.y, -drawer.position.z])
-	box.set_open(false)
-	await create_timer(0.4).timeout
-	_check(is_zero_approx(lid.rotation.y) and is_zero_approx(drawer.position.z), "closing shuts them again")
+	await create_timer(0.7).timeout
+	_check(lid.rotation.y < -1.0 and drawer.position.z < -0.2 and flap.rotation.x < -1.0,
+		"opening swings a right-hand door the other way, slides a drawer out and folds a front flap forward (%.2f rad, %.2f m, %.2f rad)" % [
+			lid.rotation.y, -drawer.position.z, flap.rotation.x])
+	box.set_open(true)
+	box.set_open(false)   # (shut straight after opening: the shutting wins)
+	await create_timer(0.5).timeout
+	_check(is_zero_approx(lid.rotation.y) and is_zero_approx(drawer.position.z) and is_zero_approx(flap.rotation.x),
+		"closing shuts them again")
 	box.queue_free()
 
 
