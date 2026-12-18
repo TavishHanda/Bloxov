@@ -1556,6 +1556,8 @@ def park_judge(fs):
             why = OVER_OK[_over(rows[model], f["pos"])]
         elif f["check"] == "see" and "pinhole" in f["detail"] and model in PINHOLE_OK_MODELS:
             why = PINHOLE_OK_MODELS[model]
+        elif f["check"] == "see" and "pinhole" in f["detail"] and kind == "fence":
+            why = "between a fence's bars: the gaps are real (the fence is an open railing)"
         elif f["check"] == "see" and "pinhole" in f["detail"] and _near_opening(opens.get(model, []), f["pos"]):
             why = "a door or window: a real opening"
         elif f["check"] == "see" and "by 1 ray(s) from 1 spot(s)" in f["detail"] and \

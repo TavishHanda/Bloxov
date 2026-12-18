@@ -177,11 +177,11 @@ class ParkModel:
                     return False
         return True
 
-    def box(self, c, s, style, yaw=0.0, pitch=0.0, cull=True):
+    def box(self, c, s, style, yaw=0.0, pitch=0.0, cull=True, ground=True):
         """style(n, mid, corners) -> None (left out), a kit name, (name, uv), or a list of rectangles on the face
         [(along0, along1, up0, up1, name)] in metres from its bottom-left corner as seen from outside."""
         def st(n, mid, corners):
-            if n[1] < -0.7 and -0.5 <= mid[1] <= 0.021:
+            if ground and n[1] < -0.7 and -0.5 <= mid[1] <= 0.021:
                 return None                           # (standing on the ground)
             if self.outside and n[1] < 0.7 and max(q[1] for q in corners) <= 0.011:
                 return None                           # (the sides of the land and roads outside: under the ground)
@@ -458,6 +458,8 @@ def draw_row(m, row):
     paint = STEEL.get(col, BY_COLOUR.get(col, "pk_concrete"))
     if kind in WALL_KINDS and not pitch and not yaw % 90 and kind != "roof_plant":
         put(wall_style(m, row))
+    elif kind == "pier_deck":               # (over the water: its underside is seen by swimmers)
+        m.box(c, s, floor_style(m, row), yaw=yaw, pitch=pitch, ground=False)
     elif kind in FLOOR_KINDS:
         put(floor_style(m, row))
     elif kind in ("ramp", "jump_ramp", "stands"):
