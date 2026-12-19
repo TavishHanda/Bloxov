@@ -228,9 +228,12 @@ def _faced(f, front_mat, other):
     return pick
 
 
-def _pic(k):
+def _pic(k, aspect=1.0, flip=False):
+    """Picture k of the 4 x 4 sheet; aspect (height / width) < 1: a band across its middle (no squashing)."""
     x, y = (k % 4) / 4.0, (k // 4) / 4.0
-    return ("pk_fu_pics", uv_fit((x + 0.01, y + 0.01, x + 0.24, y + 0.24)))
+    h = 0.23 * min(1.0, aspect)
+    y0 = y + 0.125 - h / 2
+    return ("pk_fu_pics", uv_fit((x + 0.01, y0, x + 0.24, y0 + h), flip_u=flip))
 
 
 def _legs(f, W, L, h, t, mat, inset=0.04):
@@ -296,7 +299,7 @@ def armchair(m, row, seats=1):
     cloth = rng.choice(("pk_fu_red", "pk_fu_green", "pk_fu_blue"))
     arm = 0.16
     f.box(0, 0.22, -0.05, W - 2 * arm, 0.24, L - 0.15, cloth)                        # the seat
-    f.box(0, 0.05, 0, W, 0.1, L, WOOD)
+    f.box(0, 0.05, -0.02, W - 0.04, 0.1, L - 0.04, WOOD)                               # the plinth (tucked in)
     f.box(0, H / 2, L / 2 - 0.1, W, H, 0.2, cloth)                                   # the back
     for sx in (-1, 1):
         f.box(sx * (W / 2 - arm / 2), 0.33, -0.02, arm, 0.46, L - 0.04, cloth)       # the arms
@@ -361,12 +364,12 @@ def filing(m, row):
 def bookcase(m, row, mat="pk_fu_books"):
     f, W, H, L = row_frame(m, row)
     t = 0.04
-    f.box(0, H / 2, L / 2 - t / 2, W, H, t, WOOD)                                  # the back
+    f.box(0, H / 2, L / 2 - t / 2, W - 2 * t, H, t, WOOD)                          # the back (between the sides)
     for sx in (-1, 1):
         f.box(sx * (W / 2 - t / 2), H / 2, 0, t, H, L, WOOD)
     n = max(2, int(H / 0.42))
-    for k in range(n + 1):
-        f.box(0, min(H - t / 2, k * H / n + t / 2), 0, W - 2 * t, t, L - t, WOOD)
+    for k in range(n + 1):                          # (closed underneath: the high shelves are seen from below)
+        f.box(0, min(H - t / 2, k * H / n + t / 2), -t / 2, W - 2 * t, t, L - t, WOOD, bottom=True)
     f.box(0, H / 2, L / 2 - t - 0.12, W - 2 * t - 0.02, H - 0.1, 0.22, _faced(f, mat, "pk_rubber"))   # what's on it
     return True
 
@@ -379,7 +382,8 @@ def plant(m, row):
     f.cyl(0, 0.38, 0, r * 0.55, 0.02, "pk_soil", sides=8)
     for k in range(5):
         a = 2 * math.pi * k / 5 + rng.random()
-        f.box(math.cos(a) * r * 0.35, 0.38 + (H - 0.38) * 0.45, math.sin(a) * r * 0.35, r * 0.7, (H - 0.38) * 0.9, r * 0.7,
+        lh = (H - 0.38) * (0.78 + 0.05 * k)          # (staggered: five equal tops z-fought where the leaves cross)
+        f.box(math.cos(a) * r * 0.35, 0.38 + lh / 2, math.sin(a) * r * 0.35, r * 0.7, lh, r * 0.7,
               "pk_hedge", yaw=math.degrees(a))
     return True
 
@@ -469,9 +473,9 @@ def glass_case(m, row):
 def cooler(m, row):
     f, W, H, L = row_frame(m, row)
     f.box(0, H / 2, 0.02, W, H, L - 0.04, "pk_steel_white")
-    f.box(0, H * 0.48, -L / 2 + 0.01, W - 0.12, H * 0.78, 0.02, "pk_fu_drinks")           # bottles behind the glass
-    f.box(0, H * 0.48, -L / 2 - 0.0, W - 0.1, H * 0.8, 0.005, "pk_glass_dark")
-    f.box(0, H - 0.12, -L / 2 - 0.005, W - 0.06, 0.16, 0.01, "pk_steel_red")            # the lit header
+    f.box(0, H * 0.48, -L / 2 + 0.03, W - 0.12, H * 0.78, 0.02, "pk_fu_drinks")           # bottles behind the glass
+    f.box(0, H * 0.48, -L / 2 + 0.01, W - 0.1, H * 0.8, 0.005, "pk_glass_dark")
+    f.box(0, H - 0.12, -L / 2 + 0.02, W - 0.06, 0.16, 0.04, "pk_steel_red")             # the lit header (on the front)
     return True
 
 
@@ -485,6 +489,9 @@ def candy(m, row):
             if y > H - 0.1:
                 continue
             z = -L / 2 + 0.2 + t * 0.25
+            if t and k == 0:                        # the step the upper tier stands on (to the back board)
+                f.box(0, (0.9 + y - 0.07) / 2, (z - 0.18 + L / 2 - 0.12) / 2, W - 0.02, y - 0.07 - 0.9, L / 2 - 0.12 - z + 0.18,
+                      "pk_planks_dark")
             f.box(x, y, z, W / n - 0.04, 0.14, 0.36, "pk_fu_candy", yaw=0)
             f.box(x, y + 0.08, z, W / n - 0.03, 0.02, 0.37, "pk_glass_dark")
     f.box(0, (H + 0.9) / 2, L / 2 - 0.08, W, H - 0.9, 0.1, WOOD)
@@ -528,7 +535,8 @@ def table_set(m, row):
         cx, cz = sx * (W / 2 - 0.22), sz * (L / 2 - 0.22)
         f.box(cx, 0.45, cz, 0.4, 0.05, 0.4, WOOD)
         bx, bz = cx + sx * 0.18, cz + sz * 0.18
-        f.box(bx, 0.7, bz, 0.04 if sx else 0.4, 0.5, 0.04 if sz else 0.4, WOOD)
+        top = min(0.95, H)                          # (the back's top: inside the box, so inside its collision)
+        f.box(bx, (0.45 + top) / 2, bz, 0.04 if sx else 0.4, top - 0.45, 0.04 if sz else 0.4, WOOD)
         _legs_at(f, cx, cz, 0.4, 0.43)
     return True
 
@@ -557,7 +565,6 @@ def prep(m, row):
     f, W, H, L = row_frame(m, row)
     f.box(0, 0.44, 0, W, 0.88, L, _faced(f, STEEL, STEEL))
     f.box(0, 0.9, 0, W + 0.02, 0.04, L + 0.02, "pk_steel_white")
-    f.box(0, 0.2, 0, W - 0.1, 0.03, L - 0.1, STEEL)
     if W > 1.4:
         f.box(-W / 2 + 0.45, 0.88, 0, 0.6, 0.02, L - 0.2, "pk_rubber")                # a sink
         f.box(-W / 2 + 0.45, 1.05, L / 2 - 0.1, 0.03, 0.3, 0.03, "pk_iron")
@@ -579,7 +586,10 @@ def fridge(m, row):
 def bar(m, row):
     f, W, H, L = row_frame(m, row)
     counter(m, row, front="pk_planks_dark", top="pk_planks_dark")
-    f.box(0, 0.18, -L / 2 - 0.12, W - 0.2, 0.04, 0.04, "pk_brass")                    # the foot rail (inside the box)
+    f.box(0, 0.18, -L / 2 - 0.12, W - 0.2, 0.04, 0.04, "pk_brass")                    # the foot rail
+    nb = max(2, int(W / 1.5) + 1)
+    for k in range(nb):                                                                # its brackets to the counter
+        f.box(-(W - 0.3) / 2 + k * (W - 0.3) / (nb - 1), 0.18, -L / 2 - 0.025, 0.03, 0.03, 0.17, "pk_brass")
     return True
 
 
@@ -734,7 +744,7 @@ def arcade(m, row):
     f.box(0, 0.94, -L / 2 + 0.15, W - 0.06, 0.08, 0.3, "pk_rubber")                     # the control panel
     for k in range(3):
         f.cyl(-0.15 + k * 0.12, 1.0, -L / 2 + 0.12, 0.025, 0.03, "pk_steel_red", sides=6)
-    f.box(0, H - 0.15, 0.0, W, 0.3, L - 0.1, _faced(f, _pic(8 + int(rng.random() * 4)), body))   # the marquee
+    f.box(0, H - 0.15, 0.0, W, 0.3, L - 0.1, _faced(f, _pic(8 + int(rng.random() * 4), 0.3 / W), body))   # the marquee
     return True
 
 
@@ -779,7 +789,11 @@ def backdrop(m, row):
     for sx in (-1, 1):
         f.box(sx * (W / 2 - 0.03), H / 2, 0, 0.04, H, 0.04, "pk_iron")
     f.box(0, H - 0.04, 0, W, 0.04, 0.05, "pk_iron")
-    f.box(0, (H - 0.1) / 2 + 0.05, 0, W - 0.1, H - 0.2, 0.02, _faced(f, _pic(5), "pk_iron"))       # a painted landscape
+    n = max(1, int(W / 2.0 + 0.5))                  # a painted landscape, mirrored panel to panel (one over 4 m blurred)
+    for k in range(n):
+        pw = (W - 0.1) / n
+        f.box(-(W - 0.1) / 2 + (k + 0.5) * pw, (H - 0.1) / 2 + 0.05, 0, pw, H - 0.2, 0.02,
+              _faced(f, _pic(5, flip=bool(k % 2)), "pk_iron"))
     return True
 
 
@@ -837,7 +851,7 @@ def _flat(m, row, k_choice, frame=WOOD):
     rng = seed(m, row)
     f, W, H, L = row_frame(m, row)
     k = rng.choice(k_choice)
-    f.box(0, H / 2, 0.0, W, H, L, _faced(f, _pic(k), frame))
+    f.box(0, H / 2, 0.0, W, H, L, _faced(f, _pic(k), frame), bottom=True)
     return True
 
 
@@ -904,7 +918,7 @@ def bottles(m, row):
 def lamp(m, row):
     f, W, H, L = row_frame(m, row)
     f.cyl(0, 0.03, 0, 0.08, 0.06, "pk_brass")
-    f.box(0, H * 0.45, 0, 0.03, H * 0.8, 0.03, "pk_brass")
+    f.box(0, (0.06 + H - 0.2) / 2, 0, 0.03, H - 0.26, 0.03, "pk_brass")              # (base top to inside the shade)
     f.cyl(0, H - 0.12, 0, min(W, L) / 2, 0.24, "pk_fu_linen", sides=8)
     return True
 
@@ -928,8 +942,9 @@ def curtain(m, row):
     n = max(2, int(W / 0.6))
     for k in range(n):
         x = -W / 2 + (k + 0.5) * W / n
-        f.box(x, (H - 0.3) / 2, (0.06 if k % 2 else -0.04), W / n + 0.02, H - 0.3, L - 0.12, "pk_fu_red")
-    f.box(0, H - 0.15, 0, W, 0.3, L, "pk_planks_dark")                                # the pelmet
+        fh = H - (0.2 if k % 2 else 0.22)           # (tops inside the pelmet, not one coplanar sheet)
+        f.box(x, fh / 2, (0.06 if k % 2 else -0.04), W / n + 0.02, fh, L - 0.12, "pk_fu_red")
+    f.box(0, H - 0.15, 0, W, 0.3, L, "pk_planks_dark", bottom=True)                   # the pelmet
     return True
 
 
@@ -940,8 +955,8 @@ def vanity(m, row):
     f.box(0, 0.74, 0, W, 0.04, L, "pk_planks")
     for sx in (-1, 1):
         f.box(sx * (W / 2 - 0.2), 0.36, 0, 0.36, 0.72, L - 0.06, WOOD)                    # drawer pedestals
-    f.box(0, 1.25, L / 2 - 0.03, W * 0.8, 0.8, 0.03, _faced(f, _pic(15), "pk_brass"))   # the mirror
-    f.box(0, 1.7, L / 2 - 0.06, W * 0.8, 0.07, 0.07, "pk_steel_white")                # its bulb strip
+    f.box(0, 1.16, L / 2 - 0.03, W * 0.8, 0.8, 0.03, _faced(f, _pic(15), "pk_brass"))   # the mirror (on the top)
+    f.box(0, 1.595, L / 2 - 0.06, W * 0.8, 0.07, 0.07, "pk_steel_white")              # its bulb strip
     for k in range(3):
         f.box(rng.uniform(-W * 0.35, W * 0.35), 0.8, rng.uniform(-L * 0.2, L * 0.1), 0.08, 0.1, 0.08,
               rng.choice(("pk_brass", "pk_steel_red", "pk_fu_linen")))
@@ -973,13 +988,13 @@ def pallet_rack(m, row):
         for sz in (-1, 1):
             f.box(x, H / 2, sz * (L / 2 - 0.04), 0.07, H, 0.07, "pk_steel_red")
     levels = (0.1, H * 0.36, H * 0.7)
-    for y in levels:
-        f.box(0, y, 0, W, 0.06, L - 0.04, "pk_steel_grey")
+    for y in levels + (H - 0.04,):                  # (closed underneath: seen from below; the top deck caps it)
+        f.box(0, y, 0, W, 0.06, L - 0.04, "pk_steel_grey", bottom=True)
     for y in levels:
         for k in range(bays):
             x = -W / 2 + (k + 0.5) * W / bays
             bw = W / bays - 0.3
-            h = min(H * 0.3, rng.uniform(0.5, 0.9))
+            h = min(H * 0.3 - 0.1, rng.uniform(0.5, 0.9))
             f.box(x, y + 0.03 + h / 2, 0, bw, h, L - 0.2, rng.choice(("pk_crate", "pk_fu_goods", "pk_crate")))
     return True
 

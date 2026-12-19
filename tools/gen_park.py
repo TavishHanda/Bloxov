@@ -476,6 +476,18 @@ def prop_parts(kind, w, d, h):
         return [(0.0, 0.0, w, d, 0.0, 0.9), back(min(d, 0.27))]
     if kind == "fu_stool":
         return [(0.0, 0.0, min(w, d), min(w, d), 0.0, h)]
+    if kind == "fu_table_set":   # (the table, then its chairs at the sides: park_furniture.table_set)
+        tl = d - 0.8 if d > 1.5 else d - 0.1
+        sides = [(-1, 0), (1, 0)] + ([(0, -1), (0, 1)] if d > 1.5 else [])
+        return [(0.0, 0.0, w - 0.8, tl, 0.0, 0.76)] + \
+               [(sx * (w / 2 - 0.22), sz * (d / 2 - 0.22), 0.44, 0.44, 0.0, min(0.95, h)) for sx, sz in sides]
+    if kind == "fu_card_table":  # (the round table, then its four stools round it: park_furniture.card_table)
+        r = min(w, d) / 2 - 0.45
+        return [(0.0, 0.0, 2 * r + 0.04, 2 * r + 0.04, 0.0, 0.77)] + \
+               [(math.cos(a) * (r + 0.22), math.sin(a) * (r + 0.22), 0.5, 0.5, 0.0, 0.475)
+                for a in (math.pi / 2 * k + 0.4 for k in range(4))]
+    if kind == "fu_console" and h > 1.2:     # (the desk, then the monitors on their shelf at the back, 1.31 m)
+        return [(0.0, 0.0, w, d, 0.0, 1.0), (0.0, d / 2 - 0.2, w, 0.1, 0.0, 1.32)]
     return [(0.0, 0.0, w, d, 0.0, h)]
 
 
@@ -1021,7 +1033,8 @@ def _hotel():
                 (kd for jj, kd in loot_east.items() if j <= jj <= j1), None), j // 3 + 1)
             j = j1 + 1
         for k, v in enumerate(range(int(V0) + 12, int(V0 + NJ * CELL) - 12, 12)):      # pictures down the corridor
-            wdeco("fu_picture", "W" if k % 2 else "E", U0 + (5 if k % 2 else 7) * CELL, v + (0 if k % 2 else 2), y + 1.3, 0.9, 0.65)
+            # (the east ones 3.2 m along: clear of the stairwell's door at v 246.4-248.6 and the rooms' doors)
+            wdeco("fu_picture", "W" if k % 2 else "E", U0 + (5 if k % 2 else 7) * CELL, v + (0 if k % 2 else 3.2), y + 1.3, 0.9, 0.65)
     cut = [(su, su + 8.0, sv, sv + 14.0) for su, sv in stairs]
     for y in (4.0, 7.5, 11.0, 14.5):
         slab(U0, U0 + NI * CELL, V0, V0 + NJ * CELL, y, "concrete" if y < 14 else "roof", cut)
@@ -1104,6 +1117,8 @@ def _hotel_ground():
     # the till; low shelves under the west windows
     for v in (110, 120):
         box(6, 0, v, 9, 0.6, v + 1.5, "metal", kind="fu_display")
+        x, z = G(7.5, v + 0.75)             # (the stock piled on the table, to 0.9 m: players-only, as furn's)
+        prop_boxes.append((round(x, 3), 0.75, round(z, 3), 2.8, 0.3, 1.3, 0.0))
     for v in (106.4, 113.5, 117.6):
         wfurn("fu_shelf", "W", 4, v, 2.0, 0.45, 0.95)
     for u in (6.0, 8.3, 10.6):
@@ -1176,7 +1191,7 @@ def _hotel_ground():
         wfurn("fu_stove", "E", 14, v, 1.2, 0.8, 1.9)
     wloot("Diner", "crate", "W", 4, 252.6, "kitchen")
     wloot("Diner", "crate", "W", 4, 253.8, "kitchen")
-    wdeco("fu_clock", "S", 260, 12.5, 2.0, 0.4, 0.4)
+    wdeco("fu_clock", "S", 260, 12.5, 2.3, 0.4, 0.4)      # (over the window head at 2.2 m)
     # the diner (u 18..26, v 194..246): the tables (gray box) with their chairs, the serving counter and its stools
     # at the south end, the back bar behind it, menus
     for u, v in ((20, 200), (23, 208), (20, 216), (23, 224), (20, 232), (23, 240)):
@@ -1443,7 +1458,7 @@ def frontier():
     wloot("Saloon", "crate", "W", 134, 253.4, "stock_boxes")
     wloot("Diner", "crate", "N", 252, 151.0, "kitchen")
     furn("fu_bottles", 140.0, 256.5, 0.5, 0.2, 0.3, y=1.1, solid=False)
-    for u in (139.0, 147.0):
+    for u in (139.0, 149.5):                            # (clear of the back door at u 146)
         wdeco("fu_portrait", "S", 266, u, 1.5, 0.8, 1.0)
     wdeco("fu_clock", "E", 152, 254.0, 2.2, 0.4, 0.4)
     wdeco("fu_poster", "W", 134, 263.5, 1.4, 0.6, 0.9)
@@ -1567,7 +1582,7 @@ def _theater_rooms():
     (east wing), the lobby's concession counter."""
     # The hall: a red curtain across the back of the stage (clear of the two backstage doors at u 173 and 187),
     # the piano and two floodlights on the stage, seat rows on the floor in front of each riser and in the side blocks.
-    wfurn("fu_curtain", "N", 230, 180.0, 11.0, 0.3, 5.5, y=1.2, solid=False)
+    wfurn("fu_curtain", "N", 230, 180.0, 11.0, 0.3, 5.5, y=1.2)
     furn("fu_piano", 185.5, 232.4, 1.5, 0.6, 1.3, 90.0, y=1.2)
     for u in (175.0, 185.0):
         furn("fu_lamp", u, 233.4, 0.45, 0.45, 1.6, y=1.2)

@@ -103,7 +103,7 @@
 {"pos": [12.52, 0.65, 2.0], "size": [1.5, 1.3, 0.6], "yaw": 90.0, "pitch": 0.0, "colour": "wood", "solid": false, "kind": "fu_piano", "group": null, "gid": 0},
 {"pos": [1.0, 1.25, -0.5], "size": [0.5, 0.3, 0.2], "yaw": 0.0, "pitch": 0.0, "colour": "wood", "solid": false, "kind": "fu_bottles", "group": null, "gid": 0},
 {"pos": [0.0, 2.0, 8.82], "size": [0.8, 1.0, 0.04], "yaw": 0.0, "pitch": 0.0, "colour": "wood", "solid": false, "kind": "fu_portrait", "group": null, "gid": 0},
-{"pos": [8.0, 2.0, 8.82], "size": [0.8, 1.0, 0.04], "yaw": 0.0, "pitch": 0.0, "colour": "wood", "solid": false, "kind": "fu_portrait", "group": null, "gid": 0},
+{"pos": [10.5, 2.0, 8.82], "size": [0.8, 1.0, 0.04], "yaw": 0.0, "pitch": 0.0, "colour": "wood", "solid": false, "kind": "fu_portrait", "group": null, "gid": 0},
 {"pos": [12.82, 2.4, -3.0], "size": [0.4, 0.4, 0.04], "yaw": 90.0, "pitch": 0.0, "colour": "wood", "solid": false, "kind": "fu_clock", "group": null, "gid": 0},
 {"pos": [-4.82, 1.85, 6.5], "size": [0.6, 0.9, 0.04], "yaw": -90.0, "pitch": 0.0, "colour": "wood", "solid": false, "kind": "fu_poster", "group": null, "gid": 0},
 {"pos": [-39.4, 2.0, -9.0], "size": [3.2, 4.0, 0.3], "yaw": 0.0, "pitch": 0.0, "colour": "wall", "solid": true, "kind": "wall", "group": "sheriff", "gid": 94},
