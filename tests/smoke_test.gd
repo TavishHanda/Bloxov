@@ -17,8 +17,8 @@ extends SceneTree
 
 ## Every section, in the order they run.
 const SECTIONS: Array[String] = [
-	"shoot", "reload", "ads", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "hud", "touch", "free_cam",
-	"movement", "stealth", "jump", "reacts", "vault", "window_vault", "bushes_bars", "fall", "stuck", "ladder", "prone", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
+	"shoot", "reload", "ads", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam",
+	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "ladder", "prone", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
 	"sound", "sound_polish", "netlock", "web_packs", "web_engine", "raid_prep",
@@ -73,8 +73,9 @@ func _initialize() -> void:
 	_ai_scale_was = Network.playtest_ai_scale
 	Network.playtest_ai_scale = 1.0
 	# Watchdog: if a script error stops the test mid-way, fail instead of hanging CI. (Game time: with --fixed-fps
-	# it runs faster than real time; the whole test is about 445 game seconds.)
-	create_timer(600.0, true).timeout.connect(func() -> void:
+	# it runs faster than real time; the whole test is about 550 game seconds by 0.40.29, so the old 600 s limit
+	# tripped on Windows CI part-way through with no error: 900 s leaves room.)
+	create_timer(900.0, true).timeout.connect(func() -> void:
 		print("SMOKE TEST: TIMED OUT (a script error probably stopped the test; see errors above)")
 		_quit(1))
 	_run.call_deferred()
@@ -671,7 +672,8 @@ func _section_jump() -> void:
 		await physics_frame
 		peak = maxf(peak, player.global_position.y)
 	var jump_height := peak - ground_y
-	_check(jump_height > 0.85 and jump_height < 1.15, "jump height %.2fm (0.18.3: about 1 m)" % jump_height)
+	# (0.40.31, owner: no jumping onto cars, whose bonnets are 0.86 m: about 0.8 m now, was 1 m)
+	_check(jump_height > 0.7 and jump_height < 0.86, "jump height %.2fm (0.40.31: about 0.8 m)" % jump_height)
 
 
 ## Vaulting (0.13.0): Space while walking into waist-high cover goes over it, chest-high climbs onto it,
@@ -752,6 +754,118 @@ func _section_vault() -> void:
 			on_ramp.append("%.1f m in: %s" % [along, move["path"]])
 	_check(on_ramp.is_empty(), "no vault up a stair ramp (%s)" % [on_ramp])
 	ramp.queue_free()
+	await physics_frame
+
+
+## A box with the map's kind of collision (triangles, solid from both sides) at `pos` (its middle), turned `yaw`.
+func _trimesh_box(size: Vector3, pos: Vector3, yaw := 0.0, pitch := 0.0) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	shape.shape = mesh.create_trimesh_shape()
+	(shape.shape as ConcavePolygonShape3D).backface_collision = true
+	body.add_child(shape)
+	main.add_child(body)
+	body.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)) * Basis(Vector3.RIGHT, deg_to_rad(pitch)), pos)
+	return body
+
+
+## Walks forward (W) for `secs`; true Space presses at `jump_at` (s) and holds it `hold` s. Returns the highest feet.
+func _walk_for(secs: float, jump_at := -1.0, hold := 0.05) -> float:
+	var top := player.global_position.y
+	Input.action_press("move_forward")
+	var t := 0.0
+	while t < secs:
+		if jump_at >= 0.0 and t >= jump_at and t < jump_at + 1.0 / 60.0 + 0.001:
+			Input.action_press("jump")
+		if jump_at >= 0.0 and t >= jump_at + hold:
+			Input.action_release("jump")
+		await physics_frame
+		t += 1.0 / 60.0
+		top = maxf(top, player.global_position.y)
+	Input.action_release("move_forward")
+	Input.action_release("jump")
+	return top
+
+
+## Walking over things (0.40.31, owner: rubble "if you hold W ... you should be able to walk over it", and stuck on the
+## station's last stair): knee-high rubble is walked over, a stair ramp ending under a platform's lip is walked up,
+## Space at a ledge mid-jump climbs it, and cars are climbed onto with Space but never jumped onto.
+func _section_step_over() -> void:
+	var spot := Vector3(40, 0, -40)
+	for case: Array in [[0.3, 30.0], [0.5, 30.0], [0.55, 0.0], [0.5, 75.0]]:
+		var chunk := _trimesh_box(Vector3(1.0, case[0], 0.9), spot + Vector3(0, case[0] * 0.5, 1.6), case[1])
+		player.teleport_to(spot + Vector3(0, 0.1, 0))
+		player.rotation.y = PI   # facing +z
+		await create_timer(0.3).timeout
+		var top := await _walk_for(1.6)
+		_check(player.global_position.z > spot.z + 2.6 and top > case[0] - 0.05 and not player.is_vaulting(),
+			"walked over %.2f m rubble turned %d degrees, no jump (z %.2f, top %.2f)" % [case[0], case[1], player.global_position.z, top])
+		chunk.queue_free()
+		await physics_frame
+	# Too high to walk over (0.7 m): stops you, unless you vault it.
+	var low_wall := _trimesh_box(Vector3(3.0, 0.75, 0.4), spot + Vector3(0, 0.375, 1.6))
+	player.teleport_to(spot + Vector3(0, 0.1, 0))
+	player.rotation.y = PI
+	await create_timer(0.3).timeout
+	await _walk_for(1.2)
+	_check(player.global_position.z < spot.z + 1.4, "a 0.75 m wall isn't walked over (z %.2f)" % player.global_position.z)
+	low_wall.queue_free()
+	# The station's steps: a 33-degree ramp whose top end is 0.26 m under the platform's edge.
+	var t := atan2(0.8, 1.25)
+	var ramp := _trimesh_box(Vector3(2.2, 0.16, Vector2(1.25, 0.8).length()),
+		spot + Vector3(0, 0.4 - 0.08 * cos(t) + 0.06, 1.5 + 0.625 + 0.08 * sin(t)), 0.0, -rad_to_deg(t))
+	var platform := _trimesh_box(Vector3(4.0, 0.86, 3.0), spot + Vector3(0, 0.43, 1.5 + 1.25 + 1.5 - 0.4))
+	await physics_frame
+	player.teleport_to(spot + Vector3(0, 0.1, 0))
+	player.rotation.y = PI
+	await create_timer(0.3).timeout
+	await _walk_for(1.5)
+	_check(player.global_position.y > 0.75 and player.global_position.z > spot.z + 2.9,
+		"walked up steps that end under a platform's lip (y %.2f, z %.2f)" % [player.global_position.y, player.global_position.z])
+	ramp.queue_free()
+	platform.queue_free()
+	await physics_frame
+	# A ledge 1.45 m up (over a jump, 0.8 m): jump at it holding Space and you climb on; a tap too late (falling past
+	# the top) still catches it on the way down.
+	var ledge := _trimesh_box(Vector3(4.0, 1.45, 3.0), spot + Vector3(0, 0.725, 3.2))
+	player.teleport_to(spot + Vector3(0, 0.1, 0))
+	player.rotation.y = PI
+	await create_timer(0.3).timeout
+	await _walk_for(1.6, 0.05, 1.0)
+	_check(player.global_position.y > 1.4, "Space held through a jump climbs a 1.45 m ledge (y %.2f)" % player.global_position.y)
+	ledge.queue_free()
+	await physics_frame
+	# A car's bonnet, 0.86 m high and 1.8 m across (owner: climbed onto with Space, "on top instead of over"); a
+	# plain jump at its roof (1.44 m from the side) doesn't land you on it.
+	var body := _trimesh_box(Vector3(4.2, 0.86, 1.8), spot + Vector3(0, 0.43, 2.2))
+	await physics_frame
+	player.teleport_to(spot + Vector3(0, 0.1, 0))
+	player.rotation.y = PI
+	await create_timer(0.3).timeout
+	await _walk_for(0.5, 0.3, 0.05)
+	await create_timer(0.8).timeout
+	_check(player.global_position.y > 0.8,
+		"Space at a car's bonnet climbs onto it (y %.2f)" % player.global_position.y)
+	player.teleport_to(spot + Vector3(0, 0.1, 0))
+	player.rotation.y = PI
+	await create_timer(0.3).timeout
+	# (a jump from further back, so it isn't a vault)
+	body.queue_free()
+	body = _trimesh_box(Vector3(4.2, 1.44, 1.6), spot + Vector3(0, 0.72, 3.6))
+	await physics_frame
+	Input.action_press("move_forward")
+	await create_timer(0.35).timeout
+	Input.action_press("jump")
+	await physics_frame
+	await physics_frame
+	Input.action_release("jump")
+	await create_timer(1.0).timeout
+	Input.action_release("move_forward")
+	_check(player.global_position.y < 0.3,
+		"a jump doesn't land you on a car roof (y %.2f)" % player.global_position.y)
+	body.queue_free()
 	await physics_frame
 
 
@@ -1198,14 +1312,19 @@ func _section_containers() -> void:
 	var drawer := Node3D.new()
 	drawer.name = "Drawer"
 	box.add_child(drawer)
+	var flap := Node3D.new()   # (0.40.26: a carton's front flap folds forward)
+	flap.name = "LidF"
+	box.add_child(flap)
 	box.set_open(true)
-	await create_timer(0.4).timeout
-	_check(lid.rotation.y < -1.0 and drawer.position.z < -0.2,
-		"opening swings a right-hand door the other way and slides a drawer out (%.2f rad, %.2f m)" % [
-			lid.rotation.y, -drawer.position.z])
-	box.set_open(false)
-	await create_timer(0.4).timeout
-	_check(is_zero_approx(lid.rotation.y) and is_zero_approx(drawer.position.z), "closing shuts them again")
+	await create_timer(0.7).timeout
+	_check(lid.rotation.y < -1.0 and drawer.position.z < -0.2 and flap.rotation.x < -1.0,
+		"opening swings a right-hand door the other way, slides a drawer out and folds a front flap forward (%.2f rad, %.2f m, %.2f rad)" % [
+			lid.rotation.y, -drawer.position.z, flap.rotation.x])
+	box.set_open(true)
+	box.set_open(false)   # (shut straight after opening: the shutting wins)
+	await create_timer(0.5).timeout
+	_check(is_zero_approx(lid.rotation.y) and is_zero_approx(drawer.position.z) and is_zero_approx(flap.rotation.x),
+		"closing shuts them again")
 	box.queue_free()
 
 
@@ -3065,6 +3184,22 @@ func _section_hideout_world() -> void:
 		and doll != null and doll.get_meta("who", "") == "" and (doll as PixelModel).outfit.values().all(func(v) -> bool: return v == second_skin)
 		and preview != null and preview.get_meta("who", "") == playing + "/" + second_skin,
 		"the wardrobe opens your character: a skin is worn, shown on the stash screen and in the preview")
+	# (0.40.33) the showroom: the picture is the little world's, it idles (turns and breathes), and every character's
+	# page fits the screen (the words beside the picture don't push the columns wider or the button off the bottom).
+	var turned_from := (preview as Node3D).rotation.y
+	for i in 10:
+		await process_frame
+	_check(char_screen._view.get_parent() is TextureRect and absf((preview as Node3D).rotation.y - turned_from) > 0.0001,
+		"the character's showroom picture idles, turning slowly")
+	var too_big := []
+	for id: String in Characters.LIST:
+		char_screen.look_at_character(id)
+		await process_frame   # (the last character's rows go at the end of the frame)
+		var need := char_screen.get_child(1) as Control
+		if need.get_combined_minimum_size().x > char_screen.size.x + 1 or need.get_combined_minimum_size().y > char_screen.size.y + 1:
+			too_big.append("%s %s" % [id, need.get_combined_minimum_size()])
+	char_screen.look_at_character(playing)
+	_check(too_big.is_empty(), "every character's page fits the screen %s" % [too_big])
 	var sent := Network.main.my_look
 	var who := Characters.character_of_look(sent, Operators.SLOTS.size())
 	_check(who == [playing, second_skin] and sent.ends_with(Characters.net_tag(Profile.characters)),
@@ -3752,6 +3887,7 @@ func _section_hideout() -> void:
 	Network.main.mode = Network.Mode.CLIENT
 	hideout._refresh()
 	_check(hideout._free_kit_button.visible and hideout._free_kit_button.text == "TAKE FREE KIT", "online, the free kit button reads TAKE FREE KIT")
+	_check(hideout._free_kit_button.get_parent() == hideout._top_row, "the free kit button is on the top bar, not in MENU")
 	hideout.start_with_free_kit()
 	_check(hideout_inv.equipped("secondary") != null and Network.main.is_client() and hideout.is_inside_tree(),
 		"online, the free kit goes on you and you stay online in the hideout to queue")
@@ -5490,6 +5626,19 @@ func _section_wallet() -> void:
 	root.add_child(shop)
 	shop.open()
 	_check(shop._cover.visible and shop._cover_text.text.contains("Sign in"), "the SHOP asks you to sign in to your PvP account")
+	# (0.40.27, look B) Tabs: the pass as reward tiles, skins as cards with pictures, gem packs shown but not on sale.
+	_check(ShopScreen.TABS.all(func(t: String) -> bool: return shop.find_child("Tab_" + t, true, false) != null), "the SHOP has its four tabs")
+	_check(shop._track.get_child_count() == 2 * (ShopScreen.PAGE + 1), "the pass shows a page of free and paid reward tiles")
+	var cards := shop._shop.find_children("Card_*", "", true, false)
+	_check(cards.size() == WalletRules.SHOP.size() and cards.all(func(c: Node) -> bool:
+		return (c.find_children("*", "TextureRect", true, false) as Array).any(func(r: TextureRect) -> bool: return r.texture is CompressedTexture2D)),
+		"every shop skin has a card with its picture (%d)" % cards.size())
+	var packs := shop.find_child("Packs", true, false)
+	_check(packs != null and packs.get_child_count() == WalletRules.GEM_PACKS.size()
+		and packs.find_children("Pack*", "Button", true, false).all(func(b: Button) -> bool: return b.disabled == not ShopScreen.GEM_PACKS_ON),
+		"GET GEMS shows the gem packs, not for sale until real purchases exist")
+	shop.show_tab("gems")
+	_check(shop.find_child("GemsPage", true, false).visible and not shop.find_child("PassPage", true, false).visible, "a tab shows only its page")
 	shop.queue_free()
 	stand_in.free()
 	a.go_offline()
@@ -8393,6 +8542,116 @@ func _plan_box(pos: Vector3, place: String, table := "crate", locked := false) -
 	return box
 
 
+func _section_ai_cleanup() -> void:
+	# The 0.40.28 AI bug fixes: each restores what the AI was meant to do (no behaviour or numbers changed).
+	for node in RaidScope.nodes(main, &"enemies"):
+		node.free()
+	var spot := player.global_position + Vector3(0, 0, 25)
+	var scav := _spawn(SCAV_SCENE, spot) as Scav
+	_face_player(scav)
+	await physics_frame
+	scav._target = player
+	scav._set_state(Scav.State.ENGAGE)
+	# A bash wound up, then cut off when it loses sight: dropped, so it can still patch up later.
+	scav._windup_left = scav.melee_windup * 0.5
+	scav._fight(0.016, false, player.global_position - scav.global_position, 25.0)
+	_check(scav._windup_left <= 0.0, "a bash cut off by losing sight is dropped, not frozen (%.2f left)" % scav._windup_left)
+	# A heal throws away pinning-down time left over, so it doesn't fire at an old spot afterwards.
+	scav._suppress_left = 2.0
+	scav._start_heal()
+	_check(scav._suppress_left <= 0.0, "a heal drops leftover suppressing time")
+	scav._cover_phase = Scav.Cover.NONE
+	# No pinning down a spot behind a wall: its bursts would only hit the wall.
+	var wall := _block(scav.global_position + Vector3(0, 1.5, -2.0), Vector3(6.0, 3.0, 0.4))
+	await physics_frame
+	scav._may_suppress = true
+	scav._lost_sight_time = 0.0
+	scav._last_seen = player.global_position
+	scav._suppress_at = player.global_position
+	_check(not scav._has_line_to(player.global_position + Vector3(0, 1.1, 0)) and not scav._try_suppress(),
+		"it doesn't start suppressing a spot it has no line to")
+	wall.queue_free()
+	# A spot right overhead isn't reached by standing under it.
+	_check(not scav._arrived(scav.global_position + Vector3(0, 3.0, 0)) and scav._arrived(scav.global_position + Vector3(0.5, 0.3, 0)),
+		"a spot a floor up doesn't count as reached from below")
+	# A partner whose leader died starts its own patrol instead of walking the last leg it never set.
+	var lead := _spawn(SCAV_SCENE, spot + Vector3(3, 0, 0)) as Scav
+	var mate := _spawn(SCAV_SCENE, spot + Vector3(5, 0, 0)) as Scav
+	await physics_frame
+	mate.follow(lead)
+	mate._wander(0.016)
+	lead.state = Scav.State.DEAD
+	mate._wander_point = Vector3.ZERO   # (the leg it never walked: the map's middle)
+	mate._wander_dir = Vector3.FORWARD
+	mate._wander(0.016)
+	_check(mate._wander_point != Vector3.ZERO or mate._wander_dir == Vector3.ZERO,
+		"a partner whose leader died picks its own patrol (not the map's middle)")
+	# A far noise: long enough to walk there, and a second noise starts the clock again.
+	scav._set_state(Scav.State.IDLE)
+	scav.hearing_mult = 10.0
+	scav.hear_noise(scav.global_position + Vector3(60, 0, 0), 30.0)
+	_check(scav._investigate_limit > 15.0, "a far noise gives it time to get there (%.0f s)" % scav._investigate_limit)
+	scav._state_time = 10.0
+	scav.hear_noise(scav.global_position + Vector3(5, 0, 0), 30.0)
+	_check(scav._state_time == 0.0, "a fresh noise while checking one restarts the check")
+	for node in [scav, lead, mate]:
+		node.queue_free()
+	# A sniper that lost you looks out slowly over the area, not spinning on the spot.
+	var sniper := _spawn(SNIPER_SCENE, spot) as Scav
+	await physics_frame
+	sniper._set_state(Scav.State.SEARCH)
+	sniper._start_hunt()
+	var turned := 0.0
+	var yaw := sniper.rotation.y
+	for i in 60 * 3:
+		await physics_frame
+		turned += absf(angle_difference(yaw, sniper.rotation.y))
+		yaw = sniper.rotation.y
+	_check(turned < 1.5, "a sniper searching doesn't spin on the spot (%.1f rad in 3 s)" % turned)
+	sniper.queue_free()
+	# 0.40.35 (owner picked part B): a cover run with you in view and the cover far off fires back on the way.
+	var runner := _spawn(SCAV_SCENE, player.global_position + Vector3(0, 0, 25)) as Scav
+	_face_player(runner)
+	runner.shot_damage = 0
+	var run_shots := [0]
+	runner.fired.connect(func(_end: Vector3) -> void:
+		if runner._cover_phase == Scav.Cover.MOVING:
+			run_shots[0] += 1)
+	await physics_frame
+	runner._target = player
+	runner._set_state(Scav.State.ENGAGE)
+	runner._opening = false
+	runner._try_take_cover()   # (resets the run's checks)
+	runner.tactic = Scav.Tactic.COVER
+	runner._cover_point = runner.global_position + Vector3(25, 0, 10)
+	runner._cover_phase = Scav.Cover.MOVING
+	runner._note_move_start()
+	await _frames(60 * 2)
+	_check(runner._run_and_gun and run_shots[0] > 0,
+		"a cover run with the cover far off and you in view fires back on the way (%d shots)" % run_shots[0])
+	# Holding in cover and you walk right up: it fights instead of waiting out the hold.
+	runner._cover_phase = Scav.Cover.HOLDING
+	runner._cover_hold_left = 5.0
+	player.teleport_to(runner.global_position + Vector3(0, 0, -6))
+	await _frames(12)
+	_check(runner._cover_phase != Scav.Cover.HOLDING, "holding in cover, it fights when you walk up close")
+	runner.queue_free()
+	player.teleport_to(START_SPOT)
+	# Looking round a spot: a sweep either side with pauses, never a full spin.
+	var looker := _spawn(SCAV_SCENE, START_SPOT + Vector3(0, 0, 60)) as Scav
+	await physics_frame
+	looker.sight_range = 0.5
+	looker._set_state(Scav.State.SEARCH)
+	looker.search_time = 99.0
+	var start_yaw := looker.rotation.y
+	var widest := 0.0
+	for i in 60 * 6:
+		await physics_frame
+		widest = maxf(widest, absf(angle_difference(start_yaw, looker.rotation.y)))
+	_check(widest > 0.4 and widest < 1.4, "searching, it looks round either side, no 360 spin (widest %.2f rad)" % widest)
+	looker.queue_free()
+
+
 func _section_pmc_routes() -> void:
 	# AI PMC routes (0.39.29, owner 2026-11-23): a bot takes a route starting near it, walks its turns, loots its stops
 	# in order and then leaves; in a fight with AI it doesn't chase more than CHASE_LEASH m from where the fight began.
@@ -9397,6 +9656,7 @@ func _section_pmc_leave() -> void:
 	pmc.erase("rare"); pmc.erase("epic"); raider.erase("rare"); raider.erase("epic")
 	_check(pmc == raider, "otherwise the pmc table is the Raider's")
 	# (0.39.29) Orbit and Ace: a large backpack with 5-7 boss-table items inside, a third attachment, one more epic+ valuable.
+	# (0.40.31: at least 4 stacks, not 6: two rolls of the same thing, like rifle rounds, share a stack, which failed CI)
 	var boss_table: Dictionary = ItemDB.LOOT_TABLES["boss"]
 	_check(boss_table["rare"] == 20 and boss_table["epic"] == 4 and boss_table["legendary"] == 2, "the boss table doubles rare and epic and adds legendary")
 	for who: Array in [["boss_ace", "drum_mag", "intel_exion"], ["boss_orbit", "heavy_suppressor", "mil_chip"]]:
@@ -9415,7 +9675,7 @@ func _section_pmc_leave() -> void:
 			gun_parts = (boss_body.gear["primary"].stacks[0] as ItemStack).attachments.values()
 		var in_pack: int = boss_body.pack.stacks.size() if boss_body != null and boss_body.pack != null else 0
 		var has_sig := boss_body != null and boss_body.all_grids().any(func(g: GridInventory) -> bool: return g.count_of(who[2]) >= 1)
-		_check(boss_body != null and boss_body.worn_pack() != null and boss_body.worn_pack().id == "backpack_large" and in_pack >= 6
+		_check(boss_body != null and boss_body.worn_pack() != null and boss_body.worn_pack().id == "backpack_large" and in_pack >= 4
 			and who[1] in gun_parts and gun_parts.size() == 3 and has_sig,
 			"%s's body: a large backpack with %d items in it, a 3-attachment gun %s, and its %s" % [who[0], in_pack, gun_parts, who[2]])
 		if boss_body != null:
@@ -9936,7 +10196,8 @@ func _section_senses() -> void:
 	_face_player(strafer)
 	strafer.shot_damage = 0
 	strafer.flank_chance = 0.0
-	var _cover_spot := _block(strafer.global_position + Vector3(4, 1.0, 1.5), Vector3(1.5, 2.0, 1.5))
+	# (0.40.28: wider and taller, so there's a spot behind it that hides the head too, not just the chest)
+	var _cover_spot := _block(strafer.global_position + Vector3(4, 1.2, 1.5), Vector3(3.0, 2.4, 1.5))
 	var strafe_shots := [0]
 	strafer.fired.connect(func(_end: Vector3) -> void:
 		if strafer._cover_phase == Scav.Cover.MOVING:

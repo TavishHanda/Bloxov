@@ -126,7 +126,7 @@ const HIDE_WAIT := 10.0
 ## stops and leaves by its extract. Other AI in the way: it waits in cover (within ROUTE_HIDE m) up to ROUTE_WAIT s, then
 ## carries on. A stop it can't reach after ROUTE_TRIES goes is skipped.
 const ROUTE_START_NEAR := 80.0
-const ROUTE_WAIT := 20.0
+const ROUTE_WAIT := 7.0   # (0.40.35, owner: was 20 s, often stood in the open)
 const ROUTE_HIDE := 12.0
 const ROUTE_TRIES := 3
 const ROUTE_STOP_REACHED := 6.0
@@ -143,6 +143,8 @@ const SHOT_MEMORY := 60.0
 const _PLACES_META := &"pmc_places"
 ## (0.36.7, owner approved) Looting: one whole stack per container, the most valuable one, at most this many a raid.
 const MAX_TAKEN := 4
+## Done looting (0.40.35): it leaves this many seconds later (a moment to patch up and look round first).
+const DONE_LEAVE := 20.0
 ## (0.36.7, owner approved) Extracting: it leaves between these shares of the raid's full length (a raid without a
 ## known length counts as DEFAULT_RAID_LENGTH s from its spawn), or early when under LEAVE_HURT of its health with no
 ## heals left and not in a fight. It heads for the nearest open extract.
@@ -308,11 +310,17 @@ func _fires_on_cover_runs() -> bool:
 
 ## Hurt and lost sight of you: it gets into cover first instead of waiting out in the open.
 func _wait_for_target(delta: float) -> Vector3:
-	if is_hurt() and not holds_position and _cover_cooldown_left <= 0.0 and is_instance_valid(_target):
+	# (0.40.35, owner: also when it's held back by CHASE_LEASH, instead of standing in the open up to 15 s)
+	# Once each time it loses sight (0.40.35): the end of a cover hold restarts the lost-sight clock, so hiding again
+	# and again kept it from ever giving up (bots stuck in fights with other AI for minutes).
+	if ((is_hurt() or _strays_from_guards(_last_seen)) and not _hid_waiting and not holds_position
+			and _cover_cooldown_left <= 0.0 and is_instance_valid(_target)):
 		_try_take_cover()
 		if _cover_phase != Cover.NONE:
+			_hid_waiting = true
 			return Vector3.ZERO   # (the cover steps take over from the next frame)
 	return super(delta)
+var _hid_waiting := false
 
 
 ## Puppets (looks only, never on the server): wear the character the server's AI with id `seed_value` is. Call before
@@ -469,7 +477,6 @@ func _hear_player(pos: Vector3, reach: float, gunshot: bool) -> void:
 	var guess := pos + Vector3(_ears.randf_range(-1.0, 1.0), 0.0, _ears.randf_range(-1.0, 1.0)).normalized() * _ears.randf() * spread
 	_ear_at = guess
 	_ear_left = EAR_TIME
-	_looting_left = 0.0
 	if gunshot:
 		var leaving := plan in [Plan.EXIT, Plan.EXTRACT]
 		if curious and not leaving:
@@ -479,6 +486,10 @@ func _hear_player(pos: Vector3, reach: float, gunshot: bool) -> void:
 		else:
 			_shot_at = pos
 			_shot_age = 0.0
+		return
+	if plan in [Plan.EXIT, Plan.EXTRACT]:
+		_shot_at = pos   # (0.40.35, owner: on its way out it notes a noise but keeps going: no checking footsteps)
+		_shot_age = 0.0
 		return
 	var closing := _step_age < STEP_MEMORY and dist < _step_dist - 0.3
 	_step_dist = dist
@@ -495,6 +506,7 @@ func _hear_player(pos: Vector3, reach: float, gunshot: bool) -> void:
 ## Jogs over to check where it heard something, after a quick turn toward it.
 func _go_look(guess: Vector3) -> void:
 	_watch_left = 0.0
+	_looting_left = 0.0   # (0.40.28: here, not on every noise: a far shot it only notes doesn't end its search early)
 	_goal = guess
 	var to_sound := _flat(guess - global_position)
 	if state != State.INVESTIGATE or (to_sound.length() > 0.1 and _flat(-global_basis.z).normalized().dot(to_sound.normalized()) < 0.5):
@@ -502,6 +514,7 @@ func _go_look(guess: Vector3) -> void:
 		_look_at_sound_left = TURN_LOOK
 	if state != State.INVESTIGATE:
 		_set_state(State.INVESTIGATE)
+	_set_investigate_limit()
 	_alarmed = true   # (jogs, not the scavs' slow walk)
 
 
@@ -510,6 +523,7 @@ func _go_look(guess: Vector3) -> void:
 func _watch(at: Vector3, time: float, then_look: bool, cover: bool) -> void:
 	_watch_at = at
 	_watch_left = time
+	_looting_left = 0.0
 	_look_after = then_look
 	_heard_at = at
 	_look_at_sound_left = TURN_LOOK
@@ -518,6 +532,7 @@ func _watch(at: Vector3, time: float, then_look: bool, cover: bool) -> void:
 		_goal = spot
 		if state != State.INVESTIGATE:
 			_set_state(State.INVESTIGATE)
+		_set_investigate_limit()
 		_alarmed = true
 		return
 	_goal = at
@@ -581,6 +596,8 @@ func _wall_between(pos: Vector3) -> bool:
 
 ## Pinned down or hit from out of sight (see SUPPRESS_TIME): runs after the brain each frame.
 func _update_shot_at(delta: float) -> void:
+	if _can_see or state != State.ENGAGE:
+		_hid_waiting = false
 	_suppressed_left -= delta
 	_hit_unseen_left -= delta
 	_hit_far_left -= delta
@@ -895,6 +912,10 @@ func _wander(delta: float) -> Vector3:
 				_searched[_place_container.get_instance_id() if is_instance_valid(_place_container) else 0] = true
 				_on_search_done(_place_container)
 				_searches_left -= 1
+				if _taken >= MAX_TAKEN or (_places_left <= 0 and _searches_left <= 0):
+					# Done (0.40.35, owner): all its places searched, or its pockets full: it heads out soon,
+					# instead of going back round boxes it already emptied until its leave time.
+					leave_at = minf(leave_at, _age + DONE_LEAVE) if leave_at >= 0.0 else _age + DONE_LEAVE
 				_set_plan(Plan.HOLD, 0.5)
 			return Vector3.ZERO
 	# TRAVEL. (Stuck on the way, or the scav code dropped the leg: that spot is out and it plans again.)
@@ -938,6 +959,7 @@ func _go_to(spot: Vector3, container: Node3D) -> void:
 ## Where next: another container at this place, a new place, a spot away from someone, or a short wait.
 ## `away_from` (INF = nothing): someone it's turning away from, so the next place has to lie the other way.
 func _next_destination(away_from := Vector3.INF) -> void:
+	_leg_age = 0.0
 	if not AINav.ready(self):
 		_set_plan(Plan.HOLD, RETRY_WAIT)
 		return
@@ -1473,6 +1495,13 @@ func _route_score(route: PackedVector3Array, others: Array, from := 0) -> float:
 	return worst
 
 
+## Keeping apart (0.40.35): a new leg is kept at least LEG_MIN s unless the gap to them shrank by LEG_CLOSING m in a
+## check (no picking a new way every second while walking beside another AI).
+const LEG_MIN := 3.0
+const LEG_CLOSING := 1.5
+var _leg_age := 0.0
+
+
 ## Once a second: someone too close, or the place or way ahead gone busy, and it isn't fighting: it turns away.
 func _keep_apart() -> void:
 	if state not in [State.IDLE, State.INVESTIGATE, State.SEARCH] or plan == Plan.FLEE:
@@ -1485,6 +1514,7 @@ func _keep_apart() -> void:
 	var others := _others_at()
 	var threat := _nearest_threat(others)
 	_flee_wait_left -= CHECK_EVERY
+	_leg_age += CHECK_EVERY
 	if threat[1] < INF:
 		var gap: float = threat[1]
 		var last := _last_gap
@@ -1495,6 +1525,9 @@ func _keep_apart() -> void:
 			return
 		if state == State.IDLE and plan == Plan.HOLD and _flee_wait_left > 0.0:
 			return   # (nowhere better a moment ago: it waits before looking again)
+		if (state == State.IDLE and plan in [Plan.TRAVEL, Plan.EXIT] and _leg_age < LEG_MIN
+				and not (last != INF and gap < last - LEG_CLOSING)):
+			return   # (0.40.35, owner: it keeps a fresh leg a few seconds, unless they're closing in fast)
 		turned_away += 1
 		_hurry_left = HURRY_TIME
 		if plan in [Plan.EXIT, Plan.EXTRACT]:

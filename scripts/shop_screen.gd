@@ -1,30 +1,48 @@
 class_name ShopScreen
 extends Control
-## The SHOP (0.40.0, WalletRules): your tokens and gems, the season's battle pass and the cosmetics shop. Account-wide,
-## so it needs the PvP account (the server keeps the wallet; this screen only asks it). Left: the wallet and the gem
-## packs (shown, not on sale yet). Middle: the pass, its tiers and CLAIM. Right: skins and the PvP stash upgrade.
-## Spending gems asks once more on the same button (store rules: the price is always on it before you buy).
+## The SHOP (0.40.0, WalletRules; look B "tabs" since 0.40.27, owner picked it from 3 mock-ups): your tokens and gems,
+## the season's battle pass, the cosmetics shop, gem packs and the PvP stash upgrade, one tab each. Account-wide, so it
+## needs the PvP account (the server keeps the wallet; this screen only asks it). Rewards and prices show as pixel
+## icons (PixelIcons) and skins as pictures (tools/gen_skin_portraits.gd -> assets/textures/skins/).
+## Spending gems or tokens asks once more on the same button (store rules: the price is always on it before you buy).
 
-const SIDE_WIDTH := 320.0
 const CONFIRM_TIME := 4.0
-## Real-money gem packs are hidden until purchases exist (store rules: docs/STORE_RULES.md); flip when they go on sale.
+## Real-money gem packs are shown on GET GEMS but can't be bought until purchases exist (store rules: docs/STORE_RULES.md
+## §5; Steam / Xsolla / phone stores, docs/context/WALLET.md). Flip when they go on sale (and wire the purchase).
 const GEM_PACKS_ON := false
+const TABS := ["pass", "skins", "gems", "stash"]
+## Tiers shown at once on the pass (the arrows page through the rest).
+const PAGE := 10
+const PURPLE_DEEP := Color("1d1430")
+## Rarities, best first, as the SKINS tab lists them.
+const RARITY_ORDER := ["legendary", "epic", "rare", "uncommon"]
 
 var hideout: Node
+var tab := "pass"
+var _tab_buttons := {}
+var _pages := {}
 var _tokens: Label
 var _gems: Label
 var _test: Button
 var _season: Label
+var _tier_badge: Label
 var _tier: Label
-var _bar: ProgressBar
+var _xp: Label
+var _strip: Control
 var _buy_pass: Button
 var _claim: Button
-var _tiers: VBoxContainer
+var _hero_note: Label
+var _track: GridContainer
+var _prev: Button
+var _next: Button
+var _page := 0
+var _page_picked := false
 var _shop: VBoxContainer
 var _stash: Button
+var _stash_rows: Label
 var _cover: Control
 var _cover_text: Label
-## The gem button waiting for its second press, and until when.
+## The spend button waiting for its second press, and until when.
 var _armed: Button
 var _armed_until := 0.0
 
@@ -36,103 +54,56 @@ func _init(menu: Node) -> void:
 	offset_top = 56
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var background := ColorRect.new()
-	background.color = Color(0.1, 0.11, 0.1)
+	background.color = Color(0.08, 0.09, 0.1)
 	background.set_anchors_preset(Control.PRESET_FULL_RECT)
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	for side in ["left", "right", "bottom", "top"]:
-		margin.add_theme_constant_override("margin_" + side, 10)
+	for side in ["left", "right", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 8)
+	margin.add_theme_constant_override("margin_top", 4)
 	add_child(margin)
-	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 10)
-	margin.add_child(columns)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 0)
+	margin.add_child(column)
 
-	var left := _panel(columns, SIDE_WIDTH)
-	left.add_child(_heading("WALLET"))
-	_tokens = _text(26, HudStyle.INK)
+	# The tabs, and your tokens and gems on the right.
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 6)
+	column.add_child(tabs)
+	for t: Array in [["pass", "BATTLE PASS", "star"], ["skins", "SKINS", "shirt"], ["gems", "GET GEMS", "gem"], ["stash", "STASH SPACE", "crate"]]:
+		var b := UiKit.icon_button(t[1], t[2], UiKit.PANEL_DARK, 30, 2)
+		b.name = "Tab_" + t[0]
+		b.custom_minimum_size.y = 44
+		var id: String = t[0]
+		b.pressed.connect(func() -> void: show_tab(id))
+		tabs.add_child(b)
+		_tab_buttons[id] = b
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tabs.add_child(gap)
+	_tokens = _pill(tabs, "token", HudStyle.INK)
 	_tokens.name = "Tokens"
-	left.add_child(_tokens)
-	_gems = _text(26, HudStyle.BRASS)
+	_tokens.tooltip_text = "Tokens: free, from the battle pass. They buy uncommon and rare skins."
+	_gems = _pill(tabs, "gem", Color("cdb0ff"))
 	_gems.name = "Gems"
-	left.add_child(_gems)
-	left.add_child(_text(14, HudStyle.INK_DIM, "Tokens are free: earn them on the battle pass. Gems are bought. Neither turns into money, and earned money never buys them." if GEM_PACKS_ON \
-		else "Tokens are free: earn them on the battle pass. Neither turns into money, and earned money never buys them."))
-	if GEM_PACKS_ON:
-		left.add_child(_heading("GEMS", 24))
-		for pack: Array in WalletRules.GEM_PACKS:
-			var row := Button.new()
-			row.text = "%d GEMS  %s" % [pack[0], WalletRules.price_text(pack[1])]
-			row.disabled = true
-			row.tooltip_text = "Not on sale yet"
-			row.focus_mode = Control.FOCUS_NONE
-			LootUI.style_button(row, 20)
-			left.add_child(row)
-		left.add_child(_text(14, HudStyle.INK_DIM, "Gem packs go on sale with the Steam release."))
-	_test = Button.new()
-	_test.name = "TestGems"
-	_test.text = "TEST: +%d GEMS, +%d TOKENS" % [WalletRules.TEST_GEMS, WalletRules.TEST_TOKENS]
-	_test.tooltip_text = "Test accounts only: free gems and tokens to try the shop"
-	_test.focus_mode = Control.FOCUS_NONE
-	LootUI.style_button(_test, 18)
-	_test.pressed.connect(func() -> void: ask("test_gems"))
-	left.add_child(_test)
+	_gems.tooltip_text = "Gems: the paid pass, epic and legendary skins, PvP stash space."
 
-	var middle := _panel(columns, 0.0)
-	middle.get_parent().get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_season = _heading("")
-	middle.add_child(_season)
-	_tier = _text(22)
-	middle.add_child(_tier)
-	_bar = ProgressBar.new()
-	_bar.show_percentage = false
-	_bar.custom_minimum_size = Vector2(0, 14)
-	middle.add_child(_bar)
-	var buttons := HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 8)
-	middle.add_child(buttons)
-	_buy_pass = Button.new()
-	_buy_pass.name = "BuyPass"
-	_buy_pass.focus_mode = Control.FOCUS_NONE
-	_buy_pass.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	LootUI.style_button(_buy_pass, 22, HudStyle.BRASS)
-	_buy_pass.pressed.connect(func() -> void: _spend(_buy_pass, "pass_buy", {}))
-	buttons.add_child(_buy_pass)
-	_claim = Button.new()
-	_claim.name = "Claim"
-	_claim.focus_mode = Control.FOCUS_NONE
-	_claim.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	LootUI.style_button(_claim, 22)
-	_claim.pressed.connect(func() -> void: ask("pass_claim"))
-	buttons.add_child(_claim)
-	middle.add_child(_text(14, HudStyle.INK_DIM, "Pass XP comes from PvP raids: %d for playing one, %d more for getting out, and more for kills. The paid track is looks, tokens and gems only." % [WalletRules.XP_RAID, WalletRules.XP_EXTRACT]))
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	middle.add_child(scroll)
-	_tiers = VBoxContainer.new()
-	_tiers.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(_tiers)
-
-	var right := _panel(columns, SIDE_WIDTH)
-	right.add_child(_heading("SHOP"))
-	var shop_scroll := ScrollContainer.new()
-	shop_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	shop_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	right.add_child(shop_scroll)
-	_shop = VBoxContainer.new()
-	_shop.add_theme_constant_override("separation", 6)
-	_shop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	shop_scroll.add_child(_shop)
-	right.add_child(_heading("PVP STASH", 24))
-	_stash = Button.new()
-	_stash.name = "StashGems"
-	_stash.focus_mode = Control.FOCUS_NONE
-	LootUI.style_button(_stash, 20)
-	_stash.pressed.connect(func() -> void: _spend(_stash, "stash_gems", {}))
-	right.add_child(_stash)
-	right.add_child(_text(14, HudStyle.INK_DIM, "The same upgrades earned money buys at the stash. An expedition starts the PvP stash over."))
+	var body := PanelContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	LootUI.skin_panel(body, 3.0)
+	column.add_child(body)
+	var inner := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		inner.add_theme_constant_override("margin_" + side, 12)
+	body.add_child(inner)
+	_pages["pass"] = _build_pass()
+	_pages["skins"] = _build_skins()
+	_pages["gems"] = _build_gems()
+	_pages["stash"] = _build_stash()
+	for id: String in TABS:
+		inner.add_child(_pages[id])
 
 	_cover = ColorRect.new()
 	(_cover as ColorRect).color = Color(0.06, 0.07, 0.06, 0.94)
@@ -145,24 +116,282 @@ func _init(menu: Node) -> void:
 	center.grow_vertical = Control.GROW_DIRECTION_BOTH
 	center.alignment = BoxContainer.ALIGNMENT_CENTER
 	_cover.add_child(center)
-	_cover_text = _heading("")
+	_cover_text = UiKit.heading("")
 	_cover_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	center.add_child(_cover_text)
 	var sign_in := Button.new()
 	sign_in.name = "SignIn"
 	sign_in.text = "SIGN IN"
 	sign_in.focus_mode = Control.FOCUS_NONE
-	LootUI.style_button(sign_in, 26, HudStyle.HAZARD)
+	LootUI.style_button(sign_in, 30, HudStyle.HAZARD)
 	sign_in.pressed.connect(func() -> void:
 		if hideout.has_method("open_signin"):
 			hideout.open_signin())
 	center.add_child(sign_in)
 	Network.main.account_result.connect(_on_result)
+	show_tab("pass")
 
 
-func open() -> void:
+# --- The tabs -------------------------------------------------------------------------------------------------------
+
+func _build_pass() -> Control:
+	var page := HBoxContainer.new()
+	page.name = "PassPage"
+	page.add_theme_constant_override("separation", 12)
+	# The top reward, big, with the paid pass button under it.
+	var hero := PanelContainer.new()
+	hero.custom_minimum_size = Vector2(270, 0)
+	hero.add_theme_stylebox_override("panel", UiKit.box(Color("1c170b"), Color.BLACK, 3, 3))
+	page.add_child(hero)
+	hero.add_child(UiKit.glow(WalletRules.RARITY["legendary"]["color"], 0.5))
+	var hero_box := UiKit.margin(hero, 12)
+	var top := UiKit.small(_tier_name(WalletRules.TIERS) + " · PAID TRACK", WalletRules.RARITY["legendary"]["color"])
+	hero_box.add_child(top)
+	var top_skin: Dictionary = WalletRules.SHOP.get(WalletRules.PASS_TOP_SKIN, {})
+	hero_box.add_child(UiKit.heading(str(top_skin.get("name", "")), 30))
+	var portrait := _portrait(WalletRules.PASS_TOP_SKIN)
+	portrait.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	hero_box.add_child(portrait)
+	_hero_note = UiKit.note("", HudStyle.INK_DIM)
+	hero_box.add_child(_hero_note)
+	_buy_pass = UiKit.icon_button("", "gem", UiKit.GEM_FACE, 20, 2)
+	_buy_pass.name = "BuyPass"
+	_buy_pass.pressed.connect(func() -> void: _spend(_buy_pass, "pass_buy", {}))
+	hero_box.add_child(_buy_pass)
+
+	var main := VBoxContainer.new()
+	main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	main.add_theme_constant_override("separation", 8)
+	page.add_child(main)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 12)
+	main.add_child(head)
+	_season = UiKit.heading("", 40)
+	head.add_child(_season)
+	var badge := PanelContainer.new()
+	badge.custom_minimum_size = Vector2(46, 46)
+	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	badge.add_theme_stylebox_override("panel", UiKit.box(HudStyle.BRASS, Color.BLACK, 3, 3))
+	head.add_child(badge)
+	_tier_badge = UiKit.heading("", 30, HudStyle.DEEP)
+	_tier_badge.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
+	_tier_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tier_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge.add_child(_tier_badge)
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", 0)
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(words)
+	_tier = UiKit.note("", HudStyle.INK_DIM)
+	words.add_child(_tier)
+	_xp = UiKit.note("", HudStyle.INK)
+	words.add_child(_xp)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(gap)
+	_claim = UiKit.icon_button("", "", UiKit.CLAIM_GREEN, 20)
+	_claim.name = "Claim"
+	_claim.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_claim.pressed.connect(func() -> void: ask("pass_claim"))
+	head.add_child(_claim)
+	_strip = Control.new()
+	_strip.name = "XpStrip"
+	_strip.custom_minimum_size = Vector2(0, 16)
+	_strip.draw.connect(_draw_strip)
+	main.add_child(_strip)
+	var track_row := HBoxContainer.new()
+	track_row.add_theme_constant_override("separation", 5)
+	track_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	main.add_child(track_row)
+	_prev = _arrow("<", -1)
+	track_row.add_child(_prev)
+	_track = GridContainer.new()
+	_track.name = "Track"
+	_track.columns = PAGE + 1
+	_track.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_track.add_theme_constant_override("h_separation", 5)
+	_track.add_theme_constant_override("v_separation", 5)
+	track_row.add_child(_track)
+	_next = _arrow(">", 1)
+	track_row.add_child(_next)
+	main.add_child(UiKit.note("EARN PASS XP IN PVP RAIDS (SOLO RAIDS GIVE NONE). THE PAID TRACK IS LOOKS, TOKENS AND GEMS ONLY.", HudStyle.INK_DIM, true))
+	var how := HBoxContainer.new()
+	how.add_theme_constant_override("separation", 6)
+	main.add_child(how)
+	for pair: Array in [[WalletRules.XP_RAID, "PLAY A RAID"], [WalletRules.XP_EXTRACT, "EXTRACT"], [WalletRules.XP_KILL, "KILL"],
+			[WalletRules.XP_PMC_KILL, "PMC KILL"], [WalletRules.XP_BOSS_KILL, "BOSS KILL"]]:
+		var chip := PanelContainer.new()
+		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chip.add_theme_stylebox_override("panel", UiKit.box(HudStyle.DEEP, Color.BLACK, 2, 2, 4))
+		how.add_child(chip)
+		var lines := VBoxContainer.new()
+		lines.add_theme_constant_override("separation", 0)
+		chip.add_child(lines)
+		var n := UiKit.heading("+%d" % int(pair[0]), 30, HudStyle.BRASS)
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lines.add_child(n)
+		var what := UiKit.note(str(pair[1]), HudStyle.INK_DIM)
+		what.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lines.add_child(what)
+	return page
+
+
+func _build_skins() -> Control:
+	var page := VBoxContainer.new()
+	page.name = "SkinsPage"
+	page.add_theme_constant_override("separation", 6)
+	page.add_child(UiKit.note("SKINS STAY IN THE SHOP FOR GOOD. TRY ANY SKIN ON FIRST: CHARACTERS > THE SKIN'S BUTTON.", HudStyle.INK_DIM, true))
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	page.add_child(scroll)
+	_shop = VBoxContainer.new()
+	_shop.name = "Skins"
+	_shop.add_theme_constant_override("separation", 6)
+	_shop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_shop)
+	return page
+
+
+func _build_gems() -> Control:
+	var page := PanelContainer.new()
+	page.name = "GemsPage"
+	var purple := StyleBoxFlat.new()
+	purple.bg_color = Color("2c1f4a")
+	purple.border_color = Color.BLACK
+	purple.set_border_width_all(3)
+	page.add_theme_stylebox_override("panel", purple)
+	page.add_child(UiKit.glow(Color("6b4f9e"), 0.6, Vector2(0.5, 0.0)))
+	var box := UiKit.margin(page, 14)
+	box.add_theme_constant_override("separation", 10)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 12)
+	box.add_child(head)
+	head.add_child(PixelIcons.rect("gem", 4))
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", 0)
+	head.add_child(words)
+	words.add_child(UiKit.heading("GET GEMS", 40))
+	words.add_child(UiKit.note("THE PAID PASS, EPIC AND LEGENDARY SKINS, BIGGER PVP STASH", Color("d9c9ff")))
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(gap)
+	if not GEM_PACKS_ON:
+		var soon := UiKit.note("ON SALE WITH THE STEAM RELEASE", HudStyle.HAZARD)
+		soon.name = "GemsSoon"
+		soon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		soon.add_theme_stylebox_override("normal", UiKit.box(Color(0, 0, 0, 0.55), Color.BLACK, 2, 2, 10))
+		head.add_child(soon)
+	var packs := HBoxContainer.new()
+	packs.name = "Packs"
+	packs.add_theme_constant_override("separation", 12)
+	packs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(packs)
+	var piles := [1, 2, 3, 6]
+	for i in WalletRules.GEM_PACKS.size():
+		var pack: Array = WalletRules.GEM_PACKS[i]
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var face := UiKit.box(Color("140e24"), Color.BLACK, 3, 3)
+		face.border_width_top = 3
+		card.add_theme_stylebox_override("panel", face)
+		packs.add_child(card)
+		card.add_child(UiKit.glow(Color("7a5bc0"), 0.4, Vector2(0.5, 0.38)))
+		var lines := UiKit.margin(card, 12)
+		lines.alignment = BoxContainer.ALIGNMENT_END
+		var ribbon := "POPULAR" if i == 1 else "BEST VALUE" if i == WalletRules.GEM_PACKS.size() - 1 else ""
+		# (0.40.32, owner: the tiny yellow tags "look a little weird") a brass banner across the top, in the big font.
+		var tag := UiKit.tag(ribbon if ribbon != "" else " ", HudStyle.BRASS)
+		tag.size_flags_horizontal = Control.SIZE_FILL
+		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if ribbon == "":
+			tag.modulate.a = 0.0
+		lines.add_child(tag)
+		var pile := GridContainer.new()
+		var count: int = piles[mini(i, piles.size() - 1)]
+		pile.columns = 3 if count >= 3 else count
+		pile.add_theme_constant_override("h_separation", 0)
+		pile.add_theme_constant_override("v_separation", 2)
+		var holder := CenterContainer.new()
+		holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		holder.add_child(pile)
+		lines.add_child(holder)
+		for g in count:
+			pile.add_child(PixelIcons.rect("gem", 6 if count < 6 else 5))
+		var gems := int(pack[0])
+		var amount := UiKit.heading(_thousands(gems), 50)
+		amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lines.add_child(amount)
+		var bonus := gems - roundi(int(pack[1]) / 100.0) * 100
+		var extra := UiKit.note("+%s BONUS" % _thousands(bonus) if bonus > 0 else " ", HudStyle.LIFE)
+		extra.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lines.add_child(extra)
+		var price := UiKit.icon_button(WalletRules.price_text(int(pack[1])), "", UiKit.GEM_BRIGHT, 30)
+		price.name = "Pack%d" % gems
+		price.disabled = not GEM_PACKS_ON
+		var waiting := UiKit.box(UiKit.GEM_FACE.darkened(0.2), Color.BLACK, 2, 4)
+		price.add_theme_stylebox_override("disabled", waiting)
+		price.tooltip_text = "" if GEM_PACKS_ON else "Not on sale yet: gem packs go on sale with the Steam release"
+		lines.add_child(price)
+	box.add_child(UiKit.note("GEMS NEVER TURN INTO MONEY OR TOKENS. EVERYTHING THEY BUY SHOWS ITS PRICE FIRST. NOTHING RANDOM IS SOLD.", Color("cbbfe6"), true))
+	_test = Button.new()
+	_test.name = "TestGems"
+	_test.text = "TEST: +%d GEMS, +%d TOKENS" % [WalletRules.TEST_GEMS, WalletRules.TEST_TOKENS]
+	_test.tooltip_text = "Test accounts only: free gems and tokens to try the shop"
+	_test.focus_mode = Control.FOCUS_NONE
+	_test.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	LootUI.style_button(_test, 20)
+	_test.pressed.connect(func() -> void: ask("test_gems"))
+	box.add_child(_test)
+	return page
+
+
+func _build_stash() -> Control:
+	var page := CenterContainer.new()
+	page.name = "StashPage"
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(560, 0)
+	card.add_theme_stylebox_override("panel", UiKit.box(HudStyle.DEEP, Color.BLACK, 3, 3))
+	page.add_child(card)
+	var box := UiKit.margin(card, 20)
+	box.add_theme_constant_override("separation", 12)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 12)
+	box.add_child(head)
+	head.add_child(PixelIcons.rect("crate", 4))
+	head.add_child(UiKit.heading("PVP STASH SPACE", 40))
+	_stash_rows = UiKit.heading("", 30, HudStyle.INK)
+	box.add_child(_stash_rows)
+	_stash = UiKit.icon_button("", "gem", UiKit.GEM_FACE, 30, 2)
+	_stash.name = "StashGems"
+	_stash.pressed.connect(func() -> void: _spend(_stash, "stash_gems", {}))
+	box.add_child(_stash)
+	var note := UiKit.note("THE SAME UPGRADES EARNED MONEY BUYS AT THE STASH: GEMS ONLY SKIP THE GRIND. AN EXPEDITION STARTS THE PVP STASH OVER.", HudStyle.INK_DIM, true)
+	box.add_child(note)
+	return page
+
+
+func show_tab(id: String) -> void:
+	tab = id if id in TABS else "pass"
+	for t: String in TABS:
+		(_pages[t] as Control).visible = t == tab
+		var face := UiKit.GEM_FACE if t == "gems" else UiKit.PANEL_DARK
+		if t == tab:
+			face = UiKit.GEM_BRIGHT if t == "gems" else HudStyle.FACE_HI
+		UiKit.restyle(_tab_buttons[t], face)
+	_armed = null
+	if is_inside_tree():
+		refresh()
+
+
+# --- Talking to the server ------------------------------------------------------------------------------------------
+
+func open(which := "") -> void:
 	visible = true
 	_armed = null
+	_page_picked = false
+	if which != "":
+		show_tab(which)
 	if Network.main.signed_in() and Network.main.wallet.is_empty():
 		ask("wallet")
 	refresh()
@@ -180,7 +409,7 @@ func ask(action: String, fields := {}) -> void:
 		Network.main.account(action, fields)
 
 
-## A gem spend: the first press shows the price to confirm, the second buys.
+## A spend: the first press shows the price to confirm, the second buys.
 func _spend(button: Button, action: String, fields: Dictionary) -> void:
 	if _armed == button:
 		_armed = null
@@ -188,11 +417,11 @@ func _spend(button: Button, action: String, fields: Dictionary) -> void:
 		refresh()
 		return
 	if _armed != null and is_instance_valid(_armed):
-		_armed.text = str(_armed.get_meta("label", _armed.text))
-	button.set_meta("label", button.text)
+		UiKit.set_text(_armed, str(_armed.get_meta("label", "")))
+	button.set_meta("label", UiKit.text_of(button))
 	_armed = button
 	_armed_until = Time.get_ticks_msec() / 1000.0 + CONFIRM_TIME
-	button.text = "CONFIRM: SPEND %s?" % button.get_meta("price", "")
+	UiKit.set_text(button, "CONFIRM: SPEND %s?" % button.get_meta("price", ""))
 
 
 func _on_result(action: String, ok: bool, data: Dictionary) -> void:
@@ -253,65 +482,221 @@ static func _error_text(code: String) -> String:
 	return "The shop couldn't do that right now. Please try again"
 
 
+# --- Filling it in --------------------------------------------------------------------------------------------------
+
 func refresh() -> void:
 	if _armed != null and (not is_instance_valid(_armed) or _shop.is_ancestor_of(_armed)):
-		_armed = null   # (the shop's buttons are made again below)
+		_armed = null   # (the shop's cards are made again below)
 	var signed := Network.main.signed_in()
 	_cover.visible = not signed or Network.main.wallet.is_empty()
 	_cover_text.text = "Sign in to your PvP account to use the shop" if not signed else "Loading your wallet..."
 	(_cover.get_child(0).get_child(1) as Button).visible = not signed
 	var wallet := WalletRules.clean(Network.main.wallet)
 	var bp: Dictionary = wallet["pass"]
-	_tokens.text = "%d TOKENS" % int(wallet["tokens"])
-	_gems.text = "%d GEMS" % int(wallet["gems"])
+	_tokens.text = _thousands(int(wallet["tokens"]))
+	_gems.text = _thousands(int(wallet["gems"]))
 	_test.visible = Network.main.wallet_tester and not SteamBuild.running()   # (never in Steam builds)
 	var tier := WalletRules.tier_of(int(bp["xp"]))
-	_season.text = "%s BATTLE PASS" % WalletRules.SEASON["name"]
-	_tier.text = "TIER %d / %d   (ends %s)" % [tier, WalletRules.TIERS, WalletRules.SEASON["ends"]]
-	_bar.max_value = WalletRules.XP_PER_TIER
-	_bar.value = WalletRules.XP_PER_TIER if tier >= WalletRules.TIERS else int(bp["xp"]) % WalletRules.XP_PER_TIER
-	_bar.tooltip_text = "%d XP" % int(bp["xp"])
-	_buy_pass.set_meta("price", "%d GEMS" % WalletRules.PASS_GEMS)
-	_buy_pass.disabled = bp["paid"]
-	_buy_pass.text = "PAID TRACK UNLOCKED" if bp["paid"] else "UNLOCK PAID TRACK: %d GEMS" % WalletRules.PASS_GEMS
 	var claimable := 0
+	var first_claim := 0
 	for t in range(1, tier + 1):
 		for track: String in ["free", "paid"]:
 			if WalletRules.claim_problem(bp, track, t) == "":
 				claimable += 1
-	_claim.text = "CLAIM REWARDS (%d)" % claimable
+				if first_claim == 0:
+					first_claim = t
+	if not _page_picked:
+		_page = (maxi(first_claim if first_claim > 0 else tier + 1, 1) - 1) / PAGE
+		_page = clampi(_page, 0, (WalletRules.TIERS - 1) / PAGE)
+		_page_picked = true
+	_season.text = str(WalletRules.SEASON["name"])
+	_tier_badge.text = str(tier)
+	_tier.text = "TIER %d OF %d" % [tier, WalletRules.TIERS]
+	var into := int(bp["xp"]) % WalletRules.XP_PER_TIER
+	_xp.text = "PASS COMPLETE" if tier >= WalletRules.TIERS else "%d / %d XP TO TIER %d" % [into, WalletRules.XP_PER_TIER, tier + 1]
+	_xp.tooltip_text = "%d XP" % int(bp["xp"])
+	_hero_note.text = "%s ENDS %s" % [WalletRules.SEASON["name"], WalletRules.SEASON["ends"]]
+	_buy_pass.set_meta("price", "%d GEMS" % WalletRules.PASS_GEMS)
+	_buy_pass.disabled = bp["paid"]
+	UiKit.set_text(_buy_pass, "PAID PASS UNLOCKED" if bp["paid"] else "UNLOCK PAID PASS · %d" % WalletRules.PASS_GEMS)
+	UiKit.set_text(_claim, "CLAIM %d REWARD%s" % [claimable, "" if claimable == 1 else "S"] if claimable > 0 else "NOTHING TO CLAIM")
 	_claim.disabled = claimable == 0
-	_fill_tiers(bp, tier)
+	_fill_track(bp, tier)
+	_strip.set_meta("tier", tier)
+	_strip.set_meta("into", into)
+	_strip.queue_redraw()
 	_fill_shop(wallet)
 	var rows := int(Network.main.online_profile.get("stash_size", [8, OnlineProfile.STASH_ROWS[0]])[1])
 	var price := WalletRules.stash_gems(rows)
 	_stash.set_meta("price", "%d GEMS" % price)
 	_stash.disabled = price <= 0
-	_stash.text = "STASH IS AT ITS BIGGEST" if price <= 0 else "+10 ROWS: %d GEMS" % price
+	var next_rows := rows
+	for r: int in OnlineProfile.STASH_ROWS:
+		if r > rows:
+			next_rows = r
+			break
+	_stash_rows.text = "%d ROWS NOW" % rows if price <= 0 else "%d ROWS NOW  >  %d ROWS" % [rows, next_rows]
+	UiKit.set_text(_stash, "YOUR STASH IS AT ITS BIGGEST" if price <= 0 else "+%d ROWS · %d" % [next_rows - rows, price])
+	for b: Button in [_buy_pass, _claim, _stash]:
+		UiKit.dim(b)
 	if _armed != null:
-		_armed.text = "CONFIRM: SPEND %s?" % _armed.get_meta("price", "")
+		UiKit.set_text(_armed, "CONFIRM: SPEND %s?" % _armed.get_meta("price", ""))
 
 
-func _fill_tiers(bp: Dictionary, tier: int) -> void:
-	for child in _tiers.get_children():
-		child.queue_free()
-	for t in range(1, WalletRules.TIERS + 1):
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		var number := _text(18, HudStyle.BRASS if t <= tier else HudStyle.INK_DIM, "%d" % t)
-		number.custom_minimum_size = Vector2(36, 0)
-		number.autowrap_mode = TextServer.AUTOWRAP_OFF
-		row.add_child(number)
-		for track: String in ["free", "paid"]:
-			var got: bool = (bp["free"] if track == "free" else bp["paid_got"]).has(t)
-			var text := ("FREE  " if track == "free" else "PAID  ") + reward_text(WalletRules.reward(track, t))
-			if got:
-				text += "  (claimed)"
-			var dim: bool = got or t > tier or (track == "paid" and not bp["paid"])
-			var cell := _text(16, HudStyle.INK_DIM if dim else HudStyle.INK, text)
-			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			row.add_child(cell)
-		_tiers.add_child(row)
+func _fill_track(bp: Dictionary, tier: int) -> void:
+	for child in _track.get_children():
+		child.free()
+	var first := _page * PAGE + 1
+	_prev.disabled = _page <= 0
+	_next.disabled = first + PAGE > WalletRules.TIERS
+	for track: String in ["free", "paid"]:
+		var side := Label.new()
+		side.text = track.to_upper()
+		HudStyle.style_label(side, 20)
+		side.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		side.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		side.custom_minimum_size = Vector2(56, 0)
+		side.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		side.add_theme_stylebox_override("normal", UiKit.box(Color("2b2f34") if track == "free" else Color("4a3577"), Color.BLACK, 2, 2))
+		_track.add_child(side)
+		for t in range(first, first + PAGE):
+			_track.add_child(_tile(bp, track, t, tier))
+
+
+## One reward on the pass: its icon and amount, the tier number, and a tick (claimed) or lock (paid pass not bought).
+func _tile(bp: Dictionary, track: String, t: int, tier: int) -> Control:
+	var tile := PanelContainer.new()
+	tile.name = "Tier_%s_%d" % [track, t]
+	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tile.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tile.custom_minimum_size = Vector2(0, 120)
+	var reward := WalletRules.reward(track, t)
+	if reward.is_empty():
+		tile.modulate.a = 0.0
+		return tile
+	var got: bool = (bp["free"] if track == "free" else bp["paid_got"]).has(t)
+	var ready := WalletRules.claim_problem(bp, track, t) == ""
+	var face := UiKit.box(Color("2f353c") if track == "free" else Color("3a2b58"), HudStyle.HAZARD if ready else Color.BLACK, 3 if ready else 2, 3 if ready else 2)
+	if ready:
+		face.bg_color = face.bg_color.lerp(HudStyle.BRASS, 0.25)
+	tile.add_theme_stylebox_override("panel", face)
+	tile.tooltip_text = "Tier %d, %s track: %s%s" % [t, track, reward_text(reward), " (claimed)" if got else " (ready to claim)" if ready else ""]
+	if got:
+		tile.modulate.a = 0.45
+	var lines := VBoxContainer.new()
+	lines.alignment = BoxContainer.ALIGNMENT_CENTER
+	lines.add_theme_constant_override("separation", 8)
+	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.add_child(lines)
+	if reward.has("own"):
+		var pic := _portrait(str(reward["own"]))
+		pic.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		lines.add_child(pic)
+	else:
+		var icon := PixelIcons.rect(PixelIcons.for_reward(reward), 4)
+		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		lines.add_child(icon)
+	var amount := Label.new()
+	amount.text = _amount_text(reward)
+	HudStyle.style_label(amount, 20)
+	amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lines.add_child(amount)
+	var corner := Control.new()
+	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.add_child(corner)
+	var number := Label.new()
+	number.text = str(t)
+	HudStyle.style_label(number, 20, HudStyle.BRASS if t <= tier else HudStyle.INK_DIM)
+	number.position = Vector2(4, -2)
+	corner.add_child(number)
+	var mark := "check" if got else "lock" if track == "paid" and not bp["paid"] else ""
+	if mark != "":
+		var m := PixelIcons.rect(mark, 2)
+		m.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		m.position = Vector2(-22, 4)
+		corner.add_child(m)
+	return tile
+
+
+func _draw_strip() -> void:
+	var tier := int(_strip.get_meta("tier", 0))
+	var into := int(_strip.get_meta("into", 0))
+	var first := _page * PAGE + 1
+	var w := (_strip.size.x - 3.0 * (PAGE - 1)) / PAGE
+	for i in PAGE:
+		var t := first + i
+		var r := Rect2(i * (w + 3.0), 0, w, _strip.size.y)
+		_strip.draw_rect(r, Color.BLACK)
+		var inside := r.grow(-2)
+		_strip.draw_rect(inside, HudStyle.DEEP)
+		var fill := 1.0 if t <= tier else float(into) / WalletRules.XP_PER_TIER if t == tier + 1 else 0.0
+		if fill > 0.0:
+			_strip.draw_rect(Rect2(inside.position, Vector2(inside.size.x * fill, inside.size.y)), HudStyle.BRASS)
+			_strip.draw_rect(Rect2(inside.position, Vector2(inside.size.x * fill, 2)), HudStyle.BRASS_HI)
+
+
+func _fill_shop(wallet: Dictionary) -> void:
+	for child in _shop.get_children():
+		child.free()
+	for rarity: String in RARITY_ORDER:
+		var info: Dictionary = WalletRules.RARITY[rarity]
+		var grid := GridContainer.new()
+		grid.columns = 6
+		grid.add_theme_constant_override("h_separation", 8)
+		grid.add_theme_constant_override("v_separation", 8)
+		for id: String in WalletRules.SHOP:
+			if WalletRules.SHOP[id]["rarity"] == rarity:
+				grid.add_child(_skin_card(id, info, wallet["owned"].has(id)))
+		if grid.get_child_count() == 0:
+			grid.free()
+			continue
+		var price := WalletRules.price_of(WalletRules.SHOP.keys().filter(func(k: String) -> bool: return WalletRules.SHOP[k]["rarity"] == rarity)[0])
+		_shop.add_child(UiKit.heading("%s  ·  %s" % [info["name"], _price_words(price)], 30, info["color"]))
+		_shop.add_child(grid)
+
+
+func _skin_card(id: String, info: Dictionary, owned: bool) -> Control:
+	var item: Dictionary = WalletRules.SHOP[id]
+	var color: Color = info["color"]
+	var card := PanelContainer.new()
+	card.name = "Card_" + id.replace(":", "_").replace("/", "_")
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.custom_minimum_size = Vector2(0, 215)
+	card.add_theme_stylebox_override("panel", UiKit.box(Color("16181b"), color, 2, 2))
+	card.add_child(UiKit.glow(color, 0.45, Vector2(0.5, 0.6)))
+	var lines := VBoxContainer.new()
+	lines.add_theme_constant_override("separation", 2)
+	card.add_child(lines)
+	var tag := UiKit.tag(str(info["name"]), color)
+	tag.size_flags_horizontal = Control.SIZE_FILL
+	lines.add_child(tag)
+	var pic := _portrait(id)
+	pic.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	lines.add_child(pic)
+	var name_label := Label.new()
+	name_label.text = str(item["name"])
+	HudStyle.style_label(name_label, 20)
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lines.add_child(name_label)
+	var price := WalletRules.price_of(id)
+	var gems := price.has("gems")
+	var cost := "%d GEMS" % int(price["gems"]) if gems else "%d TOKENS" % int(price["tokens"])
+	var button := UiKit.icon_button("OWNED" if owned else _thousands(int(price.get("gems", price.get("tokens", 0)))), "" if owned else "gem" if gems else "token",
+		UiKit.GEM_FACE if gems else UiKit.TOKEN_TEAL, 20, 2)
+	button.name = "Buy_" + id.replace(":", "_").replace("/", "_")
+	button.set_meta("price", cost)
+	button.tooltip_text = "%s: %s" % [item["name"], "you have it" if owned else cost]
+	if owned:
+		button.disabled = true
+	else:
+		button.pressed.connect(func() -> void: _spend(button, "shop_buy", {"id": id}))
+	UiKit.dim(button)
+	var holder := MarginContainer.new()
+	for side in ["left", "right", "bottom"]:
+		holder.add_theme_constant_override("margin_" + side, 6)
+	holder.add_child(button)
+	lines.add_child(holder)
+	return card
 
 
 static func reward_text(reward: Dictionary) -> String:
@@ -326,59 +711,85 @@ static func reward_text(reward: Dictionary) -> String:
 	return ""
 
 
-func _fill_shop(wallet: Dictionary) -> void:
-	for child in _shop.get_children():
-		child.queue_free()
-	_shop.add_child(_text(14, HudStyle.INK_DIM, "See any skin on its character first: CHARACTERS > the skin's button."))
-	for rarity: String in ["legendary", "epic", "rare", "uncommon"]:
-		var info: Dictionary = WalletRules.RARITY[rarity]
-		_shop.add_child(_text(16, info["color"], info["name"]))
-		for id: String in WalletRules.SHOP:
-			var item: Dictionary = WalletRules.SHOP[id]
-			if item["rarity"] != rarity:
-				continue
-			var price := WalletRules.price_of(id)
-			var cost := "%d TOKENS" % int(price["tokens"]) if price.has("tokens") else "%d GEMS" % int(price.get("gems", 0))
-			var button := Button.new()
-			button.name = "Buy_" + id.replace(":", "_").replace("/", "_")
-			button.focus_mode = Control.FOCUS_NONE
-			LootUI.style_button(button, 16)
-			button.set_meta("price", cost)
-			if wallet["owned"].has(id):
-				button.text = "%s  (owned)" % item["name"]
-				button.disabled = true
-			else:
-				button.text = "%s  %s" % [item["name"], cost]
-				button.pressed.connect(func() -> void: _spend(button, "shop_buy", {"id": id}))
-			_shop.add_child(button)
+## The short amount under a reward's icon ("$5,000", "40", "+200").
+static func _amount_text(reward: Dictionary) -> String:
+	if reward.has("own"):
+		return "+%d GEMS" % int(reward.get("gems", 0)) if int(reward.get("gems", 0)) > 0 else "SKIN"
+	if reward.has("money"):
+		return ItemDB.money(int(reward["money"]))
+	return _thousands(int(reward.get("tokens", reward.get("gems", 0))))
 
 
-func _panel(parent: Control, width: float) -> VBoxContainer:
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(width, 0)
-	LootUI.skin_panel(panel)
-	parent.add_child(panel)
-	var margin := MarginContainer.new()
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 14)
-	panel.add_child(margin)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
-	margin.add_child(box)
-	return box
+static func _price_words(price: Dictionary) -> String:
+	return "%s GEMS" % _thousands(int(price["gems"])) if price.has("gems") else "%s TOKENS" % _thousands(int(price.get("tokens", 0)))
 
 
-func _heading(text: String, size := 30) -> Label:
-	var label := Label.new()
-	label.text = text
-	HudStyle.style_label(label, size)
-	return label
+static func _thousands(n: int) -> String:
+	var s := str(absi(n))
+	var out := ""
+	while s.length() > 3:
+		out = "," + s.substr(s.length() - 3) + out
+		s = s.substr(0, s.length() - 3)
+	return ("-" if n < 0 else "") + s + out
 
 
-func _text(size: int, color := HudStyle.INK, text := "") -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_color_override("font_color", color)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	return label
+static func _tier_name(t: int) -> String:
+	return "TIER %d" % t
+
+
+# --- Pieces ---------------------------------------------------------------------------------------------------------
+
+
+
+
+
+
+
+
+
+
+
+func _arrow(text: String, step: int) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.name = "Prev" if step < 0 else "Next"
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(34, 0)
+	LootUI.style_button(b, 30, UiKit.PANEL_DARK)
+	b.pressed.connect(func() -> void:
+		_page = clampi(_page + step, 0, (WalletRules.TIERS - 1) / PAGE)
+		refresh())
+	return b
+
+
+func _pill(parent: Control, icon: String, color: Color) -> Label:
+	var pill := PanelContainer.new()
+	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pill.add_theme_stylebox_override("panel", UiKit.box(HudStyle.DEEP, Color.BLACK, 2, 2, 8))
+	parent.add_child(pill)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	pill.add_child(row)
+	row.add_child(PixelIcons.rect(icon, 2))
+	var n := UiKit.heading("0", 30, color)
+	n.mouse_filter = Control.MOUSE_FILTER_STOP
+	row.add_child(n)
+	return n
+
+
+## A shop skin's picture.
+func _portrait(id: String) -> TextureRect:
+	var item: Dictionary = WalletRules.SHOP.get(id, {})
+	return UiKit.portrait(str(item.get("char", "")), str(item.get("skin", "")))
+
+
+
+
+
+
+
+
+
+
+
+

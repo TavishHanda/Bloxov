@@ -52,6 +52,8 @@ var _message_tween: Tween
 const MESSAGE_MAX_WIDTH := 800.0
 ## The SHOP button's colour: a gem purple beside the brass money tag (0.40.0).
 const GEM_FACE := Color(0.42, 0.31, 0.62)
+## The free kit button on the top bar (0.40.27): army green, so it stands out from the grey buttons.
+const FREE_KIT_FACE := Color("3f7a35")
 var _online_button: Button
 ## START RAID: solo in PvE; in PvP it opens the queue and party panel (owner, 2026-11-07: no separate ONLINE button).
 var _raid_button: Button
@@ -65,8 +67,9 @@ var map_select: MapSelect
 var warm_picked_map := true
 ## Next to the switch in PvP: the account page (sign in, or sign out / download / delete) (owner, 2026-11-07).
 var _account_button: Button
-## The top bar's MENU (0.40.0, owner: the bar was "so cluttered"): OPTIONS, CRAFT, LOADOUTS and the free kit drop down
-## from it. `_menu_layer` covers the screen while it's open (a click outside closes it); `_menu_box` holds the buttons.
+## The top bar's MENU (0.40.0, owner: the bar was "so cluttered"): OPTIONS, CRAFT and LOADOUTS drop down from it (the
+## free kit moved back onto the bar in 0.40.27). `_menu_layer` covers the screen while it's open (a click outside closes
+## it); `_menu_box` holds the buttons.
 var _menu_layer: Control
 var _menu_panel: PanelContainer
 var _menu_box: VBoxContainer
@@ -1385,19 +1388,22 @@ func _build_top_bar() -> void:
 		else:
 			open_loadouts())
 	_menu_box.add_child(loadouts_button)
+	for item: Node in _menu_box.get_children():
+		(item as Button).pressed.connect(close_menu_dropdown)
+	# The free kit on the bar itself, in green, by MENU (0.40.27, owner: "a really big button that's hidden"). Only
+	# there while you can take it (nothing on you).
 	_free_kit_button = Button.new()
+	_free_kit_button.name = "FreeKitButton"
 	_free_kit_button.text = "RAID WITH FREE KIT"
 	_free_kit_button.tooltip_text = FREE_KIT_HINT
 	_free_kit_button.focus_mode = Control.FOCUS_NONE
 	_free_kit_button.pressed.connect(start_with_free_kit)
-	LootUI.style_button(_free_kit_button)
-	_menu_box.add_child(_free_kit_button)
-	for item: Node in _menu_box.get_children():
-		(item as Button).pressed.connect(close_menu_dropdown)
+	LootUI.style_button(_free_kit_button, 20, FREE_KIT_FACE)
+	row.add_child(_free_kit_button)
 	_menu_button = Button.new()
 	_menu_button.name = "MenuButton"
 	_menu_button.text = "MENU"
-	_menu_button.tooltip_text = "Options, the workbench, saved loadouts and the free kit"
+	_menu_button.tooltip_text = "Options, the workbench and saved loadouts"
 	_menu_button.focus_mode = Control.FOCUS_NONE
 	LootUI.style_button(_menu_button)
 	_menu_button.pressed.connect(func() -> void:
@@ -2495,8 +2501,14 @@ func _fill_quests(trader: String, lv: int, into: VBoxContainer = null) -> void:
 func _quest_row(id: String, into: VBoxContainer) -> void:
 	var quest: Dictionary = Quests.LIST[id]
 	var done := Profile.quests_done.has(id)
+	# (0.40.32, the SHOP's look) each quest on its own dark card, the words in the pixel font, a bar for progress.
+	var card := PanelContainer.new()
+	card.name = "Quest_" + id
+	card.add_theme_stylebox_override("panel", UiKit.box(HudStyle.DEEP, Color.BLACK, 2, 2, 8))
+	into.add_child(card)
 	var row := HBoxContainer.new()
-	into.add_child(row)
+	row.add_theme_constant_override("separation", 8)
+	card.add_child(row)
 	var text := VBoxContainer.new()
 	text.add_theme_constant_override("separation", 0)
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2506,13 +2518,14 @@ func _quest_row(id: String, into: VBoxContainer) -> void:
 	HudStyle.style_label(title, 20)
 	title.modulate.a = 0.5 if done else 1.0
 	text.add_child(title)
-	var about := Label.new()
-	about.text = "%s  Reward %s" % [quest["text"], Quests.reward_text(id)]
-	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	about.modulate = Color(1, 1, 1, 0.65)
-	about.add_theme_font_size_override("font_size", 12)
+	var about := UiKit.note(str(quest["text"]), HudStyle.INK_DIM, true)
 	text.add_child(about)
+	var reward := UiKit.note("REWARD %s" % Quests.reward_text(id), HudStyle.BRASS, true)
+	text.add_child(reward)
 	var count := int(quest["count"])
+	if not done and count > 1:
+		var progress := UiKit.bar(float(Quests.progress(id)) / count, HudStyle.EXTRACT, 8.0)
+		text.add_child(progress)
 	if done or quest["kind"] != "hand_in":
 		var status := Label.new()
 		status.text = "DONE" if done else "%d/%d" % [Quests.progress(id), count]

@@ -8,6 +8,12 @@ extends Control
 
 const PICTURE := "res://assets/textures/loading_battlegrounds.jpg"
 const MAP_NAME := "Bloxov Frontlines"
+## (0.40.30) Each map has its own picture and name, by its scene path (tools/render_loading.gd renders them, with
+## the map's own look). Anything not listed uses Frontlines'.
+const MAP_SCREENS := {
+	"res://scenes/maps/riptide.tscn": ["res://assets/textures/loading_riptide.jpg", "Riptide"],
+	"res://scenes/maps/park.tscn": ["res://assets/textures/loading_park.jpg", "The Park"],
+}
 ## How long the raid keeps it up at least (seconds, counted once the raid is drawing) and how long the fade takes.
 const HOLD := 0.8
 const FADE := 0.5
@@ -84,7 +90,8 @@ static func _again() -> LoadingScreen:
 
 func _ready() -> void:
 	var picture := TextureRect.new()
-	picture.texture = load(PICTURE)
+	var screen_info: Array = MAP_SCREENS.get(RaidMap.scene_path, [PICTURE, MAP_NAME])
+	picture.texture = load(screen_info[0])
 	picture.set_anchors_preset(Control.PRESET_FULL_RECT)
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -115,7 +122,7 @@ func _ready() -> void:
 	column.add_theme_constant_override("separation", 10)
 	margin.add_child(column)
 	var title := Label.new()
-	title.text = MAP_NAME.to_upper()
+	title.text = String(screen_info[1]).to_upper()
 	HudStyle.style_label(title, 50)
 	column.add_child(title)
 	var bar := ColorRect.new()

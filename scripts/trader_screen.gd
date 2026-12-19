@@ -16,6 +16,8 @@ var _name: Label
 var _about: Label
 var _level: Label
 var _pips: HBoxContainer
+var _level_badge: Label
+var _level_meter: Control
 var _quests: VBoxContainer
 var _cards: GridContainer
 var _sell_rows: VBoxContainer
@@ -57,7 +59,13 @@ func _init(menu: Node) -> void:
 		tab.toggle_mode = true
 		tab.focus_mode = Control.FOCUS_NONE
 		tab.custom_minimum_size = Vector2(120, 40)
-		LootUI.style_button(tab, 20)
+		LootUI.style_button(tab, 20, UiKit.PANEL_DARK)
+		# (0.40.32, the SHOP's look) the open trader's tab is lit, with a brass edge.
+		for state in ["pressed", "hover_pressed"]:
+			var lit := UiKit.box(HudStyle.FACE_HI, HudStyle.BRASS, 2, 4)
+			lit.content_margin_left = 14
+			lit.content_margin_right = 14
+			tab.add_theme_stylebox_override(state, lit)
 		tab.pressed.connect(func() -> void:
 			hideout.open_trader(id)
 			open(id))
@@ -115,13 +123,9 @@ func _scroll(into: Control) -> VBoxContainer:
 	return rows
 
 
+## Small words, in the pixel font since 0.40.32 (they were the plain font, owner: "better text").
 func _small(text := "") -> Label:
-	var label := Label.new()
-	label.text = text
-	label.modulate = Color(1, 1, 1, 0.65)
-	label.add_theme_font_size_override("font_size", 13)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	return label
+	return UiKit.note(text, HudStyle.INK_DIM, true)
 
 
 func _build_trader_card() -> Control:
@@ -132,10 +136,20 @@ func _build_trader_card() -> Control:
 	box.add_child(_name)
 	_about = _small()
 	box.add_child(_about)
-	# Level: a row of pips (filled up to your level), and what the next one takes.
+	# Level: a brass badge and a row of blocks (lit up to your level), and what the next one takes.
 	_pips = HBoxContainer.new()
-	_pips.add_theme_constant_override("separation", 4)
+	_pips.add_theme_constant_override("separation", 10)
 	box.add_child(_pips)
+	var badge := PanelContainer.new()
+	badge.add_theme_stylebox_override("panel", UiKit.box(HudStyle.BRASS, Color.BLACK, 3, 3, 8))
+	_pips.add_child(badge)
+	_level_badge = UiKit.heading("", 30, HudStyle.DEEP)
+	_level_badge.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
+	badge.add_child(_level_badge)
+	_level_meter = UiKit.meter(1, 0, HudStyle.BRASS, 16)
+	_level_meter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_level_meter.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_pips.add_child(_level_meter)
 	_level = _small()
 	box.add_child(_level)
 	_quests = _scroll(box)
@@ -219,13 +233,10 @@ func refresh() -> void:
 	var top_level := Traders.max_level(trader)
 	_name.text = Traders.title(trader).to_upper()
 	_about.text = info["about"]
-	for pip in _pips.get_children():
-		pip.queue_free()
-	for i in top_level:
-		var pip := ColorRect.new()
-		pip.custom_minimum_size = Vector2(36, 10)
-		pip.color = HudStyle.BRASS if i < lv else Color(1, 1, 1, 0.15)
-		_pips.add_child(pip)
+	_level_badge.text = "LV %d" % lv
+	_level_meter.set_meta("count", top_level)
+	_level_meter.set_meta("filled", lv)
+	_level_meter.queue_redraw()
 	var line := "LEVEL %d of %d" % [lv, top_level]
 	if lv < top_level:
 		var next := Traders.next_level_cost(trader, lv, int(Profile.trader_spent.get(trader, 0)))
@@ -299,7 +310,7 @@ func _card(icon: Texture2D, title: String, color: Color, price: String, open: bo
 	card.custom_minimum_size = Vector2(_card_width, CARD_SIZE.y)
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	var plate := StyleBoxFlat.new()
-	plate.bg_color = Color(0, 0, 0, 0.35)
+	plate.bg_color = Color(0, 0, 0, 0.35).lerp(Color(color, 1.0), 0.07 if open else 0.0)
 	plate.border_color = Color(color, 0.6 if open else 0.2)
 	plate.set_border_width_all(2)
 	plate.border_width_bottom = 4
@@ -327,12 +338,11 @@ func _card(icon: Texture2D, title: String, color: Color, price: String, open: bo
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(label)
-	var button := Button.new()
-	button.text = price
+	# (0.40.32) the price with a cash icon, or a lock and the level it opens at.
+	var button := UiKit.icon_button(price, "cash" if open else "lock", HudStyle.FACE, 20, 2 if open else 2)
 	button.disabled = not open
-	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size = Vector2(0, 36)
-	LootUI.style_button(button)
+	button.custom_minimum_size.y = 36
+	UiKit.dim(button)
 	box.add_child(button)
 	card.modulate.a = 1.0 if open else 0.55
 	return [card, button]
@@ -421,12 +431,10 @@ func _add_row(grid: GridInventory, stack: ItemStack, repair: bool) -> void:
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(label)
-	var button := Button.new()
-	button.text = ItemDB.money(Traders.repair_price(stack) if repair else Traders.sell_price(stack))
+	var button := UiKit.icon_button(ItemDB.money(Traders.repair_price(stack) if repair else Traders.sell_price(stack)), "" if repair else "cash",
+		HudStyle.BRASS if repair else UiKit.CASH_GREEN, 20, 1)
 	button.tooltip_text = "Repair" if repair else "Sell"
-	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size = Vector2(84, 36)
-	LootUI.style_button(button, 20, HudStyle.BRASS if repair else HudStyle.EXTRACT)
+	button.custom_minimum_size = Vector2(maxf(84, button.custom_minimum_size.x), 36)
 	button.pressed.connect(func() -> void:
 		if repair:
 			hideout.repair(grid, stack)

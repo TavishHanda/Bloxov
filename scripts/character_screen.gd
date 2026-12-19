@@ -15,16 +15,20 @@ var _name: Label
 var _role: Label
 var _level: Label
 var _bio: Label
-var _traits: VBoxContainer
+var _traits: GridContainer
 var _passive: Label
 var _action: Button
 var _status: Label
 var _points: Label
+var _points_big: Label
+var _level_badge: Label
+var _xp_bar: Control
 var _spend: VBoxContainer
 var _reset: Button
 var _banner: Label
 var _view: SubViewport
 var _skins: HFlowContainer
+var _skins_title: Label
 ## A shop skin being tried on (not owned), or "".
 var _preview_skin := ""
 var _needs: VBoxContainer
@@ -39,7 +43,7 @@ func _init(menu: Node) -> void:
 	offset_top = 56
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var background := ColorRect.new()
-	background.color = Color(0.1, 0.11, 0.1)
+	background.color = Color(0.08, 0.09, 0.1)
 	background.set_anchors_preset(Control.PRESET_FULL_RECT)
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
@@ -52,111 +56,288 @@ func _init(menu: Node) -> void:
 	columns.add_theme_constant_override("separation", 10)
 	margin.add_child(columns)
 
+	# (0.40.32, the SHOP's look) Left: a card per character with their picture and a PLAYING / LOCKED tag.
 	var left := _panel(columns, SIDE_WIDTH)
 	left.add_child(_heading("CHARACTERS"))
 	for id: String in Characters.ORDER:
 		var button := Button.new()
 		button.name = id
 		button.toggle_mode = true
-		button.focus_mode = Control.FOCUS_NONE
-		button.custom_minimum_size = Vector2(0, 48)
-		LootUI.style_button(button, 22)
+		button.custom_minimum_size = Vector2(0, 72)
+		UiKit.card_style(button, Color.BLACK)
 		button.pressed.connect(func() -> void: look_at_character(id))
+		var row := HBoxContainer.new()
+		row.set_anchors_preset(Control.PRESET_FULL_RECT)
+		row.offset_left = 8
+		row.offset_right = -8
+		row.add_theme_constant_override("separation", 10)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.add_child(row)
+		var face := UiKit.portrait(id, Characters.SKINS[id][0])
+		face.name = "Face"
+		face.custom_minimum_size = Vector2(46, 0)
+		row.add_child(face)
+		var words := VBoxContainer.new()
+		words.alignment = BoxContainer.ALIGNMENT_CENTER
+		words.add_theme_constant_override("separation", 2)
+		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(words)
+		var title := UiKit.heading(str(Characters.LIST[id]["name"]), 30)
+		title.name = "Title"
+		words.add_child(title)
+		var state_tag := UiKit.tag("", HudStyle.FACE_HI)
+		state_tag.name = "State"
+		words.add_child(state_tag)
 		left.add_child(button)
 		_list[id] = button
 
 	var middle := _panel(columns, 0.0)
 	middle.get_parent().get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# The first pick (0.38.3, 0.39: make it obvious): a banner over everything until VEGA or VOSS is chosen.
-	_banner = _heading("CHOOSE YOUR FIRST CHARACTER: VEGA (Nova) or VOSS (Exion)")
-	_banner.add_theme_font_size_override("font_size", 26)
-	_banner.add_theme_color_override("font_color", HudStyle.BRASS)
-	_banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_banner = UiKit.tag("CHOOSE YOUR FIRST CHARACTER: VEGA (NOVA) OR VOSS (EXION)", HudStyle.BRASS)
+	_banner.size_flags_horizontal = Control.SIZE_FILL
+	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	middle.add_child(_banner)
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 14)
 	middle.add_child(top)
-	top.add_child(_build_preview())
+	var stage := PanelContainer.new()
+	stage.add_theme_stylebox_override("panel", UiKit.box(Color("15171a"), Color.BLACK, 3, 3))
+	stage.add_child(UiKit.glow(HudStyle.BRASS, 0.3, Vector2(0.5, 0.6)))
+	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	stage.add_child(_build_preview())
+	# (0.40.33) the left column: the character big, then their skins (or what unlocking them needs) under it.
+	var showroom := VBoxContainer.new()
+	showroom.custom_minimum_size = Vector2(270, 0)
+	showroom.add_theme_constant_override("separation", 8)
+	showroom.add_child(stage)
+	top.add_child(showroom)
 	var titles := VBoxContainer.new()
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	titles.add_theme_constant_override("separation", 6)
 	top.add_child(titles)
-	_name = _heading("")
-	_name.add_theme_font_size_override("font_size", 44)
+	_name = UiKit.heading("", 50)
 	titles.add_child(_name)
-	_role = _text(20, HudStyle.BRASS)
+	_role = UiKit.note("", HudStyle.BRASS)
 	titles.add_child(_role)
-	_level = _text(20)
-	titles.add_child(_level)
+	var level_row := HBoxContainer.new()
+	level_row.add_theme_constant_override("separation", 10)
+	titles.add_child(level_row)
+	var badge := PanelContainer.new()
+	badge.add_theme_stylebox_override("panel", UiKit.box(HudStyle.BRASS, Color.BLACK, 3, 3, 8))
+	level_row.add_child(badge)
+	_level_badge = UiKit.heading("", 30, HudStyle.DEEP)
+	_level_badge.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
+	badge.add_child(_level_badge)
+	var level_words := VBoxContainer.new()
+	level_words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	level_words.alignment = BoxContainer.ALIGNMENT_CENTER
+	level_row.add_child(level_words)
+	_level = UiKit.note("", HudStyle.INK)
+	level_words.add_child(_level)
+	_xp_bar = UiKit.bar(0.0)
+	level_words.add_child(_xp_bar)
+	_skins_title = UiKit.note("SKINS", HudStyle.INK_DIM)
+	showroom.add_child(_skins_title)
 	_skins = HFlowContainer.new()
-	_skins.add_theme_constant_override("separation", 6)
-	titles.add_child(_skins)
+	_skins.add_theme_constant_override("h_separation", 6)
+	_skins.add_theme_constant_override("v_separation", 6)
+	showroom.add_child(_skins)
 	_needs = VBoxContainer.new()
-	titles.add_child(_needs)
-	_bio = _text(16, HudStyle.INK_DIM)
-	middle.add_child(_bio)
-	_traits = VBoxContainer.new()
-	_traits.add_theme_constant_override("separation", 2)
-	middle.add_child(_traits)
-	_passive = _text(18)
-	middle.add_child(_passive)
+	showroom.add_child(_needs)
+	_bio = UiKit.note("", HudStyle.INK_DIM, true)
+	titles.add_child(_bio)
+	_traits = GridContainer.new()
+	_traits.columns = 1
+	_traits.add_theme_constant_override("h_separation", 6)
+	_traits.add_theme_constant_override("v_separation", 6)
+	titles.add_child(_traits)
+	var passive_box := PanelContainer.new()
+	passive_box.add_theme_stylebox_override("panel", UiKit.box(HudStyle.DEEP, Color.BLACK, 2, 2, 10))
+	titles.add_child(passive_box)
+	var passive_row := HBoxContainer.new()
+	passive_row.add_theme_constant_override("separation", 10)
+	passive_box.add_child(passive_row)
+	passive_row.add_child(PixelIcons.rect("star", 3))
+	_passive = UiKit.note("", HudStyle.INK, true)
+	_passive.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	passive_row.add_child(_passive)
+	var gap := Control.new()
+	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	middle.add_child(gap)
 	_action = Button.new()
 	_action.name = "Action"
 	_action.focus_mode = Control.FOCUS_NONE
 	_action.custom_minimum_size = Vector2(0, 52)
-	LootUI.style_button(_action, 26)
+	LootUI.style_button(_action, 30, HudStyle.HAZARD)
 	_action.pressed.connect(_on_action)
 	middle.add_child(_action)
-	_status = _text(16, HudStyle.INK_DIM)
+	_status = UiKit.note("", HudStyle.INK_DIM, true)
 	middle.add_child(_status)
-	var note := _text(13, Color(1, 1, 1, 0.5))
-	note.text = "Traits grow from level 1 to 20, the good and the bad. Level by playing raids as them. Upgrade points are shared: any character earns them (2 at level 10, 3 at level 20, 2 for each expedition escape, up to 10 per character) and you spend them on whoever you like."
-	middle.add_child(note)
+	var note := UiKit.note("Traits grow from level 1 to 20, the good and the bad. Level by playing raids as them. Upgrade points are shared: any character earns them (2 at level 10, 3 at level 20, 2 for each expedition escape, up to 10 per character) and you spend them on whoever you like.", Color(HudStyle.INK, 0.45), true)
 
 	var right := _panel(columns, SIDE_WIDTH)
 	right.add_child(_heading("UPGRADES"))
-	_points = _text(20, HudStyle.BRASS)
-	right.add_child(_points)
+	var points_row := HBoxContainer.new()
+	points_row.add_theme_constant_override("separation", 10)
+	right.add_child(points_row)
+	_points_big = UiKit.heading("0", 50, HudStyle.BRASS)
+	points_row.add_child(_points_big)
+	var points_words := VBoxContainer.new()
+	points_words.alignment = BoxContainer.ALIGNMENT_CENTER
+	points_row.add_child(points_words)
+	points_words.add_child(UiKit.note("POINTS TO SPEND", HudStyle.INK))
+	_points = UiKit.note("", HudStyle.INK_DIM)
+	points_words.add_child(_points)
 	_reset = Button.new()
 	_reset.name = "SkillTreeButton"
 	_reset.text = "OPEN SKILL TREE"
 	_reset.focus_mode = Control.FOCUS_NONE
-	_reset.custom_minimum_size = Vector2(0, 64)
-	LootUI.style_button(_reset, 24)
+	_reset.custom_minimum_size = Vector2(0, 56)
+	LootUI.style_button(_reset, 30, HudStyle.FACE_HI)
 	_reset.pressed.connect(open_tree)
 	right.add_child(_reset)
 	_spend = VBoxContainer.new()
-	_spend.add_theme_constant_override("separation", 4)
+	_spend.add_theme_constant_override("separation", 8)
 	right.add_child(_spend)
+	right.add_child(note)   # (how points work: under the upgrades, out of the middle's way)
 	tree = SkillTree.new(self)
 	add_child(tree)
 
 
-## The character, drawn by its own little camera in its own world (like the stash screen's).
-func _build_preview() -> SubViewportContainer:
-	var holder := SubViewportContainer.new()
-	holder.stretch = true
-	holder.custom_minimum_size = Vector2(190, 250)
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+## The character, drawn by its own little camera in its own world (like the stash screen's). (0.40.33, owner: the
+## model "seems like a placeholder") lit like a showroom: a warm key light with shadows, a cool rim light from behind
+## to pick the outline out of the dark, a soft spot on the floor, smoothed edges, and the character idles and turns
+## slowly. Drag it to turn it yourself.
+const TURN_SWAY := 0.35        # radians either side of facing the camera, while idling
+const TURN_SPEED := 0.45       # how fast the sway goes (radians of the sine per second)
+const DRAG_TURN := 0.012       # radians per pixel dragged
+const IDLE_AFTER_DRAG := 2.5   # seconds before it starts swaying again after a drag
+var _stance: BodyPose
+var _time := 0.0
+var _turn := -0.5
+var _dragged := 0.0
+
+
+func _build_preview() -> TextureRect:
+	# A picture of the little world rather than a SubViewportContainer, whose size would follow the world's and
+	# push the column wider each time a character's words are longer.
+	var holder := TextureRect.new()
+	holder.custom_minimum_size = Vector2(240, 280)
+	holder.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	holder.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	holder.mouse_filter = Control.MOUSE_FILTER_STOP
+	holder.mouse_default_cursor_shape = Control.CURSOR_DRAG
+	holder.tooltip_text = "Drag to turn"
+	holder.gui_input.connect(_drag_model)
 	_view = SubViewport.new()
 	_view.own_world_3d = true
 	_view.transparent_bg = true
-	_view.size = Vector2i(190, 250)
-	_view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	_view.msaa_3d = Viewport.MSAA_4X
+	_view.size = Vector2i(300, 400)
+	_view.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE
 	holder.add_child(_view)
+	holder.texture = _view.get_texture()
+	holder.resized.connect(func() -> void: _view.size = Vector2i(maxi(int(holder.size.x), 8), maxi(int(holder.size.y), 8)))
 	var camera := Camera3D.new()
 	camera.fov = 30.0
-	var eye := Vector3(0, 1.25, 5.6)
-	camera.transform = Transform3D(Basis.looking_at(Vector3(0, 1.1, 0) - eye), eye)
+	var eye := Vector3(0, 1.15, 5.6)
+	camera.transform = Transform3D(Basis.looking_at(Vector3(0, 0.93, 0) - eye), eye)
 	_view.add_child(camera)
-	var light := DirectionalLight3D.new()
-	light.rotation = Vector3(-0.7, 0.5, 0)
-	_view.add_child(light)
+	var key := DirectionalLight3D.new()
+	key.rotation = Vector3(deg_to_rad(-35), deg_to_rad(-50), 0)
+	key.light_color = Color(1.0, 0.94, 0.84)
+	key.light_energy = 0.95
+	key.shadow_enabled = true
+	key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	key.directional_shadow_max_distance = 8.0
+	_view.add_child(key)
+	var rim := DirectionalLight3D.new()
+	rim.rotation = Vector3(deg_to_rad(-15), deg_to_rad(135), 0)
+	rim.light_color = Color(0.62, 0.74, 1.0)
+	rim.light_energy = 1.6
+	_view.add_child(rim)
 	var environment := WorldEnvironment.new()
 	environment.environment = Environment.new()
+	environment.environment.background_mode = Environment.BG_CLEAR_COLOR
 	environment.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.environment.ambient_light_color = Color(0.75, 0.75, 0.8)
+	environment.environment.ambient_light_color = Color(0.55, 0.57, 0.66)
+	environment.environment.ambient_light_energy = 0.6
 	_view.add_child(environment)
+	# The floor: a round dark spot that fades out, and a plain floor that only takes the shadow.
+	var spot := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2.2, 2.2)
+	quad.orientation = PlaneMesh.FACE_Y
+	spot.mesh = quad
+	var g := Gradient.new()
+	g.set_color(0, Color(0, 0, 0, 0.75))
+	g.set_color(1, Color(0, 0, 0, 0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	var spot_look := StandardMaterial3D.new()
+	spot_look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	spot_look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	spot_look.albedo_texture = tex
+	spot.material_override = spot_look
+	spot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	spot.position.y = 0.005
+	_view.add_child(spot)
+	var floor := MeshInstance3D.new()
+	var plane := QuadMesh.new()
+	plane.size = Vector2(6, 6)
+	plane.orientation = PlaneMesh.FACE_Y
+	floor.mesh = plane
+	var floor_look := StandardMaterial3D.new()
+	floor_look.shadow_to_opacity = true   # see-through, except where the character's shadow falls
+	floor_look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	floor_look.albedo_color = Color(0, 0, 0, 1)
+	floor.material_override = floor_look
+	floor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_view.add_child(floor)
 	return holder
+
+
+func _drag_model(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and (event as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT:
+		_turn += (event as InputEventMouseMotion).relative.x * DRAG_TURN
+		_dragged = IDLE_AFTER_DRAG
+	elif event is InputEventScreenDrag:
+		_turn += (event as InputEventScreenDrag).relative.x * DRAG_TURN
+		_dragged = IDLE_AFTER_DRAG
+
+
+func _process(delta: float) -> void:
+	if not is_visible_in_tree() or _view == null:
+		return
+	var model := _view.get_node_or_null("Character") as Node3D
+	if model == null:
+		return
+	if _dragged > 0.0:
+		_dragged -= delta
+	else:
+		_time += delta
+		# ease back towards the idle sway, so it never snaps after a drag
+		_turn = lerp_angle(_turn, sin(_time * TURN_SPEED) * TURN_SWAY - 0.5, 1.0 - exp(-delta * 1.5))
+	model.rotation.y = PI + _turn
+	if _stance != null:
+		_stance.update(delta)
+		_relax(model)
+
+
+## A relaxed stand on top of the plain one: arms a little out and bent, breathing, the head looking about a bit.
+func _relax(model: Node3D) -> void:
+	var breath := sin(_time * 1.7)
+	var nudge := {"ArmL": Vector3(-4.0, 0, -5.0 - breath), "ArmR": Vector3(3.0, 0, 5.0 + breath),
+		"ElbowL": Vector3(-14.0, 0, 0), "ElbowR": Vector3(-10.0, 0, 0),
+		"Spine": Vector3(1.5 * breath, 0, 0), "Neck": Vector3(-2.0 * breath, 6.0 * sin(_time * 0.37), 0)}
+	for joint: String in nudge:
+		var node := model.find_child(joint, true, false) as Node3D
+		if node != null:
+			node.rotation += (nudge[joint] as Vector3) * (PI / 180.0)
 
 
 func _show_model(id: String, skin: String) -> void:
@@ -169,11 +350,14 @@ func _show_model(id: String, skin: String) -> void:
 	var model := PlayableModels.make(id, skin)
 	model.name = "Character"
 	model.set_meta("who", id + "/" + skin)
-	model.rotation.y = PI + 0.35
+	model.rotation.y = PI + _turn
 	_view.add_child(model)
-	var stance := BodyPose.new(model)
-	stance.armed = false
-	stance.update(0.0)
+	for m: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false):
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_stance = BodyPose.new(model)
+	_stance.armed = false
+	_stance.update(0.0)
+	_relax(model)
 
 
 func _panel(parent: Control, width: float) -> VBoxContainer:
@@ -192,18 +376,7 @@ func _panel(parent: Control, width: float) -> VBoxContainer:
 
 
 func _heading(text: String) -> Label:
-	var label := Label.new()
-	label.text = text
-	HudStyle.style_label(label, 30)
-	return label
-
-
-func _text(size: int, color := HudStyle.INK) -> Label:
-	var label := Label.new()
-	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_color_override("font_color", color)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	return label
+	return UiKit.heading(text, 30)
 
 
 func open() -> void:
@@ -228,10 +401,17 @@ func refresh() -> void:
 	var state := Profile.characters
 	for id: String in _list:
 		var button: Button = _list[id]
-		var tag := " (PLAYING)" if state["selected"] == id and state.get("picked", true) else ("" if _unlocked(id) and state.get("picked", true) else " (LOCKED)")
+		var tag := "PLAYING" if state["selected"] == id and state.get("picked", true) else ("READY" if _unlocked(id) and state.get("picked", true) else "LOCKED")
 		if not state.get("picked", true) and Characters.STARTERS.has(id):
-			tag = " (CHOOSE)"
-		button.text = str(Characters.LIST[id]["name"]) + tag
+			tag = "CHOOSE"
+		var chip := button.find_child("State", true, false) as Label
+		chip.text = tag
+		chip.add_theme_stylebox_override("normal", UiKit.box({"PLAYING": UiKit.CLAIM_GREEN, "CHOOSE": HudStyle.BRASS, "READY": HudStyle.FACE_HI}.get(tag, Color("4a4f55")), Color.BLACK, 2, 2, 8))
+		chip.add_theme_color_override("font_color", HudStyle.DEEP if tag in ["PLAYING", "CHOOSE"] else HudStyle.INK)
+		var face := button.find_child("Face", true, false) as TextureRect
+		face.texture = UiKit.portrait_texture(id, Characters.skin_of(state, id))
+		face.modulate = Color(1, 1, 1, 1) if tag != "LOCKED" else Color(0.55, 0.55, 0.6, 0.8)
+		button.tooltip_text = "%s (%s)" % [Characters.LIST[id]["name"], tag.to_lower()]
 		button.button_pressed = id == showing
 	var info: Dictionary = Characters.LIST[showing]
 	var c := Characters.char_of(state, showing)
@@ -240,7 +420,10 @@ func refresh() -> void:
 	_role.text = str(info["role"]) + (" · %s" % side.to_upper() if side != "" else "")
 	var lv := Characters.level(state, showing)
 	var bar := Characters.level_progress(int(c["xp"]))
-	_level.text = "Level %d / %d" % [lv, Characters.MAX_LEVEL] + ("  ·  %d / %d XP" % [bar[0], bar[1]] if int(bar[1]) > 0 else "  ·  top level")
+	_level_badge.text = "LV %d" % lv
+	_level.text = "LEVEL %d OF %d" % [lv, Characters.MAX_LEVEL] + ("  ·  %d / %d XP" % [bar[0], bar[1]] if int(bar[1]) > 0 else "  ·  TOP LEVEL")
+	_xp_bar.set_meta("fraction", float(bar[0]) / float(bar[1]) if int(bar[1]) > 0 else 1.0)
+	_xp_bar.queue_redraw()
 	_bio.text = str(info["bio"])
 	var picked: bool = state.get("picked", true)
 	_banner.visible = not picked
@@ -249,41 +432,69 @@ func refresh() -> void:
 	for child in _skins.get_children():
 		child.queue_free()
 	for option: String in Characters.SKINS[showing]:
+		# (0.40.32) A tile with the skin's picture, edged and tinted in its rarity's colour (the owner liked the
+		# colours), a lock on shop skins you don't own. Pressing a locked one tries it on.
 		var b := Button.new()
 		b.name = "Skin_" + option
 		var locked := WalletRules.skin_locked(showing, option, Characters.owned_skins())
 		var shop_item: Dictionary = WalletRules.SHOP.get(WalletRules.skin_id(showing, option), {})
-		b.text = option.to_upper() + (" (SHOP)" if locked else "")
+		var color: Color = WalletRules.RARITY[shop_item["rarity"]]["color"] if not shop_item.is_empty() else HudStyle.FACE_HI
 		b.toggle_mode = true
+		b.custom_minimum_size = Vector2(62, 84)
+		UiKit.card_style(b, color, color.darkened(0.7) if not shop_item.is_empty() else UiKit.PANEL_DARK)
 		b.button_pressed = option == (_preview_skin if _preview_skin != "" else skin)
-		b.focus_mode = Control.FOCUS_NONE
-		var face: Color = WalletRules.RARITY[shop_item["rarity"]]["color"].darkened(0.45) if not shop_item.is_empty() else HudStyle.FACE
-		LootUI.style_button(b, 14, face)
+		b.tooltip_text = option.to_upper() + (" (%s, in the SHOP)" % WalletRules.RARITY[shop_item["rarity"]]["name"] if locked else "")
+		var pic := UiKit.portrait(showing, option)
+		pic.set_anchors_preset(Control.PRESET_FULL_RECT)
+		pic.offset_left = 3
+		pic.offset_top = 3
+		pic.offset_right = -3
+		pic.offset_bottom = -5
+		b.add_child(pic)
+		if locked:
+			var lock := PixelIcons.rect("lock", 2)
+			lock.position = Vector2(4, 4)
+			b.add_child(lock)
 		b.disabled = not _unlocked(showing)
 		b.pressed.connect(func() -> void: pick_skin(option))
 		_skins.add_child(b)
 	_skins.visible = _unlocked(showing)
+	_skins_title.visible = _skins.visible
 	for child in _needs.get_children():
 		child.queue_free()
 	if not _unlocked(showing) and not (not picked and Characters.STARTERS.has(showing)):
-		var head := _text(16, HudStyle.BRASS)
-		head.text = "TO UNLOCK:"
+		var head := UiKit.note("TO UNLOCK:", HudStyle.BRASS)
 		_needs.add_child(head)
 		for need: Array in Characters.requirements(state, showing, Profile.money, Profile.trader_levels, _held()):
-			var row := _text(16, HudStyle.LIFE if need[1] else HudStyle.BLOOD)
-			row.text = ("DONE  " if need[1] else "NEEDED  ") + str(need[0])
+			var row := UiKit.note(("DONE  " if need[1] else "NEEDED  ") + str(need[0]), HudStyle.LIFE if need[1] else HudStyle.BLOOD, true)
 			_needs.add_child(row)
 	for child in _traits.get_children():
 		child.queue_free()
 	for i in 4:
 		var stat := str(info["traits"][i][0])
 		var value := Characters.trait_value(showing, c, i)
-		var row := _text(18, HudStyle.LIFE if i < 2 else HudStyle.BLOOD)
-		row.text = "%s%.1f%%  %s" % ["+" if value >= 0.0 else "", value * 100.0, Characters.STAT_NAMES[stat]]
-		_traits.add_child(row)
+		# A chip per trait: the number big, in green (good) or red (the downside), what it changes under it.
+		var good := i < 2
+		var chip := PanelContainer.new()
+		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var edge := UiKit.box(Color(HudStyle.LIFE if good else HudStyle.BLOOD, 0.12), Color.BLACK, 2, 2, 10)
+		edge.border_width_left = 5
+		edge.border_color = Color.BLACK
+		chip.add_theme_stylebox_override("panel", edge)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		chip.add_child(row)
+		var number := UiKit.heading("%s%.1f%%" % ["+" if value >= 0.0 else "", value * 100.0], 30, HudStyle.LIFE if good else HudStyle.BLOOD)
+		number.custom_minimum_size.x = 96
+		row.add_child(number)
+		var what := UiKit.note(str(Characters.STAT_NAMES[stat]).to_upper(), HudStyle.INK, true)
+		what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		what.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		row.add_child(what)
+		_traits.add_child(chip)
 	var passive: Dictionary = Characters.PASSIVES[info["passive"]]
 	var rank := Characters.passive_rank(c)
-	_passive.text = "%s (rank %d): %s %s" % [passive["name"], rank, passive["about"], passive["rank_text"][rank - 1]]
+	_passive.text = "%s  ·  RANK %d / 3\n%s %s" % [str(passive["name"]).to_upper(), rank, passive["about"], passive["rank_text"][rank - 1]]
 	if state["selected"] == showing and state.get("picked", true):
 		_action.text = "PLAYING"
 		_action.disabled = true
@@ -309,18 +520,22 @@ func _fill_points(c: Dictionary, unlocked: bool) -> void:
 	for child in _spend.get_children():
 		child.queue_free()
 	var state := Profile.characters
-	_points.text = "%d points to spend (%d of %d earned)" % [Characters.points_left(state, showing), Characters.char_earned(c), Characters.MAX_POINTS]
+	_points_big.text = str(Characters.points_left(state, showing))
+	_points.text = "%d OF %d EARNED" % [Characters.char_earned(c), Characters.MAX_POINTS]
 	var info: Dictionary = Characters.LIST[showing]
 	for key: String in ["u0", "u1", "p"]:
 		var spent := int(c["spent"].get(key, 0))
-		var row := _text(15, HudStyle.INK if spent > 0 else HudStyle.INK_DIM)
+		var words: String
+		var meter: Control
 		if key == "p":
-			row.text = "%s: rank %d / 3" % [Characters.PASSIVES[info["passive"]]["name"], Characters.passive_rank(c)]
+			words = "%s  %d / 3" % [str(Characters.PASSIVES[info["passive"]]["name"]).to_upper(), Characters.passive_rank(c)]
+			meter = UiKit.meter(3, Characters.passive_rank(c), HudStyle.BRASS)
 		else:
 			var index := 0 if key == "u0" else 1
-			row.text = "Boost %s: %d / %d" % [Characters.STAT_NAMES[str(info["traits"][index][0])], spent, Characters.UPSIDE_MAX]
-		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_spend.add_child(row)
+			words = "BOOST %s  %d / %d" % [str(Characters.STAT_NAMES[str(info["traits"][index][0])]).to_upper(), spent, Characters.UPSIDE_MAX]
+			meter = UiKit.meter(Characters.UPSIDE_MAX, spent, HudStyle.LIFE)
+		_spend.add_child(UiKit.note(words, HudStyle.INK if spent > 0 or key == "p" else HudStyle.INK_DIM, true))
+		_spend.add_child(meter)
 	_reset.disabled = false
 	_reset.tooltip_text = "" if unlocked else "Look around the tree; unlock %s to spend points." % info["name"]
 

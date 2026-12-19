@@ -698,10 +698,13 @@ def prop_loot(m):
     x0, x1 = min(p[0] for p in pts) - 1, max(p[0] for p in pts) + 1
     z0, z1 = min(p[1] for p in pts) - 1, max(p[1] for p in pts) + 1
     inside = [l for l in loot if l[0] not in PROP_OF and x0 < l[2] < x1 and z0 < l[4] < z1]
-    for b, kind in m["boxes"]:
+    path = os.path.join(MODEL_JSON_DIR, m["name"] + "_loot.json")   # (the ones the game draws, with moving parts)
+    drawn_by_game = {r["n"]: r for r in json.load(open(path))["props"]} if m["hide"] and os.path.exists(path) else {}
+    for idx, (b, kind) in enumerate(m["boxes"]):
         if kind not in PROP_LOOT:
             continue
         table, shown, lo, hi = PROP_LOOT[kind]
+        ours = drawn_by_game.get(idx)
         # (Another piece drawn round it, like the motel's aid table over a dresser, is what you see and look at.)
         b = next((o for o, k in m["boxes"] if k and k != kind and o[6] == b[6] and all(
             abs(o[i] - b[i]) + b[i + 3] / 2 <= o[i + 3] / 2 + 0.001 for i in range(3))), b)
@@ -712,7 +715,7 @@ def prop_loot(m):
         place = near[7] if math.hypot(near[2] - x, near[4] - z) < 60 else ""
         n = sum(1 for l in loot if l[0].startswith(place + "_Prop")) + 1
         name = f"{place}_Prop{n}"
-        PROP_OF[name] = (shown, b[3:6], lo, hi)
+        PROP_OF[name] = (shown, b[3:6], lo, hi, (kind, ours["front"]) if ours else None)
         loot.append((name, table, x, y, z, (m["turned"] + b[6]) % 360.0, table, place))
 
 
@@ -801,9 +804,10 @@ def prop_lines(name, kind, place):
     """The look of a container, or (a searchable prop, PROP_OF) its name, box and roll."""
     if name not in PROP_OF:
         return [f'metadata/look = "{loot_look(place, kind, name)}"']
-    shown, size, lo, hi = PROP_OF[name]
+    shown, size, lo, hi, drawn = PROP_OF[name]
     return [f'display_name = "{shown}"', f"min_items = {lo}", f"max_items = {hi}",
-            f"metadata/prop = Vector3({fmt(size[0])}, {fmt(size[1])}, {fmt(size[2])})"]
+            f"metadata/prop = Vector3({fmt(size[0])}, {fmt(size[1])}, {fmt(size[2])})"] + (
+        [f'metadata/prop_kind = "{drawn[0]}"', f'metadata/prop_front = "{drawn[1]}"'] if drawn else [])
 
 
 def add_loot(place, kind, x, z, y=0.0, yaw=0.0, look=None, table=None):

@@ -7,6 +7,185 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.35 (AI cleanup: cleaner behaviour)
+Part B of the enemy AI cleanup (plan: https://claude.ai/artifact/PEQVHvqza9vCWdmrZrVj2f); the owner picked "build all
+of part B" (2026-12-19). No accuracy, health or damage numbers changed.
+- **Shot AI fire back on cover runs** (owner: a scav he shot walked 5-7 s to cover and never fired back): on the way to
+  cover it re-checks every half second; seeing you in range with the cover still more than 2 s off, it fires back on
+  the move at half its accuracy (`RUN_AND_GUN_ACCURACY`). Right after a hit it only takes cover within about 6 m of
+  walking (`HIT_COVER_RADIUS`); none that close, it fights where it is. Badly hurt, it runs to cover 20% faster.
+  Coming at it on such a run still makes it stop and fight.
+- **Healing:** it turns to face you if you show up, and stops patching up to fight if you come within 12 m.
+- **Holding in cover:** you walk up within 12 m, it fights instead of waiting out the hold.
+- **Closing in from far off:** it no longer backs away to hide when the only cover is behind it.
+- **Looking around:** searching and hunting AI sweep about 70 degrees each way with short pauses instead of spinning
+  at a constant speed; AI held back on alert turn smoothly to the trouble and keep watching it.
+- **No spawns in sight:** with no hidden spawn point free, a scav waits a few seconds and tries again instead of
+  appearing in view (beyond 18 m) of a player.
+- **AI PMCs:** on their way out they note noises but keep going (no leaving the extract to check a footstep); once
+  their places are searched or their pockets are full they head out 20 s later (`DONE_LEAVE`) instead of re-searching
+  empty boxes; held back from chasing another AI (`CHASE_LEASH`) they take cover instead of standing in the open; the
+  route wait near other AI is 7 s (was 20, `ROUTE_WAIT`); and they keep a new leg at least 3 s near other AI unless
+  they're closing in fast (`LEG_MIN`).
+- AI PMCs hide only once each time they lose sight of a foe (hiding again and again restarted the lost-sight clock,
+  so in fights with other AI they never gave up: a Frontlines report showed 4x the fighting time before this).
+  Report (4 Frontlines raids, 12 bots): 84 s fighting per raid (main 82), 4 extracted (main 5).
+- Smoke `ai_cleanup` checks the cover run, holding and the look-around.
+## 0.40.34 (Built-in cabinets open too)
+The owner (2026-12-19, after 0.40.26): the drawers, lockers and trunks drawn into the building models should open like
+the other containers. 95 of Frontlines' 104 searchable props are now drawn by the game with moving parts instead of
+by the building model:
+- **What each one is:** filing cabinets (the town hall, offices, police, bank, school, grocery; the junk office's row;
+  the pharmacy's wall of medicine drawers is five), dressers (nightstands, motel dressers as a pair, vanities, the
+  plan chests, the record cabinet, the fisher's drawers), chests (trunks, toy chests, footlockers), rows of staff
+  lockers (school, police, grocery), wardrobes (the fisher's, the trapper's hutch as two), the garage's tool chest,
+  hard cases (ammo crates and cans, the town hall's supply crates), cargo crates (the cabin loft) and the small safes.
+  Each fills the box the old piece stood in, facing into the room; wide ones are a row.
+- They block you and stop bullets as before (the nightstands' and vanities' old drawn shapes did that; their boxes do
+  now). Loot, names and amounts are unchanged.
+- Left as drawn: the trapper's raised cache, the depot's crate piles and the coolers and freezers (nothing fits them).
+- **Lids open to just short of upright** (85°, was 110°): most containers stand against a wall, and a lid swinging
+  past upright went into it.
+- How: `make_building.py` LOOT_PROP_KINDS are left out of the model and listed in `<name>_loot.json` (box, front);
+  `gen_old_bloxov.py` gives their containers `prop_kind`/`prop_front`; `LootContainer.PROP_LOOKS` picks the look and
+  `_stretch` fits it (lids and doors stay square while they swing). 19 buildings rebuilt, far meshes re-baked.
+  `tools/window_audit.gd` skips the new sidecars and Riptide's openings (it stopped with an error on them).
+
+## 0.40.33 (A showroom for the characters)
+The owner (2026-12-19): on the Characters screen the character "seems like it's a placeholder". The character now
+stands big in a showroom on the left of their page: a warm key light with shadows and a cool light from behind, a soft
+spot on the floor, smoothed edges, a relaxed stand (arms loose, breathing, looking about) and a slow turn to and fro.
+Drag it (or swipe on a phone) to turn it yourself. Their skins, or what unlocking them needs, sit under the picture; the
+level, story, traits and passive are beside it, so every character's page fits the screen. Looks only.
+`tools/shop_view.gd` also shoots every character's page.
+
+## 0.40.32 (Characters and traders in the SHOP's look)
+The owner (2026-12-18) on 0.40.27: "looks so fire, continue with the trader and character screens and anything else
+missed"; the small yellow POPULAR / BEST VALUE tags "look a little weird".
+- **Gem pack tags:** POPULAR and BEST VALUE are brass banners across the card in the big pixel font (the skin cards'
+  rarity tags too).
+- **Characters:** each character is a card with their picture (in the skin they wear) and a PLAYING / READY / CHOOSE /
+  LOCKED tag. The middle has a level badge and XP bar, skins as picture tiles edged in their rarity colour (a lock on
+  shop skins you don't own; pressing one still tries it on), traits as green and red number chips, the passive on its
+  own card, and PLAY AS / CHOOSE / UNLOCK as a big yellow button. Upgrades show points to spend as a big number and
+  each upgrade as a row of blocks. All words in the pixel font.
+- **Traders:** the open trader's tab is lit, the level is a brass badge and a row of blocks, prices have a cash icon (a
+  lock and the level when it's not open yet), SELL buttons are green with a cash icon, and quests sit on dark cards
+  with the reward in brass and a progress bar, in the pixel font (the trader column beside the stash too).
+- Pictures of every skin now (`tools/gen_skin_portraits.gd`, was gen_shop_portraits; `assets/textures/skins/`).
+  The screens' shared pieces are in the new `scripts/ui_kit.gd`. `tools/shop_view.gd` also shoots these two screens.
+
+
+## 0.40.31 (Clean movement: jump, vault, ladders, rubble, stairs)
+The owner (2026-12-18): jumping and vaulting feel "clunky", "you shouldn't be able to just fully jump on cars", rubble
+should be walked over holding W, and walking up the station's steps got stuck at the last stair. Plan with numbers in
+the thread, measured with a ladder audit and a vault audit of all three maps.
+- **Walking over things:** steps up to knee high (0.6 m, was 0.35 m) are walked over, so rubble chunks no longer stop
+  you; the eyes ease up over a moment instead of popping. The station's steps end 0.26 m under the platform (the
+  slope made it 0.44 m from the feet): walked up now. Vaulting starts above that (0.6 m, was 0.5 m).
+- **Jumping:** about 0.8 m high (was 1 m), gravity x1.35 on the way down (less floaty), the
+  0.25 s jump cooldown counts from landing (was 0.45 s from takeoff, which ate quick jumps), and a press up to 0.2 s
+  before landing still jumps (was 0.15 s).
+- **Vaulting:** Space at cover vaults when walking in or standing facing it (W no longer needed); reach 0.9 m (was
+  0.7 m), 1.1 m sprinting. Space pressed or held in the air at a ledge climbs it. Your speed carries in and out (a
+  sprint vault takes 0.35 s, walking 0.45 s; climbing on 0.55 s, was 0.7 s, and you walk on instead of stopping dead).
+  One smooth move (`Vault.glide_at`) with a small dip and tilt of the view.
+- **Cars:** Space climbs you onto a car (owner: "make the vault on top instead of over"); a jump from the ground
+  doesn't reach a car roof.
+- **Ladders:** climbing out at the top is one glide that hands you off walking (it raced, stopped dead and bobbed over
+  the floor); getting on from the top takes 0.7 s (was 0.5 s, a 180-degree spin); no sideways glide after grabbing;
+  climbing eases in and out over about 0.1 s (was 0.05 s); Space lets go with a small hop back (up 2.6 m/s, was 1.5).
+- Smoke test `step_over`: rubble walked over, a 0.75 m wall not, the station's lip, a ledge caught mid-jump, a car
+  climbed onto with Space and not jumped onto. `jump` now expects about 0.8 m.
+## 0.40.30 (Loading screens for every map)
+The owner (2026-12-18): every raid showed the Frontlines picture, which was confusing. Riptide (the Leviathan from
+the sea, storm look) and The Park (bumper cars, wheel and tower, dusk look) now have their own loading picture and
+map name (`LoadingScreen.MAP_SCREENS`, picked by `RaidMap.scene_path`; owner picked Riptide B, Park A). Frontlines
+is unchanged. Pictures come from `tools/render_loading.gd`.
+
+## 0.40.29 (The garage lines up)
+The owner (2026-12-18): the garage "just sits in the corner looking in one direction, not even flush in the corner",
+when every other way out of the hall is a straight tunnel. Three layouts were drawn (project file
+`hideout/garage-entrance/options.png`); the owner picked A, straight out of the corner.
+- The garage tunnel now runs straight out from the hall's middle through the north-east corner (`GARAGE_D` in
+  `art_source/scripts/make_hideout.py`), its concrete mouth set into the rock like the other four, so from the war
+  table you look straight down it at the truck and its shutter. Everything in it (bay lines, shutter, tyres, toolbench,
+  crates, generator, work lamps, the truck's spot and its USE spot) is placed along it with `garage_at(u, a)`.
+- The quests board moved a little west (3.2, -7.2), out of the line from the war table down the garage.
+- A tunnel on the slant gets collision boxes turned along it (`Tunnel.rows`), not their axis-aligned bounds (which
+  would have filled it). The generator can stand turned (`LIFE` `generator_dir`: its fan, guard and exhaust follow,
+  and the crew's mechanic kneels on its near side).
+- Nav and roof re-baked. Looks only: nothing synced, nothing on the server, no gameplay change.
+- The smoke test's watchdog is 900 game seconds (was 600): the test now runs about 550, and a Windows CI run hit the
+  limit part-way through with no error.
+
+## 0.40.28 (AI cleanup: bug fixes)
+The owner (2026-12-18) asked for the AI of every enemy to be cleaned up so it feels real ("scavs need to be easy, but
+they need to feel real"). An audit of scavs, Raiders, snipers, the bosses and AI PMCs found these bugs, where the AI
+didn't do what it was built to do. No accuracy, damage or behaviour numbers changed; the behaviour changes from the
+audit wait for the owner (plan: https://claude.ai/artifact/PEQVHvqza9vCWdmrZrVj2f).
+- A bash wound up and then cut off (lost sight, off to cover) froze half-done: that AI never healed again and could
+  land the bash later from any range. It's dropped now.
+- Suppressing fire: it no longer starts on a spot behind a wall (bursts into the wall), no longer comes back after a
+  heal to fire at an old spot, what it saw while in cover counts (no pinning down a spot it saw you leave), and its
+  shots break glass like aimed ones.
+- Snipers (and Volt) that lost you spun on the spot for up to 30 s; they now look out slowly as on their perch.
+- Cover only counts as full standing cover if it hides the head too: behind chest-high walls the AI crouches instead
+  of standing with its head showing.
+- Pushing AI no longer walk sideways or backwards across your view while firing (the 0.12.28 rule now covers pushes).
+- A hit taken during a cover run no longer makes it think it was sniped later (and hide for 20 s).
+- A duo partner or guard whose leader died could walk off to the map's middle; it starts its own patrol.
+- A call for help in an AI PMC fight could use up the fight's one helper on an AI that then didn't come.
+- AI checking a far noise gave up halfway (a flat 15 s); now they get the walk's time, and a new noise restarts it.
+- The spawner retried a spawn with no safe spot every frame, and a Raider waiting for a spot held up every scav.
+- An AI that heard a noise while searching a container stayed slow to spot you on its way over.
+- On stairs and in buildings with floors, a spot right above or below counted as reached.
+- A far gunshot made an AI PMC finish searching a container instantly.
+- Cover search skips path work for spots that can't beat the best one so far (less server time).
+- Smoke section `ai_cleanup`; the senses section's strafe-to-cover block is bigger (the old one only hid the chest).
+
+## 0.40.27 (The new SHOP)
+The owner (2026-12-18): the SHOP "looks so nooby", a grey screen with rows of text ("FREE $5000", "PAID 60 tokens");
+wants it cooler, an obvious place to buy gems, and TAKE FREE KIT on the main bar. Three mock-ups were shown; the owner
+picked B, tabs.
+- **Tabs:** BATTLE PASS, SKINS, GET GEMS (always purple, so it's easy to find) and STASH SPACE, with your tokens and
+  gems as pills on the right.
+- **Battle pass as reward tiles:** pixel icons for cash, tokens and gems, a free row and a paid row, ten tiers a page
+  with arrows, a tick on claimed rewards, a lock on the paid track until it's bought, and a gold frame on rewards
+  ready to claim. A segmented XP bar, the tier in a brass badge, the top reward (NINE STARFALL) big on the left with
+  the UNLOCK PAID PASS button, and how to earn pass XP as five number chips.
+- **Skins as cards:** each shop skin's picture (new `tools/gen_shop_portraits.gd`, `assets/textures/shop_skins/`) on a
+  glow of its rarity colour, grouped LEGENDARY to UNCOMMON, the price on the buy button with its gem or token icon.
+- **GET GEMS:** the four gem packs as big cards (500 / 1,100 / 2,400 / 6,500, bonuses, POPULAR, BEST VALUE). Not on
+  sale yet: the buttons are greyed and say "on sale with the Steam release" (store rules: real purchases go through
+  Steam, Xsolla or the phone stores, none wired yet).
+- **TAKE FREE KIT on the top bar** in green (it was hidden in MENU). It shows while you can take it.
+- **Worth tags:** the stash's WORTH and your CARRYING value are brass price tags instead of loose text.
+- New `scripts/pixel_icons.gd` (coloured pixel icons), `tools/shop_view.gd` (screenshots of each tab).
+
+## 0.40.26 (Containers that open)
+The owner (2026-12-18): "look at the entire game" and give opening and shutting things a proper animation; the duffel
+bag on Frontlines "is not rendered in properly". Every container look was checked shut and open.
+- **The duffel bag is a real bag:** a rounded canvas roll lying on its side (it was a green block), darker ends,
+  webbing bands, a grab handle, a name tag and a shoulder strap lying slack on the floor. Its zip flap folds back over
+  a lining with kit packed inside.
+- **Lids no longer vanish when they open:** a lid's underside wasn't drawn, so an opened chest, hard case, weapon case,
+  tool chest or duffel showed a lid that turned into a thin line (the tool chest's looked like it flew off). Every lid
+  draws its underside now, the chest's swings from its back edge (it floated above the chest), and the tool chest's
+  top box stays put while its own lid lifts.
+- **Insides:** every cabinet, chest and case is hollow with an inside colour and things kept in it, instead of a flat
+  dark panel (or the floor showing through the locker's back): shelves of bottles in the medicine and lab cabinets,
+  coats on a rail in the wardrobe, rifles racked in the gun cabinet and the arms locker, jackets and boots in the
+  lockers, tins in the kitchen cabinet, bars and boxes in the safe, folded clothes in the chest and the dresser drawer,
+  ammo and boxes in the hard case, a rifle in the weapon case's foam, tools in the tool chest, cargo on packing straw,
+  vials in the sample case. Looks only: what you find is still rolled from the loot table.
+- **More things open:** the filing cabinet's drawer slides out (it used to sit out all the time), and the top carton
+  of the shop's box piles and the pharmacy's medicine boxes fold their flaps open (the front flap forward: "LidF").
+- **The motion:** lids and doors swing open with a little bounce and shut with a firm stop; when there are two doors
+  or flaps, the second follows a moment later. Opening then shutting quickly no longer leaves two moves fighting.
+- `art_source/scripts/make_loot.py`: `hollow`, `goods`, `lid_style`, `loft_x` (round things), the duffel's canvas.
+  Smoke test (containers): a front flap folds forward, and shutting straight after opening wins.
+
 ## 0.40.25 (Hideout sweep: faces, arms, crew walks)
 The owner (2026-12-15) asked for the same sweep the maps got, for the hideout ("arms going through their model", "the
 faces don't load until you're close up").

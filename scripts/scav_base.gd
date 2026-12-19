@@ -458,6 +458,28 @@ const BOT_GIVE_UP := 4.0
 var killer_ai_id := 0
 
 
+## Looking around a spot (0.40.35, owner: no more constant-speed 360 spins): it sweeps up to `_look_span` either side
+## of the way it faced when it started (`_look_center`, NAN = not started), with a short pause at each end.
+const LOOK_SPAN := 1.22   # (about 70 degrees)
+const LOOK_TURN := 1.6
+var _look_center := NAN
+var _look_span := LOOK_SPAN
+var _look_to := 0.0
+var _look_hold := 0.0
+var _look_side := 1.0
+
+
+## Looks around facing `pos` (0.40.35): starts a fresh sweep centred on it, `span` either side.
+func _look_toward(pos: Vector3, span: float) -> void:
+	var d := _flat(pos - global_position)
+	if d.length() < 0.1:
+		return
+	_look_center = atan2(-d.x, -d.z)
+	_look_to = _look_center
+	_look_hold = 0.0
+	_look_span = span
+
+
 ## Counts as a PMC (AI PMCs, PmcAI): every other AI may fight it, and it may fight every other AI.
 func counts_as_pmc() -> bool:
 	return false
@@ -465,6 +487,8 @@ func counts_as_pmc() -> bool:
 
 func _set_state(new_state: State) -> void:
 	_hunting = false
+	_look_center = NAN   # (a fresh look-around starts from where it faces then)
+	_look_span = LOOK_SPAN
 	tactic = Tactic.NONE
 	if new_state != State.INVESTIGATE:
 		_answering_call = false
