@@ -30,6 +30,12 @@
 {"pos": [-8.5, 2.7, -52.0], "size": [0.3, 0.6, 2.2], "yaw": 0.0, "pitch": 0.0, "colour": "wood", "solid": true, "kind": "wall", "group": "boathouse", "gid": 61},
 {"pos": [-8.5, 1.5, -49.95], "size": [0.3, 3.0, 1.9], "yaw": 0.0, "pitch": 0.0, "colour": "wood", "solid": true, "kind": "wall", "group": "boathouse", "gid": 61},
 {"pos": [-12.0, 3.125, -52.0], "size": [7.0, 0.25, 6], "yaw": 0.0, "pitch": 0.0, "colour": "roof", "solid": true, "kind": "roof", "group": "boathouse", "gid": 61},
+{"pos": [-14.97, 0.5, -52.15], "size": [2.0, 1.0, 0.7], "yaw": -90.0, "pitch": 0.0, "colour": "wood", "solid": false, "kind": "fu_prep", "group": "boathouse", "gid": 60},
+{"pos": [-14.945, 1.0, -50.0], "size": [1.0, 2.0, 0.75], "yaw": -90.0, "pitch": 0.0, "colour": "wood", "solid": false, "kind": "fu_fridge", "group": "boathouse", "gid": 60},
+{"pos": [-15.095, 0.95, -54.1], "size": [1.4, 1.9, 0.45], "yaw": -90.0, "pitch": 0.0, "colour": "wood", "solid": false, "kind": "fu_shelf", "group": "boathouse", "gid": 60},
+{"pos": [-15.32, 1.95, -52.15], "size": [1.0, 0.9, 0.04], "yaw": -90.0, "pitch": 0.0, "colour": "wood", "solid": false, "kind": "fu_menu", "group": "boathouse", "gid": 60},
+{"pos": [-12.0, 0.95, -54.595], "size": [1.6, 1.9, 0.45], "yaw": 180.0, "pitch": 0.0, "colour": "wood", "solid": false, "kind": "fu_shelf", "group": "boathouse", "gid": 60},
+{"pos": [-12.0, 2.275, -49.18], "size": [0.35, 0.35, 0.04], "yaw": 0.0, "pitch": 0.0, "colour": "wood", "solid": false, "kind": "fu_clock", "group": "boathouse", "gid": 60},
 {"pos": [6.0, -0.7, 81.0], "size": [12.0, 0.4, 10.0], "yaw": 0.0, "pitch": 0.0, "colour": "wood", "solid": true, "kind": "pontoon", "group": "pontoon", "gid": 62},
 {"pos": [-11.855, 0.4, 73.361], "size": [0.3, 0.8, 9.666], "yaw": 65.556, "pitch": -0.0, "colour": "concrete", "solid": true, "kind": "flume_wall", "group": "flume", "gid": 206},
 {"pos": [-13.345, 0.4, 76.639], "size": [0.3, 0.8, 9.666], "yaw": 65.556, "pitch": -0.0, "colour": "concrete", "solid": true, "kind": "flume_wall", "group": "flume", "gid": 206},
@@ -50,7 +56,7 @@
 {"pos": [-13.637, 1.886, 26.535], "size": [3.483, 3.772, 2.543], "yaw": 80.721, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 526},
 {"pos": [-13.593, 1.414, 25.818], "size": [2.902, 2.829, 1.744], "yaw": 51.802, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 526},
 {"pos": [-13.09, 0.943, 25.53], "size": [2.322, 1.886, 1.682], "yaw": 56.527, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 526},
-{"pos": [-13.059, 1.915, 96.896], "size": [2.725, 3.83, 1.896], "yaw": 36.467, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 607},
-{"pos": [-12.793, 1.436, 98.196], "size": [2.271, 2.873, 1.507], "yaw": 12.265, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 607},
-{"pos": [-12.671, 0.958, 98.316], "size": [1.817, 1.915, 1.33], "yaw": 41.563, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 607}
+{"pos": [-13.059, 1.915, 96.896], "size": [2.725, 3.83, 1.896], "yaw": 36.467, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 605},
+{"pos": [-12.793, 1.436, 98.196], "size": [2.271, 2.873, 1.507], "yaw": 12.265, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 605},
+{"pos": [-12.671, 0.958, 98.316], "size": [1.817, 1.915, 1.33], "yaw": 41.563, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 605}
 ]}

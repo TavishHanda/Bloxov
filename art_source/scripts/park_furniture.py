@@ -921,3 +921,18 @@ STYLES = {
     "fu_notice": notice, "fu_menu": menu, "fu_tv": tv, "fu_register": register, "fu_jars": jars,
     "fu_bottles": bottles, "fu_lamp": lamp,
 }
+
+
+def _one_light(fn):
+    """Each piece of furniture is one small item for the light bake (bake_light: one sample at its middle, not a
+    sample per corner: the hotel's thousands of pieces baked for an hour otherwise)."""
+    def draw(m, row):
+        m.b.group = ("fu", id(row))
+        try:
+            return fn(m, row)
+        finally:
+            m.b.group = None
+    return draw
+
+
+STYLES = {k: _one_light(v) for k, v in STYLES.items()}

@@ -1013,8 +1013,9 @@ def _guest_room(uw, ud, v0, v1, y, loot_kind, n):
         wloot("Hotel", loot_kind, "S", v1, wr_u, "wardrobe" if loot_kind == "locker" else "dresser", y)
     else:
         wfurn("fu_wardrobe", "S", v1, wr_u, 1.0, 0.55, 2.0, y)
-    if n % 3 == 0:
-        furn("fu_luggage", at(W * 0.62), v1 - 1.6, 0.9, 0.5, 1.4, 90.0, y=y)
+    furn("fu_rug", bed_u, v0 + 3.2, 2.2, 1.4, 0.02, y=y, solid=False)
+    if n % 2:
+        furn("fu_lamp", at(0.45), v1 - 2.3, 0.45, 0.45, 1.6, y=y)
 
 
 def _hotel_ground():
@@ -1033,7 +1034,12 @@ def _hotel_ground():
     wfurn("fu_plant", "S", 104, 13.2, 0.6, 0.6, 1.3)
     wdeco("fu_clock", "N", 90, 10.1, 1.9, 0.4, 0.4)
     wdeco("fu_portrait", "S", 104, 10.5, 1.3, 0.8, 1.0)
-    # the gift shop (v 104..127): wall shelves of stock, the display tables (the old desks), a T-shirt rail, the till
+    # the gift shop (v 104..127): wall shelves of stock, the display tables (the old desks, gray box), a T-shirt rail,
+    # the till; low shelves under the west windows
+    for v in (110, 120):
+        box(6, 0, v, 9, 0.6, v + 1.5, "metal", kind="fu_display")
+    for v in (106.4, 113.5, 117.6):
+        wfurn("fu_shelf", "W", 4, v, 2.0, 0.45, 0.95)
     for u in (6.0, 8.3, 10.6):
         wfurn("fu_shelf", "N", 104, u, 2.1, 0.45, 2.0)
     wfurn("fu_plush", "W", 4, 125.0, 2.0, 0.45, 1.0)
@@ -1045,6 +1051,9 @@ def _hotel_ground():
     wdeco("fu_poster", "W", 4, 108.5, 1.4, 0.7, 0.9)
     # the lounge (v 127..156): two seating groups round the low tables (the old desks), a fireplace, a bookcase, the
     # cloakroom's wardrobe (the loot spot)
+    for v in (130, 140):
+        box(6, 0, v, 9, 0.6, v + 1.5, "metal", kind="fu_low_table")              # (the old desks, gray box)
+    furn("fu_rug", 7.5, 135.5, 4.0, 3.0, 0.02, solid=False)
     for tv_, sofa_v, sofa_yaw in ((130, 132.75, 0.0), (140, 138.25, 180.0)):
         furn("fu_sofa", 7.5, sofa_v, 2.4, 0.9, 0.9, sofa_yaw)
         furn("fu_armchair", 10.35, tv_ + 0.75, 0.85, 0.85, 0.95, 90.0)
@@ -1073,11 +1082,14 @@ def _hotel_ground():
     box(14, 0, 168, 20, 1.1, 170, "wood", kind="fu_counter")
     furn("fu_register", 16.0, 168.6, 0.4, 0.35, 0.3, 180.0, y=1.1, solid=False)
     furn("fu_tv", 18.0, 169.3, 0.5, 0.06, 0.35, 180.0, y=1.1, solid=False)
-    for cu, chair_u, chair_yaw in ((8.0, 10.6, 90.0), (22.0, 19.4, -90.0)):
-        furn("fu_sofa", cu, 184.0, 2.4, 0.9, 0.9, 180.0)
-        furn("fu_low_table", cu, 185.6, 1.4, 0.7, 0.45)
-        furn("fu_sofa", cu, 187.2, 2.4, 0.9, 0.9, 0.0)
-        furn("fu_armchair", chair_u, 185.6, 0.85, 0.85, 0.95, chair_yaw)
+    for cu, chair_u, chair_yaw, vm in ((8.0, 10.6, 90.0, 185.6), (22.0, 19.4, -90.0, 185.6), (8.0, 10.6, 90.0, 162.0),
+                                       (22.0, 19.4, -90.0, 160.6)):
+        furn("fu_rug", cu, vm, 3.6, 4.0, 0.02, solid=False)
+        furn("fu_sofa", cu, vm - 1.6, 2.4, 0.9, 0.9, 180.0)
+        furn("fu_low_table", cu, vm, 1.4, 0.7, 0.45)
+        furn("fu_sofa", cu, vm + 1.6, 2.4, 0.9, 0.9, 0.0)
+        furn("fu_armchair", chair_u, vm, 0.85, 0.85, 0.95, chair_yaw)
+        furn("fu_lamp", cu - 1.6 if chair_yaw > 0 else cu + 1.6, vm - 1.6, 0.45, 0.45, 1.6)
     furn("fu_luggage", 21.5, 166.0, 1.0, 0.55, 1.5, 90.0)
     for u, v in ((4.6, 157.6), (25.4, 157.6), (4.6, 192.4), (25.4, 192.4), (13.2, 171.0), (18.8, 166.5)):
         furn("fu_plant", u, v, 0.6, 0.6, 1.4)
@@ -1092,6 +1104,10 @@ def _hotel_ground():
         wfurn("fu_fridge", "S", 260, u, 1.2, 0.8, 2.0)
     for u in (6.0, 8.3, 10.6):
         wfurn("fu_shelf", "N", 194, u, 2.1, 0.45, 2.0)
+    for v in (200.0, 206.0, 230.0, 236.0, 252.0):
+        wfurn("fu_shelf", "E", 14, v, 2.0, 0.45, 2.0)
+    for v in (213.0, 225.0):
+        wfurn("fu_stove", "E", 14, v, 1.2, 0.8, 1.9)
     wloot("Diner", "crate", "W", 4, 252.6, "kitchen")
     wloot("Diner", "crate", "W", 4, 253.8, "kitchen")
     wdeco("fu_clock", "S", 260, 12.5, 2.0, 0.4, 0.4)
@@ -1099,6 +1115,8 @@ def _hotel_ground():
     # at the south end, the back bar behind it, menus
     for u, v in ((20, 200), (23, 208), (20, 216), (23, 224), (20, 232), (23, 240)):
         box(u - 0.9, 0, v - 0.9, u + 0.9, 0.8, v + 0.9, "wood", kind="fu_table_set")
+    for v in (200.5, 215.5, 232.0):                     # booths along the east wall, their table ends to it
+        wfurn("fu_booth", "E", 26, v, 2.6, 1.4, 1.1)
     furn("fu_counter", 22.0, 243.9, 5.0, 0.7, 1.05)
     for u in (20.0, 21.3, 22.6, 23.9):
         furn("fu_stool", u, 242.95, 0.42, 0.42, 0.75)
