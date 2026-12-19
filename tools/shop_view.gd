@@ -37,4 +37,15 @@ func _initialize() -> void:
 			await process_frame
 		root.get_viewport().get_texture().get_image().save_png(out + screen + ".png")
 		print("saved ", out + screen + ".png")
+	# (0.40.33) each character's showroom picture, after it has idled a moment.
+	hideout.show_screen("characters")
+	var chars := hideout.find_children("*", "CharacterScreen", true, false)
+	if not chars.is_empty():
+		var screen := chars[0] as CharacterScreen
+		for id: String in Characters.LIST:
+			screen.showing = id
+			screen.refresh()
+			for i in 40:
+				await process_frame
+			root.get_viewport().get_texture().get_image().save_png(out + "char_" + id + ".png")
 	quit()

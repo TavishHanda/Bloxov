@@ -7,6 +7,14 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.33 (A showroom for the characters)
+The owner (2026-12-19): on the Characters screen the character "seems like it's a placeholder". The character now
+stands big in a showroom on the left of their page: a warm key light with shadows and a cool light from behind, a soft
+spot on the floor, smoothed edges, a relaxed stand (arms loose, breathing, looking about) and a slow turn to and fro.
+Drag it (or swipe on a phone) to turn it yourself. Their skins, or what unlocking them needs, sit under the picture; the
+level, story, traits and passive are beside it, so every character's page fits the screen. Looks only.
+`tools/shop_view.gd` also shoots every character's page.
+
 ## 0.40.32 (Characters and traders in the SHOP's look)
 The owner (2026-12-18) on 0.40.27: "looks so fire, continue with the trader and character screens and anything else
 missed"; the small yellow POPULAR / BEST VALUE tags "look a little weird".
