@@ -64,9 +64,10 @@ func _run() -> void:
 	else:
 		map = (load(scene_path) as PackedScene).instantiate()
 	root.add_child(map)
+	_add_loot_looks()
 	for i in 4:
 		await physics_frame
-	space = map.get_world_3d().direct_space_state
+	space =map.get_world_3d().direct_space_state
 	for n in map.find_children("*", "BoxMap", true, false):
 		box_maps.append(n as BoxMap)
 	_dump_drawn()
@@ -227,6 +228,22 @@ func _model_of(n: Node) -> String:
 		p = p.get_parent()
 	return String(n.name)
 
+
+
+## Headless runs skip a loot container's look model (LootContainer._apply_look draws it only with a display): add it
+## here the same way, so the audit sees what a player sees at the loot spots (sweep, 2026-12-19).
+func _add_loot_looks() -> void:
+	for n in map.find_children("*", "", true, false):
+		if not (n is LootContainer) or n.has_meta("prop") or n.has_node("Model"):
+			continue
+		var look := String(n.get_meta("look", ""))
+		if not LootContainer.LOOKS.has(look):
+			continue
+		var size: Vector3 = LootContainer.LOOKS[look][1]
+		var model: Node3D = (load("res://assets/models/loot/%s.glb" % look) as PackedScene).instantiate()
+		model.name = "Model"
+		model.position.z = maxf(0.0, (0.6 - size.z) / 2.0)
+		n.add_child(model)
 
 func _dump_drawn() -> void:
 	_open_dump()

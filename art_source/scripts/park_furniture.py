@@ -275,7 +275,7 @@ def tv_dresser(m, row):
     for k in range(3):
         f.box(0, 0.15 + k * 0.25, -L / 2 - 0.005, W * 0.85, 0.02, 0.01, "pk_brass")
     tw = min(W * 0.7, 1.0)
-    f.box(0, body + (H - body) / 2 + 0.03, 0.05, tw, H - body - 0.06, 0.08, _faced(f, "pk_fu_screen", "pk_rubber"))
+    f.box(0, body + (H - body) / 2, 0.05, tw, H - body - 0.06, 0.08, _faced(f, "pk_fu_screen", "pk_rubber"))
     f.box(0, body + 0.015, 0.05, 0.3, 0.03, 0.2, "pk_rubber")
     return True
 
@@ -379,7 +379,7 @@ def plant(m, row):
     f.cyl(0, 0.38, 0, r * 0.55, 0.02, "pk_soil", sides=8)
     for k in range(5):
         a = 2 * math.pi * k / 5 + rng.random()
-        f.box(math.cos(a) * r * 0.35, 0.4 + (H - 0.4) * 0.5, math.sin(a) * r * 0.35, r * 0.7, (H - 0.4) * 0.9, r * 0.7,
+        f.box(math.cos(a) * r * 0.35, 0.38 + (H - 0.38) * 0.45, math.sin(a) * r * 0.35, r * 0.7, (H - 0.38) * 0.9, r * 0.7,
               "pk_hedge", yaw=math.degrees(a))
     return True
 

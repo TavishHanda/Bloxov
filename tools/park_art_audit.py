@@ -685,6 +685,12 @@ def _touch(G, ta, tb, blo, bhi):
     P = G["P"]
     pts, _ = tri_samples(P, 0.2, ta)
     pts = np.concatenate([pts, P[ta].reshape(-1, 3), ((P[ta] + np.roll(P[ta], 1, axis=1)) / 2).reshape(-1, 3)])
+    if not (G["N"][ta][:, 1] < -0.7).any():
+        # (sweep) a box drawn without its underside (park_furniture's Frame leaves bottoms out): its footprint at
+        # its lowest point is the bottom, so a table top on its legs' tops touches them
+        flat = pts.copy()
+        flat[:, 1] = P[ta][:, :, 1].min()
+        pts = np.concatenate([pts, flat])
     pts = pts[np.all((pts >= blo) & (pts <= bhi), axis=1)]
     if len(pts) == 0:
         return False

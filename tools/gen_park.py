@@ -431,9 +431,48 @@ def furn(kind, cu, cv, w, d, h, yaw=0.0, y=0.0, colour="wood", solid=True):
     `solid` it also gets a box on BoxMap's props layer (`prop_boxes`, as on Old Bloxov) that stops players only: the
     AI's paths, shots and eyes pass as before, so the navigation bake doesn't change."""
     obox(cu, y + h / 2, cv, w, h, d, yaw, colour, solid=False, kind=kind)
-    if solid and h > 0.3:
+    if (solid and h > 0.3) or (kind in ON_COUNTER and y >= 0.5):
         x, z = G(cu, cv)
-        prop_boxes.append((x, y + h / 2, z, w, h, d, yaw))
+        cy, sy = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+        for (lx, lz, pw, pd, y0, y1) in prop_parts(kind, w, d, h):
+            prop_boxes.append((round(x + lx * cy + lz * sy, 3), y + (y0 + y1) / 2, round(z - lx * sy + lz * cy, 3),
+                               pw, y1 - y0, pd, yaw))
+
+
+ON_COUNTER = ("fu_register", "fu_jars", "fu_bottles", "fu_tv")   # (small things on a counter, laid as solid=False:
+# they still stop a player who climbs onto the counter, so the counter top isn't walk-through clutter)
+
+
+def prop_parts(kind, w, d, h):
+    """(Sweep, 2026-12-19) The players-only collision of a piece of furniture as boxes that follow its drawn shape
+    (park_furniture.py), so there's no solid air above a seat, round a lamp or over a dresser: (x, z centre in its own
+    frame with +z its back, w, d, y0, y1). One full box for anything that is a block anyway."""
+    def back(t, y1=h):
+        return (0.0, d / 2 - t / 2, w, t, 0.0, y1)
+    if kind in ("fu_armchair", "fu_sofa"):
+        return [(0.0, -0.1, w, d - 0.2, 0.0, 0.5), back(0.2)]
+    if kind == "fu_chair":
+        return [(0.0, 0.0, w, d, 0.0, 0.5), back(0.08)]
+    if kind in ("fu_bed", "fu_cot"):
+        return [(0.0, 0.0, w, d, 0.0, 0.56), back(0.08)]
+    if kind == "fu_tv_dresser":
+        return [(0.0, 0.0, w, d, 0.0, 0.8), (0.0, 0.05, min(w * 0.7, 1.0), 0.1, 0.8, h)]
+    if kind == "fu_nightstand" and h > 0.75:
+        return [(0.0, 0.0, w, d, 0.0, 0.6), (0.0, 0.05, 0.2, 0.2, 0.6, h)]
+    if kind == "fu_desk" and h > 1.0:
+        return [(0.0, 0.0, w, d, 0.0, 0.78), (-w * 0.15, d * 0.15, 0.5, 0.1, 0.78, h)]
+    if kind == "fu_desk":
+        return [(0.0, 0.0, w, d, 0.0, 0.78)]
+    if kind == "fu_lamp":    # (a pole and a 0.45 m shade: a column you bump into, the shade a hair outside it)
+        return [(0.0, 0.0, 0.3, 0.3, 0.0, h)]
+    if kind == "fu_booth":    # (two benches with high backs, a table between: along d)
+        return [(0.0, s * (d / 2 - 0.3), w, 0.6, 0.0, 0.48) for s in (-1, 1)] + \
+               [(0.0, s * (d / 2 - 0.06), w, 0.12, 0.0, h) for s in (-1, 1)] + [(0.0, 0.0, w - 0.1, d - 1.25, 0.0, 0.76)]
+    if kind == "fu_seat_row":
+        return [(0.0, -0.04, w, d - 0.2, 0.0, 0.46), back(0.1)]
+    if kind == "fu_stool":
+        return [(0.0, 0.0, min(w, d), min(w, d), 0.0, h)]
+    return [(0.0, 0.0, w, d, 0.0, h)]
 
 
 def wdeco(kind, side, wall_at, along, y, w, h, t=0.04):
