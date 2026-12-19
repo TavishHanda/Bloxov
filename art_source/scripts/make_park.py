@@ -373,7 +373,8 @@ def wall_style(m, row):
         room = m.room_at(p) if not end else None
         if room is not None:
             look = T.room_look(room[6] if len(room) > 6 else "")[1]
-            if look and (row["colour"] in ("wall", "concrete") or room[6] == "saloon"):
+            # (painted block only in masonry rooms: a wooden or steel hut keeps its own inside)
+            if look and (row["colour"] in ("wall", "concrete") or look != "pk_t_w_block"):
                 return room_wall(m, look, room[1], corners)
             return in_mat
         if plinth:

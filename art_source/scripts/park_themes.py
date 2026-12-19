@@ -734,7 +734,7 @@ KIT = {
     "pk_t_cutstone": cut_stone("8b8373"), "pk_t_cutstone_b": cut_stone("8b8373"),
     "pk_t_conc_path": broom_concrete("8a7464"), "pk_t_conc": broom_concrete("837e76"),
     "pk_t_conc_warm": broom_concrete("8b7f6c"), "pk_t_conc_aged": aged_concrete("6f6c64"),
-    "pk_t_pooldeck": pool_deck("928e84"), "pk_t_service": service_concrete("7a7a76"),
+    "pk_t_pooldeck": pool_deck("837e74"), "pk_t_service": service_concrete("7a7a76"),
     # inside floors
     "pk_t_carpet_hotel": carpet_medallion("5a2f2e", "8a7441", "3c2121"),
     "pk_t_carpet_room": carpet_small("4a3f4a", "5d4d3c", "3a4450"),

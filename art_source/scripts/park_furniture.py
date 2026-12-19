@@ -1225,7 +1225,7 @@ def column(m, row):
     """A lobby column: the hall's wainscot and stripes on a square shaft, a moulded foot and head."""
     f, W, H, L = row_frame(m, row)
     f.box(0, 0.08, 0, W, 0.16, L, WOOD, bottom=False)
-    f.box(0, 0.16 + (H - 0.38) / 2, 0, W - 0.08, H - 0.38, L - 0.08, "pk_t_w_hotel", top=False)
+    f.box(0, 0.16 + (H - 0.38) / 2, 0, W - 0.08, H - 0.38, L - 0.08, "pk_plaster", top=False)
     f.box(0, H - 0.11, 0, W, 0.22, L, "pk_coping", top=False, bottom=True)
     return True
 
