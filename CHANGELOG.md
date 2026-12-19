@@ -7,6 +7,30 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.35 (AI cleanup: cleaner behaviour)
+Part B of the enemy AI cleanup (plan: https://claude.ai/artifact/PEQVHvqza9vCWdmrZrVj2f); the owner picked "build all
+of part B" (2026-12-19). No accuracy, health or damage numbers changed.
+- **Shot AI fire back on cover runs** (owner: a scav he shot walked 5-7 s to cover and never fired back): on the way to
+  cover it re-checks every half second; seeing you in range with the cover still more than 2 s off, it fires back on
+  the move at half its accuracy (`RUN_AND_GUN_ACCURACY`). Right after a hit it only takes cover within about 6 m of
+  walking (`HIT_COVER_RADIUS`); none that close, it fights where it is. Badly hurt, it runs to cover 20% faster.
+  Coming at it on such a run still makes it stop and fight.
+- **Healing:** it turns to face you if you show up, and stops patching up to fight if you come within 12 m.
+- **Holding in cover:** you walk up within 12 m, it fights instead of waiting out the hold.
+- **Closing in from far off:** it no longer backs away to hide when the only cover is behind it.
+- **Looking around:** searching and hunting AI sweep about 70 degrees each way with short pauses instead of spinning
+  at a constant speed; AI held back on alert turn smoothly to the trouble and keep watching it.
+- **No spawns in sight:** with no hidden spawn point free, a scav waits a few seconds and tries again instead of
+  appearing in view (beyond 18 m) of a player.
+- **AI PMCs:** on their way out they note noises but keep going (no leaving the extract to check a footstep); once
+  their places are searched or their pockets are full they head out 20 s later (`DONE_LEAVE`) instead of re-searching
+  empty boxes; held back from chasing another AI (`CHASE_LEASH`) they take cover instead of standing in the open; the
+  route wait near other AI is 7 s (was 20, `ROUTE_WAIT`); and they keep a new leg at least 3 s near other AI unless
+  they're closing in fast (`LEG_MIN`).
+- AI PMCs hide only once each time they lose sight of a foe (hiding again and again restarted the lost-sight clock,
+  so in fights with other AI they never gave up: a Frontlines report showed 4x the fighting time before this).
+  Report (4 Frontlines raids, 12 bots): 84 s fighting per raid (main 82), 4 extracted (main 5).
+- Smoke `ai_cleanup` checks the cover run, holding and the look-around.
 ## 0.40.34 (Built-in cabinets open too)
 The owner (2026-12-19, after 0.40.26): the drawers, lockers and trunks drawn into the building models should open like
 the other containers. 95 of Frontlines' 104 searchable props are now drawn by the game with moving parts instead of
