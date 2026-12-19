@@ -660,6 +660,7 @@ metadata/look = "kitchen"
 [node name="Hotel_Crate59" parent="Loot" instance=ExtResource("3_crate")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -154, 0, 112)
 metadata/place = "Hotel"
+metadata/look = "deck_box"
 loot_table = "field"
 
 [node name="Monorail_Crate1" parent="Loot" instance=ExtResource("3_crate")]

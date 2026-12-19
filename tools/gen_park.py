@@ -984,7 +984,7 @@ def _hotel():
             paint(9, 271, 23, 285, "pool", 0.05)
         for u in (10, 14, 18):
             box(u, 0, 290, u + 2, 0.5, 291, "wood", kind="lounger")                   # sun loungers
-    add_loot("Hotel", "crate", 26, 0, 292, table="field")
+    add_loot("Hotel", "crate", 26, 0, 292, table="field", look="deck_box")    # (the pool's deck box)
 
 
 def _guest_room(uw, ud, v0, v1, y, loot_kind, n):

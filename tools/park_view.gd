@@ -40,6 +40,11 @@ const VIEWS := {
 	"f_haunted_crypt": [Vector3(45, 1.7, 237), Vector3(38, 0.5, 244), 85.0],
 	"f_pit_hut": [Vector3(66, 1.7, 182.6), Vector3(66, 0.8, 178.5), 90.0],
 	"f_golf_hut": [Vector3(44.6, 1.7, 287.5), Vector3(38, 0.8, 287.5), 90.0],
+	# agent F: the shops' and kiosks' fronts (what each sells, in its windows and hatches)
+	"f_shop_window": [Vector3(178.5, 1.7, 152.5), Vector3(174, 1.3, 152.5), 70.0],
+	"f_shop_window_b": [Vector3(181.5, 1.7, 154), Vector3(186, 1.3, 154), 70.0],
+	"f_kiosk_food": [Vector3(193.8, 1.6, 178.6), Vector3(193.3, 1.2, 182.1), 70.0],
+	"f_shop_west": [Vector3(124.8, 1.7, 266.9), Vector3(120.5, 1.4, 272.5), 70.0],
 	# art step 2, agent C (rides): head-height and close views of the set-pieces
 	"c_wheel": [Vector3(220, 1.7, 200), Vector3(268, 18, 168), 60.0],
 	"c_wheel_gondola": [Vector3(262, 2.3, 178), Vector3(266, 3, 168), 70.0],
