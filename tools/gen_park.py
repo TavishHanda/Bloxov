@@ -707,10 +707,31 @@ def stall(u0, v0, u1, v1, face, colour="wall", h=3.0, place=None, kind="crate"):
     with grouped(_group[-1][0] if _group[-1] else "stall"):
         room(u0, u1, v0, v1, 0, h, colour, n=sides["N"], s=sides["S"], w=sides["W"], e=sides["E"])
     footprint(u0, v0, u1, v1)
-    if not place:
-        return
-    du, dv = {"N": (0, 1), "S": (0, -1), "W": (1, 0), "E": (-1, 0)}[face]
-    add_loot(place, kind, cu + du * (u1 - u0) * 0.3, 0, cv + dv * (v1 - v0) * 0.3)
+    _stall_inside(u0, v0, u1, v1, face, place, kind)
+
+
+def _stall_inside(u0, v0, u1, v1, face, place, kind):
+    """(Park round 2, interiors) A snack stall's back-of-house: the prep counter and a fridge on the back wall (facing
+    the door), stock shelves on one side wall, a drinks cooler or the loot spot (stock boxes) on the other, a menu
+    board and a clock. Nothing stands in front of the door."""
+    back = {"N": "S", "S": "N", "W": "E", "E": "W"}[face]
+    at_back = {"N": v1, "S": v0, "W": u1, "E": u0}[face]
+    if face in "NS":
+        a0, a1, sides = u0, u1, (("W", u0, (v0 + v1) / 2), ("E", u1, (v0 + v1) / 2))
+    else:
+        a0, a1, sides = v0, v1, (("N", v0, (u0 + u1) / 2), ("S", v1, (u0 + u1) / 2))
+    mid = (a0 + a1) / 2
+    wfurn("fu_prep", back, at_back, a0 + 2.85, 2.0, 0.7, 1.0)
+    wfurn("fu_fridge", back, at_back, a1 - 1.0, 1.0, 0.75, 2.0)
+    wfurn("fu_shelf", back, at_back, a0 + 0.9, 1.4, 0.45, 1.9)
+    wdeco("fu_menu", back, at_back, a0 + 2.85, 1.5, 1.0, 0.9)
+    (s1, w1, m1), (s2, w2, m2) = sides
+    wfurn("fu_shelf", s1, w1, m1, 1.6, 0.45, 1.9)
+    if place:
+        wloot(place, kind, s2, w2, m2, "stock_boxes")
+    else:
+        wfurn("fu_cooler", s2, w2, m2, 1.0, 0.7, 2.0)
+    wdeco("fu_clock", s2, w2, m2, 2.1, 0.35, 0.35)
 
 
 def booth(u0, v0, u1, v1, face, colour="red"):
@@ -986,7 +1007,7 @@ def _guest_room(uw, ud, v0, v1, y, loot_kind, n):
     furn("fu_low_table", at(0.55), v1 - 0.6, 0.5, 0.5, 0.55, y=y)
     desk_u = ud - s * 1.25
     wfurn("fu_desk", "N", v0, desk_u, 1.1, 0.55, 0.78, y)
-    furn("fu_chair", desk_u, v0 + 0.15 + 0.03 + 0.55 + 0.35, 0.45, 0.45, 0.95, 180.0, y=y)
+    furn("fu_chair", desk_u, v0 + 0.15 + 0.03 + 0.55 + 0.35, 0.45, 0.45, 0.95, 0.0, y=y)
     wr_u = ud - s * 0.85
     if loot_kind:
         wloot("Hotel", loot_kind, "S", v1, wr_u, "wardrobe" if loot_kind == "locker" else "dresser", y)
@@ -1125,9 +1146,23 @@ def gate():
         room(156, 173.7, 300, 311, 0, 5.75, "wall", n=[door(165)], s=[door(164, 3.0)], w=[window(305.5, 2.0)],
              e=[], roof="roof")
         for v in (302.5, 306.5):
-            box(158, 0, v, 170, 1.4, v + 1.0, "wood", kind="shelf")
-    add_loot("GiftShop", "crate", 171, 0, 303)
-    add_loot("GiftShop", "locker", 157, 0, 309, 90)
+            box(158, 0, v, 170, 1.4, v + 1.0, "wood", kind="fu_gondola")     # (two-sided shelving islands)
+    # (park round 2, interiors) the gift shop: wall shelves, a T-shirt rail, a drinks cooler, the till counter by the
+    # east wall with the stock boxes (loot) behind it, the staff locker (loot) by the west window
+    for u in (159.5, 168.5):
+        wfurn("fu_shelf", "N", 300, u, 2.0, 0.45, 2.0)
+    wfurn("fu_shelf", "S", 311, 168.5, 2.0, 0.45, 2.0)
+    wfurn("fu_cooler", "S", 311, 158.0, 1.0, 0.7, 2.0)
+    furn("fu_rack", 160.6, 309.8, 1.4, 0.5, 1.5)
+    wfurn("fu_shelf", "W", 156, 301.6, 1.6, 0.45, 2.0)
+    furn("fu_counter", 172.2, 305.0, 3.0, 0.7, 1.0, 90.0)
+    furn("fu_register", 172.2, 304.2, 0.4, 0.35, 0.3, 90.0, y=1.0, solid=False)
+    furn("fu_jars", 172.2, 305.8, 0.7, 0.22, 0.25, 90.0, y=1.0, solid=False)
+    wloot("GiftShop", "crate", "E", 173.7, 301.4, "stock_boxes")
+    wloot("GiftShop", "locker", "W", 156, 309.6, "locker")
+    wdeco("fu_poster", "E", 173.7, 308.8, 1.3, 0.7, 0.9)
+    wdeco("fu_poster", "W", 156, 304.0, 1.3, 0.6, 0.8)
+    wdeco("fu_clock", "S", 311, 170.8, 2.4, 0.4, 0.4)
     footprint(156, 300, 174, 311)
     with grouped("gate_arch"):
         box(174, 5.5, 300, 186, 6.5, 311, "red", kind="arch")                           # the arch over the turnstiles
@@ -1146,13 +1181,30 @@ def gate():
     perches.append((x, 16.0, z, 0, 1, G(182.0, 309.5)))   # (ground: out of the stair's door, for his spotters)
     with grouped("ticket_office"):
         room(194.3, 204, 300, 311, 0, 4.0, "wall", n=[door(199)], e=[window(305.5, 2.4, 1.0, 2.0)], s=[window(199, 2.0)])
-    add_loot("Tickets", "safe", 202.5, 0, 309, -90, table="safe")
+    # (park round 2, interiors) the ticket office: a ticket counter and chair under each window, filing cabinets,
+    # the cash safe (loot) in the corner, notices and a clock
+    wfurn("fu_counter", "E", 204, 305.5, 2.6, 0.6, 1.0)
+    furn("fu_chair", 202.6, 305.5, 0.45, 0.45, 0.95, -90.0)
+    furn("fu_register", 203.3, 305.5, 0.4, 0.35, 0.3, -90.0, y=1.0, solid=False)
+    wfurn("fu_counter", "S", 311, 199.0, 2.2, 0.6, 1.0)
+    furn("fu_chair", 199.0, 309.9, 0.45, 0.45, 0.95, 180.0)
+    for v in (302.0, 302.6, 303.2):
+        wfurn("fu_filing", "W", 194.3, v, 0.5, 0.6, 1.3)
+    wfurn("fu_water_cooler", "W", 194.3, 309.8, 0.4, 0.4, 1.4)
+    wloot("Tickets", "safe", "E", 204, 309.6, "safe", table="safe")
+    wdeco("fu_notice", "W", 194.3, 306.0, 1.2, 1.2, 0.9)
+    wdeco("fu_clock", "N", 300, 201.8, 2.2, 0.35, 0.35)
     footprint(194.3, 300, 204, 311)
     label("MAIN GATE", 180, 318, 1)
     for u in (146, 208):
         with grouped("ticket_booth"):
             room(u, u + 6, 312, 319, 0, 2.6, "teal", n=[door(u + 3)], s=[window(u + 3, 2.0)])
-        add_loot("Tickets", "crate", u + 3, 0, 314)
+        # (park round 2, interiors) a ticket booth: the counter and stool under the window, the cash drawer cabinet
+        wfurn("fu_counter", "S", 319, u + 3, 2.4, 0.6, 1.0)
+        furn("fu_stool", u + 3, 317.6, 0.42, 0.42, 0.75)
+        furn("fu_register", u + 3.6, 318.4, 0.4, 0.35, 0.3, 180.0, y=1.0, solid=False)
+        wloot("Tickets", "crate", "W", u, 314.2, "filing")
+        wdeco("fu_notice", "E", u + 6, 314.5, 1.1, 0.8, 0.6)
     x, z = G(180, 324)
     extracts.append(("MainGate", "MAIN GATE", x, 0.0, z))
     x, z = G(42, 346)
@@ -1226,9 +1278,23 @@ def hub():
             room(u0, u0 + 16, 196, 206, 0, 3.6, "wall",
                  n=[window(u0 + 4, 3.0, 1.0, 2.2), window(u0 + 12, 3.0, 1.0, 2.2)],
                  s=[door(u0 + 8)], w=[door(201)] if u0 == 156 else [], e=[door(201)] if u0 == 188 else [])
-            box(u0 + 1, 0, 197, u0 + 15, 1.0, 198, "metal", kind="kitchen_counter")
-        add_loot("Diner", "crate", u0 + 3, 0, 203)
-        add_loot("Diner", "crate", u0 + 13, 0, 203)
+            box(u0 + 1, 0, 197, u0 + 15, 1.0, 198, "metal", kind="fu_counter")     # the serving counter (hatches north)
+        # (park round 2, interiors) the kitchen behind it: the range and prep counters on the south wall either side
+        # of the door, fridges and shelves on the end walls, registers on the counter, the menu between the hatches
+        for u, k in ((u0 + 4, "fu_register"), (u0 + 12, "fu_register")):
+            furn(k, u, 197.5, 0.4, 0.35, 0.3, 180.0, y=1.0, solid=False)
+        furn("fu_jars", u0 + 8, 197.5, 0.9, 0.22, 0.25, y=1.0, solid=False)
+        wdeco("fu_menu", "N", 196, u0 + 8, 1.4, 1.4, 1.0)
+        wfurn("fu_stove", "S", 206, u0 + 3.6, 1.2, 0.8, 1.9)
+        wfurn("fu_prep", "S", 206, u0 + 5.6, 1.8, 0.7, 1.0)
+        wfurn("fu_prep", "S", 206, u0 + 10.4, 1.8, 0.7, 1.0)
+        wfurn("fu_stove", "S", 206, u0 + 12.4, 1.2, 0.8, 1.9)
+        far = "E" if u0 == 156 else "W"                       # (the end wall without a door)
+        wfurn("fu_fridge", far, u0 + 16 if u0 == 156 else u0, 199.6, 1.0, 0.75, 2.0)
+        wfurn("fu_shelf", far, u0 + 16 if u0 == 156 else u0, 202.6, 1.6, 0.45, 1.9)
+        wloot("Diner", "crate", "S", 206, u0 + 1.0, "kitchen")
+        wloot("Diner", "crate", "S", 206, u0 + 15.0, "kitchen")
+        wdeco("fu_clock", "S", 206, u0 + 8, 2.6, 0.35, 0.35)
         footprint(u0, 196, u0 + 16, 206)
     label("FOOD COURT", 180, 210)
     for u, v in ((168, 165), (192, 165), (165, 187), (195, 187)):
@@ -1257,8 +1323,14 @@ def staff_tunnel():
     wall("v", 126.0, 28.0, 32.0, y0, h, "concrete")
     for v in (60, 100, 140):
         box(146.15, y0, v, 147.3, y0 + 1.2, v + 1.2, "metal", kind="cable_drum")         # cable drums against the wall
-    add_loot("Tunnel", "crate", 128, y0, 30, 90)
-    add_loot("Tunnel", "locker", 149.5, y0, 90, -90)
+    # (park round 2, interiors) a staff locker bank and a tool chest at the far end, notices
+    wloot("Tunnel", "crate", "W", 126, 30.0, "toolbox", y=y0)
+    wloot("Tunnel", "locker", "E", 150, 90.0, "locker", y=y0)
+    wfurn("fu_lockers", "E", 150, 88.4, 1.6, 0.5, 1.9, y=y0)
+    wfurn("fu_lockers", "E", 150, 91.6, 1.6, 0.5, 1.9, y=y0)
+    wfurn("fu_workbench", "N", 28, 129.0, 1.8, 0.6, 1.6, y=y0)
+    for v in (50, 120):
+        wdeco("fu_notice", "E", 150, v, y0 + 1.1, 1.0, 0.7)
     x, z = G(130, 30)
     extracts.append(("StaffTunnel", "STAFF TUNNEL", x, y0, z))
 
@@ -1272,9 +1344,25 @@ def frontier():
              s=[door(146)])
         with kinded("facade"):
             wall("v", 133.5, 251.5, 266.5, 0, 7.0, "wood", openings=[door(259, 3.0)])     # the false front, on the street
-        box(137, 0, 256, 146, 1.1, 257, "wood", kind="bar")                                      # the bar
-    add_loot("Diner", "crate", 149, 0, 263)
-    add_loot("Saloon", "crate", 136, 0, 254)
+        box(137, 0, 256, 146, 1.1, 257, "wood", kind="fu_bar")                                   # the bar
+    # (park round 2, interiors) the saloon: the back bar with its mirror and bottles, stools along the bar, round
+    # tables (decor only: no game to play), an upright piano by the east wall, portraits; the loot in the stock
+    # boxes behind the bar and the kitchen cabinet in the corner
+    wfurn("fu_backbar", "N", 252, 138.5, 4.0, 0.5, 2.4)
+    wfurn("fu_backbar", "N", 252, 148.0, 3.0, 0.5, 2.4)
+    for u in (137.8, 139.3, 140.8, 142.3, 143.8, 145.3):
+        furn("fu_stool", u, 257.65, 0.42, 0.42, 0.75)
+    furn("fu_card_table", 138.5, 262.6, 2.2, 2.2, 0.8)
+    furn("fu_table_set", 143.3, 262.6, 2.0, 2.0, 0.8)
+    furn("fu_card_table", 149.0, 262.6, 2.2, 2.2, 0.8)
+    wfurn("fu_piano", "E", 152, 259.0, 1.5, 0.6, 1.3)
+    wloot("Saloon", "crate", "W", 134, 253.4, "stock_boxes")
+    wloot("Diner", "crate", "N", 252, 151.0, "kitchen")
+    furn("fu_bottles", 140.0, 256.5, 0.5, 0.2, 0.3, y=1.1, solid=False)
+    for u in (139.0, 147.0):
+        wdeco("fu_portrait", "S", 266, u, 1.5, 0.8, 1.0)
+    wdeco("fu_clock", "E", 152, 254.0, 2.2, 0.4, 0.4)
+    wdeco("fu_poster", "W", 134, 263.5, 1.4, 0.6, 0.9)
     footprint(134, 252, 152, 266)
     label("SALOON", 143, 270)
     with grouped("sheriff"):
@@ -1282,26 +1370,76 @@ def frontier():
         for u in (99, 103):
             with kinded("cell_bars"):
                 wall("v", u + 3.5, 249, 254, 0, 4.0, "metal", t=0.15)                  # cells
-    add_loot("Police", "locker", 111, 0, 249.2)
-    add_loot("Police", "crate", 100, 0, 258)
+    # (park round 2, interiors) the sheriff's office: two cells (bars across their fronts, the cell doors open: the
+    # way in stays), a cot in each; the sheriff's desk and chair, a visitors' bench, filing cabinets, wanted posters;
+    # the gun cabinet (loot) and a filing cabinet (loot)
+    for c0, c1 in ((98.15, 102.4), (102.6, 106.4)):
+        furn("fu_cell", c0 + 1.3, 253.85, 2.6, 0.08, 4.0 - 0.02, solid=True)
+        wfurn("fu_cot", "N", 248, c0 + 0.9, 0.8, 1.9, 0.6)
+    furn("fu_desk", 108.6, 257.2, 1.6, 0.8, 0.78, 180.0)
+    furn("fu_chair", 108.6, 258.45, 0.5, 0.5, 1.05)
+    furn("fu_chair", 108.3, 255.95, 0.45, 0.45, 0.95, 180.0)
+    wfurn("fu_filing", "S", 260, 110.8, 0.5, 0.6, 1.3)
+    wfurn("fu_filing", "S", 260, 111.4, 0.5, 0.6, 1.3)
+    wloot("Police", "locker", "E", 112, 250.0, "gun_cabinet")
+    wloot("Police", "crate", "W", 98, 258.6, "filing")
+    wfurn("fu_bookcase", "S", 260, 101.0, 1.4, 0.4, 1.8)
+    for u in (103.2, 104.2):
+        wdeco("fu_poster", "S", 260, u, 1.4, 0.5, 0.7)
+    wdeco("fu_notice", "E", 112, 257.5, 1.3, 1.0, 0.8)
+    wdeco("fu_clock", "S", 260, 108.6, 2.4, 0.4, 0.4)
     footprint(98, 248, 112, 260)
     label("SHERIFF", 105, 264)
     with grouped("arcade"):
         room(82, 96, 238, 248, 0, 4.0, "wall", n=[door(89, 3.0)], s=[window(89, 3.0)])
         for v in (240, 243, 246):
             box(83, 0, v - 0.6, 84.2, 1.8, v + 0.6, "purple", kind="cabinet")                      # arcade cabinets
-    add_loot("Arcade", "crate", 93, 0, 246)
+    # (park round 2, interiors) the arcade: more cabinets down the east wall, the prize counter by the door with the
+    # prize stock (loot), posters
+    for v in (240.0, 241.4, 242.8):
+        wfurn("fu_arcade", "E", 96, v, 1.0, 0.8, 1.9)
+    wloot("Arcade", "crate", "E", 96, 246.6, "stock_boxes")
+    wfurn("fu_plush", "N", 238, 85.0, 2.0, 0.45, 1.8)
+    wfurn("fu_counter", "N", 238, 93.0, 2.4, 0.6, 1.0)
+    furn("fu_jars", 93.0, 238.5, 0.9, 0.22, 0.25, y=1.0, solid=False)
+    for u in (86.0, 92.0):
+        wdeco("fu_poster", "S", 248, u, 1.3, 0.6, 0.9)
     footprint(82, 238, 96, 248)
     label("ARCADE", 89, 252)
     with grouped("photo_studio"):
         room(140, 158, 218, 230, 0, 4.0, "wall", s=[door(149)], w=[window(224, 2.4)], e=[door(224)])
-    add_loot("BigHouse1", "safe", 142, 0, 219.5, 0)
-    add_loot("BigHouse1", "crate", 155, 0, 220)
+    # (park round 2, interiors) the old-time photo studio: a painted backdrop and the posing chair, the camera on its
+    # tripod facing them, a costume rail, a counter by the door, sample photos on the walls; the safe (loot) and a
+    # chest of drawers for the costumes (loot)
+    wfurn("fu_backdrop", "N", 218, 149.0, 4.0, 0.3, 2.6)
+    furn("fu_armchair", 149.0, 220.4, 0.85, 0.85, 1.0, 180.0)
+    furn("fu_camera", 149.0, 224.8, 0.8, 0.8, 1.6)
+    furn("fu_lamp", 146.3, 221.4, 0.5, 0.5, 1.8)
+    furn("fu_lamp", 151.7, 221.4, 0.5, 0.5, 1.8)
+    wfurn("fu_rack", "W", 140, 220.4, 1.4, 0.5, 1.5)
+    wfurn("fu_rack", "W", 140, 227.6, 1.4, 0.5, 1.5)
+    wfurn("fu_counter", "S", 230, 154.0, 2.2, 0.6, 1.0)
+    furn("fu_register", 154.0, 229.4, 0.4, 0.35, 0.3, y=1.0, solid=False)
+    wloot("BigHouse1", "safe", "N", 218, 142.4, "safe")
+    wloot("BigHouse1", "crate", "E", 158, 220.0, "dresser")
+    for u in (143.0, 145.0, 153.0, 155.0):
+        wdeco("fu_portrait", "N", 218, u, 1.4, 0.6, 0.8)
+    wdeco("fu_picture", "E", 158, 227.8, 1.4, 0.9, 0.7)
     footprint(140, 218, 158, 230)
     label("PHOTO STUDIO", 149, 214)
     with grouped("candy_shop"):
         room(151, 165, 240, 250, 0, 3.6, "wall", w=[door(245)], s=[window(158, 3.0)], n=[door(158)])
-    add_loot("Grocery", "crate", 162, 0, 242)
+    # (park round 2, interiors) the candy shop: sloped candy bins along the east and south walls, jar shelves on the
+    # north wall, the counter with its jars and till, the stock boxes (loot) in the corner
+    wfurn("fu_candy", "E", 165, 245.8, 3.0, 0.8, 1.5)
+    wfurn("fu_candy", "S", 250, 162.6, 2.4, 0.8, 1.5)
+    for u in (153.0, 162.4):
+        wfurn("fu_plush", "N", 240, u, 2.4, 0.45, 1.9)
+    furn("fu_counter", 153.2, 248.6, 2.4, 0.7, 1.0)
+    furn("fu_jars", 152.8, 248.6, 1.1, 0.22, 0.25, y=1.0, solid=False)
+    furn("fu_register", 154.0, 248.7, 0.4, 0.35, 0.3, y=1.0, solid=False)
+    wloot("Grocery", "crate", "E", 165, 241.2, "stock_boxes")
+    wdeco("fu_poster", "W", 151, 242.0, 1.3, 0.6, 0.8)
     footprint(151, 240, 165, 250)
     label("CANDY", 158, 254)
     for u, v in ((136, 288), (118, 245), (124, 222), (150, 268)):
@@ -1484,12 +1622,7 @@ def haunted_house():
             box(56.5, 0, v, 59, 2.2, v + 4, "wood", kind="cabinet")
         for u, v in ((47, 238), (51, 241), (55, 237), (49, 244)):
             box(u, 0, v, u + 0.6, 1.2, v + 1.0, "concrete", kind="gravestone")                           # gravestones
-    add_loot("Bank", "safe", 73, 0, 208, -90)
-    add_loot("Bank", "crate", 67, 0, 208)
-    add_loot("Haunted", "crate", 38, 0, 208)
-    add_loot("Haunted", "locker", 58.5, 0, 211, -90)
-    add_loot("Haunted", "crate", 57, 0, 243)
-    add_loot("Haunted", "crate", 38, 0, 228)
+    _haunted_rooms()
     footprint(36, 206, 76, 246)
     label("HAUNTED HOUSE", 56, 250)
     ladder(35.55, 0, 232.5, -90, 5.25, "Roof")
@@ -1501,6 +1634,78 @@ def haunted_house():
         box(56, 2.4, 192.5, 70, 5.0, 196.5, "wood", kind="pirate_hull")
         box(62.5, 5.0, 194.2, 63.5, 9.0, 194.8, "metal", kind="pirate_mast")
     label("PIRATE SHIP", 63, 186)
+
+
+def _haunted_rooms():
+    """(Park round 2, interiors) The Haunted House's rooms done spooky (fun, never gory: closed coffins, old faces in
+    the portraits, dust sheets), every doorway (the grid in haunted_house: 5 m cells from u 36, v 206) kept clear.
+    a the foyer (u 66..76, v 226..241): the grandfather clock, sheeted furniture, portraits
+    e the master's study (u 66..76, v 206..216): the desk, bookcases, the safe and an old chest (loot)
+    d the dining room (u 56..66, v 206..221): the long table set for a feast nobody came to, the wardrobe (loot)
+    c the great hall (u 36..56, v 206..226): the coffins (gray box) and two more, the organ, sheeted things, a chest
+    h the bedroom (u 36..46, v 226..236): the bed, the night stand, the wardrobe, a mirror, a chest (loot)
+    i the library (u 46..56, v 226..231); g the seance parlour (u 56..66, v 221..231); b the portrait gallery;
+    j the crypt (coffins); k the graveyard room (gray box gravestones) with an old chest (loot)"""
+    # a: the foyer
+    wfurn("fu_tall_clock", "N", 226, 73.5, 0.6, 0.45, 2.3)
+    wfurn("fu_sheeted", "S", 241, 73.0, 1.8, 0.9, 1.0)
+    wfurn("fu_sheeted", "W", 66, 229.0, 1.0, 0.9, 1.2)
+    for v in (230.0, 238.0):
+        wdeco("fu_portrait", "W", 66, v, 1.4, 0.8, 1.0)
+    # e: the study
+    wloot("Bank", "safe", "E", 76, 208.0, "safe")
+    wloot("Bank", "crate", "W", 66, 208.0, "chest")
+    furn("fu_desk", 72.0, 210.4, 1.6, 0.8, 0.78, 180.0)
+    furn("fu_chair", 72.0, 211.6, 0.5, 0.5, 1.1)
+    for u in (69.2, 71.6):
+        wfurn("fu_bookcase", "N", 206, u, 1.6, 0.4, 2.4)
+    wfurn("fu_sheeted", "S", 216, 73.5, 1.6, 0.8, 0.9)
+    wdeco("fu_portrait", "E", 76, 212.0, 1.4, 0.8, 1.0)
+    # d: the dining room (the two cabinets west are gray box)
+    wloot("Haunted", "locker", "N", 206, 62.0, "wardrobe")
+    furn("fu_table_set", 62.6, 216.4, 3.6, 2.0, 0.8)
+    wdeco("fu_portrait", "N", 206, 64.5, 1.4, 0.8, 1.0)
+    wdeco("fu_clock", "S", 221, 63.5, 2.2, 0.4, 0.4)
+    # c: the great hall
+    wloot("Haunted", "crate", "W", 36, 209.0, "chest")
+    for u, v in ((49.5, 210.5), (40.5, 216.5)):
+        furn("fu_coffin", u, v, 0.8, 2.0, 0.6, 90.0)
+    wfurn("fu_piano", "W", 36, 218.0, 1.6, 0.6, 1.4)
+    wfurn("fu_sheeted", "S", 226, 47.5, 2.0, 1.0, 1.1)
+    wfurn("fu_sheeted", "S", 226, 52.5, 1.2, 0.9, 1.3)
+    for k, u in enumerate((39.0, 48.5, 53.0)):
+        wdeco("fu_portrait", "N", 206, u, 1.6, 0.9, 1.1)
+    for v in (212.0, 222.0):
+        wdeco("fu_portrait", "W", 36, v, 1.5, 0.8, 1.0)
+    # h: the bedroom
+    wloot("Haunted", "crate", "N", 226, 44.6, "chest")
+    wfurn("fu_bed", "N", 226, 41.4, 1.6, 2.1, 1.3)
+    wfurn("fu_nightstand", "N", 226, 42.8, 0.5, 0.42, 0.9)
+    wfurn("fu_wardrobe", "S", 236, 42.5, 1.0, 0.55, 2.2)
+    wfurn("fu_sheeted", "S", 236, 44.4, 1.0, 0.8, 1.0)
+    wdeco("fu_mirror", "E", 46, 229.0, 1.2, 0.7, 1.0)
+    # i: the library
+    for u in (47.6, 49.8, 52.0, 54.2):
+        wfurn("fu_bookcase", "N", 226, u, 1.9, 0.4, 2.6)
+    wfurn("fu_sheeted", "E", 56, 228.5, 1.0, 0.9, 1.0)
+    # g: the seance parlour
+    furn("fu_card_table", 61.8, 226.5, 2.4, 2.4, 0.8)
+    wfurn("fu_sheeted", "E", 66, 223.5, 1.4, 0.9, 1.1)
+    wfurn("fu_tall_clock", "E", 66, 229.6, 0.6, 0.45, 2.3)
+    wdeco("fu_portrait", "W", 56, 228.5, 1.4, 0.8, 1.0)
+    # b: the portrait gallery (a passage: walls only)
+    for side, at, us in (("N", 231, (52.0, 62.0)), ("S", 236, (47.5, 58.0, 63.0))):
+        for u in us:
+            wdeco("fu_portrait", side, at, u, 1.4, 0.7, 0.9)
+    # j: the crypt
+    for u in (40.0, 43.0):
+        wfurn("fu_coffin", "S", 246, u, 0.8, 2.0, 0.6)
+    wfurn("fu_coffin", "W", 36, 240.5, 0.8, 2.0, 0.6)
+    # k: the graveyard room's chest; l, m: sheeted furniture
+    wloot("Haunted", "crate", "S", 246, 57.0, "chest")
+    wfurn("fu_sheeted", "W", 61, 238.5, 0.9, 0.8, 1.0)
+    wfurn("fu_sheeted", "N", 241, 73.5, 1.4, 0.8, 1.0)
+    wdeco("fu_portrait", "E", 76, 243.5, 1.4, 0.7, 0.9)
 
 
 def west_rides():
@@ -1517,7 +1722,14 @@ def west_rides():
             box(u - 0.9, 0, v - 0.6, u + 0.9, 0.7, v + 0.6, "yellow" if k % 2 else "red", kind="kart")
     with grouped("pit_hut"):
         room(62, 70, 178, 183, 0, 3.0, "wall", s=[door(66)])                                # pit hut
-    add_loot("Garage", "crate", 64, 0, 181.5)
+    # (park round 2, interiors) the go-kart pit hut: the workbench with its pegboard, tyre stacks, a fuel drum, the
+    # tool chest (loot)
+    wloot("Garage", "crate", "N", 178, 63.4, "toolbox")
+    wfurn("fu_workbench", "N", 178, 67.0, 2.0, 0.7, 1.8)
+    for u in (68.6, 69.4):
+        furn("fu_tyres", u, 182.3, 0.65, 0.65, 0.95)
+    furn("fu_barrel", 62.7, 182.3, 0.65, 0.65, 0.95)
+    wdeco("fu_poster", "W", 62, 180.5, 1.3, 0.6, 0.8)
     footprint(62, 178, 70, 183)
     label("GO-KARTS", 76, 147)
     # Kiddie land: a low fence, teacups, a little train, a hut.
@@ -1539,7 +1751,13 @@ def west_rides():
             box(143 + k * 2.6, 0, 168, 145.2 + k * 2.6, 1.3, 169.6, "red", kind="kiddie_train")
     with grouped("kiddie_hut"):
         room(146, 154, 152, 158, 0, 3.0, "wall", s=[door(150)])
-    add_loot("KiddieLand", "crate", 148, 0, 153.5)
+    # (park round 2, interiors) the ride operator's hut: the control desk, prize plush, spare stock (the loot spot)
+    wloot("KiddieLand", "crate", "N", 152, 147.4, "stock_boxes")
+    wfurn("fu_desk", "N", 152, 151.6, 1.4, 0.6, 1.1)
+    furn("fu_chair", 151.6, 153.4, 0.45, 0.45, 0.95)
+    wfurn("fu_plush", "W", 146, 155.8, 1.6, 0.45, 1.7)
+    wfurn("fu_plush", "E", 154, 155.8, 1.6, 0.45, 1.7)
+    wdeco("fu_poster", "N", 152, 149.4, 1.3, 0.6, 0.8)
     label("KIDDIE LAND", 139, 146)
     # The spinner.
     with grouped("spinner"):
@@ -1568,7 +1786,13 @@ def west_rides():
             box(u, 4.0, 282, u + 1.5, 5.0, 288, "concrete", kind="castle")
     with grouped("golf_hut"):
         room(37, 45, 284, 291, 0, 3.0, "wood", e=[door(287.5)])
-    add_loot("MiniGolf", "crate", 39, 0, 286)
+    # (park round 2, interiors) the club hut: the counter facing the door, a putter rack, the ball stock (loot)
+    furn("fu_counter", 41.6, 287.5, 2.4, 0.7, 1.0, -90.0)
+    furn("fu_register", 41.6, 288.2, 0.4, 0.35, 0.3, -90.0, y=1.0, solid=False)
+    wfurn("fu_golf_rack", "N", 284, 43.0, 1.6, 0.4, 1.3)
+    wfurn("fu_golf_rack", "S", 291, 43.2, 1.4, 0.4, 1.3)
+    wloot("MiniGolf", "crate", "W", 37, 285.4, "stock_boxes")
+    wdeco("fu_poster", "W", 37, 288.6, 1.3, 0.6, 0.8)
     label("MINI GOLF", 59, 296)
 
 

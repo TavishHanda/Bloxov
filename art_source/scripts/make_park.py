@@ -775,11 +775,13 @@ def fast_sky(points, normals, lo, hi):
     cell = 8.0
     buckets = {}
     for k, p in enumerate(points):
-        buckets.setdefault((math.floor(p[0] / cell), math.floor(p[2] / cell)), []).append(k)
-    for (gx, gz), ids in buckets.items():
+        buckets.setdefault((math.floor(p[0] / cell), math.floor(p[1] / cell), math.floor(p[2] / cell)), []).append(k)
+    for (gx, gy, gz), ids in buckets.items():
         x0, x1 = gx * cell - reach, (gx + 1) * cell + reach
+        y0, y1 = gy * cell - reach, (gy + 1) * cell + reach      # (park round 2: and by height, for the hotel's floors)
         z0, z1 = gz * cell - reach, (gz + 1) * cell + reach
-        sel = (hi[:, 0] >= x0) & (lo[:, 0] <= x1) & (hi[:, 2] >= z0) & (lo[:, 2] <= z1)
+        sel = ((hi[:, 0] >= x0) & (lo[:, 0] <= x1) & (hi[:, 2] >= z0) & (lo[:, 2] <= z1) & (hi[:, 1] >= y0)
+               & (lo[:, 1] <= y1))
         l, h = lo[sel], hi[sel]
         if not len(l):
             out[ids] = 1.0
@@ -791,7 +793,8 @@ def fast_sky(points, normals, lo, hi):
 def bake(m):
     rows = []
     for r in m.data["boxes"]:
-        if r.get("kind") in SEE_THROUGH_KINDS or r["colour"] in ("water", "bush") or r["yaw"] % 90 or r["pitch"]:
+        if r.get("kind") in SEE_THROUGH_KINDS or r["colour"] in ("water", "bush") or r["yaw"] % 90 or r["pitch"] \
+                or (r.get("kind") or "").startswith("fu_"):     # (park round 2: indoor furniture shades nothing)
             continue
         if min(r["size"]) < 0.05:
             continue
