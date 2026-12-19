@@ -1,9 +1,10 @@
 extends SceneTree
-## Pictures of every shop skin for the SHOP's cards (0.40.27): one transparent PNG per skin in WalletRules.SHOP,
-## the character from the front, unarmed. Re-run after adding a shop skin or changing a character model:
-##   xvfb-run -a godot --rendering-driver opengl3 -s tools/gen_shop_portraits.gd
-## Writes assets/textures/shop_skins/<character>_<skin>.png (then run `godot --headless --import`).
-const OUT := "res://assets/textures/shop_skins/"
+## Pictures of every skin (0.40.27 shop skins, 0.40.30 all of them): one transparent PNG per skin in Characters.SKINS,
+## the character from the front, unarmed, for the SHOP's cards and the character screen. Re-run after adding a skin
+## or changing a character model:
+##   xvfb-run -a godot --rendering-driver opengl3 -s tools/gen_skin_portraits.gd
+## Writes assets/textures/skins/<character>_<skin>.png (then run `godot --headless --import`).
+const OUT := "res://assets/textures/skins/"
 const SIZE := Vector2i(240, 330)
 
 
@@ -35,8 +36,11 @@ func _run() -> void:
 	camera.current = true
 	camera.position = Vector3(0.3, 1.5, -5.1)
 	camera.look_at(Vector3(0, 1.05, 0))
-	for id: String in WalletRules.SHOP:
-		var item: Dictionary = WalletRules.SHOP[id]
+	var all := []
+	for who: String in Characters.SKINS:
+		for skin: String in Characters.SKINS[who]:
+			all.append({"char": who, "skin": skin})
+	for item: Dictionary in all:
 		var model := (load("res://assets/models/characters/%s.glb" % item["char"]) as PackedScene).instantiate() as Node3D
 		model.set_script(load("res://scripts/pixel_model.gd"))
 		(model as PixelModel).randomize_outfit = false

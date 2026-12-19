@@ -7,6 +7,22 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.30 (Characters and traders in the SHOP's look)
+The owner (2026-12-18) on 0.40.27: "looks so fire, continue with the trader and character screens and anything else
+missed"; the small yellow POPULAR / BEST VALUE tags "look a little weird".
+- **Gem pack tags:** POPULAR and BEST VALUE are brass banners across the card in the big pixel font (the skin cards'
+  rarity tags too).
+- **Characters:** each character is a card with their picture (in the skin they wear) and a PLAYING / READY / CHOOSE /
+  LOCKED tag. The middle has a level badge and XP bar, skins as picture tiles edged in their rarity colour (a lock on
+  shop skins you don't own; pressing one still tries it on), traits as green and red number chips, the passive on its
+  own card, and PLAY AS / CHOOSE / UNLOCK as a big yellow button. Upgrades show points to spend as a big number and
+  each upgrade as a row of blocks. All words in the pixel font.
+- **Traders:** the open trader's tab is lit, the level is a brass badge and a row of blocks, prices have a cash icon (a
+  lock and the level when it's not open yet), SELL buttons are green with a cash icon, and quests sit on dark cards
+  with the reward in brass and a progress bar, in the pixel font (the trader column beside the stash too).
+- Pictures of every skin now (`tools/gen_skin_portraits.gd`, was gen_shop_portraits; `assets/textures/skins/`).
+  The screens' shared pieces are in the new `scripts/ui_kit.gd`. `tools/shop_view.gd` also shoots these two screens.
+
 ## 0.40.29 (The garage lines up)
 The owner (2026-12-18): the garage "just sits in the corner looking in one direction, not even flush in the corner",
 when every other way out of the hall is a straight tunnel. Three layouts were drawn (project file
