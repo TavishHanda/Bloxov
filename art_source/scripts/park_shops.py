@@ -265,6 +265,8 @@ SET_SIGNS = {
     "midway_arch": ("THE MIDWAY", "red", 6.0, 0.9),
     "hotel_name": ("GRAND LAKESIDE|HOTEL", "cream", 16.0, 3.6),
     "hotel_entry": ("HOTEL", "teal", 3.2, 0.6),
+    "hotel_reception": ("RECEPTION", "cream", 2.6, 0.45),       # (touch-up 2026-12-19: the lobby's)
+    "hotel_welcome": ("WELCOME GUESTS", "red", 4.4, 0.6),
     "hotel_diner": ("DINER", "red", 3.0, 0.6),
     "hotel_pool": ("POOL", "teal", 2.0, 0.45),
     "hotel_monorail": ("MONORAIL", "teal", 5.0, 0.6),

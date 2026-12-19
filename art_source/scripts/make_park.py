@@ -37,6 +37,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_building as mb   # noqa: E402
 import bake_light            # noqa: E402
 import park_kit as K         # noqa: E402
+import park_themes as T      # noqa: E402  (the themed ground and room looks: registers their kit textures)
 import park_props            # noqa: E402  (the generic props everywhere: rockwork, vehicles, fences...)
 from make_building import Builder, uv_fit, dot, cross, v_sub, v_add, v_scale, norm, rot   # noqa: E402
 from make_riptide import drop_buried   # noqa: E402
@@ -146,6 +147,62 @@ class ParkModel:
 
     def in_room(self, p):
         return any(r[0] <= p[0] <= r[3] and r[1] <= p[1] <= r[4] and r[2] <= p[2] <= r[5] for r in self.rooms)
+
+    def room_at(self, p):
+        """The room a point is in (x0, y0, z0, x1, y1, z1, look) or None."""
+        for r in self.rooms:
+            if r[0] <= p[0] <= r[3] and r[1] <= p[1] <= r[4] and r[2] <= p[2] <= r[5]:
+                return r
+        return None
+
+    def uv_from(self, y0):
+        """World-metre UVs with the height counted from y0 (a room's floor: banded walls' dado sits on it)."""
+        base = self.uv()
+        return lambda pts, n: base([(p[0], p[1] - y0, p[2]) for p in pts], n)
+
+    def flat_pieces(self, n, corners, pick, default):
+        """A level face cut along the rooms over (or under) it: pick(room) -> kit name or None (default). Draws the
+        pieces itself (strips along x, merged where they match) and returns None, or returns `default` when no room
+        changes anything."""
+        y = corners[0][1]
+        x0, x1 = min(q[0] for q in corners), max(q[0] for q in corners)
+        z0, z1 = min(q[2] for q in corners), max(q[2] for q in corners)
+        hits = []
+        for r in self.rooms:
+            if r[3] <= x0 + 0.005 or r[0] >= x1 - 0.005 or r[5] <= z0 + 0.005 or r[2] >= z1 - 0.005:
+                continue
+            probe = y + 0.2 if n[1] > 0 else y - 0.2
+            if not (r[1] <= probe <= r[4]):
+                continue
+            mat = pick(r)
+            if mat and mat != default:
+                hits.append((max(r[0], x0), max(r[2], z0), min(r[3], x1), min(r[5], z1), mat))
+        if not hits:
+            return default
+        xs = sorted({x0, x1} | {h[0] for h in hits} | {h[2] for h in hits})
+        for xa, xb in zip(xs, xs[1:]):
+            if xb - xa < 0.005:
+                continue
+            xm = (xa + xb) / 2
+            spans = sorted((h[1], h[3], h[4]) for h in hits if h[0] <= xm <= h[2])
+            pieces, z = [], z0
+            for za, zb, mat in spans:
+                if za > z + 0.005:
+                    pieces.append([z, za, default])
+                pieces.append([max(za, z), zb, mat])
+                z = max(z, zb)
+            if z < z1 - 0.005:
+                pieces.append([z, z1, default])
+            merged = []
+            for pc in pieces:
+                if merged and merged[-1][2] == pc[2] and abs(merged[-1][1] - pc[0]) < 0.005:
+                    merged[-1][1] = pc[1]
+                elif pc[1] - pc[0] > 0.005:
+                    merged.append(pc)
+            for za, zb, mat in merged:
+                if mat:
+                    self.b.poly([(xa, y, za), (xb, y, za), (xb, y, zb), (xa, y, zb)], n, mat, self.uv())
+        return None
 
     def hidden(self, n, mid, corners):
         """A face whose points (pushed 2 cm out) are all inside other boxes (not the one it belongs to)."""
@@ -313,12 +370,30 @@ def wall_style(m, row):
             if opening_at(m, axis, plane, along, y0, y1, t):
                 return "pk_frame"
         p = tuple(mid[k] + n[k] * 0.2 for k in range(3))
-        if m.in_room(p) and not end:
+        room = m.room_at(p) if not end else None
+        if room is not None:
+            look = T.room_look(room[6] if len(room) > 6 else "")[1]
+            if look and (row["colour"] in ("wall", "concrete") or room[6] == "saloon"):
+                return room_wall(m, look, room[1], corners)
             return in_mat
         if plinth:
             return bands([(0.0, 0.45, "pk_plinth"), (0.45, None, out_mat)], face_height(corners))
         return out_mat
     return style
+
+
+def room_wall(m, look, y0, corners):
+    """A room's banded wall (dado on the room's floor); over 4 m up, 2 m pieces of the tile's plain upper half."""
+    bottom, top = min(q[1] for q in corners), max(q[1] for q in corners)
+    if top - y0 <= 4.05:
+        return (look, m.uv_from(y0))
+    rects = [(0.0, 1e3, 0.0, y0 + 4.0 - bottom, (look, m.uv_from(y0)))]
+    k = 0
+    while y0 + 4.0 + 2.0 * k < top - 0.005:
+        a = y0 + 4.0 + 2.0 * k
+        rects.append((0.0, 1e3, a - bottom, a + 2.0 - bottom, (look, m.uv_from(a - 2.0))))
+        k += 1
+    return rects
 
 
 def floor_style(m, row):
@@ -332,11 +407,20 @@ def floor_style(m, row):
     under = {"wood": "pk_planks_dark", "steel": "pk_steel_grey", "metal": "pk_steel_grey", "teal": "pk_steel_teal",
              "red": "pk_steel_red"}.get(col, "pk_concrete")
 
+    level = not row["yaw"] % 90 and not row["pitch"]
+
+    def look(r, k):
+        return T.room_look(r[6] if len(r) > 6 else "")[k]
+
     def style(n, mid, corners):
         if n[1] > 0.7:
+            if level and top == "pk_conc_floor":
+                return m.flat_pieces(n, corners, lambda r: look(r, 0), top)
             return top
         if n[1] < -0.7:
             if m.in_room(tuple(mid[k] - 0.2 * (k == 1) for k in range(3))) and col in ("concrete", "roof", "wall"):
+                if level:
+                    return m.flat_pieces(n, corners, lambda r: look(r, 2), "pk_ceiling")
                 return "pk_ceiling"
             return under
         return side
