@@ -1567,6 +1567,8 @@ def _theater_rooms():
         wdeco("fu_poster", "N", 242, u, 1.4, 0.7, 1.0)
     furn("fu_plant", 167.0, 247.2, 0.6, 0.6, 1.3)
     furn("fu_plant", 180.0, 247.2, 0.6, 0.6, 1.3)
+    for u in (170.0, 186.5):
+        wfurn("fu_bench", "S", 248, u, 2.0, 0.45, 0.45)
     wfurn("fu_sofa", "N", 242, 180.0, 1.8, 0.8, 0.9)
 
 
@@ -2193,6 +2195,8 @@ def backlot():
     wloot("Workshop", "crate", "E", 278, 75.2, "toolbox")
     wloot("Workshop", "locker", "W", 250, 101.6, "locker")
     wfurn("fu_shelf", "W", 250, 86.0, 2.0, 0.5, 2.2)
+    wfurn("fu_pallet_rack", "E", 278, 90.5, 4.8, 1.0, 3.2)
+    wfurn("fu_sheeted", "S", 104, 266.0, 2.4, 1.6, 1.3)                      # a ride car under a dust sheet
     for u in (262.0, 262.8):
         furn("fu_tyres", u, 102.9, 0.65, 0.65, 0.95)
     furn("fu_barrel", 252.0, 73.0, 0.65, 0.65, 0.95)
@@ -2313,11 +2317,14 @@ def _office_rooms():
     other 2 m cell on the outside walls (tall things stand between them)."""
     for y in (0.0, 4.0):
         for u0 in (294, 304):                       # b and c: two desks under the north windows
-            desk_chair("N", 74, u0 + 2.6, y, 1.4, monitor=False)
-            desk_chair("N", 74, u0 + 7.0, y, 1.4, monitor=False)
+            for du in ((4.0, 7.2) if u0 == 294 else (2.6, 7.0)):     # (b: clear of the stair door at v 75.5)
+                desk_chair("N", 74, u0 + du, y, 1.4, monitor=False)
             wfurn("fu_bookcase", "S", 84, u0 + 2.0, 1.2, 0.4, 1.8, y=y)
             wdeco("fu_clock", "S", 84, u0 + 8.5, y + 2.4, 0.4, 0.4)
             wfurn("fu_plant", "W" if u0 == 294 else "E", u0 if u0 == 294 else u0 + 10, 82.5, 0.6, 0.6, 1.2, y=y)
+            desk_chair("W", u0, 78.0, y, 1.4)                                       # a desk on each side wall
+            desk_chair("E", u0 + 10, 78.0, y, 1.4)
+            wfurn("fu_filing", "E" if u0 == 294 else "W", u0 + 10 if u0 == 294 else u0, 80.6, 0.5, 0.6, 1.3, y=y)
         wdeco("fu_notice", "S", 88, 312.0, y + 1.3, 1.0, 0.8)                      # the corridor
         wdeco("fu_poster", "N", 84, 314.5, y + 1.3, 0.6, 0.8)
     # ground (a) u 286-294, v 88-100: the reception (outside door south at u 289, the hall door east at v 93).
@@ -2336,6 +2343,8 @@ def _office_rooms():
     furn("fu_table_set", 301.0, 94.5, 1.6, 1.6, 0.8)
     wfurn("fu_fridge", "W", 298, 97.0, 0.8, 0.7, 1.8)
     wfurn("fu_water_cooler", "E", 304, 98.6, 0.4, 0.4, 1.4)
+    wfurn("fu_prep", "E", 304, 91.6, 1.6, 0.6, 0.95)
+    wdeco("fu_tv", "W", 298, 92.0, 1.6, 0.9, 0.55)
     wfurn("fu_lockers", "W", 304, 94.0, 4.0, 0.5, 2.0)
     wfurn("fu_lockers", "E", 314, 94.0, 4.0, 0.5, 2.0)
     furn("fu_bench", 309.0, 94.5, 3.0, 0.4, 0.45, 90.0)
@@ -2404,6 +2413,10 @@ def splash_zone():
     wloot("Pharmacy", "crate", "E", 288, 294.6, "med_cabinet")
     wloot("Pharmacy", "locker", "S", 301, 284.6, "stock_meds")
     wfurn("fu_shelf", "S", 301, 277.6, 1.6, 0.5, 2.0)
+    wfurn("fu_glass_case", "S", 301, 280.4, 1.6, 0.6, 1.0)
+    furn("fu_cot", 267.2, 293.4, 0.7, 1.9, 0.55, -90.0)                         # a stretcher
+    wfurn("fu_filing", "E", 288, 300.2, 0.5, 0.6, 1.3)
+    wdeco("fu_poster", "S", 301, 271.5, 1.3, 0.6, 0.8)
     wfurn("fu_water_cooler", "W", 266, 299.6, 0.4, 0.4, 1.4)
     for u in (276.4, 277.2, 278.0):                         # the waiting chairs along the north wall
         wfurn("fu_chair", "N", 292, u, 0.5, 0.5, 1.0)
