@@ -469,7 +469,6 @@ func _hear_player(pos: Vector3, reach: float, gunshot: bool) -> void:
 	var guess := pos + Vector3(_ears.randf_range(-1.0, 1.0), 0.0, _ears.randf_range(-1.0, 1.0)).normalized() * _ears.randf() * spread
 	_ear_at = guess
 	_ear_left = EAR_TIME
-	_looting_left = 0.0
 	if gunshot:
 		var leaving := plan in [Plan.EXIT, Plan.EXTRACT]
 		if curious and not leaving:
@@ -495,6 +494,7 @@ func _hear_player(pos: Vector3, reach: float, gunshot: bool) -> void:
 ## Jogs over to check where it heard something, after a quick turn toward it.
 func _go_look(guess: Vector3) -> void:
 	_watch_left = 0.0
+	_looting_left = 0.0   # (0.40.28: here, not on every noise: a far shot it only notes doesn't end its search early)
 	_goal = guess
 	var to_sound := _flat(guess - global_position)
 	if state != State.INVESTIGATE or (to_sound.length() > 0.1 and _flat(-global_basis.z).normalized().dot(to_sound.normalized()) < 0.5):
@@ -502,6 +502,7 @@ func _go_look(guess: Vector3) -> void:
 		_look_at_sound_left = TURN_LOOK
 	if state != State.INVESTIGATE:
 		_set_state(State.INVESTIGATE)
+	_set_investigate_limit()
 	_alarmed = true   # (jogs, not the scavs' slow walk)
 
 
@@ -510,6 +511,7 @@ func _go_look(guess: Vector3) -> void:
 func _watch(at: Vector3, time: float, then_look: bool, cover: bool) -> void:
 	_watch_at = at
 	_watch_left = time
+	_looting_left = 0.0
 	_look_after = then_look
 	_heard_at = at
 	_look_at_sound_left = TURN_LOOK
@@ -518,6 +520,7 @@ func _watch(at: Vector3, time: float, then_look: bool, cover: bool) -> void:
 		_goal = spot
 		if state != State.INVESTIGATE:
 			_set_state(State.INVESTIGATE)
+		_set_investigate_limit()
 		_alarmed = true
 		return
 	_goal = at

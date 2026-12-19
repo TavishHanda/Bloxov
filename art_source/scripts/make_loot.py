@@ -10,6 +10,7 @@ Writes assets/models/loot/<look>.glb. Every model stands on the floor at the ori
 no bigger than its size in loot_container.gd's LOOKS (that's its collision box). Uses the building kit textures
 (art_source/textures/kit) plus art_source/textures/loot/ (flat colours and the decal atlas, 32 px per meter).
 """
+import math
 import os
 import random
 import sys
@@ -20,8 +21,23 @@ from make_building import Atlas, Builder, Canvas, Texture, side_of, uv_world  # 
 
 FLAT = {"olive": "olive", "olive_dark": "olive_dark", "gold": "hazard_yellow", "blue": "sky_blue",
         "steel": "steel", "wood_dark": "wood_dark", "green": "green_dark", "orange": "safety_orange",
-        "lab_white": "lab_white", "teal": "teal"}
+        "lab_white": "lab_white", "teal": "teal", "liner": "iron_dark",
+        "iron": "iron", "tape": "sand"}
 mb.PALETTE.update({"safety_orange": "d8662c", "safety_orange_dk": "a94a1d", "lab_white": "dfe5e6"})   # (Riptide looks)
+
+
+def paint_canvas(rng):
+    """Army canvas (the duffel, 0.40.26): olive with a fine weave and a few creases."""
+    c = Canvas(32, 32, "olive")
+    for y in range(32):
+        for x in range(32):
+            if (x + y) % 2 == 0 and rng.random() < 0.18:
+                c.put(x, y, "olive_dark")
+    for _ in range(3):
+        x, y = rng.randrange(32), rng.randrange(32)
+        for k in range(rng.randrange(4, 9)):
+            c.put((x + k) % 32, (y + k // 2) % 32, "olive_dark")
+    return c
 
 
 # ------------------------------------------------------------------------------------------------ decals
@@ -317,15 +333,121 @@ def dark_front(inner, outer):
         (inner, uv_world(1.0)) if side_of(n) == "-z" else (outer, uv_world(1.0)))
 
 
+# ------------------------------------------------------------------------------------------------ insides (0.40.26)
+# Owner (2026-12-18): look at every container and make opening and shutting it look right. A lid seen from below and
+# a cabinet with its door open used to show nothing (one-sided faces) or a flat dark panel: now bodies are hollow,
+# with an inside colour, shelves and what's kept there, and every lid draws its underside.
+def lid_style(top, under="liner", tile=1.0):
+    """A lid or flap: `top` all round, `under` underneath (what you see once it's swung open)."""
+    return lambda n, m, q: (under if side_of(n) == "-y" else top, uv_world(tile))
+
+
+def hollow(b, c, s, outer, inner, opening="-z", t=0.025):
+    """A box open on one side (`opening`: "-z" a cabinet's front, "+y" a chest's top), its walls `t` thick: faces
+    outward use `outer` (a style, as box() takes), faces inward the material `inner`."""
+    cx, cy, cz = c
+    sx, sy, sz = s
+    x0, x1, y0, y1, z0, z1 = cx - sx / 2, cx + sx / 2, cy - sy / 2, cy + sy / 2, cz - sz / 2, cz + sz / 2
+    walls = []
+    if opening == "-z":
+        walls.append(((cx, y0 + t / 2, cz), (sx, t, sz)))                                       # floor
+        walls.append(((cx, y1 - t / 2, cz), (sx, t, sz)))                                       # top
+        for x in (x0 + t / 2, x1 - t / 2):
+            walls.append(((x, cy, cz), (t, sy - 2 * t, sz)))                                    # sides
+        walls.append(((cx, cy, z1 - t / 2), (sx - 2 * t, sy - 2 * t, t)))                       # back
+    else:
+        walls.append(((cx, y0 + t / 2, cz), (sx, t, sz)))                                       # floor
+        for z in (z0 + t / 2, z1 - t / 2):
+            walls.append(((cx, cy + t / 2, z), (sx, sy - t, t)))                                # front and back
+        for x in (x0 + t / 2, x1 - t / 2):
+            walls.append(((x, cy + t / 2, cz), (t, sy - t, sz - 2 * t)))                        # ends
+
+    def style(n, m, q):
+        if side_of(n) == "-y" and m[1] < y0 + t * 0.5:
+            return None                                                                       # (the floor's underside)
+        inward = sum(n[k] * ((cx, cy, cz)[k] - m[k]) for k in range(3)) > 0 and all(
+            (x0, y0, z0)[k] + t * 0.5 < m[k] < (x1, y1, z1)[k] - t * 0.5 or abs(n[k]) > 0.5 for k in range(3))
+        return (inner, uv_world(1.0)) if inward else outer(n, m, q)
+    for wc, ws in walls:
+        b.box(wc, ws, style=style)
+
+
+GOODS = ("cardboard", "bone", "red", "blue", "green", "gold", "olive", "steel", "trim_dark", "wood")
+
+
+def goods(b, rng, x0, x1, y, z0, z1, kinds=("box", "bottle", "pack"), mats=GOODS, top=None):
+    """A row of things kept on a shelf (or a floor) from x0 to x1 at height y: boxes, bottles, packs, folded clothes,
+    ammo cans, tins. `top`: the most height there is (a shelf above)."""
+    x = x0 + 0.01
+    while x < x1 - 0.05:
+        kind = rng.choice(kinds)
+        w, h, dz = {"box": (rng.uniform(0.08, 0.16), rng.uniform(0.06, 0.14), rng.uniform(0.08, 0.14)),
+                    "bottle": (0.045, rng.uniform(0.1, 0.17), 0.045),
+                    "pack": (rng.uniform(0.1, 0.2), rng.uniform(0.04, 0.07), rng.uniform(0.08, 0.14)),
+                    "clothes": (rng.uniform(0.2, 0.28), 0.0, rng.uniform(0.18, 0.24)),
+                    "can": (0.07, 0.09, 0.07),
+                    "ammo": (0.16, 0.1, 0.08)}[kind]
+        if kind == "clothes":
+            h = 0.04 * rng.randint(2, 4)
+        if top is not None:
+            h = min(h, top - y - 0.01)
+        w = min(w, x1 - x - 0.01)
+        if h > 0.02 and w > 0.03:
+            dz = min(dz, z1 - z0 - 0.02)
+            z = rng.uniform(z0 + dz / 2 + 0.01, max(z0 + dz / 2 + 0.01, z1 - dz / 2 - 0.01))
+            mat = {"ammo": "olive", "can": "steel"}.get(kind) or rng.choice(mats)
+            if kind == "clothes":                                                       # a folded pile, each one its own
+                for k in range(int(round(h / 0.04))):
+                    b.box((x + w / 2 + rng.uniform(-0.01, 0.01), y + 0.02 + k * 0.04, z), (w, 0.04, dz),
+                          yaw=rng.uniform(-4, 4), style=solid(rng.choice(mats)))
+            else:
+                b.box((x + w / 2, y + h / 2, z), (w, h, dz), yaw=rng.uniform(-8, 8), style=solid(mat))
+                if kind == "ammo":
+                    b.box((x + w / 2, y + h + 0.008, z), (0.06, 0.016, 0.02), style=solid("black"))   # handle
+                elif kind == "bottle":
+                    b.box((x + w / 2, y + h + 0.015, z), (0.02, 0.03, 0.02), style=solid("bone"))    # cap
+        x += w + rng.uniform(0.01, 0.04)
+
+
+def loft_x(b, profile, rings, style):
+    """A long round thing lying along x (a duffel bag): `profile` is its outline (z, y) round its axis, `rings` the
+    (x, scale, y) stations it passes through; the ends are capped. Segments in `gap` (x0, x1, k) leave out face k."""
+    for (xa, sa, ya), (xb, sb, yb) in zip(rings, rings[1:]):
+        for k in range(len(profile)):
+            (za0, ya0), (za1, ya1) = profile[k], profile[(k + 1) % len(profile)]
+            pts = [(xa, ya + ya0 * sa, za0 * sa), (xa, ya + ya1 * sa, za1 * sa),
+                   (xb, yb + ya1 * sb, za1 * sb), (xb, yb + ya0 * sb, za0 * sb)]
+            got = style(k, xa, xb)
+            if not got:
+                continue
+            nz, ny = ya1 - ya0, -(za1 - za0)                                            # outward in (z, y)
+            if nz * (za0 + za1) + ny * (ya0 + ya1) < 0:
+                nz, ny = -nz, -ny
+            nx = (sa - sb) * (abs(za0) + abs(ya0)) / max(abs(xb - xa), 1e-6) * 0.5
+            n = mb.norm((nx, ny, nz))
+            b.poly(pts, n, got, uv_world(1.0))
+    for x, sc, yc in (rings[0], rings[-1]):
+        pts = [(x, yc + y * sc, z * sc) for z, y in profile]
+        if style(-1, x, x):
+            b.poly(pts, (1.0 if x > 0 else -1.0, 0.0, 0.0), style(-1, x, x), uv_world(1.0))
+
+
 # ------------------------------------------------------------------------------------------------ models
 def look_safe(b, d):
     for x in (-0.33, 0.33):
         for z in (-0.28, 0.28):
             b.box((x, 0.04, z), (0.08, 0.08, 0.08), style=solid("black"))
-    b.box((0, 0.49, 0.01), (0.8, 0.82, 0.68), style=dark_front("black", "olive_dark"))
+    hollow(b, (0, 0.49, 0.01), (0.8, 0.82, 0.68), solid("olive_dark"), "iron", t=0.07)   # thick steel walls
+    rng = random.Random("safe")
+    b.box((0, 0.5, 0.03), (0.66, 0.02, 0.56), style=solid("steel"))                   # shelf
+    goods(b, rng, -0.3, 0.3, 0.51, -0.2, 0.25, kinds=("box", "pack"), mats=("gold", "bone", "green", "trim_dark"), top=0.8)
+    goods(b, rng, -0.3, 0.3, 0.15, -0.2, 0.25, kinds=("box", "ammo", "pack"), mats=("trim_dark", "gold", "bone"), top=0.48)
     door = part("LidY", (-0.4, 0.08, -0.35))                                       # hinged on its left edge
     db = door["builder"]
     db.box((0, 0.49, -0.36), (0.8, 0.82, 0.04), style=front(d, "safe", "olive_dark"))
+    db.box((0, 0.49, -0.33), (0.6, 0.62, 0.03), style=solid("iron"))               # the door's back plate
+    for y in (0.3, 0.68):
+        db.box((0.28, y, -0.33), (0.08, 0.04, 0.06), style=solid("steel"))          # bolts
     db.box((-0.12, 0.52, -0.385), (0.17, 0.17, 0.04), style=solid("gold"))          # dial
     db.box((-0.12, 0.52, -0.41), (0.03, 0.08, 0.01), style=solid("black"))
     db.box((0.2, 0.46, -0.395), (0.05, 0.24, 0.05), style=solid("gold"))            # handle
@@ -336,12 +458,21 @@ def look_locker(b, d):
     """Staff locker (round 4, owner: more 3D): two doors set in a frame on a plinth, raised vent slats, handles and
     hinges that stick out, one door dented, a box and a hard hat left on top."""
     b.box((0, 0.05, 0.02), (0.72, 0.1, 0.44), style=solid("trim_dark"))                # plinth
-    b.box((0, 1.0, 0.04), (0.75, 1.8, 0.44), style=lambda n, m, q: None if side_of(n) in ("-y", "-z") else ("blue", uv_world(1.0)))
+    hollow(b, (0, 1.0, 0.06), (0.75, 1.8, 0.4), solid("blue"), "steel", t=0.02)
+    b.box((0, 1.0, 0.06), (0.015, 1.76, 0.36), style=solid("steel"))                  # the middle wall
+    rng = random.Random("locker")
+    for x0, x1 in ((-0.35, -0.01), (0.01, 0.35)):
+        b.box(((x0 + x1) / 2, 1.55, 0.06), (x1 - x0, 0.015, 0.36), style=solid("steel"))   # hat shelf
+        goods(b, rng, x0, x1, 1.56, -0.08, 0.22, kinds=("box", "pack", "bottle"), top=1.86)
+        b.box(((x0 + x1) / 2, 1.42, 0.12), (x1 - x0 - 0.02, 0.012, 0.012), style=solid("steel"))   # rail
+        b.box(((x0 + x1) / 2 + rng.uniform(-0.04, 0.04), 1.05, 0.12), (0.26, 0.7, 0.06), yaw=rng.uniform(-5, 5),
+              style=solid(rng.choice(("olive", "blue", "trim_dark", "gold"))))       # a jacket on its hook
+        goods(b, rng, x0, x1, 0.12, -0.08, 0.22, kinds=("box", "ammo", "clothes"), top=0.5)   # boots, a box
     for x in (-0.36, 0.36):                                                           # frame round the doors
-        b.box((x, 1.0, -0.19), (0.03, 1.8, 0.04), style=solid("trim_dark"))
+        b.box((x, 1.0, -0.15), (0.03, 1.8, 0.04), style=solid("trim_dark"))
     for y in (0.115, 1.885):
-        b.box((0, y, -0.19), (0.75, 0.03, 0.04), style=solid("trim_dark"))
-    b.box((0, 1.0, -0.19), (0.02, 1.76, 0.04), style=solid("trim_dark"))
+        b.box((0, y, -0.15), (0.75, 0.03, 0.04), style=solid("trim_dark"))
+    b.box((0, 1.0, -0.15), (0.02, 1.76, 0.04), style=solid("trim_dark"))
     doors = []
     for k, x in enumerate((-0.18, 0.18)):
         door = part("LidY" if k == 0 else "LidY2", (-0.345 if k == 0 else 0.345, 0.13, -0.17))
@@ -362,8 +493,20 @@ def look_locker(b, d):
 
 
 def look_wardrobe(b, d):
-    b.box((0, 1.0, 0.01), (1.0, 1.96, 0.53), style=dark_front("wood_dark", "wood"))
+    hollow(b, (0, 1.0, 0.01), (1.0, 1.96, 0.53), solid("wood"), "wood_dark", t=0.03)
     b.box((0, 1.99, 0.0), (1.04, 0.05, 0.57), style=solid("wood_dark"))
+    rng = random.Random("wardrobe")
+    b.box((0, 1.62, 0.03), (0.94, 0.02, 0.45), style=solid("wood"))                   # hat shelf
+    goods(b, rng, -0.44, 0.44, 1.63, -0.15, 0.2, kinds=("box", "clothes"), top=1.95)
+    b.box((0, 1.5, 0.04), (0.92, 0.02, 0.02), style=solid("steel"))                   # the rail
+    x = -0.4
+    while x < 0.38:                                                                   # coats and shirts on hangers
+        w = rng.uniform(0.05, 0.09)
+        h = rng.uniform(0.6, 1.0)
+        b.box((x + w / 2, 1.47 - h / 2, 0.04), (w, h, 0.4), yaw=rng.uniform(-6, 6),
+              style=solid(rng.choice(("olive", "blue", "trim_dark", "bone", "red", "wood_dark", "green"))))
+        x += w + rng.uniform(0.0, 0.03)
+    goods(b, rng, -0.44, 0.44, 0.03, -0.18, 0.2, kinds=("box", "clothes", "pack"), top=0.4)   # shoes, a box
     left = part("LidY", (-0.5, 0.02, -0.275))       # (x < 0: its outer edge)
     left["builder"].box((-0.26, 0.98, -0.27), (0.48, 1.92, 0.03),
                         style=front_rect(region_part(d, "wardrobe", 0.5, 0.0, 1.0, 1.0), "wood"))
@@ -374,8 +517,19 @@ def look_wardrobe(b, d):
 
 
 def look_gun_cabinet(b, d):
-    b.box((0, 0.95, 0.01), (0.9, 1.9, 0.43), style=dark_front("wood_dark", "wood"))
+    hollow(b, (0, 0.95, 0.01), (0.9, 1.9, 0.43), solid("wood"), "wood_dark", t=0.03)
     b.box((0, 1.92, 0.0), (0.94, 0.05, 0.47), style=solid("wood_dark"))
+    b.box((0, 0.42, 0.0), (0.84, 0.03, 0.37), style=solid("wood_dark"))               # the rack's floor
+    b.box((0, 1.3, 0.12), (0.84, 0.05, 0.08), style=solid("wood_dark"))               # the rack's notched bar
+    for k, x in enumerate((-0.27, -0.09, 0.09, 0.27)):                                # rifles standing up
+        lean = 4 if k % 2 else -3
+        b.box((x, 0.55, 0.05), (0.05, 0.24, 0.1), pitch=lean, style=solid("wood"))   # stock
+        b.box((x, 0.8, 0.07), (0.04, 0.26, 0.06), pitch=lean, style=solid("trim_dark"))   # receiver
+        b.box((x, 1.2, 0.09), (0.018, 0.6, 0.018), pitch=lean, style=solid("black"))  # barrel
+        if k != 2:
+            b.box((x, 0.83, 0.02), (0.03, 0.12, 0.04), pitch=lean, style=solid("black"))   # magazine
+    rng = random.Random("gun_cabinet")
+    goods(b, rng, -0.4, 0.4, 0.03, -0.15, 0.18, kinds=("ammo", "box"), mats=("olive", "trim_dark", "gold"), top=0.4)
     door = part("LidY", (-0.45, 0.0, -0.225))
     door["builder"].box((0, 0.95, -0.225), (0.9, 1.9, 0.04), style=front(d, "gun_cabinet", "wood"))
     return [door]
@@ -383,34 +537,46 @@ def look_gun_cabinet(b, d):
 
 def look_filing(b, d):
     """Four-drawer filing cabinet (round 6, owner: the pulled-out drawer read as a grey block): a steel carcass, drawer
-    fronts standing proud with label holders and pulls, one drawer pulled out as an open tray of hanging folders."""
+    fronts standing proud with label holders and pulls; the second drawer (0.40.26) slides out when it's opened, an
+    open tray of hanging folders."""
     b.box((0, 0.66, 0.03), (0.5, 1.32, 0.54), style=solid("steel"))                   # carcass
     b.box((0, 0.025, -0.24), (0.46, 0.05, 0.02), style=solid("trim_dark"))           # kick
     rng = random.Random("filing")
     open_k = 1
+    parts = []
     for k in range(4):
         y = 0.2 + k * 0.31
+        db = b
         if k == open_k:
-            b.box((0, y, -0.235), (0.42, 0.27, 0.01), style=solid("black"))          # the dark slot it came out of
-            z = -0.5                                                                  # the tray, 0.27 m out
-            b.box((0, y - 0.11, z + 0.13), (0.4, 0.02, 0.27), style=solid("steel"))   # bottom
+            b.box((0, y, -0.235), (0.42, 0.27, 0.01), style=solid("black"))          # the dark slot it comes out of
+            drawer = part("Drawer", (0.0, 0.0, 0.0))
+            parts.append(drawer)
+            db = drawer["builder"]
+            z = -0.23                                                                 # the tray, inside the carcass
+            db.box((0, y - 0.11, z + 0.13), (0.4, 0.02, 0.27), style=solid("steel"))   # bottom
             for x in (-0.2, 0.2):
-                b.box((x, y - 0.03, z + 0.13), (0.015, 0.18, 0.27), style=solid("steel"))   # sides
+                db.box((x, y - 0.03, z + 0.13), (0.015, 0.18, 0.27), style=solid("steel"))   # sides
+            db.box((0, y - 0.03, z + 0.26), (0.4, 0.18, 0.015), style=solid("steel"))     # back
             for t in range(6):                                                        # hanging folders
-                b.box((rng.uniform(-0.03, 0.03), y - 0.02, z + 0.04 + t * 0.04), (0.36, 0.17 + rng.uniform(0, 0.04), 0.012),
-                      pitch=rng.uniform(-8, 8), style=solid(rng.choice(("olive", "bone", "gold", "bone"))))
-            fz = z - 0.01
-        else:
-            fz = -0.255
-        b.box((0, y, fz), (0.46, 0.28, 0.03), style=solid("steel"))                   # drawer front
-        b.box((0, y + 0.07, fz - 0.02), (0.12, 0.05, 0.01), style=solid("bone"))      # label
-        b.box((0, y - 0.03, fz - 0.03), (0.16, 0.03, 0.03), style=solid("trim_dark"))  # pull
+                db.box((rng.uniform(-0.03, 0.03), y - 0.02, z + 0.04 + t * 0.04), (0.36, 0.17 + rng.uniform(0, 0.03), 0.012),
+                       pitch=rng.uniform(-8, 8), style=solid(rng.choice(("olive", "bone", "gold", "bone"))))
+        fz = -0.255
+        db.box((0, y, fz), (0.46, 0.28, 0.03), style=solid("steel"))                   # drawer front
+        db.box((0, y + 0.07, fz - 0.02), (0.12, 0.05, 0.01), style=solid("bone"))      # label
+        db.box((0, y - 0.03, fz - 0.03), (0.16, 0.03, 0.03), style=solid("trim_dark"))  # pull
     b.box((0.03, 1.33, 0.02), (0.3, 0.02, 0.4), yaw=-10, style=solid("bone"))       # papers on top
     b.box((-0.05, 1.35, 0.0), (0.26, 0.02, 0.34), yaw=15, style=solid("bone"))
+    return parts
 
 
 def look_med(b, d):
-    b.box((0, 0.8, 0.01), (0.8, 1.6, 0.38), style=dark_front("steel", "bone"))
+    hollow(b, (0, 0.8, 0.01), (0.8, 1.6, 0.38), solid("bone"), "bone", t=0.025)
+    rng = random.Random("med")
+    for y in (0.42, 0.82, 1.2):
+        b.box((0, y, 0.02), (0.75, 0.015, 0.33), style=solid("steel"))                # glass shelves
+    meds = ("bone", "green", "blue", "red", "gold", "cardboard")
+    for y0, y1 in ((0.025, 0.41), (0.43, 0.81), (0.83, 1.19), (1.21, 1.57)):
+        goods(b, rng, -0.37, 0.37, y0 + 0.005, -0.12, 0.15, kinds=("bottle", "box", "bottle", "pack"), mats=meds, top=y1)
     door = part("LidY", (-0.4, 0.0, -0.2))
     door["builder"].box((0, 0.8, -0.2), (0.8, 1.6, 0.04), style=front(d, "med", "bone"))
     return [door]
@@ -422,15 +588,28 @@ def look_toolbox(b, d):
             b.box((x, 0.05, z), (0.08, 0.1, 0.08), style=solid("black"))             # wheels
     b.box((0, 0.5, 0.0), (0.8, 0.8, 0.5), style=front(d, "toolbox", "red"))
     b.box((0.43, 0.75, 0.0), (0.04, 0.04, 0.4), style=solid("steel"))               # push bar
-    lid = part("Lid", (0, 1.2, 0.23))                                               # top box, hinged at its back
-    lid["builder"].box((0, 1.05, 0.0), (0.76, 0.3, 0.46), style=front(d, "toolbox_top", "red"))
+    # The top box (0.40.26: its lid lifts, the box stays; it used to swing off whole): open at the top, a tool tray
+    tb = (0, 1.03, 0.0)
+    hollow(b, tb, (0.76, 0.26, 0.46), front(d, "toolbox_top", "red"), "trim_dark", opening="+y", t=0.02)
+    rng = random.Random("toolbox")
+    b.box((0, 0.93, 0.0), (0.72, 0.02, 0.42), style=solid("trim_dark"))
+    for k in range(7):                                                                # spanners, screwdrivers, a hammer
+        x = -0.3 + k * 0.1
+        b.box((x, 0.95 + rng.uniform(0, 0.04), rng.uniform(-0.08, 0.08)), (0.03, 0.02, rng.uniform(0.18, 0.32)),
+              yaw=rng.uniform(-15, 15), style=solid(rng.choice(("steel", "steel", "gold", "red", "black"))))
+    b.box((0.05, 1.04, 0.05), (0.5, 0.03, 0.04), yaw=10, style=solid("wood"))         # hammer handle
+    b.box((0.29, 1.04, 0.09), (0.06, 0.05, 0.12), yaw=10, style=solid("trim_dark"))
+    lid = part("Lid", (0, 1.16, 0.23))                                               # hinged at its back
+    lb = lid["builder"]
+    lb.box((0, 1.175, 0.0), (0.78, 0.03, 0.48), style=lid_style("red"))
+    lb.box((0, 1.2, 0.0), (0.2, 0.02, 0.04), style=solid("steel"))                   # handle
     return [lid]
 
 
 def look_dresser(b, d):
     b.box((0, 0.3, 0.0), (1.0, 0.6, 0.5),
           style=front_rect(region_part(d, "dresser", 0.0, 0.0, 1.0, 2.0 / 3.0), "wood"))
-    b.box((0, 0.75, 0.03), (0.96, 0.3, 0.44), style=solid("wood_dark"))              # the drawer's dark slot
+    hollow(b, (0, 0.75, 0.0), (1.0, 0.3, 0.5), solid("wood"), "wood_dark", t=0.02)  # the top drawer's slot
     b.box((0, 0.915, 0.0), (1.04, 0.03, 0.52), style=solid("wood_dark"))
     b.box((0.3, 1.02, 0.12), (0.16, 0.2, 0.03), yaw=-12, style=solid("trim_dark"))   # photo frame
     b.box((-0.28, 0.98, 0.05), (0.14, 0.1, 0.14), style=solid("bone"))              # jewellery box
@@ -438,62 +617,129 @@ def look_dresser(b, d):
     db = drawer["builder"]
     db.box((0, 0.75, -0.26), (0.96, 0.28, 0.03),
            style=front_rect(region_part(d, "dresser", 0.0, 2.0 / 3.0, 1.0, 1.0), "wood"))
-    db.box((0, 0.62, -0.12), (0.92, 0.02, 0.28), style=solid("wood"))                # tray bottom
+    db.box((0, 0.62, -0.06), (0.92, 0.02, 0.38), style=solid("wood"))                # tray bottom
     for x in (-0.46, 0.46):
-        db.box((x, 0.75, -0.12), (0.02, 0.26, 0.28), style=solid("wood"))            # tray sides
+        db.box((x, 0.71, -0.06), (0.02, 0.18, 0.38), style=solid("wood"))            # tray sides
+    db.box((0, 0.71, 0.12), (0.9, 0.18, 0.02), style=solid("wood"))                  # tray back
+    goods(db, random.Random("dresser"), -0.44, 0.44, 0.63, -0.22, 0.1, kinds=("clothes", "box"),
+          mats=("bone", "blue", "red", "olive", "gold", "trim_dark"), top=0.84)
     return [drawer]
 
 
 def look_kitchen(b, d):
-    b.box((0, 0.45, 0.01), (1.0, 0.9, 0.58), style=dark_front("steel", "steel"))
+    hollow(b, (0, 0.45, 0.01), (1.0, 0.9, 0.58), solid("steel"), "bone", t=0.025)
     b.box((0, 0.92, 0.0), (1.02, 0.04, 0.6), style=solid("metal"))
     b.box((0.22, 1.02, 0.05), (0.26, 0.16, 0.26), style=solid("trim_dark"))          # pot
+    b.box((0, 0.45, 0.02), (0.95, 0.015, 0.52), style=solid("bone"))                  # shelf
+    rng = random.Random("kitchen")
+    food = ("red", "gold", "green", "cardboard", "bone", "blue")
+    goods(b, rng, -0.47, 0.47, 0.46, -0.2, 0.25, kinds=("can", "box", "bottle", "can"), mats=food, top=0.86)
+    goods(b, rng, -0.47, 0.47, 0.03, -0.2, 0.25, kinds=("box", "can", "pack"), mats=food, top=0.44)
     door = part("LidY", (-0.5, 0.0, -0.29))
     door["builder"].box((0, 0.45, -0.29), (1.0, 0.9, 0.04), style=front(d, "kitchen", "steel"))
     return [door]
 
 
 def look_chest(b, d):
-    b.box((0, 0.25, 0.0), (0.9, 0.5, 0.55), style=front(d, "chest", "wood"))
-    lid = part("Lid", (0, 0.6, 0.275))                                              # hinged at its top back edge
+    hollow(b, (0, 0.25, 0.0), (0.9, 0.5, 0.55), front(d, "chest", "wood"), "wood_dark", opening="+y", t=0.04)
+    rng = random.Random("chest")
+    goods(b, rng, -0.4, 0.4, 0.04, -0.2, 0.2, kinds=("clothes", "box", "pack"),
+          mats=("bone", "red", "olive", "gold", "wood", "blue"), top=0.46)
+    lid = part("Lid", (0, 0.5, 0.275))                                              # hinged at its back edge
     lb = lid["builder"]
-    lb.box((0, 0.55, 0.0), (0.92, 0.1, 0.55), style=solid("wood_dark"))
+    lb.box((0, 0.55, 0.0), (0.92, 0.1, 0.55), style=lid_style("wood_dark", "wood"))
     for x in (-0.3, 0.3):
-        lb.box((x, 0.55, 0.0), (0.06, 0.12, 0.57), style=solid("black"))
+        lb.box((x, 0.555, 0.0), (0.06, 0.11, 0.57), style=lid_style("black", "black"))
     return [lid]
 
 
 def look_hard_case(b, d):
     for x in (-0.4, 0.4):
         b.box((x, 0.025, 0.0), (0.1, 0.05, 0.58), style=solid("black"))
-    b.box((0, 0.3, 0.0), (1.0, 0.5, 0.6), style=front(d, "hard_case", "olive"))
+    hollow(b, (0, 0.3, 0.0), (1.0, 0.5, 0.6), front(d, "hard_case", "olive"), "liner", opening="+y", t=0.04)
+    rng = random.Random("hard_case")
+    for z0, z1 in ((-0.25, -0.01), (0.01, 0.25)):
+        goods(b, rng, -0.45, 0.45, 0.09, z0, z1, kinds=("ammo", "box", "pack", "ammo"),
+              mats=("cardboard", "bone", "gold", "steel", "green"), top=0.52)
     for x in (-0.51, 0.51):
         b.box((x, 0.38, 0.0), (0.03, 0.05, 0.22), style=solid("black"))              # end handles
-    lid = part("Lid", (0, 0.58, 0.25))
-    lid["builder"].box((0, 0.565, 0.0), (0.9, 0.03, 0.5), style=solid("olive_dark"))
+    lid = part("Lid", (0, 0.55, 0.3))
+    lb = lid["builder"]
+    lb.box((0, 0.565, 0.0), (1.0, 0.03, 0.6), style=lid_style("olive", "liner"))
+    for x in (-0.25, 0.25):
+        lb.box((x, 0.585, 0.0), (0.3, 0.012, 0.5), style=solid("olive_dark"))       # ribs
     return [lid]
 
 
 def look_weapon_case(b, d):
     b.box((0, 0.06, 0.0), (1.2, 0.12, 0.55), style=solid("wood"))                    # pallet
-    b.box((0, 0.3, 0.0), (1.15, 0.36, 0.45), style=front(d, "weapon_case", "trim_dark"))
+    hollow(b, (0, 0.3, 0.0), (1.15, 0.36, 0.45), front(d, "weapon_case", "trim_dark"), "liner", opening="+y", t=0.03)
+    b.box((0, 0.36, 0.0), (1.09, 0.08, 0.39), style=solid("liner"))                   # foam
+    b.box((-0.05, 0.405, -0.04), (0.82, 0.02, 0.05), style=solid("trim_dark"))       # a rifle in its cut-out
+    b.box((-0.36, 0.41, -0.04), (0.2, 0.03, 0.09), style=solid("wood"))
+    b.box((0.05, 0.415, -0.04), (0.2, 0.04, 0.07), style=solid("trim_dark"))
+    for k in range(3):                                                                # its magazines
+        b.box((-0.1 + k * 0.12, 0.405, 0.12), (0.08, 0.025, 0.14), style=solid("black"))
     lid = part("Lid", (0, 0.52, 0.225))
     lb = lid["builder"]
-    lb.box((0, 0.5, 0.0), (1.15, 0.04, 0.45), style=solid("trim_dark"))
+    lb.box((0, 0.5, 0.0), (1.15, 0.04, 0.45), style=lid_style("trim_dark"))
     lb.box((0, 0.54, 0.0), (0.3, 0.04, 0.05), style=solid("black"))
     return [lid]
 
 
+# The duffel's outline round its axis (z, y), a little flat on top where it zips and flatter underneath where it lies.
+DUFFEL_PROFILE = [(-0.11, 0.17), (0.11, 0.17), (0.185, 0.12), (0.215, 0.02), (0.195, -0.1), (0.13, -0.17),
+                  (-0.13, -0.17), (-0.195, -0.1), (-0.215, 0.02), (-0.185, 0.12)]
+
+
 def look_duffel(b, d):
-    b.box((0, 0.18, 0.0), (0.85, 0.36, 0.42), style=solid("olive"))
-    for x in (-0.43, 0.43):
-        b.box((x, 0.18, 0.0), (0.02, 0.3, 0.36), style=solid("olive_dark"))
-    for x in (-0.2, 0.2):
-        b.box((x, 0.18, 0.0), (0.06, 0.38, 0.44), style=solid("black"))              # straps
-    b.box((0, 0.38, 0.0), (0.3, 0.04, 0.05), style=solid("black"))
-    b.box((0, 0.362, 0.0), (0.7, 0.006, 0.03), style=solid("trim_dark"))             # zip
-    lid = part("Lid", (0, 0.38, 0.21))                                              # the flap over the zip
-    lid["builder"].box((0, 0.372, 0.0), (0.7, 0.02, 0.4), style=solid("olive"))
+    """An army duffel bag (0.40.26, owner: the old one was a green block): a rounded canvas roll lying on its side,
+    darker reinforced ends, webbing bands, a grab handle and a shoulder strap lying loose. The zip along the top opens: its flap
+    folds back over a dark lining with kit inside."""
+    cy = 0.172
+    zip_x = 0.29
+    rings = [(-0.44, 0.78, cy - 0.03), (-0.41, 0.95, cy - 0.006), (-0.36, 1.0, cy), (0.36, 1.0, cy),
+             (0.41, 0.95, cy - 0.006), (0.44, 0.78, cy - 0.03)]
+    rings_mid = [(-zip_x, 1.0, cy), (zip_x, 1.0, cy)]
+
+    def skin(k, xa, xb):
+        if k < 0:
+            return "olive_dark"                                                       # end caps
+        if k == 0 and xa >= -zip_x - 0.001 and xb <= zip_x + 0.001:
+            return None                                                               # the zipped opening
+        return "olive_dark" if abs(xa) > 0.4 or abs(xb) > 0.4 else "canvas"
+    rr = [rings[0], rings[1], rings[2], rings_mid[0], rings_mid[1], rings[3], rings[4], rings[5]]
+    loft_x(b, DUFFEL_PROFILE, rr, skin)
+    top = cy + 0.17
+    # the inside, seen through the open zip: a lining well with kit packed in it
+    b.box((0, top - 0.1, 0.0), (2 * zip_x, 0.012, 0.22), style=solid("liner"))
+    for z in (-0.11, 0.11):
+        b.box((0, top - 0.05, z), (2 * zip_x, 0.1, 0.008), style=solid_all("liner"))
+    for x in (-zip_x, zip_x):
+        b.box((x, top - 0.05, 0), (0.008, 0.1, 0.22), style=solid_all("liner"))
+    rng = random.Random("duffel")
+    goods(b, rng, -zip_x + 0.02, zip_x - 0.02, top - 0.094, -0.09, 0.09, kinds=("clothes", "ammo", "pack", "box"),
+          mats=("olive", "bone", "green", "blue", "red", "trim_dark"), top=top - 0.005)
+    for z in (-0.112, 0.112):                                                         # the zip's two edges
+        b.box((0, top + 0.004, z), (2 * zip_x, 0.01, 0.018), style=solid("trim_dark"))
+    for x in (-0.33, 0.33):                                                            # webbing bands round it
+        loft_x(b, DUFFEL_PROFILE, [(x - 0.025, 1.035, cy), (x + 0.025, 1.035, cy)], lambda k, xa, xb: "black" if k >= 0 else None)
+    # grab handle over the end of the zip: a loop of webbing stitched down at both ends
+    for x in (-0.39, -0.335):
+        b.box((x, top + 0.02, 0.0), (0.012, 0.04, 0.045), style=solid("black"))
+    b.box((-0.3625, top + 0.04, 0.0), (0.067, 0.01, 0.045), style=solid("black"))
+    # the shoulder strap, clipped to the ends and lying slack on the floor in front
+    for (xa, za), (xb, zb) in zip(((-0.44, -0.12), (-0.3, -0.3), (0.05, -0.33), (0.3, -0.27)),
+                                  ((-0.3, -0.3), (0.05, -0.33), (0.3, -0.27), (0.44, -0.12))):
+        ln = ((xb - xa) ** 2 + (zb - za) ** 2) ** 0.5
+        b.box(((xa + xb) / 2, 0.006, (za + zb) / 2), (ln + 0.02, 0.01, 0.045),
+              yaw=-math.degrees(math.atan2(zb - za, xb - xa)), style=solid("black"))
+    b.box((0.1, 0.014, -0.33), (0.1, 0.012, 0.06), style=solid("olive_dark"))       # its shoulder pad
+    b.box((-0.12, cy + 0.02, -0.214), (0.1, 0.06, 0.012), pitch=-8, style=solid("bone"))   # a name tag on the near side
+    # the zip's flap: hinged along the back edge, it folds back to open the bag
+    lid = part("Lid", (0.0, top, 0.11))
+    lid["builder"].box((0, top - 0.004, 0.0), (2 * zip_x + 0.02, 0.012, 0.236), style=lid_style("canvas", "liner", 0.5))
+    lid["builder"].box((zip_x - 0.02, top + 0.007, -0.11), (0.03, 0.01, 0.04), style=solid("steel"))   # zip pull
     return [lid]
 
 
@@ -505,7 +751,8 @@ def look_stock_boxes(b, d):
             ("decals", fit[label]) if side_of(n) == "-z" else ("cardboard", uv_world(1.0)))
     b.box((-0.24, 0.2, 0.0), (0.5, 0.4, 0.55), style=box_style("box_soda"))
     b.box((0.26, 0.2, 0.02), (0.46, 0.4, 0.5), yaw=4, style=box_style("box_food"))
-    b.box((-0.08, 0.6, 0.0), (0.5, 0.4, 0.5), yaw=-6, style=box_style("box_soda"))
+    return _carton(b, d, (-0.08, 0.6, 0.0), (0.5, 0.4, 0.5), "box_soda", ("can", "can", "bottle"),
+                   ("red", "red", "gold", "bone"))
 
 
 def _box(b, d, c, size, yaw, label, side_mat="cardboard"):
@@ -514,13 +761,35 @@ def _box(b, d, c, size, yaw, label, side_mat="cardboard"):
         ("decals", fit) if abs(n[2]) > 0.7 else (side_mat, uv_world(1.0))))
 
 
+def _carton(b, d, c, size, label, kinds, mats):
+    """The top carton of a pile (0.40.26, owner: things open): its label front and back, stock packed inside and two
+    top flaps that fold out, the front one forward ("LidF") and the back one back."""
+    fit = mb.uv_fit(d.regions[label])
+    hollow(b, c, size, lambda n, m, q: (("decals", fit) if abs(n[2]) > 0.7 and abs(m[2] - c[2]) > size[2] / 2 - 0.02
+                                        else ("cardboard", uv_world(1.0))), "cardboard", opening="+y", t=0.012)
+    x0, y0, z0 = c[0] - size[0] / 2, c[1] - size[1] / 2, c[2] - size[2] / 2
+    y1, z1 = y0 + size[1], z0 + size[2]
+    rng = random.Random(label)
+    for k in range(3):                                                                # packed in rows
+        goods(b, rng, x0 + 0.015, x0 + size[0] - 0.015, y0 + 0.013, z0 + 0.02 + k * (size[2] - 0.04) / 3,
+              z0 + 0.02 + (k + 1) * (size[2] - 0.04) / 3, kinds=kinds, mats=mats, top=y1 - 0.02)
+    flaps = []
+    for name, hz, mz in (("LidF", z0, z0 + size[2] / 4), ("Lid", z1, z1 - size[2] / 4)):
+        flap = part(name, (c[0], y1, hz))
+        flap["builder"].box((c[0], y1 + 0.005, mz), (size[0], 0.01, size[2] / 2 - 0.004), style=lid_style("cardboard", "cardboard"))
+        flaps.append(flap)
+    flaps[0]["builder"].box((c[0], y1 + 0.011, z0 + size[2] / 2 - 0.03), (size[0] + 0.004, 0.003, 0.06), style=solid("tape"))
+    return flaps
+
+
 def look_stock_meds(b, d):
     """Pharmacy stock: cartons with a MEDS label, one opened with pill boxes spilling."""
     _box(b, d, (-0.24, 0.2, 0.0), (0.5, 0.4, 0.55), 0, "box_meds")
     _box(b, d, (0.27, 0.15, 0.02), (0.44, 0.3, 0.5), 5, "box_meds")
-    _box(b, d, (-0.1, 0.58, 0.02), (0.46, 0.36, 0.48), -7, "box_meds")
     for k in range(4):
         b.box((0.15 + k * 0.08, 0.34, -0.05 + (k % 2) * 0.1), (0.07, 0.08, 0.05), yaw=k * 20, style=solid("bone"))
+    return _carton(b, d, (-0.1, 0.58, 0.02), (0.46, 0.36, 0.48), "box_meds", ("box", "bottle", "pack"),
+                   ("bone", "green", "blue", "bone"))
 
 
 def look_stock_tv(b, d):
@@ -575,7 +844,12 @@ def look_cargo_crate(b, d):
     """A slatted sea-freight crate from the Leviathan's holds, on skids, battens round its edges, a plank lid."""
     for x in (-0.42, 0.42):
         b.box((x, 0.04, 0.0), (0.1, 0.08, 0.72), style=solid("wood_dark"))           # skids
-    b.box((0, 0.44, 0.0), (1.1, 0.72, 0.72), style=front(d, "cargo_crate", "wood"))
+    hollow(b, (0, 0.44, 0.0), (1.1, 0.72, 0.72), front(d, "cargo_crate", "wood"), "wood", opening="+y", t=0.04)
+    rng = random.Random("cargo_crate")
+    b.box((0, 0.5, 0.0), (1.02, 0.02, 0.64), style=solid("tape"))                     # packing straw, filled up
+    for z0, z1 in ((-0.3, -0.02), (0.02, 0.3)):
+        goods(b, rng, -0.5, 0.5, 0.51, z0, z1, kinds=("box", "ammo", "box", "pack"),
+              mats=("cardboard", "olive", "steel", "bone", "trim_dark"), top=0.76)
     for x in (-0.54, 0.54):                                                           # corner battens
         for z in (-0.35, 0.35):
             b.box((x, 0.44, z), (0.05, 0.74, 0.05), style=solid("wood_dark"))
@@ -593,7 +867,11 @@ def look_deck_box(b, d):
     """An orange deck store (life jackets, lines, gear), bolted to a pair of rails, a lid that overhangs."""
     for x in (-0.48, 0.48):
         b.box((x, 0.03, 0.0), (0.06, 0.06, 0.56), style=solid("black"))
-    b.box((0, 0.33, 0.0), (1.2, 0.54, 0.58), style=front(d, "deck_box", "orange"))
+    hollow(b, (0, 0.33, 0.0), (1.2, 0.54, 0.58), front(d, "deck_box", "orange"), "steel", opening="+y", t=0.03)
+    rng = random.Random("deck_box")
+    b.box((0, 0.3, 0.0), (1.14, 0.02, 0.52), style=solid("trim_dark"))               # a heap of gear underneath
+    goods(b, rng, -0.56, 0.56, 0.31, -0.24, 0.24, kinds=("clothes", "pack", "box"),
+          mats=("orange", "orange", "bone", "gold", "trim_dark"), top=0.57)              # life jackets, lines, gear
     for x in (-0.61, 0.61):
         b.box((x, 0.4, 0.0), (0.03, 0.06, 0.22), style=solid("black"))               # end handles
     lid = part("Lid", (0, 0.62, 0.3))
@@ -605,7 +883,18 @@ def look_deck_box(b, d):
 
 def look_arms_locker(b, d):
     """The ship's arms locker: a grey steel cabinet, two doors with mesh windows and rifles racked behind."""
-    b.box((0, 0.95, 0.03), (0.9, 1.9, 0.44), style=dark_front("black", "steel"))
+    hollow(b, (0, 0.95, 0.03), (0.9, 1.9, 0.44), solid("steel"), "trim_dark", t=0.025)
+    b.box((0, 0.42, 0.03), (0.84, 0.03, 0.38), style=solid("steel"))                  # the rack's floor
+    b.box((0, 1.3, 0.16), (0.84, 0.05, 0.08), style=solid("steel"))                   # the rack's bar
+    for k, x in enumerate((-0.3, -0.15, 0.0, 0.15, 0.3)):                             # rifles standing up
+        lean = 4 if k % 2 else -3
+        b.box((x, 0.55, 0.08), (0.05, 0.24, 0.1), pitch=lean, style=solid("trim_dark"))
+        b.box((x, 0.8, 0.1), (0.04, 0.26, 0.06), pitch=lean, style=solid("black"))
+        b.box((x, 1.2, 0.12), (0.018, 0.6, 0.018), pitch=lean, style=solid("black"))
+    goods(b, random.Random("arms_locker"), -0.42, 0.42, 0.03, -0.14, 0.2, kinds=("ammo",), top=0.4)
+    goods(b, random.Random("arms_shelf"), -0.42, 0.42, 1.66, -0.14, 0.2, kinds=("ammo", "box"),
+          mats=("olive", "trim_dark", "cardboard"), top=1.76)
+    b.box((0, 1.65, 0.03), (0.84, 0.02, 0.38), style=solid("steel"))                  # top shelf
     b.box((0, 1.92, 0.02), (0.94, 0.04, 0.48), style=solid("trim_dark"))
     b.box((0, 1.8, -0.21), (0.66, 0.22, 0.02), style=front(d, "arms_sign", "trim_dark"))   # sign over the doors
     doors = []
@@ -622,7 +911,13 @@ def look_arms_locker(b, d):
 def look_lab_cabinet(b, d):
     """A Site Zero lab cabinet: white steel, glass doors over sample shelves, a teal Exion stripe."""
     b.box((0, 0.05, 0.02), (0.86, 0.1, 0.4), style=solid("trim_dark"))               # plinth
-    b.box((0, 1.0, 0.03), (0.9, 1.86, 0.42), style=dark_front("trim_dark", "lab_white"))
+    hollow(b, (0, 1.0, 0.03), (0.9, 1.86, 0.42), solid("lab_white"), "lab_white", t=0.025)
+    rng = random.Random("lab_cabinet")
+    for y0, y1 in ((0.095, 0.5), (0.52, 0.95), (0.97, 1.4), (1.42, 1.9)):
+        if y0 > 0.1:
+            b.box((0, y0 - 0.01, 0.03), (0.85, 0.015, 0.37), style=solid("steel"))    # shelves
+        goods(b, rng, -0.42, 0.42, y0, -0.12, 0.2, kinds=("bottle", "bottle", "box"),
+              mats=("teal", "bone", "blue", "green", "lab_white"), top=y1)
     doors = []
     for k, x in enumerate((-0.22, 0.22)):
         door = part("LidY" if k == 0 else "LidY2", (-0.44 if k == 0 else 0.44, 0.07, -0.19))
@@ -640,7 +935,12 @@ def look_sample_case(b, d):
         for z in (-0.2, 0.2):
             b.box((x, 0.04, z), (0.07, 0.08, 0.07), style=solid("black"))             # castors
     b.box((0, 0.1, 0.0), (0.96, 0.04, 0.56), style=solid("steel"))                   # dolly
-    b.box((-0.06, 0.32, 0.0), (0.84, 0.4, 0.56), style=front(d, "sample_case", "lab_white"))
+    hollow(b, (-0.06, 0.32, 0.0), (0.84, 0.4, 0.56), front(d, "sample_case", "lab_white"), "steel", opening="+y", t=0.03)
+    b.box((-0.06, 0.38, 0.0), (0.78, 0.04, 0.5), style=solid("trim_dark"))           # the sample rack
+    for i in range(7):                                                                 # vials standing in it
+        for j in range(4):
+            b.box((-0.39 + i * 0.11, 0.44, -0.18 + j * 0.12), (0.035, 0.08, 0.035),
+                  style=solid(("teal", "bone", "blue", "teal")[(i + j) % 4]))
     b.box((0.42, 0.3, 0.0), (0.14, 0.36, 0.5), style=solid("trim_dark"))             # cooling unit
     for y in (0.22, 0.3, 0.38):
         b.box((0.495, y, 0.0), (0.01, 0.03, 0.4), style=solid("teal"))               # vents
@@ -672,6 +972,9 @@ def main():
         textures["loot_" + name] = Texture("loot_" + name, os.path.join("art_source", "textures", "loot", name + ".png"),
                                            mb.paint_flat(colour), rng)
         mat_info[name] = ("loot_" + name, False, False)
+    textures["loot_canvas"] = Texture("loot_canvas", os.path.join("art_source", "textures", "loot", "canvas.png"),
+                                      paint_canvas, random.Random("canvas"))
+    mat_info["canvas"] = ("loot_canvas", False, False)
     atlas = loot_decals(rng)
     textures["loot_decals"] = Texture("loot_decals", os.path.join("art_source", "textures", "loot", "decals.png"),
                                       lambda r: atlas.c, rng)

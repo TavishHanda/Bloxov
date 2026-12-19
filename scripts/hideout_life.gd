@@ -82,7 +82,7 @@ func _ready() -> void:
 	if has_meta(&"pipes"):
 		_pipe_at = get_meta(&"pipes")
 	if has_meta(&"generator"):
-		_generator(get_meta(&"generator"))
+		_generator(get_meta(&"generator"), get_meta(&"generator_dir", Vector3.RIGHT))
 	if has_meta(&"rat") and has_meta(&"rat_to"):
 		_rat_path = PackedVector3Array([get_meta(&"rat"), get_meta(&"rat_to")])
 		rat = _rat()
@@ -289,16 +289,18 @@ func _build_sink() -> void:
 
 
 ## The generator (its body is in the model): a fan turning behind a guard on its west end, puffs off the exhaust
-## pipe and its chug, heard only near it.
-func _generator(at: Vector3) -> void:
+## pipe and its chug, heard only near it. `along` is its +x (0.40.29: it stands turned along the garage's wall).
+func _generator(at: Vector3, along: Vector3 = Vector3.RIGHT) -> void:
 	_generator_at = at
+	var facing := Basis(Vector3.UP, atan2(-along.z, along.x))
 	var iron := StandardMaterial3D.new()
 	iron.albedo_color = Color(0.13, 0.135, 0.14)
 	iron.roughness = 0.9
 	var hub := Node3D.new()
 	hub.name = "Fan"
 	add_child(hub)
-	hub.position = at + Vector3(-0.93, 0.02, 0.0)
+	hub.position = at + facing * Vector3(-0.93, 0.02, 0.0)
+	hub.basis = facing
 	for k in 4:
 		var blade := MeshInstance3D.new()
 		var mesh := BoxMesh.new()
@@ -325,13 +327,14 @@ func _generator(at: Vector3) -> void:
 		bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var side := 1.0 if k % 2 == 0 else -1.0
 		add_child(bar)
-		bar.position = at + Vector3(-0.92, 0.02, 0.0) + (Vector3(0, 0.35 * side, 0) if k < 2 else Vector3(0, 0, 0.35 * side))
+		bar.position = at + facing * (Vector3(-0.92, 0.02, 0.0) + (Vector3(0, 0.35 * side, 0) if k < 2 else Vector3(0, 0, 0.35 * side)))
+		bar.basis = facing
 	var ramp := Gradient.new()
 	ramp.offsets = PackedFloat32Array([0.0, 0.25, 1.0])
 	ramp.colors = PackedColorArray([Color(0.3, 0.3, 0.3, 0.0), Color(0.32, 0.32, 0.32, 0.35), Color(0.4, 0.4, 0.4, 0.0)])
 	exhaust = _puffs(14, 2.2, 0.08, ramp)
 	exhaust.name = "Exhaust"
-	exhaust.position = at + Vector3(0.8, 2.15, 0.0)   # (the top of its exhaust pipe)
+	exhaust.position = at + facing * Vector3(0.8, 2.15, 0.0)   # (the top of its exhaust pipe)
 	exhaust.direction = Vector3.UP
 	exhaust.spread = 15.0
 	exhaust.initial_velocity_min = 0.3
