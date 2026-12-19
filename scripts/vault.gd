@@ -4,8 +4,10 @@ extends RefCounted
 ## `plan()` looks straight ahead of a body for something waist-to-chest high and works out the move;
 ## `position_at()` walks it. Heights are from the body's feet (its origin).
 
-## Lower than this is a step or a jump, not a vault.
-const MIN_HEIGHT := 0.5
+## Lower than this is a step (walked over, Player.STEP_HEIGHT) or a jump, not a vault (0.40.31: 0.5 until then).
+const MIN_HEIGHT := 0.6
+## In the air (catching a ledge mid-jump, 0.40.31), a top this little above the feet still counts.
+const AIR_MIN_HEIGHT := 0.15
 ## Up to this, thin cover (fences, sandbags, low walls) is vaulted: over and down the other side.
 const VAULT_HEIGHT := 1.25
 ## Up to this (chest high), ledges and wide tops are climbed onto.
@@ -22,8 +24,9 @@ const BEHIND := 1.2
 ## {"path": [start, over the top, end], "over": true = vaulted over (false = climbed onto), "crouch_after": only
 ## fits crouched at the end, "duck": squeezing through a low gap (a window)}. `reach` = how far past the body cover still counts; `mantle_height` = VAULT_HEIGHT
 ## means vault-overs only.
+## `min_height`: lower tops than this don't count (AIR_MIN_HEIGHT when catching a ledge in the air).
 static func plan(body: CollisionObject3D, forward: Vector3, radius: float, stand_height: float, crouch_height: float,
-		reach: float, mantle_height := MANTLE_HEIGHT) -> Dictionary:
+		reach: float, mantle_height := MANTLE_HEIGHT, min_height := MIN_HEIGHT) -> Dictionary:
 	var space := body.get_world_3d().direct_space_state
 	var feet := body.global_position
 	forward = Vector3(forward.x, 0.0, forward.z).normalized()
@@ -49,7 +52,7 @@ static func plan(body: CollisionObject3D, forward: Vector3, radius: float, stand
 		if hit["distance"] < tried + 0.05:
 			continue   # (the same face, seen from another height)
 		tried = hit["distance"]
-		var move := _plan_at(body, space, feet, forward, hit, radius, stand_height, crouch_height, mantle_height)
+		var move := _plan_at(body, space, feet, forward, hit, radius, stand_height, crouch_height, mantle_height, min_height)
 		if not move.is_empty():
 			if move["over"]:
 				return move
@@ -60,7 +63,8 @@ static func plan(body: CollisionObject3D, forward: Vector3, radius: float, stand
 
 ## plan() for one thing in front (`hit`, a ray hit on its face).
 static func _plan_at(body: CollisionObject3D, space: PhysicsDirectSpaceState3D, feet: Vector3, forward: Vector3,
-		hit: Dictionary, radius: float, stand_height: float, crouch_height: float, mantle_height: float) -> Dictionary:
+		hit: Dictionary, radius: float, stand_height: float, crouch_height: float, mantle_height: float,
+		min_height: float) -> Dictionary:
 	# Faced fairly head-on...
 	var into := -Vector3(hit["normal"].x, 0.0, hit["normal"].z).normalized()
 	if into.dot(forward) < 0.6:
@@ -77,7 +81,7 @@ static func _plan_at(body: CollisionObject3D, space: PhysicsDirectSpaceState3D, 
 	if top == null:
 		return {}
 	var height: float = top.y - feet.y
-	if height < MIN_HEIGHT or height > mantle_height:
+	if height < min_height or height > mantle_height:
 		return {}
 	var above_top := Vector3(feet.x, top.y + 0.25, feet.z)
 	var to_wall := Vector2(wall.x - feet.x, wall.z - feet.z).length()
@@ -136,7 +140,34 @@ static func _finish(body: CollisionObject3D, space: PhysicsDirectSpaceState3D, f
 	return {"path": PackedVector3Array([feet, over, end]), "over": vault_over, "crouch_after": crouch_after}
 
 
-## Where the body is `t` (0-1) of the way through a vault's path.
+## Where the body is `t` (0-1) of the way through a vault or climb (0.40.31, owner: vaulting felt "clunky"): one
+## smooth move instead of two straight legs. The time is shared out by each leg's length, so the speed doesn't jump at
+## the corner; going up it rises fast then slows into the top (hands on it), and coming down the far side it drops
+## like a fall. Across the ground it keeps an even speed, so you carry your run in and out.
+static func glide_at(path: PackedVector3Array, t: float) -> Vector3:
+	t = clampf(t, 0.0, 1.0)
+	var first := path[0].distance_to(path[1])
+	var second := path[1].distance_to(path[2])
+	var split := clampf(first / maxf(first + second, 0.001), 0.3, 0.75)
+	var from := path[0]
+	var to := path[1]
+	var k := t / split
+	if t >= split:
+		from = path[1]
+		to = path[2]
+		k = (t - split) / (1.0 - split)
+	k = clampf(k, 0.0, 1.0)
+	var rise: float
+	if to.y > from.y + 0.05:
+		rise = sin(k * PI * 0.5)            # (up: fast, easing into the top)
+	elif to.y < from.y - 0.05:
+		rise = 1.0 - cos(k * PI * 0.5)      # (down: easing off the top, then dropping)
+	else:
+		rise = smoothstep(0.0, 1.0, k)
+	return Vector3(lerpf(from.x, to.x, k), lerpf(from.y, to.y, rise), lerpf(from.z, to.z, k))
+
+
+## Where the body is `t` (0-1) of the way through a vault's path (straight legs; the AI's checks and older moves).
 static func position_at(path: PackedVector3Array, t: float) -> Vector3:
 	var from := path[0]
 	var to := path[1]
