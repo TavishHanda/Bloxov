@@ -144,6 +144,7 @@ func _init(menu: Node) -> void:
 	_skins.add_theme_constant_override("v_separation", 6)
 	showroom.add_child(_skins)
 	_needs = VBoxContainer.new()
+	_needs.add_theme_constant_override("separation", 6)
 	showroom.add_child(_needs)
 	_bio = UiKit.note("", HudStyle.INK_DIM, true)
 	titles.add_child(_bio)
@@ -328,6 +329,53 @@ func _relax(model: Node3D) -> void:
 			node.rotation += (nudge[joint] as Vector3) * (PI / 180.0)
 
 
+## (0.40.37, owner: the unlock list was "a red blob") one dark card per thing needed: an icon for what kind of thing
+## it is, the thing in plain words, what you have under it in grey, a bar for money and trader levels, and a green
+## tick and edge once it's done (a lock until then).
+func _need_card(text: String, done: bool) -> PanelContainer:
+	var card := PanelContainer.new()
+	var face := UiKit.box(Color(HudStyle.LIFE, 0.12) if done else HudStyle.DEEP, Color.BLACK, 2, 2, 8)
+	face.border_width_left = 5
+	face.border_color = HudStyle.LIFE if done else Color.BLACK
+	card.add_theme_stylebox_override("panel", face)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	card.add_child(row)
+	var kind := "cash" if text.begins_with("$") else "star" if text.contains(" level ") else "crate" if text.contains("(Site Zero") \
+		else "shirt"
+	var icon := PixelIcons.rect(kind, 2)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon.custom_minimum_size.x = 34   # (icons differ in width: keep the words lined up)
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	row.add_child(icon)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.add_theme_constant_override("separation", 2)
+	row.add_child(words)
+	# "Ponta level 3 (you have 1)": the thing, then what you have, smaller and grey.
+	var main := text
+	var have := ""
+	var cut := text.find(" (")
+	if cut > 0:
+		main = text.substr(0, cut)
+		have = text.substr(cut + 2).trim_suffix(")")
+	words.add_child(UiKit.note(main, HudStyle.INK if not done else HudStyle.LIFE, true))
+	if have != "":
+		words.add_child(UiKit.small(have.to_upper(), HudStyle.INK_DIM, true))
+	var info: Dictionary = Characters.LIST[showing]
+	var fraction := -1.0
+	if kind == "cash" and int(info.get("price", 0)) > 0:
+		fraction = clampf(float(Profile.money) / float(info["price"]), 0.0, 1.0)
+	elif kind == "star" and int(info.get("trader_level", 0)) > 0:
+		fraction = clampf(float(Profile.trader_levels.get(str(info.get("trader", "")), 1)) / float(info["trader_level"]), 0.0, 1.0)
+	if fraction >= 0.0 and not done:
+		words.add_child(UiKit.bar(fraction, HudStyle.BRASS, 8.0))
+	var mark := PixelIcons.rect("check" if done else "lock", 2)
+	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(mark)
+	return card
+
+
 func _show_model(id: String, skin: String) -> void:
 	var old := _view.get_node_or_null("Character")
 	if old != null and old.get_meta("who", "") == id + "/" + skin:
@@ -451,11 +499,10 @@ func refresh() -> void:
 	for child in _needs.get_children():
 		child.queue_free()
 	if not _unlocked(showing) and not (not picked and Characters.STARTERS.has(showing)):
-		var head := UiKit.note("TO UNLOCK:", HudStyle.BRASS)
+		var head := UiKit.note("TO UNLOCK", HudStyle.BRASS)
 		_needs.add_child(head)
 		for need: Array in Characters.requirements(state, showing, Profile.money, Profile.trader_levels, _held()):
-			var row := UiKit.note(("DONE  " if need[1] else "NEEDED  ") + str(need[0]), HudStyle.LIFE if need[1] else HudStyle.BLOOD, true)
-			_needs.add_child(row)
+			_needs.add_child(_need_card(str(need[0]), bool(need[1])))
 	for child in _traits.get_children():
 		child.queue_free()
 	for i in 4:
