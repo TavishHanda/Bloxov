@@ -293,7 +293,7 @@ func refresh() -> void:
 		chip.add_theme_stylebox_override("normal", UiKit.box({"PLAYING": UiKit.CLAIM_GREEN, "CHOOSE": HudStyle.BRASS, "READY": HudStyle.FACE_HI}.get(tag, Color("4a4f55")), Color.BLACK, 2, 2, 8))
 		chip.add_theme_color_override("font_color", HudStyle.DEEP if tag in ["PLAYING", "CHOOSE"] else HudStyle.INK)
 		var face := button.find_child("Face", true, false) as TextureRect
-		face.texture = UiKit.portrait(id, Characters.skin_of(state, id)).texture
+		face.texture = UiKit.portrait_texture(id, Characters.skin_of(state, id))
 		face.modulate = Color(1, 1, 1, 1) if tag != "LOCKED" else Color(0.55, 0.55, 0.6, 0.8)
 		button.tooltip_text = "%s (%s)" % [Characters.LIST[id]["name"], tag.to_lower()]
 		button.button_pressed = id == showing

@@ -151,12 +151,16 @@ static func small(text: String, color := HudStyle.INK_DIM, wrap := false) -> Lab
 	return label
 
 
+## A skin's picture as a texture (null if it has none).
+static func portrait_texture(who: String, skin: String) -> Texture2D:
+	var path := PORTRAITS % [who, skin]
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
+
+
 ## A skin's picture (tools/gen_skin_portraits.gd), fitted into its space.
 static func portrait(who: String, skin: String) -> TextureRect:
 	var r := TextureRect.new()
-	var path := PORTRAITS % [who, skin]
-	if ResourceLoader.exists(path):
-		r.texture = load(path)
+	r.texture = portrait_texture(who, skin)
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	r.custom_minimum_size = Vector2(0, 60)
