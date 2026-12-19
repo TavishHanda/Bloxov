@@ -27,6 +27,9 @@ of part B" (2026-12-19). No accuracy, health or damage numbers changed.
   empty boxes; held back from chasing another AI (`CHASE_LEASH`) they take cover instead of standing in the open; the
   route wait near other AI is 7 s (was 20, `ROUTE_WAIT`); and they keep a new leg at least 3 s near other AI unless
   they're closing in fast (`LEG_MIN`).
+- AI PMCs hide only once each time they lose sight of a foe (hiding again and again restarted the lost-sight clock,
+  so in fights with other AI they never gave up: a Frontlines report showed 4x the fighting time before this).
+  Report (4 Frontlines raids, 12 bots): 84 s fighting per raid (main 82), 4 extracted (main 5).
 - Smoke `ai_cleanup` checks the cover run, holding and the look-around.
 ## 0.40.31 (Clean movement: jump, vault, ladders, rubble, stairs)
 The owner (2026-12-18): jumping and vaulting feel "clunky", "you shouldn't be able to just fully jump on cars", rubble

@@ -311,11 +311,16 @@ func _fires_on_cover_runs() -> bool:
 ## Hurt and lost sight of you: it gets into cover first instead of waiting out in the open.
 func _wait_for_target(delta: float) -> Vector3:
 	# (0.40.32, owner: also when it's held back by CHASE_LEASH, instead of standing in the open up to 15 s)
-	if (is_hurt() or _strays_from_guards(_last_seen)) and not holds_position and _cover_cooldown_left <= 0.0 and is_instance_valid(_target):
+	# Once each time it loses sight (0.40.32): the end of a cover hold restarts the lost-sight clock, so hiding again
+	# and again kept it from ever giving up (bots stuck in fights with other AI for minutes).
+	if ((is_hurt() or _strays_from_guards(_last_seen)) and not _hid_waiting and not holds_position
+			and _cover_cooldown_left <= 0.0 and is_instance_valid(_target)):
 		_try_take_cover()
 		if _cover_phase != Cover.NONE:
+			_hid_waiting = true
 			return Vector3.ZERO   # (the cover steps take over from the next frame)
 	return super(delta)
+var _hid_waiting := false
 
 
 ## Puppets (looks only, never on the server): wear the character the server's AI with id `seed_value` is. Call before
@@ -591,6 +596,8 @@ func _wall_between(pos: Vector3) -> bool:
 
 ## Pinned down or hit from out of sight (see SUPPRESS_TIME): runs after the brain each frame.
 func _update_shot_at(delta: float) -> void:
+	if _can_see or state != State.ENGAGE:
+		_hid_waiting = false
 	_suppressed_left -= delta
 	_hit_unseen_left -= delta
 	_hit_far_left -= delta
