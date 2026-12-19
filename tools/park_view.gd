@@ -159,6 +159,8 @@ const VIEWS := {
 	"h_shed_bins": [Vector3(218, 1.7, 72), Vector3(211.5, 1.5, 64), 70.0],
 	"h_fountain": [Vector3(200, 1.7, 87), Vector3(195, 1.2, 81.9), 70.0],
 	"h_cart": [Vector3(84, 1.7, 35.5), Vector3(88.6, 1.0, 30.6), 70.0],
+	"h_haunted": [Vector3(92, 2.0, 232), Vector3(76, 5.0, 230), 70.0],
+	"h_frontier": [Vector3(120, 12.0, 240), Vector3(134, 3.0, 262), 70.0],
 }
 
 
