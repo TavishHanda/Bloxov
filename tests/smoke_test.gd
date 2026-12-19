@@ -2565,6 +2565,13 @@ func _section_extract() -> void:
 		"the moment ends on the full value (%d of %d)" % [end_screen._value_shown, raid.loot_value])
 	_check(end_screen._loot_tiles.get_child_count() == mini(raid.loot_items.size(), RaidEndScreen.MOST_TILES) and raid.loot_items.size() > 0,
 		"the loot shows as pictures (%d tiles, %d items)" % [end_screen._loot_tiles.get_child_count(), raid.loot_items.size()])
+	# (0.40.39) the character card shows, and the panel fits a 720 px screen even online with a SPECTATE button.
+	var spectate_was := end_screen._spectate.visible
+	end_screen._spectate.visible = true
+	var end_need := end_screen._panel.get_combined_minimum_size()
+	end_screen._spectate.visible = spectate_was
+	_check(end_screen._hero.visible and end_need.y <= 720.0 and end_need.x <= 1280.0,
+		"the end screen shows who you raided as and fits 1280x720 (%s)" % end_need)
 
 
 func _section_death() -> void:

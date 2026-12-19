@@ -17,6 +17,8 @@ const LINE_OFF := Color("545b63")
 var screen: Node
 var _title: Label
 var _points: Label
+var _points_big: Label
+var _face: TextureRect
 var _info: Label
 var _reset: Button
 var _area: Control
@@ -40,10 +42,14 @@ func _init(owner_screen: Node) -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var background := ColorRect.new()
-	background.color = Color(0.07, 0.08, 0.08)
+	background.color = Color("1b1e22")
 	background.set_anchors_preset(Control.PRESET_FULL_RECT)
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
+	# (0.40.39) a warm glow behind the character at the bottom, like the showroom's.
+	var glow := UiKit.glow(HudStyle.BRASS, 0.22, Vector2(0.5, 0.95))
+	glow.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(glow)
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right", "bottom", "top"]:
@@ -55,11 +61,19 @@ func _init(owner_screen: Node) -> void:
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 14)
 	rows.add_child(bar)
-	_title = _label(32, HudStyle.INK)
+	_title = _label(50, HudStyle.INK)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.add_child(_title)
-	_points = _label(20, HudStyle.BRASS)
-	bar.add_child(_points)
+	_points_big = _label(50, HudStyle.BRASS)
+	_points_big.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	bar.add_child(_points_big)
+	var points_words := VBoxContainer.new()
+	points_words.alignment = BoxContainer.ALIGNMENT_CENTER
+	points_words.add_theme_constant_override("separation", 0)
+	bar.add_child(points_words)
+	points_words.add_child(UiKit.note("POINTS TO SPEND", HudStyle.INK))
+	_points = _label(20, HudStyle.INK_DIM)
+	points_words.add_child(_points)
 	var back := Button.new()
 	back.name = "Back"
 	back.text = "BACK"
@@ -76,10 +90,11 @@ func _init(owner_screen: Node) -> void:
 	_area.resized.connect(_layout)
 	rows.add_child(_area)
 	for key: String in BRANCHES:
-		var head := _label(15, HudStyle.INK)
+		var head := _label(20, HudStyle.INK)
 		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		head.custom_minimum_size = Vector2(170, 0)
+		head.custom_minimum_size = Vector2(200, 0)
+		head.add_theme_stylebox_override("normal", UiKit.box(HudStyle.DEEP, Color.BLACK, 2, 2, 8))
 		_area.add_child(head)
 		_heads[key] = head
 		var list: Array[Button] = []
@@ -89,7 +104,8 @@ func _init(owner_screen: Node) -> void:
 			node.focus_mode = Control.FOCUS_NONE
 			node.custom_minimum_size = Vector2(NODE, NODE)
 			node.size = Vector2(NODE, NODE)
-			node.add_theme_font_size_override("font_size", 16)
+			node.add_theme_font_override("font", HudStyle.font(20))
+			node.add_theme_font_size_override("font_size", 20)
 			node.pressed.connect(func() -> void: buy(key, i))
 			node.mouse_entered.connect(func() -> void: _describe(key, i))
 			_area.add_child(node)
@@ -100,7 +116,8 @@ func _init(owner_screen: Node) -> void:
 			plus.name = "%s_plus" % key
 			plus.focus_mode = Control.FOCUS_NONE
 			plus.size = Vector2(110, 40)
-			plus.add_theme_font_size_override("font_size", 17)
+			plus.add_theme_font_override("font", HudStyle.font(20))
+			plus.add_theme_font_size_override("font_size", 20)
 			plus.pressed.connect(func() -> void: buy(key, _owned(Characters.char_of(Profile.characters, _id()), key)))
 			plus.mouse_entered.connect(func() -> void:
 				_describe(key, mini(_owned(Characters.char_of(Profile.characters, _id()), key), Characters.UPSIDE_MAX - 1)))
@@ -110,17 +127,25 @@ func _init(owner_screen: Node) -> void:
 	_root.name = "Root"
 	_root.focus_mode = Control.FOCUS_NONE
 	_root.size = Vector2(200, 64)
-	_root.add_theme_font_size_override("font_size", 18)
+	_root.add_theme_font_override("font", HudStyle.font(20))
+	_root.add_theme_font_size_override("font_size", 20)
 	_root.mouse_entered.connect(func() -> void: _info.text = _level_text())
 	_area.add_child(_root)
-	_downsides = _label(15, HudStyle.BLOOD)
+	# The character's picture beside the root (0.40.39).
+	_face = TextureRect.new()
+	_face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_face.size = Vector2(64, 88)
+	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_area.add_child(_face)
+	_downsides = _label(20, HudStyle.BLOOD)
 	_downsides.name = "Downsides"
 	_downsides.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_area.add_child(_downsides)
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 14)
 	rows.add_child(foot)
-	_info = _label(17, HudStyle.INK_DIM)
+	_info = _label(20, HudStyle.INK_DIM)
 	_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_info.custom_minimum_size = Vector2(0, 48)
@@ -129,17 +154,19 @@ func _init(owner_screen: Node) -> void:
 	_reset.name = "Reset"
 	_reset.focus_mode = Control.FOCUS_NONE
 	_reset.custom_minimum_size = Vector2(0, 44)
-	LootUI.style_button(_reset, 17)
+	LootUI.style_button(_reset, 20)
 	_reset.pressed.connect(func() -> void:
 		screen.reset_points()
 		refresh())
 	foot.add_child(_reset)
 
 
+## (0.40.39, the SHOP's look) words in the pixel font, at its sizes (20, 30, 50).
 func _label(size: int, color: Color) -> Label:
 	var label := Label.new()
-	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_color_override("font_color", color)
+	var px := 50 if size >= 40 else 30 if size >= 26 else 20
+	HudStyle.style_label(label, px, color)
+	label.add_theme_font_override("font", HudStyle.spaced_font(px))
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return label
 
@@ -181,15 +208,17 @@ func refresh() -> void:
 	var id := _id()
 	var info: Dictionary = Characters.LIST[id]
 	var c := Characters.char_of(state, id)
-	_title.text = "%s  SKILL TREE" % info["name"]
-	_points.text = "%d POINTS LEFT  (%d / %d EARNED)" % [Characters.points_left(state, id), Characters.char_earned(c), Characters.MAX_POINTS]
+	_title.text = "%s  SKILL TREE" % str(info["name"]).to_upper()
+	_points_big.text = str(Characters.points_left(state, id))
+	_points.text = "%d OF %d EARNED" % [Characters.char_earned(c), Characters.MAX_POINTS]
+	_face.texture = UiKit.portrait_texture(id, Characters.skin_of(state, id))
 	_root.text = "%s\nLEVEL %d" % [info["name"], Characters.level(state, id)]
 	_style(_root, HudStyle.FACE_HI, HudStyle.BRASS)
 	var downs: Array[String] = []
 	for index in [2, 3]:
 		var value := Characters.trait_value(id, c, index)
 		downs.append("%s %s%.1f%%" % [Characters.STAT_NAMES[str(info["traits"][index][0])], "+" if value >= 0.0 else "", value * 100.0])
-	_downsides.text = "DOWNSIDES (grow with level)\n" + "\n".join(downs)
+	_downsides.text = "DOWNSIDES (GROW WITH LEVEL)\n" + "  ·  ".join(downs)
 	for key: String in BRANCHES:
 		var owned := _owned(c, key)
 		(_heads[key] as Label).text = _head_text(id, c, key)
@@ -205,7 +234,8 @@ func refresh() -> void:
 			elif next:
 				_style(node, HudStyle.FACE, HudStyle.HAZARD, 2 if bar else 3)
 			else:
-				_style(node, HudStyle.FACE_DK, HudStyle.FACE_HI, 0 if bar else 3)
+				# (0.40.39: a bar's empty steps a shade lighter than the new background, so the bar still shows)
+				_style(node, Color("30363d") if bar else HudStyle.FACE_DK, HudStyle.FACE_HI, 0 if bar else 3)
 			node.set_meta("state", "owned" if i < owned else ("next" if next else "locked"))
 		if _plus.has(key):
 			var plus: Button = _plus[key]
@@ -286,7 +316,9 @@ func _style(button: Button, fill: Color, edge: Color, border := 3) -> void:
 		box.bg_color = fill.lightened(0.12) if state == "hover" else fill
 		box.border_color = edge
 		box.set_border_width_all(border)
-		box.set_corner_radius_all(4 if border > 0 else 2)
+		box.set_corner_radius_all(0)   # (0.40.39: square, like the rest of the pixel look)
+		if border > 0:
+			box.border_width_bottom = border + 2
 		button.add_theme_stylebox_override(state, box)
 	button.add_theme_color_override("font_color", HudStyle.INK)
 	button.add_theme_color_override("font_hover_color", HudStyle.INK)
@@ -299,8 +331,9 @@ func _layout() -> void:
 	if w <= 0.0 or h <= 0.0:
 		return
 	_root.position = Vector2(w * 0.5 - _root.size.x / 2.0, h - _root.size.y - 6.0)
-	_downsides.size = Vector2(minf(w * 0.5 - _root.size.x / 2.0 - 24.0, 300.0), 0)
-	_downsides.position = Vector2(w * 0.5 + _root.size.x / 2.0 + 16.0, h - 80.0)
+	_downsides.size = Vector2(minf(w * 0.5 - _root.size.x / 2.0 - 24.0, 520.0), 0)
+	_downsides.position = Vector2(w * 0.5 + _root.size.x / 2.0 + 16.0, h - 76.0)
+	_face.position = Vector2(_root.position.x - _face.size.x - 12.0, h - _face.size.y - 2.0)
 	var bottom := _root.position.y - 40.0
 	# An upside is one bar: 12 thin segments stacked with a 2 px gap, filling the height left under its head and button.
 	var seg := clampf((bottom - 130.0) / float(Characters.UPSIDE_MAX), 10.0, 30.0)
@@ -322,8 +355,8 @@ func _layout() -> void:
 			plus.position = Vector2(x - plus.size.x / 2.0, top - plus.size.y - 8.0)
 			top = plus.position.y
 		var head: Label = _heads[key]
-		head.size = Vector2(170, 0)
-		head.position = Vector2(x - 85.0, maxf(top - head.get_combined_minimum_size().y - 6.0, 0.0))
+		head.size = Vector2(200, 0)
+		head.position = Vector2(x - 100.0, maxf(top - head.get_combined_minimum_size().y - 8.0, 0.0))
 	_area.queue_redraw()
 
 
