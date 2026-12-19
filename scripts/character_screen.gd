@@ -207,16 +207,13 @@ func _init(menu: Node) -> void:
 
 ## The character, drawn by its own little camera in its own world (like the stash screen's). (0.40.33, owner: the
 ## model "seems like a placeholder") lit like a showroom: a warm key light with shadows, a cool rim light from behind
-## to pick the outline out of the dark, a soft spot on the floor, smoothed edges, and the character idles and turns
-## slowly. Drag it to turn it yourself.
-const TURN_SWAY := 0.35        # radians either side of facing the camera, while idling
-const TURN_SPEED := 0.45       # how fast the sway goes (radians of the sine per second)
+## to pick the outline out of the dark, a soft spot on the floor, smoothed edges, and the character breathes.
+## (0.40.36, owner: the arms were "the wrong way", they faced sideways, and "people want to see one spot") they face
+## the front, arms hanging as in a raid, and stay put; drag to turn them all the way round, and they stay where left.
 const DRAG_TURN := 0.012       # radians per pixel dragged
-const IDLE_AFTER_DRAG := 2.5   # seconds before it starts swaying again after a drag
 var _stance: BodyPose
 var _time := 0.0
-var _turn := -0.5
-var _dragged := 0.0
+var _turn := 0.0
 
 
 func _build_preview() -> TextureRect:
@@ -303,11 +300,9 @@ func _build_preview() -> TextureRect:
 
 func _drag_model(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and (event as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT:
-		_turn += (event as InputEventMouseMotion).relative.x * DRAG_TURN
-		_dragged = IDLE_AFTER_DRAG
+		_turn = wrapf(_turn + (event as InputEventMouseMotion).relative.x * DRAG_TURN, -PI, PI)
 	elif event is InputEventScreenDrag:
-		_turn += (event as InputEventScreenDrag).relative.x * DRAG_TURN
-		_dragged = IDLE_AFTER_DRAG
+		_turn = wrapf(_turn + (event as InputEventScreenDrag).relative.x * DRAG_TURN, -PI, PI)
 
 
 func _process(delta: float) -> void:
@@ -316,24 +311,17 @@ func _process(delta: float) -> void:
 	var model := _view.get_node_or_null("Character") as Node3D
 	if model == null:
 		return
-	if _dragged > 0.0:
-		_dragged -= delta
-	else:
-		_time += delta
-		# ease back towards the idle sway, so it never snaps after a drag
-		_turn = lerp_angle(_turn, sin(_time * TURN_SPEED) * TURN_SWAY - 0.5, 1.0 - exp(-delta * 1.5))
+	_time += delta
 	model.rotation.y = PI + _turn
 	if _stance != null:
 		_stance.update(delta)
 		_relax(model)
 
 
-## A relaxed stand on top of the plain one: arms a little out and bent, breathing, the head looking about a bit.
+## Breathing on top of the plain stand (the arms stay as BodyPose hangs them).
 func _relax(model: Node3D) -> void:
 	var breath := sin(_time * 1.7)
-	var nudge := {"ArmL": Vector3(-4.0, 0, -5.0 - breath), "ArmR": Vector3(3.0, 0, 5.0 + breath),
-		"ElbowL": Vector3(-14.0, 0, 0), "ElbowR": Vector3(-10.0, 0, 0),
-		"Spine": Vector3(1.5 * breath, 0, 0), "Neck": Vector3(-2.0 * breath, 6.0 * sin(_time * 0.37), 0)}
+	var nudge := {"Spine": Vector3(1.5 * breath, 0, 0), "Neck": Vector3(-1.5 * breath, 0, 0)}
 	for joint: String in nudge:
 		var node := model.find_child(joint, true, false) as Node3D
 		if node != null:

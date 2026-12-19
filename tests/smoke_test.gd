@@ -3186,11 +3186,20 @@ func _section_hideout_world() -> void:
 		"the wardrobe opens your character: a skin is worn, shown on the stash screen and in the preview")
 	# (0.40.33) the showroom: the picture is the little world's, it idles (turns and breathes), and every character's
 	# page fits the screen (the words beside the picture don't push the columns wider or the button off the bottom).
+	# (0.40.36, owner) it faces the front and stays put until dragged, and a drag turns it all the way round.
 	var turned_from := (preview as Node3D).rotation.y
 	for i in 10:
 		await process_frame
-	_check(char_screen._view.get_parent() is TextureRect and absf((preview as Node3D).rotation.y - turned_from) > 0.0001,
-		"the character's showroom picture idles, turning slowly")
+	var still := absf((preview as Node3D).rotation.y - turned_from) < 0.0001 and is_equal_approx(turned_from, PI)
+	var drag := InputEventMouseMotion.new()
+	drag.button_mask = MOUSE_BUTTON_MASK_LEFT
+	drag.relative = Vector2(PI / char_screen.DRAG_TURN, 0)
+	char_screen._drag_model(drag)
+	await process_frame
+	var round := absf(angle_difference((preview as Node3D).rotation.y, 0.0)) < 0.01
+	char_screen._turn = 0.0
+	_check(char_screen._view.get_parent() is TextureRect and still and round,
+		"the character's showroom faces the front, stays put, and turns when dragged")
 	var too_big := []
 	for id: String in Characters.LIST:
 		char_screen.look_at_character(id)
