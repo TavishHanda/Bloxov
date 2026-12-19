@@ -303,7 +303,8 @@ func _decide(sees: bool, to_target: Vector3, dist: float) -> void:
 		elif _since_threat > lull_time and randf() < flank_chance and not is_hurt():
 			_try_flank(to_target, dist)   # (takes cover instead if there's no hidden spot to flank to)
 		else:
-			_try_take_cover()
+			# (0.40.32, owner: just shot, it doesn't walk off to cover a long way away: close cover or it fights)
+			_try_take_cover(HIT_COVER_RADIUS if was_hit else -1.0)
 		if _cover_phase != Cover.NONE:
 			tactic = Tactic.FLANK if _cover_phase == Cover.FLANKING else Tactic.COVER
 			_strafe_to_cover = from_the_open and _cover_phase == Cover.MOVING
@@ -360,6 +361,9 @@ func _close_in(delta: float, goal: Vector3, to_goal: Vector3) -> Vector3:
 			return _path_velocity(spot, move_speed)
 		if _can_see and _cover_cooldown_left <= 0.0:
 			_try_take_cover()   # nothing closer: at least get out of your sight
+			if (_cover_phase == Cover.MOVING
+					and _flat(_cover_point - goal).length() > _flat(global_position - goal).length() + 1.0):
+				_cover_phase = Cover.NONE   # (0.40.32, owner: closing in, it never backs away to hide)
 			if _cover_phase != Cover.NONE:
 				return Vector3.ZERO
 	_face(to_goal, delta)
@@ -409,6 +413,8 @@ func _find_advance_cover(goal: Vector3) -> Vector3:
 ## Looks for a walkable spot nearby that the target can't see; starts moving there if it finds one.
 func _try_take_cover(radius := -1.0) -> void:
 	_strafe_to_cover = false
+	_run_and_gun = false
+	_run_check_left = RUN_CHECK
 	_cover_cooldown_left = cover_cooldown
 	if never_cover:
 		return
@@ -499,6 +505,18 @@ func _start_heal() -> void:
 	_hold_fire()
 	_bark("heal")
 	Effects.sound_at(get_tree().current_scene, HEAL_SOUND, global_position, -6.0, 0.1, 1.0, 6.0, 20.0)
+
+
+## Cover runs (0.40.32, owner): how often it re-checks on the way, how far off (in seconds of running) the cover must
+## still be for it to fire back instead of just running, the accuracy of those rushed shots, how much faster a badly
+## hurt AI goes, and how far it looks for cover right after a hit (about 6 m of walking at most).
+const RUN_CHECK := 0.5
+const RUN_FAR_TIME := 2.0
+const RUN_AND_GUN_ACCURACY := 0.5
+const HURT_RUN_SPEED := 1.2
+const HIT_COVER_RADIUS := 4.0
+var _run_check_left := 0.0
+var _run_and_gun := false
 
 
 ## The closest walkable spot within `radius` (by walking distance) the target can't see; INF if none. Retreating
@@ -626,15 +644,29 @@ func _update_cover(delta: float, sees: bool, to_target: Vector3, dist: float) ->
 		# walking to cover while shooting at you). The last step in it turns to face you.
 		# Except out in the open after trading shots (0.12.37, owner: "they shoot a few times then run to cover,
 		# which is unrealistic"): there it strafes over still shooting at you.
+		# Re-checks every RUN_CHECK s (0.40.32, owner: a shot scav walked 5-7 s to cover and never fired back): it sees
+		# you in range with the cover still a couple of seconds off, so it fires back on the way (rushed shots).
+		var run_speed := move_speed * (HURT_RUN_SPEED if is_hurt() else 1.0)   # (badly hurt: it hurries)
+		_run_check_left -= delta
+		if _run_check_left <= 0.0:
+			_run_check_left = RUN_CHECK
+			if (not _strafe_to_cover and sees and dist <= shoot_range
+					and _flat(_cover_point - global_position).length() > run_speed * RUN_FAR_TIME):
+				_strafe_to_cover = true
+				_run_and_gun = true
 		if (_strafe_to_cover or _fires_on_cover_runs()) and sees and dist <= shoot_range:
-			var strafe := _path_velocity(_cover_point, move_speed * 0.85)
+			if _run_and_gun and _fight_instead(sees, dist) and _flat(_cover_point - global_position).length() > 2.0:
+				_cover_phase = Cover.NONE   # (you came at it: it stops and fights, as on any cover run, 0.14.11)
+				_cover_cooldown_left = cover_cooldown
+				return Vector3.ZERO
+			var strafe := _path_velocity(_cover_point, run_speed * 0.85)
 			_face(to_target, delta)
 			_update_shooting(delta, dist)
 			if _flat(_cover_point - global_position).length() < 0.4 or _cover_stuck(strafe):
 				_cover_phase = Cover.HOLDING
 				_cover_hold_left = cover_hold_time
 			return strafe
-		var move := _path_velocity(_cover_point, move_speed)
+		var move := _path_velocity(_cover_point, run_speed)
 		if move.length() < 0.5:
 			_face(to_target if sees else _flat(_last_seen - global_position), delta)
 		else:
@@ -654,12 +686,21 @@ func _update_cover(delta: float, sees: bool, to_target: Vector3, dist: float) ->
 			_cover_hold_left = cover_hold_time * (1.5 if is_hurt() else 1.0)   # badly hurt: stays down a bit longer
 		return move
 	if _cover_phase == Cover.HEALING:
-		_face(_flat(_last_seen - global_position), delta)
+		# (0.40.32, owner: it turns to you if you show up, and stops patching up to fight if you come close)
+		if sees and dist < close_fight_range:
+			_cover_phase = Cover.NONE
+			return Vector3.ZERO
+		_face(to_target if sees else _flat(_last_seen - global_position), delta)
 		_tick_heal(delta)
 		return Vector3.ZERO
 	_cover_hold_left -= delta
 	if _cover_phase == Cover.PEEKING:
 		return _update_peek(delta, sees, to_target, dist)
+	if sees and dist < close_fight_range:
+		# Holding in cover and you walk up on it (0.40.32, owner): it fights instead of waiting out the hold.
+		_cover_phase = Cover.NONE
+		_cover_cooldown_left = cover_cooldown
+		return Vector3.ZERO
 	if _target_busy():
 		_cover_hold_left = 0.0   # you're reloading or healing: come out now
 	_face(_flat(_last_seen - global_position), delta)
@@ -827,6 +868,8 @@ func _fire_at_target(dist: float) -> void:
 		chance -= moving_target_penalty
 	if _flinch_left > 0.0:
 		chance -= flinch_accuracy_penalty
+	if _run_and_gun and _cover_phase == Cover.MOVING:
+		chance *= RUN_AND_GUN_ACCURACY   # (0.40.32: firing back on the move to cover is rushed)
 	chance *= _settling_in()
 	var hit := randf() < chance
 

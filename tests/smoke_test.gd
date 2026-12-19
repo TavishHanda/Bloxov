@@ -8593,6 +8593,47 @@ func _section_ai_cleanup() -> void:
 		yaw = sniper.rotation.y
 	_check(turned < 1.5, "a sniper searching doesn't spin on the spot (%.1f rad in 3 s)" % turned)
 	sniper.queue_free()
+	# 0.40.32 (owner picked part B): a cover run with you in view and the cover far off fires back on the way.
+	var runner := _spawn(SCAV_SCENE, player.global_position + Vector3(0, 0, 25)) as Scav
+	_face_player(runner)
+	runner.shot_damage = 0
+	var run_shots := [0]
+	runner.fired.connect(func(_end: Vector3) -> void:
+		if runner._cover_phase == Scav.Cover.MOVING:
+			run_shots[0] += 1)
+	await physics_frame
+	runner._target = player
+	runner._set_state(Scav.State.ENGAGE)
+	runner._opening = false
+	runner._try_take_cover()   # (resets the run's checks)
+	runner.tactic = Scav.Tactic.COVER
+	runner._cover_point = runner.global_position + Vector3(25, 0, 10)
+	runner._cover_phase = Scav.Cover.MOVING
+	runner._note_move_start()
+	await _frames(60 * 2)
+	_check(runner._run_and_gun and run_shots[0] > 0,
+		"a cover run with the cover far off and you in view fires back on the way (%d shots)" % run_shots[0])
+	# Holding in cover and you walk right up: it fights instead of waiting out the hold.
+	runner._cover_phase = Scav.Cover.HOLDING
+	runner._cover_hold_left = 5.0
+	player.teleport_to(runner.global_position + Vector3(0, 0, -6))
+	await _frames(12)
+	_check(runner._cover_phase != Scav.Cover.HOLDING, "holding in cover, it fights when you walk up close")
+	runner.queue_free()
+	player.teleport_to(START_SPOT)
+	# Looking round a spot: a sweep either side with pauses, never a full spin.
+	var looker := _spawn(SCAV_SCENE, START_SPOT + Vector3(0, 0, 60)) as Scav
+	await physics_frame
+	looker.sight_range = 0.5
+	looker._set_state(Scav.State.SEARCH)
+	looker.search_time = 99.0
+	var start_yaw := looker.rotation.y
+	var widest := 0.0
+	for i in 60 * 6:
+		await physics_frame
+		widest = maxf(widest, absf(angle_difference(start_yaw, looker.rotation.y)))
+	_check(widest > 0.4 and widest < 1.4, "searching, it looks round either side, no 360 spin (widest %.2f rad)" % widest)
+	looker.queue_free()
 
 
 func _section_pmc_routes() -> void:

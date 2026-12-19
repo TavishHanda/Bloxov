@@ -121,6 +121,23 @@ func _update_footsteps(delta: float) -> void:
 		Surfaces.step(self, STEP_DB, true, 0.9, STEP_UNIT_SIZE, footstep_range)
 
 
+## Looking around a spot (0.40.32): a sweep either side of `_look_center` with pauses (scav_base.gd).
+func _look_around(delta: float) -> void:
+	if is_nan(_look_center):
+		_look_center = rotation.y
+		_look_to = rotation.y
+		_look_hold = 0.0
+		_look_side = _side if _side != 0.0 else 1.0
+	if _look_hold > 0.0:
+		_look_hold -= delta
+		return
+	rotation.y = rotate_toward(rotation.y, _look_to, delta * LOOK_TURN)
+	if absf(angle_difference(rotation.y, _look_to)) < 0.02:
+		_look_hold = randf_range(0.5, 1.2)
+		_look_side = -_look_side
+		_look_to = _look_center + _look_side * _look_span * randf_range(0.6, 1.0)
+
+
 ## Lost you mid-fight: start hunting around where it last saw you.
 func _start_hunt() -> void:
 	_hunting = true
@@ -132,9 +149,10 @@ func _start_hunt() -> void:
 ## Hunting: walk to a spot near where it lost you, look around there a moment, pick the next.
 func _hunt(delta: float) -> Vector3:
 	if _hunt_point == Vector3.INF or _hunt_pause > 0.0:
-		rotation.y += delta * 1.5 * _side
+		_look_around(delta)   # (0.40.32: a sweep with pauses, not a spin)
 		_hunt_pause -= delta
 		if _hunt_pause <= 0.0:
+			_look_center = NAN   # (the next pause looks round from where it faces then)
 			_hunt_point = _pick_hunt_point()
 			if _hunt_point == Vector3.INF:
 				_hunt_pause = 1.0
