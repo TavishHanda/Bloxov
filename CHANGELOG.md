@@ -7,14 +7,74 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.40.33 (The Park: AI arrive over the raid)
-The owner (2026-12-18, playtest: "I just spawned in and got jumped by like 5 people") picked "Riptide-like start,
-trickle in".
-- The park's zones now start 10 scavs (Hub 2, Coaster 2, Hotel 2, Frontier, Midway, Haunted, Splash 1 each, Gate
-  none) plus the 2 roamers and 2 Raiders in the Backlot (was 21 scavs, 2 roamers and 4 Raiders, plus Volt and his
-  spotters, all at 0:00). Frontlines starts 18, Riptide 17.
-- The rest of the same totals (31 scavs, 7 Raiders for the raid) come in over the raid: a scav every 25-40 s (was 40-60),
-  Raiders at 3:20, 6:40 and 9:00. Volt and his spotters are unchanged.
+## 0.40.35 (AI cleanup: cleaner behaviour)
+Part B of the enemy AI cleanup (plan: https://claude.ai/artifact/PEQVHvqza9vCWdmrZrVj2f); the owner picked "build all
+of part B" (2026-12-19). No accuracy, health or damage numbers changed.
+- **Shot AI fire back on cover runs** (owner: a scav he shot walked 5-7 s to cover and never fired back): on the way to
+  cover it re-checks every half second; seeing you in range with the cover still more than 2 s off, it fires back on
+  the move at half its accuracy (`RUN_AND_GUN_ACCURACY`). Right after a hit it only takes cover within about 6 m of
+  walking (`HIT_COVER_RADIUS`); none that close, it fights where it is. Badly hurt, it runs to cover 20% faster.
+  Coming at it on such a run still makes it stop and fight.
+- **Healing:** it turns to face you if you show up, and stops patching up to fight if you come within 12 m.
+- **Holding in cover:** you walk up within 12 m, it fights instead of waiting out the hold.
+- **Closing in from far off:** it no longer backs away to hide when the only cover is behind it.
+- **Looking around:** searching and hunting AI sweep about 70 degrees each way with short pauses instead of spinning
+  at a constant speed; AI held back on alert turn smoothly to the trouble and keep watching it.
+- **No spawns in sight:** with no hidden spawn point free, a scav waits a few seconds and tries again instead of
+  appearing in view (beyond 18 m) of a player.
+- **AI PMCs:** on their way out they note noises but keep going (no leaving the extract to check a footstep); once
+  their places are searched or their pockets are full they head out 20 s later (`DONE_LEAVE`) instead of re-searching
+  empty boxes; held back from chasing another AI (`CHASE_LEASH`) they take cover instead of standing in the open; the
+  route wait near other AI is 7 s (was 20, `ROUTE_WAIT`); and they keep a new leg at least 3 s near other AI unless
+  they're closing in fast (`LEG_MIN`).
+- AI PMCs hide only once each time they lose sight of a foe (hiding again and again restarted the lost-sight clock,
+  so in fights with other AI they never gave up: a Frontlines report showed 4x the fighting time before this).
+  Report (4 Frontlines raids, 12 bots): 84 s fighting per raid (main 82), 4 extracted (main 5).
+- Smoke `ai_cleanup` checks the cover run, holding and the look-around.
+## 0.40.34 (Built-in cabinets open too)
+The owner (2026-12-19, after 0.40.26): the drawers, lockers and trunks drawn into the building models should open like
+the other containers. 95 of Frontlines' 104 searchable props are now drawn by the game with moving parts instead of
+by the building model:
+- **What each one is:** filing cabinets (the town hall, offices, police, bank, school, grocery; the junk office's row;
+  the pharmacy's wall of medicine drawers is five), dressers (nightstands, motel dressers as a pair, vanities, the
+  plan chests, the record cabinet, the fisher's drawers), chests (trunks, toy chests, footlockers), rows of staff
+  lockers (school, police, grocery), wardrobes (the fisher's, the trapper's hutch as two), the garage's tool chest,
+  hard cases (ammo crates and cans, the town hall's supply crates), cargo crates (the cabin loft) and the small safes.
+  Each fills the box the old piece stood in, facing into the room; wide ones are a row.
+- They block you and stop bullets as before (the nightstands' and vanities' old drawn shapes did that; their boxes do
+  now). Loot, names and amounts are unchanged.
+- Left as drawn: the trapper's raised cache, the depot's crate piles and the coolers and freezers (nothing fits them).
+- **Lids open to just short of upright** (85°, was 110°): most containers stand against a wall, and a lid swinging
+  past upright went into it.
+- How: `make_building.py` LOOT_PROP_KINDS are left out of the model and listed in `<name>_loot.json` (box, front);
+  `gen_old_bloxov.py` gives their containers `prop_kind`/`prop_front`; `LootContainer.PROP_LOOKS` picks the look and
+  `_stretch` fits it (lids and doors stay square while they swing). 19 buildings rebuilt, far meshes re-baked.
+  `tools/window_audit.gd` skips the new sidecars and Riptide's openings (it stopped with an error on them).
+
+## 0.40.33 (A showroom for the characters)
+The owner (2026-12-19): on the Characters screen the character "seems like it's a placeholder". The character now
+stands big in a showroom on the left of their page: a warm key light with shadows and a cool light from behind, a soft
+spot on the floor, smoothed edges, a relaxed stand (arms loose, breathing, looking about) and a slow turn to and fro.
+Drag it (or swipe on a phone) to turn it yourself. Their skins, or what unlocking them needs, sit under the picture; the
+level, story, traits and passive are beside it, so every character's page fits the screen. Looks only.
+`tools/shop_view.gd` also shoots every character's page.
+
+## 0.40.32 (Characters and traders in the SHOP's look)
+The owner (2026-12-18) on 0.40.27: "looks so fire, continue with the trader and character screens and anything else
+missed"; the small yellow POPULAR / BEST VALUE tags "look a little weird".
+- **Gem pack tags:** POPULAR and BEST VALUE are brass banners across the card in the big pixel font (the skin cards'
+  rarity tags too).
+- **Characters:** each character is a card with their picture (in the skin they wear) and a PLAYING / READY / CHOOSE /
+  LOCKED tag. The middle has a level badge and XP bar, skins as picture tiles edged in their rarity colour (a lock on
+  shop skins you don't own; pressing one still tries it on), traits as green and red number chips, the passive on its
+  own card, and PLAY AS / CHOOSE / UNLOCK as a big yellow button. Upgrades show points to spend as a big number and
+  each upgrade as a row of blocks. All words in the pixel font.
+- **Traders:** the open trader's tab is lit, the level is a brass badge and a row of blocks, prices have a cash icon (a
+  lock and the level when it's not open yet), SELL buttons are green with a cash icon, and quests sit on dark cards
+  with the reward in brass and a progress bar, in the pixel font (the trader column beside the stash too).
+- Pictures of every skin now (`tools/gen_skin_portraits.gd`, was gen_shop_portraits; `assets/textures/skins/`).
+  The screens' shared pieces are in the new `scripts/ui_kit.gd`. `tools/shop_view.gd` also shoots these two screens.
+
 
 ## 0.40.31 (Clean movement: jump, vault, ladders, rubble, stairs)
 The owner (2026-12-18): jumping and vaulting feel "clunky", "you shouldn't be able to just fully jump on cars", rubble

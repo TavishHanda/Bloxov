@@ -3,7 +3,7 @@ extends Control
 ## The SHOP (0.40.0, WalletRules; look B "tabs" since 0.40.27, owner picked it from 3 mock-ups): your tokens and gems,
 ## the season's battle pass, the cosmetics shop, gem packs and the PvP stash upgrade, one tab each. Account-wide, so it
 ## needs the PvP account (the server keeps the wallet; this screen only asks it). Rewards and prices show as pixel
-## icons (PixelIcons) and skins as pictures (tools/gen_shop_portraits.gd -> assets/textures/shop_skins/).
+## icons (PixelIcons) and skins as pictures (tools/gen_skin_portraits.gd -> assets/textures/skins/).
 ## Spending gems or tokens asks once more on the same button (store rules: the price is always on it before you buy).
 
 const CONFIRM_TIME := 4.0
@@ -13,13 +13,7 @@ const GEM_PACKS_ON := false
 const TABS := ["pass", "skins", "gems", "stash"]
 ## Tiers shown at once on the pass (the arrows page through the rest).
 const PAGE := 10
-const PORTRAITS := "res://assets/textures/shop_skins/%s_%s.png"
-const PANEL_DARK := Color("262a2f")
-const GEM_FACE := Color(0.42, 0.31, 0.62)
-const GEM_BRIGHT := Color("8e6be0")
 const PURPLE_DEEP := Color("1d1430")
-const CLAIM_GREEN := Color("8fd14f")
-const TOKEN_TEAL := Color("2f6f69")
 ## Rarities, best first, as the SKINS tab lists them.
 const RARITY_ORDER := ["legendary", "epic", "rare", "uncommon"]
 
@@ -79,7 +73,7 @@ func _init(menu: Node) -> void:
 	tabs.add_theme_constant_override("separation", 6)
 	column.add_child(tabs)
 	for t: Array in [["pass", "BATTLE PASS", "star"], ["skins", "SKINS", "shirt"], ["gems", "GET GEMS", "gem"], ["stash", "STASH SPACE", "crate"]]:
-		var b := _icon_button(t[1], t[2], PANEL_DARK, 30, 2)
+		var b := UiKit.icon_button(t[1], t[2], UiKit.PANEL_DARK, 30, 2)
 		b.name = "Tab_" + t[0]
 		b.custom_minimum_size.y = 44
 		var id: String = t[0]
@@ -122,7 +116,7 @@ func _init(menu: Node) -> void:
 	center.grow_vertical = Control.GROW_DIRECTION_BOTH
 	center.alignment = BoxContainer.ALIGNMENT_CENTER
 	_cover.add_child(center)
-	_cover_text = _heading("")
+	_cover_text = UiKit.heading("")
 	_cover_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	center.add_child(_cover_text)
 	var sign_in := Button.new()
@@ -147,20 +141,20 @@ func _build_pass() -> Control:
 	# The top reward, big, with the paid pass button under it.
 	var hero := PanelContainer.new()
 	hero.custom_minimum_size = Vector2(270, 0)
-	hero.add_theme_stylebox_override("panel", _box(Color("1c170b"), Color.BLACK, 3, 3))
+	hero.add_theme_stylebox_override("panel", UiKit.box(Color("1c170b"), Color.BLACK, 3, 3))
 	page.add_child(hero)
-	hero.add_child(_glow(WalletRules.RARITY["legendary"]["color"], 0.5))
-	var hero_box := _margin(hero, 12)
-	var top := _small(_tier_name(WalletRules.TIERS) + " · PAID TRACK", WalletRules.RARITY["legendary"]["color"])
+	hero.add_child(UiKit.glow(WalletRules.RARITY["legendary"]["color"], 0.5))
+	var hero_box := UiKit.margin(hero, 12)
+	var top := UiKit.small(_tier_name(WalletRules.TIERS) + " · PAID TRACK", WalletRules.RARITY["legendary"]["color"])
 	hero_box.add_child(top)
 	var top_skin: Dictionary = WalletRules.SHOP.get(WalletRules.PASS_TOP_SKIN, {})
-	hero_box.add_child(_heading(str(top_skin.get("name", "")), 30))
+	hero_box.add_child(UiKit.heading(str(top_skin.get("name", "")), 30))
 	var portrait := _portrait(WalletRules.PASS_TOP_SKIN)
 	portrait.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	hero_box.add_child(portrait)
-	_hero_note = _note("", HudStyle.INK_DIM)
+	_hero_note = UiKit.note("", HudStyle.INK_DIM)
 	hero_box.add_child(_hero_note)
-	_buy_pass = _icon_button("", "gem", GEM_FACE, 20, 2)
+	_buy_pass = UiKit.icon_button("", "gem", UiKit.GEM_FACE, 20, 2)
 	_buy_pass.name = "BuyPass"
 	_buy_pass.pressed.connect(func() -> void: _spend(_buy_pass, "pass_buy", {}))
 	hero_box.add_child(_buy_pass)
@@ -172,14 +166,14 @@ func _build_pass() -> Control:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 12)
 	main.add_child(head)
-	_season = _heading("", 40)
+	_season = UiKit.heading("", 40)
 	head.add_child(_season)
 	var badge := PanelContainer.new()
 	badge.custom_minimum_size = Vector2(46, 46)
 	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	badge.add_theme_stylebox_override("panel", _box(HudStyle.BRASS, Color.BLACK, 3, 3))
+	badge.add_theme_stylebox_override("panel", UiKit.box(HudStyle.BRASS, Color.BLACK, 3, 3))
 	head.add_child(badge)
-	_tier_badge = _heading("", 30, HudStyle.DEEP)
+	_tier_badge = UiKit.heading("", 30, HudStyle.DEEP)
 	_tier_badge.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
 	_tier_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_tier_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -188,14 +182,14 @@ func _build_pass() -> Control:
 	words.add_theme_constant_override("separation", 0)
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(words)
-	_tier = _note("", HudStyle.INK_DIM)
+	_tier = UiKit.note("", HudStyle.INK_DIM)
 	words.add_child(_tier)
-	_xp = _note("", HudStyle.INK)
+	_xp = UiKit.note("", HudStyle.INK)
 	words.add_child(_xp)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(gap)
-	_claim = _icon_button("", "", CLAIM_GREEN, 20)
+	_claim = UiKit.icon_button("", "", UiKit.CLAIM_GREEN, 20)
 	_claim.name = "Claim"
 	_claim.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_claim.pressed.connect(func() -> void: ask("pass_claim"))
@@ -220,7 +214,7 @@ func _build_pass() -> Control:
 	track_row.add_child(_track)
 	_next = _arrow(">", 1)
 	track_row.add_child(_next)
-	main.add_child(_note("EARN PASS XP IN PVP RAIDS (SOLO RAIDS GIVE NONE). THE PAID TRACK IS LOOKS, TOKENS AND GEMS ONLY.", HudStyle.INK_DIM, true))
+	main.add_child(UiKit.note("EARN PASS XP IN PVP RAIDS (SOLO RAIDS GIVE NONE). THE PAID TRACK IS LOOKS, TOKENS AND GEMS ONLY.", HudStyle.INK_DIM, true))
 	var how := HBoxContainer.new()
 	how.add_theme_constant_override("separation", 6)
 	main.add_child(how)
@@ -228,15 +222,15 @@ func _build_pass() -> Control:
 			[WalletRules.XP_PMC_KILL, "PMC KILL"], [WalletRules.XP_BOSS_KILL, "BOSS KILL"]]:
 		var chip := PanelContainer.new()
 		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		chip.add_theme_stylebox_override("panel", _box(HudStyle.DEEP, Color.BLACK, 2, 2, 4))
+		chip.add_theme_stylebox_override("panel", UiKit.box(HudStyle.DEEP, Color.BLACK, 2, 2, 4))
 		how.add_child(chip)
 		var lines := VBoxContainer.new()
 		lines.add_theme_constant_override("separation", 0)
 		chip.add_child(lines)
-		var n := _heading("+%d" % int(pair[0]), 30, HudStyle.BRASS)
+		var n := UiKit.heading("+%d" % int(pair[0]), 30, HudStyle.BRASS)
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lines.add_child(n)
-		var what := _note(str(pair[1]), HudStyle.INK_DIM)
+		var what := UiKit.note(str(pair[1]), HudStyle.INK_DIM)
 		what.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lines.add_child(what)
 	return page
@@ -246,7 +240,7 @@ func _build_skins() -> Control:
 	var page := VBoxContainer.new()
 	page.name = "SkinsPage"
 	page.add_theme_constant_override("separation", 6)
-	page.add_child(_note("SKINS STAY IN THE SHOP FOR GOOD. TRY ANY SKIN ON FIRST: CHARACTERS > THE SKIN'S BUTTON.", HudStyle.INK_DIM, true))
+	page.add_child(UiKit.note("SKINS STAY IN THE SHOP FOR GOOD. TRY ANY SKIN ON FIRST: CHARACTERS > THE SKIN'S BUTTON.", HudStyle.INK_DIM, true))
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -267,8 +261,8 @@ func _build_gems() -> Control:
 	purple.border_color = Color.BLACK
 	purple.set_border_width_all(3)
 	page.add_theme_stylebox_override("panel", purple)
-	page.add_child(_glow(Color("6b4f9e"), 0.6, Vector2(0.5, 0.0)))
-	var box := _margin(page, 14)
+	page.add_child(UiKit.glow(Color("6b4f9e"), 0.6, Vector2(0.5, 0.0)))
+	var box := UiKit.margin(page, 14)
 	box.add_theme_constant_override("separation", 10)
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 12)
@@ -277,16 +271,16 @@ func _build_gems() -> Control:
 	var words := VBoxContainer.new()
 	words.add_theme_constant_override("separation", 0)
 	head.add_child(words)
-	words.add_child(_heading("GET GEMS", 40))
-	words.add_child(_note("THE PAID PASS, EPIC AND LEGENDARY SKINS, BIGGER PVP STASH", Color("d9c9ff")))
+	words.add_child(UiKit.heading("GET GEMS", 40))
+	words.add_child(UiKit.note("THE PAID PASS, EPIC AND LEGENDARY SKINS, BIGGER PVP STASH", Color("d9c9ff")))
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(gap)
 	if not GEM_PACKS_ON:
-		var soon := _note("ON SALE WITH THE STEAM RELEASE", HudStyle.HAZARD)
+		var soon := UiKit.note("ON SALE WITH THE STEAM RELEASE", HudStyle.HAZARD)
 		soon.name = "GemsSoon"
 		soon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		soon.add_theme_stylebox_override("normal", _box(Color(0, 0, 0, 0.55), Color.BLACK, 2, 2, 10))
+		soon.add_theme_stylebox_override("normal", UiKit.box(Color(0, 0, 0, 0.55), Color.BLACK, 2, 2, 10))
 		head.add_child(soon)
 	var packs := HBoxContainer.new()
 	packs.name = "Packs"
@@ -298,17 +292,20 @@ func _build_gems() -> Control:
 		var pack: Array = WalletRules.GEM_PACKS[i]
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var face := _box(Color("140e24"), Color.BLACK, 3, 3)
+		var face := UiKit.box(Color("140e24"), Color.BLACK, 3, 3)
 		face.border_width_top = 3
 		card.add_theme_stylebox_override("panel", face)
 		packs.add_child(card)
-		card.add_child(_glow(Color("7a5bc0"), 0.4, Vector2(0.5, 0.38)))
-		var lines := _margin(card, 12)
+		card.add_child(UiKit.glow(Color("7a5bc0"), 0.4, Vector2(0.5, 0.38)))
+		var lines := UiKit.margin(card, 12)
 		lines.alignment = BoxContainer.ALIGNMENT_END
 		var ribbon := "POPULAR" if i == 1 else "BEST VALUE" if i == WalletRules.GEM_PACKS.size() - 1 else ""
-		var tag := _small(ribbon, HudStyle.DEEP)
-		tag.add_theme_stylebox_override("normal", _box(HudStyle.HAZARD if ribbon != "" else Color(0, 0, 0, 0), Color.BLACK if ribbon != "" else Color(0, 0, 0, 0), 2, 2, 6))
-		tag.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		# (0.40.32, owner: the tiny yellow tags "look a little weird") a brass banner across the top, in the big font.
+		var tag := UiKit.tag(ribbon if ribbon != "" else " ", HudStyle.BRASS)
+		tag.size_flags_horizontal = Control.SIZE_FILL
+		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if ribbon == "":
+			tag.modulate.a = 0.0
 		lines.add_child(tag)
 		var pile := GridContainer.new()
 		var count: int = piles[mini(i, piles.size() - 1)]
@@ -322,21 +319,21 @@ func _build_gems() -> Control:
 		for g in count:
 			pile.add_child(PixelIcons.rect("gem", 6 if count < 6 else 5))
 		var gems := int(pack[0])
-		var amount := _heading(_thousands(gems), 50)
+		var amount := UiKit.heading(_thousands(gems), 50)
 		amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lines.add_child(amount)
 		var bonus := gems - roundi(int(pack[1]) / 100.0) * 100
-		var extra := _note("+%s BONUS" % _thousands(bonus) if bonus > 0 else " ", HudStyle.LIFE)
+		var extra := UiKit.note("+%s BONUS" % _thousands(bonus) if bonus > 0 else " ", HudStyle.LIFE)
 		extra.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lines.add_child(extra)
-		var price := _icon_button(WalletRules.price_text(int(pack[1])), "", GEM_BRIGHT, 30)
+		var price := UiKit.icon_button(WalletRules.price_text(int(pack[1])), "", UiKit.GEM_BRIGHT, 30)
 		price.name = "Pack%d" % gems
 		price.disabled = not GEM_PACKS_ON
-		var waiting := _box(GEM_FACE.darkened(0.2), Color.BLACK, 2, 4)
+		var waiting := UiKit.box(UiKit.GEM_FACE.darkened(0.2), Color.BLACK, 2, 4)
 		price.add_theme_stylebox_override("disabled", waiting)
 		price.tooltip_text = "" if GEM_PACKS_ON else "Not on sale yet: gem packs go on sale with the Steam release"
 		lines.add_child(price)
-	box.add_child(_note("GEMS NEVER TURN INTO MONEY OR TOKENS. EVERYTHING THEY BUY SHOWS ITS PRICE FIRST. NOTHING RANDOM IS SOLD.", Color("cbbfe6"), true))
+	box.add_child(UiKit.note("GEMS NEVER TURN INTO MONEY OR TOKENS. EVERYTHING THEY BUY SHOWS ITS PRICE FIRST. NOTHING RANDOM IS SOLD.", Color("cbbfe6"), true))
 	_test = Button.new()
 	_test.name = "TestGems"
 	_test.text = "TEST: +%d GEMS, +%d TOKENS" % [WalletRules.TEST_GEMS, WalletRules.TEST_TOKENS]
@@ -354,22 +351,22 @@ func _build_stash() -> Control:
 	page.name = "StashPage"
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(560, 0)
-	card.add_theme_stylebox_override("panel", _box(HudStyle.DEEP, Color.BLACK, 3, 3))
+	card.add_theme_stylebox_override("panel", UiKit.box(HudStyle.DEEP, Color.BLACK, 3, 3))
 	page.add_child(card)
-	var box := _margin(card, 20)
+	var box := UiKit.margin(card, 20)
 	box.add_theme_constant_override("separation", 12)
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 12)
 	box.add_child(head)
 	head.add_child(PixelIcons.rect("crate", 4))
-	head.add_child(_heading("PVP STASH SPACE", 40))
-	_stash_rows = _heading("", 30, HudStyle.INK)
+	head.add_child(UiKit.heading("PVP STASH SPACE", 40))
+	_stash_rows = UiKit.heading("", 30, HudStyle.INK)
 	box.add_child(_stash_rows)
-	_stash = _icon_button("", "gem", GEM_FACE, 30, 2)
+	_stash = UiKit.icon_button("", "gem", UiKit.GEM_FACE, 30, 2)
 	_stash.name = "StashGems"
 	_stash.pressed.connect(func() -> void: _spend(_stash, "stash_gems", {}))
 	box.add_child(_stash)
-	var note := _note("THE SAME UPGRADES EARNED MONEY BUYS AT THE STASH: GEMS ONLY SKIP THE GRIND. AN EXPEDITION STARTS THE PVP STASH OVER.", HudStyle.INK_DIM, true)
+	var note := UiKit.note("THE SAME UPGRADES EARNED MONEY BUYS AT THE STASH: GEMS ONLY SKIP THE GRIND. AN EXPEDITION STARTS THE PVP STASH OVER.", HudStyle.INK_DIM, true)
 	box.add_child(note)
 	return page
 
@@ -378,10 +375,10 @@ func show_tab(id: String) -> void:
 	tab = id if id in TABS else "pass"
 	for t: String in TABS:
 		(_pages[t] as Control).visible = t == tab
-		var face := GEM_FACE if t == "gems" else PANEL_DARK
+		var face := UiKit.GEM_FACE if t == "gems" else UiKit.PANEL_DARK
 		if t == tab:
-			face = GEM_BRIGHT if t == "gems" else HudStyle.FACE_HI
-		_restyle(_tab_buttons[t], face)
+			face = UiKit.GEM_BRIGHT if t == "gems" else HudStyle.FACE_HI
+		UiKit.restyle(_tab_buttons[t], face)
 	_armed = null
 	if is_inside_tree():
 		refresh()
@@ -420,11 +417,11 @@ func _spend(button: Button, action: String, fields: Dictionary) -> void:
 		refresh()
 		return
 	if _armed != null and is_instance_valid(_armed):
-		_set_text(_armed, str(_armed.get_meta("label", "")))
-	button.set_meta("label", _text_of(button))
+		UiKit.set_text(_armed, str(_armed.get_meta("label", "")))
+	button.set_meta("label", UiKit.text_of(button))
 	_armed = button
 	_armed_until = Time.get_ticks_msec() / 1000.0 + CONFIRM_TIME
-	_set_text(button, "CONFIRM: SPEND %s?" % button.get_meta("price", ""))
+	UiKit.set_text(button, "CONFIRM: SPEND %s?" % button.get_meta("price", ""))
 
 
 func _on_result(action: String, ok: bool, data: Dictionary) -> void:
@@ -521,8 +518,8 @@ func refresh() -> void:
 	_hero_note.text = "%s ENDS %s" % [WalletRules.SEASON["name"], WalletRules.SEASON["ends"]]
 	_buy_pass.set_meta("price", "%d GEMS" % WalletRules.PASS_GEMS)
 	_buy_pass.disabled = bp["paid"]
-	_set_text(_buy_pass, "PAID PASS UNLOCKED" if bp["paid"] else "UNLOCK PAID PASS · %d" % WalletRules.PASS_GEMS)
-	_set_text(_claim, "CLAIM %d REWARD%s" % [claimable, "" if claimable == 1 else "S"] if claimable > 0 else "NOTHING TO CLAIM")
+	UiKit.set_text(_buy_pass, "PAID PASS UNLOCKED" if bp["paid"] else "UNLOCK PAID PASS · %d" % WalletRules.PASS_GEMS)
+	UiKit.set_text(_claim, "CLAIM %d REWARD%s" % [claimable, "" if claimable == 1 else "S"] if claimable > 0 else "NOTHING TO CLAIM")
 	_claim.disabled = claimable == 0
 	_fill_track(bp, tier)
 	_strip.set_meta("tier", tier)
@@ -539,11 +536,11 @@ func refresh() -> void:
 			next_rows = r
 			break
 	_stash_rows.text = "%d ROWS NOW" % rows if price <= 0 else "%d ROWS NOW  >  %d ROWS" % [rows, next_rows]
-	_set_text(_stash, "YOUR STASH IS AT ITS BIGGEST" if price <= 0 else "+%d ROWS · %d" % [next_rows - rows, price])
+	UiKit.set_text(_stash, "YOUR STASH IS AT ITS BIGGEST" if price <= 0 else "+%d ROWS · %d" % [next_rows - rows, price])
 	for b: Button in [_buy_pass, _claim, _stash]:
-		_dim(b)
+		UiKit.dim(b)
 	if _armed != null:
-		_set_text(_armed, "CONFIRM: SPEND %s?" % _armed.get_meta("price", ""))
+		UiKit.set_text(_armed, "CONFIRM: SPEND %s?" % _armed.get_meta("price", ""))
 
 
 func _fill_track(bp: Dictionary, tier: int) -> void:
@@ -560,7 +557,7 @@ func _fill_track(bp: Dictionary, tier: int) -> void:
 		side.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		side.custom_minimum_size = Vector2(56, 0)
 		side.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		side.add_theme_stylebox_override("normal", _box(Color("2b2f34") if track == "free" else Color("4a3577"), Color.BLACK, 2, 2))
+		side.add_theme_stylebox_override("normal", UiKit.box(Color("2b2f34") if track == "free" else Color("4a3577"), Color.BLACK, 2, 2))
 		_track.add_child(side)
 		for t in range(first, first + PAGE):
 			_track.add_child(_tile(bp, track, t, tier))
@@ -579,7 +576,7 @@ func _tile(bp: Dictionary, track: String, t: int, tier: int) -> Control:
 		return tile
 	var got: bool = (bp["free"] if track == "free" else bp["paid_got"]).has(t)
 	var ready := WalletRules.claim_problem(bp, track, t) == ""
-	var face := _box(Color("2f353c") if track == "free" else Color("3a2b58"), HudStyle.HAZARD if ready else Color.BLACK, 3 if ready else 2, 3 if ready else 2)
+	var face := UiKit.box(Color("2f353c") if track == "free" else Color("3a2b58"), HudStyle.HAZARD if ready else Color.BLACK, 3 if ready else 2, 3 if ready else 2)
 	if ready:
 		face.bg_color = face.bg_color.lerp(HudStyle.BRASS, 0.25)
 	tile.add_theme_stylebox_override("panel", face)
@@ -654,7 +651,7 @@ func _fill_shop(wallet: Dictionary) -> void:
 			grid.free()
 			continue
 		var price := WalletRules.price_of(WalletRules.SHOP.keys().filter(func(k: String) -> bool: return WalletRules.SHOP[k]["rarity"] == rarity)[0])
-		_shop.add_child(_heading("%s  ·  %s" % [info["name"], _price_words(price)], 30, info["color"]))
+		_shop.add_child(UiKit.heading("%s  ·  %s" % [info["name"], _price_words(price)], 30, info["color"]))
 		_shop.add_child(grid)
 
 
@@ -665,13 +662,13 @@ func _skin_card(id: String, info: Dictionary, owned: bool) -> Control:
 	card.name = "Card_" + id.replace(":", "_").replace("/", "_")
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.custom_minimum_size = Vector2(0, 215)
-	card.add_theme_stylebox_override("panel", _box(Color("16181b"), color, 2, 2))
-	card.add_child(_glow(color, 0.45, Vector2(0.5, 0.6)))
+	card.add_theme_stylebox_override("panel", UiKit.box(Color("16181b"), color, 2, 2))
+	card.add_child(UiKit.glow(color, 0.45, Vector2(0.5, 0.6)))
 	var lines := VBoxContainer.new()
 	lines.add_theme_constant_override("separation", 2)
 	card.add_child(lines)
-	var tag := _small(str(info["name"]), HudStyle.DEEP)
-	tag.add_theme_stylebox_override("normal", _box(color, color, 0, 0, 6))
+	var tag := UiKit.tag(str(info["name"]), color)
+	tag.size_flags_horizontal = Control.SIZE_FILL
 	lines.add_child(tag)
 	var pic := _portrait(id)
 	pic.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -684,8 +681,8 @@ func _skin_card(id: String, info: Dictionary, owned: bool) -> Control:
 	var price := WalletRules.price_of(id)
 	var gems := price.has("gems")
 	var cost := "%d GEMS" % int(price["gems"]) if gems else "%d TOKENS" % int(price["tokens"])
-	var button := _icon_button("OWNED" if owned else _thousands(int(price.get("gems", price.get("tokens", 0)))), "" if owned else "gem" if gems else "token",
-		GEM_FACE if gems else TOKEN_TEAL, 20, 2)
+	var button := UiKit.icon_button("OWNED" if owned else _thousands(int(price.get("gems", price.get("tokens", 0)))), "" if owned else "gem" if gems else "token",
+		UiKit.GEM_FACE if gems else UiKit.TOKEN_TEAL, 20, 2)
 	button.name = "Buy_" + id.replace(":", "_").replace("/", "_")
 	button.set_meta("price", cost)
 	button.tooltip_text = "%s: %s" % [item["name"], "you have it" if owned else cost]
@@ -693,7 +690,7 @@ func _skin_card(id: String, info: Dictionary, owned: bool) -> Control:
 		button.disabled = true
 	else:
 		button.pressed.connect(func() -> void: _spend(button, "shop_buy", {"id": id}))
-	_dim(button)
+	UiKit.dim(button)
 	var holder := MarginContainer.new()
 	for side in ["left", "right", "bottom"]:
 		holder.add_theme_constant_override("margin_" + side, 6)
@@ -742,67 +739,14 @@ static func _tier_name(t: int) -> String:
 
 # --- Pieces ---------------------------------------------------------------------------------------------------------
 
-## A button with an optional pixel icon before its words (the words are a child Label, so _set_text changes them).
-func _icon_button(text: String, icon: String, face: Color, size := 20, scale := 2) -> Button:
-	var b := Button.new()
-	b.focus_mode = Control.FOCUS_NONE
-	LootUI.style_button(b, size, face)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 8)
-	row.set_anchors_preset(Control.PRESET_FULL_RECT)
-	row.offset_bottom = -3
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(row)
-	if icon != "":
-		row.add_child(PixelIcons.rect(icon, scale))
-	var words := Label.new()
-	words.text = text
-	var dark := face.get_luminance() > 0.5
-	HudStyle.style_label(words, size, HudStyle.DEEP if dark else HudStyle.INK)
-	words.add_theme_font_override("font", HudStyle.spaced_font(size))
-	if dark:
-		words.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
-	words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	row.add_child(words)
-	b.set_meta("words", words)
-	b.set_meta("face", face)
-	var fit := func() -> void: b.custom_minimum_size = row.get_combined_minimum_size() + Vector2(28, 12)
-	row.minimum_size_changed.connect(fit)
-	fit.call()
-	return b
 
 
-func _set_text(b: Button, text: String) -> void:
-	if b.has_meta("words"):
-		(b.get_meta("words") as Label).text = text
-	else:
-		b.text = text
 
 
-func _text_of(b: Button) -> String:
-	return (b.get_meta("words") as Label).text if b.has_meta("words") else b.text
 
 
-## Greys out a disabled icon button's words and icon (the plain button draw does this for its own text).
-func _dim(b: Button) -> void:
-	if b.get_child_count() > 0:
-		(b.get_child(0) as Control).modulate = Color(1, 1, 1, 0.55) if b.disabled else Color.WHITE
 
 
-## Repaints a tab (its face colour) without adding another text drawer.
-func _restyle(b: Button, face: Color) -> void:
-	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
-		var box := StyleBoxFlat.new()
-		box.bg_color = {"normal": face, "hover": face.lightened(0.15), "pressed": face.darkened(0.3), "disabled": HudStyle.DEEP, "focus": face}[state]
-		box.border_color = Color.BLACK
-		box.set_border_width_all(3)
-		box.border_width_bottom = 0
-		box.content_margin_left = 16
-		box.content_margin_right = 16
-		b.add_theme_stylebox_override(state, box)
-	var words := b.get_meta("words") as Label
-	words.add_theme_color_override("font_color", HudStyle.INK if face != PANEL_DARK else HudStyle.INK_DIM)
 
 
 func _arrow(text: String, step: int) -> Button:
@@ -811,7 +755,7 @@ func _arrow(text: String, step: int) -> Button:
 	b.name = "Prev" if step < 0 else "Next"
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(34, 0)
-	LootUI.style_button(b, 30, PANEL_DARK)
+	LootUI.style_button(b, 30, UiKit.PANEL_DARK)
 	b.pressed.connect(func() -> void:
 		_page = clampi(_page + step, 0, (WalletRules.TIERS - 1) / PAGE)
 		refresh())
@@ -821,102 +765,31 @@ func _arrow(text: String, step: int) -> Button:
 func _pill(parent: Control, icon: String, color: Color) -> Label:
 	var pill := PanelContainer.new()
 	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	pill.add_theme_stylebox_override("panel", _box(HudStyle.DEEP, Color.BLACK, 2, 2, 8))
+	pill.add_theme_stylebox_override("panel", UiKit.box(HudStyle.DEEP, Color.BLACK, 2, 2, 8))
 	parent.add_child(pill)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	pill.add_child(row)
 	row.add_child(PixelIcons.rect(icon, 2))
-	var n := _heading("0", 30, color)
+	var n := UiKit.heading("0", 30, color)
 	n.mouse_filter = Control.MOUSE_FILTER_STOP
 	row.add_child(n)
 	return n
 
 
-## A skin's picture (made by tools/gen_shop_portraits.gd), fitted into its space.
+## A shop skin's picture.
 func _portrait(id: String) -> TextureRect:
-	var r := TextureRect.new()
 	var item: Dictionary = WalletRules.SHOP.get(id, {})
-	var path := PORTRAITS % [item.get("char", ""), item.get("skin", "")]
-	if ResourceLoader.exists(path):
-		r.texture = load(path)
-	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	r.custom_minimum_size = Vector2(0, 60)
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return r
+	return UiKit.portrait(str(item.get("char", "")), str(item.get("skin", "")))
 
 
-## A soft round glow of `color` behind a card's picture.
-func _glow(color: Color, strength: float, center := Vector2(0.5, 0.5)) -> TextureRect:
-	var g := Gradient.new()
-	g.set_color(0, Color(color, strength))
-	g.set_color(1, Color(color, 0.0))
-	var tex := GradientTexture2D.new()
-	tex.gradient = g
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = center
-	tex.fill_to = center + Vector2(0.55, 0.0)
-	tex.width = 64
-	tex.height = 64
-	var r := TextureRect.new()
-	r.texture = tex
-	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	r.stretch_mode = TextureRect.STRETCH_SCALE
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return r
 
 
-func _margin(parent: Control, m: int) -> VBoxContainer:
-	var margin := MarginContainer.new()
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, m)
-	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(margin)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
-	margin.add_child(box)
-	return box
 
 
-static func _box(bg: Color, border: Color, width := 2, bottom := 2, pad := 0) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = bg
-	box.border_color = border
-	box.set_border_width_all(width)
-	box.border_width_bottom = bottom
-	box.content_margin_left = pad
-	box.content_margin_right = pad
-	box.content_margin_top = pad / 2.0
-	box.content_margin_bottom = pad / 2.0
-	return box
 
 
-func _heading(text: String, size := 30, color := HudStyle.INK) -> Label:
-	var label := Label.new()
-	label.text = text
-	HudStyle.style_label(label, size, color)
-	return label
 
 
-## A note in the pixel font (spaced, dimmed by its colour).
-func _note(text: String, color := HudStyle.INK_DIM, wrap := false) -> Label:
-	var label := Label.new()
-	label.text = text
-	HudStyle.style_label(label, 20, color)
-	label.add_theme_font_override("font", HudStyle.spaced_font(20))
-	if wrap:
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	return label
 
 
-## Small stenciled words (Silkscreen): tags and labels under numbers.
-func _small(text: String, color := HudStyle.INK_DIM, wrap := false) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_override("font", HudStyle.label_font())
-	label.add_theme_font_size_override("font_size", 8)
-	label.add_theme_color_override("font_color", color)
-	if wrap:
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	return label

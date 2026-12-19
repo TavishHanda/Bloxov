@@ -185,8 +185,8 @@ func _physics_process(delta: float) -> void:
 			elif holds_position:
 				desired = _scan(delta)   # (0.40.28: a sniper looks out over the area as on its perch, no spinning on the spot)
 			else:
-				# Look around the spot, then go back to wandering.
-				rotation.y += delta * 1.2 * _side
+				# Look around the spot, then go back to wandering (0.40.35: a sweep with pauses, not a spin).
+				_look_around(delta)
 			if _spotting(delta, to_target, dist, spot_suspicious_mult):
 				_alert(_target.global_position)
 			elif _state_time > (hunt_time if _hunting else search_time):
@@ -314,7 +314,8 @@ func _on_damaged(_amount: int, source_position: Vector3) -> void:
 		if _target != null:
 			_call_for_help(_target.global_position)
 		if not holds_position and _cover_phase == Cover.NONE and state == State.ENGAGE:
-			_try_take_cover(close_cover_radius if _can_see and _target != null and global_position.distance_to(_target.global_position) < close_fight_range else -1.0)
+			# (0.40.35, owner: close cover only, about 6 m of walking at most; none that close: it fights where it is)
+			_try_take_cover(close_cover_radius if _can_see and _target != null and global_position.distance_to(_target.global_position) < close_fight_range else HIT_COVER_RADIUS)
 			_hit_since_decide = false   # (this hit is why it's going: don't count it as being shot on the way)
 	elif not health.is_dead:
 		_bark("hurt", 0.5)
