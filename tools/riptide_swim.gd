@@ -19,6 +19,13 @@ func _free(space: PhysicsDirectSpaceState3D, at: Vector3) -> bool:
 	return space.intersect_shape(q, 1).is_empty()
 
 
+## The surface of the swim water at `point` (the park has its lake and the Splash Zone's pools at other heights).
+func _sea_at(point: Vector3, fallback: float) -> float:
+	for zone: SwimZone in get_nodes_in_group(SwimZone.GROUP):
+		if zone.covers(point): return zone.surface_y()
+	return fallback
+
+
 func _run() -> void:
 	RaidMap.scene_path = "res://scenes/maps/riptide.tscn"
 	for arg in OS.get_cmdline_user_args():   # (0.40.2: `-- map=park`)
@@ -44,7 +51,7 @@ func _run() -> void:
 		ladders.append(ladder)
 		var foot := ladder.global_position
 		var water := foot - ladder.into() * 0.7
-		water.y = sea - 1.3
+		water.y = _sea_at(water, sea) - 1.3
 		var top := foot + ladder.into() * 0.7
 		top.y = ladder.top_y() + 0.05
 		var floor_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(top + Vector3(0, 0.5, 0), top - Vector3(0, 0.6, 0), 1))
@@ -54,11 +61,12 @@ func _run() -> void:
 	# Swim to each ladder and climb out
 	for ladder in ladders:
 		var start := ladder.global_position - ladder.into() * 3.0
-		start.y = sea + 0.5
+		var here := _sea_at(ladder.global_position - ladder.into() * 0.7, sea)
+		start.y = here + 0.5
 		player.teleport_to(start)
 		player.rotation.y = atan2(-ladder.into().x, -ladder.into().z)   # facing into the ladder
 		for i in 180: await physics_frame   # (the plunge, then bobbing up to floating height)
-		var swam := player.is_swimming() and absf(player.global_position.y - sea + 1.3) < 0.15 and not player.hands_free()
+		var swam := player.is_swimming() and absf(player.global_position.y - here + 1.3) < 0.15 and not player.hands_free()
 		Input.action_press("move_forward")
 		var frames := 0
 		while frames < 900 and not (player.is_on_floor() and player.global_position.y > ladder.top_y() - 0.2):
