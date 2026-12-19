@@ -6,7 +6,6 @@
 ],
 "rooms": [
 [-15.5, 0, -55.0, -8.5, 3.25, -49.0],
-[-3.0, 0, 99.0, 9.0, 3.25, 109.0],
 [-41.0, 0, -83.0, -23.0, 3.85, -69.0]
 ],
 "boxes": [
@@ -53,10 +52,10 @@
 {"pos": [-7.25, 3.65, 47.0], "size": [15.1, 0.3, 7.6], "yaw": 0.0, "pitch": 0.0, "colour": "roof", "solid": false, "kind": "shed_roof", "group": null, "gid": 0},
 {"pos": [-17.875, 1.3, -77.0], "size": [2.75, 2.6, 2.4], "yaw": 180.0, "pitch": 0.0, "colour": "teal", "solid": true, "kind": "kiosk", "group": "kiosk_row", "gid": 325},
 {"pos": [-17.875, 2.75, -77.0], "size": [3.15, 0.3, 2.8], "yaw": 180.0, "pitch": 0.0, "colour": "roof", "solid": false, "kind": "kiosk_roof", "group": "kiosk_row", "gid": 325},
-{"pos": [-13.637, 1.886, 26.535], "size": [3.483, 3.772, 2.543], "yaw": 80.721, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 526},
-{"pos": [-13.593, 1.414, 25.818], "size": [2.902, 2.829, 1.744], "yaw": 51.802, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 526},
-{"pos": [-13.09, 0.943, 25.53], "size": [2.322, 1.886, 1.682], "yaw": 56.527, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 526},
-{"pos": [-13.059, 1.915, 96.896], "size": [2.725, 3.83, 1.896], "yaw": 36.467, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 605},
-{"pos": [-12.793, 1.436, 98.196], "size": [2.271, 2.873, 1.507], "yaw": 12.265, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 605},
-{"pos": [-12.671, 0.958, 98.316], "size": [1.817, 1.915, 1.33], "yaw": 41.563, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 605}
+{"pos": [-13.078, 1.951, -96.252], "size": [3.484, 3.902, 2.732], "yaw": 27.492, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 453},
+{"pos": [-12.817, 1.463, -96.568], "size": [2.903, 2.927, 1.91], "yaw": 66.21, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 453},
+{"pos": [-14.479, 0.976, -95.381], "size": [2.323, 1.951, 1.633], "yaw": 58.444, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 453},
+{"pos": [-13.742, 1.259, 34.949], "size": [2.993, 2.518, 2.041], "yaw": 48.612, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 529},
+{"pos": [-14.276, 0.944, 34.424], "size": [2.494, 1.888, 1.96], "yaw": 32.181, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 529},
+{"pos": [-13.218, 0.629, 35.279], "size": [1.995, 1.259, 1.25], "yaw": 61.322, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 529}
 ]}

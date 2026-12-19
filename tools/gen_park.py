@@ -474,6 +474,14 @@ def wloot(place, kind, side, wall_at, along, look, y=0.0, table=None):
     add_loot(place, kind, cu, y, cv, yaw, table=table, look=look)
 
 
+def desk_chair(side, wall_at, along, y=0.0, w=1.4, monitor=True):
+    """(Park round 2, agent G) A desk with its back to a wall and a chair in front of it, facing it."""
+    cu, cv, yaw = _against(side, wall_at, along, 0.7)
+    furn("fu_desk", cu, cv, w, 0.7, 1.1 if monitor else 0.95, yaw, y=y)
+    du, dv = {"N": (0, 0.85), "S": (0, -0.85), "W": (0.85, 0), "E": (-0.85, 0)}[side]
+    furn("fu_chair", cu + du, cv + dv, 0.5, 0.5, 1.0, (yaw + 180.0) % 360.0, y=y)
+
+
 def spawn(u, v, y=0.0):
     x, z = G(u, v)
     player_spawns.append((x, y, z))
@@ -766,6 +774,21 @@ def _booth(u0, v0, u1, v1, face, colour):
     footprint(u0, v0, u1, v1)
 
 
+def _booth_back(u0, v0, u1, v1, face):
+    """(Park round 2, agent G) A game booth's back area: the attendant's stool behind the counter, a stack of prize
+    stock in one back corner."""
+    if face in "NS":
+        back, at = ("N", v0) if face == "S" else ("S", v1)
+        stool_v = (v1 - 1.2) if face == "S" else (v0 + 1.2)
+        furn("fu_stool", (u0 + u1) / 2 + 1.0, stool_v, 0.42, 0.42, 0.75)
+        wfurn("fu_crates", back, at, u1 - 0.8, 1.0, 0.7, 1.1)
+    else:
+        back, at = ("E", u1) if face == "W" else ("W", u0)
+        stool_u = (u0 + 1.2) if face == "W" else (u1 - 1.2)
+        furn("fu_stool", stool_u, (v0 + v1) / 2 + 1.0, 0.42, 0.42, 0.75)
+        wfurn("fu_crates", back, at, v0 + 0.8, 1.0, 0.7, 1.1)
+
+
 def car(u, v, along="u", colour="car_a"):
     lu, lv = (4.4, 1.9) if along == "u" else (1.9, 4.4)
     with grouped("car"):
@@ -812,10 +835,10 @@ def edges():
             box(u - 3, 0, v - 1.2, u + 3, 2.6, v + 1.2, "metal", kind="container")      # containers
     for u, v in ((52, 6), (118, 15), (225, 6), (280, 15)):
         crate_stack(u, v, 2)
-    add_loot("Yard", "crate", 54, 0, 8, table="field")
-    add_loot("Yard", "crate", 122, 0, 13, table="field")
-    add_loot("Yard", "crate", 228, 0, 9, table="field")
-    add_loot("Yard", "crate", 282, 0, 12, table="field")
+    add_loot("Yard", "crate", 54, 0, 8, table="field", look="cargo_crate")
+    add_loot("Yard", "crate", 122, 0, 13, table="field", look="cargo_crate")
+    add_loot("Yard", "crate", 228, 0, 9, table="field", look="cargo_crate")
+    add_loot("Yard", "crate", 282, 0, 12, table="field", look="cargo_crate")
     # The parking lots and the bus loop on the south.
     paint(0, 330, M, M, "asphalt")
     for u in range(110, 330, 6):
@@ -1490,11 +1513,61 @@ def theater():
         for k, v in enumerate((237.5, 239.5, 241.3)):
             box(176, 0, v, 186, 0.5 + 0.3 * k, v + 0.7, "red", kind="seats")                    # seats
         box(184, 0, 244, 190, 1.1, 245, "wood", kind="counter")
-    add_loot("Theater", "locker", 167.5, 0, 227.5, 90)
-    add_loot("Theater", "crate", 192, 0, 230)
-    add_loot("Theater", "crate", 168, 0, 246)
+    _theater_rooms()
     footprint(166, 226, 194, 248)
     label("THEATER", 180, 252)
+
+
+def _theater_rooms():
+    """(Park round 2, agent G) The BIG TOP theater furnished: the hall's seat rows and stage, the backstage strip
+    (costume rails, scenery flats, prop trunks), the dressing room (west wing), the stage manager's / lighting room
+    (east wing), the lobby's concession counter."""
+    # The hall: a red curtain across the back of the stage (clear of the two backstage doors at u 173 and 187),
+    # the piano and two floodlights on the stage, seat rows on the floor in front of each riser and in the side blocks.
+    wfurn("fu_curtain", "N", 230, 180.0, 11.0, 0.3, 5.5, y=1.2, solid=False)
+    furn("fu_piano", 185.5, 232.4, 1.5, 0.6, 1.3, 90.0, y=1.2)
+    for u in (175.0, 185.0):
+        furn("fu_lamp", u, 233.4, 0.45, 0.45, 1.6, y=1.2)
+    for v in (236.9, 238.85, 240.65):
+        furn("fu_seat_row", 181.0, v, 9.6, 0.6, 1.0)
+    for v in (238.85, 240.65):
+        furn("fu_seat_row", 173.8, v, 2.4, 0.6, 1.0)
+        furn("fu_seat_row", 187.8, v, 1.6, 0.6, 1.0)
+    wdeco("fu_clock", "S", 242, 180.0, 4.5, 0.5, 0.5)
+    # Backstage (v 226-230): costume rails, scenery flats, a workbench, the prop trunk (loot).
+    wfurn("fu_rack", "N", 226, 168.5, 1.4, 0.5, 1.5)
+    wfurn("fu_rack", "N", 226, 170.5, 1.4, 0.5, 1.5)
+    wloot("Theater", "crate", "N", 226, 175.0, "chest")
+    wfurn("fu_backdrop", "N", 226, 186.0, 3.2, 0.3, 2.6)
+    wfurn("fu_workbench", "N", 226, 190.5, 1.8, 0.7, 1.8)
+    wfurn("fu_crates", "E", 194, 228.0, 1.0, 0.7, 1.1)
+    wdeco("fu_notice", "S", 230, 181.0, 1.4, 1.0, 0.7)
+    # The dressing room (west wing, u 166-170): mirrors with bulbs and stools, a costume rail, the wardrobe (loot).
+    for v in (231.4, 233.4):
+        wfurn("fu_vanity", "W", 166, v, 1.4, 0.5, 1.8)
+        furn("fu_stool", 167.2, v, 0.42, 0.42, 0.75)
+    wloot("Theater", "locker", "W", 166, 236.6, "wardrobe")
+    wfurn("fu_rack", "E", 170, 233.0, 1.4, 0.5, 1.5)
+    wfurn("fu_sofa", "W", 166, 240.6, 1.6, 0.8, 0.9)
+    wdeco("fu_poster", "E", 170, 236.5, 1.4, 0.6, 0.9)
+    # The stage manager's / lighting room (east wing, u 190-194): the lighting desk, a follow-spot, stock shelves.
+    wfurn("fu_console", "E", 194, 232.5, 1.8, 0.8, 1.5)
+    furn("fu_chair", 192.3, 232.5, 0.5, 0.5, 1.0, -90.0)
+    furn("fu_camera", 191.2, 236.0, 0.8, 0.8, 1.6, 90.0)
+    wfurn("fu_shelf", "E", 194, 240.6, 1.6, 0.5, 2.0)
+    wdeco("fu_tv", "E", 194, 235.6, 1.4, 0.7, 0.45)
+    # The lobby: the concession counter's till, a cooler and stock behind it (loot), posters, plants by the doors.
+    furn("fu_register", 187.0, 244.5, 0.45, 0.4, 0.3, 180.0, y=1.1, solid=False)
+    furn("fu_jars", 189.0, 244.5, 0.8, 0.22, 0.25, 180.0, y=1.1, solid=False)
+    wloot("Theater", "crate", "E", 194, 243.4, "stock_boxes")
+    wfurn("fu_cooler", "E", 194, 246.6, 1.2, 0.7, 2.0)
+    for u in (170.5, 180.0, 189.5):
+        wdeco("fu_poster", "S", 248, u, 1.4, 0.7, 1.0)
+    for u in (168.0, 175.2):
+        wdeco("fu_poster", "N", 242, u, 1.4, 0.7, 1.0)
+    furn("fu_plant", 167.0, 247.2, 0.6, 0.6, 1.3)
+    furn("fu_plant", 180.0, 247.2, 0.6, 0.6, 1.3)
+    wfurn("fu_sofa", "N", 242, 180.0, 1.8, 0.8, 0.9)
 
 
 # ---------------------------------------------------------------- the Midway (south-east) and small things
@@ -1506,15 +1579,29 @@ def midway():
                                       (222, 288, 232, 293, "N", "yellow"), (248, 266, 255, 274, "W", "red"),
                                       (256, 244, 261, 252, "W", "teal"), (206, 292, 214, 297, "N", "purple")):
         booth(u0, v0, u1, v1, face, col)
-    add_loot("Midway", "crate", 202, 0, 272.5)
-    add_loot("Midway", "crate", 230, 0, 247.5)
-    add_loot("Midway", "crate", 251, 0, 270)
+        _booth_back(u0, v0, u1, v1, face)
+    # (park round 2, agent G) the booths' spare prizes and stock in their back corners
+    wloot("Midway", "crate", "N", 271, 199.0, "stock_boxes")
+    wloot("Midway", "crate", "N", 246, 234.5, "stock_boxes")
+    wloot("Midway", "crate", "E", 255, 272.0, "stock_boxes")
     label("THE MIDWAY", 236, 282, 1)
     with grouped("prize_shop"):
         room(256, 274, 194, 205, 0, 4.0, "wall", s=[door(265)], w=[door(199.5)], n=[window(265, 3.0)])
         box(258, 0, 197, 270, 1.2, 198, "wood", kind="counter")
-    add_loot("Bank", "safe", 272.5, 0, 195.5, -90)
-    add_loot("PrizeShop", "crate", 258, 0, 203)
+    # (park round 2, agent G) The prize shop: walls of plush prizes behind the counter (either side of the window),
+    # the till, a glass case and a rail of prize T-shirts in the shop, the office safe in the back corner.
+    wfurn("fu_plush", "N", 194, 259.6, 3.0, 0.45, 1.8)
+    wfurn("fu_plush", "N", 194, 269.0, 3.0, 0.45, 1.8)
+    furn("fu_register", 264.0, 197.5, 0.45, 0.4, 0.3, 180.0, y=1.2, solid=False)
+    furn("fu_jars", 267.5, 197.5, 0.9, 0.22, 0.25, 180.0, y=1.2, solid=False)
+    wloot("Bank", "safe", "E", 274, 195.6, "safe")
+    wfurn("fu_glass_case", "E", 274, 200.5, 1.6, 0.6, 1.0)
+    wfurn("fu_rack", "E", 274, 203.2, 1.4, 0.5, 1.5)
+    wloot("PrizeShop", "crate", "W", 256, 203.2, "stock_boxes")
+    wfurn("fu_candy", "W", 256, 196.4, 1.2, 0.6, 1.2)
+    for u in (259.0, 270.0):
+        wdeco("fu_poster", "S", 205, u, 1.4, 0.7, 1.0)
+    wdeco("fu_clock", "W", 256, 202.0, 2.4, 0.4, 0.4)
     footprint(256, 194, 274, 205)
     label("PRIZE SHOP", 265, 190)
     # Bumper cars: a raised floor under a roof on posts, a low rail round it.
@@ -1599,7 +1686,15 @@ def fillers():
     with grouped("shooting_gallery"):
         room(296, 314, 132, 146, 0, 3.6, "wall", w=[door(139, 3.0)], n=[window(305, 4.0, 1.1, 2.4)])
         box(297, 0, 141, 313, 1.1, 142, "wood", kind="counter")
-    add_loot("Gallery", "crate", 312, 0, 134)
+    # (park round 2, agent G) Shooters stand north of the counter (in by the west door) and fire south at the target
+    # wall; toy rifles chained along the counter, the attendant's cabinet in the north-east corner (loot).
+    wfurn("fu_targets", "S", 146, 305.0, 15.0, 0.6, 2.3)
+    furn("fu_gallery_guns", 305.0, 141.5, 14.0, 0.6, 0.15, y=1.1, solid=False)
+    wloot("Gallery", "crate", "E", 314, 134.2, "gun_cabinet")
+    wfurn("fu_bench", "N", 132, 300.0, 2.0, 0.4, 0.45)
+    furn("fu_stool", 311.0, 139.0, 0.42, 0.42, 0.75)
+    wdeco("fu_poster", "E", 314, 137.5, 1.3, 0.6, 0.9)
+    wdeco("fu_clock", "W", 296, 135.0, 2.4, 0.4, 0.4)
     footprint(296, 132, 314, 146)
     label("SHOOTING GALLERY", 305, 150)
     with grouped("stall"):
@@ -1858,12 +1953,29 @@ def _coaster_station():
             box(u - 0.2, 4.5 if v > 130 else 4.0, v - 0.2, u + 0.2, 8.5, v + 0.2, "steel", kind="post")
     with kinded("rail"):
         wall("u", 142.8, 98, 114, 4.5, 1.1, "metal", t=0.2)
-    add_loot("GunStore", "crate", 100, 0, 129)
-    add_loot("GunStore", "locker", 120.5, 0, 141.5, -90)
-    add_loot("GunStore", "crate", 104, 4.5, 141)
+    _station_rooms()
     stairwell(114.0, 143.0, [4.5, 0.0], {0: "N", 1: "S"})
     footprint(98, 127, 122, 143)
     label("COASTER STATION", 110, 122)
+
+
+def _station_rooms():
+    """(Park round 2, agent G) The coaster station. Ground floor: the queue maze (south) and, under the track bed, the
+    maintenance bay (a bench, spare wheels, parts racks; the old gun store's cabinet: loot). Up on the platform: the
+    operator's console and the dispatch case."""
+    wloot("GunStore", "crate", "N", 127, 101.0, "gun_cabinet")
+    wfurn("fu_workbench", "N", 127, 105.0, 2.4, 0.8, 1.8)
+    wfurn("fu_pallet_rack", "N", 127, 113.0, 5.0, 0.9, 3.0)
+    furn("fu_tyres", 119.5, 128.3, 0.65, 0.65, 0.95)
+    furn("fu_tyres", 120.4, 128.3, 0.65, 0.65, 0.95)
+    furn("fu_barrel", 121.2, 130.5, 0.65, 0.65, 0.95)
+    furn("fu_crates", 99.0, 133.0, 1.2, 0.8, 1.1, -90.0)
+    wloot("GunStore", "locker", "E", 122, 141.6, "arms_locker")
+    for u in (104.0, 115.0):
+        wdeco("fu_poster", "S", 143, u, 1.3, 0.7, 1.0)
+    wdeco("fu_notice", "W", 98, 135.2, 1.3, 1.0, 0.7)
+    furn("fu_console", 106.0, 142.27, 1.8, 0.8, 1.2, 0.0, y=4.5)
+    add_loot("GunStore", "crate", 101.0, 4.5, 142.37, 0.0, look="hard_case")
 
 
 def _lift_hill():
@@ -1876,7 +1988,7 @@ def _lift_hill():
     x, z = G(60, 50)
     perches.append((x, 21.0, z, 1, 1, G(44.0, 47.5)))
     label("LIFT HILL", 52, 40)
-    add_loot("LiftHill", "crate", 58, 21.0, 46)
+    add_loot("LiftHill", "crate", 63.37, 21.0, 56.0, 90.0, look="hard_case")
 
 
 def drop_tower():
@@ -1898,15 +2010,17 @@ def drop_tower():
         volt_spots.append((*G(u, v), 42.0, fu, fv, "look"))
     volt_spots.append((*G(179.0, 77.0), 42.0, 0, 1, "hide"))
     volt_spots.append((*G(188.0, 77.5), 21.0, 1, 0, "low"))
-    add_loot("Bunker", "crate", 174, 42.0, 73)
-    add_loot("Bunker", "safe", 186, 42.0, 91, 180)
-    add_loot("Bunker", "locker", 174, 42.0, 91, 90)
+    # (park round 2, agent G) the top deck's stash: off the stair's landing and Volt's corner lookouts, backs to the
+    # rails, facing in.
+    add_loot("Bunker", "crate", 187.3, 42.0, 77.0, 90.0, look="cargo_crate")
+    add_loot("Bunker", "safe", 182.0, 42.0, 92.3, 0.0, look="safe")
+    add_loot("Bunker", "locker", 172.6, 42.0, 86.0, -90.0, look="arms_locker")
     box(184, 21.0 - SLAB_T, 74, 190, 21.0, 81, "steel", kind="balcony")                       # mid balcony
     with kinded("rail"):
         wall("v", 189.8, 74, 81, 21.0, 1.1, "steel", t=0.2)
         wall("u", 74.2, 184, 190, 21.0, 1.1, "steel", t=0.2)
         wall("u", 80.8, 184, 190, 21.0, 1.1, "steel", t=0.2)
-    add_loot("DropTower", "crate", 188, 21.0, 79)
+    add_loot("DropTower", "crate", 189.3, 21.0, 79.6, 90.0, look="hard_case")
     with kinded("seat_ring"):
         box(174.8, 29, 73.8, 185.2, 30.2, 75.0, "yellow")                          # the seat ring
         box(174.8, 29, 89.0, 185.2, 30.2, 90.2, "yellow")
@@ -1917,7 +2031,7 @@ def drop_tower():
         wall("u", 94, 170, 190, 0, 1.0, "red", openings=[(180, 3.0, 0, 1)], t=0.3)
         wall("v", 170, 70, 94, 0, 1.0, "red", t=0.3)
         wall("v", 190, 70, 94, 0, 1.0, "red", openings=[(88, 3.0, 0, 1)], t=0.3)
-    add_loot("Bunker", "crate", 172, 0, 72)
+    add_loot("Bunker", "crate", 172.0, 0, 70.6, 180.0, look="cargo_crate")         # (back to the base wall)
     footprint(176, 75, 184, 89)
     label("DROP TOWER", 180, 100, 1)
 
@@ -1947,8 +2061,17 @@ def sky_wheel():
     ramp((262, 0, 175), (262, 0.6, 172), 3.0, "wood")
     with grouped("wheel_hut"):
         room(284, 306, 184, 192, 0, 3.4, "wall", n=[door(290), window(300, 3.0)], w=[door(188)])
-    add_loot("Offices", "crate", 304, 0, 190)
-    add_loot("SkyWheel", "locker", 285.5, 0, 191.5, 90)
+    # (park round 2, agent G) The wheel's operator hut: the control desk under the north window (it looks out at the
+    # wheel), lockers and a filing cabinet on the south wall, a desk and a cooler.
+    wfurn("fu_console", "N", 184, 300.0, 2.6, 0.8, 1.0)
+    furn("fu_chair", 300.0, 186.2, 0.5, 0.5, 1.0, 0.0)
+    wloot("SkyWheel", "locker", "S", 192, 286.6, "locker")
+    wfurn("fu_lockers", "S", 192, 288.8, 2.4, 0.5, 2.0)
+    wloot("Offices", "crate", "S", 192, 304.6, "filing")
+    desk_chair("E", 306, 187.6)
+    wfurn("fu_water_cooler", "S", 192, 296.0, 0.4, 0.4, 1.4)
+    wdeco("fu_notice", "S", 192, 300.5, 1.3, 1.0, 0.7)
+    wdeco("fu_clock", "W", 284, 190.6, 2.3, 0.4, 0.4)
     footprint(284, 184, 306, 192)
     label("SKY WHEEL", 268, 196, 1)
     with grouped("wheel_tower"):
@@ -1960,7 +2083,7 @@ def sky_wheel():
             wall("v", 297.8, 155, 161, 24.0, 1.1, "steel", t=0.2)
     x, z = G(292, 157)
     perches.append((x, 24.0, z, -1, 0, G(284.0, 162.5)))
-    add_loot("SkyWheel", "crate", 296, 24.0, 157)
+    add_loot("SkyWheel", "crate", 297.3, 24.0, 159.5, 90.0, look="hard_case")
 
 
 def stunt_arena():
@@ -1984,8 +2107,8 @@ def _stunt_arena():
     box(u0 + 14, 0, cv - 2, u0 + 15, 1.4, cv + 2, "wood", kind="jump_ramp")
     for u, v in ((u0 + 22, cv - 4), (u0 + 28, cv + 4), (u0 + 32, cv - 5)):
         box(u - 1.2, 0, v - 0.8, u + 1.2, 1.2, v + 0.8, "car_a", kind="wreck")
-    add_loot("Arena", "crate", u0 + 4, 0, cv - 4)
-    add_loot("Arena", "crate", u1 - 4, 0, cv + 4)
+    add_loot("Arena", "crate", u0 + 4, 0, v0 + 6.4, 180.0, look="cargo_crate")    # (backs to the stands' fronts)
+    add_loot("Arena", "crate", u1 - 4, 0, v1 - 6.4, 0.0, look="cargo_crate")
     footprint(u0, v0, u1, v1)
     label("STUNT ARENA", 240, 104)
 
@@ -2026,11 +2149,7 @@ def backlot():
     x, z = G(259, 39.75)     # (on the panel's face: the switch box is 0.7 deep, the panel's face is at v 39.4)
     switches.append(("MonorailPower", "monorail", "Turn on the monorail's power", x, 1.1, z, 20.0))
     label("CONTROL ROOM", 268, 36)
-    add_loot("Checkpoint", "safe", 282.5, 0, 39.5, 180)
-    add_loot("Checkpoint", "locker", 253, 0, 54, 90)
-    add_loot("Offices", "crate", 262, 0, 60)
-    add_loot("Raiders", "crate", 270, 0, 60, table="raider")
-    add_loot("Raiders", "locker", 283, 0, 54, -90)
+    _control_rooms()
     footprint(252, 38, 284, 62)
     # The float warehouse: parade floats inside, a roof ladder.
     with grouped("warehouse"):
@@ -2044,8 +2163,17 @@ def backlot():
                                      (36, 62, "v", 323.85, [(48, 3.0, 0, 2)])):
             with kinded("parapet"):
                 wall(along, at, a, b, 9.25, 1.8, "wall", openings=gap, t=0.3)     # roof parapet, open at the ladder
-    add_loot("Warehouse", "crate", 322, 0, 38)
-    add_loot("Warehouse", "crate", 292, 0, 60)
+    # (park round 2, agent G) racking along the east wall and between the north windows, crate stacks, the stock.
+    wfurn("fu_pallet_rack", "E", 324, 41.5, 6.0, 1.1, 4.0)
+    wfurn("fu_pallet_rack", "E", 324, 55.5, 6.0, 1.1, 4.0)
+    wfurn("fu_pallet_rack", "N", 36, 307.0, 6.0, 1.1, 4.0)
+    wfurn("fu_crates", "W", 290, 40.0, 1.2, 0.8, 1.3)
+    wfurn("fu_crates", "W", 290, 56.0, 1.2, 0.8, 1.3)
+    wfurn("fu_barrel", "S", 62, 309.5, 0.65, 0.65, 0.95)
+    wfurn("fu_barrel", "S", 62, 310.4, 0.65, 0.65, 0.95)
+    wloot("Warehouse", "crate", "N", 36, 311.4, "stock_boxes")
+    wloot("Warehouse", "crate", "S", 62, 292.0, "cargo_crate")
+    wdeco("fu_notice", "W", 290, 44.5, 1.4, 1.0, 0.8)
     ladder(324.45, 0, 48, 90, 9.25, "Roof")
     footprint(290, 36, 324, 62)
     label("FLOAT WAREHOUSE", 307, 30)
@@ -2056,9 +2184,25 @@ def backlot():
         for u, v in ((254, 76), (254, 86), (254, 96)):
             box(u, 0, v, u + 6, 1.0, v + 2, "metal", kind="workbench")
         box(266, 0, 88, 274, 3.0, 98, "yellow", kind="machine")
-    add_loot("Workshop", "crate", 276, 0, 74)
-    add_loot("Workshop", "locker", 251, 0, 102, 90)
-    add_loot("Raiders", "crate", 270, 0, 102, table="raider")
+    # (park round 2, agent G) stools at the benches, benches and a tool chest on the east wall, tyres, drums, a
+    # rack of parts; the Raiders' guns in a case by the south wall.
+    for v in (79.0, 89.0, 99.0):
+        furn("fu_stool", 257.0, v, 0.42, 0.42, 0.75)
+    wfurn("fu_workbench", "E", 278, 80.0, 2.4, 0.8, 1.8)
+    wfurn("fu_workbench", "E", 278, 84.0, 2.4, 0.8, 1.8)
+    wloot("Workshop", "crate", "E", 278, 75.2, "toolbox")
+    wloot("Workshop", "locker", "W", 250, 101.6, "locker")
+    wfurn("fu_shelf", "W", 250, 86.0, 2.0, 0.5, 2.2)
+    for u in (262.0, 262.8):
+        furn("fu_tyres", u, 102.9, 0.65, 0.65, 0.95)
+    furn("fu_barrel", 252.0, 73.0, 0.65, 0.65, 0.95)
+    furn("fu_barrel", 252.0, 73.8, 0.65, 0.65, 0.95)
+    wloot("Raiders", "crate", "S", 104, 270.0, "weapon_case", table="raider")
+    wfurn("fu_crates", "S", 104, 273.0, 1.2, 0.8, 1.3)
+    wfurn("fu_sandbags", "S", 104, 252.4, 2.0, 0.7, 1.0)
+    for v in (78.0, 90.0):
+        wdeco("fu_poster", "W", 250, v, 1.6, 0.6, 0.8)
+    wdeco("fu_clock", "E", 278, 90.0, 2.6, 0.4, 0.4)
     footprint(250, 72, 278, 104)
     label("WORKSHOP", 264, 110)
     # The staff offices: two storeys round a stairwell, a corridor (h) between the rooms.
@@ -2108,13 +2252,116 @@ def _staff_offices():
         wall("v", 324, 74, 100, 8.0, 1.8, "wall")
         wall("u", 74, 294, 324, 8.0, 1.8, "wall")
         wall("v", 286, 88, 100, 8.0, 1.8, "wall")
-    add_loot("Offices", "crate", 302, 0, 82)
-    add_loot("Offices", "locker", 322.5, 0, 98, -90)
-    add_loot("Offices", "crate", 306, 4.0, 98)
-    add_loot("Offices", "safe", 322.5, 4.0, 76, -90)
-    add_loot("Raiders", "crate", 316, 4.0, 82, table="raider")
+    _office_rooms()
     footprint(286, 74, 324, 100)
     label("STAFF OFFICES", 305, 104)
+
+
+def _control_rooms():
+    """(Park round 2, agent G) The control room building, the Raiders' base: (a) the power room round the monorail
+    switch panel, (b) the ride-control room (its desks along the north wall) with banks of monitors, (c) the corridor
+    with a sandbag barricade, (d) the Raiders' bunk room (cots, the arms locker, ammo), (e) the break room, (f) the
+    locker room, (g) the security office."""
+    # (a) u 252-264, v 38-46: cots under the west windows, ammo stacked by the panel, a filing cabinet.
+    for v in (41.0, 44.6):
+        furn("fu_cot", 253.2, v, 0.8, 1.9, 0.6, -90.0)
+    wfurn("fu_crates", "N", 38, 263.0, 1.2, 0.8, 1.3)
+    wfurn("fu_filing", "E", 264, 44.5, 0.5, 0.6, 1.3)
+    wdeco("fu_notice", "E", 264, 41.5, 1.3, 1.0, 0.8)
+    # (b) u 264-284: chairs at the desks, monitors on the wall over them, the safe and a water cooler.
+    for u in range(268, 281, 3):
+        furn("fu_chair", u + 1.0, 40.4, 0.5, 0.5, 1.0, 0.0)
+    for u in (270.0, 274.5, 279.0):
+        wdeco("fu_tv", "N", 38, u, 1.8, 1.2, 0.7)
+    wloot("Checkpoint", "safe", "E", 284, 43.0, "safe")
+    wfurn("fu_water_cooler", "S", 46, 266.0, 0.4, 0.4, 1.4)
+    wfurn("fu_console", "S", 46, 279.0, 2.0, 0.8, 1.0)
+    # (c) the corridor: a sandbag wall inside the east door, notices.
+    wfurn("fu_sandbags", "N", 46, 280.0, 2.4, 0.7, 1.0)
+    wdeco("fu_notice", "S", 50, 261.0, 1.3, 1.0, 0.8)
+    # (d) u 252-260, v 50-62: the Raiders' bunks, the arms locker, ammo, their gun case.
+    for v in (53.6, 57.6):
+        furn("fu_cot", 253.2, v, 0.8, 1.9, 0.6, -90.0)
+    furn("fu_cot", 258.9, 60.8, 0.8, 1.9, 0.6, 90.0)
+    wloot("Checkpoint", "locker", "E", 260, 55.0, "arms_locker")
+    wfurn("fu_crates", "E", 260, 52.0, 1.2, 0.8, 1.3)
+    wloot("Raiders", "crate", "S", 62, 254.8, "weapon_case", table="raider")
+    # (e) u 260-268: the break room.
+    furn("fu_table_set", 264.0, 56.5, 1.6, 1.6, 0.8)
+    wfurn("fu_fridge", "E", 268, 52.2, 0.8, 0.7, 1.8)
+    wfurn("fu_counter", "E", 268, 54.2, 1.2, 0.6, 0.95)
+    wfurn("fu_sofa", "S", 62, 264.0, 1.8, 0.8, 0.9)
+    wdeco("fu_clock", "W", 260, 56.5, 2.3, 0.4, 0.4)
+    # (f) u 268-276: the locker room (its outside door south at u 269).
+    wfurn("fu_lockers", "W", 268, 54.5, 4.0, 0.5, 2.0)
+    wfurn("fu_lockers", "E", 276, 56.0, 4.0, 0.5, 2.0)
+    furn("fu_bench", 272.0, 56.0, 3.0, 0.4, 0.45, 90.0)
+    wdeco("fu_mirror", "S", 62, 273.5, 1.1, 0.8, 0.9)
+    # (g) u 276-284: the security office.
+    desk_chair("W", 276, 57.0)
+    wloot("Raiders", "locker", "E", 284, 55.0, "gun_cabinet")
+    wloot("Offices", "crate", "W", 276, 60.6, "filing")
+    wfurn("fu_filing", "W", 276, 59.9, 0.5, 0.6, 1.3)
+    wdeco("fu_tv", "W", 276, 54.0, 1.6, 1.0, 0.6)
+
+
+def _office_rooms():
+    """(Park round 2, agent G) The staff offices furnished. Ground: (a) the reception, (b, c) offices, (d) the
+    records room, (e) the break room, (f) the locker room, (g) the store. Upstairs: (a) the meeting room, (b, c)
+    offices, (d) the Raiders' lieutenant (a cot, the safe, a gun case), (e) the copy room, (f) the records, (g) the
+    first-aid store. Doors: b/c/d south at u 299/309/319 (v 84), e/f/g north at u 301/309/319 (v 88); windows every
+    other 2 m cell on the outside walls (tall things stand between them)."""
+    for y in (0.0, 4.0):
+        for u0 in (294, 304):                       # b and c: two desks under the north windows
+            desk_chair("N", 74, u0 + 2.6, y, 1.4, monitor=False)
+            desk_chair("N", 74, u0 + 7.0, y, 1.4, monitor=False)
+            wfurn("fu_bookcase", "S", 84, u0 + 2.0, 1.2, 0.4, 1.8, y=y)
+            wdeco("fu_clock", "S", 84, u0 + 8.5, y + 2.4, 0.4, 0.4)
+            wfurn("fu_plant", "W" if u0 == 294 else "E", u0 if u0 == 294 else u0 + 10, 82.5, 0.6, 0.6, 1.2, y=y)
+        wdeco("fu_notice", "S", 88, 312.0, y + 1.3, 1.0, 0.8)                      # the corridor
+        wdeco("fu_poster", "N", 84, 314.5, y + 1.3, 0.6, 0.8)
+    # ground (a) u 286-294, v 88-100: the reception (outside door south at u 289, the hall door east at v 93).
+    furn("fu_counter", 290.0, 91.0, 3.0, 0.7, 1.05, 180.0)
+    furn("fu_chair", 290.0, 89.9, 0.5, 0.5, 1.0, 180.0)
+    wfurn("fu_sofa", "W", 286, 96.0, 1.8, 0.8, 0.9)
+    furn("fu_low_table", 288.2, 96.0, 0.6, 1.0, 0.45)
+    wfurn("fu_plant", "E", 294, 98.8, 0.6, 0.6, 1.2)
+    # ground (b) the filing cabinet (loot) between the north windows; (d) records: filing rows, the copier.
+    wloot("Offices", "crate", "N", 74, 303.0, "filing")
+    for u in (315.4, 316.0, 316.6, 322.6):
+        wfurn("fu_filing", "S", 84, u, 0.5, 0.6, 1.3)
+    wfurn("fu_copier", "E", 324, 75.4, 0.9, 0.7, 1.1)
+    furn("fu_table_set", 319.0, 78.5, 1.6, 1.6, 0.8)
+    # ground (e) u 298-304, v 88-100: break room; (f) locker room; (g) store (the locker: loot).
+    furn("fu_table_set", 301.0, 94.5, 1.6, 1.6, 0.8)
+    wfurn("fu_fridge", "W", 298, 97.0, 0.8, 0.7, 1.8)
+    wfurn("fu_water_cooler", "E", 304, 98.6, 0.4, 0.4, 1.4)
+    wfurn("fu_lockers", "W", 304, 94.0, 4.0, 0.5, 2.0)
+    wfurn("fu_lockers", "E", 314, 94.0, 4.0, 0.5, 2.0)
+    furn("fu_bench", 309.0, 94.5, 3.0, 0.4, 0.45, 90.0)
+    wloot("Offices", "locker", "E", 324, 95.0, "locker")
+    wfurn("fu_shelf", "W", 314, 98.0, 2.0, 0.5, 2.2)
+    wfurn("fu_crates", "S", 100, 321.6, 1.2, 0.8, 1.0)
+    # upstairs (a): the meeting room (reached from the hall at v 93).
+    furn("fu_table_set", 290.0, 94.0, 1.8, 1.8, 0.8, y=4.0)
+    wdeco("fu_picture", "W", 286, 95.3, 5.5, 1.0, 0.7)
+    # upstairs (d) u 314-324, v 74-84: the Raiders' lieutenant.
+    furn("fu_cot", 322.9, 81.0, 0.8, 1.9, 0.6, 90.0, y=4.0)
+    wloot("Offices", "safe", "E", 324, 78.6, "safe", y=4.0)
+    wloot("Raiders", "crate", "N", 74, 315.0, "weapon_case", y=4.0, table="raider")
+    wfurn("fu_sandbags", "S", 84, 316.0, 1.6, 0.6, 0.9, y=4.0)
+    furn("fu_table_set", 318.5, 78.5, 1.4, 1.4, 0.8, y=4.0)
+    # upstairs (e) copy room, (f) records (the filing cabinet: loot), (g) first-aid store.
+    wfurn("fu_copier", "W", 298, 94.0, 0.9, 0.7, 1.1, y=4.0)
+    wfurn("fu_shelf", "E", 304, 95.0, 2.0, 0.5, 2.2, y=4.0)
+    wloot("Offices", "crate", "S", 100, 307.0, "filing", y=4.0)
+    for u in (310.4, 311.0, 311.6):
+        wfurn("fu_filing", "S", 100, u, 0.5, 0.6, 1.3, y=4.0)
+    for v in (92.0, 96.0):
+        wfurn("fu_bookcase", "W", 304, v, 1.6, 0.4, 1.8, y=4.0)
+    wfurn("fu_shelf", "W", 314, 93.0, 2.0, 0.5, 2.2, y=4.0)
+    wfurn("fu_shelf", "W", 314, 97.0, 2.0, 0.5, 2.2, y=4.0)
+    wfurn("fu_crates", "E", 324, 95.0, 1.2, 0.8, 1.0, y=4.0)
 
 
 # ---------------------------------------------------------------- the Splash Zone (by the lake)
@@ -2132,7 +2379,7 @@ def splash_zone():
         for k, (eu, ev) in enumerate(((284.2, 268.5), (292.0, 278.0))):
             beam((301 - k * 0.1, 11.3, 244 + k * 3), (eu, 0.65, ev), 1.4, 1.2, "yellow" if k else "red", kind="slide")   # slides
     label("SLIDE TOWER", 308, 240)
-    add_loot("SlideTower", "crate", 314, 12.0, 244)
+    add_loot("SlideTower", "crate", 314.0, 12.0, 243.0, 180.0, look="deck_box")    # (back to the north rail)
     with grouped("wave_pool"):
         # (park cover round, Tavish 2026-12-18: "I don't know if it has like proper water") A real sunken wave pool:
         # deep (swim) at the north end under the wave machine's grilles, a beach sloping out of the water at the south.
@@ -2149,15 +2396,37 @@ def splash_zone():
     label("SPLASH ZONE", 293, 228, 1)
     with grouped("first_aid"):
         room(266, 288, 292, 301, 0, 3.5, "wall", n=[door(272), window(282, 3.0)], w=[door(296.5)])
-    add_loot("Pharmacy", "crate", 286, 0, 294)
-    add_loot("Pharmacy", "locker", 286.5, 0, 299.5, -90)
+    # (park round 2, agent G) First aid: two treatment couches along the south wall with a screen-curtain rail, the
+    # nurse's desk, the medicine cabinet and stock (loot), a green-and-white sign over the north door (never red).
+    for u in (269.5, 273.5):
+        wfurn("fu_exam_bed", "S", 301, u, 0.8, 1.9, 0.8)
+    desk_chair("E", 288, 297.8)
+    wloot("Pharmacy", "crate", "E", 288, 294.6, "med_cabinet")
+    wloot("Pharmacy", "locker", "S", 301, 284.6, "stock_meds")
+    wfurn("fu_shelf", "S", 301, 277.6, 1.6, 0.5, 2.0)
+    wfurn("fu_water_cooler", "W", 266, 299.6, 0.4, 0.4, 1.4)
+    for u in (276.4, 277.2, 278.0):                         # the waiting chairs along the north wall
+        wfurn("fu_chair", "N", 292, u, 0.5, 0.5, 1.0)
+    wdeco("fu_aid_sign", "S", 292, 272.0, 2.6, 0.7, 0.6)
+    wdeco("fu_aid_sign", "N", 292, 276.5, 1.7, 0.6, 0.5)
+    wdeco("fu_notice", "W", 266, 293.8, 1.3, 0.9, 0.7)
+    wdeco("fu_clock", "N", 292, 268.5, 2.4, 0.4, 0.4)
     footprint(266, 292, 288, 301)
     label("FIRST AID", 277, 305)
     with grouped("changing_rooms"):
         room(296, 312, 286, 300, 0, 3.5, "wall", n=[door(300)], w=[door(296)], e=[window(293, 2.0)])
         wall("v", 304, 286, 296, 0, 3.49, "wall", t=0.15)
-    add_loot("Changing", "locker", 297, 0, 298.5, 90)
-    add_loot("Changing", "locker", 310.5, 0, 288, -90)
+    # (park round 2, agent G) lockers both sides of the partition, benches, mirrors, the lost-property lockers (loot).
+    wfurn("fu_lockers", "E", 304, 290.0, 4.0, 0.5, 2.0)
+    wfurn("fu_lockers", "W", 304, 290.0, 4.0, 0.5, 2.0)
+    furn("fu_bench", 301.0, 291.0, 3.0, 0.4, 0.45, 90.0)
+    furn("fu_bench", 308.0, 291.0, 3.0, 0.4, 0.45, 90.0)
+    wloot("Changing", "locker", "W", 296, 299.0, "locker")
+    wloot("Changing", "locker", "E", 312, 288.0, "locker")
+    wfurn("fu_lockers", "E", 312, 297.5, 2.4, 0.5, 2.0)
+    for u in (300.0, 309.0):
+        wdeco("fu_mirror", "S", 300, u, 1.1, 1.2, 0.9)
+    wdeco("fu_notice", "N", 286, 302.4, 1.3, 0.8, 0.6)
     footprint(296, 286, 312, 300)
     # (park cover round) The slides' splash-down pools: each slide's run-out ends over deep water, ladders out.
     with grouped("splash_pool"):
@@ -2197,7 +2466,12 @@ def _solid_obstacles():
 def _keep_clear_points():
     pts = []
     for item in loot:
-        pts.append((item[2] + HALF, item[4] + HALF, 3.5))
+        u, v = item[2] + HALF, item[4] + HALF
+        # (park round 2, agent G) loot inside a building's footprint is left out: the footprint keeps the dressing
+        # away already, and moving a spot indoors no longer reshuffles every rock and planter on the map.
+        if any(u0 <= u <= u1 and v0 <= v <= v1 for u0, v0, u1, v1 in footprints):
+            continue
+        pts.append((u, v, 3.5))
     for x, y, z, *_ in ladders:
         pts.append((x + HALF, z + HALF, 3.5))
     for e in extracts:

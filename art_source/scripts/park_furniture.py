@@ -15,6 +15,9 @@ or nothing for what's flat on a wall or a counter. Kinds:
   others:   fu_piano, fu_card_table (decor only: no chips, no cards to play), fu_cell (jail bars), fu_coffin,
             fu_sheeted (furniture under a dust sheet), fu_arcade, fu_tyres, fu_workbench, fu_camera, fu_backdrop,
             fu_barrel, fu_golf_rack, fu_lockers, fu_water_cooler, fu_copier
+  agent G:  fu_seat_row (theatre seats), fu_curtain (stage curtain), fu_vanity (dressing-room mirror table), fu_console
+            (control desk), fu_pallet_rack, fu_crates (supply/ammo crates), fu_sandbags, fu_bench, fu_exam_bed,
+            fu_aid_sign (white cross on green), fu_targets (shooting-gallery wall), fu_gallery_guns (toy rifles)
   on walls / tops (looks only): fu_picture, fu_portrait, fu_poster, fu_clock, fu_mirror, fu_register, fu_jars,
             fu_menu, fu_notice, fu_tv, fu_bottles, fu_lamp
 Store rules: nothing gory (the coffins are closed, the portraits are just old faces), no prices or money text.
@@ -202,6 +205,8 @@ K.KIT["pk_fu_screen"] = _screen
 K.KIT["pk_fu_candy"] = _candy
 K.KIT["pk_fu_shirts"] = _tshirts
 K.KIT["pk_fu_felt"] = _felt
+K.KIT["pk_fu_sack"] = _fabric("8a7c5c", 3)      # (agent G) sandbags, canvas
+K.KIT["pk_fu_olive"] = _fabric("4c5434", 4)     # (agent G) ammo boxes, army canvas
 
 WOOD = "pk_wood_dark"
 STEEL = "pk_steel_grey"
@@ -904,6 +909,164 @@ def lamp(m, row):
     return True
 
 
+# ------------------------------------------------------------------------------------------------ (agent G) theater,
+# backlot, splash, east: kept cheap (the busiest web view is near the triangle budget): plain boxes, few cylinders.
+def seat_row(m, row):
+    """A row of theatre seats: one long cushion and back, iron standards (arms) between the seats."""
+    f, W, H, L = row_frame(m, row)
+    n = max(1, int(W / 0.55))
+    f.box(0, 0.42, -0.04, W - 0.06, 0.08, L - 0.2, "pk_fu_red")
+    f.box(0, (H + 0.45) / 2, L / 2 - 0.08, W - 0.06, H - 0.45, 0.08, "pk_fu_red")
+    for k in range(n + 1):
+        f.box(-W / 2 + 0.025 + k * (W - 0.05) / n, 0.33, 0.0, 0.05, 0.66, L - 0.1, "pk_iron")
+    return True
+
+
+def curtain(m, row):
+    """A stage curtain: heavy red folds (alternate shallow boxes) hanging from a pelmet."""
+    f, W, H, L = row_frame(m, row)
+    n = max(2, int(W / 0.6))
+    for k in range(n):
+        x = -W / 2 + (k + 0.5) * W / n
+        f.box(x, (H - 0.3) / 2, (0.06 if k % 2 else -0.04), W / n + 0.02, H - 0.3, L - 0.12, "pk_fu_red")
+    f.box(0, H - 0.15, 0, W, 0.3, L, "pk_planks_dark")                                # the pelmet
+    return True
+
+
+def vanity(m, row):
+    """A dressing-room table: a counter, a mirror with a bulb strip over it, a stool's worth of clutter."""
+    rng = seed(m, row)
+    f, W, H, L = row_frame(m, row)
+    f.box(0, 0.74, 0, W, 0.04, L, "pk_planks")
+    for sx in (-1, 1):
+        f.box(sx * (W / 2 - 0.2), 0.36, 0, 0.36, 0.72, L - 0.06, WOOD)                    # drawer pedestals
+    f.box(0, 1.25, L / 2 - 0.03, W * 0.8, 0.8, 0.03, _faced(f, _pic(15), "pk_brass"))   # the mirror
+    f.box(0, 1.7, L / 2 - 0.06, W * 0.8, 0.07, 0.07, "pk_steel_white")                # its bulb strip
+    for k in range(3):
+        f.box(rng.uniform(-W * 0.35, W * 0.35), 0.8, rng.uniform(-L * 0.2, L * 0.1), 0.08, 0.1, 0.08,
+              rng.choice(("pk_brass", "pk_steel_red", "pk_fu_linen")))
+    return True
+
+
+def console(m, row):
+    """A control desk: a sloped panel of switches, two monitors on a shelf behind it."""
+    f, W, H, L = row_frame(m, row)
+    f.box(0, 0.4, 0.05, W, 0.8, L - 0.1, _faced(f, "pk_steel_grey", "pk_steel_grey"))
+    f.box(0, 0.86, -0.02, W - 0.04, 0.12, L - 0.2, "pk_rubber")                        # the switch deck
+    for k in range(max(2, int(W / 0.5))):
+        f.box(-W / 2 + 0.25 + k * 0.5, 0.94, -L * 0.15, 0.3, 0.04, 0.12,
+              ("pk_steel_red", "pk_steel_yellow", "pk_steel_teal")[k % 3])            # rows of switches
+    if H > 1.2:
+        for sx in (-0.25, 0.25):
+            f.box(sx * W, 1.12, L / 2 - 0.2, min(0.55, W * 0.4), 0.38, 0.06,
+                  _faced(f, "pk_fu_screen", "pk_rubber"))                             # monitors
+    return True
+
+
+def pallet_rack(m, row):
+    """Warehouse racking: orange-red uprights, three beam levels, crates and cartons on each."""
+    rng = seed(m, row)
+    f, W, H, L = row_frame(m, row)
+    bays = max(1, int(W / 2.4))
+    for k in range(bays + 1):
+        x = -W / 2 + 0.04 + k * (W - 0.08) / bays
+        for sz in (-1, 1):
+            f.box(x, H / 2, sz * (L / 2 - 0.04), 0.07, H, 0.07, "pk_steel_red")
+    levels = (0.1, H * 0.36, H * 0.7)
+    for y in levels:
+        f.box(0, y, 0, W, 0.06, L - 0.04, "pk_steel_grey")
+    for y in levels:
+        for k in range(bays):
+            x = -W / 2 + (k + 0.5) * W / bays
+            bw = W / bays - 0.3
+            h = min(H * 0.3, rng.uniform(0.5, 0.9))
+            f.box(x, y + 0.03 + h / 2, 0, bw, h, L - 0.2, rng.choice(("pk_crate", "pk_fu_goods", "pk_crate")))
+    return True
+
+
+def crates(m, row):
+    """Stacked supply crates: wooden crates under a couple of olive ammo boxes."""
+    rng = seed(m, row)
+    f, W, H, L = row_frame(m, row)
+    lower = min(H, 0.7)
+    f.box(0, lower / 2, 0, W, lower, L, "pk_crate")
+    if H > lower + 0.1:
+        n = 2 if W > 0.9 else 1
+        for k in range(n):
+            x = (-W / 4 + k * W / 2) if n == 2 else 0.0
+            f.box(x + rng.uniform(-0.03, 0.03), lower + (H - lower) / 2, 0, W / n - 0.08, H - lower, L - 0.15,
+                  "pk_fu_olive")
+    return True
+
+
+def sandbags(m, row):
+    """A sandbag barricade: staggered courses of bags."""
+    f, W, H, L = row_frame(m, row)
+    courses = max(2, int(H / 0.25))
+    for c in range(courses):
+        n = max(2, int(W / 0.6))
+        off = 0.15 if c % 2 else -0.15
+        f.box(off * 0.3, (c + 0.5) * H / courses, 0, W - 0.08, H / courses - 0.02, L - 0.05 * c, "pk_fu_sack")
+        for k in range(1, n):
+            f.box(-W / 2 + k * W / n + off, (c + 0.5) * H / courses, -L / 2 + 0.02 + 0.025 * c, 0.03,
+                  H / courses - 0.04, 0.02, "pk_rubber")                               # the seams between bags
+    return True
+
+
+def bench(m, row):
+    """A plain locker-room / waiting bench: a slatted top on two steel legs."""
+    f, W, H, L = row_frame(m, row)
+    f.box(0, H - 0.03, 0, W, 0.05, L, "pk_planks")
+    for sx in (-1, 1):
+        f.box(sx * (W / 2 - 0.2), (H - 0.05) / 2, 0, 0.05, H - 0.05, L - 0.06, "pk_iron")
+    return True
+
+
+def exam_bed(m, row):
+    """A treatment couch: a padded green top on a white steel base, a paper roll over its head."""
+    f, W, H, L = row_frame(m, row)
+    f.box(0, 0.3, 0, W - 0.2, 0.6, L - 0.4, "pk_steel_white")
+    f.box(0, 0.66, 0, W, 0.12, L, "pk_fu_green")
+    f.box(0, 0.73, L / 4, W - 0.1, 0.02, L / 2, "pk_fu_linen")
+    return True
+
+
+def aid_sign(m, row):
+    """The first aid sign: a white cross on green (never red)."""
+    f, W, H, L = row_frame(m, row)
+    f.box(0, H / 2, 0, W, H, L, "pk_steel_teal")
+    s = min(W, H) * 0.7
+    f.box(0, H / 2, -L / 2 - 0.005, s * 0.3, s, 0.01, "pk_steel_white")
+    f.box(0, H / 2, -L / 2 - 0.006, s, s * 0.3, 0.01, "pk_steel_white")
+    return True
+
+
+def targets(m, row):
+    """A shooting-gallery target wall: a dark back board, two rails of tin ducks, a row of round targets."""
+    f, W, H, L = row_frame(m, row)
+    f.box(0, H / 2, L / 2 - 0.05, W, H, 0.1, "pk_planks_dark")
+    for y, mat in ((0.7, "pk_steel_yellow"), (1.3, "pk_steel_teal")):
+        f.box(0, y, 0, W - 0.1, 0.06, L - 0.12, "pk_iron")                               # the rail
+        n = max(3, int(W / 0.7))
+        for k in range(n):
+            f.box(-W / 2 + (k + 0.5) * W / n, y + 0.17, -0.05, 0.22, 0.28, 0.04, mat)    # tin ducks
+    n = max(3, int(W / 1.4))
+    for k in range(n):
+        f.cyl(-W / 2 + (k + 0.5) * W / n, 1.85, L / 2 - 0.12, 0.2, 0.04, "pk_steel_red", axis="z", sides=8)
+    return True
+
+
+def gallery_guns(m, row):
+    """Toy rifles chained along the gallery counter (decor, chunky and plainly toys)."""
+    f, W, H, L = row_frame(m, row)
+    n = max(2, int(W / 1.6))
+    for k in range(n):
+        x = -W / 2 + (k + 0.5) * W / n
+        f.box(x, 0.05, 0, 0.07, 0.07, L * 0.9, "pk_steel_teal")
+        f.box(x, 0.05, L * 0.35, 0.08, 0.1, 0.25, "pk_planks")
+    return True
+
+
 STYLES = {
     "fu_bed": bed, "fu_cot": lambda m, r: bed(m, r, cot=True), "fu_nightstand": nightstand, "fu_tv_dresser": tv_dresser,
     "fu_wardrobe": wardrobe, "fu_armchair": armchair, "fu_sofa": sofa, "fu_low_table": low_table, "fu_desk": desk,
@@ -917,6 +1080,9 @@ STYLES = {
     "fu_arcade": arcade, "fu_tyres": tyres, "fu_workbench": workbench, "fu_camera": camera, "fu_backdrop": backdrop,
     "fu_barrel": barrel, "fu_golf_rack": golf_rack, "fu_lockers": lockers, "fu_water_cooler": water_cooler,
     "fu_copier": copier,
+    "fu_seat_row": seat_row, "fu_curtain": curtain, "fu_vanity": vanity, "fu_console": console,
+    "fu_pallet_rack": pallet_rack, "fu_crates": crates, "fu_sandbags": sandbags, "fu_bench": bench,
+    "fu_exam_bed": exam_bed, "fu_aid_sign": aid_sign, "fu_targets": targets, "fu_gallery_guns": gallery_guns,
     "fu_picture": picture, "fu_portrait": portrait, "fu_poster": poster_, "fu_clock": clock, "fu_mirror": mirror,
     "fu_notice": notice, "fu_menu": menu, "fu_tv": tv, "fu_register": register, "fu_jars": jars,
     "fu_bottles": bottles, "fu_lamp": lamp,
