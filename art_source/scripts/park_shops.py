@@ -632,6 +632,162 @@ def seg_dist(p, a, b):
     return math.hypot(p[0] - (a[0] + du * t), p[1] - (a[1] + dv * t))
 
 
+# ------------------------------------------------------------------------------------------------ goods (park round 2)
+# (Park round 2, interiors) The shops and kiosks are solid boxes (no way in: the layout is frozen), so what each sells
+# shows in 3D in its openings: a food hatch opens on a 0.6 m deep counter with the machines of its trade, a retail or
+# Frontier window on a lit display of its goods, a kiosk's hatch on its counter. Everything stays inside the box (its
+# collision), so nothing changes for players or the AI.
+DRINKS = ("LEMONADE", "SODA POP", "SMOOTHIES", "COFFEE")
+POPPED = ("POPCORN", "KETTLE CORN", "PEANUTS", "COTTON CANDY")
+FROZEN = ("ICE CREAM", "SNO CONES")
+SWEET = ("CANDY APPLES", "FUDGE", "SWEETS")
+
+
+def _cyl(f, a, y, d, r, h, mat, sides=8, r1=None):
+    frustum(f.m, f.P(a, y, d), r, r if r1 is None else r1, h, mat, sides=sides)
+
+
+def slot(f, b0, b1, c0, c1, d, depth, back="pk_iron", floor="pk_planks", side="pk_plywood", top="pk_plywood"):
+    """An opening's inside: two side walls, a ceiling, a floor and a back, from d into the box by `depth`."""
+    m, r = f.m, f.r
+    e = d - depth
+    m.b.poly([f.P(b0, c0, d), f.P(b0, c0, e), f.P(b0, c1, e), f.P(b0, c1, d)], r, side, m.uv())
+    m.b.poly([f.P(b1, c0, d), f.P(b1, c1, d), f.P(b1, c1, e), f.P(b1, c0, e)], v_scale(r, -1.0), side, m.uv())
+    m.b.poly([f.P(b0, c1, d), f.P(b0, c1, e), f.P(b1, c1, e), f.P(b1, c1, d)], (0.0, -1.0, 0.0), top, m.uv())
+    m.b.poly([f.P(b0, c0, d), f.P(b1, c0, d), f.P(b1, c0, e), f.P(b0, c0, e)], (0.0, 1.0, 0.0), floor, m.uv())
+    f.quad(b0, b1, c0, c1, e, back)
+
+
+def counter_goods(f, name, b0, b1, y, d0, d1, hmax, rng):
+    """What stands on a serving counter (top at y, from d0 (front, inside the opening) back to d1), by the trade's
+    name; nothing taller than hmax."""
+    W = b1 - b0
+    dm = (d0 + d1) / 2
+    h = min(hmax, 0.55)
+    # the till at one end, always
+    t = b0 + 0.08 if rng.random() < 0.5 else b1 - 0.42
+    f.block(t, t + 0.34, y, y + 0.12, d0 - 0.32, d0 - 0.04, "pk_steel_grey")
+    f.block(t + 0.04, t + 0.3, y + 0.12, y + min(h, 0.3), d0 - 0.3, d0 - 0.24, lambda n, mid, q:
+            "pk_fu_screen" if dot(n, f.n) > 0.9 else "pk_steel_grey")
+    lo, hi = (t + 0.42, b1 - 0.06) if t < (b0 + b1) / 2 else (b0 + 0.06, t - 0.08)
+    if hi - lo < 0.3:
+        return
+    if name in DRINKS or name in ("TICKETS",):
+        if name == "TICKETS":
+            # ticket rolls and a ticket printer, a stack of park maps
+            f.block(lo, lo + 0.3, y, y + min(h, 0.26), d0 - 0.4, d0 - 0.1, "pk_steel_grey")
+            f.block(lo + 0.05, lo + 0.25, y + min(h, 0.26), y + min(h, 0.28), d0 - 0.35, d0 - 0.15, "pk_rubber")
+            for k in range(min(4, int((hi - lo - 0.4) / 0.16))):
+                _cyl(f, lo + 0.45 + k * 0.16, y, d0 - 0.2, 0.06, 0.07, ("pk_steel_red", "pk_steel_yellow")[k % 2])
+            return
+        # a dispenser (lit front), a stack of cups, a jug
+        f.block(lo, lo + 0.4, y, y + h, d1 + 0.05, d1 + 0.4, lambda n, mid, q:
+                "pk_fu_drinks" if dot(n, f.n) > 0.9 else "pk_steel_white")
+        for k in range(min(3, int((hi - lo - 0.45) / 0.14))):
+            _cyl(f, lo + 0.55 + k * 0.14, y, d0 - 0.15, 0.04, h * 0.6, "pk_cloth_cream", r1=0.05)
+        if hi - lo > 1.1:
+            _cyl(f, hi - 0.2, y, dm, 0.09, h * 0.55, "pk_glass_dark")
+            _cyl(f, hi - 0.2, y + h * 0.4, dm, 0.08, h * 0.12, "pk_steel_yellow")
+    elif name in POPPED:
+        # the machine: a glass cabinet full of it on a red base, bags by it
+        mw = min(0.6, hi - lo)
+        f.block(lo, lo + mw, y, y + 0.12, d1 + 0.05, d0 - 0.05, "pk_steel_red")
+        f.block(lo + 0.03, lo + mw - 0.03, y + 0.12, y + h * 0.55, d1 + 0.08, d0 - 0.08,
+                "pk_fu_candy" if name == "COTTON CANDY" else "pk_steel_yellow")
+        f.block(lo, lo + mw, y + h * 0.55, y + h - 0.04, d1 + 0.05, d0 - 0.05, "pk_glass_dark")
+        f.block(lo - 0.01, lo + mw + 0.01, y + h - 0.04, y + h, d1 + 0.04, d0 - 0.04, "pk_steel_red")
+        for k in range(min(4, int((hi - lo - mw - 0.1) / 0.14))):
+            a = lo + mw + 0.1 + k * 0.14
+            f.block(a, a + 0.1, y, y + h * 0.45, d0 - 0.2, d0 - 0.12, ("pk_steel_red", "pk_cloth_cream")[k % 2])
+    elif name in FROZEN:
+        # a chest freezer with sliding lids, cones in a rack, syrup bottles
+        fw = min(0.9, hi - lo)
+        f.block(lo, lo + fw, y, y + h * 0.5, d1 + 0.05, d0 - 0.05, "pk_steel_white")
+        for k in (0, 1):
+            f.block(lo + 0.03 + k * fw / 2, lo + (k + 1) * fw / 2 - 0.03, y + h * 0.5, y + h * 0.5 + 0.02,
+                    d1 + 0.1, d0 - 0.1, "pk_glass_dark")
+        for k in range(min(4, int((hi - lo - fw - 0.1) / 0.12))):
+            a = lo + fw + 0.12 + k * 0.12
+            _cyl(f, a, y + 0.05, d0 - 0.15, 0.0, 0.14, "pk_planks", r1=0.035)
+            _cyl(f, a, y + 0.19, d0 - 0.15, 0.035, 0.04, ("pk_steel_white", "pk_plush_pink")[k % 2], r1=0.02)
+            _cyl(f, a, y, dm - 0.1, 0.03, 0.22, ("pk_steel_red", "pk_steel_teal", "pk_steel_yellow")[k % 3])
+    elif name in SWEET:
+        n = max(1, min(5, int((hi - lo) / 0.2)))
+        for k in range(n):
+            a = lo + 0.1 + k * (hi - lo - 0.2) / max(1, n - 1) if n > 1 else (lo + hi) / 2
+            _cyl(f, a, y, dm, 0.08, h * 0.55, "pk_fu_candy")
+            _cyl(f, a, y + h * 0.55, dm, 0.06, 0.04, ("pk_steel_red", "pk_steel_teal")[k % 2])
+    elif name in FOOD:
+        # a griddle or fryer, the warmer, the sauce bottles and a napkin box
+        gw = min(0.7, hi - lo)
+        f.block(lo, lo + gw, y, y + 0.2, d1 + 0.05, d0 - 0.05, "pk_steel_grey")
+        f.block(lo + 0.03, lo + gw - 0.03, y + 0.2, y + 0.22, d1 + 0.08, d0 - 0.08, "pk_rubber")
+        f.block(lo, lo + gw, y + 0.2, y + min(h, 0.45), d1 + 0.02, d1 + 0.07, "pk_steel_grey")   # the splash back
+        if hi - lo > gw + 0.4:
+            a = lo + gw + 0.08
+            f.block(a, a + 0.36, y, y + min(h, 0.32), d1 + 0.1, d0 - 0.1, "pk_glass_dark")       # the warmer
+            f.block(a, a + 0.36, y + min(h, 0.32), y + min(h, 0.34), d1 + 0.1, d0 - 0.1, "pk_steel_red")
+            f.block(a + 0.03, a + 0.33, y + 0.02, y + 0.1, d1 + 0.14, d0 - 0.14, "pk_planks")      # (the food in it)
+            for k, mat in enumerate(("pk_steel_red", "pk_steel_yellow")):
+                if a + 0.48 + k * 0.1 < hi:
+                    _cyl(f, a + 0.46 + k * 0.1, y, d0 - 0.12, 0.035, 0.2, mat, r1=0.025)
+    else:
+        # retail and kiosk odds and ends: a rack of its goods, a basket
+        f.block(lo, hi, y, y + 0.04, d1 + 0.05, d0 - 0.05, "pk_planks_dark")
+        mat = {"BALLOONS": "pk_plush_pink", "HATS": "pk_fu_shirts", "MAPS": "pk_cloth_cream", "GIFTS": "pk_fu_goods"}\
+            .get(name, "pk_fu_goods")
+        n = max(1, min(4, int((hi - lo) / 0.25)))
+        for k in range(n):
+            a = lo + 0.05 + k * (hi - lo - 0.1) / n
+            f.block(a, a + (hi - lo - 0.1) / n - 0.04, y + 0.04, y + rng.uniform(0.15, h * 0.7), d0 - 0.35, d0 - 0.08,
+                    mat if k % 2 == 0 else "pk_fu_goods")
+
+
+def display(f, trade, name, b0, b1, c0, c1, d, depth, rng):
+    """A shop window's display: a back wall, a raised stand, two shelves of the shop's goods (3D blocks of their
+    stock textures), frame mullions at the front."""
+    back = {"west": "pk_wallpaper"}.get(trade, "pk_plaster")
+    slot(f, b0, b1, c0, c1, d, depth, back=back, floor="pk_planks_dark", side=back, top="pk_ceiling")
+    e = d - depth
+    stock = {"T-SHIRTS": "pk_fu_shirts", "HATS": "pk_fu_shirts", "PLUSH": "pk_plush_blue", "TOYS": "pk_fu_candy",
+             "BALLOONS": "pk_plush_pink", "SWEETS": "pk_fu_candy", "MAGIC SHOP": "pk_fu_books", "MAPS": "pk_fu_books",
+             "POSTCARDS": "pk_fu_pics", "PHOTOS": "pk_fu_pics", "BAKERY": "pk_fu_candy", "SADDLERY": "pk_wood_dark",
+             "DRY GOODS": "pk_fu_goods", "OUTFITTERS": "pk_fu_shirts", "LAND OFFICE": "pk_fu_books",
+             "POST OFFICE": "pk_fu_books", "TELEGRAPH": "pk_fu_books", "ASSAY OFFICE": "pk_fu_books"}.get(name, "pk_fu_goods")
+    W = b1 - b0
+    H = c1 - c0
+    # the back shelves (two, wall to wall) with stock on them
+    for k, y in enumerate((c0 + H * 0.35, c0 + H * 0.68)):
+        f.block(b0, b1, y - 0.03, y, e, e + 0.3, "pk_wood_dark")
+        f.block(b0 + 0.06, b1 - 0.06, y, y + min(0.28, H * 0.25), e + 0.02, e + 0.24, stock)
+    # the stand in front: a step, and what it shows
+    f.block(b0 + 0.1, b1 - 0.1, c0, c0 + 0.12, e + 0.32, d - 0.08, "pk_cloth_red" if trade != "west" else "pk_planks")
+    y = c0 + 0.12
+    n = max(1, min(4, int(W / 0.5)))
+    for k in range(n):
+        a = b0 + 0.2 + (k + 0.5) * (W - 0.4) / n
+        what = rng.choice(("box", "cyl", "stack")) if trade != "west" else rng.choice(("barrel", "sack", "box"))
+        if what == "cyl":
+            _cyl(f, a, y, (d + e) / 2 + 0.05, 0.09, 0.3, rng.choice(("pk_steel_teal", "pk_steel_red", "pk_plush_yellow")))
+        elif what == "barrel":
+            _cyl(f, a, y, (d + e) / 2 + 0.05, 0.14, 0.4, "pk_planks_dark", sides=10)
+            _cyl(f, a, y + 0.4, (d + e) / 2 + 0.05, 0.13, 0.02, "pk_fu_candy" if name == "SWEETS" else "pk_iron")
+        elif what == "sack":
+            _cyl(f, a, y, (d + e) / 2 + 0.05, 0.14, 0.32, "pk_cloth_cream", r1=0.08)
+        elif what == "stack":
+            for j in range(3):
+                f.block(a - 0.14 + j * 0.02, a + 0.14 - j * 0.02, y + j * 0.12, y + (j + 1) * 0.12 - 0.01,
+                        (d + e) / 2 - 0.08, (d + e) / 2 + 0.16, stock if j % 2 == 0 else "pk_fu_goods")
+        else:
+            f.block(a - 0.15, a + 0.15, y, y + 0.28, (d + e) / 2 - 0.05, (d + e) / 2 + 0.17, stock)
+    # the window's frame: mullions and a transom, the glass long gone
+    nm = max(2, round(W / 1.0))
+    for k in range(1, nm):
+        am = b0 + W * k / nm
+        f.block(am - 0.03, am + 0.03, c0, c1, d - 0.04, d + 0.01, "pk_frame")
+    f.block(b0, b1, c0 + H * 0.72, c0 + H * 0.72 + 0.05, d - 0.04, d + 0.01, "pk_frame")
+
+
 def shop(m, row):
     lk = shop_look(m.name, row)
     sg = front_dir(m, row)
@@ -712,13 +868,8 @@ def shop(m, row):
             f.recess(a0, a1, y0, y1, 0.12, shutter, "pk_steel_grey")
             f.block(a0, a1, y1 - 0.22, y1, -0.12, 0.0, "pk_steel_grey")           # the shutter's box
         elif kind == "window":
-            def glass(b0, b1, c0, c1, d, f=f):
-                f.quad(b0, b1, c0, c1, d, "pk_glass_dark")
-                for k in range(1, max(2, round((b1 - b0) / 1.0))):
-                    am = b0 + (b1 - b0) * k / max(2, round((b1 - b0) / 1.0))
-                    f.block(am - 0.03, am + 0.03, c0, c1, d, d + 0.05, "pk_frame")
-                f.block(b0, b1, c0 + (c1 - c0) * 0.72, c0 + (c1 - c0) * 0.72 + 0.05, d, d + 0.05, "pk_frame")
-            f.recess(a0, a1, y0, y1, 0.18, glass, "pk_frame", sill="pk_coping")
+            display(f, lk["trade"], lk["name"], a0, a1, y0, y1, 0.0, 0.7, _h(m.name, row["gid"], "goods", a0))
+            f.block(a0 - 0.04, a1 + 0.04, y0 - 0.06, y0, 0.0, 0.06, "pk_coping")           # the sill
         elif kind == "door":
             f.recess(a0, a1, y0, y1, 0.2, lambda b0, b1, c0, c1, d: f.decal_flat(door_panel("glass"), b0, b1, c0, c1, d),
                      "pk_frame")
@@ -743,6 +894,8 @@ def shop(m, row):
                            (0.0, -1.0, 0.0), shutter, f.m.uv())
                 f.m.b.poly([f.P(b0, c0, d), f.P(b1, c0, d), f.P(b1, c0, d - 0.6), f.P(b0, c0, d - 0.6)],
                            (0.0, 1.0, 0.0), "pk_planks", f.m.uv())
+                counter_goods(f, lk["name"], b0, b1, c0, d - 0.03, d - 0.58, mid - c0 - 0.04,
+                              _h(m.name, row["gid"], "goods", b0))
             f.recess(a0, a1, y0, y1, 0.22, hatch, paint, sill="pk_planks")
             f.block(a0, a1, y0 - 0.06, y0, -0.22, 0.0, "pk_planks")              # the serving ledge (in the hole)
     # the sign
@@ -857,11 +1010,14 @@ def kiosk(m, row):
     def window(b0, b1, c0, c1, dd):
         mid = c0 + (c1 - c0) * 0.55
         f.quad(b0, b1, mid, c1, dd, shutter)
-        f.quad(b0, b1, c0, mid, dd, "pk_iron")
+        slot(f, b0, b1, c0, mid, dd, 0.55)
+        counter_goods(f, lk["name"], b0, b1, c0, dd - 0.03, dd - 0.53, mid - c0 - 0.04,
+                      _h(m.name, row["gid"], "goods", row["pos"][0], row["pos"][2]))
     f.recess(w0, w1, y0, y1, 0.2, window, "pk_frame", sill="pk_planks")
     f.block(w0, w1, y0 - 0.05, y0, -0.2, 0.0, "pk_planks")
     if lk["name"] == "TICKETS":          # a ticket window: glass with a speaking grille
-        f.block(w0 + 0.1, w1 - 0.1, y0 + 0.05, y1 - 0.05, -0.17, -0.15, solid("pk_glass_dark"))
+        # (the screen over the top half only: the counter below it open, its goods in sight)
+        f.block(w0 + 0.1, w1 - 0.1, y0 + (y1 - y0) * 0.55 + 0.02, y1 - 0.05, -0.17, -0.15, solid("pk_glass_dark"))
     key = text_sign(lk["name"], lk["style"], *kiosk_board(W))
     bw, bh = SIGN_SIZE[key]
     f.decal(key, W / 2 - bw / 2, W / 2 + bw / 2, H - 0.29 - bh / 2, H - 0.29 + bh / 2, 0.0,
