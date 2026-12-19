@@ -14,19 +14,20 @@ the thread, measured with a ladder audit and a vault audit of all three maps.
 - **Walking over things:** steps up to knee high (0.6 m, was 0.35 m) are walked over, so rubble chunks no longer stop
   you; the eyes ease up over a moment instead of popping. The station's steps end 0.26 m under the platform (the
   slope made it 0.44 m from the feet): walked up now. Vaulting starts above that (0.6 m, was 0.5 m).
-- **Jumping:** about 0.8 m high (was 1 m: a car's bonnet is 0.86 m), gravity x1.35 on the way down (less floaty), the
+- **Jumping:** about 0.8 m high (was 1 m), gravity x1.35 on the way down (less floaty), the
   0.25 s jump cooldown counts from landing (was 0.45 s from takeoff, which ate quick jumps), and a press up to 0.2 s
   before landing still jumps (was 0.15 s).
 - **Vaulting:** Space at cover vaults when walking in or standing facing it (W no longer needed); reach 0.9 m (was
   0.7 m), 1.1 m sprinting. Space pressed or held in the air at a ledge climbs it. Your speed carries in and out (a
   sprint vault takes 0.35 s, walking 0.45 s; climbing on 0.55 s, was 0.7 s, and you walk on instead of stopping dead).
   One smooth move (`Vault.glide_at`) with a small dip and tilt of the view.
-- **Cars** (`Vault.is_car`, the map's Models/Cars): Space at a bonnet or boot vaults over the car; never climbed onto.
+- **Cars:** Space climbs you onto a car (owner: "make the vault on top instead of over"); a jump from the ground
+  doesn't reach a car roof.
 - **Ladders:** climbing out at the top is one glide that hands you off walking (it raced, stopped dead and bobbed over
   the floor); getting on from the top takes 0.7 s (was 0.5 s, a 180-degree spin); no sideways glide after grabbing;
   climbing eases in and out over about 0.1 s (was 0.05 s); Space lets go with a small hop back (up 2.6 m/s, was 1.5).
 - Smoke test `step_over`: rubble walked over, a 0.75 m wall not, the station's lip, a ledge caught mid-jump, a car
-  vaulted over and not jumped onto. `jump` now expects about 0.8 m.
+  climbed onto with Space and not jumped onto. `jump` now expects about 0.8 m.
 ## 0.40.29 (The garage lines up)
 The owner (2026-12-18): the garage "just sits in the corner looking in one direction, not even flush in the corner",
 when every other way out of the hall is a straight tunnel. Three layouts were drawn (project file

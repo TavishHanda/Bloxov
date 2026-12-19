@@ -791,7 +791,7 @@ func _walk_for(secs: float, jump_at := -1.0, hold := 0.05) -> float:
 
 ## Walking over things (0.40.30, owner: rubble "if you hold W ... you should be able to walk over it", and stuck on the
 ## station's last stair): knee-high rubble is walked over, a stair ramp ending under a platform's lip is walked up,
-## Space at a ledge mid-jump climbs it, and cars are vaulted over, never climbed or jumped onto.
+## Space at a ledge mid-jump climbs it, and cars are climbed onto with Space but never jumped onto.
 func _section_step_over() -> void:
 	var spot := Vector3(40, 0, -40)
 	for case: Array in [[0.3, 30.0], [0.5, 30.0], [0.55, 0.0], [0.5, 75.0]]:
@@ -837,39 +837,23 @@ func _section_step_over() -> void:
 	_check(player.global_position.y > 1.4, "Space held through a jump climbs a 1.45 m ledge (y %.2f)" % player.global_position.y)
 	ledge.queue_free()
 	await physics_frame
-	# A car (Models/Cars, as the map has them): a bonnet 0.86 m high and 1.8 m across. Space vaults over it; a plain
-	# jump at it doesn't land you on it.
-	var models := Node3D.new()
-	models.name = "Models"
-	main.add_child(models)
-	var cars := Node3D.new()
-	cars.name = "Cars"
-	models.add_child(cars)
-	var car := Node3D.new()
-	cars.add_child(car)
-	var look := MeshInstance3D.new()
-	var look_mesh := BoxMesh.new()
-	look_mesh.size = Vector3(4.2, 0.86, 1.8)
-	look.mesh = look_mesh
-	look.position.y = 0.43
-	car.add_child(look)
-	car.global_position = spot + Vector3(0, 0, 2.2)
+	# A car's bonnet, 0.86 m high and 1.8 m across (owner: climbed onto with Space, "on top instead of over"); a
+	# plain jump at its roof (1.44 m from the side) doesn't land you on it.
 	var body := _trimesh_box(Vector3(4.2, 0.86, 1.8), spot + Vector3(0, 0.43, 2.2))
 	await physics_frame
 	player.teleport_to(spot + Vector3(0, 0.1, 0))
 	player.rotation.y = PI
 	await create_timer(0.3).timeout
-	var top := await _walk_for(1.2, 0.3, 0.05)
-	var vaulted := player.global_position.z > spot.z + 3.1
-	await create_timer(0.3).timeout
-	_check(vaulted and player.global_position.y < 0.3,
-		"Space at a car's bonnet vaults over the car, not onto it (z %.2f, y %.2f, top %.2f)" % [player.global_position.z, player.global_position.y, top])
+	await _walk_for(0.5, 0.3, 0.05)
+	await create_timer(0.8).timeout
+	_check(player.global_position.y > 0.8,
+		"Space at a car's bonnet climbs onto it (y %.2f)" % player.global_position.y)
 	player.teleport_to(spot + Vector3(0, 0.1, 0))
 	player.rotation.y = PI
 	await create_timer(0.3).timeout
-	# (a jump from further back, so it isn't a vault: you'd need the bonnet under you at the top of the jump)
-	car.global_position.z += 0.8
-	body.global_position.z += 0.8
+	# (a jump from further back, so it isn't a vault)
+	body.queue_free()
+	body = _trimesh_box(Vector3(4.2, 1.44, 1.6), spot + Vector3(0, 0.72, 3.6))
 	await physics_frame
 	Input.action_press("move_forward")
 	await create_timer(0.35).timeout
@@ -880,9 +864,8 @@ func _section_step_over() -> void:
 	await create_timer(1.0).timeout
 	Input.action_release("move_forward")
 	_check(player.global_position.y < 0.3,
-		"a jump doesn't land you on a car (y %.2f)" % player.global_position.y)
+		"a jump doesn't land you on a car roof (y %.2f)" % player.global_position.y)
 	body.queue_free()
-	models.queue_free()
 	await physics_frame
 
 

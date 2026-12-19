@@ -18,9 +18,6 @@ const MAX_THICKNESS := 0.9
 const SPLIT := 0.6
 ## How far behind something low (a crate under a window) cover further back still counts.
 const BEHIND := 1.2
-## Cars (0.40.30, owner: "you shouldn't be able to just fully jump on cars"): never climbed onto, only vaulted over
-## across the bonnet or boot (a slide over), up to this wide.
-const CAR_THICKNESS := 2.1
 
 
 ## The move for `body` heading `forward` (flat), or {} if there's nothing to vault or no room:
@@ -86,7 +83,6 @@ static func _plan_at(body: CollisionObject3D, space: PhysicsDirectSpaceState3D, 
 	var height: float = top.y - feet.y
 	if height < min_height or height > mantle_height:
 		return {}
-	var car := is_car(body, top) or is_car(body, top + into * 0.3)
 	var above_top := Vector3(feet.x, top.y + 0.25, feet.z)
 	var to_wall := Vector2(wall.x - feet.x, wall.z - feet.z).length()
 	if not _ray(body, space, above_top, above_top + forward * (to_wall + 0.3)).is_empty():
@@ -102,7 +98,7 @@ static func _plan_at(body: CollisionObject3D, space: PhysicsDirectSpaceState3D, 
 			if not _fits(body, over, radius, radius * 2.0):
 				continue
 			duck = true
-		var move := _finish(body, space, feet, over, at, into, top, height, radius, stand_height, crouch_height, mantle_height, car)
+		var move := _finish(body, space, feet, over, at, into, top, height, radius, stand_height, crouch_height, mantle_height)
 		if not move.is_empty():
 			move["duck"] = duck
 			return move
@@ -112,13 +108,12 @@ static func _plan_at(body: CollisionObject3D, space: PhysicsDirectSpaceState3D, 
 ## The rest of plan(): where it ends (over and down, or on top) and whether there's room there.
 static func _finish(body: CollisionObject3D, space: PhysicsDirectSpaceState3D, feet: Vector3, over: Vector3,
 		wall: Vector3, into: Vector3, top: Vector3, height: float, radius: float, stand_height: float,
-		crouch_height: float, mantle_height: float, car := false) -> Dictionary:
+		crouch_height: float, mantle_height: float) -> Dictionary:
 	# Thin enough to go over: find where the top ends, then land on the ground past it.
 	var end: Variant = null
 	if height <= VAULT_HEIGHT:
 		var d := 0.3
-		var thickest := CAR_THICKNESS if car else MAX_THICKNESS
-		while d <= thickest + 0.15 and end == null:
+		while d <= MAX_THICKNESS + 0.15 and end == null:
 			var below: Variant = _top(body, space, wall + into * d, top.y + 0.1, top.y - 3.0)
 			if below == null or below.y < top.y - 0.3:
 				var far := wall + into * (d + radius + 0.1)
@@ -131,7 +126,7 @@ static func _finish(body: CollisionObject3D, space: PhysicsDirectSpaceState3D, f
 	var vault_over := end != null
 	# Otherwise climb onto it.
 	if not vault_over:
-		if height > mantle_height or mantle_height <= VAULT_HEIGHT or car:
+		if height > mantle_height or mantle_height <= VAULT_HEIGHT:
 			return {}
 		var on_top := wall + into * (radius + 0.15)
 		end = Vector3(on_top.x, top.y + 0.02, on_top.z)
@@ -170,47 +165,6 @@ static func glide_at(path: PackedVector3Array, t: float) -> Vector3:
 	else:
 		rise = smoothstep(0.0, 1.0, k)
 	return Vector3(lerpf(from.x, to.x, k), lerpf(from.y, to.y, rise), lerpf(from.z, to.z, k))
-
-
-## Cars (0.40.30): true if `point` is on or in one of the map's drawn cars (Level/Models/Cars), found once per map.
-static func is_car(body: Node, point: Vector3) -> bool:
-	var cars: Array = _cars(body)
-	for car: Array in cars:
-		var local: Vector3 = (car[0] as Transform3D) * point
-		if (car[1] as AABB).grow(0.15).has_point(local):
-			return true
-	return false
-
-
-static func _cars(body: Node) -> Array:
-	var root := body.get_viewport()
-	if root == null:
-		return []
-	var cached: Variant = root.get_meta(&"vault_cars") if root.has_meta(&"vault_cars") else null
-	if cached != null and (cached as Array).size() == 2 and is_instance_valid(cached[0]):
-		return cached[1]
-	var list := []
-	var holder: Node = null
-	for found in root.find_children("Cars", "Node3D", true, false):
-		if found.get_parent() != null and found.get_parent().name == &"Models":
-			holder = found
-			break
-	if holder == null:
-		return list   # (no cars here: looked for again next time, as the map may load later)
-	for car in holder.get_children():
-		if not car is Node3D:
-			continue
-		var box := AABB()
-		var first := true
-		var inverse := (car as Node3D).global_transform.affine_inverse()
-		for mesh: MeshInstance3D in car.find_children("*", "MeshInstance3D", true, false):
-			var part := (inverse * mesh.global_transform) * mesh.get_aabb()
-			box = part if first else box.merge(part)
-			first = false
-		if not first:
-			list.append([inverse, box])
-	root.set_meta(&"vault_cars", [holder, list])
-	return list
 
 
 ## Where the body is `t` (0-1) of the way through a vault's path (straight legs; the AI's checks and older moves).
