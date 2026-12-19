@@ -4,9 +4,9 @@ extends RefCounted
 ## `plan()` looks straight ahead of a body for something waist-to-chest high and works out the move;
 ## `position_at()` walks it. Heights are from the body's feet (its origin).
 
-## Lower than this is a step (walked over, Player.STEP_HEIGHT) or a jump, not a vault (0.40.30: 0.5 until then).
+## Lower than this is a step (walked over, Player.STEP_HEIGHT) or a jump, not a vault (0.40.31: 0.5 until then).
 const MIN_HEIGHT := 0.6
-## In the air (catching a ledge mid-jump, 0.40.30), a top this little above the feet still counts.
+## In the air (catching a ledge mid-jump, 0.40.31), a top this little above the feet still counts.
 const AIR_MIN_HEIGHT := 0.15
 ## Up to this, thin cover (fences, sandbags, low walls) is vaulted: over and down the other side.
 const VAULT_HEIGHT := 1.25
@@ -140,7 +140,7 @@ static func _finish(body: CollisionObject3D, space: PhysicsDirectSpaceState3D, f
 	return {"path": PackedVector3Array([feet, over, end]), "over": vault_over, "crouch_after": crouch_after}
 
 
-## Where the body is `t` (0-1) of the way through a vault or climb (0.40.30, owner: vaulting felt "clunky"): one
+## Where the body is `t` (0-1) of the way through a vault or climb (0.40.31, owner: vaulting felt "clunky"): one
 ## smooth move instead of two straight legs. The time is shared out by each leg's length, so the speed doesn't jump at
 ## the corner; going up it rises fast then slows into the top (hands on it), and coming down the far side it drops
 ## like a fall. Across the ground it keeps an even speed, so you carry your run in and out.

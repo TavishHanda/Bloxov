@@ -25,11 +25,11 @@ var _bob_time := 0.0
 var _landing_dip := 0.0
 var _move_input := Vector2.ZERO
 var _roll := 0.0
-## Stepping up onto something (0.40.30): how far below where they belong the eyes still are, easing back up.
+## Stepping up onto something (0.40.31): how far below where they belong the eyes still are, easing back up.
 var _step_ease := 0.0
 ## The camera's bob and dips before the step ease (so the ease isn't smoothed twice).
 var _cam_bob := Vector3.ZERO
-## Vaulting (0.40.30): how far the view is tipped and dipped right now (eased).
+## Vaulting (0.40.31): how far the view is tipped and dipped right now (eased).
 var _vault_tilt := 0.0
 
 var is_crouching := false
@@ -344,14 +344,14 @@ func _update_climb(delta: float) -> bool:
 	if sliding:
 		target = -slide_speed
 	# Eased in and out (it used to start and stop dead), quicker to stop than to get going.
-	# (0.40.30: 7 and 11, was 14 and 20: full speed in 3 frames read as a jerk)
+	# (0.40.31: 7 and 11, was 14 and 20: full speed in 3 frames read as a jerk)
 	var rate := 7.0 if absf(target) > absf(_climb_vel) else 11.0
 	if sliding:
 		rate = 14.0   # (a slide still kicks in at once)
 	_climb_vel = move_toward(_climb_vel, target, delta * climb_speed * rate)
 	# Held on the ladder's line (in the middle, just off the rungs), so it never drifts or shoves.
 	var hang := _hang_at(ladder, feet)
-	# (0.40.30: pulled in harder but capped, so walking in doesn't glide sideways for half a second after the grab)
+	# (0.40.31: pulled in harder but capped, so walking in doesn't glide sideways for half a second after the grab)
 	var pull := (Vector3(hang.x - global_position.x, 0.0, hang.z - global_position.z) * 18.0).limit_length(2.5)
 	velocity = Vector3(pull.x, _climb_vel, pull.z)
 	# Up near the top: climb up and over onto the floor in one move.
@@ -402,7 +402,7 @@ func _try_grab(input_dir: Vector2) -> bool:
 		if not pressed and not off_edge:
 			return false
 		_climbing = ladder
-		# (0.40.30: 0.7 s, was 0.5 s: it spun you round and dropped you fast)
+		# (0.40.31: 0.7 s, was 0.5 s: it spun you round and dropped you fast)
 		_start_ladder_path(ladder, PackedVector3Array([global_position,
 			_hang_at(ladder, ladder.top_y() + 0.02), _hang_at(ladder, ladder.top_y() - 1.2)]), 0.7, true)
 		return true
@@ -438,7 +438,7 @@ func _step_off_top(ladder: Ladder) -> bool:
 	for forward: float in [0.5, 0.15]:
 		var end := _hang_at(ladder, top + 0.02) + ladder.into() * ((body_shape.shape as CapsuleShape3D).radius + HANG_OUT + forward)
 		if _room_at(end):
-			# (0.40.30: a lower corner and one smooth glide, handing you off at walking pace; it used to race, stop dead
+			# (0.40.31: a lower corner and one smooth glide, handing you off at walking pace; it used to race, stop dead
 			# on the floor and bob 15 cm over it)
 			_start_ladder_path(ladder, PackedVector3Array([global_position, _hang_at(ladder, top + 0.08), end]),
 				clampf((top + 0.08 - global_position.y) * 0.3, 0.28, 0.4), false)
@@ -513,7 +513,7 @@ func _update_ladder_path(delta: float) -> bool:
 		_ladder_grab_wait = 0.4
 		_landing_dip = 0.04
 		_play_step(0.0)
-		# (0.40.30: still holding W, you walk on off the ladder instead of stopping dead at the top)
+		# (0.40.31: still holding W, you walk on off the ladder instead of stopping dead at the top)
 		var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if takes_input() else Vector2.ZERO
 		if input.y < -0.3:
 			velocity = ladder.into() * walk_speed
@@ -532,12 +532,12 @@ func _let_go(ladder: Ladder, jumped: bool, side := 0.0) -> void:
 		return
 	var right := ladder.into().cross(Vector3.UP).normalized()
 	velocity = -ladder.into() * (1.2 if absf(side) > 0.3 else 2.5) + right * signf(side) * (2.5 if absf(side) > 0.3 else 0.0) \
-		+ Vector3.UP * 2.6   # (0.40.30: a hop back, was 1.5, which read as just dropping)
+		+ Vector3.UP * 2.6   # (0.40.31: a hop back, was 1.5, which read as just dropping)
 
 
 ## Space while moving into cover: vaults over it (thin cover) or climbs onto it (ledges, wide tops) if there's
 ## room. False = nothing to vault. Plain movement, so online it shows up for the others like any other move.
-## `in_air`: catching a ledge mid-jump (0.40.30), so a top just above the feet counts too.
+## `in_air`: catching a ledge mid-jump (0.40.31), so a top just above the feet counts too.
 func try_vault(in_air := false) -> bool:
 	var reach := vault_reach + (vault_sprint_reach if _sprinting or horizontal_speed() > walk_speed + 0.3 else 0.0)
 	var move := Vault.plan(self, -global_basis.z, (body_shape.shape as CapsuleShape3D).radius, stand_height,
@@ -550,7 +550,7 @@ func try_vault(in_air := false) -> bool:
 	_vault_duck = move["duck"]
 	_vault_path = move["path"]
 	_vault_t = 0.0
-	# (0.40.30: your speed carries through: a sprint vault is quicker, and you come out at the speed you went in, or
+	# (0.40.31: your speed carries through: a sprint vault is quicker, and you come out at the speed you went in, or
 	# walking pace onto a ledge, instead of stopping dead on it. Longer moves take a little longer.)
 	var path_len := (move["path"] as PackedVector3Array)[0].distance_to(move["path"][1]) \
 		+ (move["path"] as PackedVector3Array)[1].distance_to(move["path"][2])
@@ -629,7 +629,7 @@ func _update_camera_motion(delta: float, shake: float) -> void:
 		# On a ladder (0.32.1): the body rocks side to side and dips with each pull, two rungs a pull.
 		var pull := _climb_phase / (Ladder.RUNG_GAP * 2.0) * PI
 		bob = Vector3(sin(pull) * 0.018, -absf(sin(pull)) * 0.03 - _landing_dip, 0.0)
-	# Vaulting and climbing on (0.40.30): the eyes dip and tip a little, as if the body went over on its hands.
+	# Vaulting and climbing on (0.40.31): the eyes dip and tip a little, as if the body went over on its hands.
 	var vault_target := 0.0
 	if is_vaulting():
 		vault_target = sin(clampf(_vault_t, 0.0, 1.0) * PI)

@@ -672,8 +672,8 @@ func _section_jump() -> void:
 		await physics_frame
 		peak = maxf(peak, player.global_position.y)
 	var jump_height := peak - ground_y
-	# (0.40.30, owner: no jumping onto cars, whose bonnets are 0.86 m: about 0.8 m now, was 1 m)
-	_check(jump_height > 0.7 and jump_height < 0.86, "jump height %.2fm (0.40.30: about 0.8 m)" % jump_height)
+	# (0.40.31, owner: no jumping onto cars, whose bonnets are 0.86 m: about 0.8 m now, was 1 m)
+	_check(jump_height > 0.7 and jump_height < 0.86, "jump height %.2fm (0.40.31: about 0.8 m)" % jump_height)
 
 
 ## Vaulting (0.13.0): Space while walking into waist-high cover goes over it, chest-high climbs onto it,
@@ -789,7 +789,7 @@ func _walk_for(secs: float, jump_at := -1.0, hold := 0.05) -> float:
 	return top
 
 
-## Walking over things (0.40.30, owner: rubble "if you hold W ... you should be able to walk over it", and stuck on the
+## Walking over things (0.40.31, owner: rubble "if you hold W ... you should be able to walk over it", and stuck on the
 ## station's last stair): knee-high rubble is walked over, a stair ramp ending under a platform's lip is walked up,
 ## Space at a ledge mid-jump climbs it, and cars are climbed onto with Space but never jumped onto.
 func _section_step_over() -> void:
