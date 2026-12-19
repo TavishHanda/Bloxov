@@ -3209,6 +3209,9 @@ func _section_hideout_world() -> void:
 			too_big.append("%s %s" % [id, need.get_combined_minimum_size()])
 	char_screen.look_at_character(playing)
 	_check(too_big.is_empty(), "every character's page fits the screen %s" % [too_big])
+	# (0.40.38) the stash screen with the trader column still fits 720p without shrinking.
+	var stash_need: Vector2 = world.menu.screen.fit_need()
+	_check(stash_need.y <= 720.0 and stash_need.x <= 1280.0, "the stash screen fits 1280x720 (%s)" % stash_need)
 	var sent := Network.main.my_look
 	var who := Characters.character_of_look(sent, Operators.SLOTS.size())
 	_check(who == [playing, second_skin] and sent.ends_with(Characters.net_tag(Profile.characters)),
