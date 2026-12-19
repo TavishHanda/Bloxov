@@ -7,7 +7,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.40.30 (The Park: AI arrive over the raid)
+## 0.40.33 (The Park: AI arrive over the raid)
 The owner (2026-12-18, playtest: "I just spawned in and got jumped by like 5 people") picked "Riptide-like start,
 trickle in".
 - The park's zones now start 10 scavs (Hub 2, Coaster 2, Hotel 2, Frontier, Midway, Haunted, Splash 1 each, Gate
@@ -15,6 +15,49 @@ trickle in".
   spotters, all at 0:00). Frontlines starts 18, Riptide 17.
 - The rest of the same totals (31 scavs, 7 Raiders for the raid) come in over the raid: a scav every 25-40 s (was 40-60),
   Raiders at 3:20, 6:40 and 9:00. Volt and his spotters are unchanged.
+
+## 0.40.31 (Clean movement: jump, vault, ladders, rubble, stairs)
+The owner (2026-12-18): jumping and vaulting feel "clunky", "you shouldn't be able to just fully jump on cars", rubble
+should be walked over holding W, and walking up the station's steps got stuck at the last stair. Plan with numbers in
+the thread, measured with a ladder audit and a vault audit of all three maps.
+- **Walking over things:** steps up to knee high (0.6 m, was 0.35 m) are walked over, so rubble chunks no longer stop
+  you; the eyes ease up over a moment instead of popping. The station's steps end 0.26 m under the platform (the
+  slope made it 0.44 m from the feet): walked up now. Vaulting starts above that (0.6 m, was 0.5 m).
+- **Jumping:** about 0.8 m high (was 1 m), gravity x1.35 on the way down (less floaty), the
+  0.25 s jump cooldown counts from landing (was 0.45 s from takeoff, which ate quick jumps), and a press up to 0.2 s
+  before landing still jumps (was 0.15 s).
+- **Vaulting:** Space at cover vaults when walking in or standing facing it (W no longer needed); reach 0.9 m (was
+  0.7 m), 1.1 m sprinting. Space pressed or held in the air at a ledge climbs it. Your speed carries in and out (a
+  sprint vault takes 0.35 s, walking 0.45 s; climbing on 0.55 s, was 0.7 s, and you walk on instead of stopping dead).
+  One smooth move (`Vault.glide_at`) with a small dip and tilt of the view.
+- **Cars:** Space climbs you onto a car (owner: "make the vault on top instead of over"); a jump from the ground
+  doesn't reach a car roof.
+- **Ladders:** climbing out at the top is one glide that hands you off walking (it raced, stopped dead and bobbed over
+  the floor); getting on from the top takes 0.7 s (was 0.5 s, a 180-degree spin); no sideways glide after grabbing;
+  climbing eases in and out over about 0.1 s (was 0.05 s); Space lets go with a small hop back (up 2.6 m/s, was 1.5).
+- Smoke test `step_over`: rubble walked over, a 0.75 m wall not, the station's lip, a ledge caught mid-jump, a car
+  climbed onto with Space and not jumped onto. `jump` now expects about 0.8 m.
+## 0.40.30 (Loading screens for every map)
+The owner (2026-12-18): every raid showed the Frontlines picture, which was confusing. Riptide (the Leviathan from
+the sea, storm look) and The Park (bumper cars, wheel and tower, dusk look) now have their own loading picture and
+map name (`LoadingScreen.MAP_SCREENS`, picked by `RaidMap.scene_path`; owner picked Riptide B, Park A). Frontlines
+is unchanged. Pictures come from `tools/render_loading.gd`.
+
+## 0.40.29 (The garage lines up)
+The owner (2026-12-18): the garage "just sits in the corner looking in one direction, not even flush in the corner",
+when every other way out of the hall is a straight tunnel. Three layouts were drawn (project file
+`hideout/garage-entrance/options.png`); the owner picked A, straight out of the corner.
+- The garage tunnel now runs straight out from the hall's middle through the north-east corner (`GARAGE_D` in
+  `art_source/scripts/make_hideout.py`), its concrete mouth set into the rock like the other four, so from the war
+  table you look straight down it at the truck and its shutter. Everything in it (bay lines, shutter, tyres, toolbench,
+  crates, generator, work lamps, the truck's spot and its USE spot) is placed along it with `garage_at(u, a)`.
+- The quests board moved a little west (3.2, -7.2), out of the line from the war table down the garage.
+- A tunnel on the slant gets collision boxes turned along it (`Tunnel.rows`), not their axis-aligned bounds (which
+  would have filled it). The generator can stand turned (`LIFE` `generator_dir`: its fan, guard and exhaust follow,
+  and the crew's mechanic kneels on its near side).
+- Nav and roof re-baked. Looks only: nothing synced, nothing on the server, no gameplay change.
+- The smoke test's watchdog is 900 game seconds (was 600): the test now runs about 550, and a Windows CI run hit the
+  limit part-way through with no error.
 
 ## 0.40.28 (AI cleanup: bug fixes)
 The owner (2026-12-18) asked for the AI of every enemy to be cleaned up so it feels real ("scavs need to be easy, but

@@ -37,10 +37,12 @@ const MEDS_HOLD_TIME := 0.35
 const MEDS_REPEAT_TIME := 0.5
 ## Jumping (0.18.3, owner: "fix jumping, it just feels bad"): a press this long before landing still jumps, and you
 ## can still jump this long after walking off an edge; ledges up to STEP_HEIGHT are stepped onto; only a landing faster
-## than SLOW_LANDING_SPEED (a drop of about 1.3 m) slows you down after.
-const JUMP_BUFFER := 0.15
+## than SLOW_LANDING_SPEED (a drop of about 1 m) slows you down after.
+## 0.40.31 (owner: rubble "you should be able to walk over it", and stuck on the station's last stair): steps up to knee
+## high (0.35 until then; rubble chunks are 0.35-0.6 m), smoothed for the eyes (STEP_EASE).
+const JUMP_BUFFER := 0.2
 const COYOTE_TIME := 0.12
-const STEP_HEIGHT := 0.35
+const STEP_HEIGHT := 0.6
 const STEP_HOLD := 0.15
 const SLOW_LANDING_SPEED := 5.0
 ## On the game server, each player in a raid is a proxy: a body the AI can see, hear, shoot and bash, moved by the
@@ -471,12 +473,14 @@ func _physics_process(delta: float) -> void:
 	_step_hold_left -= delta
 	var on_floor := is_on_floor() or _step_hold_left > 0.0
 	if not on_floor:
-		velocity += get_gravity() * delta
+		velocity += get_gravity() * delta * (fall_gravity_multiplier if velocity.y < 0.0 else 1.0)
 		_fall_speed = maxf(_fall_speed, -velocity.y)
 	_jump_cooldown_left -= delta
 	_landing_left -= delta
 	_jump_buffer_left -= delta
 	_coyote_left = COYOTE_TIME if on_floor else _coyote_left - delta
+	if on_floor and velocity.y <= 0.0 and _jump_cooldown_left > jump_cooldown:
+		_jump_cooldown_left = jump_cooldown   # (0.40.31: counted from landing)
 
 	var input_dir := Vector2.ZERO
 	if takes_input():
@@ -484,15 +488,22 @@ func _physics_process(delta: float) -> void:
 		if Input.is_action_just_pressed("jump"):
 			_jump_buffer_left = JUMP_BUFFER
 		var can_jump := on_floor or (_coyote_left > 0.0 and velocity.y <= 0.0)
-		if _jump_buffer_left > 0.0 and can_jump and not downed and not is_vaulting():
+		# Vaulting (0.40.31, owner: "clunky"): Space at cover goes over it walking in OR standing facing it (not backing
+		# off it); in the air, Space pressed or held at a ledge climbs it (a jump that falls short catches the edge).
+		var vault_ok := not is_prone and not is_healing() and not downed and stamina >= jump_cost and input_dir.y <= 0.3
+		if not on_floor and vault_ok and _coyote_left <= 0.0 and velocity.y > -8.0 \
+				and (_jump_buffer_left > 0.0 or Input.is_action_pressed("jump")) and input_dir.y < -0.3 and try_vault(true):
 			_jump_buffer_left = 0.0
-			if on_floor and input_dir.y < -0.3 and not is_prone and not is_healing() and stamina >= jump_cost and try_vault():
+			_use_stamina(jump_cost)
+		elif _jump_buffer_left > 0.0 and can_jump and not downed and not is_vaulting():
+			_jump_buffer_left = 0.0
+			if on_floor and vault_ok and try_vault():
 				_use_stamina(jump_cost)
 			elif is_crouching:
 				set_crouching(false)
 			elif _jump_cooldown_left <= 0.0 and stamina >= jump_cost:
 				velocity.y = jump_velocity
-				_jump_cooldown_left = jump_cooldown
+				_jump_cooldown_left = 10.0   # (counts down from landing)
 				WorldSounds.own(self, WorldSounds.JUMP, -10.0)
 				_coyote_left = 0.0
 				_use_stamina(jump_cost)
@@ -623,7 +634,11 @@ func _step_up(horizontal: Vector3, delta: float) -> void:
 	var rise: float = hit["position"].y - feet.y + 0.02
 	if rise > STEP_HEIGHT + 0.02 or test_move(global_transform, Vector3.UP * rise):
 		return
+	# (0.40.31: and room to walk on once up there, so a knee-high ledge under a window doesn't lift you into the wall)
+	if rise > 0.3 and test_move(global_transform.translated(Vector3.UP * (rise + 0.04)), horizontal.normalized() * 0.2):
+		return
 	global_position.y += rise
+	_step_ease += rise   # (the eyes follow over a moment: walking up over rubble, not popping up onto it)
 	velocity = Vector3(horizontal.x, 0.0, horizontal.z)
 	_step_hold_left = STEP_HOLD   # (walk on over the edge at that height, as if on the floor)
 
