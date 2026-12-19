@@ -910,7 +910,7 @@ def kiosk_roof(m, row, owner=None):
         frustum(m, (c[0], c[1] + 1.08, c[2]), 0.38, 0.0, 0.42, "pk_plush_pink", sides=8)
     elif t == "cup":                  # a drink cup, lid and straw
         frustum(m, c, 0.26, 0.36, 0.85, "pk_cloth_cream", sides=8, top=False)
-        frustum(m, (c[0], c[1] + 0.85, c[2]), 0.4, 0.36, 0.1, "pk_steel_red", sides=8)
+        frustum(m, (c[0], c[1] + 0.83, c[2]), 0.4, 0.36, 0.12, "pk_steel_red", sides=8)   # (sat 2 cm down on the rim)
         rod(m, (c[0] + 0.08, c[1] + 0.95, c[2]), (c[0] + 0.2, c[1] + 1.5, c[2] + 0.06), 0.05, "pk_steel_red")
     elif t == "hotdog":               # a hot dog in its bun, on a stand
         n = rot((1, 0, 0) if d[0] == 0 else (0, 0, 1), k["yaw"], 0.0)

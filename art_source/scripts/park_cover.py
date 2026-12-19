@@ -260,7 +260,7 @@ def util_cart(m, row):
     f.box(0.0, (y + H - 0.02) / 2, -L / 2 + 0.07, W - 0.16, H - 0.02 - y, 0.04, "pk_steel_yellow")
     f.cyl(0.1, y + 0.08, -L / 2 + 0.45, 0.08, 0.7, "pk_tarp_green", axis="z", sides=8)
     f.box(-0.3, y + 0.06, -L / 2 + 0.45, 0.3, 0.12, 0.45, "pk_steel_red")            # a toolbox
-    f.box(0.0, 1.055, -0.5, W - 0.25, 0.09, 0.1, "pk_rubber")                        # (the seat back's foot)
+    f.box(0.0, 1.05, -0.5, W - 0.3, 0.1, 0.07, "pk_rubber")       # (the seat back's foot: inset, its faces clear of the back's)
     return True
 
 
