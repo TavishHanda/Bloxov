@@ -825,6 +825,8 @@ def build(name):
     STYLES.update(park_shops.STYLES)
     import park_cover                              # (park cover round: the lawns' park furniture)
     STYLES.update(park_cover.STYLES)
+    import park_furniture                          # (park round 2: the buildings' interiors, fu_* kinds)
+    STYLES.update(park_furniture.STYLES)
     zone = zone_module(name)
     if zone is not None:
         STYLES.update(getattr(zone, "STYLES", {}))

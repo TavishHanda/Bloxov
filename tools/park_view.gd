@@ -7,6 +7,18 @@ extends SceneTree
 
 ## name -> [camera position (layout metres u, height, v), look-at point (u, height, v), field of view]
 const VIEWS := {
+	# park round 2 (interiors), agent F: the hotel
+	"f_hotel_room": [Vector3(13.4, 5.7, 113.3), Vector3(6, 4.6, 109), 75.0],
+	"f_hotel_room_e": [Vector3(18.6, 9.2, 108.8), Vector3(25, 8.2, 112), 75.0],
+	"f_hotel_lobby": [Vector3(16, 1.7, 192.5), Vector3(9, 0.8, 182), 75.0],
+	"f_hotel_desk": [Vector3(16, 1.7, 176), Vector3(17, 0.9, 166), 70.0],
+	"f_hotel_diner": [Vector3(19.5, 1.7, 196), Vector3(23, 0.8, 236), 70.0],
+	"f_hotel_kitchen": [Vector3(12.5, 1.7, 196), Vector3(6, 0.8, 226), 70.0],
+	"f_hotel_kitchen_s": [Vector3(12, 1.7, 244), Vector3(5, 0.8, 256), 70.0],
+	"f_hotel_office": [Vector3(19, 1.7, 117), Vector3(25, 0.8, 106), 75.0],
+	"f_hotel_manager": [Vector3(13, 1.7, 103), Vector3(6, 0.9, 93), 75.0],
+	"f_hotel_gift": [Vector3(13, 1.7, 105.5), Vector3(6, 0.9, 122), 75.0],
+	"f_hotel_lounge": [Vector3(13, 1.7, 128.5), Vector3(6, 0.9, 150), 75.0],
 	# art step 2, agent C (rides): head-height and close views of the set-pieces
 	"c_wheel": [Vector3(220, 1.7, 200), Vector3(268, 18, 168), 60.0],
 	"c_wheel_gondola": [Vector3(262, 2.3, 178), Vector3(266, 3, 168), 70.0],
