@@ -76,7 +76,8 @@ C = {name: i for i, (name, _) in enumerate(COLOURS)}
 GROUND_COLOURS = ("paving", "path", "asphalt", "lawn")   # (art pass) flat paint in these is drawn by the ground's shader
 
 boxes = []          # (cx, cy, cz, sx, sy, sz, yaw, pitch, colour, flag) in Godot metres
-loot = []           # (name, kind, x, y, z, yaw, table, place)
+loot = []           # (name, kind, x, y, z, yaw, table, place, look)
+prop_boxes = []     # (park round 2) furniture that stops players only: Godot x, y, z, size x, y, z, yaw (BoxMap prop_boxes)
 ladders = []        # (x, y, z, yaw, height, place)
 extracts = []       # (name, label, x, y, z[, power switch id])
 player_spawns = []  # (x, y, z)
@@ -414,10 +415,31 @@ def boxes_meta_kind(kind):
     box_meta[-1][1] = kind
 
 
-def add_loot(place, kind, u, y, v, yaw=0.0, table=None):
+def add_loot(place, kind, u, y, v, yaw=0.0, table=None, look=None):
+    """A loot spot. `look` (park round 2, as Riptide's LOOT_LOOKS) names the container's model from
+    LootContainer.LOOKS (filing, kitchen, toolbox...): its front faces -v at yaw 0 (back to a wall on its +v side),
+    +v at 180, -u at 90, +u at -90; the kind still picks the loot table."""
     n = sum(1 for item in loot if item[0].startswith(place + "_")) + 1
     x, z = G(u, v)
-    loot.append((f"{place}_{kind.capitalize()}{n}", kind, x, y, z, yaw, table or kind, place))
+    loot.append((f"{place}_{kind.capitalize()}{n}", kind, x, y, z, yaw, table or kind, place, look))
+
+
+def prop(u0, y0, v0, u1, y1, v1, kind, colour="wood"):
+    """(Park round 2) A piece of furniture: drawn by the model as `kind` (looks only), and a box on BoxMap's props layer
+    that stops players only (BoxMap `prop_boxes`, as on Old Bloxov): the AI's paths, shots and eyes pass as before, so
+    the navigation bake doesn't change."""
+    box(u0, y0, v0, u1, y1, v1, colour, solid=False, kind=kind)
+    u0, u1 = min(u0, u1), max(u0, u1)
+    y0, y1 = min(y0, y1), max(y0, y1)
+    v0, v1 = min(v0, v1), max(v0, v1)
+    x, z = G((u0 + u1) / 2, (v0 + v1) / 2)
+    if y1 - y0 > 0.25:
+        prop_boxes.append((x, (y0 + y1) / 2, z, u1 - u0, y1 - y0, v1 - v0, 0.0))
+
+
+def deco(u0, y0, v0, u1, y1, v1, kind, colour="wood"):
+    """(Park round 2) A small thing on furniture or a wall (looks only, nothing to bump into)."""
+    box(u0, y0, v0, u1, y1, v1, colour, solid=False, kind=kind)
 
 
 def spawn(u, v, y=0.0):
@@ -2666,7 +2688,9 @@ def write_scene():
             "colors = PackedColorArray(" + ", ".join(f"{fmt(r)}, {fmt(g)}, {fmt(b)}, 1" for _, (r, g, b) in COLOURS) + ")",
             "boxes = PackedFloat32Array(" + ", ".join(fmt(v) for b in drawn for v in b) + ")",
             "colour_names = PackedStringArray(" + ", ".join(f'"{name}"' for name, _ in COLOURS) + ")",
-            f"terrain_colour = {C['paving']}"] + (['ground_material = ExtResource("12_ground")'] if ground_built else []) + [
+            f"terrain_colour = {C['paving']}"] + (
+            ["prop_boxes = PackedFloat32Array(" + ", ".join(fmt(v) for b in prop_boxes for v in b) + ")"]
+            if prop_boxes else []) + (['ground_material = ExtResource("12_ground")'] if ground_built else []) + [
             "terrain_xs = PackedFloat32Array(" + ", ".join(fmt(x) for x in xs) + ")",
             "terrain_zs = PackedFloat32Array(" + ", ".join(fmt(z) for z in zs) + ")",
             "terrain_heights = PackedFloat32Array(" + ", ".join(fmt(h) for h in hs) + ")",
@@ -2687,9 +2711,10 @@ def write_scene():
         out += [f'[node name="Ladder{i + 1}" parent="Level/Ladders" instance=ExtResource("{ids["ladder"]}")]',
                 f"transform = {xform(x, y, z, yaw)}", f"height = {fmt(height)}", f'metadata/place = "{place}"', ""]
     out += ['[node name="Loot" type="Node3D" parent="."]', ""]
-    for name, kind, x, y, z, yaw, table, place in loot:
+    for name, kind, x, y, z, yaw, table, place, look in loot:
         out += [f'[node name="{name}" parent="Loot" instance=ExtResource("{ids[kind]}")]',
                 f"transform = {xform(x, y, z, yaw)}", f'metadata/place = "{place}"']
+        out += ([f'metadata/look = "{look}"'] if look else [])
         out += ([f'loot_table = "{table}"'] if table != kind else []) + [""]
     out += ['[node name="Extracts" type="Node3D" parent="."]', ""]
     for name, title, x, y, z, *power in extracts:
