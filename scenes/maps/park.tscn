@@ -135,7 +135,7 @@ open_delay = 20
 [node name="Models" type="Node3D" parent="Level"]
 
 [node name="park_backlot" parent="Level/Models" instance=ExtResource("m_park_backlot")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 122, 0, -121)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 119, 0, -121)
 script = ExtResource("m_pixel")
 
 [node name="park_coaster" parent="Level/Models" instance=ExtResource("m_park_coaster")]
@@ -151,7 +151,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 98, 0, -4)
 script = ExtResource("m_pixel")
 
 [node name="park_frontier" parent="Level/Models" instance=ExtResource("m_park_frontier")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -42, 0, 76)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -41, 0, 77)
 script = ExtResource("m_pixel")
 
 [node name="park_gate" parent="Level/Models" instance=ExtResource("m_park_gate")]
@@ -171,19 +171,19 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 0, -8)
 script = ExtResource("m_pixel")
 
 [node name="park_lake" parent="Level/Models" instance=ExtResource("m_park_lake")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 157, 0, 37)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 157, 0, 35)
 script = ExtResource("m_pixel")
 
 [node name="park_midway" parent="Level/Models" instance=ExtResource("m_park_midway")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 63, 0, 76)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 62, 0, 76)
 script = ExtResource("m_pixel")
 
 [node name="park_north" parent="Level/Models" instance=ExtResource("m_park_north")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 54, 0, -92)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 53, 0, -91)
 script = ExtResource("m_pixel")
 
 [node name="park_north_west" parent="Level/Models" instance=ExtResource("m_park_north_west")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -91, 0, -93)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -90, 0, -94)
 script = ExtResource("m_pixel")
 
 [node name="park_outside_e" parent="Level/Models" instance=ExtResource("m_park_outside_e")]
@@ -211,7 +211,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 97, 0, -8)
 script = ExtResource("m_pixel")
 
 [node name="park_splash" parent="Level/Models" instance=ExtResource("m_park_splash")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 114, 0, 92)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 112, 0, 91)
 script = ExtResource("m_pixel")
 
 [node name="park_tunnel" parent="Level/Models" instance=ExtResource("m_park_tunnel")]
@@ -219,7 +219,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -37, 0, -86)
 script = ExtResource("m_pixel")
 
 [node name="park_west" parent="Level/Models" instance=ExtResource("m_park_west")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -116, 0, 51)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -115, 0, 53)
 script = ExtResource("m_pixel")
 
 [node name="Ladders" type="Node3D" parent="Level"]

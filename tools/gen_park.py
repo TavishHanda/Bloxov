@@ -2550,6 +2550,18 @@ def assign_models():
     return out
 
 
+# Model origins pinned (park cover, 2026-12-19): the make_park_<zone>.py scripts place some pieces (false fronts,
+# boards, signs) in hard-coded local metres ("x = u - 65, z = v - 233"), so a model's origin must not move when its
+# box set (and so its middle) changes. New models fall back to the middle of their boxes.
+MODEL_ORIGIN = {"park_backlot": (119, -121), "park_coaster": (-40, -83), "park_drop_tower": (0, -98),
+                "park_east": (98, -4), "park_frontier": (-41, 77), "park_gate": (1, 130), "park_highway": (0, -165),
+                "park_hotel": (-153, 0), "park_hub": (-10, -8), "park_lake": (157, 35), "park_midway": (62, 76),
+                "park_north": (53, -91), "park_north_west": (-90, -94), "park_outside_e": (1030, 0),
+                "park_outside_n": (-325, -1030), "park_outside_s": (-348, 1030), "park_outside_w": (-1030, -33),
+                "park_parking": (0, 155), "park_sky_wheel": (97, -8), "park_splash": (112, 91), "park_tunnel": (-37, -86),
+                "park_west": (-115, 53)}
+
+
 def write_models(owner):
     """art_source/buildings/<model>.json for every model, park_ground.json for the ground; returns
     {model: origin (x, z)} and the boxes with the flags the scene gets (a model's boxes hidden once it's built)."""
@@ -2564,6 +2576,7 @@ def write_models(owner):
         xs = [v for i in ids for v in _box_bounds(boxes[i])[0::2]]
         zs = [v for i in ids for v in _box_bounds(boxes[i])[1::2]]
         ox, oz = round((min(xs) + max(xs)) / 2), round((min(zs) + max(zs)) / 2)
+        ox, oz = MODEL_ORIGIN.get(m, (ox, oz))
         origins[m] = (ox, oz)
         bx0, bz0, bx1, bz1 = min(xs) - 1.0, min(zs) - 1.0, max(xs) + 1.0, max(zs) + 1.0
         rows = []
