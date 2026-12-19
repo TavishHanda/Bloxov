@@ -300,7 +300,7 @@ func _build_gems() -> Control:
 		var lines := UiKit.margin(card, 12)
 		lines.alignment = BoxContainer.ALIGNMENT_END
 		var ribbon := "POPULAR" if i == 1 else "BEST VALUE" if i == WalletRules.GEM_PACKS.size() - 1 else ""
-		# (0.40.31, owner: the tiny yellow tags "look a little weird") a brass banner across the top, in the big font.
+		# (0.40.32, owner: the tiny yellow tags "look a little weird") a brass banner across the top, in the big font.
 		var tag := UiKit.tag(ribbon if ribbon != "" else " ", HudStyle.BRASS)
 		tag.size_flags_horizontal = Control.SIZE_FILL
 		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

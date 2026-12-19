@@ -56,7 +56,7 @@ func _init(menu: Node) -> void:
 	columns.add_theme_constant_override("separation", 10)
 	margin.add_child(columns)
 
-	# (0.40.31, the SHOP's look) Left: a card per character with their picture and a PLAYING / LOCKED tag.
+	# (0.40.32, the SHOP's look) Left: a card per character with their picture and a PLAYING / LOCKED tag.
 	var left := _panel(columns, SIDE_WIDTH)
 	left.add_child(_heading("CHARACTERS"))
 	for id: String in Characters.ORDER:
@@ -316,7 +316,7 @@ func refresh() -> void:
 	for child in _skins.get_children():
 		child.queue_free()
 	for option: String in Characters.SKINS[showing]:
-		# (0.40.31) A tile with the skin's picture, edged and tinted in its rarity's colour (the owner liked the
+		# (0.40.32) A tile with the skin's picture, edged and tinted in its rarity's colour (the owner liked the
 		# colours), a lock on shop skins you don't own. Pressing a locked one tries it on.
 		var b := Button.new()
 		b.name = "Skin_" + option

@@ -2501,7 +2501,7 @@ func _fill_quests(trader: String, lv: int, into: VBoxContainer = null) -> void:
 func _quest_row(id: String, into: VBoxContainer) -> void:
 	var quest: Dictionary = Quests.LIST[id]
 	var done := Profile.quests_done.has(id)
-	# (0.40.31, the SHOP's look) each quest on its own dark card, the words in the pixel font, a bar for progress.
+	# (0.40.32, the SHOP's look) each quest on its own dark card, the words in the pixel font, a bar for progress.
 	var card := PanelContainer.new()
 	card.name = "Quest_" + id
 	card.add_theme_stylebox_override("panel", UiKit.box(HudStyle.DEEP, Color.BLACK, 2, 2, 8))

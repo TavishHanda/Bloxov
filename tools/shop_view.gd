@@ -30,7 +30,7 @@ func _initialize() -> void:
 			await process_frame
 		root.get_viewport().get_texture().get_image().save_png(out + id + ".png")
 		print("saved ", out + id + ".png")
-	# (0.40.31) the character and trader screens, in the same look.
+	# (0.40.32) the character and trader screens, in the same look.
 	for screen: String in ["characters", "traders"]:
 		hideout.show_screen(screen)
 		for i in 8:

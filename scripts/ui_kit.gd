@@ -1,6 +1,6 @@
 class_name UiKit
 extends RefCounted
-## Pieces for the hideout's menu screens in the SHOP's look (0.40.27 SHOP, shared since 0.40.31 with the character
+## Pieces for the hideout's menu screens in the SHOP's look (0.40.27 SHOP, shared since 0.40.32 with the character
 ## and trader screens): buttons with a pixel icon, flat boxes, soft glows, pixel-font text, skin pictures.
 
 const PORTRAITS := "res://assets/textures/skins/%s_%s.png"
