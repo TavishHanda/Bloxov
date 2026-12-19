@@ -121,7 +121,7 @@ func _update_footsteps(delta: float) -> void:
 		Surfaces.step(self, STEP_DB, true, 0.9, STEP_UNIT_SIZE, footstep_range)
 
 
-## Looking around a spot (0.40.32): a sweep either side of `_look_center` with pauses (scav_base.gd).
+## Looking around a spot (0.40.35): a sweep either side of `_look_center` with pauses (scav_base.gd).
 func _look_around(delta: float) -> void:
 	if is_nan(_look_center):
 		_look_center = rotation.y
@@ -149,7 +149,7 @@ func _start_hunt() -> void:
 ## Hunting: walk to a spot near where it lost you, look around there a moment, pick the next.
 func _hunt(delta: float) -> Vector3:
 	if _hunt_point == Vector3.INF or _hunt_pause > 0.0:
-		_look_around(delta)   # (0.40.32: a sweep with pauses, not a spin)
+		_look_around(delta)   # (0.40.35: a sweep with pauses, not a spin)
 		_hunt_pause -= delta
 		if _hunt_pause <= 0.0:
 			_look_center = NAN   # (the next pause looks round from where it faces then)

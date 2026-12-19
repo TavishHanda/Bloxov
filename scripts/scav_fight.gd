@@ -303,7 +303,7 @@ func _decide(sees: bool, to_target: Vector3, dist: float) -> void:
 		elif _since_threat > lull_time and randf() < flank_chance and not is_hurt():
 			_try_flank(to_target, dist)   # (takes cover instead if there's no hidden spot to flank to)
 		else:
-			# (0.40.32, owner: just shot, it doesn't walk off to cover a long way away: close cover or it fights)
+			# (0.40.35, owner: just shot, it doesn't walk off to cover a long way away: close cover or it fights)
 			_try_take_cover(HIT_COVER_RADIUS if was_hit else -1.0)
 		if _cover_phase != Cover.NONE:
 			tactic = Tactic.FLANK if _cover_phase == Cover.FLANKING else Tactic.COVER
@@ -363,7 +363,7 @@ func _close_in(delta: float, goal: Vector3, to_goal: Vector3) -> Vector3:
 			_try_take_cover()   # nothing closer: at least get out of your sight
 			if (_cover_phase == Cover.MOVING
 					and _flat(_cover_point - goal).length() > _flat(global_position - goal).length() + 1.0):
-				_cover_phase = Cover.NONE   # (0.40.32, owner: closing in, it never backs away to hide)
+				_cover_phase = Cover.NONE   # (0.40.35, owner: closing in, it never backs away to hide)
 			if _cover_phase != Cover.NONE:
 				return Vector3.ZERO
 	_face(to_goal, delta)
@@ -507,7 +507,7 @@ func _start_heal() -> void:
 	Effects.sound_at(get_tree().current_scene, HEAL_SOUND, global_position, -6.0, 0.1, 1.0, 6.0, 20.0)
 
 
-## Cover runs (0.40.32, owner): how often it re-checks on the way, how far off (in seconds of running) the cover must
+## Cover runs (0.40.35, owner): how often it re-checks on the way, how far off (in seconds of running) the cover must
 ## still be for it to fire back instead of just running, the accuracy of those rushed shots, how much faster a badly
 ## hurt AI goes, and how far it looks for cover right after a hit (about 6 m of walking at most).
 const RUN_CHECK := 0.5
@@ -644,7 +644,7 @@ func _update_cover(delta: float, sees: bool, to_target: Vector3, dist: float) ->
 		# walking to cover while shooting at you). The last step in it turns to face you.
 		# Except out in the open after trading shots (0.12.37, owner: "they shoot a few times then run to cover,
 		# which is unrealistic"): there it strafes over still shooting at you.
-		# Re-checks every RUN_CHECK s (0.40.32, owner: a shot scav walked 5-7 s to cover and never fired back): it sees
+		# Re-checks every RUN_CHECK s (0.40.35, owner: a shot scav walked 5-7 s to cover and never fired back): it sees
 		# you in range with the cover still a couple of seconds off, so it fires back on the way (rushed shots).
 		var run_speed := move_speed * (HURT_RUN_SPEED if is_hurt() else 1.0)   # (badly hurt: it hurries)
 		_run_check_left -= delta
@@ -686,7 +686,7 @@ func _update_cover(delta: float, sees: bool, to_target: Vector3, dist: float) ->
 			_cover_hold_left = cover_hold_time * (1.5 if is_hurt() else 1.0)   # badly hurt: stays down a bit longer
 		return move
 	if _cover_phase == Cover.HEALING:
-		# (0.40.32, owner: it turns to you if you show up, and stops patching up to fight if you come close)
+		# (0.40.35, owner: it turns to you if you show up, and stops patching up to fight if you come close)
 		if sees and dist < close_fight_range:
 			_cover_phase = Cover.NONE
 			return Vector3.ZERO
@@ -697,7 +697,7 @@ func _update_cover(delta: float, sees: bool, to_target: Vector3, dist: float) ->
 	if _cover_phase == Cover.PEEKING:
 		return _update_peek(delta, sees, to_target, dist)
 	if sees and dist < close_fight_range:
-		# Holding in cover and you walk up on it (0.40.32, owner): it fights instead of waiting out the hold.
+		# Holding in cover and you walk up on it (0.40.35, owner): it fights instead of waiting out the hold.
 		_cover_phase = Cover.NONE
 		_cover_cooldown_left = cover_cooldown
 		return Vector3.ZERO
@@ -869,7 +869,7 @@ func _fire_at_target(dist: float) -> void:
 	if _flinch_left > 0.0:
 		chance -= flinch_accuracy_penalty
 	if _run_and_gun and _cover_phase == Cover.MOVING:
-		chance *= RUN_AND_GUN_ACCURACY   # (0.40.32: firing back on the move to cover is rushed)
+		chance *= RUN_AND_GUN_ACCURACY   # (0.40.35: firing back on the move to cover is rushed)
 	chance *= _settling_in()
 	var hit := randf() < chance
 

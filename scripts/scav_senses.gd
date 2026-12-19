@@ -2,7 +2,7 @@ extends "res://scripts/scav_base.gd"
 ## The AI's senses: seeing and spotting players, hearing noises, alerting and calling others, its voice.
 
 const BARK_HEAR_RANGE := 50.0
-## Held back on alert: how far either side of the trouble it looks (0.40.32).
+## Held back on alert: how far either side of the trouble it looks (0.40.35).
 const HOLD_LOOK_SPAN := 0.5
 ## Gunshots carry this share of their noise radius to the AI (0.20.10, owner: AI came from too far). Whether a shot
 ## alarms them (alarm_noise) still uses the full radius.
@@ -250,7 +250,7 @@ func _hold_alert(pos: Vector3) -> void:
 	_goal = pos
 	if state != State.SEARCH:
 		_set_state(State.SEARCH)
-	# (0.40.32, owner: it turns to the trouble and keeps watching that way, a small sweep, no snap and no spin)
+	# (0.40.35, owner: it turns to the trouble and keeps watching that way, a small sweep, no snap and no spin)
 	_look_toward(pos, HOLD_LOOK_SPAN)
 
 

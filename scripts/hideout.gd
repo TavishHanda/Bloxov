@@ -2501,8 +2501,14 @@ func _fill_quests(trader: String, lv: int, into: VBoxContainer = null) -> void:
 func _quest_row(id: String, into: VBoxContainer) -> void:
 	var quest: Dictionary = Quests.LIST[id]
 	var done := Profile.quests_done.has(id)
+	# (0.40.32, the SHOP's look) each quest on its own dark card, the words in the pixel font, a bar for progress.
+	var card := PanelContainer.new()
+	card.name = "Quest_" + id
+	card.add_theme_stylebox_override("panel", UiKit.box(HudStyle.DEEP, Color.BLACK, 2, 2, 8))
+	into.add_child(card)
 	var row := HBoxContainer.new()
-	into.add_child(row)
+	row.add_theme_constant_override("separation", 8)
+	card.add_child(row)
 	var text := VBoxContainer.new()
 	text.add_theme_constant_override("separation", 0)
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2512,13 +2518,14 @@ func _quest_row(id: String, into: VBoxContainer) -> void:
 	HudStyle.style_label(title, 20)
 	title.modulate.a = 0.5 if done else 1.0
 	text.add_child(title)
-	var about := Label.new()
-	about.text = "%s  Reward %s" % [quest["text"], Quests.reward_text(id)]
-	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	about.modulate = Color(1, 1, 1, 0.65)
-	about.add_theme_font_size_override("font_size", 12)
+	var about := UiKit.note(str(quest["text"]), HudStyle.INK_DIM, true)
 	text.add_child(about)
+	var reward := UiKit.note("REWARD %s" % Quests.reward_text(id), HudStyle.BRASS, true)
+	text.add_child(reward)
 	var count := int(quest["count"])
+	if not done and count > 1:
+		var progress := UiKit.bar(float(Quests.progress(id)) / count, HudStyle.EXTRACT, 8.0)
+		text.add_child(progress)
 	if done or quest["kind"] != "hand_in":
 		var status := Label.new()
 		status.text = "DONE" if done else "%d/%d" % [Quests.progress(id), count]

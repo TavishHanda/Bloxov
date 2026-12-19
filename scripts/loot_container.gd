@@ -119,9 +119,30 @@ func _apply_look() -> void:
 		PixelModel.make_crisp(model)
 
 
+## Searchable props the building models leave out for the game to draw (0.40.27, owner: the built-in drawers, lockers
+## and trunks should open too): their box kind (make_building.py LOOT_PROP_KINDS) -> the loot look drawn in their box.
+## Wide ones get a row of them (a bank of lockers, a motel dresser as two).
+const PROP_LOOKS := {
+	"file_cabinet": "filing", "jo_filing": "filing", "record_cabinet": "dresser", "plan_chest": "dresser",
+	"rx_drawers": "filing", "motel_nightstand": "dresser", "motel_dresser": "dresser", "fc_drawers": "dresser",
+	"vanity": "dresser", "toy_chest": "chest", "trunk": "chest", "cabin_trunk": "chest", "tc_footlocker": "chest",
+	"cabin_loft_crates": "cargo_crate", "supply_crates": "hard_case", "ammo_crates": "hard_case",
+	"ammo_cans": "hard_case", "hall_lockers": "locker", "fc_wardrobe": "wardrobe", "tc_hutch": "wardrobe",
+	"gr_toolchest": "toolbox", "small_safe": "safe",
+}
+## Which way a prop's front faces (`prop_front`, in its own frame) -> the turn that points a loot model's front (-z) there.
+const FRONT_YAW := {"-z": 0.0, "+z": PI, "+x": -PI / 2.0, "-x": PI / 2.0}
+
+
+## The loot look a prop is drawn with ("" when its building model draws it).
+func prop_look() -> String:
+	return String(PROP_LOOKS.get(String(get_meta("prop_kind", "")), "")) if has_meta("prop") else ""
+
+
 ## A prop of a building's model you can search (0.18.4, owner: anything that looks lootable is lootable): the model
 ## already draws it, so this is only its box (`prop`: its size; it stands on the floor), with no model of its own.
 ## It's on the interactable layer only: the map's own box for it (if any) is what you bump into.
+## (0.40.27) Unless the building leaves it out (`prop_kind`): then a loot look fills its box, facing `prop_front`.
 func _apply_prop(size: Vector3) -> void:
 	collision_layer = 8
 	for child in get_children():
@@ -133,6 +154,58 @@ func _apply_prop(size: Vector3) -> void:
 		else:
 			remove_child(child)
 			child.queue_free()
+	var look := prop_look()
+	if look == "" or DisplayServer.get_name() == "headless":
+		return
+	var front := String(get_meta("prop_front", "-z"))
+	var yaw: float = FRONT_YAW.get(front, 0.0)
+	var across_x := front.ends_with("z")   # (its width runs along x when it faces along z)
+	var width := size.x if across_x else size.z
+	var depth := size.z if across_x else size.x
+	var base: Vector3 = LOOKS[look][1]
+	var count := maxi(1, roundi(width / base.x))
+	var each := width / count
+	var holder := Node3D.new()
+	holder.name = "Model"
+	holder.rotation.y = yaw
+	add_child(holder)
+	var scene := load("res://assets/models/loot/%s.glb" % look) as PackedScene
+	for k in count:
+		var model: Node3D = scene.instantiate()
+		model.name = "Piece%d" % k
+		_stretch(model, Vector3(each / base.x, size.y / base.y, depth / base.z))
+		model.position = Vector3(-width / 2.0 + each * (k + 0.5), 0.0, 0.0)
+		holder.add_child(model)
+	PixelModel.make_crisp(holder)
+
+
+## Stretches a loot model to `by` without its lids and doors going askew when they swing: each moving part becomes a
+## piece of its own beside the body (they're built round their hinges, unturned) and every piece is stretched on its
+## own, so a lid turns as a whole instead of shearing inside a stretched parent.
+static func _stretch(model: Node3D, by: Vector3) -> void:
+	for pattern: String in ["Lid*", "Drawer*"]:
+		for node in model.find_children(pattern, "Node3D", true, false):
+			var piece := node as Node3D
+			var at := piece.global_transform if piece.is_inside_tree() else _local_to(model, piece)
+			piece.get_parent().remove_child(piece)
+			piece.owner = null
+			model.add_child(piece)
+			piece.transform = at
+	for node in model.find_children("*", "Node3D", true, false):
+		var piece := node as Node3D
+		piece.position *= by
+		if piece is MeshInstance3D:
+			piece.scale = by
+
+
+## `node`'s transform in `root`'s space (outside the tree, where there's no global transform yet).
+static func _local_to(root: Node3D, node: Node3D) -> Transform3D:
+	var t := node.transform
+	var p := node.get_parent() as Node3D
+	while p != null and p != root:
+		t = p.transform * t
+		p = p.get_parent() as Node3D
+	return t
 
 
 ## In the Godot editor (the script is @tool for this only): show the container's real model instead of the scene's
@@ -272,7 +345,7 @@ const LID_LOOKS: Array[String] = [
 func has_lid() -> bool:
 	if not find_children("Lid*", "Node3D", true, false).is_empty():
 		return true
-	return String(get_meta("look", "")) in LID_LOOKS
+	return String(get_meta("look", "")) in LID_LOOKS or prop_look() in LID_LOOKS
 
 
 ## The moving pieces of the model: "Lid" turns up and back round x, "LidF" (a carton's front flap) up and forward,
@@ -308,7 +381,7 @@ func set_open(open: bool) -> void:
 				.set_trans(Tween.TRANS_BACK if open else Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 			continue
 		var axis := "x"
-		var deg := 110.0
+		var deg := 85.0   # (a lid stops just short of upright: most stand against a wall it would swing into)
 		if String(lid.name).begins_with("LidY2"):
 			axis = "y"
 			deg = -100.0
@@ -316,7 +389,7 @@ func set_open(open: bool) -> void:
 			axis = "y"
 			deg = 100.0
 		elif String(lid.name).begins_with("LidF"):
-			deg = -110.0
+			deg = -110.0   # (a carton's front flap falls open forward, over the front)
 		var custom: Variant = lid.get("open_deg")   # (a dropped backpack's flap sets its own)
 		if custom != null:
 			deg = absf(float(custom)) * (1.0 if deg >= 0.0 else -1.0)

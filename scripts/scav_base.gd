@@ -458,7 +458,7 @@ const BOT_GIVE_UP := 4.0
 var killer_ai_id := 0
 
 
-## Looking around a spot (0.40.32, owner: no more constant-speed 360 spins): it sweeps up to `_look_span` either side
+## Looking around a spot (0.40.35, owner: no more constant-speed 360 spins): it sweeps up to `_look_span` either side
 ## of the way it faced when it started (`_look_center`, NAN = not started), with a short pause at each end.
 const LOOK_SPAN := 1.22   # (about 70 degrees)
 const LOOK_TURN := 1.6
@@ -469,7 +469,7 @@ var _look_hold := 0.0
 var _look_side := 1.0
 
 
-## Looks around facing `pos` (0.40.32): starts a fresh sweep centred on it, `span` either side.
+## Looks around facing `pos` (0.40.35): starts a fresh sweep centred on it, `span` either side.
 func _look_toward(pos: Vector3, span: float) -> void:
 	var d := _flat(pos - global_position)
 	if d.length() < 0.1:

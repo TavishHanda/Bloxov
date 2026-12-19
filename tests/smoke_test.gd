@@ -3184,6 +3184,22 @@ func _section_hideout_world() -> void:
 		and doll != null and doll.get_meta("who", "") == "" and (doll as PixelModel).outfit.values().all(func(v) -> bool: return v == second_skin)
 		and preview != null and preview.get_meta("who", "") == playing + "/" + second_skin,
 		"the wardrobe opens your character: a skin is worn, shown on the stash screen and in the preview")
+	# (0.40.33) the showroom: the picture is the little world's, it idles (turns and breathes), and every character's
+	# page fits the screen (the words beside the picture don't push the columns wider or the button off the bottom).
+	var turned_from := (preview as Node3D).rotation.y
+	for i in 10:
+		await process_frame
+	_check(char_screen._view.get_parent() is TextureRect and absf((preview as Node3D).rotation.y - turned_from) > 0.0001,
+		"the character's showroom picture idles, turning slowly")
+	var too_big := []
+	for id: String in Characters.LIST:
+		char_screen.look_at_character(id)
+		await process_frame   # (the last character's rows go at the end of the frame)
+		var need := char_screen.get_child(1) as Control
+		if need.get_combined_minimum_size().x > char_screen.size.x + 1 or need.get_combined_minimum_size().y > char_screen.size.y + 1:
+			too_big.append("%s %s" % [id, need.get_combined_minimum_size()])
+	char_screen.look_at_character(playing)
+	_check(too_big.is_empty(), "every character's page fits the screen %s" % [too_big])
 	var sent := Network.main.my_look
 	var who := Characters.character_of_look(sent, Operators.SLOTS.size())
 	_check(who == [playing, second_skin] and sent.ends_with(Characters.net_tag(Profile.characters)),
@@ -8593,7 +8609,7 @@ func _section_ai_cleanup() -> void:
 		yaw = sniper.rotation.y
 	_check(turned < 1.5, "a sniper searching doesn't spin on the spot (%.1f rad in 3 s)" % turned)
 	sniper.queue_free()
-	# 0.40.32 (owner picked part B): a cover run with you in view and the cover far off fires back on the way.
+	# 0.40.35 (owner picked part B): a cover run with you in view and the cover far off fires back on the way.
 	var runner := _spawn(SCAV_SCENE, player.global_position + Vector3(0, 0, 25)) as Scav
 	_face_player(runner)
 	runner.shot_damage = 0

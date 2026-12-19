@@ -504,7 +504,7 @@ func clear_spot_near(origin: Vector3, offset: Vector3) -> Vector3:
 	return origin
 
 
-## The spawn points far enough from every player that no player can see (0.40.32: only those). With AI PMCs in the raid
+## The spawn points far enough from every player that no player can see (0.40.35: only those). With AI PMCs in the raid
 ## (`bots`, 0.36.5): only points at least BOT_CLEAR from every living bot and out of its sight. During the start
 ## guard only points no player's start can see, and none near one: a visible point is never a fallback then.
 func _usable_points(markers: Array, players: Array[Node], bots: Array[Node] = []) -> Array[Marker3D]:
@@ -524,7 +524,7 @@ func _usable_points(markers: Array, players: Array[Node], bots: Array[Node] = []
 		far.append(marker)
 		if not _seen_by_players(marker, players):
 			hidden.append(marker)
-	# (0.40.32, owner: never one popping in where a player can see it; with no hidden point free it waits and tries
+	# (0.40.35, owner: never one popping in where a player can see it; with no hidden point free it waits and tries
 	# again in a few seconds, RETRY_WAIT. `far` stays the list during the start guard, where every point is hidden.)
 	return hidden
 

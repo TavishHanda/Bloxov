@@ -1,7 +1,8 @@
 extends SceneTree
 ## Screenshots of the hideout's SHOP tabs with a made-up wallet (0.40.27), to check the look without an account:
 ##   xvfb-run -a godot --rendering-driver opengl3 --resolution 1920x1080 -s tools/shop_view.gd -- [out=/tmp/shop_]
-## Writes <out>pass.png, <out>skins.png, <out>gems.png, <out>stash.png and <out>stash_screen.png (the hideout's stash).
+## Writes <out>pass.png, <out>skins.png, <out>gems.png, <out>stash.png, <out>stash_screen.png (the hideout's stash),
+## <out>characters.png and <out>traders.png.
 
 
 func _initialize() -> void:
@@ -29,4 +30,22 @@ func _initialize() -> void:
 			await process_frame
 		root.get_viewport().get_texture().get_image().save_png(out + id + ".png")
 		print("saved ", out + id + ".png")
+	# (0.40.32) the character and trader screens, in the same look.
+	for screen: String in ["characters", "traders"]:
+		hideout.show_screen(screen)
+		for i in 8:
+			await process_frame
+		root.get_viewport().get_texture().get_image().save_png(out + screen + ".png")
+		print("saved ", out + screen + ".png")
+	# (0.40.33) each character's showroom picture, after it has idled a moment.
+	hideout.show_screen("characters")
+	var chars := hideout.find_children("*", "CharacterScreen", true, false)
+	if not chars.is_empty():
+		var screen := chars[0] as CharacterScreen
+		for id: String in Characters.LIST:
+			screen.showing = id
+			screen.refresh()
+			for i in 40:
+				await process_frame
+			root.get_viewport().get_texture().get_image().save_png(out + "char_" + id + ".png")
 	quit()

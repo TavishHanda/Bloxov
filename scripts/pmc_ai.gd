@@ -126,7 +126,7 @@ const HIDE_WAIT := 10.0
 ## stops and leaves by its extract. Other AI in the way: it waits in cover (within ROUTE_HIDE m) up to ROUTE_WAIT s, then
 ## carries on. A stop it can't reach after ROUTE_TRIES goes is skipped.
 const ROUTE_START_NEAR := 80.0
-const ROUTE_WAIT := 7.0   # (0.40.32, owner: was 20 s, often stood in the open)
+const ROUTE_WAIT := 7.0   # (0.40.35, owner: was 20 s, often stood in the open)
 const ROUTE_HIDE := 12.0
 const ROUTE_TRIES := 3
 const ROUTE_STOP_REACHED := 6.0
@@ -143,7 +143,7 @@ const SHOT_MEMORY := 60.0
 const _PLACES_META := &"pmc_places"
 ## (0.36.7, owner approved) Looting: one whole stack per container, the most valuable one, at most this many a raid.
 const MAX_TAKEN := 4
-## Done looting (0.40.32): it leaves this many seconds later (a moment to patch up and look round first).
+## Done looting (0.40.35): it leaves this many seconds later (a moment to patch up and look round first).
 const DONE_LEAVE := 20.0
 ## (0.36.7, owner approved) Extracting: it leaves between these shares of the raid's full length (a raid without a
 ## known length counts as DEFAULT_RAID_LENGTH s from its spawn), or early when under LEAVE_HURT of its health with no
@@ -310,8 +310,8 @@ func _fires_on_cover_runs() -> bool:
 
 ## Hurt and lost sight of you: it gets into cover first instead of waiting out in the open.
 func _wait_for_target(delta: float) -> Vector3:
-	# (0.40.32, owner: also when it's held back by CHASE_LEASH, instead of standing in the open up to 15 s)
-	# Once each time it loses sight (0.40.32): the end of a cover hold restarts the lost-sight clock, so hiding again
+	# (0.40.35, owner: also when it's held back by CHASE_LEASH, instead of standing in the open up to 15 s)
+	# Once each time it loses sight (0.40.35): the end of a cover hold restarts the lost-sight clock, so hiding again
 	# and again kept it from ever giving up (bots stuck in fights with other AI for minutes).
 	if ((is_hurt() or _strays_from_guards(_last_seen)) and not _hid_waiting and not holds_position
 			and _cover_cooldown_left <= 0.0 and is_instance_valid(_target)):
@@ -488,7 +488,7 @@ func _hear_player(pos: Vector3, reach: float, gunshot: bool) -> void:
 			_shot_age = 0.0
 		return
 	if plan in [Plan.EXIT, Plan.EXTRACT]:
-		_shot_at = pos   # (0.40.32, owner: on its way out it notes a noise but keeps going: no checking footsteps)
+		_shot_at = pos   # (0.40.35, owner: on its way out it notes a noise but keeps going: no checking footsteps)
 		_shot_age = 0.0
 		return
 	var closing := _step_age < STEP_MEMORY and dist < _step_dist - 0.3
@@ -913,7 +913,7 @@ func _wander(delta: float) -> Vector3:
 				_on_search_done(_place_container)
 				_searches_left -= 1
 				if _taken >= MAX_TAKEN or (_places_left <= 0 and _searches_left <= 0):
-					# Done (0.40.32, owner): all its places searched, or its pockets full: it heads out soon,
+					# Done (0.40.35, owner): all its places searched, or its pockets full: it heads out soon,
 					# instead of going back round boxes it already emptied until its leave time.
 					leave_at = minf(leave_at, _age + DONE_LEAVE) if leave_at >= 0.0 else _age + DONE_LEAVE
 				_set_plan(Plan.HOLD, 0.5)
@@ -1495,7 +1495,7 @@ func _route_score(route: PackedVector3Array, others: Array, from := 0) -> float:
 	return worst
 
 
-## Keeping apart (0.40.32): a new leg is kept at least LEG_MIN s unless the gap to them shrank by LEG_CLOSING m in a
+## Keeping apart (0.40.35): a new leg is kept at least LEG_MIN s unless the gap to them shrank by LEG_CLOSING m in a
 ## check (no picking a new way every second while walking beside another AI).
 const LEG_MIN := 3.0
 const LEG_CLOSING := 1.5
@@ -1527,7 +1527,7 @@ func _keep_apart() -> void:
 			return   # (nowhere better a moment ago: it waits before looking again)
 		if (state == State.IDLE and plan in [Plan.TRAVEL, Plan.EXIT] and _leg_age < LEG_MIN
 				and not (last != INF and gap < last - LEG_CLOSING)):
-			return   # (0.40.32, owner: it keeps a fresh leg a few seconds, unless they're closing in fast)
+			return   # (0.40.35, owner: it keeps a fresh leg a few seconds, unless they're closing in fast)
 		turned_away += 1
 		_hurry_left = HURRY_TIME
 		if plan in [Plan.EXIT, Plan.EXTRACT]:
