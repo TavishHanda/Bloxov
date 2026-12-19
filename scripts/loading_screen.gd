@@ -225,7 +225,9 @@ static func settle(tree: SceneTree, at_least := 0.0) -> void:
 			recent.pop_front()
 		smooth = smooth + 1 if ms < maxf(SPIKE_MS, usual * 1.6) else 0
 		var waited := (now - start) / 1e6
-		if (smooth >= SETTLE_FRAMES and waited >= at_least) or waited >= SETTLE_MAX:
+		# (0.40.41) with background shader builds, frames stay smooth while things wait for their shaders unseen
+		var built := ShaderWarm.pending() == 0
+		if (smooth >= SETTLE_FRAMES and waited >= at_least and built) or waited >= SETTLE_MAX:
 			return
 
 
