@@ -2565,6 +2565,13 @@ func _section_extract() -> void:
 		"the moment ends on the full value (%d of %d)" % [end_screen._value_shown, raid.loot_value])
 	_check(end_screen._loot_tiles.get_child_count() == mini(raid.loot_items.size(), RaidEndScreen.MOST_TILES) and raid.loot_items.size() > 0,
 		"the loot shows as pictures (%d tiles, %d items)" % [end_screen._loot_tiles.get_child_count(), raid.loot_items.size()])
+	# (0.40.39) the character card shows, and the panel fits a 720 px screen even online with a SPECTATE button.
+	var spectate_was := end_screen._spectate.visible
+	end_screen._spectate.visible = true
+	var end_need := end_screen._panel.get_combined_minimum_size()
+	end_screen._spectate.visible = spectate_was
+	_check(end_screen._hero.visible and end_need.y <= 720.0 and end_need.x <= 1280.0,
+		"the end screen shows who you raided as and fits 1280x720 (%s)" % end_need)
 
 
 func _section_death() -> void:
@@ -3209,6 +3216,9 @@ func _section_hideout_world() -> void:
 			too_big.append("%s %s" % [id, need.get_combined_minimum_size()])
 	char_screen.look_at_character(playing)
 	_check(too_big.is_empty(), "every character's page fits the screen %s" % [too_big])
+	# (0.40.38) the stash screen with the trader column still fits 720p without shrinking.
+	var stash_need: Vector2 = world.menu.screen.fit_need()
+	_check(stash_need.y <= 720.0 and stash_need.x <= 1280.0, "the stash screen fits 1280x720 (%s)" % stash_need)
 	var sent := Network.main.my_look
 	var who := Characters.character_of_look(sent, Operators.SLOTS.size())
 	_check(who == [playing, second_skin] and sent.ends_with(Characters.net_tag(Profile.characters)),
