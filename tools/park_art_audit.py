@@ -1202,6 +1202,8 @@ KIND_OK = {
         "field": "the land outside the fence, below the park's ground (never reached)",
         "hill": "the land outside the fence", "road": "the roads outside the fence, below the park's ground",
         "marking": "paint on the ground",
+        "band_roof": "the bandstand's eaves 3.0 m over its 0.3 m deck: over a 1.8 m capsule's head even at the top of "
+                     "a jump from the deck (0.3 + 1.8 + 0.99 = 3.09 m) or the lawn; only a jump off the 10 cm railing reaches it",
         "kiosk_roof": "a kiosk's eave 2.6 m up: over a 1.8 m capsule's head, and beside the kiosk the capsule stays "
                       "0.4 m off it",
         "jump_ramp": "the stunt ramp's closed plank sides and bracing, under its sloped deck: the deck's edge keeps the "

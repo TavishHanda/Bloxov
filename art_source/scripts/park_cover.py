@@ -10,7 +10,7 @@ piece inside its gray box (the box is the collision). make_park.py adds STYLES h
 - bin_screen / bin: wheelie bins in a slatted timber screen
 - park_shed / park_shed_roof: a groundskeeper's timber shed, a door and a window, a shingled gable roof
 - sign_leg / map_board / map_cap: the park map board (a painted map, the lake, the paths, a red "you are here")
-- util_cart / cart_trailer: a maintenance buggy and its trailer of crates
+- util_cart / cart_cab / cart_trailer: a maintenance buggy (its body, its canopied cab) and its trailer of crates
 - flower_bed: a raised brick bed of flowers
 - band_floor / band_post / band_rail / band_roof: an octagonal bandstand, white posts and railings, a pointed roof
 - fountain_rim / fountain_tier / fountain_water: a square stone basin, a two-bowl fountain, still water
@@ -121,6 +121,8 @@ def shelter_roof(m, row):
     for sx in (-1, 1):
         f.poly([(sx * W / 2, y0, -L / 2), (0.0, ridge, -L / 2), (0.0, ridge, L / 2), (sx * W / 2, y0, L / 2)],
                "pk_shingles", inside=(0.0, 0.0, 0.0))
+        f.poly([(sx * W / 2, y0 - 0.015, -L / 2), (0.0, ridge - 0.015, -L / 2), (0.0, ridge - 0.015, L / 2),
+                (sx * W / 2, y0 - 0.015, L / 2)], "pk_planks_dark", inside=(0.0, ridge + 3.0, 0.0))   # (its boarding)
         f.poly([(sx * W / 2, y0, -L / 2), (sx * W / 2, y0, L / 2), (sx * (W / 2 - 0.05), 0.16, L / 2),
                 (sx * (W / 2 - 0.05), 0.16, -L / 2)], "pk_wood_dark", inside=(0.0, 1.0, 0.0))
     for z in (-L / 2 + 0.02, L / 2 - 0.02):
@@ -242,21 +244,36 @@ def map_cap(m, row):
 
 
 def util_cart(m, row):
-    """A maintenance buggy: a yellow body, seat, a canopy on four posts, a little cargo bed at the back."""
+    """A maintenance buggy's body: wheels, a yellow chassis, the bonnet (+z), the bench seat, a cargo bed of gear."""
     f, W, H, L = row_frame(m, row)
     for sz in (-1, 1):
         for sx in (-1, 1):
             f.cyl(sx * (W / 2 - 0.12), 0.24, sz * (L / 2 - 0.45), 0.24, 0.2, "pk_rubber", axis="x", sides=8)
     f.box(0.0, 0.5, 0.0, W - 0.1, 0.36, L - 0.1, "pk_steel_yellow")                  # chassis
     f.box(0.0, 0.85, L / 2 - 0.45, W - 0.15, 0.35, 0.8, "pk_steel_yellow")           # the bonnet (front, +z)
-    f.box(0.0, 0.85, -0.05, W - 0.2, 0.18, 0.7, "pk_rubber")                         # seat
-    f.box(0.0, 1.15, -0.4, W - 0.2, 0.45, 0.1, "pk_rubber")                          # seat back
+    f.box(0.0, 0.775, -0.05, W - 0.2, 0.19, 0.7, "pk_steel_yellow")                 # the seat's base
+    f.box(0.0, 0.94, -0.05, W - 0.2, 0.14, 0.7, "pk_rubber")                         # seat
     f.box(0.0, 0.8, -L / 2 + 0.45, W - 0.15, 0.25, 0.8, "pk_planks_dark")            # cargo bed
+    y = 0.925                                                                       # (the bed's sides, a tarp roll)
     for sx in (-1, 1):
-        for z in (0.35, -0.5):
-            f.box(sx * (W / 2 - 0.1), 0.68 + (H - 0.78) / 2, z, 0.05, H - 0.78, 0.05, "pk_iron")
-    f.box(0.0, H - 0.05, -0.08, W, 0.1, 1.2, "pk_steel_white", bottom=True)          # canopy
-    f.box(0.0, 1.15, L / 2 - 0.05, W * 0.7, 0.4, 0.04, "pk_glass_dark")              # the windscreen's lower edge
+        f.box(sx * (W / 2 - 0.1), (y + H - 0.02) / 2, -L / 2 + 0.45, 0.04, H - 0.02 - y, 0.8, "pk_steel_yellow")
+    f.box(0.0, (y + H - 0.02) / 2, -L / 2 + 0.07, W - 0.16, H - 0.02 - y, 0.04, "pk_steel_yellow")
+    f.cyl(0.1, y + 0.08, -L / 2 + 0.45, 0.08, 0.7, "pk_tarp_green", axis="z", sides=8)
+    f.box(-0.3, y + 0.06, -L / 2 + 0.45, 0.3, 0.12, 0.45, "pk_steel_red")            # a toolbox
+    f.box(0.0, 1.055, -0.5, W - 0.25, 0.09, 0.1, "pk_rubber")                        # (the seat back's foot)
+    return True
+
+
+def cart_cab(m, row):
+    """The buggy's cab above its body: four posts, a white canopy, the windscreen, the seat back, side grab rails."""
+    f, W, H, L = row_frame(m, row)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            f.box(sx * (W / 2 - 0.08), (H - 0.1) / 2, sz * (L / 2 - 0.06), 0.05, H - 0.1, 0.05, "pk_iron")
+        f.box(sx * (W / 2 - 0.08), 0.35, 0.0, 0.04, 0.04, L - 0.12, "pk_iron")    # grab rail
+    f.box(0.0, H - 0.05, 0.0, W, 0.1, L, "pk_steel_white", bottom=True)              # canopy
+    f.box(0.0, 0.3, -0.45, W - 0.25, 0.6, 0.1, "pk_rubber", bottom=True)            # seat back
+    f.box(0.0, (H - 0.1) / 2, L / 2 - 0.06, W - 0.2, H - 0.1, 0.03, "pk_glass_dark")  # windscreen
     return True
 
 
@@ -269,8 +286,8 @@ def cart_trailer(m, row):
     f.box(0.0, 0.45, 0.0, W - 0.05, 0.14, L - 0.3, "pk_planks_dark")
     f.box(0.0, 0.33, L / 2 - 0.1, 0.08, 0.08, 0.3, "pk_iron")                          # the tow bar
     y = 0.52
-    P.crate_box(f, -0.25, y, -0.45, 0.65, min(0.7, H - y - 0.02), 0.85, rng.choice(("pk_crate", "pk_crate_b")))
-    P.crate_box(f, 0.3, y, 0.45, 0.55, min(0.55, H - y - 0.02), 0.7, "pk_crate")
+    P.crate_box(f, -0.25, y, -0.45, 0.65, H - y - 0.02, 0.85, rng.choice(("pk_crate", "pk_crate_b")))
+    P.crate_box(f, 0.3, y, 0.45, 0.55, H - y - 0.12, 0.7, "pk_crate")
     f.cyl(0.3, y + 0.18, -0.4, 0.18, 0.9, "pk_tarp_green", axis="z", sides=8)
     return True
 
@@ -295,8 +312,18 @@ def flower_bed(m, row):
 
 
 def band_floor(m, row):
+    """One strip of the bandstand's deck: the faces it shares with the next strip are left out (they'd flicker)."""
     f, W, H, L = row_frame(m, row)
-    f.box(0.0, H / 2, 0.0, W, H, L, lambda n: "pk_planks" if n[1] > 0.7 else "pk_steel_white")
+    z0, z1 = row["pos"][2] - L / 2, row["pos"][2] + L / 2
+    mates = [r for r in m.rows_of("band_floor") if r.get("gid") == row.get("gid") and r is not row]
+    shut_lo = any(abs(r["pos"][2] + r["size"][2] / 2 - z0) < 0.01 for r in mates)
+    shut_hi = any(abs(r["pos"][2] - r["size"][2] / 2 - z1) < 0.01 for r in mates)
+
+    def st(n):
+        if (n[2] < -0.7 and shut_lo) or (n[2] > 0.7 and shut_hi):
+            return None
+        return "pk_planks" if n[1] > 0.7 else "pk_steel_white"
+    f.box(0.0, H / 2, 0.0, W, H, L, st)
     return True
 
 
@@ -368,7 +395,7 @@ STYLES = {
     "plinth": plinth, "statue": statue, "picnic_post": shelter_post, "picnic_roof": shelter_roof,
     "picnic_screen": windbreak, "bin_screen": bin_screen, "bin": bin, "park_shed": park_shed,
     "park_shed_roof": park_shed_roof, "sign_leg": sign_leg, "map_board": map_board, "map_cap": map_cap,
-    "util_cart": util_cart, "cart_trailer": cart_trailer, "flower_bed": flower_bed, "band_floor": band_floor,
+    "util_cart": util_cart, "cart_cab": cart_cab, "cart_trailer": cart_trailer, "flower_bed": flower_bed, "band_floor": band_floor,
     "band_post": band_post, "band_rail": band_rail, "band_roof": band_roof, "fountain_rim": fountain_rim,
     "fountain_tier": fountain_tier, "fountain_water": fountain_water,
 }

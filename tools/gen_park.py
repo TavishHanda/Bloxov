@@ -2008,7 +2008,8 @@ def furniture(kind, cu, cv, yaw, size, height, rng):
             _lbox(cu, cv, yaw, 0.0, 0.8, 0.0, 0.2, 1.75, 3.3, "wood", "map_board")
             _lbox(cu, cv, yaw, 0.0, 2.55, 0.0, 0.7, 0.2, 3.5, "roof", "map_cap", solid=False)
         elif kind == "cart":             # a maintenance cart and its trailer of crates
-            _lbox(cu, cv, yaw, 0.0, 0.0, 1.35, 1.35, 1.9, 2.6, "yellow", "util_cart")
+            _lbox(cu, cv, yaw, 0.0, 0.0, 1.35, 1.35, 1.1, 2.6, "yellow", "util_cart")      # (the body)
+            _lbox(cu, cv, yaw, 0.0, 1.1, 1.3, 1.35, 0.8, 1.3, "yellow", "cart_cab")        # (the canopy over the seat)
             _lbox(cu, cv, yaw, 0.0, 0.0, -1.45, 1.3, 1.3, 2.3, "wood", "cart_trailer")
         elif kind == "flower_bed":       # a raised flower bed (crouch-high)
             _lbox(cu, cv, yaw, 0.0, 0.0, 0.0, 2.6, 1.15, 4.2, "wall", "flower_bed")
