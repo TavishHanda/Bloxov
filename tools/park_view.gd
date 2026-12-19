@@ -158,6 +158,7 @@ const VIEWS := {
 	"h_topiary": [Vector3(85, 1.7, 68), Vector3(78.9, 1.5, 63.1), 70.0],
 	"h_shed_bins": [Vector3(218, 1.7, 72), Vector3(211.5, 1.5, 64), 70.0],
 	"h_fountain": [Vector3(200, 1.7, 87), Vector3(195, 1.2, 81.9), 70.0],
+	"h_cart": [Vector3(84, 1.7, 35.5), Vector3(88.6, 1.0, 30.6), 70.0],
 }
 
 
