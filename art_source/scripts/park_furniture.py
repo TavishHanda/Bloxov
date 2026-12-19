@@ -405,7 +405,7 @@ def tall_clock(m, row):
     f, W, H, L = row_frame(m, row)
     f.box(0, H / 2, 0, W * 0.8, H, L * 0.8, WOOD)
     f.box(0, H - 0.3, -L * 0.4 - 0.005, W * 0.6, W * 0.6, 0.01, "pk_brass")
-    f.box(0, H - 0.3, -L * 0.4 - 0.012, W * 0.5, W * 0.5, 0.01, lambda n: _pic(12))
+    f.box(0, H - 0.3, -L * 0.4 - 0.012, W * 0.5, W * 0.5, 0.01, _faced(f, _pic(12), "pk_brass"))
     f.box(0, H * 0.4, -L * 0.4 - 0.005, 0.03, H * 0.4, 0.01, "pk_brass")               # the pendulum
     return True
 
@@ -586,8 +586,8 @@ def bar(m, row):
 def backbar(m, row):
     f, W, H, L = row_frame(m, row)
     f.box(0, 0.45, 0, W, 0.9, L, _faced(f, "pk_planks_dark", WOOD))
-    f.box(0, 1.6, L / 2 - 0.03, W, 1.3, 0.04, WOOD)
-    f.box(0, 1.55, L / 2 - 0.06, W * 0.4, 0.8, 0.01, lambda n: _pic(15))              # the mirror
+    f.box(0, 1.575, L / 2 - 0.03, W, 1.35, 0.04, WOOD)                                # the back (on the body)
+    f.box(0, 1.55, L / 2 - 0.06, W * 0.4, 0.8, 0.01, _faced(f, _pic(15), WOOD))              # the mirror
     for x in (-W * 0.35, W * 0.35):
         for y in (1.2, 1.6, 2.0):
             if y < H - 0.1:
@@ -734,7 +734,7 @@ def arcade(m, row):
     f.box(0, 0.94, -L / 2 + 0.15, W - 0.06, 0.08, 0.3, "pk_rubber")                     # the control panel
     for k in range(3):
         f.cyl(-0.15 + k * 0.12, 1.0, -L / 2 + 0.12, 0.025, 0.03, "pk_steel_red", sides=6)
-    f.box(0, H - 0.15, 0.0, W, 0.3, L - 0.1, lambda n: _pic(8 + int(rng.random() * 4)))   # the marquee
+    f.box(0, H - 0.15, 0.0, W, 0.3, L - 0.1, _faced(f, _pic(8 + int(rng.random() * 4)), body))   # the marquee
     return True
 
 
@@ -755,7 +755,7 @@ def workbench(m, row):
     f.box(0, 0.25, 0, W - 0.1, 0.03, L - 0.1, "pk_planks_dark")
     f.box(W * 0.35, 0.98, -L / 2 + 0.12, 0.2, 0.14, 0.18, "pk_iron")                 # a vice
     if H > 1.3:
-        f.box(0, (H + 0.95) / 2, L / 2 - 0.02, W, H - 0.95, 0.03, "pk_planks")        # the pegboard
+        f.box(0, (H + 0.91) / 2, L / 2 - 0.02, W, H - 0.91, 0.03, "pk_planks")        # the pegboard (on the top)
         for k in range(6):
             f.box(-W / 2 + 0.2 + k * (W - 0.4) / 5, 1.4 + rng.uniform(-0.15, 0.2), L / 2 - 0.05, 0.05, 0.3, 0.03,
                   rng.choice(("pk_iron", "pk_steel_red", "pk_steel_yellow")))
@@ -779,7 +779,7 @@ def backdrop(m, row):
     for sx in (-1, 1):
         f.box(sx * (W / 2 - 0.03), H / 2, 0, 0.04, H, 0.04, "pk_iron")
     f.box(0, H - 0.04, 0, W, 0.04, 0.05, "pk_iron")
-    f.box(0, (H - 0.1) / 2 + 0.05, 0, W - 0.1, H - 0.2, 0.02, lambda n: _pic(5))       # a painted landscape
+    f.box(0, (H - 0.1) / 2 + 0.05, 0, W - 0.1, H - 0.2, 0.02, _faced(f, _pic(5), "pk_iron"))       # a painted landscape
     return True
 
 

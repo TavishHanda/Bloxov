@@ -688,9 +688,15 @@ def _touch(G, ta, tb, blo, bhi):
     if not (G["N"][ta][:, 1] < -0.7).any():
         # (sweep) a box drawn without its underside (park_furniture's Frame leaves bottoms out): its footprint at
         # its lowest point is the bottom, so a table top on its legs' tops touches them
+        ylo = P[ta][:, :, 1].min()
         flat = pts.copy()
-        flat[:, 1] = P[ta][:, :, 1].min()
+        flat[:, 1] = ylo
         pts = np.concatenate([pts, flat])
+        lo, hi = P[ta].min((0, 1)), P[ta].max((0, 1))
+        bv = P[tb].reshape(-1, 3)
+        if (np.all((bv[:, [0, 2]] >= lo[[0, 2]] - FLOAT_TOL) & (bv[:, [0, 2]] <= hi[[0, 2]] + FLOAT_TOL), axis=1)
+                & (np.abs(bv[:, 1] - ylo) <= FLOAT_TOL)).any():
+            return True
     pts = pts[np.all((pts >= blo) & (pts <= bhi), axis=1)]
     if len(pts) == 0:
         return False
