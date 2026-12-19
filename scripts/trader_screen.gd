@@ -60,7 +60,7 @@ func _init(menu: Node) -> void:
 		tab.focus_mode = Control.FOCUS_NONE
 		tab.custom_minimum_size = Vector2(120, 40)
 		LootUI.style_button(tab, 20, UiKit.PANEL_DARK)
-		# (0.40.30, the SHOP's look) the open trader's tab is lit, with a brass edge.
+		# (0.40.31, the SHOP's look) the open trader's tab is lit, with a brass edge.
 		for state in ["pressed", "hover_pressed"]:
 			var lit := UiKit.box(HudStyle.FACE_HI, HudStyle.BRASS, 2, 4)
 			lit.content_margin_left = 14
@@ -123,7 +123,7 @@ func _scroll(into: Control) -> VBoxContainer:
 	return rows
 
 
-## Small words, in the pixel font since 0.40.30 (they were the plain font, owner: "better text").
+## Small words, in the pixel font since 0.40.31 (they were the plain font, owner: "better text").
 func _small(text := "") -> Label:
 	return UiKit.note(text, HudStyle.INK_DIM, true)
 
@@ -338,7 +338,7 @@ func _card(icon: Texture2D, title: String, color: Color, price: String, open: bo
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(label)
-	# (0.40.30) the price with a cash icon, or a lock and the level it opens at.
+	# (0.40.31) the price with a cash icon, or a lock and the level it opens at.
 	var button := UiKit.icon_button(price, "cash" if open else "lock", HudStyle.FACE, 20, 2 if open else 2)
 	button.disabled = not open
 	button.custom_minimum_size.y = 36

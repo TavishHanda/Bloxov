@@ -1,5 +1,5 @@
 extends SceneTree
-## Pictures of every skin (0.40.27 shop skins, 0.40.30 all of them): one transparent PNG per skin in Characters.SKINS,
+## Pictures of every skin (0.40.27 shop skins, 0.40.31 all of them): one transparent PNG per skin in Characters.SKINS,
 ## the character from the front, unarmed, for the SHOP's cards and the character screen. Re-run after adding a skin
 ## or changing a character model:
 ##   xvfb-run -a godot --rendering-driver opengl3 -s tools/gen_skin_portraits.gd
