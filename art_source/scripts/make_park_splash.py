@@ -26,7 +26,19 @@ def slide(m, row):
     z0, z1 = -L / 2 + 0.02, L / 2 - 0.02
     if row["colour"] == "red":           # an enclosed tube: fibreglass, faded red, dark inside at the mouths
         sec = ellipse(W / 2 - 0.02, H / 2 - 0.03, 0.0, 0.0, 2 * math.pi, 10)[:-1]
-        P.sweep(f, sec, z0, z1, "pk_steel_red", closed=True, caps="pk_rubber")
+        P.sweep(f, sec, z0, z1, "pk_steel_red", closed=True)
+        inner = [(x * 0.84, y * 0.84) for x, y in sec]
+        dep = 0.6
+        for z, sg in ((z0, -1), (z1, 1)):                # the open mouths: a lip, the tube's wall going in, dark beyond
+            zi = z - sg * dep
+            for k in range(len(sec)):
+                (xa, ya), (xb, yb) = sec[k], sec[(k + 1) % len(sec)]
+                (ia, ja), (ib, jb) = inner[k], inner[(k + 1) % len(sec)]
+                f.poly([(xa, ya, z), (xb, yb, z), (ib, jb, z), (ia, ja, z)], "pk_steel_red", inside=(0.0, 0.0, z - sg))
+                mx, my = (ia + ib) / 2, (ja + jb) / 2
+                f.poly([(ia, ja, z), (ib, jb, z), (ib, jb, zi), (ia, ja, zi)], "pk_steel_white" if my < 0 else "pk_rubber",
+                       inside=(mx * 2.0, my * 2.0, (z + zi) / 2))
+            f.poly([(x, y, zi) for x, y in inner], "pk_rubber", inside=(0.0, 0.0, zi - sg))
         n = int(L / 3.0)
         for k in range(1, n):
             z = z0 + (z1 - z0) * k / n

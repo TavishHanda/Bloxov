@@ -59,25 +59,14 @@ def topiary_bed(m, row):
 
 
 def topiary(m, row):
-    """Clipped topiary in its bed: a tiered cake, a cone, or a ball on a cone (by its seed)."""
+    """A clipped topiary tier filling its box (the big ones are two boxes, a narrower tier on a wider one): a
+    chamfered block of clipped box hedge, its shoulders rounded, flat-topped so a tier above stands on it."""
     rng = seed(m, row)
     f, W, H, L = row_frame(m, row)
-    hx, hz = W / 2, L / 2
-    base = chamfer_ring(hx, hz, min(hx, hz) * 0.42, 0.8)     # (an octagon-ish round)
-    shape = rng.randrange(3)
-    if shape == 0:                                 # three tiers
-        rings = [(0.0, 0.55, (0, 0))]
-        for k, (y0, y1, sc) in enumerate(((0.05, 0.38, 1.0), (0.42, 0.7, 0.74), (0.74, 0.97, 0.48))):
-            rings += [(H * y0, sc * 0.9, (0, 0)), (H * (y0 + 0.04), sc, (0, 0)), (H * (y1 - 0.04), sc, (0, 0)),
-                      (H * y1, sc * 0.82, (0, 0))]
-        loft(f, base, rings, (0.0, H, 0.0), "pk_hedge", "pk_hedge", rng, jit=0.04)
-    elif shape == 1:                               # a cone
-        rings = [(0.0, 0.6, (0, 0)), (H * 0.08, 1.0, (0, 0)), (H * 0.5, 0.62, (0, 0)), (H * 0.85, 0.22, (0, 0))]
-        loft(f, base, rings, (0.0, H, 0.0), "pk_hedge", "pk_hedge", rng, jit=0.05)
-    else:                                          # a cone with a ball on top
-        rings = [(0.0, 0.6, (0, 0)), (H * 0.06, 1.0, (0, 0)), (H * 0.45, 0.55, (0, 0)), (H * 0.55, 0.3, (0, 0)),
-                 (H * 0.6, 0.55, (0, 0)), (H * 0.72, 0.68, (0, 0)), (H * 0.86, 0.55, (0, 0)), (H * 0.96, 0.25, (0, 0))]
-        loft(f, base, rings, (0.0, H, 0.0), "pk_hedge", "pk_hedge", rng, jit=0.04)
+    base = chamfer_ring(W / 2, L / 2, min(W, L) * 0.18, 1.0)
+    sh = min(0.18, H * 0.12)
+    rings = [(0.0, 0.94, (0, 0)), (sh, 1.0, (0, 0)), (H - sh, 1.0, (0, 0)), (H, 0.9, (0, 0))]
+    loft(f, base, rings, (0.0, H, 0.0), "pk_hedge", "pk_hedge", rng, jit=0.03)
     return True
 
 
@@ -91,8 +80,8 @@ def plinth(m, row):
     f, W, H, L = row_frame(m, row)
     f.box(0.0, 0.1, 0.0, W, 0.2, L, "pk_plinth")                      # base moulding
     f.box(0.0, H / 2, 0.0, W - 0.2, H - 0.4, L - 0.2, "pk_plinth")    # the die
-    f.box(0.0, H - 0.1, 0.0, W, 0.2, L, lambda n: "pk_coping" if n[1] > 0.7 else "pk_plinth")   # cornice
-    f.box(0.0, H * 0.55, L / 2 - 0.08, W * 0.55, 0.32, 0.02, "pk_brass")   # the bronze plaque
+    f.box(0.0, H - 0.1, 0.0, W, 0.2, L, lambda n: "pk_coping" if n[1] > 0.7 else "pk_plinth", bottom=True)  # cornice
+    f.box(0.0, H * 0.55, L / 2 - 0.09, W * 0.55, 0.32, 0.02, "pk_steel_yellow")   # the plaque (on the die's face)
     return True
 
 
@@ -101,12 +90,11 @@ def statue(m, row):
     f, W, H, L = row_frame(m, row)
     s = H / 2.5
     br = lambda n: "pk_plaster_green"   # noqa: E731
-    f.box(0.0, 0.04, 0.0, W * 0.9, 0.08, L * 0.85, "pk_brass")                       # the cast base
+    f.box(0.0, 0.04, 0.0, W * 0.9, 0.08, L * 0.85, "pk_plaster_green")                       # the cast base
     for sx in (-1, 1):
         f.box(sx * 0.2 * s, 0.08 + 0.3 * s, 0.05, 0.3 * s, 0.6 * s, 0.36 * s, br)     # legs
         f.box(sx * 0.2 * s, 0.08 + 0.06 * s, 0.14 * s, 0.32 * s, 0.12 * s, 0.5 * s, br)  # feet
-    f.box(0.0, 0.08 + 0.95 * s, 0.0, 0.78 * s, 0.75 * s, 0.6 * s, br)                 # body
-    f.box(0.0, 0.08 + 0.9 * s, 0.31 * s, 0.5 * s, 0.5 * s, 0.04, "pk_brass")          # (the polished belly)
+    f.box(0.0, 0.08 + 0.95 * s, 0.0, 0.78 * s, 0.75 * s, 0.6 * s, br, bottom=True)    # body (on the legs)
     f.box(-0.5 * s, 0.08 + 0.98 * s, 0.0, 0.22 * s, 0.6 * s, 0.24 * s, br)            # an arm down
     f.bar((0.42 * s, 0.08 + 1.25 * s, 0.0), (0.5 * s, 0.08 + 1.85 * s, 0.05), 0.22 * s, "pk_plaster_green")  # waving
     f.box(0.0, 0.08 + 1.55 * s, 0.02, 0.62 * s, 0.5 * s, 0.52 * s, br)                # head
@@ -177,7 +165,7 @@ def bin(m, row):
         bw, bl = W * 0.86, cell - 0.12
         f.box(0.06, 0.12 + (H - 0.22) / 2, z, bw, H - 0.22, bl, mat)
         f.box(0.06, H - 0.05, z, bw + 0.06, 0.1, bl + 0.04, "pk_rubber")          # lid
-        f.box(-W / 2 + 0.04, H - 0.18, z, 0.08, 0.05, bl * 0.8, "pk_rubber")      # handle (the back)
+        f.box(0.06 - bw / 2 - 0.04, H - 0.18, z, 0.08, 0.05, bl * 0.8, "pk_rubber")   # handle (on the back)
         for sz in (-1, 1):
             f.cyl(-W / 2 + 0.12, 0.11, z + sz * bl * 0.32, 0.11, 0.08, "pk_rubber", axis="z", sides=8)
     return True
@@ -188,11 +176,11 @@ def park_shed(m, row):
     rng = seed(m, row)
     f, W, H, L = row_frame(m, row)
     f.box(0.0, 0.075, 0.0, W, 0.15, L, "pk_concrete")
-    f.box(0.0, 0.15 + (H - 0.15) / 2, 0.0, W - 0.1, H - 0.15, L - 0.1,
-          lambda n: "pk_planks_dark" if n[1] > 0.7 else "pk_siding_wood")
+    f.box(0.0, 0.15 + (H - 0.15) / 2, 0.0, W - 0.1, H - 0.15, L - 0.1, "pk_siding_wood", top=False)   # (roofed)
     for sx in (-1, 1):
         for sz in (-1, 1):
-            f.box(sx * (W / 2 - 0.06), 0.15 + (H - 0.15) / 2, sz * (L / 2 - 0.06), 0.12, H - 0.15, 0.12, "pk_wood_dark")
+            f.box(sx * (W / 2 - 0.06), 0.15 + (H - 0.15) / 2, sz * (L / 2 - 0.06), 0.12, H - 0.15, 0.12, "pk_wood_dark",
+                  top=False)
     side = rng.choice((-1, 1))
     dz = rng.uniform(-L * 0.2, L * 0.2)
     x = side * (W / 2 - 0.03)
@@ -213,6 +201,8 @@ def park_shed_roof(m, row):
     for sx in (-1, 1):
         f.poly([(sx * W / 2, 0.0, -L / 2), (0.0, H, -L / 2), (0.0, H, L / 2), (sx * W / 2, 0.0, L / 2)],
                "pk_roof_red" if row.get("gid", 0) % 3 == 0 else "pk_shingles", inside=(0.0, -1.0, 0.0))
+        f.poly([(sx * W / 2, -0.015, -L / 2), (0.0, H - 0.015, -L / 2), (0.0, H - 0.015, L / 2),
+                (sx * W / 2, -0.015, L / 2)], "pk_planks_dark", inside=(0.0, H + 3.0, 0.0))                  # (the boarded underside, seen under the eaves)
         f.poly([(sx * W / 2, 0.0, -L / 2), (sx * W / 2, 0.0, L / 2), (sx * (W / 2 - 0.2), 0.0, L / 2),
                 (sx * (W / 2 - 0.2), 0.0, -L / 2)], "pk_wood_dark", inside=(0.0, 1.0, 0.0))
     for z in (-L / 2 + 0.2, L / 2 - 0.2):
@@ -265,7 +255,7 @@ def util_cart(m, row):
     for sx in (-1, 1):
         for z in (0.35, -0.5):
             f.box(sx * (W / 2 - 0.1), 0.68 + (H - 0.78) / 2, z, 0.05, H - 0.78, 0.05, "pk_iron")
-    f.box(0.0, H - 0.05, -0.08, W, 0.1, 1.2, "pk_steel_white")                       # canopy
+    f.box(0.0, H - 0.05, -0.08, W, 0.1, 1.2, "pk_steel_white", bottom=True)          # canopy
     f.box(0.0, 1.15, L / 2 - 0.05, W * 0.7, 0.4, 0.04, "pk_glass_dark")              # the windscreen's lower edge
     return True
 

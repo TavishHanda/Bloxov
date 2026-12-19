@@ -387,11 +387,11 @@ def sunk_pool(u0, v0, u1, v1, depth, ladders=(), beach=0.0):
             box(u0 - T, y0, v0, u0, y1, v1, "concrete")
             box(u1, y0, v0, u1 + T, y1, v1, "concrete")
     deep1 = v1 - beach
-    box(u0, bottom - 0.3, v0, u1, bottom, deep1, "pool", kind="pool_floor")
+    box(u0, bottom - 0.3, v0, u1, bottom, v1 if beach else deep1, "pool", kind="pool_floor")
     if beach:
         low = POOL_Y - 0.8
         with kinded("pool_floor"):
-            box(u0, bottom - 0.3, deep1, u1, low - 0.3, v1, "pool")           # (under the beach: no gap below it)
+            box(u0, bottom, deep1, u1, low - 0.3, v1, "pool")                 # (under the beach: no gap below it)
         ramp(((u0 + u1) / 2, low, deep1), ((u0 + u1) / 2, -0.02, v1), u1 - u0, "pool", t=0.3)
         boxes_meta_kind("pool_beach")
     box(u0, POOL_Y - 0.02, v0, u1, POOL_Y, v1, "pool", solid=False, kind="pool_water")
@@ -1969,8 +1969,11 @@ def furniture(kind, cu, cv, yaw, size, height, rng):
         elif kind == "topiary":          # clipped topiary in round stone beds: a big one and one or two smaller
             big = W * 0.62
             _lbox(cu, cv, yaw, -W / 2 + big / 2, 0.0, -W / 2 + big / 2, big, 0.45, big, "concrete", "topiary_bed")
-            _lbox(cu, cv, yaw, -W / 2 + big / 2, 0.45, -W / 2 + big / 2, big - 0.4, _clamp(height * 0.75, 2.4, 3.4),
-                  big - 0.4, "hedge", "topiary")
+            th = _clamp(height * 0.75, 2.4, 3.4)        # (two clipped tiers, each its own box: no empty corners)
+            _lbox(cu, cv, yaw, -W / 2 + big / 2, 0.45, -W / 2 + big / 2, big - 0.4, th * 0.55, big - 0.4, "hedge",
+                  "topiary")
+            _lbox(cu, cv, yaw, -W / 2 + big / 2, 0.45 + th * 0.55, -W / 2 + big / 2, (big - 0.4) * 0.62, th * 0.45,
+                  (big - 0.4) * 0.62, "hedge", "topiary")
             small = W - big - 0.1
             for k, (x, z) in enumerate(((W / 2 - small / 2, -W / 2 + small / 2), (-W / 2 + small / 2, W / 2 - small / 2),
                                          (W / 2 - small / 2, W / 2 - small / 2))[:2 + (height > 3.5)]):
@@ -2012,7 +2015,10 @@ def furniture(kind, cu, cv, yaw, size, height, rng):
         elif kind == "bandstand":        # an octagonal bandstand: a low railed base, eight posts, a roof (walk in)
             R = 2.7                              # (the octagon's corners)
             n0 = len(boxes)
-            octagon(cu, cv, R * 0.97, 0.0, 0.3, "wood", n=3)
+            for k in range(7):                   # (the deck: seven strips, each as wide as the circle at its middle)
+                va, vb = cv - R + 2 * R * k / 7, cv - R + 2 * R * (k + 1) / 7
+                half = math.sqrt(max(R * R - ((va + vb) / 2 - cv) ** 2, 0.0))
+                box(cu - half, 0.0, va, cu + half, 0.3, vb, "wood", kind="platform")
             for i in range(n0, len(boxes)):
                 box_meta[i][1] = "band_floor"
             gap = rng.randrange(8)
@@ -2021,10 +2027,10 @@ def furniture(kind, cu, cv, yaw, size, height, rng):
                 a1 = math.radians(yaw + 22.5 + 45 * (k + 1))
                 p0 = (cu + R * math.cos(a0), cv + R * math.sin(a0))
                 p1 = (cu + R * math.cos(a1), cv + R * math.sin(a1))
-                obox(p0[0], 1.65, p0[1], 0.2, 2.7, 0.2, 0.0, "wood", kind="band_post")
+                obox(p0[0], 1.8, p0[1], 0.2, 3.0, 0.2, 0.0, "wood", kind="band_post")
                 if k != gap:
                     beam((p0[0], 0.7, p0[1]), (p1[0], 0.7, p1[1]), 0.1, 0.8, "wood", kind="band_rail")
-            obox(cu, 3.9, cv, 2 * R + 0.6, 1.8, 2 * R + 0.6, yaw, "roof", solid=False, kind="band_roof")
+            obox(cu, 4.2, cv, 2 * R + 0.6, 1.8, 2 * R + 0.6, yaw, "roof", solid=False, kind="band_roof")
         elif kind == "fountain":         # a square stone basin, a tiered fountain in the middle
             for sx, sz, w, l in ((-1, 0, 0.35, 4.4), (1, 0, 0.35, 4.4), (0, -1, 3.7, 0.35), (0, 1, 3.7, 0.35)):
                 _lbox(cu, cv, yaw, sx * 2.025, 0.0, sz * 2.025, w, 0.65, l, "concrete", "fountain_rim")

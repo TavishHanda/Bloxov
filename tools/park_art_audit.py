@@ -1196,6 +1196,9 @@ KIND_OK = {
         "bush": "bushes are looks-only on purpose (you push through them; the gray box gives them no collision)",
         "flume_water": "water: you wade or swim through it", "wave_water": "water: you wade or swim through it",
         "pool_water": "water: you wade or swim through it", "far_water": "water",
+        "fountain_water": "a fountain basin's still water (0.4 m deep): you wade through it",
+        "fountain_tier": "the still water round a fountain's tiered middle (the water's centre lies in the tier's box, "
+                         "so it carries the tier's name); the tier itself is solid to its box",
         "field": "the land outside the fence, below the park's ground (never reached)",
         "hill": "the land outside the fence", "road": "the roads outside the fence, below the park's ground",
         "marking": "paint on the ground",
@@ -1216,6 +1219,7 @@ KIND_OK = {
     },
     "float": {
         "marking": "paint on the ground", "flume_water": "water surface", "wave_water": "water surface",
+        "fountain_water": "water surface",
         "bench": "a bench's middle slats: they rest on its iron bearers, crossing them mid-edge (no corner near "
                  "the bearer, so the contact test can't see it; checked in a picture, 2026-12-18)",
     },
