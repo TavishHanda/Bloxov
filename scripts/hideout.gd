@@ -85,6 +85,7 @@ var _trader_tab := "guns"
 var _trader_tabs := {}
 var _trader_title: Label
 var _trader_info: Label
+var _trader_level: HBoxContainer
 var _trader_rows: VBoxContainer
 var _online_panel: PanelContainer
 var _offline_box: VBoxContainer
@@ -2411,17 +2412,24 @@ func _build_trader() -> Control:
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tab.custom_minimum_size = Vector2(0, 40)   # (tall enough to tap)
 		tab.clip_text = true
-		LootUI.style_button(tab, 16)
+		LootUI.style_button(tab, 16, UiKit.PANEL_DARK)
+		# (0.40.38, the SHOP's look) the open trader's tab is lit, with a brass edge, as on the traders screen.
+		for state in ["pressed", "hover_pressed"]:
+			var lit := UiKit.box(HudStyle.FACE_HI, HudStyle.BRASS, 2, 4)
+			lit.content_margin_left = 6
+			lit.content_margin_right = 6
+			tab.add_theme_stylebox_override(state, lit)
 		tab.pressed.connect(open_trader.bind(trader))
 		tabs.add_child(tab)
 		_trader_tabs[trader] = tab
 	_trader_title = Label.new()
 	HudStyle.style_label(_trader_title, 30)
 	box.add_child(_trader_title)
-	_trader_info = Label.new()
-	_trader_info.modulate = Color(1, 1, 1, 0.65)
-	_trader_info.add_theme_font_size_override("font_size", 12)
-	_trader_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# (0.40.38) the trader's level as a brass badge and a row of blocks, then the words in the pixel font.
+	_trader_level = HBoxContainer.new()
+	_trader_level.add_theme_constant_override("separation", 8)
+	box.add_child(_trader_level)
+	_trader_info = UiKit.note("", HudStyle.INK_DIM, true)
 	box.add_child(_trader_info)
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 4)
@@ -2431,7 +2439,7 @@ func _build_trader() -> Control:
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.custom_minimum_size = Vector2(0, 340)
+	scroll.custom_minimum_size = Vector2(0, 290)   # (0.40.38: 340 until the level row and pixel words took 50 above)
 	scroll.scroll_deadzone = 8
 	# (The bar always shows, so a short list doesn't make the column narrower; 0.17.2.)
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
@@ -2467,7 +2475,7 @@ func _fill_quests(trader: String, lv: int, into: VBoxContainer = null) -> void:
 	if job != "":
 		var job_header := Label.new()
 		job_header.text = "JOB %d OF %d" % [Quests.for_level(trader, 0).find(job) + 1, Quests.for_level(trader, 0).size()]
-		HudStyle.style_label(job_header, 16, HudStyle.BRASS)
+		HudStyle.style_label(job_header, 20, HudStyle.BRASS)   # (0.40.38: 16 is a blur in Jersey; 20 is its size)
 		into.add_child(job_header)
 		_quest_row(job, into)
 	var quests := Quests.for_level(trader, lv + 1)
@@ -2475,7 +2483,7 @@ func _fill_quests(trader: String, lv: int, into: VBoxContainer = null) -> void:
 		return
 	var header := Label.new()
 	header.text = "QUESTS FOR LEVEL %d" % (lv + 1)
-	HudStyle.style_label(header, 16, HudStyle.BRASS)
+	HudStyle.style_label(header, 20, HudStyle.BRASS)
 	into.add_child(header)
 	for id in quests:
 		_quest_row(id, into)
@@ -2506,44 +2514,39 @@ func _quest_row(id: String, into: VBoxContainer) -> void:
 	card.name = "Quest_" + id
 	card.add_theme_stylebox_override("panel", UiKit.box(HudStyle.DEEP, Color.BLACK, 2, 2, 8))
 	into.add_child(card)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	card.add_child(row)
+	# (0.40.38) the words get the card's whole width: the count sits on the title's line, a HAND IN button under them.
 	var text := VBoxContainer.new()
-	text.add_theme_constant_override("separation", 0)
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(text)
+	text.add_theme_constant_override("separation", 2)
+	card.add_child(text)
+	var head := HBoxContainer.new()
+	text.add_child(head)
 	var title := Label.new()
 	title.text = quest["name"]
 	HudStyle.style_label(title, 20)
 	title.modulate.a = 0.5 if done else 1.0
-	text.add_child(title)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	var count := int(quest["count"])
+	if done or quest["kind"] != "hand_in":
+		head.add_child(UiKit.tag("DONE" if done else "%d/%d" % [Quests.progress(id), count],
+			HudStyle.EXTRACT if done else UiKit.PANEL_DARK, HudStyle.DEEP if done else HudStyle.INK))
 	var about := UiKit.note(str(quest["text"]), HudStyle.INK_DIM, true)
 	text.add_child(about)
 	var reward := UiKit.note("REWARD %s" % Quests.reward_text(id), HudStyle.BRASS, true)
 	text.add_child(reward)
-	var count := int(quest["count"])
 	if not done and count > 1:
 		var progress := UiKit.bar(float(Quests.progress(id)) / count, HudStyle.EXTRACT, 8.0)
 		text.add_child(progress)
-	if done or quest["kind"] != "hand_in":
-		var status := Label.new()
-		status.text = "DONE" if done else "%d/%d" % [Quests.progress(id), count]
-		HudStyle.style_label(status, 20, HudStyle.EXTRACT if done else Color.WHITE)
-		status.custom_minimum_size = Vector2(84, 0)
-		status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		row.add_child(status)
-	else:
+	if not done and quest["kind"] == "hand_in":
 		var have := Quests.hand_in_count(id, [Profile.stash] + inventory.grids())
 		var button := Button.new()
 		button.text = "HAND IN %d/%d" % [Quests.progress(id), count]
 		button.tooltip_text = "Found in raid: %d" % have
 		button.focus_mode = Control.FOCUS_NONE
-		button.custom_minimum_size = Vector2(84, 40)
-		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		LootUI.style_button(button, 14)
+		button.custom_minimum_size = Vector2(0, 40)
+		LootUI.style_button(button, 20, HudStyle.BRASS if have > 0 else HudStyle.FACE)
 		button.pressed.connect(open_hand_in.bind(id))
-		row.add_child(button)
+		text.add_child(button)
 
 
 ## LEVEL UP pressed (0.17.1): the trader goes up a level and the new stock unlocks.
@@ -2690,16 +2693,30 @@ func _fill_trader() -> void:
 	var lv := Profile.trader_level(trader)
 	_trader_title.text = Traders.title(trader).to_upper()
 	var lines: Array[String] = [info["about"]]
+	for child in _trader_level.get_children():
+		_trader_level.remove_child(child)
+		child.queue_free()
+	_trader_level.visible = Traders.max_level(trader) > 1
 	if Traders.max_level(trader) > 1:
 		var next := Traders.next_level_cost(trader, lv, int(Profile.trader_spent.get(trader, 0)))
-		var line := "Level %d/%d" % [lv, Traders.max_level(trader)]
+		_trader_level.add_child(UiKit.tag("LV %d" % lv, HudStyle.BRASS))
+		var meter := UiKit.meter(Traders.max_level(trader), lv, HudStyle.BRASS, 12.0)
+		meter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		meter.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_trader_level.add_child(meter)
+		_trader_level.add_child(UiKit.note("OF %d" % Traders.max_level(trader), HudStyle.INK_DIM))
 		if lv < Traders.max_level(trader):
-			line += " · level %d: the quests below" % (lv + 1) + (" and spend %s more here" % ItemDB.money(next) if next > 0 else "")
-		lines.append(line)
+			lines.append("Level %d: the quests below" % (lv + 1) + (" and spend %s more here" % ItemDB.money(next) if next > 0 else "") + ".")
+	# (0.40.38: one line for selling, so the bigger pixel words take no more room than the old small ones)
+	var sell: Array[String] = []
 	if trader in ["guns", "meds", "supplies"]:
-		lines.append("Buys these back for %d%%." % roundi(float(info["rate"]) * 100))
+		sell.append("Buys these back for %d%%" % roundi(float(info["rate"]) * 100))
 	if trader != "ming":
-		lines.append("Sell: right-click any item.")
+		sell.append("right-click to sell")
+	if sell.size() == 2:
+		lines.append(sell[0] + " · " + sell[1] + ".")
+	elif trader != "ming":
+		lines.append("Right-click any item to sell.")
 	_trader_info.text = "\n".join(lines)
 	for child in _trader_rows.get_children():
 		_trader_rows.remove_child(child)

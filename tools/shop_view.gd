@@ -19,6 +19,10 @@ func _initialize() -> void:
 	for i in 8:
 		await process_frame
 	root.get_viewport().get_texture().get_image().save_png(out + "stash_screen.png")
+	if OS.get_cmdline_user_args().has("sizes"):
+		print("FIT need ", hideout.screen.fit_need(), " factor ", hideout.screen._fit_factor)
+		for c: Control in (hideout.screen._center.get_child(0) as Control).get_children():
+			print("  col ", c.get_class(), " min ", c.get_combined_minimum_size())
 	Network.main.wallet = {"tokens": 640, "gems": 1250, "owned": ["skin:vega/storm"],
 		"pass": {"season": WalletRules.SEASON["id"], "xp": 3420, "paid": false, "free": [1, 2], "paid_got": []}}
 	hideout.show_screen("shop")
