@@ -67,6 +67,8 @@ jobs:
           source /tmp/emsdk/emsdk_env.sh
           pip install scons
           cp tools/web_engine/custom.py tools/web_engine/bloxov.gdbuild "$src/"
+          # (0.40.41) Shaders build in the background instead of freezing the game (async_shaders.patch's header).
+          patch -p1 -d "$src" < tools/web_engine/async_shaders.patch
           (cd "$src" && scons platform=web target=template_release threads=no profile=custom.py \
             build_profile=bloxov.gdbuild -j"$(nproc)")
           mkdir -p slim-engine

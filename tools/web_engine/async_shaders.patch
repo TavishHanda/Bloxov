@@ -1,0 +1,325 @@
+Bloxov (0.40.41, owner: "if you press play and start doing stuff while it's loading... your game is just dead").
+Applied by CI (.github/workflows/web.yml) to Godot's source before building the slim web engine; web only.
+Measured on the owner's PC (Chrome, ANGLE/D3D11, RTX 4060 Ti): glLinkProgram returns at once, but Godot asks for
+GL_LINK_STATUS straight after, which makes the page wait 0.6-1.2 s per shader while the browser builds it. Now the 3D
+material shader (SceneShaderGLES3) starts the link and moves on (KHR_parallel_shader_compile); a draw that needs it is
+skipped until the browser reports it done (polled each frame in RasterizerGLES3::begin_frame and on bind). It also no
+longer builds every pass's default version up front (never drawn with). window.BLOXOV_SHADERS = {async, pending,
+linked} tells the game (ShaderWarm.background_builds / pending). window.BLOXOV_SYNC_SHADERS = true,
+set it before the engine starts to turn this off. A new Godot version may need this patch redone (CI falls back to
+the stock engine if it doesn't apply, and the game then works as before).
+
+diff -ru a/drivers/gles3/rasterizer_gles3.cpp b/drivers/gles3/rasterizer_gles3.cpp
+--- a/drivers/gles3/rasterizer_gles3.cpp	2026-12-19 21:50:14.930830553 +0000
++++ b/drivers/gles3/rasterizer_gles3.cpp	2026-12-19 21:50:14.938782603 +0000
+@@ -38,6 +38,7 @@
+ #include "core/io/image.h"
+ #include "core/os/os.h"
+ #include "drivers/gles3/rasterizer_util_gles3.h"
++#include "drivers/gles3/shader_gles3.h"
+ #include "servers/display/display_server.h"
+ #include "servers/rendering/rendering_server.h"
+ #include "servers/rendering/rendering_server_types.h"
+@@ -113,6 +114,8 @@
+ 	GLES3::Utilities *utils = GLES3::Utilities::get_singleton();
+ 	utils->_capture_timestamps_begin();
+ 
++	ShaderGLES3::async_poll_all(); // (Bloxov) finish shaders the browser linked in the background
++
+ 	//scene->iteration();
+ }
+ 
+diff -ru a/drivers/gles3/shader_gles3.cpp b/drivers/gles3/shader_gles3.cpp
+--- a/drivers/gles3/shader_gles3.cpp	2026-12-19 21:50:14.931672309 +0000
++++ b/drivers/gles3/shader_gles3.cpp	2026-12-19 21:50:14.940687943 +0000
+@@ -33,6 +33,19 @@
+ #ifdef GLES3_ENABLED
+ 
+ #include "core/io/dir_access.h"
++
++#ifdef WEB_ENABLED
++#include <emscripten.h>
++#include <emscripten/html5.h>
++#endif
++
++#ifndef GL_COMPLETION_STATUS_KHR
++#define GL_COMPLETION_STATUS_KHR 0x91B1
++#endif
++
++LocalVector<ShaderGLES3::AsyncLink> ShaderGLES3::async_links;
++int ShaderGLES3::async_state = -1;
++uint32_t ShaderGLES3::async_linked = 0;
+ #include "core/string/string_builder.h"
+ #include "drivers/gles3/rasterizer_util_gles3.h"
+ #include "drivers/gles3/storage/config.h"
+@@ -128,6 +141,9 @@
+ 	}
+ 	variant_defines = p_variants;
+ 	variant_count = p_variant_count;
++#ifdef WEB_ENABLED
++	async_link = String(p_name) == "SceneShaderGLES3";
++#endif
+ 	feedbacks = p_feedback;
+ 	feedback_count = p_feedback_count;
+ 
+@@ -153,7 +169,9 @@
+ 	ERR_FAIL_COND_V(variant_count == 0, RID());
+ 
+ 	Version version;
+-	return version_owner.make_rid(version);
++	RID rid = version_owner.make_rid(version);
++	version_owner.get_or_null(rid)->self = rid;
++	return rid;
+ }
+ 
+ void ShaderGLES3::_build_variant_code(StringBuilder &builder, uint32_t p_variant, const Version *p_version, StageType p_stage_type, uint64_t p_specialization) {
+@@ -308,6 +326,7 @@
+ 	spec.id = glCreateProgram();
+ 	spec.ok = false;
+ 	GLint status;
++	const bool async = async_link && _async_enabled();
+ 
+ 	//vertex stage
+ 	{
+@@ -322,7 +341,10 @@
+ 		glShaderSource(spec.vert_id, 1, &cstr, &cstr_len);
+ 		glCompileShader(spec.vert_id);
+ 
+-		glGetShaderiv(spec.vert_id, GL_COMPILE_STATUS, &status);
++		status = GL_TRUE;
++		if (!async) {
++			glGetShaderiv(spec.vert_id, GL_COMPILE_STATUS, &status);
++		}
+ 		if (status == GL_FALSE) {
+ 			GLsizei iloglen;
+ 			glGetShaderiv(spec.vert_id, GL_INFO_LOG_LENGTH, &iloglen);
+@@ -370,7 +392,10 @@
+ 		glShaderSource(spec.frag_id, 1, &cstr, &cstr_len);
+ 		glCompileShader(spec.frag_id);
+ 
+-		glGetShaderiv(spec.frag_id, GL_COMPILE_STATUS, &status);
++		status = GL_TRUE;
++		if (!async) {
++			glGetShaderiv(spec.frag_id, GL_COMPILE_STATUS, &status);
++		}
+ 		if (status == GL_FALSE) {
+ 			GLsizei iloglen;
+ 			glGetShaderiv(spec.frag_id, GL_INFO_LOG_LENGTH, &iloglen);
+@@ -426,6 +451,14 @@
+ 
+ 	glLinkProgram(spec.id);
+ 
++	if (async) {
++		// (Bloxov) don't wait for it: _async_poll finishes it once the browser is done
++		spec.async_pending = true;
++		async_links.push_back({ this, p_version->self, p_variant, p_specialization });
++		_async_report();
++		return;
++	}
++
+ 	glGetProgramiv(spec.id, GL_LINK_STATUS, &status);
+ 	if (status == GL_FALSE) {
+ 		GLsizei iloglen;
+@@ -709,6 +742,9 @@
+ 	p_version->variants.reserve(variant_count);
+ 	for (int i = 0; i < variant_count; i++) {
+ 		p_version->variants.push_back(AHashMap<uint64_t, Version::Specialization>());
++		if (async_link && _async_enabled()) {
++			continue; // (Bloxov) built when first drawn, in the background
++		}
+ 		Version::Specialization spec;
+ 		_compile_specialization(spec, i, p_version, specialization_default_mask);
+ 		p_version->variants[i].insert(specialization_default_mask, spec);
+@@ -743,6 +779,104 @@
+ 	}
+ }
+ 
++bool ShaderGLES3::_async_enabled() {
++	if (async_state < 0) {
++		async_state = 0;
++#ifdef WEB_ENABLED
++		EMSCRIPTEN_WEBGL_CONTEXT_HANDLE ctx = emscripten_webgl_get_current_context();
++		bool off = EM_ASM_INT({ return (globalThis.BLOXOV_SYNC_SHADERS ? 1 : 0); }) != 0;
++		if (ctx && !off && emscripten_webgl_enable_extension(ctx, "KHR_parallel_shader_compile")) {
++			async_state = 1;
++		}
++		EM_ASM({ var s = {}; s.async = $0; s.pending = 0; s.linked = 0; globalThis.BLOXOV_SHADERS = s; }, async_state);
++#endif
++	}
++	return async_state == 1;
++}
++
++void ShaderGLES3::_async_report() {
++#ifdef WEB_ENABLED
++	EM_ASM({ if (globalThis.BLOXOV_SHADERS) { globalThis.BLOXOV_SHADERS.pending = $0; globalThis.BLOXOV_SHADERS.linked = $1; } }, (int)async_links.size(), (int)async_linked);
++#endif
++}
++
++bool ShaderGLES3::_async_poll(Version::Specialization &spec, Version *p_version) {
++	if (!spec.async_pending) {
++		return spec.ok;
++	}
++	GLint done = GL_FALSE;
++	glGetProgramiv(spec.id, GL_COMPLETION_STATUS_KHR, &done);
++	if (done == GL_FALSE) {
++		return false;
++	}
++	_async_finish(spec, p_version);
++	return spec.ok;
++}
++
++void ShaderGLES3::_async_finish(Version::Specialization &spec, Version *p_version) {
++	spec.async_pending = false;
++	async_linked++;
++	GLint status = GL_FALSE;
++	glGetProgramiv(spec.id, GL_LINK_STATUS, &status);
++	if (status == GL_FALSE) {
++		String err_string = name + ": Program linking failed:\n";
++		GLuint stages[2] = { spec.vert_id, spec.frag_id };
++		for (GLuint stage : stages) {
++			GLsizei len = 0;
++			glGetShaderiv(stage, GL_INFO_LOG_LENGTH, &len);
++			if (len > 0) {
++				char *mem = (char *)Memory::alloc_static_zeroed(len + 1);
++				glGetShaderInfoLog(stage, len, &len, mem);
++				err_string += mem;
++				Memory::free_static(mem);
++			}
++		}
++		GLsizei len = 0;
++		glGetProgramiv(spec.id, GL_INFO_LOG_LENGTH, &len);
++		if (len > 0) {
++			char *mem = (char *)Memory::alloc_static_zeroed(len + 1);
++			glGetProgramInfoLog(spec.id, len, &len, mem);
++			err_string += mem;
++			Memory::free_static(mem);
++		}
++		ERR_PRINT(err_string);
++		glDeleteShader(spec.frag_id);
++		glDeleteShader(spec.vert_id);
++		glDeleteProgram(spec.id);
++		spec.id = 0;
++		spec.ok = false;
++		return;
++	}
++	_get_uniform_locations(spec, p_version);
++	spec.ok = true;
++}
++
++void ShaderGLES3::async_poll_all() {
++	if (async_links.is_empty()) {
++		return;
++	}
++	uint32_t before = async_links.size();
++	for (uint32_t i = 0; i < async_links.size();) {
++		const AsyncLink &l = async_links[i];
++		Version *version = l.shader->version_owner.get_or_null(l.version);
++		Version::Specialization *spec = nullptr;
++		if (version && l.variant < version->variants.size()) {
++			spec = version->variants[l.variant].getptr(l.specialization);
++		}
++		if (spec && spec->async_pending) {
++			l.shader->_async_poll(*spec, version);
++		}
++		if (!spec || !spec->async_pending) {
++			async_links.remove_at_unordered(i);
++		} else {
++			i++;
++		}
++	}
++	if (async_links.size() != before) {
++		_async_report();
++	}
++}
++
+ bool ShaderGLES3::version_is_valid(RID p_version) {
+ 	Version *version = version_owner.get_or_null(p_version);
+ 	return version != nullptr;
+diff -ru a/drivers/gles3/shader_gles3.h b/drivers/gles3/shader_gles3.h
+--- a/drivers/gles3/shader_gles3.h	2026-12-19 21:50:14.931738171 +0000
++++ b/drivers/gles3/shader_gles3.h	2026-12-19 21:50:14.940779934 +0000
+@@ -95,6 +95,8 @@
+ 			LocalVector<GLint> texture_uniform_locations;
+ 			bool build_queued = false;
+ 			bool ok = false;
++			// (Bloxov) Linked in the background (KHR_parallel_shader_compile): not usable until the browser says done.
++			bool async_pending = false;
+ 			Specialization() {
+ 				id = 0;
+ 				vert_id = 0;
+@@ -103,8 +105,27 @@
+ 		};
+ 
+ 		LocalVector<AHashMap<uint64_t, Specialization>> variants;
++		RID self; // (Bloxov) this version's own RID, for the background-link list
+ 	};
+ 
++	// (Bloxov) Background shader linking on the web. Browsers link programs on their own threads, but asking for
++	// GL_LINK_STATUS right after glLinkProgram makes the page wait for it (~1 s per program on Windows/ANGLE/D3D11).
++	// Shaders with async_link start the link and are skipped when drawing until the browser reports them done.
++	struct AsyncLink {
++		ShaderGLES3 *shader;
++		RID version;
++		uint32_t variant;
++		uint64_t specialization;
++	};
++	static LocalVector<AsyncLink> async_links;
++	static int async_state; // -1 = not checked yet, 0 = off, 1 = on
++	static uint32_t async_linked;
++	bool async_link = false;
++	bool _async_enabled();
++	bool _async_poll(Version::Specialization &spec, Version *p_version);
++	void _async_finish(Version::Specialization &spec, Version *p_version);
++	static void _async_report();
++
+ 	void _get_uniform_locations(Version::Specialization &spec, Version *p_version);
+ 	void _compile_specialization(Version::Specialization &spec, uint32_t p_variant, Version *p_version, uint64_t p_specialization);
+ 
+@@ -191,7 +212,12 @@
+ 		}
+ 
+ 		Version::Specialization *spec = version->variants[p_variant].getptr(p_specialization);
+-		if (!spec) {
++		if (spec && spec->async_pending) {
++			// (Bloxov) still linking in the background: skip this draw until it's done
++			if (!_async_poll(*spec, version)) {
++				return false;
++			}
++		} else if (!spec) {
+ 			if (false) {
+ 				// Queue load this specialization and use defaults in the meantime (TODO)
+ 
+@@ -205,6 +231,9 @@
+ 				if (shader_cache_dir_valid) {
+ 					_save_to_cache(version);
+ 				}
++				if (spec && spec->async_pending && !_async_poll(*spec, version)) {
++					return false; // (Bloxov) linking in the background
++				}
+ 			}
+ 		} else if (spec->build_queued) {
+ 			// Still queued, wait
+@@ -243,6 +272,9 @@
+ 
+ 	bool version_free(RID p_version);
+ 
++	// (Bloxov) Finishes background links the browser has done; called once a frame.
++	static void async_poll_all();
++
+ 	static void set_shader_cache_dir(const String &p_dir);
+ 	static void set_shader_cache_save_compressed(bool p_enable);
+ 	static void set_shader_cache_save_compressed_zstd(bool p_enable);
+Only in b/drivers/gles3/shaders: canvas.glsl.gen.h
+Only in b/drivers/gles3/shaders: canvas_occlusion.glsl.gen.h
+Only in b/drivers/gles3/shaders: canvas_sdf.glsl.gen.h
+Only in b/drivers/gles3/shaders/effects: copy.glsl.gen.h
+Only in b/drivers/gles3/shaders/effects: cubemap_filter.glsl.gen.h
+Only in b/drivers/gles3/shaders/effects: glow.glsl.gen.h
+Only in b/drivers/gles3/shaders/effects: post.glsl.gen.h
+Only in b/drivers/gles3/shaders: feed.glsl.gen.h
+Only in b/drivers/gles3/shaders: particles.glsl.gen.h
+Only in b/drivers/gles3/shaders: particles_copy.glsl.gen.h
+Only in b/drivers/gles3/shaders: scene.glsl.gen.h
+Only in b/drivers/gles3/shaders: skeleton.glsl.gen.h
+Only in b/drivers/gles3/shaders: sky.glsl.gen.h
+Only in b/drivers/gles3/shaders: tex_blit.glsl.gen.h

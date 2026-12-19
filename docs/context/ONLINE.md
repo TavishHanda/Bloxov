@@ -32,6 +32,8 @@ Accounts and the PvP stash: `docs/archive/STASH_UPDATE_PLAN.md`.
   Since 0.36.34 the web export uses a slim engine CI builds from `tools/web_engine/` (cached; falls back to the normal
   one if the build fails). Turning on something it leaves out (2D physics, .ogg/.mp3, video, VR...): edit those files
   (smoke `web_engine` names what's missing).
+  0.40.41: CI also applies `tools/web_engine/async_shaders.patch` (shaders link in the background on the web; see its
+  header). A Godot upgrade may need that patch redone: if it doesn't apply, the engine build fails and CI uses the stock one.
   Extend the smoke test when adding gameplay.
 
 ## The Steam version (0.39.43)

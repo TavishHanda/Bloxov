@@ -23,6 +23,12 @@ extends Node
 ## gentle everywhere now, the title and menus too. A browser builds shaders in its graphics process, which every tab
 ## and the browser itself share, so building many at once froze the whole browser, not just the game. One stand-in
 ## at most every few frames, and only after a quick frame.
+## 0.40.41 (owner: "if you press play and start doing stuff while it's loading... your game is just dead"): measured on
+## the owner's PC (Windows, RTX 4060 Ti), each shader froze the whole game for 0.6-1.2 s however gently they were
+## spaced, because Godot waited for the browser to finish each one. Our web engine now lets the browser build them on
+## its own threads (tools/web_engine/async_shaders.patch) and skips drawing a thing until its shader is in. With that
+## engine (`background_builds()`), stand-ins start several builds at once (up to MAX_PENDING waiting) without any
+## pauses, and are kept (hidden) afterwards so their shaders stay built for the real things that share them.
 
 const RAID_LIST := "res://assets/warm/raid_warm.tscn"
 const HIDEOUT_LIST := "res://assets/warm/hideout_warm.tscn"
@@ -48,6 +54,11 @@ static var held := false
 ## Frames between stand-ins while gentle, and the slowest frame (ms) that lets one through.
 const GENTLE_EVERY := 3
 const GENTLE_MAX_MS := 40.0
+## (0.40.41, background builds) Most shaders the browser builds at once, and most stand-ins started a frame.
+const MAX_PENDING := 8
+const ASYNC_PER_FRAME := 4
+## -1 = not asked yet, 0 = the engine waits for each shader, 1 = the browser builds them in the background.
+static var _async := -1
 
 var _queue: Array[GeometryInstance3D] = []
 var _shown: Array[GeometryInstance3D] = []
@@ -58,6 +69,8 @@ var _gentle_wait := 0
 ## The usual frame time here (ms), from frames that drew no stand-in: a slow computer's frames are all over the
 ## limit above, so a frame about as quick as usual lets one through too.
 var _usual_ms := 16.0
+## (0.40.41) Stand-ins already drawn, kept so their shaders stay built (background builds only).
+var _kept: Array[GeometryInstance3D] = []
 
 
 ## Starts building (once per game session; later calls do nothing).
@@ -91,8 +104,36 @@ static func skip_hideout() -> void:
 ## Stops (leaving the title: the hideout and the raid build whatever's left themselves).
 static func stop() -> void:
 	if _running != null:
-		_running.queue_free()
+		if background_builds():
+			_running._finish()   # (keeps what's built: the raid's things share those shaders)
+		else:
+			_running.queue_free()
 		_running = null
+
+
+## (0.40.41) True when the browser builds shaders in the background (our web engine, a browser that can): nothing
+## freezes while one builds, the thing using it just isn't drawn until it's in.
+static func background_builds() -> bool:
+	if _async < 0:
+		if not OS.has_feature("web"):
+			_async = 0
+		else:
+			# (-1: not known yet, the engine says once it builds its first 3D shader; a stock engine never does, so
+			# not seen by the time the game draws its first 3D view means no)
+			var on = JavaScriptBridge.eval("globalThis.BLOXOV_SHADERS ? (globalThis.BLOXOV_SHADERS.async ? 1 : 0) : -1", true)
+			var said := int(on) if (on is int or on is float) else -1
+			if said < 0 and Engine.get_frames_drawn() < 30:
+				return false
+			_async = 1 if said == 1 else 0
+	return _async == 1
+
+
+## (0.40.41) How many shaders the browser is still building in the background (0 without background builds).
+static func pending() -> int:
+	if not background_builds():
+		return 0
+	var n = JavaScriptBridge.eval("globalThis.BLOXOV_SHADERS ? globalThis.BLOXOV_SHADERS.pending : 0", true)
+	return int(n) if (n is int or n is float) else 0
 
 
 static func is_done() -> bool:
@@ -183,17 +224,35 @@ func _process(_delta: float) -> void:
 		_per_frame = mini(_per_frame * 2, MAX_PER_FRAME)
 	elif frame_ms > TARGET_MS * 1.6:
 		_per_frame = maxi(_per_frame / 2, 1)
+	var keep := background_builds()
 	for node in _shown:
-		node.queue_free()
+		if keep:
+			node.visible = false
+			_kept.append(node)
+		else:
+			node.queue_free()
 	_drawn += _shown.size()
 	_shown.clear()
 	if _queue.is_empty():
+		if keep and pending() > 0:
+			return   # (the browser is still building the last ones)
 		_done = true
 		_running = null
 		LoadingScreen.setup_done()   # (the browser has every shader built now; 0.40.11: was the title screen's job)
-		queue_free()
+		if keep:
+			_finish()
+		else:
+			queue_free()
 		return
 	if held:
+		return
+	if keep:
+		# (0.40.41) Starting a build costs next to nothing here; only how many the browser builds at once is limited.
+		var room := mini(ASYNC_PER_FRAME, MAX_PENDING - pending())
+		for i in mini(room, _queue.size()):
+			var node: GeometryInstance3D = _queue.pop_front()
+			node.visible = true
+			_shown.append(node)
 		return
 	var count := _per_frame
 	if gentle:
@@ -209,3 +268,19 @@ func _process(_delta: float) -> void:
 		var node: GeometryInstance3D = _queue.pop_front()
 		node.visible = true
 		_shown.append(node)
+
+
+## (0.40.41, background builds) Done or stopped: the stand-ins still waiting are dropped (the hideout and the raid
+## build their own as they draw), the drawn ones stay so their shaders stay built, and the hidden views stop drawing.
+func _finish() -> void:
+	for node in _queue:
+		node.queue_free()
+	_queue.clear()
+	for node in _shown:
+		node.visible = false
+		_kept.append(node)
+	_shown.clear()
+	set_process(false)
+	for view in get_children():
+		if view is SubViewport:
+			(view as SubViewport).render_target_update_mode = SubViewport.UPDATE_DISABLED
