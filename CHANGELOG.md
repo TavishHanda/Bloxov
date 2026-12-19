@@ -7,6 +7,16 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.39 (End of raid and skill tree in the SHOP's look)
+The owner (2026-12-19): "anything with the menu... just go for it".
+- **End of raid:** who you raided as gets a card (their picture, +XP, LEVEL UP!, bounty, level badge and bar), the
+  stat chips' names are in the big pixel font (they were a blur), loot pictures are bigger and stay on one row ("+N"
+  past ten, so the panel always fits a 720 px screen), and BACK TO HIDEOUT is the big yellow button.
+- **Skill tree:** all words in the pixel font, a big brass points number, each branch's name on a dark card, square
+  blocky nodes, the character's picture by the root, the downsides on two lines, a warm glow behind, and the upside
+  bars' empty steps show against the background.
+- `tools/end_view.gd` shoots both (and prints how much room the end panel needs).
+
 ## 0.40.38 (The stash's trader column in the SHOP's look)
 The owner (2026-12-19): "anything with the menu" that still looks plain, keeping the inventory layout. The trader
 column beside the stash: the open trader's tab is lit with a brass edge, the level is a brass badge and a row of blocks,

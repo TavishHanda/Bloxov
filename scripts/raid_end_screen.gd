@@ -15,7 +15,7 @@ extends Control
 ## The player chose to watch a teammate (peer id).
 signal spectate_pressed(peer: int)
 
-const WIDTH := 600.0
+const WIDTH := 680.0
 const AMBER := Color("f0a03a")
 ## The moment's timing (seconds): the fade, the stamp's drop, the value's count, a chip's delay after the one before.
 const FADE_OUT := 0.9
@@ -26,8 +26,8 @@ const CHIP_STEP := 0.08
 ## How dark the world gets behind the panel.
 const DIM := 0.86
 ## Loot pictures: tile size, and the most shown before "+N more".
-const TILE := 48.0
-const MOST_TILES := 20
+const TILE := 54.0
+const MOST_TILES := 10   # (0.40.39: one row, so the panel never outgrows a 720 px screen)
 
 var raid: Raid
 
@@ -38,6 +38,7 @@ var _loot_title: Label
 var _loot: Label
 var _tag: Control
 var _kept: Label
+var _hero: PanelContainer
 var _chips: HBoxContainer
 var _spectate: Button
 var _spectate_peer := 0
@@ -96,13 +97,7 @@ func show_result(kills: int) -> void:
 	_set_value(raid.loot_value)
 	_kept.text = "Your gear is waiting in the hideout." if _extracted else "Only your secure pocket made it back."
 	var outcome: Dictionary = Characters.last_raid
-	if not outcome.is_empty():
-		var line := "%s +%d XP, level %d" % [Characters.LIST[outcome["id"]]["name"], int(outcome["xp"]), int(outcome["level"])]
-		if int(outcome["levels_gained"]) > 0:
-			line += " (level up!)"
-		if int(outcome["bounty"]) > 0:
-			line += " · Bounty +%s" % ItemDB.money(int(outcome["bounty"]))
-		_kept.text += "\n" + line
+	_fill_hero(outcome)
 	_squad.text = squad_line()
 	_squad.visible = _squad.text != ""
 	for chip in _chips.get_children():
@@ -305,7 +300,7 @@ func _build() -> void:
 	margin.add_theme_constant_override("margin_bottom", 28)
 	_panel.add_child(margin)
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 12)
+	vbox.add_theme_constant_override("separation", 9)
 	margin.add_child(vbox)
 
 	# The result, stamped.
@@ -332,6 +327,11 @@ func _build() -> void:
 	_tag.draw.connect(_draw_tag)
 	vbox.add_child(_tag)
 	_kept = _text(vbox, 20, HudStyle.INK_DIM)
+	# (0.40.39, the SHOP's look) who you raided as: their picture, the XP they earned and their level bar.
+	_hero = PanelContainer.new()
+	_hero.add_theme_stylebox_override("panel", UiKit.box(HudStyle.DEEP, Color.BLACK, 2, 2, 8))
+	_hero.visible = false
+	vbox.add_child(_hero)
 	_squad = _text(vbox, 16, HudStyle.INK)
 	_squad.visible = false
 
@@ -355,7 +355,7 @@ func _build() -> void:
 	button.text = "BACK TO HIDEOUT"
 	button.custom_minimum_size = Vector2(0, 52)
 	button.focus_mode = Control.FOCUS_NONE
-	LootUI.style_button(button, 30)
+	LootUI.style_button(button, 30, HudStyle.HAZARD)   # (0.40.39: the way on, in the big yellow like PLAY AS)
 	button.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/hideout_world.tscn"))
 	vbox.add_child(button)
 
@@ -402,17 +402,58 @@ func _draw_tag() -> void:
 	HudStyle.draw_centered(_tag, _tag_text, rect, size, HudStyle.DEEP if _extracted else HudStyle.INK, null, not _extracted)
 
 
-## A stat chip: a small sunk-in box with the name stenciled over the number.
+## A stat chip: a sunk-in box with the name over the number (0.40.39: both in the big pixel font; the name was a
+## blur at size 8).
 func _chip(title: String, value: String) -> Control:
 	var chip := Control.new()
-	var width := maxf(HudStyle.text_width(value, 20), HudStyle.text_width(title, 8, HudStyle.label_font())) + 20.0
-	chip.custom_minimum_size = Vector2(maxf(width, 70.0), 44)
+	var width := maxf(HudStyle.text_width(value, 30), HudStyle.text_width(title, 20)) + 20.0
+	chip.custom_minimum_size = Vector2(maxf(width, 84.0), 62)
 	chip.draw.connect(func() -> void:
 		var rect := Rect2(Vector2.ZERO, chip.size)
 		HudStyle.draw_well(chip, rect)
-		HudStyle.draw_centered(chip, title, Rect2(0, 4, chip.size.x, 12), 8, HudStyle.INK_DIM, HudStyle.label_font())
-		HudStyle.draw_centered(chip, value, Rect2(0, 18, chip.size.x, 22), 20, HudStyle.INK))
+		HudStyle.draw_centered(chip, title, Rect2(0, 3, chip.size.x, 22), 20, HudStyle.INK_DIM)
+		HudStyle.draw_centered(chip, value, Rect2(0, 24, chip.size.x, 34), 30, HudStyle.INK))
 	return chip
+
+
+## The character card: picture, "VEGA +115 XP", level badge and bar (hidden when there's no outcome).
+func _fill_hero(outcome: Dictionary) -> void:
+	for child in _hero.get_children():
+		_hero.remove_child(child)
+		child.queue_free()
+	_hero.visible = not outcome.is_empty()
+	if outcome.is_empty():
+		return
+	var id := str(outcome["id"])
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	_hero.add_child(row)
+	var face := UiKit.portrait(id, Characters.skin_of(Profile.characters, id))
+	face.custom_minimum_size = Vector2(42, 58)
+	row.add_child(face)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(words)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	words.add_child(head)
+	head.add_child(UiKit.heading(str(Characters.LIST[id]["name"]).to_upper(), 30))
+	head.add_child(UiKit.note("+%d XP" % int(outcome["xp"]), HudStyle.BRASS))
+	if int(outcome["levels_gained"]) > 0:
+		head.add_child(UiKit.tag("LEVEL UP!", HudStyle.EXTRACT))
+	if int(outcome["bounty"]) > 0:
+		head.add_child(UiKit.note("BOUNTY +%s" % ItemDB.money(int(outcome["bounty"])), HudStyle.EXTRACT))
+	var bar_row := HBoxContainer.new()
+	bar_row.add_theme_constant_override("separation", 8)
+	words.add_child(bar_row)
+	bar_row.add_child(UiKit.tag("LV %d" % int(outcome["level"]), HudStyle.BRASS))
+	var c := Characters.char_of(Profile.characters, id)
+	var progress := Characters.level_progress(int(c.get("xp", 0)))
+	var bar := UiKit.bar(float(progress[0]) / float(progress[1]) if int(progress[1]) > 0 else 1.0, HudStyle.BRASS, 12.0)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar_row.add_child(bar)
 
 
 ## A thin groove across the panel (dark line over a light one).
