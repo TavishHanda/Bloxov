@@ -1196,9 +1196,14 @@ KIND_OK = {
         "bush": "bushes are looks-only on purpose (you push through them; the gray box gives them no collision)",
         "flume_water": "water: you wade or swim through it", "wave_water": "water: you wade or swim through it",
         "pool_water": "water: you wade or swim through it", "far_water": "water",
+        "fountain_water": "a fountain basin's still water (0.4 m deep): you wade through it",
+        "fountain_tier": "the still water round a fountain's tiered middle (the water's centre lies in the tier's box, "
+                         "so it carries the tier's name); the tier itself is solid to its box",
         "field": "the land outside the fence, below the park's ground (never reached)",
         "hill": "the land outside the fence", "road": "the roads outside the fence, below the park's ground",
         "marking": "paint on the ground",
+        "band_roof": "the bandstand's eaves 3.0 m over its 0.3 m deck: over a 1.8 m capsule's head even at the top of "
+                     "a jump from the deck (0.3 + 1.8 + 0.99 = 3.09 m) or the lawn; only a jump off the 10 cm railing reaches it",
         "kiosk_roof": "a kiosk's eave 2.6 m up: over a 1.8 m capsule's head, and beside the kiosk the capsule stays "
                       "0.4 m off it",
         "jump_ramp": "the stunt ramp's closed plank sides and bracing, under its sloped deck: the deck's edge keeps the "
@@ -1216,6 +1221,7 @@ KIND_OK = {
     },
     "float": {
         "marking": "paint on the ground", "flume_water": "water surface", "wave_water": "water surface",
+        "fountain_water": "water surface",
         "bench": "a bench's middle slats: they rest on its iron bearers, crossing them mid-edge (no corner near "
                  "the bearer, so the contact test can't see it; checked in a picture, 2026-12-18)",
     },

@@ -367,6 +367,53 @@ def ladder(u, y, v, yaw, height, place):
     ladders.append((x, y, z, yaw, height, place))
 
 
+POOL_Y = -0.35       # (park cover round) the sunken pools' water: 35 cm under the paving, 8 cm coping over it
+keep_out = []        # (park cover round) (u0, v0, u1, v1) the dressing keeps off (not buildings: not on the minimap)
+pools = []           # (u0, v0, u1, v1, surface y, deep v0, deep v1) in layout metres: swim water and its look
+
+
+def sunk_pool(u0, v0, u1, v1, depth, ladders=(), beach=0.0):
+    """(park cover round) A real pool sunk in the paving (layout metres u0..u1, v0..v1 = the water): tiled walls 30 cm
+    thick with an 8 cm coping round the top, a floor `depth` under the water, deep enough to swim (a SwimZone), and
+    ladders out (side "N"/"S"/"W"/"E", where along it). beach > 0: the south `beach` metres slope up out of the water
+    (a wave pool's beach); the swim water stops where the beach starts."""
+    T = 0.3
+    holes.append((u0 - T, v0 - T, u1 + T, v1 + T))
+    bottom = POOL_Y - depth
+    for y0, y1, kind in ((bottom - 0.3, 0.0, "pool_wall"), (0.0, 0.08, "pool_coping")):
+        with kinded(kind):
+            box(u0 - T, y0, v0 - T, u1 + T, y1, v0, "concrete")
+            box(u0 - T, y0, v1, u1 + T, y1, v1 + T, "concrete")
+            box(u0 - T, y0, v0, u0, y1, v1, "concrete")
+            box(u1, y0, v0, u1 + T, y1, v1, "concrete")
+    deep1 = v1 - beach
+    box(u0, bottom - 0.3, v0, u1, bottom, v1 if beach else deep1, "pool", kind="pool_floor")
+    if beach:
+        low = POOL_Y - 0.8
+        with kinded("pool_floor"):
+            box(u0, bottom, deep1, u1, low - 0.3, v1, "pool")                 # (under the beach: no gap below it)
+        ramp(((u0 + u1) / 2, low, deep1), ((u0 + u1) / 2, -0.02, v1), u1 - u0, "pool", t=0.3)
+        boxes_meta_kind("pool_beach")
+    box(u0, POOL_Y - 0.02, v0, u1, POOL_Y, v1, "pool", solid=False, kind="pool_water")
+    pools.append((u0, v0, u1, v1, POOL_Y, v0, deep1, bottom))
+    keep_out.append((u0 - T, v0 - T, u1 + T, v1 + T))   # (no cover dressing in the water)
+    for side, at in ladders:
+        top = 0.08 - (POOL_Y - 1.6)
+        if side == "N":
+            ladder(at, POOL_Y - 1.6, v0 + 0.4, 0, top, "Water")
+        elif side == "S":
+            ladder(at, POOL_Y - 1.6, deep1 - 0.4, 180, top, "Water")
+        elif side == "W":
+            ladder(u0 + 0.4, POOL_Y - 1.6, at, 90, top, "Water")
+        else:
+            ladder(u1 - 0.4, POOL_Y - 1.6, at, -90, top, "Water")
+
+
+def boxes_meta_kind(kind):
+    """The last box made gets this kind (ramp() names its own)."""
+    box_meta[-1][1] = kind
+
+
 def add_loot(place, kind, u, y, v, yaw=0.0, table=None):
     n = sum(1 for item in loot if item[0].startswith(place + "_")) + 1
     x, z = G(u, v)
@@ -1663,15 +1710,15 @@ def splash_zone():
         with kinded("rail"):
             wall("u", 242.2, 300, 316, 12.0, 1.1, "teal", t=0.2)
             wall("v", 315.8, 242, 248, 12.0, 1.1, "teal", t=0.2)
-        for k, (eu, ev) in enumerate(((284, 268), (290, 280))):
-            beam((301 - k * 0.1, 11.3, 244 + k * 3), (eu, 0.8, ev), 1.4, 1.2, "yellow" if k else "red", kind="slide")   # slides
+        # (park cover round: each slide runs out over its own splash-down pool, below)
+        for k, (eu, ev) in enumerate(((284.2, 268.5), (292.0, 278.0))):
+            beam((301 - k * 0.1, 11.3, 244 + k * 3), (eu, 0.65, ev), 1.4, 1.2, "yellow" if k else "red", kind="slide")   # slides
     label("SLIDE TOWER", 308, 240)
     add_loot("SlideTower", "crate", 314, 12.0, 244)
     with grouped("wave_pool"):
-        with kinded("wave_pool_wall"):
-            ring_wall(278, 282, 9.0, 0, 0.6, "concrete", gaps=(4,), segs=16)                               # wave pool
-        with kinded("wave_water"):
-            octagon(278, 282, 8.6, 0.04, 0.06, "water", solid=False)
+        # (park cover round, Tavish 2026-12-18: "I don't know if it has like proper water") A real sunken wave pool:
+        # deep (swim) at the north end under the wave machine's grilles, a beach sloping out of the water at the south.
+        sunk_pool(270, 274, 286, 290, 2.4, ladders=(("N", 274), ("N", 282), ("W", 278), ("E", 278)), beach=6.0)
     pts = [(268, 256), (292, 262), (300, 270), (320, 288), (328.8, 292)]                           # the flume
     for (au, av), (bu, bv) in zip(pts, pts[1:]):
         dx, dy = bu - au, bv - av
@@ -1680,7 +1727,7 @@ def splash_zone():
         with grouped("flume"):
             for s in (-1, 1):
                 beam((au + s * nu, 0.4, av + s * nv), (bu + s * nu, 0.4, bv + s * nv), 0.3, 0.8, "concrete", kind="flume_wall")
-            beam((au, 0.15, av), (bu, 0.15, bv), 3.3, 0.02, "water", solid=False, kind="flume_water")
+            beam((au, 0.55, av), (bu, 0.55, bv), 3.3, 0.02, "water", solid=False, kind="flume_water")   # (full: 25 cm under the rim)
     label("SPLASH ZONE", 293, 228, 1)
     with grouped("first_aid"):
         room(266, 288, 292, 301, 0, 3.5, "wall", n=[door(272), window(282, 3.0)], w=[door(296.5)])
@@ -1694,6 +1741,11 @@ def splash_zone():
     add_loot("Changing", "locker", 297, 0, 298.5, 90)
     add_loot("Changing", "locker", 310.5, 0, 288, -90)
     footprint(296, 286, 312, 300)
+    # (park cover round) The slides' splash-down pools: each slide's run-out ends over deep water, ladders out.
+    with grouped("splash_pool"):
+        sunk_pool(279, 264, 289, 272, 2.2, ladders=(("S", 281.5), ("W", 267.5), ("E", 269.5)))
+    with grouped("splash_pool"):
+        sunk_pool(288.5, 275.5, 296, 284, 2.2, ladders=(("S", 291), ("E", 281), ("W", 279)))
     spawn(345, 170, KERB)
     spawn(353, 318)
 
@@ -1756,7 +1808,7 @@ class _Free:
 
     def __init__(self):
         self.solids = _solid_obstacles()
-        self.rects = list(footprints)
+        self.rects = list(footprints) + list(keep_out)
         self.points = _keep_clear_points()
         self.segs = [(a, b, w) for pts, w in PATHS for a, b in zip(pts, pts[1:])]
 
@@ -1828,6 +1880,188 @@ def rocks(cu, cv, size, height, rng):
             h = height * (1.0 - 0.25 * k)
             s = size * (0.9 - 0.15 * k)
             obox(cu + du, h / 2, cv + dv, s, h, s * rng.uniform(0.6, 0.9), rng.uniform(0, 90), "rock", kind="rock")
+
+
+# ---------------------------------------------------------------- (park cover round) park furniture as cover
+# Tavish, 2026-12-18: "I don't understand why all like the coverage is big ass rocks in the amusement park... in the
+# grass... you got like benches, gazebo type things. Like there can be some rocks." The open lawns' cover is now what
+# a park really has there, on the same spots the rockwork stood (same grid, same keep-clear rules), most of it
+# stand-high (hedged bench pairs, hedge beds, picnic shelters with a windbreak, statues, bin stores, map boards,
+# maintenance carts), some crouch-high (raised flower beds, bandstands, fountains). Themed rockwork stays round the
+# Frontier, the Haunted House and the coaster; on paving the rockwork stays park junk (park_props.junk).
+_GROUND_MASK = []
+
+
+def _lawn(u, v):
+    """True where the ground's art is lawn (assets/textures/park_ground_mask.png, written by park_ground.py)."""
+    if not _GROUND_MASK:
+        import sys
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "art_source", "scripts"))
+        import make_building
+        _GROUND_MASK.append(make_building.read_png(GROUND_MASK) if os.path.exists(GROUND_MASK) else None)
+    got = _GROUND_MASK[0]
+    if got is None:
+        return True
+    w, h, rows = got
+    px = max(0, min(w - 1, int(u * 2)))
+    pz = max(0, min(h - 1, int(v * 2)))
+    return rows[h - 1 - pz][px][2] > 128
+
+
+def _rocky(u, v):
+    """The themed corners where rockwork belongs: the Frontier's canyon, round the Haunted House, the coaster's hill."""
+    return (100 <= u <= 182 and 200 <= v <= 296) or (24 <= u <= 96 and 194 <= v <= 262) or (u < 150 and v < 150)
+
+
+def _lbox(cu, cv, yaw, x, y0, z, sx, sy, sz, colour, kind, solid=True, turn=0.0):
+    """A box in a piece of furniture's own frame (x across, z along (sin yaw, cos yaw)): centre x, z, bottom y0."""
+    c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    obox(cu + x * c + z * s, y0 + sy / 2, cv - x * s + z * c, sx, sy, sz, yaw + turn, colour, solid=solid, kind=kind)
+
+
+def _clamp(x, lo, hi):
+    return max(lo, min(hi, x))
+
+
+def furniture_size(kind, size):
+    """(across, along) footprint in metres of a piece on a rockwork spot `size` metres across."""
+    if kind == "hedge_nook":
+        return _clamp(size * 0.9, 3.2, 5.0), _clamp(size * 1.05, 3.6, 6.0)
+    if kind == "bench_pair":
+        return 2.7, _clamp(size * 1.05, 3.6, 6.0)
+    if kind == "topiary":
+        d = _clamp(size * 0.9, 3.0, 5.0)
+        return d, d
+    if kind == "statue":
+        return 2.4, 5.2
+    if kind == "shelter":
+        return 4.2, 5.4
+    if kind == "bins":
+        return 2.0, 3.8
+    if kind == "shed":
+        return _clamp(size * 0.8, 2.8, 4.2), _clamp(size, 3.6, 5.6)
+    if kind == "map_board":
+        return 0.8, 3.4
+    if kind == "cart":
+        return 1.5, 5.4
+    if kind == "flower_bed":
+        return 2.6, 4.2
+    if kind == "bandstand":
+        return 5.6, 5.6
+    return 4.4, 4.4                     # fountain
+
+
+def furniture(kind, cu, cv, yaw, size, height, rng):
+    """One piece of park furniture standing as cover (gray boxes: the collision; park_cover.py draws them)."""
+    W, L = furniture_size(kind, size)
+    with grouped({"shelter": "picnic_shelter", "shed": "groundskeeper_shed"}.get(kind, kind)):
+        if kind == "hedge_nook":         # a bench in a nook of clipped hedge (three sides, in stone kerbs)
+            t = 1.0
+            hh = _clamp(height * 0.6, 2.0, 2.6)
+            _lbox(cu, cv, yaw, -W / 2 + t / 2, 0.0, 0.0, t, hh, L, "hedge", "hedge_planter")
+            for sz in (-1, 1):
+                _lbox(cu, cv, yaw, t / 2, 0.0, sz * (L / 2 - t / 2), W - t, hh, t, "hedge", "hedge_planter")
+            _lbox(cu, cv, yaw, -W / 2 + t + 0.35, 0.0, 0.0, 0.6, 0.45, min(2.4, L - 2 * t - 0.3), "wood", "bench")
+        elif kind == "bench_pair":       # two benches back to back, a clipped hedge in a kerbed bed between them
+            _lbox(cu, cv, yaw, 0.0, 0.0, 0.0, 1.1, 2.2, L, "hedge", "hedge_planter")
+            for sx in (-1, 1):
+                _lbox(cu, cv, yaw, sx * 0.85, 0.0, 0.0, 0.6, 0.45, L - 0.8, "wood", "bench")
+        elif kind == "topiary":          # clipped topiary in round stone beds: a big one and one or two smaller
+            big = W * 0.62
+            _lbox(cu, cv, yaw, -W / 2 + big / 2, 0.0, -W / 2 + big / 2, big, 0.45, big, "concrete", "topiary_bed")
+            th = _clamp(height * 0.75, 2.4, 3.4)        # (two clipped tiers, each its own box: no empty corners)
+            _lbox(cu, cv, yaw, -W / 2 + big / 2, 0.45, -W / 2 + big / 2, big - 0.4, th * 0.55, big - 0.4, "hedge",
+                  "topiary")
+            _lbox(cu, cv, yaw, -W / 2 + big / 2, 0.45 + th * 0.55, -W / 2 + big / 2, (big - 0.4) * 0.62, th * 0.45,
+                  (big - 0.4) * 0.62, "hedge", "topiary")
+            small = W - big - 0.1
+            for k, (x, z) in enumerate(((W / 2 - small / 2, -W / 2 + small / 2), (-W / 2 + small / 2, W / 2 - small / 2),
+                                         (W / 2 - small / 2, W / 2 - small / 2))[:2 + (height > 3.5)]):
+                _lbox(cu, cv, yaw, x, 0.0, z, small, 0.4, small, "concrete", "topiary_bed")
+                _lbox(cu, cv, yaw, x, 0.4, z, small - 0.3, _clamp(height * 0.45, 1.6, 2.3), small - 0.3, "hedge", "topiary")
+        elif kind == "shelter":          # a picnic shelter: roof on four posts, windbreaks on its back and one end
+            for sx in (-1, 1):
+                for sz in (-1, 1):
+                    _lbox(cu, cv, yaw, sx * 1.95, 0.0, sz * 2.5, 0.2, 2.6, 0.2, "wood", "picnic_post")
+            _lbox(cu, cv, yaw, 0.0, 2.6, 0.0, 4.2, 0.5, 5.4, "roof", "picnic_roof")
+            _lbox(cu, cv, yaw, -1.95, 0.0, 0.0, 0.12, 1.9, 4.8, "wood", "picnic_screen")
+            _lbox(cu, cv, yaw, 0.1, 0.0, 2.5, 3.7, 1.9, 0.12, "wood", "picnic_screen")
+            for sz in (-1, 1):
+                _lbox(cu, cv, yaw, 0.35, 0.0, sz * 1.1 - 0.15, 1.5, 0.75, 1.7, "wood", "table")
+        elif kind == "statue":           # a statue of the park's mascot on a stone plinth
+            _lbox(cu, cv, yaw, 0.0, 0.0, 0.0, 2.4, 0.4, 2.4, "concrete", "plinth_step")
+            _lbox(cu, cv, yaw, 0.0, 0.4, 0.0, 1.8, 1.4, 1.8, "concrete", "plinth")
+            _lbox(cu, cv, yaw, 0.0, 1.8, 0.0, 1.3, 2.5, 1.0, "metal", "statue")
+            for sz in (-1, 1):                   # (clipped hedges either side of it)
+                _lbox(cu, cv, yaw, 0.0, 0.0, sz * 2.0, 1.4, 1.9, 1.2, "hedge", "hedge_planter")
+        elif kind == "bins":             # a bin store: wheelie bins in a three-sided timber screen
+            _lbox(cu, cv, yaw, -0.94, 0.0, 0.0, 0.12, 1.9, 3.8, "wood", "bin_screen")
+            for sz in (-1, 1):
+                _lbox(cu, cv, yaw, 0.06, 0.0, sz * 1.84, 1.88, 1.9, 0.12, "wood", "bin_screen")
+            _lbox(cu, cv, yaw, -0.25, 0.0, 0.0, 1.0, 1.15, 3.3, "teal", "bin")
+        elif kind == "shed":             # a groundskeeper's shed (locked up), a pitched roof over it
+            _lbox(cu, cv, yaw, 0.0, 0.0, 0.0, W, 2.7, L, "wood", "park_shed")
+            _lbox(cu, cv, yaw, 0.0, 2.7, 0.0, W + 0.4, 0.9, L + 0.4, "roof", "park_shed_roof", solid=False)
+        elif kind == "map_board":        # a park map board on two legs, a little roof over it
+            for sz in (-1, 1):
+                _lbox(cu, cv, yaw, 0.0, 0.0, sz * 1.5, 0.15, 0.8, 0.15, "wood", "sign_leg")
+            _lbox(cu, cv, yaw, 0.0, 0.8, 0.0, 0.2, 1.75, 3.3, "wood", "map_board")
+            _lbox(cu, cv, yaw, 0.0, 2.55, 0.0, 0.7, 0.2, 3.5, "roof", "map_cap", solid=False)
+        elif kind == "cart":             # a maintenance cart and its trailer of crates
+            _lbox(cu, cv, yaw, 0.0, 0.0, 1.35, 1.35, 1.1, 2.6, "yellow", "util_cart")      # (the body)
+            _lbox(cu, cv, yaw, 0.0, 1.1, 1.3, 1.35, 0.8, 1.3, "yellow", "cart_cab")        # (the canopy over the seat)
+            _lbox(cu, cv, yaw, 0.0, 0.0, -1.45, 1.3, 1.3, 2.3, "wood", "cart_trailer")
+        elif kind == "flower_bed":       # a raised flower bed (crouch-high)
+            _lbox(cu, cv, yaw, 0.0, 0.0, 0.0, 2.6, 1.15, 4.2, "wall", "flower_bed")
+        elif kind == "bandstand":        # an octagonal bandstand: a low railed base, eight posts, a roof (walk in)
+            R = 2.7                              # (the octagon's corners)
+            n0 = len(boxes)
+            for k in range(7):                   # (the deck: seven strips, each as wide as the circle at its middle)
+                va, vb = cv - R + 2 * R * k / 7, cv - R + 2 * R * (k + 1) / 7
+                half = math.sqrt(max(R * R - ((va + vb) / 2 - cv) ** 2, 0.0))
+                box(cu - half, 0.0, va, cu + half, 0.3, vb, "wood", kind="platform")
+            for i in range(n0, len(boxes)):
+                box_meta[i][1] = "band_floor"
+            gap = rng.randrange(8)
+            for k in range(8):
+                a0 = math.radians(yaw + 22.5 + 45 * k)
+                a1 = math.radians(yaw + 22.5 + 45 * (k + 1))
+                p0 = (cu + R * math.cos(a0), cv + R * math.sin(a0))
+                p1 = (cu + R * math.cos(a1), cv + R * math.sin(a1))
+                obox(p0[0], 1.8, p0[1], 0.2, 3.0, 0.2, 0.0, "wood", kind="band_post")
+                if k != gap:
+                    beam((p0[0], 0.7, p0[1]), (p1[0], 0.7, p1[1]), 0.1, 0.8, "wood", kind="band_rail")
+            obox(cu, 4.2, cv, 2 * R + 0.6, 1.8, 2 * R + 0.6, yaw, "roof", solid=False, kind="band_roof")
+        elif kind == "fountain":         # a square stone basin, a tiered fountain in the middle
+            for sx, sz, w, l in ((-1, 0, 0.35, 4.4), (1, 0, 0.35, 4.4), (0, -1, 3.7, 0.35), (0, 1, 3.7, 0.35)):
+                _lbox(cu, cv, yaw, sx * 2.025, 0.0, sz * 2.025, w, 0.65, l, "concrete", "fountain_rim")
+            _lbox(cu, cv, yaw, 0.0, 0.0, 0.0, 0.9, 2.6, 0.9, "concrete", "fountain_tier")
+            _lbox(cu, cv, yaw, 0.0, 0.4, 0.0, 3.7, 0.02, 3.7, "pool", "fountain_water", solid=False)
+
+
+def _pick_furniture(size, height, rng):
+    """Which piece stands on a rockwork spot: big spots can take the big pieces; mostly stand-high, as the rockwork
+    was (sightlines), a few crouch-high."""
+    kinds = [("hedge_nook", 20), ("bench_pair", 8), ("topiary", 20), ("statue", 7), ("shelter", 6), ("bins", 7),
+             ("shed", 14), ("map_board", 2), ("cart", 3), ("flower_bed", 2 if height < 3.6 else 0),
+             ("bandstand", 7 if size > 4.4 else 0), ("fountain", 3 if size > 4.2 else 0)]
+    total = sum(w for _, w in kinds)
+    r = rng.uniform(0, total)
+    for k, w in kinds:
+        r -= w
+        if r <= 0:
+            return k
+    return kinds[0][0]
+
+
+def _path_yaw(free, cu, cv):
+    """The direction of the nearest path (furniture lines up with the paths, as a park's does)."""
+    best, yaw = 1e9, 0.0
+    for a, b, w in free.segs:
+        d = _seg_dist(cu, cv, a, b)
+        if d < best:
+            best, yaw = d, math.degrees(math.atan2(b[0] - a[0], b[1] - a[1]))
+    return yaw
 
 
 def dress():
@@ -1963,13 +2197,33 @@ def dress():
             place(u, v, 3.0, 3.0, 0.0, 2.4, 1.0, 1.0,
                   lambda: (box(u - 1.5, 0, v - 1.5, u + 1.5, 2.4, v + 1.5, "concrete", kind="topiary_stand"),
                            box(u - 1.3, 2.4, v - 1.3, u + 1.3, 3.4, v + 1.3, "bush", solid=False, kind="bush")))
-    # Rockwork in what is left of the open ground.
+    # Cover in what is left of the open ground: park furniture on the lawns, themed rockwork round the Frontier, the
+    # Haunted House and the coaster, junk piles (the rockwork's look on paving) on the paving. (park cover round:
+    # a second random stream picks the furniture, so the spots themselves stay where the rockwork stood.)
+    frng = random.Random(11)
     for v in range(26, 326, 7):
         for u in range(8, 326, 7):
             cu, cv = u + rng.uniform(-2.5, 2.5), v + rng.uniform(-2.5, 2.5)
             size = rng.uniform(3.0, 6.0)
             height = rng.uniform(2.5, 5.0)
-            place(cu, cv, size, size, 0.0, height, 2.0, 2.2, lambda: rocks(cu, cv, size, height, rng))
+            if not _lawn(cu, cv) or (_rocky(cu, cv) and frng.random() < 0.5):
+                place(cu, cv, size, size, 0.0, height, 2.0, 2.2, lambda: rocks(cu, cv, size, height, rng))
+                continue
+            if not free.ok(cu, cv, size, size, 0.0, height, 2.0, 2.2):
+                continue                                # (only where the rockwork stood)
+            kind = _pick_furniture(size, height, frng)
+            lu, lv = furniture_size(kind, size)
+            yaw = _path_yaw(free, cu, cv) + frng.choice((0.0, 90.0, 180.0, 270.0))
+            done = place(cu, cv, lu, lv, yaw, height, 2.0, 2.2, lambda: furniture(kind, cu, cv, yaw, size, height, frng))
+            if not done:
+                # (the piece didn't fit on this spot: a smaller one may, set square to the spot as the rockwork was)
+                kind = frng.choice(("topiary", "hedge_nook", "bins", "topiary", "shed"))
+                yaw = 0.0
+                lu, lv = furniture_size(kind, size * 0.85)
+                done = place(cu, cv, lu, lv, yaw, height, 2.0, 2.2,
+                             lambda: furniture(kind, cu, cv, yaw, size * 0.85, height, frng))
+            if done:
+                free.take(cu, cv, size, size, 0.0)      # (keeps the rockwork's spacing: about as much cover as before)
 
 
 # ---------------------------------------------------------------- AI (placeholder numbers until Tavish sets them)
@@ -2240,6 +2494,21 @@ def lake_nodes():
     subs = ['[sub_resource type="StandardMaterial3D" id="lake_mat"]', "transparency = 1",
             "albedo_color = Color(0.14, 0.3, 0.36, 0.86)", "roughness = 0.15", "metallic_specular = 0.6", "",
             '[sub_resource type="PlaneMesh" id="lake_mesh"]', f"size = Vector2({fmt(u1 - u0)}, {fmt(v1 - v0)})", ""]
+    # (park cover round) The Splash Zone's sunken pools: swim water over the deep part, a clear blue surface over the
+    # tiles (the same kind of material as the lake's, so no new shader).
+    if pools:
+        subs += ['[sub_resource type="StandardMaterial3D" id="pool_mat"]', "transparency = 1",
+                 "albedo_color = Color(0.2, 0.52, 0.6, 0.62)", "roughness = 0.08", "metallic_specular = 0.7", ""]
+    for i, (pu0, pv0, pu1, pv1, y, d0, d1, bottom) in enumerate(pools):
+        x, z = G((pu0 + pu1) / 2, (d0 + d1) / 2)
+        out += [f'[node name="Swim{i + 1}" type="Area3D" parent="Level"]',
+                f"transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, {fmt(x)}, {fmt(y)}, {fmt(z)})",
+                'script = ExtResource("10_swim")', f"size = Vector3({fmt(pu1 - pu0)}, {fmt(y - bottom + 1.0)}, {fmt(d1 - d0)})", ""]
+        x, z = G((pu0 + pu1) / 2, (pv0 + pv1) / 2)
+        subs += [f'[sub_resource type="PlaneMesh" id="pool_mesh{i}"]', f"size = Vector2({fmt(pu1 - pu0)}, {fmt(pv1 - pv0)})", ""]
+        out += [f'[node name="PoolWater{i + 1}" type="MeshInstance3D" parent="Level"]',
+                f"transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, {fmt(x)}, {fmt(y)}, {fmt(z)})",
+                f'mesh = SubResource("pool_mesh{i}")', 'material_override = SubResource("pool_mat")', "cast_shadow = 0", ""]
     return subs, out
 
 
@@ -2285,6 +2554,18 @@ def assign_models():
     return out
 
 
+# Model origins pinned (park cover, 2026-12-19): the make_park_<zone>.py scripts place some pieces (false fronts,
+# boards, signs) in hard-coded local metres ("x = u - 65, z = v - 233"), so a model's origin must not move when its
+# box set (and so its middle) changes. New models fall back to the middle of their boxes.
+MODEL_ORIGIN = {"park_backlot": (119, -121), "park_coaster": (-40, -83), "park_drop_tower": (0, -98),
+                "park_east": (98, -4), "park_frontier": (-41, 77), "park_gate": (1, 130), "park_highway": (0, -165),
+                "park_hotel": (-153, 0), "park_hub": (-10, -8), "park_lake": (157, 35), "park_midway": (62, 76),
+                "park_north": (53, -91), "park_north_west": (-90, -94), "park_outside_e": (1030, 0),
+                "park_outside_n": (-325, -1030), "park_outside_s": (-348, 1030), "park_outside_w": (-1030, -33),
+                "park_parking": (0, 155), "park_sky_wheel": (97, -8), "park_splash": (112, 91), "park_tunnel": (-37, -86),
+                "park_west": (-115, 53)}
+
+
 def write_models(owner):
     """art_source/buildings/<model>.json for every model, park_ground.json for the ground; returns
     {model: origin (x, z)} and the boxes with the flags the scene gets (a model's boxes hidden once it's built)."""
@@ -2299,6 +2580,7 @@ def write_models(owner):
         xs = [v for i in ids for v in _box_bounds(boxes[i])[0::2]]
         zs = [v for i in ids for v in _box_bounds(boxes[i])[1::2]]
         ox, oz = round((min(xs) + max(xs)) / 2), round((min(zs) + max(zs)) / 2)
+        ox, oz = MODEL_ORIGIN.get(m, (ox, oz))
         origins[m] = (ox, oz)
         bx0, bz0, bx1, bz1 = min(xs) - 1.0, min(zs) - 1.0, max(xs) + 1.0, max(zs) + 1.0
         rows = []
