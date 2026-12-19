@@ -708,8 +708,9 @@ def counter_goods(f, name, b0, b1, y, d0, d1, hmax, rng):
                     d1 + 0.1, d0 - 0.1, "pk_glass_dark")
         for k in range(min(4, int((hi - lo - fw - 0.1) / 0.12))):
             a = lo + fw + 0.12 + k * 0.12
-            _cyl(f, a, y + 0.05, d0 - 0.15, 0.0, 0.14, "pk_planks", r1=0.035)
-            _cyl(f, a, y + 0.19, d0 - 0.15, 0.035, 0.04, ("pk_steel_white", "pk_plush_pink")[k % 2], r1=0.02)
+            f.block(a - 0.05, a + 0.05, y, y + 0.04, d0 - 0.2, d0 - 0.1, "pk_steel_grey")       # the cone stand
+            _cyl(f, a, y + 0.04, d0 - 0.15, 0.0, 0.14, "pk_planks", r1=0.035)
+            _cyl(f, a, y + 0.18, d0 - 0.15, 0.035, 0.04, ("pk_steel_white", "pk_plush_pink")[k % 2], r1=0.02)
             _cyl(f, a, y, dm - 0.1, 0.03, 0.22, ("pk_steel_red", "pk_steel_teal", "pk_steel_yellow")[k % 3])
     elif name in SWEET:
         n = max(1, min(5, int((hi - lo) / 0.2)))
