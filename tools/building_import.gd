@@ -18,6 +18,10 @@ const PARK_MATERIAL := "res://assets/materials/park_atlas.tres"
 ## from the camera (measured to each 30 m square's middle, each piece is up to ~20 m off that; the margin keeps it from flickering).
 const SMALL_FAR := 80.0
 const SMALL_FAR_MARGIN := 8.0
+## The park's interiors (park round 2: furniture, "Interior_x_z" pieces, one per 20 m square, make_park.py): no sun
+## shadow (they stand indoors), and not drawn past this many metres from the camera (to each square's middle).
+const INTERIOR_FAR := 45.0
+const INTERIOR_FAR_MARGIN := 5.0
 
 
 func _post_import(scene: Node) -> Object:
@@ -35,6 +39,10 @@ func _post_import(scene: Node) -> Object:
 			# (0.39.40: and not drawn at all past 80 m, the margin keeps a piece from flickering at the edge)
 			mesh_instance.visibility_range_end = SMALL_FAR
 			mesh_instance.visibility_range_end_margin = SMALL_FAR_MARGIN
+		if String(mesh_instance.name).begins_with("Interior_"):
+			mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mesh_instance.visibility_range_end = INTERIOR_FAR
+			mesh_instance.visibility_range_end_margin = INTERIOR_FAR_MARGIN
 		for i in mesh_instance.mesh.get_surface_count():
 			var surface := mesh_instance.mesh.surface_get_material(i)
 			if surface != null and surface.resource_name == "kit_atlas":

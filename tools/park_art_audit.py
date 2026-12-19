@@ -685,6 +685,18 @@ def _touch(G, ta, tb, blo, bhi):
     P = G["P"]
     pts, _ = tri_samples(P, 0.2, ta)
     pts = np.concatenate([pts, P[ta].reshape(-1, 3), ((P[ta] + np.roll(P[ta], 1, axis=1)) / 2).reshape(-1, 3)])
+    if not (G["N"][ta][:, 1] < -0.7).any():
+        # (sweep) a box drawn without its underside (park_furniture's Frame leaves bottoms out): its footprint at
+        # its lowest point is the bottom, so a table top on its legs' tops touches them
+        ylo = P[ta][:, :, 1].min()
+        flat = pts.copy()
+        flat[:, 1] = ylo
+        pts = np.concatenate([pts, flat])
+        lo, hi = P[ta].min((0, 1)), P[ta].max((0, 1))
+        bv = P[tb].reshape(-1, 3)
+        if (np.all((bv[:, [0, 2]] >= lo[[0, 2]] - FLOAT_TOL) & (bv[:, [0, 2]] <= hi[[0, 2]] + FLOAT_TOL), axis=1)
+                & (np.abs(bv[:, 1] - ylo) <= FLOAT_TOL)).any():
+            return True
     pts = pts[np.all((pts >= blo) & (pts <= bhi), axis=1)]
     if len(pts) == 0:
         return False
@@ -1196,9 +1208,14 @@ KIND_OK = {
         "bush": "bushes are looks-only on purpose (you push through them; the gray box gives them no collision)",
         "flume_water": "water: you wade or swim through it", "wave_water": "water: you wade or swim through it",
         "pool_water": "water: you wade or swim through it", "far_water": "water",
+        "fountain_water": "a fountain basin's still water (0.4 m deep): you wade through it",
+        "fountain_tier": "the still water round a fountain's tiered middle (the water's centre lies in the tier's box, "
+                         "so it carries the tier's name); the tier itself is solid to its box",
         "field": "the land outside the fence, below the park's ground (never reached)",
         "hill": "the land outside the fence", "road": "the roads outside the fence, below the park's ground",
         "marking": "paint on the ground",
+        "band_roof": "the bandstand's eaves 3.0 m over its 0.3 m deck: over a 1.8 m capsule's head even at the top of "
+                     "a jump from the deck (0.3 + 1.8 + 0.99 = 3.09 m) or the lawn; only a jump off the 10 cm railing reaches it",
         "kiosk_roof": "a kiosk's eave 2.6 m up: over a 1.8 m capsule's head, and beside the kiosk the capsule stays "
                       "0.4 m off it",
         "jump_ramp": "the stunt ramp's closed plank sides and bracing, under its sloped deck: the deck's edge keeps the "
@@ -1216,12 +1233,17 @@ KIND_OK = {
     },
     "float": {
         "marking": "paint on the ground", "flume_water": "water surface", "wave_water": "water surface",
+        "fountain_water": "water surface",
         "bench": "a bench's middle slats: they rest on its iron bearers, crossing them mid-edge (no corner near "
                  "the bearer, so the contact test can't see it; checked in a picture, 2026-12-18)",
     },
     "zfight": {
         "wheel_spoke": "spokes crossing at the Sky Wheel's hub (one paint, 0.02 m2): the wheel is a step 2 set-piece",
         "coaster_track": "track pieces meeting at a bend (one paint, 0.001 m2): the track is a step 2 set-piece",
+    },
+    "uv": {
+        "fu_tall_clock": "the longcase clock's dial (0.09 m2): one painted clock face, drawn sharper than the case round it "
+                         "(denser than the model, never blurred or stretched)",
     },
 }
 # Pinholes ("sky through a gap from inside") are real in open lattice rides and between far town blocks (streets).
@@ -1240,7 +1262,9 @@ OVER_OK = {"horse": "the carousel pole over a horse: the capsule stays 0.4 m off
            "swing_seat": "a swing's chains just over its seat's box (1.6-2.2 m up: nobody fits under it or jumps onto "
                          "it, and beside it the capsule stays 0.4 m off)",
            "counter": "over a counter 1 m high or more (above a jump, so nobody stands there): the prizes hanging over a "
-                      "game booth's counter, the jars and props standing on counters"}
+                      "game booth's counter, the jars and props standing on counters",
+           "fu_kitchen_line": "the pots, boards and fryers on the hotel kitchen's steel cooking line (its box, 1.0 m, is above "
+                              "a jump): set 0.15 m or more in from its edges, so the capsule beside it never meets them"}
 # Single spots checked by eye (a picture from the reported eye): world (x, y, z), radius, reason.
 SPOT_OK = [
     ((5.9, 17.0, 131.3), 0.6, "the clock balcony's west end: tower trim outside the tower wall and beyond the 1.1 m "

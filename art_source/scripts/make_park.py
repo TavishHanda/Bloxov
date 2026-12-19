@@ -528,7 +528,7 @@ def draw_row(m, row):
         side = "pk_picket_teal" if col == "teal" else "pk_corr_fence"
         put(per_face("pk_iron" if col != "teal" else "pk_siding_teal", side))
     elif kind in ("rail", "queue_rail", "bumper_rail", "cell_bars", "golf_border", "drop_base"):
-        mat = {"golf_border": "pk_planks", "cell_bars": "pk_iron", "drop_base": "pk_brick"}.get(kind, paint)
+        mat = {"golf_border": "pk_planks", "cell_bars": "pk_block_grey", "drop_base": "pk_brick"}.get(kind, paint)
         put(per_face("pk_coping" if kind == "drop_base" else mat, mat))
     elif kind == "tyre_wall" or kind == "kart_island":
         put(per_face("pk_rubber", "pk_tyres"))
@@ -775,11 +775,13 @@ def fast_sky(points, normals, lo, hi):
     cell = 8.0
     buckets = {}
     for k, p in enumerate(points):
-        buckets.setdefault((math.floor(p[0] / cell), math.floor(p[2] / cell)), []).append(k)
-    for (gx, gz), ids in buckets.items():
+        buckets.setdefault((math.floor(p[0] / cell), math.floor(p[1] / cell), math.floor(p[2] / cell)), []).append(k)
+    for (gx, gy, gz), ids in buckets.items():
         x0, x1 = gx * cell - reach, (gx + 1) * cell + reach
+        y0, y1 = gy * cell - reach, (gy + 1) * cell + reach      # (park round 2: and by height, for the hotel's floors)
         z0, z1 = gz * cell - reach, (gz + 1) * cell + reach
-        sel = (hi[:, 0] >= x0) & (lo[:, 0] <= x1) & (hi[:, 2] >= z0) & (lo[:, 2] <= z1)
+        sel = ((hi[:, 0] >= x0) & (lo[:, 0] <= x1) & (hi[:, 2] >= z0) & (lo[:, 2] <= z1) & (hi[:, 1] >= y0)
+               & (lo[:, 1] <= y1))
         l, h = lo[sel], hi[sel]
         if not len(l):
             out[ids] = 1.0
@@ -788,10 +790,11 @@ def fast_sky(points, normals, lo, hi):
     return out
 
 
-def bake(m):
+def bake(m, builder=None):
     rows = []
     for r in m.data["boxes"]:
-        if r.get("kind") in SEE_THROUGH_KINDS or r["colour"] in ("water", "bush") or r["yaw"] % 90 or r["pitch"]:
+        if r.get("kind") in SEE_THROUGH_KINDS or r["colour"] in ("water", "bush") or r["yaw"] % 90 or r["pitch"] \
+                or (r.get("kind") or "").startswith("fu_"):     # (park round 2: indoor furniture shades nothing)
             continue
         if min(r["size"]) < 0.05:
             continue
@@ -802,10 +805,13 @@ def bake(m):
     bake_light.CELL = 2.5
     bake_light.REACH = 16.0
     bake_light.DARK = 0.55
-    bake_light.bake(m.b, rows)
+    bake_light.bake(builder or m.b, rows)
 
 
 # ------------------------------------------------------------------------------------------------ build
+INTERIOR_CELL = 20.0
+
+
 def zone_module(name):
     zone = name[len("park_"):] if name.startswith("park_") else name
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "make_park_%s.py" % zone)
@@ -823,11 +829,26 @@ def build(name):
     STYLES.update(park_props.STYLES)
     import park_shops                              # (art step 2: shops, kiosks, carts, booths everywhere)
     STYLES.update(park_shops.STYLES)
+    import park_cover                              # (park cover round: the lawns' park furniture)
+    STYLES.update(park_cover.STYLES)
+    import park_furniture                          # (park round 2: the buildings' interiors, fu_* kinds)
+    STYLES.update(park_furniture.STYLES)
     zone = zone_module(name)
     if zone is not None:
         STYLES.update(getattr(zone, "STYLES", {}))
     m = ParkModel(name, data)
+    # (park round 2, interiors) the furniture (fu_* kinds) goes in its own meshes, one per 20 m square
+    # ("Interior_<x>_<z>"): tools/building_import.gd gives them no sun shadow and draws them only near the camera
+    # (rooms are seen from inside or through a window close by), so furnishing a big building costs little.
+    main = m.b
+    interiors = {}
     for row in data["boxes"]:
+        if (row.get("kind") or "").startswith("fu_"):
+            key = (math.floor(row["pos"][0] / INTERIOR_CELL), math.floor(row["pos"][2] / INTERIOR_CELL))
+            m.b = interiors.setdefault(key, Builder())
+            draw_row(m, row)
+            m.b = main
+            continue
         draw_row(m, row)
     if not m.outside:
         frames(m)
@@ -845,12 +866,18 @@ def build(name):
         b.colors = [[(1.0, 1.0, 1.0)] * len(f) for f in b.faces]
     else:
         bake(m)
+        for ib in interiors.values():
+            bake(m, ib)
     cells = K.park_atlas()
     missing = sorted({mn for mn in b.mat_names if mn not in cells})
     assert not missing, f"{name}: no kit texture for {missing}"
-    tris = sum(len(f) - 2 for f in b.faces)
+    parts = [{"name": "Interior_%d_%d" % k, "builder": ib} for k, ib in sorted(interiors.items()) if ib.faces]
+    for part in parts:
+        missing = sorted({mn for mn in part["builder"].mat_names if mn not in cells})
+        assert not missing, f"{name}: no kit texture for {missing}"
+    tris = sum(len(f) - 2 for f in b.faces) + sum(len(f) - 2 for p in parts for f in p["builder"].faces)
     out = os.path.join(ROOT, "assets", "models", "buildings", name + ".glb")
-    mb.write_glb(out, b, {}, {}, atlas=cells, atlas_name="park_atlas")
+    mb.write_glb(out, b, {}, {}, atlas=cells, atlas_name="park_atlas", parts=parts)
     mb.set_import_script(out)
     print(f"{name}: {tris} triangles -> {os.path.relpath(out, ROOT)}")
     return tris

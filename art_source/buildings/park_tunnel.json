@@ -28,5 +28,10 @@
 {"pos": [-17.0, -2.5, -64.0], "size": [0.3, 3.0, 4.0], "yaw": 0.0, "pitch": 0.0, "colour": "concrete", "solid": true, "kind": "wall", "group": null, "gid": 0},
 {"pos": [3.725, -3.4, -33.4], "size": [1.15, 1.2, 1.2], "yaw": 0.0, "pitch": 0.0, "colour": "metal", "solid": true, "kind": "cable_drum", "group": null, "gid": 0},
 {"pos": [3.725, -3.4, 6.6], "size": [1.15, 1.2, 1.2], "yaw": 0.0, "pitch": 0.0, "colour": "metal", "solid": true, "kind": "cable_drum", "group": null, "gid": 0},
-{"pos": [3.725, -3.4, 46.6], "size": [1.15, 1.2, 1.2], "yaw": 0.0, "pitch": 0.0, "colour": "metal", "solid": true, "kind": "cable_drum", "group": null, "gid": 0}
+{"pos": [3.725, -3.4, 46.6], "size": [1.15, 1.2, 1.2], "yaw": 0.0, "pitch": 0.0, "colour": "metal", "solid": true, "kind": "cable_drum", "group": null, "gid": 0},
+{"pos": [6.57, -3.05, -5.6], "size": [1.6, 1.9, 0.5], "yaw": 90.0, "pitch": 0.0, "colour": "wood", "solid": false, "kind": "fu_lockers", "group": null, "gid": 0},
+{"pos": [6.57, -3.05, -2.4], "size": [1.6, 1.9, 0.5], "yaw": 90.0, "pitch": 0.0, "colour": "wood", "solid": false, "kind": "fu_lockers", "group": null, "gid": 0},
+{"pos": [-14.0, -3.2, -65.52], "size": [1.8, 1.6, 0.6], "yaw": 180.0, "pitch": 0.0, "colour": "wood", "solid": false, "kind": "fu_workbench", "group": null, "gid": 0},
+{"pos": [6.82, -2.55, -44.0], "size": [1.0, 0.7, 0.04], "yaw": 90.0, "pitch": 0.0, "colour": "wood", "solid": false, "kind": "fu_notice", "group": null, "gid": 0},
+{"pos": [6.82, -2.55, 26.0], "size": [1.0, 0.7, 0.04], "yaw": 90.0, "pitch": 0.0, "colour": "wood", "solid": false, "kind": "fu_notice", "group": null, "gid": 0}
 ]}

@@ -7,6 +7,34 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.40 (The Park: AI over time, furnished buildings, Splash Zone pools)
+The owner's park playtest (2026-12-18).
+- **AI arrive over the raid** ("I just spawned in and got jumped by like 5 people"; owner picked "Riptide-like start,
+  trickle in"): the zones start 10 scavs (Hub 2, Coaster 2, Hotel 2, Frontier, Midway, Haunted, Splash 1 each, Gate
+  none) plus the 2 roamers and 2 Raiders in the Backlot (was 21 scavs, 2 roamers and 4 Raiders, plus Volt and his
+  spotters, all at 0:00; Frontlines starts 18, Riptide 17). The same raid totals (31 scavs, 7 Raiders) come in over
+  the raid: a scav every 25-40 s (was 40-60), Raiders at 3:20, 6:40 and 9:00. Volt is unchanged.
+- **Splash Zone** ("I don't know if ... the slides are even going into water"): both slides now run out over sunken
+  splash-down pools with ladders, the wave pool is a real sunken pool with a beach, the flume is filled, and you can swim
+  in all of them.
+- **Cover in the grass** ("why all like the coverage is big ass rocks ... you got like benches, gazebo type things"):
+  most lawn rocks are now park furniture: hedge nooks with benches, hedged bench pairs, topiary, statues on plinths,
+  picnic shelters, bin stores, sheds, bandstands, fountains, map boards and maintenance carts. Themed rockwork stays
+  round Frontier Street, the Haunted House and the coaster. Same cover spots; long sightlines 14% (limit 15%).
+- **Every building furnished, loot where it belongs** ("Just walked into an absolutely barren building, nothing
+  inside, and 2 random loot spots"): the hotel (guest rooms, lobby, offices, gift shop, lounge, kitchen, diner), the
+  gate, Frontier Street, the Haunted House, the BIG TOP theater, the prize shop, the Midway booths, the Raiders'
+  control room, the Backlot warehouse, workshop and staff offices, first aid, changing rooms, the shooting gallery,
+  food courts, huts, the tunnel and the ride stations all have furniture. All 141 loot spots moved to fitting places
+  (fridges in kitchens, filing cabinets in offices, toolboxes on workbenches...) with matching looks. Shops and kiosks
+  show their goods in their windows and hatches. Furniture you can walk into is solid, shaped like what it is; small
+  things are looks only. Furniture is drawn only within 45 m and casts no sun shadow, so the busiest view stays under
+  1M triangles. The park mistake-finder checked every piece of furniture (no floating, see-through or flickering
+  pieces left from it).
+- `gen_park.py` pins each park model's origin (`MODEL_ORIGIN`), so changing a model's boxes no longer shifts its
+  hand-placed details (the haunted mansion's front and Frontier's signs had moved 1-3 m in testing).
+- Navigation re-baked for the park.
+
 ## 0.40.39 (End of raid and skill tree in the SHOP's look)
 The owner (2026-12-19): "anything with the menu... just go for it".
 - **End of raid:** who you raided as gets a card (their picture, +XP, LEVEL UP!, bounty, level badge and bar), the
