@@ -468,8 +468,12 @@ def prop_parts(kind, w, d, h):
     if kind == "fu_booth":    # (two benches with high backs, a table between: along d)
         return [(0.0, s * (d / 2 - 0.3), w, 0.6, 0.0, 0.48) for s in (-1, 1)] + \
                [(0.0, s * (d / 2 - 0.06), w, 0.12, 0.0, h) for s in (-1, 1)] + [(0.0, 0.0, w - 0.1, d - 1.25, 0.0, 0.76)]
-    if kind == "fu_seat_row":
-        return [(0.0, -0.04, w, d - 0.2, 0.0, 0.46), back(0.1)]
+    if kind == "fu_seat_row":    # (up to the arms' tops: the iron standards between the seats stand to 0.66 m)
+        return [(0.0, -0.04, w, d - 0.2, 0.0, 0.66), back(0.1)]
+    if kind == "fu_workbench":   # (the top with its vice and toolbox, the pegboard behind when it's tall)
+        return [(0.0, 0.0, w, d, 0.0, 1.0)] + ([back(0.06)] if h > 1.3 else [])
+    if kind == "fu_backbar":     # (the cupboard, then the back with its shelves of bottles)
+        return [(0.0, 0.0, w, d, 0.0, 0.9), back(min(d, 0.27))]
     if kind == "fu_stool":
         return [(0.0, 0.0, min(w, d), min(w, d), 0.0, h)]
     return [(0.0, 0.0, w, d, 0.0, h)]
