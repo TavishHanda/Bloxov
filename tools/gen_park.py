@@ -137,6 +137,17 @@ _model = [None]
 _kind = [None]
 _group = [None]
 _group_n = [0]
+_room_style = [None]  # (touch-up 2026-12-19) a room type that overrides the group's for the rooms made inside
+
+
+@contextlib.contextmanager
+def room_style(name):
+    """Rooms made inside get this look (hotel_lobby, hotel_corridor...), not their group's (make_park.py ROOM_LOOKS)."""
+    _room_style.append(name)
+    try:
+        yield
+    finally:
+        _room_style.pop()
 
 
 def model_path(name):
@@ -228,7 +239,7 @@ def _opening(axis, at, a0, a1, y0, y1, t, lo=0.0):
 def _room(u0, u1, v0, v1, y0, y1):
     x0, z0 = G(min(u0, u1), min(v0, v1))
     x1, z1 = G(max(u0, u1), max(v0, v1))
-    rooms.append((x0, y0, z0, x1, y1, z1))
+    rooms.append((x0, y0, z0, x1, y1, z1, _room_style[-1] or (_group[-1] or (None, 0))[0] or ""))
 
 
 def G(u, v):
@@ -610,9 +621,10 @@ def _stairwell(u0, v0, levels, doors, colour, roof, flip):
 
 
 def grid_building(u0, v0, cell, rows, y, h, colour="wall", doors=(), win_every=0, win_phase=0, floor=None,
-                  roof="roof", windows_on=("N", "S", "W", "E")):
+                  roof="roof", windows_on=("N", "S", "W", "E"), styles=None):
     """A building drawn as a grid of cells: rows of characters, one per cell; ' ' is outside, '#' is solid
-    (no walls drawn round it), and walls go between cells with different letters. doors = (i, j, side)."""
+    (no walls drawn round it), and walls go between cells with different letters. doors = (i, j, side).
+    styles: {letter: room look} (or a function (i, j, letter) -> look) for the rooms' insides (make_park.py)."""
     nj, ni = len(rows), len(rows[0])
     assert all(len(r) == ni for r in rows), "rows must be the same length"
 
@@ -674,16 +686,23 @@ def grid_building(u0, v0, cell, rows, y, h, colour="wall", doors=(), win_every=0
             elif run is not None:
                 wall("v", u0 + i * cell, v0 + run * cell, v0 + j * cell, y, h, colour, opens)
                 run, opens = None, []
+    def sty(i, j):
+        if styles is None:
+            return None
+        return styles(i, j, at(i, j)) if callable(styles) else styles.get(at(i, j))
+
     for j in range(nj):
         i = 0
         while i < ni:
             if at(i, j) in " #":
                 i += 1
                 continue
+            look = sty(i, j)
             k = i
-            while k < ni and at(k, j) not in " #":
+            while k < ni and at(k, j) not in " #" and sty(k, j) == look:
                 k += 1
-            _room(u0 + i * cell, u0 + k * cell, v0 + j * cell, v0 + (j + 1) * cell, y, y + h + (SLAB_T if roof else 0.0))
+            with room_style(look):
+                _room(u0 + i * cell, u0 + k * cell, v0 + j * cell, v0 + (j + 1) * cell, y, y + h + (SLAB_T if roof else 0.0))
             i = k
     for top, col in ((y, floor), (y + h + SLAB_T, roof)):
         if not col:
@@ -991,7 +1010,9 @@ def _hotel():
              (7, 58, "W"), (7, 70, "W"), (10, 64, "E"), (10, 41, "E"), (10, 43, "E"), (0, 42, "W"), (5, 0, "N"),
              (6, 84, "S")]
     grid_building(U0, V0, CELL, rows, 0.0, 4.0 - SLAB_T, "wall", doors, win_every=3, win_phase=1, floor=None,
-                  roof=None)
+                  roof=None, styles=lambda i, j, ch: {"m": "office", "g": "shop", "o": "office", "p": "office",
+                                                      "k": "kitchen", "r": "diner"}.get(ch) or
+                  ("hotel_lobby" if 33 <= j <= 51 else "hotel_corridor"))
     # Upper floors: a corridor down the middle (C), guest rooms both sides.
     for fl, y in ((1, 4.0), (2, 7.5), (3, 11.0)):
         g = blank()
@@ -1015,7 +1036,9 @@ def _hotel():
             n += 1
             j = j1 + 1
         rows = ["".join(r) for r in g]
-        grid_building(U0, V0, CELL, rows, y, 3.5 - SLAB_T, "wall", doors, win_every=3, win_phase=1, roof=None)
+        grid_building(U0, V0, CELL, rows, y, 3.5 - SLAB_T, "wall", doors, win_every=3, win_phase=1, roof=None,
+                      styles={"C": "hotel_corridor", "a": "hotel_room", "b": "hotel_room", "p": "hotel_room",
+                              "q": "hotel_room"})
         # (park round 2, interiors) every guest room furnished; the loot spots (the same rooms as before) are the
         # room's wardrobe (locker) or chest of drawers (crate) by the door
         loot_west = {jj: ("crate" if k % 2 else "locker") for k, jj in enumerate(range(1, NJ - 2, 9))}
@@ -3359,7 +3382,7 @@ def write_models(owner):
                   "door": o[10] < 0.05}
                  for o in openings if o[0] == m]
         inside = [[round(r[0] - ox, 3), round(r[1], 3), round(r[2] - oz, 3), round(r[3] - ox, 3), round(r[4], 3),
-                   round(r[5] - oz, 3)] for r in rooms if r[3] > bx0 and r[0] < bx1 and r[5] > bz0 and r[2] < bz1]
+                   round(r[5] - oz, 3), r[6]] for r in rooms if r[3] > bx0 and r[0] < bx1 and r[5] > bz0 and r[2] < bz1]
         with open(os.path.join(MODEL_JSON_DIR, m + ".json"), "w") as f:
             f.write('{"note": "Generated by tools/gen_park.py: the gray-box pieces this model draws, in Godot space (y up, '
                     '-z north) relative to the model\'s origin.",\n"map": "park",\n'
@@ -3369,7 +3392,7 @@ def write_models(owner):
     paint_rows = [{"pos": [round(boxes[i][0], 3), round(boxes[i][1], 3), round(boxes[i][2], 3)],
                    "size": [round(v, 3) for v in boxes[i][3:6]], "yaw": round(boxes[i][6], 3),
                    "colour": names[boxes[i][8]]} for i in ground_paint]
-    floors = [[round(r[0], 3), round(r[2], 3), round(r[3], 3), round(r[5], 3)] for r in rooms if abs(r[1]) < 0.05]
+    floors = [[round(r[0], 3), round(r[2], 3), round(r[3], 3), round(r[5], 3), r[6]] for r in rooms if abs(r[1]) < 0.05]
     # the footpaths as lines with round joins, and the Hub's round plaza (its paint is too thin to be a box)
     path_rows = [{"points": [list(G(u, v)) for u, v in pts], "width": w} for pts, w in PATHS]
     plazas = [[*G(180, 180), 21.0]]
