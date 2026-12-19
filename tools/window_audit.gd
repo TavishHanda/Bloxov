@@ -23,7 +23,7 @@ func _initialize() -> void:
 func _run() -> void:
 	var names: Array[String] = []
 	for f in DirAccess.get_files_at(DIR):
-		if f.ends_with(".json") and not f.get_basename().get_slice("_", f.get_basename().get_slice_count("_") - 1) in ["solids", "panes", "shots", "audit"]:
+		if f.ends_with(".json") and not f.get_basename().get_slice("_", f.get_basename().get_slice_count("_") - 1) in ["solids", "panes", "shots", "audit", "loot"]:
 			names.append(f.get_basename())
 	names.sort()
 	var result := {}
@@ -50,7 +50,7 @@ func _run() -> void:
 		var openings: Array = data.get("openings", [])
 		for i in openings.size():
 			var o: Dictionary = openings[i]
-			if o["kind"] != "window":
+			if o.get("kind", "") != "window":   # (Riptide's models list openings another way)
 				continue
 			var ns: bool = o["side"] in "NS"
 			var hits := 0
