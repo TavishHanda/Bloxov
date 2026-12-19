@@ -329,24 +329,36 @@ func tick(delta: float) -> void:
 	# (AI PMCs, 0.36.2, aren't the spawner's: they never take a scav's or Raider's place)
 	if RaidScope.nodes(self, &"enemies").filter(func(e: Node) -> bool: return not e.get("loner")).size() >= max_alive:
 		return
+	# (0.40.28: a spawn with no safe spot looks again in a few seconds, not every frame, and a Raider still waiting
+	# for a spot no longer holds up the scavs' arrivals.)
 	if zones.is_empty():
-		if raiders_spawned < mini(raider_budget, raider_times.size()) and _elapsed >= raider_times[raiders_spawned]:
-			_spawn(raider_scene)
+		var raider_due := raiders_spawned < mini(raider_budget, raider_times.size()) and _elapsed >= raider_times[raiders_spawned]
+		if raider_due and _elapsed >= _next_raider_try:
+			if not _spawn(raider_scene):
+				_next_raider_try = _elapsed + RETRY_WAIT
 		elif scavs_spawned < scav_budget and _elapsed >= _next_scav:
 			if _spawn(enemy_scene):
 				_next_scav = _elapsed + randf_range(scav_interval_min, scav_interval_max)
-			elif _start_guard_on():
-				_next_scav = _elapsed + 5.0   # (no safe spot yet: look again shortly, not every frame)
+			else:
+				_next_scav = _elapsed + RETRY_WAIT   # (no safe spot yet: look again shortly, not every frame)
 		return
 	# With zones, later arrivals go to a zone picked by its "trickle" weight (mostly the hot zones).
-	if _raider_wave < raider_times.size() and raiders_spawned < raider_budget and _elapsed >= raider_times[_raider_wave]:
+	var wave_due := _raider_wave < raider_times.size() and raiders_spawned < raider_budget and _elapsed >= raider_times[_raider_wave]
+	if wave_due and _elapsed >= _next_raider_try:
 		if _spawn(raider_scene, _trickle_zone("raiders")):
 			_raider_wave += 1
+		else:
+			_next_raider_try = _elapsed + RETRY_WAIT
 	elif scavs_spawned < scav_budget and _elapsed >= _next_scav:
 		if _spawn(enemy_scene, _trickle_zone("scavs")):
 			_next_scav = _elapsed + randf_range(scav_interval_min, scav_interval_max)
-		elif _start_guard_on():
-			_next_scav = _elapsed + 5.0
+		else:
+			_next_scav = _elapsed + RETRY_WAIT
+
+
+## A spawn that found no safe spot tries again this many seconds later (0.40.28).
+const RETRY_WAIT := 5.0
+var _next_raider_try := 0.0
 
 
 ## A zone for a later arrival, picked by "trickle" weight among zones that start with that kind of AI.

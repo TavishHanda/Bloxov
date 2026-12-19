@@ -17,7 +17,7 @@ extends SceneTree
 
 ## Every section, in the order they run.
 const SECTIONS: Array[String] = [
-	"shoot", "reload", "ads", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "hud", "touch", "free_cam",
+	"shoot", "reload", "ads", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam",
 	"movement", "stealth", "jump", "reacts", "vault", "window_vault", "bushes_bars", "fall", "stuck", "ladder", "prone", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
@@ -1198,14 +1198,19 @@ func _section_containers() -> void:
 	var drawer := Node3D.new()
 	drawer.name = "Drawer"
 	box.add_child(drawer)
+	var flap := Node3D.new()   # (0.40.26: a carton's front flap folds forward)
+	flap.name = "LidF"
+	box.add_child(flap)
 	box.set_open(true)
-	await create_timer(0.4).timeout
-	_check(lid.rotation.y < -1.0 and drawer.position.z < -0.2,
-		"opening swings a right-hand door the other way and slides a drawer out (%.2f rad, %.2f m)" % [
-			lid.rotation.y, -drawer.position.z])
-	box.set_open(false)
-	await create_timer(0.4).timeout
-	_check(is_zero_approx(lid.rotation.y) and is_zero_approx(drawer.position.z), "closing shuts them again")
+	await create_timer(0.7).timeout
+	_check(lid.rotation.y < -1.0 and drawer.position.z < -0.2 and flap.rotation.x < -1.0,
+		"opening swings a right-hand door the other way, slides a drawer out and folds a front flap forward (%.2f rad, %.2f m, %.2f rad)" % [
+			lid.rotation.y, -drawer.position.z, flap.rotation.x])
+	box.set_open(true)
+	box.set_open(false)   # (shut straight after opening: the shutting wins)
+	await create_timer(0.5).timeout
+	_check(is_zero_approx(lid.rotation.y) and is_zero_approx(drawer.position.z) and is_zero_approx(flap.rotation.x),
+		"closing shuts them again")
 	box.queue_free()
 
 
@@ -3752,6 +3757,7 @@ func _section_hideout() -> void:
 	Network.main.mode = Network.Mode.CLIENT
 	hideout._refresh()
 	_check(hideout._free_kit_button.visible and hideout._free_kit_button.text == "TAKE FREE KIT", "online, the free kit button reads TAKE FREE KIT")
+	_check(hideout._free_kit_button.get_parent() == hideout._top_row, "the free kit button is on the top bar, not in MENU")
 	hideout.start_with_free_kit()
 	_check(hideout_inv.equipped("secondary") != null and Network.main.is_client() and hideout.is_inside_tree(),
 		"online, the free kit goes on you and you stay online in the hideout to queue")
@@ -5490,6 +5496,19 @@ func _section_wallet() -> void:
 	root.add_child(shop)
 	shop.open()
 	_check(shop._cover.visible and shop._cover_text.text.contains("Sign in"), "the SHOP asks you to sign in to your PvP account")
+	# (0.40.27, look B) Tabs: the pass as reward tiles, skins as cards with pictures, gem packs shown but not on sale.
+	_check(ShopScreen.TABS.all(func(t: String) -> bool: return shop.find_child("Tab_" + t, true, false) != null), "the SHOP has its four tabs")
+	_check(shop._track.get_child_count() == 2 * (ShopScreen.PAGE + 1), "the pass shows a page of free and paid reward tiles")
+	var cards := shop._shop.find_children("Card_*", "", true, false)
+	_check(cards.size() == WalletRules.SHOP.size() and cards.all(func(c: Node) -> bool:
+		return (c.find_children("*", "TextureRect", true, false) as Array).any(func(r: TextureRect) -> bool: return r.texture is CompressedTexture2D)),
+		"every shop skin has a card with its picture (%d)" % cards.size())
+	var packs := shop.find_child("Packs", true, false)
+	_check(packs != null and packs.get_child_count() == WalletRules.GEM_PACKS.size()
+		and packs.find_children("Pack*", "Button", true, false).all(func(b: Button) -> bool: return b.disabled == not ShopScreen.GEM_PACKS_ON),
+		"GET GEMS shows the gem packs, not for sale until real purchases exist")
+	shop.show_tab("gems")
+	_check(shop.find_child("GemsPage", true, false).visible and not shop.find_child("PassPage", true, false).visible, "a tab shows only its page")
 	shop.queue_free()
 	stand_in.free()
 	a.go_offline()
@@ -8393,6 +8412,75 @@ func _plan_box(pos: Vector3, place: String, table := "crate", locked := false) -
 	return box
 
 
+func _section_ai_cleanup() -> void:
+	# The 0.40.28 AI bug fixes: each restores what the AI was meant to do (no behaviour or numbers changed).
+	for node in RaidScope.nodes(main, &"enemies"):
+		node.free()
+	var spot := player.global_position + Vector3(0, 0, 25)
+	var scav := _spawn(SCAV_SCENE, spot) as Scav
+	_face_player(scav)
+	await physics_frame
+	scav._target = player
+	scav._set_state(Scav.State.ENGAGE)
+	# A bash wound up, then cut off when it loses sight: dropped, so it can still patch up later.
+	scav._windup_left = scav.melee_windup * 0.5
+	scav._fight(0.016, false, player.global_position - scav.global_position, 25.0)
+	_check(scav._windup_left <= 0.0, "a bash cut off by losing sight is dropped, not frozen (%.2f left)" % scav._windup_left)
+	# A heal throws away pinning-down time left over, so it doesn't fire at an old spot afterwards.
+	scav._suppress_left = 2.0
+	scav._start_heal()
+	_check(scav._suppress_left <= 0.0, "a heal drops leftover suppressing time")
+	scav._cover_phase = Scav.Cover.NONE
+	# No pinning down a spot behind a wall: its bursts would only hit the wall.
+	var wall := _block(scav.global_position + Vector3(0, 1.5, -2.0), Vector3(6.0, 3.0, 0.4))
+	await physics_frame
+	scav._may_suppress = true
+	scav._lost_sight_time = 0.0
+	scav._last_seen = player.global_position
+	scav._suppress_at = player.global_position
+	_check(not scav._has_line_to(player.global_position + Vector3(0, 1.1, 0)) and not scav._try_suppress(),
+		"it doesn't start suppressing a spot it has no line to")
+	wall.queue_free()
+	# A spot right overhead isn't reached by standing under it.
+	_check(not scav._arrived(scav.global_position + Vector3(0, 3.0, 0)) and scav._arrived(scav.global_position + Vector3(0.5, 0.3, 0)),
+		"a spot a floor up doesn't count as reached from below")
+	# A partner whose leader died starts its own patrol instead of walking the last leg it never set.
+	var lead := _spawn(SCAV_SCENE, spot + Vector3(3, 0, 0)) as Scav
+	var mate := _spawn(SCAV_SCENE, spot + Vector3(5, 0, 0)) as Scav
+	await physics_frame
+	mate.follow(lead)
+	mate._wander(0.016)
+	lead.state = Scav.State.DEAD
+	mate._wander_point = Vector3.ZERO   # (the leg it never walked: the map's middle)
+	mate._wander_dir = Vector3.FORWARD
+	mate._wander(0.016)
+	_check(mate._wander_point != Vector3.ZERO or mate._wander_dir == Vector3.ZERO,
+		"a partner whose leader died picks its own patrol (not the map's middle)")
+	# A far noise: long enough to walk there, and a second noise starts the clock again.
+	scav._set_state(Scav.State.IDLE)
+	scav.hearing_mult = 10.0
+	scav.hear_noise(scav.global_position + Vector3(60, 0, 0), 30.0)
+	_check(scav._investigate_limit > 15.0, "a far noise gives it time to get there (%.0f s)" % scav._investigate_limit)
+	scav._state_time = 10.0
+	scav.hear_noise(scav.global_position + Vector3(5, 0, 0), 30.0)
+	_check(scav._state_time == 0.0, "a fresh noise while checking one restarts the check")
+	for node in [scav, lead, mate]:
+		node.queue_free()
+	# A sniper that lost you looks out slowly over the area, not spinning on the spot.
+	var sniper := _spawn(SNIPER_SCENE, spot) as Scav
+	await physics_frame
+	sniper._set_state(Scav.State.SEARCH)
+	sniper._start_hunt()
+	var turned := 0.0
+	var yaw := sniper.rotation.y
+	for i in 60 * 3:
+		await physics_frame
+		turned += absf(angle_difference(yaw, sniper.rotation.y))
+		yaw = sniper.rotation.y
+	_check(turned < 1.5, "a sniper searching doesn't spin on the spot (%.1f rad in 3 s)" % turned)
+	sniper.queue_free()
+
+
 func _section_pmc_routes() -> void:
 	# AI PMC routes (0.39.29, owner 2026-11-23): a bot takes a route starting near it, walks its turns, loots its stops
 	# in order and then leaves; in a fight with AI it doesn't chase more than CHASE_LEASH m from where the fight began.
@@ -9936,7 +10024,8 @@ func _section_senses() -> void:
 	_face_player(strafer)
 	strafer.shot_damage = 0
 	strafer.flank_chance = 0.0
-	var _cover_spot := _block(strafer.global_position + Vector3(4, 1.0, 1.5), Vector3(1.5, 2.0, 1.5))
+	# (0.40.28: wider and taller, so there's a spot behind it that hides the head too, not just the chest)
+	var _cover_spot := _block(strafer.global_position + Vector3(4, 1.2, 1.5), Vector3(3.0, 2.4, 1.5))
 	var strafe_shots := [0]
 	strafer.fired.connect(func(_end: Vector3) -> void:
 		if strafer._cover_phase == Scav.Cover.MOVING:

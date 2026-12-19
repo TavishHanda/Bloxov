@@ -264,6 +264,7 @@ func interact_time() -> float:
 const LID_LOOKS: Array[String] = [
 	"safe", "locker", "wardrobe", "gun_cabinet", "med_cabinet", "toolbox", "dresser", "kitchen", "chest",
 	"hard_case", "weapon_case", "duffel", "cargo_crate", "deck_box", "arms_locker", "lab_cabinet", "sample_case",
+	"filing", "stock_boxes", "stock_meds",
 ]
 
 
@@ -274,7 +275,8 @@ func has_lid() -> bool:
 	return String(get_meta("look", "")) in LID_LOOKS
 
 
-## The moving pieces of the model: "Lid" turns round x, "LidY"/"LidY2" round y (doors), "Drawer" slides out.
+## The moving pieces of the model: "Lid" turns up and back round x, "LidF" (a carton's front flap) up and forward,
+## "LidY"/"LidY2" round y (doors), "Drawer" slides out.
 func moving_parts() -> Array[Node3D]:
 	var out: Array[Node3D] = []
 	for pattern: String in ["Lid*", "Drawer*"]:
@@ -284,15 +286,26 @@ func moving_parts() -> Array[Node3D]:
 
 
 ## Opens or shuts it: every lid, door and drawer of the model (0.17.10, owner; 0.30.4, every lootable thing). Others
-## online see it too.
+## online see it too. (0.40.26, owner: opening and shutting should look right) Doors and lids swing open with a little
+## bounce and shut with a firm stop; when there are two, the second follows a moment later, the way hands do it.
 func set_open(open: bool) -> void:
+	var k := 0
 	for lid in moving_parts():
 		if not lid.is_inside_tree():
 			continue
+		var delay := 0.07 * k if open else 0.0
+		k += 1
+		if lid.has_meta("lid_tween"):   # (opened and shut quickly: the newer move wins)
+			var old: Tween = lid.get_meta("lid_tween")
+			if old != null and old.is_valid():
+				old.kill()
 		var tween := lid.create_tween()
+		lid.set_meta("lid_tween", tween)
+		if delay > 0.0:
+			tween.tween_interval(delay)
 		if String(lid.name).begins_with("Drawer"):
-			tween.tween_property(lid, "position:z", -0.28 if open else 0.0, 0.35 if open else 0.3) \
-				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			tween.tween_property(lid, "position:z", -0.28 if open else 0.0, 0.4 if open else 0.28) \
+				.set_trans(Tween.TRANS_BACK if open else Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 			continue
 		var axis := "x"
 		var deg := 110.0
@@ -302,6 +315,8 @@ func set_open(open: bool) -> void:
 		elif String(lid.name).begins_with("LidY"):
 			axis = "y"
 			deg = 100.0
+		elif String(lid.name).begins_with("LidF"):
+			deg = -110.0
 		var custom: Variant = lid.get("open_deg")   # (a dropped backpack's flap sets its own)
 		if custom != null:
 			deg = absf(float(custom)) * (1.0 if deg >= 0.0 else -1.0)
@@ -310,8 +325,8 @@ func set_open(open: bool) -> void:
 			target.y = deg_to_rad(deg) if open else 0.0
 		else:
 			target.x = deg_to_rad(deg) if open else 0.0
-		tween.tween_property(lid, "rotation", target, 0.3 if open else 0.25) \
-			.set_trans(Tween.TRANS_BACK if open else Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.tween_property(lid, "rotation", target, 0.42 if open else 0.26) \
+			.set_trans(Tween.TRANS_BACK if open else Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT if open else Tween.EASE_IN)
 
 
 func mark_searched() -> void:

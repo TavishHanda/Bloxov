@@ -7,7 +7,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.40.27 (The Park: AI arrive over the raid)
+## 0.40.30 (The Park: AI arrive over the raid)
 The owner (2026-12-18, playtest: "I just spawned in and got jumped by like 5 people") picked "Riptide-like start,
 trickle in".
 - The park's zones now start 10 scavs (Hub 2, Coaster 2, Hotel 2, Frontier, Midway, Haunted, Splash 1 each, Gate
@@ -15,6 +15,73 @@ trickle in".
   spotters, all at 0:00). Frontlines starts 18, Riptide 17.
 - The rest of the same totals (31 scavs, 7 Raiders for the raid) come in over the raid: a scav every 25-40 s (was 40-60),
   Raiders at 3:20, 6:40 and 9:00. Volt and his spotters are unchanged.
+
+## 0.40.28 (AI cleanup: bug fixes)
+The owner (2026-12-18) asked for the AI of every enemy to be cleaned up so it feels real ("scavs need to be easy, but
+they need to feel real"). An audit of scavs, Raiders, snipers, the bosses and AI PMCs found these bugs, where the AI
+didn't do what it was built to do. No accuracy, damage or behaviour numbers changed; the behaviour changes from the
+audit wait for the owner (plan: https://claude.ai/artifact/PEQVHvqza9vCWdmrZrVj2f).
+- A bash wound up and then cut off (lost sight, off to cover) froze half-done: that AI never healed again and could
+  land the bash later from any range. It's dropped now.
+- Suppressing fire: it no longer starts on a spot behind a wall (bursts into the wall), no longer comes back after a
+  heal to fire at an old spot, what it saw while in cover counts (no pinning down a spot it saw you leave), and its
+  shots break glass like aimed ones.
+- Snipers (and Volt) that lost you spun on the spot for up to 30 s; they now look out slowly as on their perch.
+- Cover only counts as full standing cover if it hides the head too: behind chest-high walls the AI crouches instead
+  of standing with its head showing.
+- Pushing AI no longer walk sideways or backwards across your view while firing (the 0.12.28 rule now covers pushes).
+- A hit taken during a cover run no longer makes it think it was sniped later (and hide for 20 s).
+- A duo partner or guard whose leader died could walk off to the map's middle; it starts its own patrol.
+- A call for help in an AI PMC fight could use up the fight's one helper on an AI that then didn't come.
+- AI checking a far noise gave up halfway (a flat 15 s); now they get the walk's time, and a new noise restarts it.
+- The spawner retried a spawn with no safe spot every frame, and a Raider waiting for a spot held up every scav.
+- An AI that heard a noise while searching a container stayed slow to spot you on its way over.
+- On stairs and in buildings with floors, a spot right above or below counted as reached.
+- A far gunshot made an AI PMC finish searching a container instantly.
+- Cover search skips path work for spots that can't beat the best one so far (less server time).
+- Smoke section `ai_cleanup`; the senses section's strafe-to-cover block is bigger (the old one only hid the chest).
+
+## 0.40.27 (The new SHOP)
+The owner (2026-12-18): the SHOP "looks so nooby", a grey screen with rows of text ("FREE $5000", "PAID 60 tokens");
+wants it cooler, an obvious place to buy gems, and TAKE FREE KIT on the main bar. Three mock-ups were shown; the owner
+picked B, tabs.
+- **Tabs:** BATTLE PASS, SKINS, GET GEMS (always purple, so it's easy to find) and STASH SPACE, with your tokens and
+  gems as pills on the right.
+- **Battle pass as reward tiles:** pixel icons for cash, tokens and gems, a free row and a paid row, ten tiers a page
+  with arrows, a tick on claimed rewards, a lock on the paid track until it's bought, and a gold frame on rewards
+  ready to claim. A segmented XP bar, the tier in a brass badge, the top reward (NINE STARFALL) big on the left with
+  the UNLOCK PAID PASS button, and how to earn pass XP as five number chips.
+- **Skins as cards:** each shop skin's picture (new `tools/gen_shop_portraits.gd`, `assets/textures/shop_skins/`) on a
+  glow of its rarity colour, grouped LEGENDARY to UNCOMMON, the price on the buy button with its gem or token icon.
+- **GET GEMS:** the four gem packs as big cards (500 / 1,100 / 2,400 / 6,500, bonuses, POPULAR, BEST VALUE). Not on
+  sale yet: the buttons are greyed and say "on sale with the Steam release" (store rules: real purchases go through
+  Steam, Xsolla or the phone stores, none wired yet).
+- **TAKE FREE KIT on the top bar** in green (it was hidden in MENU). It shows while you can take it.
+- **Worth tags:** the stash's WORTH and your CARRYING value are brass price tags instead of loose text.
+- New `scripts/pixel_icons.gd` (coloured pixel icons), `tools/shop_view.gd` (screenshots of each tab).
+
+## 0.40.26 (Containers that open)
+The owner (2026-12-18): "look at the entire game" and give opening and shutting things a proper animation; the duffel
+bag on Frontlines "is not rendered in properly". Every container look was checked shut and open.
+- **The duffel bag is a real bag:** a rounded canvas roll lying on its side (it was a green block), darker ends,
+  webbing bands, a grab handle, a name tag and a shoulder strap lying slack on the floor. Its zip flap folds back over
+  a lining with kit packed inside.
+- **Lids no longer vanish when they open:** a lid's underside wasn't drawn, so an opened chest, hard case, weapon case,
+  tool chest or duffel showed a lid that turned into a thin line (the tool chest's looked like it flew off). Every lid
+  draws its underside now, the chest's swings from its back edge (it floated above the chest), and the tool chest's
+  top box stays put while its own lid lifts.
+- **Insides:** every cabinet, chest and case is hollow with an inside colour and things kept in it, instead of a flat
+  dark panel (or the floor showing through the locker's back): shelves of bottles in the medicine and lab cabinets,
+  coats on a rail in the wardrobe, rifles racked in the gun cabinet and the arms locker, jackets and boots in the
+  lockers, tins in the kitchen cabinet, bars and boxes in the safe, folded clothes in the chest and the dresser drawer,
+  ammo and boxes in the hard case, a rifle in the weapon case's foam, tools in the tool chest, cargo on packing straw,
+  vials in the sample case. Looks only: what you find is still rolled from the loot table.
+- **More things open:** the filing cabinet's drawer slides out (it used to sit out all the time), and the top carton
+  of the shop's box piles and the pharmacy's medicine boxes fold their flaps open (the front flap forward: "LidF").
+- **The motion:** lids and doors swing open with a little bounce and shut with a firm stop; when there are two doors
+  or flaps, the second follows a moment later. Opening then shutting quickly no longer leaves two moves fighting.
+- `art_source/scripts/make_loot.py`: `hollow`, `goods`, `lid_style`, `loft_x` (round things), the duffel's canvas.
+  Smoke test (containers): a front flap folds forward, and shutting straight after opening wins.
 
 ## 0.40.25 (Hideout sweep: faces, arms, crew walks)
 The owner (2026-12-15) asked for the same sweep the maps got, for the hideout ("arms going through their model", "the
