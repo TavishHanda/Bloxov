@@ -38,7 +38,7 @@ const MEDS_REPEAT_TIME := 0.5
 ## Jumping (0.18.3, owner: "fix jumping, it just feels bad"): a press this long before landing still jumps, and you
 ## can still jump this long after walking off an edge; ledges up to STEP_HEIGHT are stepped onto; only a landing faster
 ## than SLOW_LANDING_SPEED (a drop of about 1 m) slows you down after.
-## 0.40.29 (owner: rubble "you should be able to walk over it", and stuck on the station's last stair): steps up to knee
+## 0.40.30 (owner: rubble "you should be able to walk over it", and stuck on the station's last stair): steps up to knee
 ## high (0.35 until then; rubble chunks are 0.35-0.6 m), smoothed for the eyes (STEP_EASE).
 const JUMP_BUFFER := 0.2
 const COYOTE_TIME := 0.12
@@ -480,7 +480,7 @@ func _physics_process(delta: float) -> void:
 	_jump_buffer_left -= delta
 	_coyote_left = COYOTE_TIME if on_floor else _coyote_left - delta
 	if on_floor and velocity.y <= 0.0 and _jump_cooldown_left > jump_cooldown:
-		_jump_cooldown_left = jump_cooldown   # (0.40.29: counted from landing)
+		_jump_cooldown_left = jump_cooldown   # (0.40.30: counted from landing)
 
 	var input_dir := Vector2.ZERO
 	if takes_input():
@@ -488,7 +488,7 @@ func _physics_process(delta: float) -> void:
 		if Input.is_action_just_pressed("jump"):
 			_jump_buffer_left = JUMP_BUFFER
 		var can_jump := on_floor or (_coyote_left > 0.0 and velocity.y <= 0.0)
-		# Vaulting (0.40.29, owner: "clunky"): Space at cover goes over it walking in OR standing facing it (not backing
+		# Vaulting (0.40.30, owner: "clunky"): Space at cover goes over it walking in OR standing facing it (not backing
 		# off it); in the air, Space pressed or held at a ledge climbs it (a jump that falls short catches the edge).
 		var vault_ok := not is_prone and not is_healing() and not downed and stamina >= jump_cost and input_dir.y <= 0.3
 		if not on_floor and vault_ok and _coyote_left <= 0.0 and velocity.y > -8.0 \
@@ -634,7 +634,7 @@ func _step_up(horizontal: Vector3, delta: float) -> void:
 	var rise: float = hit["position"].y - feet.y + 0.02
 	if rise > STEP_HEIGHT + 0.02 or test_move(global_transform, Vector3.UP * rise):
 		return
-	# (0.40.29: and room to walk on once up there, so a knee-high ledge under a window doesn't lift you into the wall)
+	# (0.40.30: and room to walk on once up there, so a knee-high ledge under a window doesn't lift you into the wall)
 	if rise > 0.3 and test_move(global_transform.translated(Vector3.UP * (rise + 0.04)), horizontal.normalized() * 0.2):
 		return
 	global_position.y += rise

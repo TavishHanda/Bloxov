@@ -73,8 +73,9 @@ func _initialize() -> void:
 	_ai_scale_was = Network.playtest_ai_scale
 	Network.playtest_ai_scale = 1.0
 	# Watchdog: if a script error stops the test mid-way, fail instead of hanging CI. (Game time: with --fixed-fps
-	# it runs faster than real time; the whole test is about 445 game seconds.)
-	create_timer(600.0, true).timeout.connect(func() -> void:
+	# it runs faster than real time; the whole test is about 550 game seconds by 0.40.29, so the old 600 s limit
+	# tripped on Windows CI part-way through with no error: 900 s leaves room.)
+	create_timer(900.0, true).timeout.connect(func() -> void:
 		print("SMOKE TEST: TIMED OUT (a script error probably stopped the test; see errors above)")
 		_quit(1))
 	_run.call_deferred()
@@ -671,8 +672,8 @@ func _section_jump() -> void:
 		await physics_frame
 		peak = maxf(peak, player.global_position.y)
 	var jump_height := peak - ground_y
-	# (0.40.29, owner: no jumping onto cars, whose bonnets are 0.86 m: about 0.8 m now, was 1 m)
-	_check(jump_height > 0.7 and jump_height < 0.86, "jump height %.2fm (0.40.29: about 0.8 m)" % jump_height)
+	# (0.40.30, owner: no jumping onto cars, whose bonnets are 0.86 m: about 0.8 m now, was 1 m)
+	_check(jump_height > 0.7 and jump_height < 0.86, "jump height %.2fm (0.40.30: about 0.8 m)" % jump_height)
 
 
 ## Vaulting (0.13.0): Space while walking into waist-high cover goes over it, chest-high climbs onto it,
@@ -788,7 +789,7 @@ func _walk_for(secs: float, jump_at := -1.0, hold := 0.05) -> float:
 	return top
 
 
-## Walking over things (0.40.29, owner: rubble "if you hold W ... you should be able to walk over it", and stuck on the
+## Walking over things (0.40.30, owner: rubble "if you hold W ... you should be able to walk over it", and stuck on the
 ## station's last stair): knee-high rubble is walked over, a stair ramp ending under a platform's lip is walked up,
 ## Space at a ledge mid-jump climbs it, and cars are vaulted over, never climbed or jumped onto.
 func _section_step_over() -> void:
