@@ -7,7 +7,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.40.36 (The Park: fewer AI at the start, Splash Zone pools, park cover)
+## 0.40.37 (The Park: AI over time, furnished buildings, Splash Zone pools)
 The owner's park playtest (2026-12-18).
 - **AI arrive over the raid** ("I just spawned in and got jumped by like 5 people"; owner picked "Riptide-like start,
   trickle in"): the zones start 10 scavs (Hub 2, Coaster 2, Hotel 2, Frontier, Midway, Haunted, Splash 1 each, Gate
@@ -21,9 +21,24 @@ The owner's park playtest (2026-12-18).
   most lawn rocks are now park furniture: hedge nooks with benches, hedged bench pairs, topiary, statues on plinths,
   picnic shelters, bin stores, sheds, bandstands, fountains, map boards and maintenance carts. Themed rockwork stays
   round Frontier Street, the Haunted House and the coaster. Same cover spots; long sightlines 14% (limit 15%).
+- **Every building furnished, loot where it belongs** ("Just walked into an absolutely barren building, nothing
+  inside, and 2 random loot spots"): the hotel (guest rooms, lobby, offices, gift shop, lounge, kitchen, diner), the
+  gate, Frontier Street, the Haunted House, the BIG TOP theater, the prize shop, the Midway booths, the Raiders'
+  control room, the Backlot warehouse, workshop and staff offices, first aid, changing rooms, the shooting gallery,
+  food courts, huts, the tunnel and the ride stations all have furniture. All 141 loot spots moved to fitting places
+  (fridges in kitchens, filing cabinets in offices, toolboxes on workbenches...) with matching looks. Shops and kiosks
+  show their goods in their windows and hatches. Furniture you can walk into is solid, shaped like what it is; small
+  things are looks only. Furniture is drawn only within 45 m and casts no sun shadow, so the busiest view stays under
+  1M triangles.
 - `gen_park.py` pins each park model's origin (`MODEL_ORIGIN`), so changing a model's boxes no longer shifts its
   hand-placed details (the haunted mansion's front and Frontier's signs had moved 1-3 m in testing).
 - Navigation re-baked for the park.
+
+## 0.40.36 (The showroom stands still)
+The owner (2026-12-19) on 0.40.33: the arms were "all wonky", characters faced sideways, and it shouldn't spin by
+itself ("people want to see one spot") but should turn all the way round. The characters now face the front with their
+arms hanging as they do in a raid (no extra bend), only breathe, and stay put; drag (or swipe) turns them a full 360
+and they stay where you leave them. Looks only.
 
 ## 0.40.35 (AI cleanup: cleaner behaviour)
 Part B of the enemy AI cleanup (plan: https://claude.ai/artifact/PEQVHvqza9vCWdmrZrVj2f); the owner picked "build all
