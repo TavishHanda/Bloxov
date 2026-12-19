@@ -9599,6 +9599,7 @@ func _section_pmc_leave() -> void:
 	pmc.erase("rare"); pmc.erase("epic"); raider.erase("rare"); raider.erase("epic")
 	_check(pmc == raider, "otherwise the pmc table is the Raider's")
 	# (0.39.29) Orbit and Ace: a large backpack with 5-7 boss-table items inside, a third attachment, one more epic+ valuable.
+	# (0.40.31: at least 4 stacks, not 6: two rolls of the same thing, like rifle rounds, share a stack, which failed CI)
 	var boss_table: Dictionary = ItemDB.LOOT_TABLES["boss"]
 	_check(boss_table["rare"] == 20 and boss_table["epic"] == 4 and boss_table["legendary"] == 2, "the boss table doubles rare and epic and adds legendary")
 	for who: Array in [["boss_ace", "drum_mag", "intel_exion"], ["boss_orbit", "heavy_suppressor", "mil_chip"]]:
@@ -9617,7 +9618,7 @@ func _section_pmc_leave() -> void:
 			gun_parts = (boss_body.gear["primary"].stacks[0] as ItemStack).attachments.values()
 		var in_pack: int = boss_body.pack.stacks.size() if boss_body != null and boss_body.pack != null else 0
 		var has_sig := boss_body != null and boss_body.all_grids().any(func(g: GridInventory) -> bool: return g.count_of(who[2]) >= 1)
-		_check(boss_body != null and boss_body.worn_pack() != null and boss_body.worn_pack().id == "backpack_large" and in_pack >= 6
+		_check(boss_body != null and boss_body.worn_pack() != null and boss_body.worn_pack().id == "backpack_large" and in_pack >= 4
 			and who[1] in gun_parts and gun_parts.size() == 3 and has_sig,
 			"%s's body: a large backpack with %d items in it, a 3-attachment gun %s, and its %s" % [who[0], in_pack, gun_parts, who[2]])
 		if boss_body != null:
