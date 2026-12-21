@@ -5574,6 +5574,13 @@ func _section_pvp_accounts() -> void:
 	server.accounts.raid_kill(b_id, "scav", "")
 	b.send_final_kit(out)
 	await _until(func() -> bool: return server.accounts.by_peer[b_id]["final"] != null)
+	server._player_states[b_id] = [Vector3(0, 0.1, -10), 0.0, 0.0, 0.0, 0]
+	server._carried[b_id]["bandage"] = 1
+	var settled_bags := b_world.bags().size()
+	b.drop_items([GridInventory.stack_data(ItemStack.new("bandage"))])
+	await _frames(5)
+	_check(server._settled.has(b_id) and b_world.bags().size() == settled_bags,
+		"once their game has said what they came out with, it can't also be dropped for a friend")
 	server.accounts.extracted(b_id)
 	await _until(func() -> bool: return b.online_profile.get("stats", {}).get("extracts", 0) == 1)
 	_check(int(b.online_profile["stats"]["extracts"]) == 1 and fake.profiles[server.accounts.by_peer[b_id]["account_id"]]["raid"]["state"] == "idle"
@@ -7032,6 +7039,15 @@ func _section_anticheat() -> void:
 		"a gun they don't carry, and a third shot from two rounds, are refused")
 	var crate := world.container("Crate0")
 	var crate_before := crate.net_data()
+	var refused := []
+	c1.container_busy.connect(func(box: String) -> void: refused.append(box))
+	c1.open_container("Crate0")
+	await _until(func() -> bool: return not refused.is_empty())
+	_check(refused == ["Crate0"] and not c1_got["opened"].has("Crate0"), "a crate on the other side of the map doesn't open")
+	server.guard.reset_moves(id)
+	await _until(func() -> bool:
+		c1.send_state([crate.global_position + Vector3(0, 0, 1.5), 0.0, 0.0, 0.0, 0])
+		return server._near(id, crate))
 	c1.open_container("Crate0")
 	await _until(func() -> bool: return c1_got["opened"].has("Crate0"), 10.0)   # (real time: slow Windows CI)
 	var stuffed: Array = c1_got["opened"]["Crate0"].duplicate(true)
@@ -7048,6 +7064,10 @@ func _section_anticheat() -> void:
 	await _frames(4)
 	_check(int(server._carried[id].get(took[0], 0)) >= int(took[1]), "what a player takes from a crate counts as theirs (%s)" % took[0])
 	c1.close_container()
+	server.guard.reset_moves(id)
+	await _until(func() -> bool:
+		c1.send_state([Vector3(0, 0.1, -10), 0.0, 0.0, 0.0, 0])
+		return (server._player_states[id][0] as Vector3).is_equal_approx(Vector3(0, 0.1, -10)))
 	var bags_before := world.raid.get_children().filter(func(n: Node) -> bool: return n is LootContainer).size()
 	var bandages_before := int(server._carried[id].get("bandage", 0))   # (the crate may have had one too)
 	c1.drop_items([["sniper", 1, 0, 0, false, 5], ["bandage", 1, 0, 0, false, 0]])
@@ -7061,6 +7081,18 @@ func _section_anticheat() -> void:
 	c1.send_grenade(Vector3(0, 1.5, -10), Vector3(0, 2, -5))
 	await _until(func() -> bool: return server.guard.strike_points(id, server._now()) > strikes_before + 2.5)
 	_check(server.guard.strike_points(id, server._now()) > strikes_before + 2.5, "a grenade they don't have is refused")
+	# Broken numbers in what they send (a changed game) go no further: not a position, a shot or a throw.
+	_check(not Network.is_valid_state([Vector3(NAN, 0, 0), 0.0, 0.0, 0.0, 0]) and not Network.is_valid_state([Vector3.ZERO, INF, 0.0, 0.0, 0]),
+		"a position or a turn that isn't a number isn't a state")
+	var leaning: Array = server._checked_state(id, [server._player_states[id][0], 0.0, 9.0, 50.0, 0], 0, world)
+	_check(leaning[3] == 1.0 and leaning[2] < 1.6, "a lean and a look only go as far as a body does (%s)" % [leaning])
+	server._carried[id]["grenade"] = 1
+	server._carried[id]["pistol_ammo"] = 1
+	OS.delay_msec(300)
+	c1.send_grenade(Vector3(0, 1.5, -10), Vector3(NAN, 0, 0))
+	c1.send_shot(muzzle, PackedVector3Array([Vector3(NAN, 0, 0)]), "pistol")
+	await _frames(6)
+	_check(server._carried[id]["grenade"] == 1 and server._carried[id]["pistol_ammo"] == 1, "nor a throw or a shot")
 	# Health (0.25.2): the server counts other players' hits (through the best armor carried) and finished heals; a
 	# game that stays up at 0 is dead on the server.
 	_check(Network.MAX_HEALTH == player.health.max_health and Network.REVIVE_HEALTH == player.revive_health,
@@ -7126,6 +7158,13 @@ func _section_anticheat() -> void:
 	await _frames(6)
 	_check(server._player_states[id][4] & Hitbox.FLAG_DEAD and (server._player_states[id][0] as Vector3).is_equal_approx(Vector3(0, 0.1, -10)),
 		"a dead player stays dead, and their body stays put")
+	var bags_then := world.bags().size()
+	server._carried[id]["bandage"] = 1
+	server._player_states[id][4] = Hitbox.FLAG_EXTRACTED
+	c1.drop_items([["bandage", 1, 0, 0, false, 0]])
+	c1.drop_items([["bandage", 1, 0, 0, false, 0]], true)
+	await _frames(6)
+	_check(world.bags().size() == bags_then and server._carried[id]["bandage"] == 1, "once out, nothing they took out can be dropped back into the raid")
 	server.kick_cheaters = true
 	server.guard.forget(id)   # (the item strikes above were on purpose; this kick is for movement alone)
 	for i in 5:

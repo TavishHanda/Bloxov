@@ -396,7 +396,8 @@ func use_stash(api: StashClient) -> void:
 ## depend on the player scripts, or a fresh project import fails (they preload sounds not imported yet).
 static func is_valid_state(state: Array) -> bool:
 	return (state.size() == 5 and state[0] is Vector3 and state[1] is float and state[2] is float
-		and state[3] is float and state[4] is int)
+		and state[3] is float and state[4] is int and (state[0] as Vector3).is_finite() and is_finite(state[1])
+		and is_finite(state[2]) and is_finite(state[3]))
 
 
 ## Reserved `_rejected` reasons the client turns into text (it knows if it's the web page or a desktop game).
@@ -564,6 +565,9 @@ func _player_died(peer: int, window: float) -> void:
 ## put them back (NetGuard.check_move).
 func _checked_state(peer: int, state: Array, old_flags: int, world: RaidWorld) -> Array:
 	state = state.duplicate()
+	# (as far as a head and a lean really go: the hitboxes follow them)
+	state[2] = clampf(state[2], -PI / 2.0, PI / 2.0)
+	state[3] = clampf(state[3], -1.0, 1.0)
 	if state[4] & Hitbox.FLAG_EXTRACTED and not old_flags & Hitbox.FLAG_EXTRACTED and not _extract_ok(peer, world):
 		state[4] = int(state[4]) & ~Hitbox.FLAG_EXTRACTED
 	state[4] = int(state[4]) | (old_flags & (Hitbox.FLAG_DEAD | Hitbox.FLAG_EXTRACTED))
@@ -694,7 +698,10 @@ func _shot(from: Vector3, dirs: PackedVector3Array, weapon: String, view_time: f
 	var world: RaidWorld = _worlds.get(matchmaker.players[peer]["raid"])
 	var me: Array = _player_states[peer]
 	var stats := ItemDB.item(weapon)
-	if (world == null or me[4] & (Hitbox.FLAG_DEAD | Hitbox.FLAG_EXTRACTED) or stats.get("kind") != "weapon"
+	if not from.is_finite() or not is_finite(view_time) or not Array(dirs).all(func(d: Vector3) -> bool: return d.is_finite()):
+		_caught(peer, "bad_data", "shot")
+		return
+	if (world == null or me[4] & OUT_OF_FIGHT or stats.get("kind") != "weapon"
 			or from.distance_to(me[0] + Vector3(0, 1.4, 0)) > 2.5 or dirs.is_empty() or dirs.size() > int(stats.get("pellets", 1))
 			or not _spend_shot(peer, float(stats.get("rpm", 600)))):
 		return
@@ -823,7 +830,7 @@ func _knife(from: Vector3, dir: Vector3) -> void:
 		return
 	var world: RaidWorld = _worlds.get(matchmaker.players[peer]["raid"])
 	var me: Array = _player_states[peer]
-	if (world == null or me[4] & (Hitbox.FLAG_DEAD | Hitbox.FLAG_EXTRACTED)
+	if (world == null or me[4] & OUT_OF_FIGHT or not from.is_finite() or not dir.is_finite()
 			or from.distance_to(me[0] + Vector3(0, 1.4, 0)) > 2.5 or _now() - _last_shot.get(peer, -1.0) < 0.3):
 		return
 	_last_shot[peer] = _now()
@@ -860,7 +867,8 @@ func _open_container(id: String) -> void:
 	var world := _world_of(peer)
 	if world == null or not _up(peer):
 		return
-	var data: Variant = world.open_container(peer, id)
+	var box := world.container(id)
+	var data: Variant = world.open_container(peer, id) if box != null and _near(peer, box) else null
 	if data == null:
 		_container_busy.rpc_id(peer, id)
 	else:
@@ -874,7 +882,7 @@ func _container_update(id: String, data: Array) -> void:
 	var peer := _sender("loot")
 	var world := _world_of(peer)
 	var box := world.container(id) if world != null and _up(peer) else null
-	if box == null or world.locks.get(id) != peer:
+	if box == null or world.locks.get(id) != peer or _settled.has(peer):
 		return
 	# What they took is theirs now; what they put in has to be something they carry (0.25.1).
 	var old_data := box.net_data()
@@ -901,7 +909,7 @@ func _close_container() -> void:
 func _open_door(id: String) -> void:
 	var peer := _sender("world")
 	var world := _world_of(peer)
-	if world == null:
+	if world == null or not _up(peer):
 		return
 	var key := world.door_key(id)
 	if key != "" and int(_carried.get(peer, {}).get(key, 0)) < 1:
@@ -913,16 +921,18 @@ func _open_door(id: String) -> void:
 ## A player broke a window pane (0.18.8): break it here, and for everyone else in the raid.
 @rpc("any_peer", "call_remote", "reliable")
 func _break_window(pane: int) -> void:
-	var world := _world_of(_sender("world"))
-	if world != null:
+	var peer := _sender("world")
+	var world := _world_of(peer)
+	if world != null and _up(peer):
 		world.break_window(pane)
 
 
 ## A player opened or shut a door (0.17): swing it here, and for everyone else in the raid.
 @rpc("any_peer", "call_remote", "reliable")
 func _use_door(id: String, state: int) -> void:
-	var world := _world_of(_sender("world"))
-	if world != null:
+	var peer := _sender("world")
+	var world := _world_of(peer)
+	if world != null and _up(peer):
 		world.set_door(id, state)
 
 
@@ -952,9 +962,11 @@ func use_switch(id: String) -> void:
 func _grenade(from: Vector3, vel: Vector3) -> void:
 	var peer := _sender("grenade")
 	var world := _world_of(peer)
-	if world == null or not _player_states.has(peer) or vel.length() > 30.0:
+	if world == null or not _player_states.has(peer) or not from.is_finite() or not vel.is_finite() or vel.length() > 30.0:
 		return
 	var me: Array = _player_states[peer]
+	if me[4] & OUT_OF_FIGHT:
+		return
 	if (me[0] as Vector3).distance_to(from) > 4.0:
 		return   # (not from where they are)
 	if not NetGuard.use_item(_carried.get(peer, {}), "grenade"):
@@ -989,9 +1001,11 @@ func _grenade(from: Vector3, vel: Vector3) -> void:
 func _drop_items(data: Array, is_body: bool, pack: Array) -> void:
 	var peer := _sender("drop")
 	var world := _world_of(peer)
-	if world == null or not _player_states.has(peer) or data.size() + pack.size() > 200:
+	if world == null or not _player_states.has(peer) or data.size() + pack.size() > 200 or _settled.has(peer):
 		return
 	var me: Array = _player_states[peer]
+	if me[4] & Hitbox.FLAG_EXTRACTED or (me[4] & Hitbox.FLAG_DEAD and not is_body):
+		return   # (out, or dead: nothing more to drop but the body)
 	# Only what they carry (0.25.1): anything else is left out.
 	var taken := NetGuard.take_entries(_carried.get_or_add(peer, {}), data)
 	data = taken[0]
@@ -1000,8 +1014,13 @@ func _drop_items(data: Array, is_body: bool, pack: Array) -> void:
 	pack = pack_taken[0]
 	if taken[1] + pack_taken[1] > 0:
 		_caught(peer, "item", "dropped %d things they don't carry" % (taken[1] + pack_taken[1]))
+	# (dying: what's on the body isn't in the secure pocket their account keeps, NetAccounts.final_kit)
+	var record: Dictionary = accounts.by_peer.get(peer, {}) if accounts != null else {}
+	if record.get("carried") is Dictionary:
+		record["carried"] = _carried[peer].duplicate()
 	var title: String = ("%s's Body" % matchmaker.players[peer]["name"]) if is_body else "Dropped Items"
-	if is_body and _killed_by_player(peer):
+	if is_body and _killed_by_player(peer) and not _tagged.has(peer):
+		_tagged[peer] = true
 		# Killed by another player (0.15.28, owner): "Name's Dog Tag" on the body, in its own slot.
 		var tag := ItemStack.new("player_tag")
 		tag.label = String(matchmaker.players[peer]["name"]).left(ItemStack.LABEL_MAX)
@@ -1109,6 +1128,11 @@ func can_revive(peer: int, target: int) -> bool:
 ## True if the server has `peer` in the raid and neither dead nor extracted.
 func _up(peer: int) -> bool:
 	return _player_states.has(peer) and not _player_states[peer][4] & (Hitbox.FLAG_DEAD | Hitbox.FLAG_EXTRACTED)
+
+
+## True if the server has `peer` close enough to `thing` to have opened it (LOOT_REACH).
+func _near(peer: int, thing: Node3D) -> bool:
+	return not guard.check_moves or (_player_states[peer][0] as Vector3).distance_to(thing.global_position) < LOOT_REACH
 
 
 ## The raid world a player is in (null if they aren't in a raid).
@@ -1944,8 +1968,12 @@ func _kit_issued(loadout: Dictionary) -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _final_kit(loadout: Dictionary) -> void:
 	var peer := _sender("kit")
-	if peer != 0 and accounts != null and not accounts.final_kit(peer, loadout, _carried.get(peer, {})):
+	if peer == 0 or accounts == null:
+		return
+	if not accounts.final_kit(peer, loadout, _carried.get(peer, {})):
 		_caught(peer, "bad_data", "final kit")
+	elif accounts.signed_in(peer) and int(matchmaker.players[peer]["raid"]) != 0:
+		_settled[peer] = true
 
 
 @rpc("authority", "call_remote", "reliable")
