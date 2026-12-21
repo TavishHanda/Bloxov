@@ -296,6 +296,8 @@ func _process(delta: float) -> void:
 		element.visible = not loot_ui.visible and not end_screen.visible and not spectator.visible and not free_cam.active
 	tips.visible = tips.visible and not touch.editing
 	teammate_alert.visible = not end_screen.visible and not free_cam.active
+	# (under a tip, or the SPECTATING plate and its buttons, not on top of them)
+	teammate_alert.top = maxf(TeammateAlertHUD.TOP, maxf(tips.card_bottom(), spectator.plate_bottom()) + 10.0)
 	_scale_for_phone()
 	# Spectating a teammate: their name tag stays.
 	world_labels.visible = world_labels.visible or spectator.visible
