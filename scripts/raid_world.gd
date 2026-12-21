@@ -49,7 +49,7 @@ signal bag_removed(id: String)
 signal door_opened(id: String)
 ## A map switch was thrown (0.33.8, Riptide's sub bay power): its switch_id.
 signal switch_thrown(id: String)
-## A player broke a window pane (0.18.8): its number in the map's BoxMap `window_panes`.
+## A window pane broke (0.18.8; a player's or an AI's shot, or someone pushing through): its number in the map's BoxMap `window_panes`.
 signal window_broken(pane: int)
 ## A door swung open (1, -1) or shut (0) (0.17): a player asked, or the AI walked up to it. Network tells the raid.
 signal door_changed(id: String, state: int)
@@ -97,6 +97,11 @@ func _ready() -> void:
 		for zone in zones.get_children():
 			if String(zone.get("needs_power")) != "":
 				zone.call("set_open", false)
+	# Every pane broken here goes to the raid: a player's, and the AI's shots' (those broke only on the server, so the
+	# players' games kept the glass whole, and a player breaking it later was never passed on to the others).
+	var blocks := raid.get_node_or_null("Level/Blocks")   # untyped: no BoxMap type here (see the top)
+	if blocks != null and blocks.has_signal("window_broken"):
+		blocks.connect("window_broken", func(pane: int) -> void: window_broken.emit(pane))
 	var doors := raid.get_node_or_null("Doors")
 	if doors != null:
 		for door in doors.get_children():
@@ -251,9 +256,8 @@ func door_key(id: String) -> String:
 ## A player broke window pane `pane` (0.18.8): break it in this raid's map too, and tell the raid.
 func break_window(pane: int) -> void:
 	var blocks := raid.get_node_or_null("Level/Blocks")   # untyped: no BoxMap type here (see the top)
-	if blocks == null or not blocks.has_method("break_pane") or not blocks.call("break_pane", pane, true):
-		return
-	window_broken.emit(pane)
+	if blocks != null and blocks.has_method("break_pane"):
+		blocks.call("break_pane", pane, true)   # (its signal tells the raid)
 
 
 ## A player opened or shut door `id` (a node under Doors). Untyped: no Door type here (see the top).

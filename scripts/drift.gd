@@ -24,6 +24,7 @@ var leaves_dropped := 0
 var _falling: Array[Dictionary] = []   # per leaf: at, drift (m/s), turn, spin, phase, floor (where it stops), colour
 var _check := 0.0
 var _next_leaf := 1.0
+var _t := 0.0        # its own clock (it stops while a menu pauses the raid, so the leaves don't jump)
 var _ground := 0.0   # how far below the camera the ground is (looked up now and then)
 
 
@@ -177,7 +178,8 @@ func drop_leaf(eye: Vector3) -> bool:
 func _fall(delta: float) -> void:
 	var multi := leaves.multimesh
 	var k := 0
-	var t := Time.get_ticks_msec() / 1000.0
+	_t += delta
+	var t := _t
 	for leaf: Dictionary in _falling.duplicate():
 		var at: Vector3 = leaf.at
 		var ph: float = leaf.phase

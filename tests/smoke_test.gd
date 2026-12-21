@@ -7712,6 +7712,11 @@ func _section_riptide() -> void:
 			winch.use(Vector3.ZERO)
 			await physics_frame
 			_check(winch.used and not boat.is_open and winch.prompt().begins_with("Wait"), "%s: not ready at once" % zone_name)
+			var was_paused := paused
+			paused = true
+			await create_timer(0.45).timeout
+			_check(not boat.is_open, "%s: its wait stops while a solo raid is paused" % zone_name)
+			paused = was_paused
 			await create_timer(0.45).timeout
 			_check(boat.is_open and winch.prompt() == "Ready", "%s: ready once its time is up" % zone_name)
 	_check(world.raid.find_child("SternLadder", true, false) == null, "the stern ladder is no longer an extract (the lifeboat is)")
@@ -8226,6 +8231,20 @@ func _section_old_bloxov() -> void:
 	world.break_window(1)
 	world.break_window(1)
 	_check(broken_sent == [1] and not glass.pane_whole(1), "the server breaks a pane once and tells the raid (%s)" % [broken_sent])
+	# An AI's shot breaks glass on the server only: the raid is told of that one too.
+	var third := glass._pane_transform(2)
+	var hit_panes := BoxMap.break_window_along(glass, third.origin + third.basis.z * 0.3, third.origin - third.basis.z * 0.3, false)
+	_check(hit_panes == 2 and broken_sent == [1, 2], "a pane an AI's shot breaks is sent to the raid (%s)" % [broken_sent])
+	# A shot in one window and out of another breaks both.
+	var two := BoxMap.new()
+	two.window_panes = PackedFloat32Array([0, 1, 0, 1, 1, 0, 0, 1, -4, 1, 1, 0])
+	world.raid.add_child(two)
+	two.global_position = Vector3(0, 300, 0)
+	await physics_frame
+	await physics_frame
+	BoxMap.break_window_along(two, Vector3(0, 301, 3), Vector3(0, 301, -8), false)
+	_check(not two.pane_whole(0) and not two.pane_whole(1), "a shot through two windows breaks both")
+	two.free()
 	# The ghost cloth over the bunker ramp (0.18.6, owner): it fades once someone goes through it.
 	var cloth := world.raid.find_child("GhostCloth", true, false) as GhostCloth
 	var walker := CharacterBody3D.new()
@@ -12758,6 +12777,7 @@ func _section_sound() -> void:
 	var ambience := player.get_node_or_null("Ambience") as Ambience
 	_check(ambience != null and ambience._wind.playing and ambience._wind.bus == Ambience.BUS
 		and (ambience._wind.stream as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD, "the raid has ambience: wind, looping")
+	_check(not ambience._creek.playing, "a map with no creek has no creek sound")
 	# 0.30.3: a fight you can hear ducks the ambience for a few seconds; a far shot or step does not.
 	var ear_duck := Hearing.listener(main).global_position
 	Hearing.reset_duck()

@@ -19,6 +19,8 @@ var _count := 0
 const CAW_EVERY := Vector2(7.0, 18.0)   # seconds between caws, from-to
 var _caw_rng := RandomNumberGenerator.new()
 var _caw_wait := 4.0
+## Their own clock (as the movers': 0.29.14), so they don't jump to another spot after the menu paused a raid.
+var _t := 0.0
 
 
 func _ready() -> void:
@@ -59,7 +61,8 @@ func _process(delta: float) -> void:
 	if _multi == null:
 		return
 	_caw(delta)
-	var t := Time.get_ticks_msec() / 1000.0
+	_t += delta
+	var t := _t
 	var n := 0
 	for flock: Dictionary in flocks:
 		# (the flock's middle wanders a little round its spot)

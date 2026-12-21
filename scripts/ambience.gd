@@ -84,9 +84,9 @@ func _ready() -> void:
 	_room = _loop(ROOM)
 	_creek = _loop_at(CREEK, 3.0, 22.0)
 	_waterfall = _loop_at(WATERFALL, 5.0, 45.0)
-	_waterfall.stop()   # (until the map says where it is)
+	_creek.stop()
+	_waterfall.stop()   # (both until the map says where they are)
 	if bunker:
-		_creek.stop()
 		_room.stop()
 		for i in BUNKER_BEDS.size():
 			var bed := _loop(BUNKER_BEDS[i])
@@ -158,6 +158,8 @@ func _process(delta: float) -> void:
 		var water := map.nearest_water(listener.global_position) if map else Vector3.INF
 		if water != Vector3.INF:
 			_creek.global_position = water
+			if not _creek.playing:
+				_creek.play()
 		_woods_level = clampf(float(map.trees_near(listener.global_position, WOODS_RADIUS)) / WOODS_FULL, 0.0, 1.0) if map else 0.0
 	_duck(delta)
 	_fade(_wind, db_to_linear(WIND_DB) * (0.25 if indoors else 1.0) * db_to_linear(_duck_db), delta)

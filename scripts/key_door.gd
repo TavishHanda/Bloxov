@@ -164,7 +164,7 @@ func open() -> void:
 ## swung and nobody is standing in its way: anyone in the swing when it opens walks clear first, so nobody ends up
 ## inside it or shut behind it.
 func _settle_leaf() -> void:
-	await get_tree().create_timer(1.5).timeout
+	await get_tree().create_timer(1.5, false).timeout
 	if not is_inside_tree():
 		return
 	var sx := size.x / 2.4
@@ -192,7 +192,7 @@ func _settle_leaf() -> void:
 		queries.append(query)
 	while is_inside_tree() and queries.any(func(q: PhysicsShapeQueryParameters3D) -> bool:
 			return not space.intersect_shape(q, 1).is_empty()):
-		await get_tree().create_timer(0.5).timeout
+		await get_tree().create_timer(0.5, false).timeout
 	if not is_inside_tree():
 		return
 	_open_leaf = CollisionShape3D.new()

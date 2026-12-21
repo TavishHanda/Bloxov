@@ -83,7 +83,8 @@ func power_on() -> void:
 			if not is_inside_tree():
 				return
 			await get_tree().process_frame
-			_wait_left -= get_process_delta_time()
+			if can_process():   # (a solo raid's menu pauses it: the boat waits too)
+				_wait_left -= get_process_delta_time()
 		_wait_left = 0.0
 	for zone in zones:
 		if is_instance_valid(zone):
@@ -97,4 +98,4 @@ func _alarm(at: Array[Vector3], blasts: int) -> void:
 		for pos in at:
 			WorldSounds.at(self, WorldSounds.ALARM, pos, 4.0, 120.0)
 			RaidScope.call_all(self, &"enemies", &"hear_noise", [pos, alarm_radius])
-		await get_tree().create_timer(ALARM_GAP).timeout
+		await get_tree().create_timer(ALARM_GAP, false).timeout
