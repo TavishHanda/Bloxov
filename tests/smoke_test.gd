@@ -3253,6 +3253,33 @@ func _section_hideout_world() -> void:
 	var traders_open: bool = world.menu.current_screen() == "traders"
 	traders_button.pressed.emit()
 	_check(traders_button.get_parent() == top and traders_open and world.menu.current_screen() == "gear", "TRADERS on the top bar opens and closes the traders screen")
+	# (the bar at its fullest: the way back, the free kit, the longest map name)
+	var kit: Button = world.menu._free_kit_button
+	var kit_was := [kit.visible, kit.text]
+	var raid_text: String = world.menu._raid_button.text
+	kit.visible = true
+	kit.text = "RAID WITH FREE KIT"
+	world.menu._raid_button.text = "START RAID: FRONTLINES"
+	await process_frame
+	var bar_need := top.get_combined_minimum_size().x + 32.0
+	_check(bar_need <= 1280.0, "the top bar fits 1280 wide at its fullest (%d)" % bar_need)
+	kit.text = "TAKE FREE KIT"
+	var mode_was: String = world.menu.mode_button.text if world.menu.mode_button != null else ""
+	if world.menu.mode_button != null:
+		var account: Button = world.menu._account_button
+		var account_was := [account.visible, account.text]
+		world.menu.mode_button.text = "PvP \u00b7 ONLINE"
+		account.visible = true
+		account.text = "ACCOUNT"
+		await process_frame
+		bar_need = top.get_combined_minimum_size().x + 32.0
+		_check(bar_need <= 1280.0, "and in PvP with the account button (%d)" % bar_need)
+		world.menu.mode_button.text = mode_was
+		account.visible = account_was[0]
+		account.text = account_was[1]
+	kit.visible = kit_was[0]
+	kit.text = kit_was[1]
+	world.menu._raid_button.text = raid_text
 	var sent := Network.main.my_look
 	var who := Characters.character_of_look(sent, Operators.SLOTS.size())
 	_check(who == [playing, second_skin] and sent.ends_with(Characters.net_tag(Profile.characters)),

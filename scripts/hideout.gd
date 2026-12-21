@@ -1216,6 +1216,7 @@ func add_back_button(text: String, tip: String, on_press: Callable) -> Button:
 	back.focus_mode = Control.FOCUS_NONE
 	LootUI.style_button(back)   # (the other buttons' size: 0.21.16, owner: it was big and awkward)
 	back.pressed.connect(on_press)
+	_slim(back)
 	_top_row.add_child(back)
 	_top_row.move_child(back, 0)
 	return back
@@ -1236,7 +1237,7 @@ func _build_top_bar() -> void:
 	margin.add_theme_constant_override("margin_bottom", 4)
 	bar.add_child(margin)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 18)
+	row.add_theme_constant_override("separation", 14)   # (0.40.44: 18 until TRADERS; it has to fit 1280 wide)
 	margin.add_child(row)
 	_top_row = row
 	_build_menu_dropdown()
@@ -1459,7 +1460,19 @@ func _build_top_bar() -> void:
 	LootUI.style_button(_raid_button, 30, HudStyle.HAZARD)
 	_raid_button.pressed.connect(press_start_raid)
 	row.add_child(_raid_button)
+	for item: Node in row.get_children():
+		if item is Button:
+			_slim(item)
 	_update_raid_button()
+
+
+## Less padding on a top bar button, so the whole bar fits 1280 wide with TRADERS on it (0.40.44).
+static func _slim(button: Button) -> void:
+	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		if button.has_theme_stylebox_override(state):
+			var box := button.get_theme_stylebox(state)
+			box.content_margin_left = 9
+			box.content_margin_right = 9
 
 
 ## The top bar's MENU list: built empty, filled by _build_top_bar, shown under the MENU button.
