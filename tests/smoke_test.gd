@@ -5197,6 +5197,11 @@ func _section_net() -> void:
 	hud.teammate_alert._process(0.016)
 	_check(hud.teammate_alert.text.ends_with("IS DOWN") and RaidEndScreen.squad_line().contains(": DOWN"),
 		"a teammate going down: alert '%s', squad line '%s'" % [hud.teammate_alert.text, RaidEndScreen.squad_line()])
+	# The end screen left open keeps up: the last teammate dies, so the line says so and there's nobody to SPECTATE.
+	Network.main.states[78] = [mate.global_position, 0.0, 0.0, 0.0, Hitbox.FLAG_DEAD]
+	hud.end_screen._process(1.0)
+	_check(hud.end_screen._squad.text.contains("KILLED") and hud.end_screen.summary()["spectate"] == "",
+		"the end screen follows a teammate dying while it's up ('%s', button '%s')" % [hud.end_screen._squad.text, hud.end_screen.summary()["spectate"]])
 	if not had_mate:
 		Network.main.teammates.erase(78)
 	hud.end_screen.visible = false
