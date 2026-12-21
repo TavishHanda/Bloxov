@@ -78,6 +78,8 @@ var _heal_marks := 0
 var _meds_held := -1.0
 var _meds_next_switch := 0.0
 var _meds_switched := false
+## Held with the key (not a touch), so a release we never hear about (let go in the pause menu) still counts.
+var _meds_by_key := false
 var _ground_check_left := 0.0
 ## How many ground checks in a row found the player inside something solid (0.19.4).
 var _stuck_checks := 0
@@ -186,6 +188,7 @@ func meds_press() -> void:
 	_meds_held = 0.0
 	_meds_next_switch = MEDS_HOLD_TIME
 	_meds_switched = false
+	_meds_by_key = Input.is_action_pressed("hotbar_3")
 
 
 func meds_release() -> void:
@@ -414,7 +417,7 @@ func _process(delta: float) -> void:
 		head.position.z = lerpf(head.position.z, prone_eye_z() if is_prone else 0.0, minf(delta * 10.0, 1.0))
 	_update_lean(delta)
 	if _meds_held >= 0.0:
-		if out_of_fight():
+		if out_of_fight() or (_meds_by_key and not Input.is_action_pressed("hotbar_3")):
 			_meds_held = -1.0
 		else:
 			_meds_held += delta
