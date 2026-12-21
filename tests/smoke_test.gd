@@ -399,6 +399,7 @@ func _section_ttk() -> void:
 	_check(raider_probe.armor == "armor_light" and raider_probe.helmet == "helmet_basic"
 		and hits_to_kill.call(raider_health.max_health, ak_damage * (1.0 - ItemDB.item(raider_probe.armor)["reduction"])) == 5,
 		"Raiders wear light armor and an old helmet: 5 AK body shots")
+	_check(ItemDB.item("hornet")["damage"] == 22 and ItemDB.item("smg")["damage"] == 20, "the Hornet hits a little harder than the Wasp (22, 20)")
 	var pistol_data := ItemDB.item("pistol")
 	_check(hits_to_kill.call(scav_hp, pistol_data["damage"]) == 8 and hits_to_kill.call(scav_hp, pistol_data["damage"] * pistol_data["head"]) == 4,
 		"pistol: 8 body shots or 4 headshots (0.39.22 nerf)")
@@ -2049,8 +2050,8 @@ func _section_attachments() -> void:
 	tiered.attachments = {"grip": "tactical_grip", "barrel": "heavy_suppressor", "mag": "drum_mag", "scope": "holo_sight"}
 	var kitted := ItemDB.weapon_stats(tiered)
 	var reaper := ItemDB.weapon_stats(ItemStack.new("reaper"))
-	_check(int(kitted["damage"]) == 28 and int(kitted["rpm"]) == 600 and int(kitted["mag"]) == 60
-		and float(kitted["recoil"]) < float(reaper["recoil"]) and int(reaper["damage"]) > 28 and int(reaper["rpm"]) > 600,
+	_check(int(kitted["damage"]) == 25 and int(kitted["rpm"]) == 600 and int(kitted["mag"]) == 60
+		and float(kitted["recoil"]) < float(reaper["recoil"]) and int(reaper["damage"]) == 28 and int(reaper["rpm"]) > 600,
 		"a kitted Hound kicks less than a bare Reaper, the Reaper still hits harder and faster")
 	_check(ItemDB.has_suppressor(tiered) and not ItemDB.has_suppressor(ItemStack.new("ak"))
 		and ItemDB.attachment_slot_for("shotgun", "full_choke") == "barrel" and ItemDB.attachment_slot_for("shotgun", "muzzle_brake") == "",
@@ -6440,9 +6441,9 @@ func _section_pvp() -> void:
 	OS.delay_msec(60)
 	c1.send_shot(Vector3(0, 1.5, -4), PackedVector3Array([(Vector3(0, 0.8, -10) - Vector3(0, 1.5, -4)).normalized()]), "ak")
 	await _until(func() -> bool: return not got["hits"].is_empty())
-	_check(got["hits"] == [[28, false]] and got["confirmed"] == [false], "an AK body shot hits the other player for 28 (%s)" % str(got["hits"]))
+	_check(got["hits"] == [[25, false]] and got["confirmed"] == [false], "an AK body shot hits the other player for 25 (%s)" % str(got["hits"]))
 	await _until(func() -> bool: return got.has("after_armor"))
-	_check(got.get("shown", []) == [0] and got.get("after_armor", []) == [21],
+	_check(got.get("shown", []) == [0] and got.get("after_armor", []) == [19],
 		"online, the shooter's damage number is what the hit did after the target's armor (0.17.1: %s)" % str(got.get("after_armor", [])))
 	await _until(func() -> bool: return not got["heard"].is_empty())
 	_check(got["heard"] == ["ak"], "the other player hears the shot (0.15.28: %s)" % str(got["heard"]))
@@ -6450,7 +6451,7 @@ func _section_pvp() -> void:
 	OS.delay_msec(60)
 	c1.send_shot(Vector3(0, 1.5, -4), PackedVector3Array([(Vector3(0, 1.75, -10) - Vector3(0, 1.5, -4)).normalized()]), "ak")
 	await _until(func() -> bool: return got["hits"].size() >= 2)
-	_check(got["hits"].size() == 2 and got["hits"][1] == [45, true], "a headshot does 1.6x (0.39.22: %s)" % str(got["hits"]))
+	_check(got["hits"].size() == 2 and got["hits"][1] == [40, true], "a headshot does 1.6x (0.39.22: %s)" % str(got["hits"]))
 	OS.delay_msec(60)
 	c1.send_shot(Vector3(0, 1.5, -4), PackedVector3Array([Vector3(1, 0, 0)]), "ak")
 	OS.delay_msec(60)
@@ -10078,10 +10079,10 @@ func _section_hud() -> void:
 	paused = false
 
 func _section_owner_rules() -> void:
-	# Damage numbers use the damage actually dealt: an AK body shot on an armored Raider shows 22, not 28.
+	# Damage numbers use the damage actually dealt: an AK body shot on an armored Raider shows 20, not 25.
 	var raider := _spawn(RAIDER_SCENE, player.global_position + Vector3(0, 0, 30))
 	var dealt: int = (raider.get_node("Health") as Health).take_damage(ItemDB.item("ak")["damage"])
-	_check(dealt == 22, "armored Raider takes (and shows) 22 from an AK body shot (%d)" % dealt)
+	_check(dealt == 20, "armored Raider takes (and shows) 20 from an AK body shot (%d)" % dealt)
 	raider.queue_free()
 
 	# Hotbar (owner, 0.8.1): 1-2 guns, 3 = all your meds (best fit, like H), 4-5 bindable (later: grenades), 6 = knife.
