@@ -1195,7 +1195,7 @@ def _hotel_ground():
     furn("fu_register", 7.6, 160.0, 0.4, 0.35, 0.3, 180.0, y=1.1, solid=False)
     furn("fu_bell", 9.4, 160.05, 0.16, 0.16, 0.1, 180.0, y=1.1, solid=False)
     furn("fu_tv", 11.0, 159.9, 0.5, 0.06, 0.35, 180.0, y=1.1, solid=False)
-    wdeco("fu_cubbies", "N", 156, 9.0, 1.0, 3.6, 1.25, t=0.25)
+    wfurn("fu_cubbies", "N", 156, 9.0, 3.6, 0.25, 1.25, y=1.0, gap=0.01)
     for u in (7.6, 9.0, 10.4):
         wdeco("fu_clock", "N", 156, u, 2.38, 0.4, 0.4)
     wdeco("fu_sign_reception", "N", 156, 9.0, 2.9, 2.6, 0.45, t=0.05)
@@ -1249,8 +1249,8 @@ def _hotel_ground():
         furn("fu_armchair", cu, 183.55, 0.85, 0.85, 0.95, 0.0)
     for u, v in ((4.6, 157.6), (25.4, 157.6), (4.6, 192.4), (25.4, 192.4)):
         furn("fu_plant", u, v, 0.6, 0.6, 1.4)
-    for v in (165.0, 175.0, 185.0):                           # chandeliers (looks only: their bottoms 2.85 m up)
-        furn("fu_chandelier", 15.0, v, 1.4, 1.4, 0.9, y=4.0 - SLAB_T - 0.9, solid=False)
+    for v in (165.0, 175.0, 185.0):                           # chandeliers (looks only: their bottoms out of a jump's reach)
+        furn("fu_chandelier", 15.0, v, 1.4, 1.4, 0.7, y=4.0 - SLAB_T - 0.7, solid=False)
     wdeco("fu_banner", "E", 26, 175.0, 2.75, 4.4, 0.6, t=0.03)
     for u in (7.4, 10.6):                                     # the lift doors (fake: no lifts in the game)
         wdeco("fu_lift_doors", "S", 194, u, 0.0, 1.6, 2.5, t=0.08)
