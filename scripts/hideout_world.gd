@@ -689,6 +689,7 @@ func pick_gun(gun: String) -> void:
 		_range_touch.on_pause = _show_picker
 		_range_hud.add_child(_range_touch)
 		shooter.gun.hit_confirmed.connect(_on_hit_confirmed)
+		shooter.health.died.connect(_on_shooter_died, CONNECT_DEFERRED)
 	shooter.process_mode = Node.PROCESS_MODE_INHERIT
 	shooter.camera.current = true
 	var inv := shooter.inventory
@@ -706,6 +707,16 @@ func pick_gun(gun: String) -> void:
 	_last_hit.text = ""
 	if not GameSettings.is_phone() and not TouchInput.active:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Your own grenade (or a fall) got you: you drop, then you're back at the bench picking a gun, good as new.
+func _on_shooter_died() -> void:
+	var dead := shooter
+	await get_tree().create_timer(1.5).timeout
+	if is_instance_valid(dead) and shooter == dead:   # (or you left meanwhile)
+		leave_range()
+		if not menu_open():
+			enter_range()
 
 
 ## Back to walking round, from where the range's bench is.
