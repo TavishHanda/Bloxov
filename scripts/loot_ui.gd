@@ -1533,7 +1533,7 @@ func show_quests(quests: bool) -> void:
 	_mark_tab(_quests_tab, quests)
 
 
-## The open tab: lighter, with a brass edge. (Restyling the stylebox only: style_button again would draw the text twice.)
+## The open tab: lighter, with a brass edge.
 func _mark_tab(button: Button, active: bool) -> void:
 	for state in ["normal", "hover"]:
 		var box := button.get_theme_stylebox(state) as StyleBoxFlat
@@ -1670,7 +1670,7 @@ static func value_tag(label: Label) -> void:
 ## Gives a Button the gunmetal look (lighter when hovered, darker when pressed) with the pixel font.
 ## `face` paints it another color (START RAID is hazard yellow, with dark text).
 ## The label is drawn by us, centered on its pixels in the face (the engine centers on font metrics, which left
-## the pixel font off-center), in the letter-spaced font.
+## the pixel font off-center), in the letter-spaced font. Styling a button again replaces its look and its label.
 static func style_button(button: Button, font_size := 20, face := HudStyle.FACE) -> void:
 	var dark_text := face.get_luminance() > 0.5
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
@@ -1690,12 +1690,16 @@ static func style_button(button: Button, font_size := 20, face := HudStyle.FACE)
 	button.add_theme_font_size_override("font_size", font_size)
 	for color_name in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color", "font_hover_pressed_color"]:
 		button.add_theme_color_override(color_name, Color(0, 0, 0, 0))
-	button.draw.connect(func() -> void:
+	if button.has_meta("draw_label"):   # (or the old label would be drawn under the new one, in its old colour)
+		button.draw.disconnect(button.get_meta("draw_label"))
+	var draw_label := func() -> void:
 		var pressed := button.get_draw_mode() == BaseButton.DRAW_PRESSED or button.get_draw_mode() == BaseButton.DRAW_HOVER_PRESSED
 		var bottom := 2.0 if pressed else 4.0
 		var face_rect := Rect2(2, 2, button.size.x - 4, button.size.y - 2 - bottom)
 		var color := (HudStyle.DEEP if dark_text else HudStyle.INK) if not button.disabled else HudStyle.INK_DIM
-		HudStyle.draw_centered(button, button.text, face_rect, font_size, color, HudStyle.spaced_font(font_size), not dark_text))
+		HudStyle.draw_centered(button, button.text, face_rect, font_size, color, HudStyle.spaced_font(font_size), not dark_text)
+	button.draw.connect(draw_label)
+	button.set_meta("draw_label", draw_label)
 
 
 func _small(text: String) -> Label:
