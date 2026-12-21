@@ -97,8 +97,8 @@ func _top_shelf() -> void:
 			continue
 		var at := Vector3(-0.2 + i * 0.22, y, 0.02)
 		var token := _token(id, at)
-		for s in level - 2:
-			_box(token, Vector3(0.035, 0.035, 0.01), Vector3(-0.04 + s * 0.045, -0.035, -0.06), GOLD)
+		for s in level - 2:   # (in a row on the shelf's steel lip, under the token)
+			_box(token, Vector3(0.026, 0.026, 0.01), Vector3((s - (level - 3) * 0.5) * 0.045, -0.0167, -0.181), GOLD)
 		_add(token, "%s's token: level %d" % [Traders.title(id), level])
 
 
