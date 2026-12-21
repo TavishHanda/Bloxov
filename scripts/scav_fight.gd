@@ -69,6 +69,94 @@ var _move_seen_from := INF
 var _move_target_from := Vector3.ZERO
 
 
+## Boss tactics (0.40.46): which way it's weaving and for how long, when it gives its men orders again, and whether it
+## has made up its mind about the corner you went behind.
+const WEAVE_MIN := 0.6
+const WEAVE_MAX := 1.3
+## The longest way round to the corner you're behind (meters): a few seconds, so it never seems to walk off.
+const CORNER_FLANK_WALK := 14.0
+var _weave_side := 1.0
+var _weave_left := 0.0
+var _orders_left := 0.0
+var _corner_done := false
+
+
+## `move` with a share of its speed going sideways (bosses, `weave`); as it was for everyone else. `speed`: how fast it
+## moves in all.
+func _weaving(delta: float, move: Vector3, to_target: Vector3, speed: float) -> Vector3:
+	if weave <= 0.0 or holds_position:
+		return move
+	_weave_left -= delta
+	if _weave_left <= 0.0:
+		_weave_left = randf_range(WEAVE_MIN, WEAVE_MAX)
+		_weave_side = -_weave_side
+	var side := _flat(to_target).normalized().cross(Vector3.UP) * _weave_side
+	if _blocked(side) or not _floor_at(side):
+		_weave_side = -_weave_side
+		side = -side
+		if _blocked(side) or not _floor_at(side):
+			return move
+	return move * sqrt(1.0 - weave * weave) + side * speed * weave
+
+
+## Walkable floor a step away toward `dir` (so weaving never takes it off a ledge).
+func _floor_at(dir: Vector3) -> bool:
+	var at := global_position + dir * 0.9
+	var spot := AINav.closest(self, at)
+	return spot == Vector3.ZERO or (_flat(spot - at).length() < 0.35 and absf(spot.y - global_position.y) < 0.6)
+
+
+## Sends its men round your sides (bosses, `orders_every`): the two nearest that are free to go, one each way.
+func _give_orders(delta: float) -> void:
+	_orders_left -= delta
+	if orders_every <= 0.0 or not _has_followers or _orders_left > 0.0:
+		return
+	_orders_left = orders_every
+	var free: Array[Scav] = []
+	for node in RaidScope.nodes(self, &"enemies"):
+		var man := node as Scav
+		if man != null and man.leader == self and man.state == State.ENGAGE and man._target == _target and not man._opening \
+				and not man.is_hurt() and man._cover_phase in [Cover.NONE, Cover.HOLDING]:
+			free.append(man)
+	free.sort_custom(func(a: Scav, b: Scav) -> bool:
+		return global_position.distance_to(a.global_position) < global_position.distance_to(b.global_position))
+	var side := 1.0 if randf() < 0.5 else -1.0
+	var sent := false
+	for man: Scav in free.slice(0, 2):
+		var to_target := _target.global_position - man.global_position
+		if man._try_flank(to_target, _flat(to_target).length(), side):
+			side = -side
+			sent = true
+	if sent:
+		_bark("push")
+
+
+## You just went behind something (bosses, `corner_fire`): it fires at that corner a moment.
+func _try_corner_fire() -> bool:
+	if corner_fire <= 0.0 or _corner_done or _lost_sight_time > 1.0 or global_position.distance_to(_suppress_at) > shoot_range * 0.8:
+		return false
+	_corner_done = true
+	var at := _suppress_at + Vector3(0, 1.1, 0)
+	if _door_in_way(at) or not _has_line_to(at):
+		return false
+	_suppress_left = corner_fire * randf_range(0.7, 1.3)
+	_fire_timer = minf(_fire_timer, 0.15)
+	return true
+
+
+## Then, sometimes, it comes round another way (bosses, `corner_flank`), not at the corner you're watching.
+func _try_corner_flank() -> bool:
+	if corner_flank <= 0.0 or not _corner_done or _target == null or _lost_sight_time > track_time or randf() >= corner_flank:
+		return false
+	var to_target := _target.global_position - global_position
+	if _flat(to_target).length() > track_range or not _try_flank(to_target, _flat(to_target).length(), 1.0 if randf() < 0.5 else -1.0, CORNER_FLANK_WALK):
+		return false
+	if _strays_from_guards(_cover_point):
+		_cover_phase = Cover.NONE   # (Bon: not away from his guards, 0.21.18)
+		return false
+	return true
+
+
 func _fight(delta: float, sees: bool, to_target: Vector3, dist: float) -> Vector3:
 	_tactic_time += delta
 	_dodge_left -= delta
@@ -88,6 +176,8 @@ func _fight(delta: float, sees: bool, to_target: Vector3, dist: float) -> Vector
 		_suppress_at = _last_seen   # (pinning you down: where it last SAW you, not where it knows you went)
 		_lost_sight_time = 0.0
 		_spot = 0.0
+		_corner_done = false
+		_give_orders(delta)
 	# The cover plans (cover + peeking, flanking, falling back to heal) run their own steps until they end.
 	# (0.40.28: what it saw is noted above first, so it never pins down a spot it saw you leave long ago.)
 	if _cover_phase != Cover.NONE:
@@ -122,6 +212,8 @@ func _fight(delta: float, sees: bool, to_target: Vector3, dist: float) -> Vector
 					_reposition_to = Vector3.INF
 				else:
 					return _path_velocity(_reposition_to, move_speed * push_speed)
+			if weave > 0.0:
+				return _weaving(delta, Vector3.ZERO, to_target, move_speed * push_speed)
 			if _dodge_left > 0.0 and not holds_position:
 				return _clear_of_walls(to_target.normalized().cross(Vector3.UP) * _dodge_dir * move_speed * 0.8)
 			return Vector3.ZERO
@@ -135,6 +227,7 @@ func _fight(delta: float, sees: bool, to_target: Vector3, dist: float) -> Vector
 			else:
 				_face(to_target, delta)
 				_update_shooting(delta, dist)
+				push_move = _weaving(delta, push_move, to_target, move_speed * push_speed)
 			return push_move
 		Tactic.CHASE:
 			# Walks straight at you shooting. Where the path bends round something it faces where it's going and
@@ -146,6 +239,7 @@ func _fight(delta: float, sees: bool, to_target: Vector3, dist: float) -> Vector
 			else:
 				_face(to_target, delta)
 				_update_shooting(delta, dist)
+				chase_move = _weaving(delta, chase_move, to_target, move_speed * push_speed)
 			return chase_move
 		Tactic.ADVANCE:
 			_hold_fire()
@@ -237,8 +331,10 @@ func _decide(sees: bool, to_target: Vector3, dist: float) -> void:
 				_fled_left = FLEE_TIME
 				tactic = Tactic.COVER
 				return
-		if _suppress_left > 0.0 or _try_suppress():
+		if _suppress_left > 0.0 or _try_suppress() or _try_corner_fire():
 			tactic = Tactic.SUPPRESS
+		elif _try_corner_flank():
+			tactic = Tactic.FLANK
 		else:
 			tactic = Tactic.PURSUE
 		return
@@ -439,14 +535,17 @@ func _try_take_cover(radius := -1.0) -> void:
 ## A flank (0.12.28-0.12.29, owner: no sideways runs across your view, no messy loops): it circles to a spot
 ## 50-90 degrees round from where it is now, 10-20 m from where it knows you are, that you can't see, along a path
 ## that's not too long and doesn't pass close to you. With no such spot it takes cover instead.
-func _try_flank(to_target: Vector3, dist: float) -> void:
+## True if it's going round. `side` (0.40.46, a boss's orders): the way to try first (0 = either), and with no way round
+## it goes on with what it was doing. `longest`: the longest way round it'll walk (meters).
+func _try_flank(to_target: Vector3, dist: float, side := 0.0, longest := 30.0) -> bool:
+	var cooldown_was := _cover_cooldown_left
 	_cover_cooldown_left = cover_cooldown
 	var center := global_position + _flat(to_target)
 	var eyes: Vector3 = _target.eye_position()
 	var space := get_world_3d().direct_space_state
 	var back := -_flat(to_target).normalized()   # from you toward it
 	var radius := clampf(dist, 10.0, 20.0)
-	var first := 1.0 if randf() < 0.5 else -1.0
+	var first := side if side != 0.0 else (1.0 if randf() < 0.5 else -1.0)
 	for side_sign: float in [first, -first]:
 		for angle: float in [70.0, 50.0, 90.0]:
 			var spot := AINav.closest(self, center + back.rotated(Vector3.UP, deg_to_rad(angle) * side_sign) * radius)
@@ -456,7 +555,7 @@ func _try_flank(to_target: Vector3, dist: float) -> void:
 				continue   # you'd see it get there
 			var route := AINav.path(self, global_position, spot)
 			var length := AINav.path_length(route)
-			if length > 30.0 or length > _flat(spot - global_position).length() * 2.0:
+			if length > longest or length > _flat(spot - global_position).length() * 2.0:
 				continue   # a long loop round
 			var too_close := false
 			for point in route:
@@ -470,9 +569,13 @@ func _try_flank(to_target: Vector3, dist: float) -> void:
 			_cover_phase = Cover.FLANKING
 			_note_move_start()
 			_bark("flank")
-			return
+			return true
+	if side != 0.0:
+		_cover_cooldown_left = cooldown_was
+		return false
 	_cover_cooldown_left = 0.0
 	_try_take_cover()
+	return false
 
 
 ## Lost sight of everyone a while and nothing's shooting at it: worth patching up (if it's lost a fair bit).
