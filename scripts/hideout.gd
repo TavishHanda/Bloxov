@@ -1169,6 +1169,11 @@ func save_now() -> void:
 	_save_queued = false
 	if _leaving:
 		return
+	# (a job's reward that had no room goes in as soon as you've made some, not only after the next raid)
+	if not Quests.rewards_waiting().is_empty():
+		var given: Array = Quests.give_rewards(Profile.stash)[0]
+		if not given.is_empty():
+			_message("%s's reward is in your stash: %s" % [Quests.LIST[given[0]]["name"], Quests.reward_text(given[0])])
 	Profile.loadout = Profile.capture_inventory(inventory)
 	Profile.save_profile()
 	_refresh()
