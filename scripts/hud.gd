@@ -123,10 +123,9 @@ func _ready() -> void:
 	quest_tracker = QuestTracker.new()
 	add_child(quest_tracker)
 	menu.visibility_changed.connect(_show_quests)
-	var fit_menu := PauseMenuStyle.fit.bind(menu)
-	menu.get_node("Margin/VBox").minimum_size_changed.connect(fit_menu)
-	get_viewport().size_changed.connect(fit_menu)
-	fit_menu.call()
+	menu.get_node("Margin/VBox").minimum_size_changed.connect(_fit_menu)
+	get_viewport().size_changed.connect(_fit_menu)
+	_fit_menu()
 
 	hotbar = HotbarHUD.new(player)
 	add_child(hotbar)
@@ -614,6 +613,10 @@ func _close_keys() -> void:
 		return
 	_keys_wrap.visible = false
 	menu.get_node("Margin").visible = true
+
+
+func _fit_menu() -> void:
+	PauseMenuStyle.fit(menu)
 
 
 ## The quest tracker shows (freshly filled) with the pause menu.

@@ -2439,11 +2439,21 @@ func _section_meds() -> void:
 		"holding 3 again switches to the medkit, and the slot shows it")
 	# A touch on the meds slot is a tap of key 3: it uses the picked medkit even for a scratch.
 	var at := meds_bar.get_global_transform_with_canvas() * meds_bar.slot_rect(2).get_center()
-	for down in [true, false]:
-		var touch := InputEventScreenTouch.new()
-		touch.position = at
-		touch.pressed = down
-		meds_bar._input(touch)
+	var touch_was := [TouchInput.active, TouchInput.paused, TouchInput.screen_free]
+	TouchInput.active = true
+	TouchInput.screen_free = true
+	for paused in [true, false]:   # (a tap through the pause menu does nothing)
+		TouchInput.paused = paused
+		for down in [true, false]:
+			var touch := InputEventScreenTouch.new()
+			touch.position = at
+			touch.pressed = down
+			meds_bar._input(touch)
+		if paused:
+			_check(not player.is_healing(), "the meds slot ignores taps while the pause menu is open")
+	TouchInput.active = touch_was[0]
+	TouchInput.paused = touch_was[1]
+	TouchInput.screen_free = touch_was[2]
 	_check(player.is_healing() and inv.count_of("medkit") == 0 and inv.count_of("bandage") == 1, "tapping the meds slot uses the picked medkit")
 	player.heal_time_left = 0.0
 	_check(inv.find_meds(10)[1].id == "bandage" and meds_bar.slot_info(2)["auto"], "out of the picked med: back to Auto (bandage)")
