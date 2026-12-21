@@ -1,8 +1,9 @@
-[gd_resource type="ShaderMaterial" load_steps=4 format=3]
+[gd_resource type="ShaderMaterial" load_steps=5 format=3]
 
 [ext_resource type="Shader" path="res://assets/shaders/park_ground.gdshader" id="1_shader"]
 [ext_resource type="Texture2D" path="res://assets/textures/park_atlas.png" id="2_atlas"]
 [ext_resource type="Texture2D" path="res://assets/textures/park_ground_mask.png" id="3_mask"]
+[ext_resource type="Texture2D" path="res://assets/textures/park_ground_cells.png" id="4_cells"]
 
 [resource]
 resource_name = "park_ground"
@@ -10,6 +11,7 @@ render_priority = 0
 shader = ExtResource("1_shader")
 shader_parameter/atlas = ExtResource("2_atlas")
 shader_parameter/mask = ExtResource("3_mask")
+shader_parameter/cells = ExtResource("4_cells")
 shader_parameter/map_size = 360
 shader_parameter/mask_range = 4
 shader_parameter/c_paving = Vector2(0.75, 0.875)

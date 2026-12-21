@@ -230,7 +230,7 @@ def details(m):
             sg = -1 if o["at"] < 0 else 1
             P.sign_board(m, (o["a1"] + 1.4, 1.7, o["at"] + sg * 0.12), 0.0 if sg > 0 else 180.0, "STAFF ONLY", 0.3)
     # strip lights on the ceilings (above reach)
-    for x0, y0, z0, x1, y1, z1 in m.rooms:
+    for x0, y0, z0, x1, y1, z1, *_ in m.rooms:
         if y1 - y0 < 2.8:
             continue
         lx, lz = x1 - x0, z1 - z0

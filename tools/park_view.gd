@@ -2,6 +2,7 @@ extends SceneTree
 ## Pictures of map 3, the park (gray box, 2026-12-08): a top-down view of the whole map and views from the sky and
 ## from head height, for showing Tavish the layout. No player view, no AI.
 ##   xvfb-run -a godot --rendering-driver opengl3 -s tools/park_view.gd -- out=/tmp/park [only=top,gate,...]
+##   atlas=<png>: draw with that park atlas instead (option pictures)
 ##   ad-hoc views in world metres: [shots=name,ex,ey,ez,ax,ay,az[,fov];name2,...] (only those are taken)
 ## Views: top (whole map, north up), then the named ones in VIEWS.
 
@@ -239,7 +240,9 @@ func _run() -> void:
 	var out := "/tmp/park"
 	var only: Array = []
 	var shots: Array = []
+	var atlas := ""
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("atlas="): atlas = a.substr(6)
 		if a.begins_with("out="): out = a.substr(4)
 		if a.begins_with("only="): only = a.substr(5).split(",")
 		if a.begins_with("shots="): shots = a.substr(6).split(";")
@@ -266,6 +269,10 @@ func _run() -> void:
 	var env := main.find_child("WorldEnvironment", true, false) as WorldEnvironment
 	if env and env.environment:
 		env.environment.fog_enabled = false
+	if atlas != "":     # (try a repainted park atlas without importing it: park_touchup_options.py)
+		var tex := ImageTexture.create_from_image(Image.load_from_file(atlas))
+		for m in ["res://assets/materials/park_atlas.tres", "res://assets/materials/park_ground.tres"]:
+			(load(m) as ShaderMaterial).set_shader_parameter("atlas", tex)
 	var cam := Camera3D.new()
 	cam.far = 1500.0
 	main.add_child(cam)

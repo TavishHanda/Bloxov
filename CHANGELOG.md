@@ -7,6 +7,22 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.43 (The Park: final touch-up)
+The owner (2026-12-19): new wall and floor textures, "imagine an amusement park ... make it look like that ... one more
+final big touch up to the entire map". He saw options rendered in the game (paths, interiors) and said to go with the
+recommended ones.
+- **Every land has its own paving**, like real parks: red-brown basketweave brick on the Hub, mixed cobbles on Frontier
+  Street, herringbone brick on the gate street and the Midway, mossy flagstones at the Haunted House, cut stone round
+  the hotel, a pale pool deck at the Splash Zone, stained service concrete in the Backlot, tinted concrete between.
+- **Every kind of room has its own floor and walls**: carpet, wood wainscot and striped wallpaper in the hotel, a
+  confetti carpet and a neon band in the arcade, checker floors in the diner and food courts, dark walls and a
+  patterned carpet in the theater, terrazzo in the shops, parquet and old wallpaper in the Haunted House, tiles in
+  first aid, the kitchen and the changing rooms, painted block in the staff buildings.
+- **The hotel lobby is filled out** (owner OK'd the added cover): a reception with key cubbies, a dry fountain with
+  benches, two rows of columns with planters, more seating, chandeliers, a queue and luggage carts. Navigation re-baked.
+- Built by `art_source/scripts/park_themes.py` (`ROOM_LOOKS`, the paving per land); the ground shader reads which tile
+  to draw from a small lookup picture. Still one material for the whole park.
+
 ## 0.40.42 (Fuller guns, blasts and glass)
 The owner (2026-12-21) heard the oldest placeholder sounds next to full-quality remakes and picked which to swap.
 - **Remade:** the Hound, Stinger, Wasp, Mauler and Lancer shots, the grenade blast, breaking glass, getting hit, and

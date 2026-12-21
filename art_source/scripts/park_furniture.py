@@ -208,6 +208,26 @@ K.KIT["pk_fu_felt"] = _felt
 K.KIT["pk_fu_sack"] = _fabric("8a7c5c", 3)      # (agent G) sandbags, canvas
 K.KIT["pk_fu_olive"] = _fabric("4c5434", 4)     # (agent G) ammo boxes, army canvas
 
+def _cubbies(rng):
+    """The reception's key cubbies: a dark wood grid of 25 cm pigeonholes, a brass key or a note in some."""
+    c = Canvas(64, 64, C("4a3a2c"))
+    for y in range(64):
+        for x in range(64):
+            if x % 4 == 0 or y % 4 == 0:
+                c.put(x, y, C("6a5440"))
+    for by in range(0, 64, 4):
+        for bx in range(0, 64, 4):
+            r = rng.random()
+            if r < 0.3:
+                c.put(bx + 2, by + 2, C("9a8445"))
+                c.put(bx + 2, by + 1, C("9a8445"))
+            elif r < 0.45:
+                c.rect(bx + 1, by + 1, bx + 3, by + 2, C("a39e8f"))
+    return c
+
+
+K.KIT["pk_fu_cubby"] = _cubbies
+
 WOOD = "pk_wood_dark"
 STEEL = "pk_steel_grey"
 PICS = {"portrait": [0, 1, 2, 3], "landscape": [4, 5, 6, 7], "poster": [8, 9, 10, 11], "clock": [12],
@@ -1082,6 +1102,174 @@ def gallery_guns(m, row):
     return True
 
 
+# ------------------------------------------------------------------------------------------------ (touch-up 2026-12-19)
+# the hotel lobby: reception, fountain, columns, chandeliers and the rest
+def _sign(f, key, W, H, L, edge=WOOD):
+    import park_shops as S
+    key = S.set_sign(key)
+    cell, rect = S.SHEETS.regions[key]
+    bw, bh = S.SIGN_SIZE[key]
+    k = min(W / bw, H / bh)
+    f.box(0, H / 2, 0, bw * k, bh * k, L, _faced(f, (cell, uv_fit(rect)), edge), bottom=True)
+    return True
+
+
+def sign_reception(m, row):
+    f, W, H, L = row_frame(m, row)
+    return _sign(f, "hotel_reception", W, H, L)
+
+
+def banner(m, row):
+    f, W, H, L = row_frame(m, row)
+    return _sign(f, "hotel_welcome", W, H, L, edge="pk_fu_red")
+
+
+def cubbies(m, row):
+    f, W, H, L = row_frame(m, row)
+    f.box(0, H / 2, 0, W, H, L, _faced(f, "pk_fu_cubby", WOOD), bottom=True)
+    return True
+
+
+def bell(m, row):
+    f, W, H, L = row_frame(m, row)
+    f.cyl(0, 0.01, 0, W / 2, 0.02, WOOD, sides=8)
+    f.cyl(0, 0.02 + (H - 0.04) / 2, 0, W * 0.4, H - 0.04, "pk_brass", sides=8)
+    f.cyl(0, H - 0.01, 0, 0.015, 0.02, "pk_brass", sides=6)
+    return True
+
+
+def stanchions(m, row):
+    """A rope queue: brass posts on round feet every metre or so, red ropes between them."""
+    f, W, H, L = row_frame(m, row)
+    n = max(2, int(round(W / 0.9)) + 1)
+    xs = [-W / 2 + 0.06 + (W - 0.12) * k / (n - 1) for k in range(n)]
+    for x in xs:
+        f.cyl(x, 0.015, 0, 0.06, 0.03, "pk_brass", sides=8)
+        f.cyl(x, 0.03 + (H - 0.06) / 2, 0, 0.025, H - 0.06, "pk_brass", sides=6)
+        f.cyl(x, H - 0.03, 0, 0.04, 0.06, "pk_brass", sides=6)
+    for a, b in zip(xs, xs[1:]):
+        f.box((a + b) / 2, H - 0.12, 0, b - a - 0.08, 0.035, 0.035, "pk_fu_red", bottom=True)
+    return True
+
+
+def bell_stand(m, row):
+    """The bellhop's podium: a panelled wood stand, a brass top, the bell on it."""
+    f, W, H, L = row_frame(m, row)
+    f.box(0, (H - 0.05) / 2, 0.02, W * 0.85, H - 0.05, L * 0.85, WOOD)
+    f.box(0, H - 0.04, 0, W, 0.04, L, "pk_brass")
+    f.box(0, 0.04, 0.02, W * 0.95, 0.08, L * 0.95, "pk_planks_dark")
+    return True
+
+
+def brochures(m, row):
+    """A brochure rack: a wood frame, tiers of folded leaflets on its front."""
+    f, W, H, L = row_frame(m, row)
+    f.box(0, H / 2, L * 0.25, W, H, L * 0.5, WOOD)
+    for k in range(4):
+        y = 0.45 + k * 0.26
+        f.box(0, y + 0.1, -L * 0.15, W - 0.08, 0.2, L * 0.3, _faced(f, "pk_fu_goods", WOOD), bottom=True)
+    return True
+
+
+def coat_stand(m, row):
+    rng = seed(m, row)
+    f, W, H, L = row_frame(m, row)
+    f.cyl(0, 0.03, 0, 0.18, 0.06, WOOD, sides=8)
+    f.cyl(0, (H + 0.06) / 2, 0, 0.03, H - 0.06, WOOD, sides=6)
+    for k in range(4):
+        a = math.pi / 2 * k + 0.4
+        f.box(math.cos(a) * 0.1, H - 0.12, math.sin(a) * 0.1, 0.16, 0.03, 0.03, "pk_brass", yaw=-math.degrees(a))
+    for k, col in enumerate(rng.sample(["pk_fu_red", "pk_fu_blue", "pk_fu_green", WOOD], 2)):
+        a = math.pi * k + 0.4
+        f.box(math.cos(a) * 0.12, H - 0.62, math.sin(a) * 0.12, 0.32, 0.95, 0.12, col, yaw=-math.degrees(a))
+    return True
+
+
+def fountain_rim(m, row):
+    """One of the dry fountain's 8 rim stones: cut stone sides, a coping top."""
+    f, W, H, L = row_frame(m, row)
+    f.box(0, (H - 0.08) / 2, 0, W, H - 0.08, L, "pk_t_cutstone", bottom=False)
+    f.box(0, H - 0.04, 0, W, 0.08, L, "pk_coping", bottom=True)
+    return True
+
+
+def fountain_basin(m, row):
+    f, W, H, L = row_frame(m, row)
+    f.cyl(0, H / 2, 0, W / 2 / math.cos(math.pi / 8), H, "pk_pool", sides=8)
+    return True
+
+
+def fountain_stem(m, row):
+    f, W, H, L = row_frame(m, row)
+    f.cyl(0, 0.1, 0, W / 2, 0.2, "pk_t_cutstone", sides=8)
+    f.cyl(0, 0.2 + (H - 0.2) / 2, 0, W * 0.38, H - 0.2, "pk_t_cutstone", sides=8, caps=(False, False))
+    return True
+
+
+def fountain_bowl(m, row):
+    f, W, H, L = row_frame(m, row)
+    f.cyl(0, H * 0.25, 0, W * 0.3, H * 0.5, "pk_t_cutstone", sides=8, caps=(True, False))
+    f.cyl(0, H * 0.75, 0, W / 2, H * 0.5, "pk_coping", sides=8)
+    return True
+
+
+def fountain_top(m, row):
+    f, W, H, L = row_frame(m, row)
+    f.cyl(0, H * 0.3, 0, W * 0.35, H * 0.6, "pk_t_cutstone", sides=8, caps=(False, False))
+    f.cyl(0, H * 0.7, 0, W / 2, H * 0.12, "pk_coping", sides=8)
+    f.cyl(0, H * 0.88, 0, W * 0.22, H * 0.24, "pk_t_cutstone", sides=8, caps=(False, True))
+    return True
+
+
+def column(m, row):
+    """A lobby column: the hall's wainscot and stripes on a square shaft, a moulded foot and head."""
+    f, W, H, L = row_frame(m, row)
+    f.box(0, 0.08, 0, W, 0.16, L, WOOD, bottom=False)
+    f.box(0, 0.16 + (H - 0.38) / 2, 0, W - 0.08, H - 0.38, L - 0.08, "pk_plaster", top=False)
+    f.box(0, H - 0.11, 0, W, 0.22, L, "pk_coping", top=False, bottom=True)
+    return True
+
+
+def planter(m, row):
+    """A square planter round a column's foot: dark wood sides, soil, low shrubs."""
+    rng = seed(m, row)
+    f, W, H, L = row_frame(m, row)
+    f.box(0, 0.25, 0, W, 0.5, L, WOOD, bottom=False, top=False)
+    f.box(0, 0.46, 0, W - 0.02, 0.08, L - 0.02, "pk_soil")
+    for k in range(4):
+        a = math.pi / 2 * k + math.pi / 4
+        lh = (H - 0.5) * (0.75 + 0.08 * k)
+        f.box(math.cos(a) * 0.38, 0.45 + lh / 2, math.sin(a) * 0.38, 0.28, lh, 0.28, "pk_hedge",
+              yaw=45.0 + rng.uniform(-10, 10))
+    return True
+
+
+def chandelier(m, row):
+    """A brass chandelier hung from the ceiling: a rod, a body, a ring of arms with shaded bulbs (looks only)."""
+    f, W, H, L = row_frame(m, row)
+    f.cyl(0, H - 0.02, 0, 0.1, 0.04, "pk_brass", sides=6)
+    f.box(0, H - 0.25, 0, 0.03, 0.46, 0.03, "pk_brass")
+    f.cyl(0, 0.3, 0, 0.14, 0.26, "pk_brass", sides=8)
+    f.cyl(0, 0.25, 0, W / 2 - 0.1, 0.03, "pk_brass", sides=8, caps=(True, True))
+    for k in range(6):
+        a = 2 * math.pi * k / 6
+        x, z = math.cos(a) * (W / 2 - 0.1), math.sin(a) * (W / 2 - 0.1)
+        f.cyl(x, 0.33, z, 0.07, 0.14, "pk_fu_linen", sides=6)
+    f.cyl(0, 0.08, 0, 0.05, 0.16, "pk_brass", sides=6)
+    return True
+
+
+def lift_doors(m, row):
+    """Lift doors (fake: no lifts in the game): a brass frame, two steel leaves, the floor dial over them."""
+    f, W, H, L = row_frame(m, row)
+    f.box(0, H / 2, L / 4, W, H, L / 2, "pk_brass", bottom=False)
+    lw = (W - 0.24) / 2 - 0.01
+    for sx in (-1, 1):
+        f.box(sx * (lw / 2 + 0.01), (H - 0.42) / 2, -L / 4, lw, H - 0.42, L / 2, "pk_steel_grey", bottom=False)
+    f.box(0, H - 0.2, -L / 4, 0.5, 0.18, L / 2, _faced(f, _pic(12), "pk_brass"))
+    return True
+
+
 STYLES = {
     "fu_bed": bed, "fu_cot": lambda m, r: bed(m, r, cot=True), "fu_nightstand": nightstand, "fu_tv_dresser": tv_dresser,
     "fu_wardrobe": wardrobe, "fu_armchair": armchair, "fu_sofa": sofa, "fu_low_table": low_table, "fu_desk": desk,
@@ -1101,6 +1289,11 @@ STYLES = {
     "fu_picture": picture, "fu_portrait": portrait, "fu_poster": poster_, "fu_clock": clock, "fu_mirror": mirror,
     "fu_notice": notice, "fu_menu": menu, "fu_tv": tv, "fu_register": register, "fu_jars": jars,
     "fu_bottles": bottles, "fu_lamp": lamp,
+    "fu_sign_reception": sign_reception, "fu_banner": banner, "fu_cubbies": cubbies, "fu_bell": bell,
+    "fu_stanchions": stanchions, "fu_bell_stand": bell_stand, "fu_brochures": brochures, "fu_coat_stand": coat_stand,
+    "fu_fountain_rim": fountain_rim, "fu_fountain_basin": fountain_basin, "fu_fountain_stem": fountain_stem,
+    "fu_fountain_bowl": fountain_bowl, "fu_fountain_top": fountain_top, "fu_column": column, "fu_planter": planter,
+    "fu_chandelier": chandelier, "fu_lift_doors": lift_doors, "fu_runner": rug,
 }
 
 

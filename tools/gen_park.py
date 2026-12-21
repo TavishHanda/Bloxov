@@ -137,6 +137,17 @@ _model = [None]
 _kind = [None]
 _group = [None]
 _group_n = [0]
+_room_style = [None]  # (touch-up 2026-12-19) a room type that overrides the group's for the rooms made inside
+
+
+@contextlib.contextmanager
+def room_style(name):
+    """Rooms made inside get this look (hotel_lobby, hotel_corridor...), not their group's (make_park.py ROOM_LOOKS)."""
+    _room_style.append(name)
+    try:
+        yield
+    finally:
+        _room_style.pop()
 
 
 def model_path(name):
@@ -228,7 +239,7 @@ def _opening(axis, at, a0, a1, y0, y1, t, lo=0.0):
 def _room(u0, u1, v0, v1, y0, y1):
     x0, z0 = G(min(u0, u1), min(v0, v1))
     x1, z1 = G(max(u0, u1), max(v0, v1))
-    rooms.append((x0, y0, z0, x1, y1, z1))
+    rooms.append((x0, y0, z0, x1, y1, z1, _room_style[-1] or (_group[-1] or (None, 0))[0] or ""))
 
 
 def G(u, v):
@@ -463,6 +474,8 @@ def prop_parts(kind, w, d, h):
         return [(0.0, 0.0, w, d, 0.0, 0.78), (-w * 0.15, d * 0.15, 0.5, 0.1, 0.78, h)]
     if kind == "fu_desk":
         return [(0.0, 0.0, w, d, 0.0, 0.78)]
+    if kind == "fu_coat_stand":   # (touch-up: the pole and the coats round it)
+        return [(0.0, 0.0, 0.4, 0.4, 0.0, h)]
     if kind == "fu_lamp":    # (a pole and a 0.45 m shade: a column you bump into, the shade a hair outside it)
         return [(0.0, 0.0, 0.3, 0.3, 0.0, h)]
     if kind == "fu_booth":    # (two benches with high backs, a table between: along d)
@@ -610,9 +623,10 @@ def _stairwell(u0, v0, levels, doors, colour, roof, flip):
 
 
 def grid_building(u0, v0, cell, rows, y, h, colour="wall", doors=(), win_every=0, win_phase=0, floor=None,
-                  roof="roof", windows_on=("N", "S", "W", "E")):
+                  roof="roof", windows_on=("N", "S", "W", "E"), styles=None):
     """A building drawn as a grid of cells: rows of characters, one per cell; ' ' is outside, '#' is solid
-    (no walls drawn round it), and walls go between cells with different letters. doors = (i, j, side)."""
+    (no walls drawn round it), and walls go between cells with different letters. doors = (i, j, side).
+    styles: {letter: room look} (or a function (i, j, letter) -> look) for the rooms' insides (make_park.py)."""
     nj, ni = len(rows), len(rows[0])
     assert all(len(r) == ni for r in rows), "rows must be the same length"
 
@@ -674,16 +688,23 @@ def grid_building(u0, v0, cell, rows, y, h, colour="wall", doors=(), win_every=0
             elif run is not None:
                 wall("v", u0 + i * cell, v0 + run * cell, v0 + j * cell, y, h, colour, opens)
                 run, opens = None, []
+    def sty(i, j):
+        if styles is None:
+            return None
+        return styles(i, j, at(i, j)) if callable(styles) else styles.get(at(i, j))
+
     for j in range(nj):
         i = 0
         while i < ni:
             if at(i, j) in " #":
                 i += 1
                 continue
+            look = sty(i, j)
             k = i
-            while k < ni and at(k, j) not in " #":
+            while k < ni and at(k, j) not in " #" and sty(k, j) == look:
                 k += 1
-            _room(u0 + i * cell, u0 + k * cell, v0 + j * cell, v0 + (j + 1) * cell, y, y + h + (SLAB_T if roof else 0.0))
+            with room_style(look):
+                _room(u0 + i * cell, u0 + k * cell, v0 + j * cell, v0 + (j + 1) * cell, y, y + h + (SLAB_T if roof else 0.0))
             i = k
     for top, col in ((y, floor), (y + h + SLAB_T, roof)):
         if not col:
@@ -991,7 +1012,9 @@ def _hotel():
              (7, 58, "W"), (7, 70, "W"), (10, 64, "E"), (10, 41, "E"), (10, 43, "E"), (0, 42, "W"), (5, 0, "N"),
              (6, 84, "S")]
     grid_building(U0, V0, CELL, rows, 0.0, 4.0 - SLAB_T, "wall", doors, win_every=3, win_phase=1, floor=None,
-                  roof=None)
+                  roof=None, styles=lambda i, j, ch: {"m": "office", "g": "shop", "o": "office", "p": "office",
+                                                      "k": "kitchen", "r": "diner"}.get(ch) or
+                  ("hotel_lobby" if 33 <= j <= 51 else "hotel_corridor"))
     # Upper floors: a corridor down the middle (C), guest rooms both sides.
     for fl, y in ((1, 4.0), (2, 7.5), (3, 11.0)):
         g = blank()
@@ -1015,7 +1038,9 @@ def _hotel():
             n += 1
             j = j1 + 1
         rows = ["".join(r) for r in g]
-        grid_building(U0, V0, CELL, rows, y, 3.5 - SLAB_T, "wall", doors, win_every=3, win_phase=1, roof=None)
+        grid_building(U0, V0, CELL, rows, y, 3.5 - SLAB_T, "wall", doors, win_every=3, win_phase=1, roof=None,
+                      styles={"C": "hotel_corridor", "a": "hotel_room", "b": "hotel_room", "p": "hotel_room",
+                              "q": "hotel_room"})
         # (park round 2, interiors) every guest room furnished; the loot spots (the same rooms as before) are the
         # room's wardrobe (locker) or chest of drawers (crate) by the door
         loot_west = {jj: ("crate" if k % 2 else "locker") for k, jj in enumerate(range(1, NJ - 2, 9))}
@@ -1158,25 +1183,79 @@ def _hotel_ground():
         wdeco("fu_clock", "S", vb + 26, 21.0, 1.9, 0.4, 0.4)
     wloot("Hotel", "locker", "S", 130, 22.5, "filing")
     wloot("Hotel", "safe", "S", 156, 24.5, "safe", table="safe")
-    # the lobby (v 156..194): the front desk (gray box) with its bell and screen, seating groups either side of the
-    # corridor, a luggage cart, plants, pictures
-    box(14, 0, 168, 20, 1.1, 170, "wood", kind="fu_counter")
-    furn("fu_register", 16.0, 168.6, 0.4, 0.35, 0.3, 180.0, y=1.1, solid=False)
-    furn("fu_tv", 18.0, 169.3, 0.5, 0.06, 0.35, 180.0, y=1.1, solid=False)
-    for cu, chair_u, chair_yaw, vm in ((8.0, 10.6, 90.0, 185.6), (22.0, 19.4, -90.0, 185.6), (8.0, 10.6, 90.0, 162.0),
-                                       (22.0, 19.4, -90.0, 160.6)):
+    # the lobby (u 4..26, v 156..194; the corridor runs on north and south through u 14..18, the doors are east at
+    # v 172-178 and west at v 175). (Touch-up 2026-12-19, Tavish approved, cover included) the reception on the north
+    # side (a U counter, the key cubbies, clocks, bell, RECEPTION sign, rope queue), the bell stand and luggage carts,
+    # a dry fountain in the middle with benches round it, two rows of square columns with planters, a runner from the
+    # doors to the desk, seating groups by the windows, chandeliers, a brochure rack, a WELCOME banner, a coat stand,
+    # the lift doors (fake) on the south wall.
+    furn("fu_counter", 9.0, 160.0, 7.0, 0.7, 1.1, 180.0)                     # the counter's front (u 5.5..12.5)
+    furn("fu_counter", 5.85, 158.425, 2.45, 0.7, 1.1, -90.0)                 # its west return, back to the wall
+    furn("fu_counter", 12.15, 158.9, 1.5, 0.7, 1.1, 90.0)                    # the east return (the staff gap north)
+    furn("fu_register", 7.6, 160.0, 0.4, 0.35, 0.3, 180.0, y=1.1, solid=False)
+    furn("fu_bell", 9.4, 160.05, 0.16, 0.16, 0.1, 180.0, y=1.1, solid=False)
+    furn("fu_tv", 11.0, 159.9, 0.5, 0.06, 0.35, 180.0, y=1.1, solid=False)
+    wfurn("fu_cubbies", "N", 156, 9.0, 3.6, 0.25, 1.25, y=1.0, gap=0.01)
+    for u in (7.6, 9.0, 10.4):
+        wdeco("fu_clock", "N", 156, u, 2.38, 0.4, 0.4)
+    wdeco("fu_sign_reception", "N", 156, 9.0, 2.9, 2.6, 0.45, t=0.05)
+    for u in (6.4, 8.8):                                                      # the rope queue (posts and ropes)
+        furn("fu_stanchions", u, 162.2, 2.8, 0.12, 0.95, 90.0)
+    furn("fu_bell_stand", 19.6, 157.3, 0.6, 0.5, 1.15, 180.0)
+    for u in (22.0, 24.0):
+        furn("fu_luggage", u, 157.0, 1.0, 0.55, 1.5, 0.0)
+    wfurn("fu_brochures", "E", 26, 161.0, 0.9, 0.35, 1.5)
+    furn("fu_coat_stand", 4.7, 171.4, 0.5, 0.5, 1.8)
+    # the fountain (dry, cracked): an octagonal rim 4 m across, waist high, the tiered middle; real cover (solid gray
+    # boxes, the AI's too: the navigation is baked round it); the rim's 8 stones a centimetre apart in height where they
+    # cross at the inner corners (nothing coplanar to flicker)
+    fu, fv = 15.0, 175.0
+    side = 4.0 / (1.0 + math.sqrt(2.0))
+    for k in range(8):
+        a = math.radians(45.0 * k)
+        h = 0.8 + 0.01 * (k % 2)
+        obox(fu + math.sin(a) * 1.825, h / 2, fv + math.cos(a) * 1.825, side, h, 0.35, 45.0 * k, "concrete",
+             kind="fu_fountain_rim")
+    obox(fu, 0.03, fv, 3.4, 0.06, 3.4, 0.0, "concrete", solid=False, kind="fu_fountain_basin")
+    box(fu - 0.3, 0, fv - 0.3, fu + 0.3, 1.0, fv + 0.3, "concrete", kind="fu_fountain_stem")
+    box(fu - 0.65, 1.0, fv - 0.65, fu + 0.65, 1.3, fv + 0.65, "concrete", kind="fu_fountain_bowl")
+    box(fu - 0.15, 1.3, fv - 0.15, fu + 0.15, 1.9, fv + 0.15, "concrete", kind="fu_fountain_top")
+    for k in range(4):                                        # benches round it, their backs to the rim
+        a = 45.0 + 90.0 * k
+        furn("fu_bench", fu + math.sin(math.radians(a)) * 3.0, fv + math.cos(math.radians(a)) * 3.0, 1.6, 0.45, 0.45,
+             a + 180.0)
+    # two rows of square columns (u 10 and 20, every 6 m, clear of the doors' line) with planters round their feet
+    for u in (10.0, 20.0):
+        for v in (162.0, 168.0, 182.0, 188.0):
+            box(u - 0.35, 0, v - 0.35, u + 0.35, 4.0 - SLAB_T, v + 0.35, "wall", kind="fu_column")
+            furn("fu_planter", u, v, 1.1, 1.1, 0.85)
+    # the runner: from the west door along the doors' line, then north to the desk; and from the east door to the rim
+    furn("fu_runner", 7.9, 175.0, 7.4, 1.2, 0.02, solid=False)
+    furn("fu_runner", 11.1, 167.425, 13.95, 1.0, 0.02, 90.0, solid=False)
+    furn("fu_runner", 21.7, 175.0, 8.2, 1.2, 0.02, solid=False)
+    # seating groups in the aisles by the windows (west u 4..9.7, east u 20.3..26): a rug, two sofas across a low
+    # table, an armchair, a lamp; and two window nooks (two armchairs across a little table)
+    for cu, chair_u, chair_yaw, vm in ((6.2, 8.8, 90.0, 166.5), (23.8, 21.2, -90.0, 166.5),
+                                       (6.2, 8.8, 90.0, 186.5), (23.8, 21.2, -90.0, 186.5)):
         furn("fu_rug", cu, vm, 3.6, 4.0, 0.02, solid=False)
         furn("fu_sofa", cu, vm - 1.6, 2.4, 0.9, 0.9, 180.0)
         furn("fu_low_table", cu, vm, 1.4, 0.7, 0.45)
         furn("fu_sofa", cu, vm + 1.6, 2.4, 0.9, 0.9, 0.0)
         furn("fu_armchair", chair_u, vm, 0.85, 0.85, 0.95, chair_yaw)
         furn("fu_lamp", cu - 1.6 if chair_yaw > 0 else cu + 1.6, vm - 1.6, 0.45, 0.45, 1.6)
-    furn("fu_luggage", 21.5, 166.0, 1.0, 0.55, 1.5, 90.0)
-    for u, v in ((4.6, 157.6), (25.4, 157.6), (4.6, 192.4), (25.4, 192.4), (13.2, 171.0), (18.8, 166.5)):
+    for cu in (5.0, 25.0):
+        furn("fu_armchair", cu, 180.45, 0.85, 0.85, 0.95, 180.0)
+        furn("fu_low_table", cu, 182.0, 0.7, 0.7, 0.5)
+        furn("fu_armchair", cu, 183.55, 0.85, 0.85, 0.95, 0.0)
+    for u, v in ((4.6, 157.6), (25.4, 157.6), (4.6, 192.4), (25.4, 192.4)):
         furn("fu_plant", u, v, 0.6, 0.6, 1.4)
-    for u in (8.0, 22.0):
-        wdeco("fu_picture", "N", 156, u, 1.5, 1.4, 0.9)
-        wdeco("fu_picture", "S", 194, u, 1.5, 1.4, 0.9)
+    for v in (165.0, 175.0, 185.0):                           # chandeliers (looks only: their bottoms out of a jump's reach)
+        furn("fu_chandelier", 15.0, v, 1.4, 1.4, 0.7, y=4.0 - SLAB_T - 0.7, solid=False)
+    wdeco("fu_banner", "E", 26, 175.0, 2.75, 4.4, 0.6, t=0.03)
+    for u in (7.4, 10.6):                                     # the lift doors (fake: no lifts in the game)
+        wdeco("fu_lift_doors", "S", 194, u, 0.0, 1.6, 2.5, t=0.08)
+    wdeco("fu_picture", "N", 156, 22.0, 1.7, 1.4, 0.9)
+    wdeco("fu_picture", "S", 194, 22.0, 1.5, 1.4, 0.9)
     # the kitchen (u 4..14, v 194..260, doors on the corridor at v 219 / 243): the cooking line along the west wall and
     # the island (gray box), fridges at the south end, the pantry shelves north, the loot in kitchen cabinets
     box(4.5, 0, 200, 6, 1.0, 250, "metal", kind="fu_kitchen_line")
@@ -3359,7 +3438,7 @@ def write_models(owner):
                   "door": o[10] < 0.05}
                  for o in openings if o[0] == m]
         inside = [[round(r[0] - ox, 3), round(r[1], 3), round(r[2] - oz, 3), round(r[3] - ox, 3), round(r[4], 3),
-                   round(r[5] - oz, 3)] for r in rooms if r[3] > bx0 and r[0] < bx1 and r[5] > bz0 and r[2] < bz1]
+                   round(r[5] - oz, 3), r[6]] for r in rooms if r[3] > bx0 and r[0] < bx1 and r[5] > bz0 and r[2] < bz1]
         with open(os.path.join(MODEL_JSON_DIR, m + ".json"), "w") as f:
             f.write('{"note": "Generated by tools/gen_park.py: the gray-box pieces this model draws, in Godot space (y up, '
                     '-z north) relative to the model\'s origin.",\n"map": "park",\n'
@@ -3369,7 +3448,7 @@ def write_models(owner):
     paint_rows = [{"pos": [round(boxes[i][0], 3), round(boxes[i][1], 3), round(boxes[i][2], 3)],
                    "size": [round(v, 3) for v in boxes[i][3:6]], "yaw": round(boxes[i][6], 3),
                    "colour": names[boxes[i][8]]} for i in ground_paint]
-    floors = [[round(r[0], 3), round(r[2], 3), round(r[3], 3), round(r[5], 3)] for r in rooms if abs(r[1]) < 0.05]
+    floors = [[round(r[0], 3), round(r[2], 3), round(r[3], 3), round(r[5], 3), r[6]] for r in rooms if abs(r[1]) < 0.05]
     # the footpaths as lines with round joins, and the Hub's round plaza (its paint is too thin to be a box)
     path_rows = [{"points": [list(G(u, v)) for u, v in pts], "width": w} for pts, w in PATHS]
     plazas = [[*G(180, 180), 21.0]]
