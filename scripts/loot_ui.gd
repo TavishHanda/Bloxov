@@ -12,6 +12,13 @@ extends Control
 ## The raid keeps running while this is open.
 
 const CELL := GridView.CELL
+## The screen never changes size under you (0.40.44, owner: "it throws everything off"), so these are fixed:
+## the widest a backpack's grid draws (a medium one; bigger packs use smaller cells), the carried column, the
+## details area (wide enough for the longest line), and the height of the other side's scroll box.
+const PACK_WIDTH := CELL * 5
+const CARRIED_WIDTH := PACK_WIDTH + 20
+const INFO_SIZE := Vector2(1250, 86)
+const OTHER_HEIGHT := 480
 const PICKUP_SOUND := preload("res://audio/mag_in.wav")   # (loading and unloading rounds; items sound like themselves, WorldSounds.loot_sound)
 ## Your character on the gear side (the PMC model, for now; owner: swap for new art later).
 const CHARACTER_MODEL := preload("res://assets/models/characters/pmc.glb")
@@ -92,7 +99,7 @@ var _tabs: HBoxContainer
 var _inventory_tab: Button
 var _quests_tab: Button
 var _quest_page: QuestTracker
-var _info_box: VBoxContainer
+var _info_box: Control
 
 
 func _init(owner_player: Player, owner_inventory: Inventory = null) -> void:
@@ -660,12 +667,12 @@ func start_drag_from_slot(slot: String) -> void:
 	_start_preview(stack)
 
 
-func start_drag(grid: GridInventory, stack: ItemStack, grab_position: Vector2) -> void:
+func start_drag(grid: GridInventory, stack: ItemStack, grab_position: Vector2, cell := CELL) -> void:
 	_cancel_drag()
 	drag_stack = stack
 	drag_from = grid
 	drag_rotated = stack.rotated
-	_grab_cell = Vector2i(floori(grab_position.x / CELL), floori(grab_position.y / CELL))
+	_grab_cell = Vector2i(floori(grab_position.x / cell), floori(grab_position.y / cell))
 	_start_preview(stack)
 
 
@@ -725,9 +732,11 @@ func _update_drag() -> void:
 	for view in _views:
 		# Only the visible part counts: a view inside a ScrollContainer (the stash) is clipped by it.
 		var rect := view.get_global_rect()
-		var scroll := view.get_parent() as ScrollContainer
-		if scroll != null:
-			rect = rect.intersection(scroll.get_global_rect())
+		var parent := view.get_parent()
+		while parent != self and parent != null:
+			if parent is ScrollContainer:
+				rect = rect.intersection((parent as ScrollContainer).get_global_rect())
+			parent = parent.get_parent()
 		if rect.has_point(mouse):
 			hover_view = view
 		view.queue_redraw()
@@ -1355,24 +1364,36 @@ func _build_other_column() -> void:
 		# The stash is tall: scroll it.
 		var scroll := ScrollContainer.new()
 		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		scroll.custom_minimum_size = Vector2(other.width * CELL + 14, 480)  # (fits the hideout with its hint line under it)
+		scroll.custom_minimum_size = Vector2(other.width * CELL + 14, OTHER_HEIGHT)  # (fits the hideout with its hint line under it)
 		_other_box.add_child(scroll)
 		_add_view(scroll, other)
 		_stash_scroll = scroll
-	elif _has_container() and not container.gear.is_empty():
+	elif _has_container():
+		# A body or a crate, scrolled like the stash: a body with a backpack is taller than the screen, and it
+		# used to shrink everything to fit (0.40.44).
+		var scroll := ScrollContainer.new()
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.custom_minimum_size = Vector2(0, OTHER_HEIGHT)
+		_other_box.add_child(scroll)
+		_stash_scroll = scroll
+		var list := VBoxContainer.new()
+		list.add_theme_constant_override("separation", 6)
+		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scroll.add_child(list)
+		if container.gear.is_empty():
+			_add_view(list, other)
+			return
 		# A body: its loadout, then its pockets (owner, 0.11.13). A player's body killed by another player: their
 		# dog tag in its own slot on top (0.15.28, owner).
 		if container.gear.has(LootContainer.TAG_SLOT):
-			_add_slot_view(_other_box, LootContainer.TAG_SLOT, Vector2i(2, 1))
-		_add_slot_rows(_other_box, _add_slot_view)
+			_add_slot_view(list, LootContainer.TAG_SLOT, Vector2i(2, 1))
+		_add_slot_rows(list, _add_slot_view)
 		if container.worn_pack() != null:
 			# What's in the backpack it wears (0.38.9, owner): drag that backpack onto yours to swap, contents and all.
-			_other_box.add_child(_section(container.pack.title))
-			_add_view(_other_box, container.pack)
-		_other_box.add_child(_section("Pockets"))
-		_add_view(_other_box, other)
-	else:
-		_add_view(_other_box, other)
+			list.add_child(_section(container.pack.title))
+			_add_view(list, container.pack, _pack_cell(container.pack))
+		list.add_child(_section("Pockets"))
+		_add_view(list, other)
 
 
 func _add_slot_view(box: Container, slot: String, cells: Vector2i) -> void:
@@ -1411,7 +1432,7 @@ func _build_carried_column() -> void:
 	_add_view(_carried_box, inventory.pockets)
 	if inventory.backpack != null:
 		_carried_box.add_child(_section(inventory.backpack.title))
-		_add_view(_carried_box, inventory.backpack)
+		_add_view(_carried_box, inventory.backpack, _pack_cell(inventory.backpack))
 	else:
 		_carried_box.add_child(_section("No backpack"))
 	# Owner (0.9.0): the secure pocket goes last, under everything else.
@@ -1425,8 +1446,13 @@ func _add_slot(box: Container, slot: String, cells: Vector2i) -> void:
 	_views.append(view)
 
 
-func _add_view(box: Container, grid: GridInventory) -> void:
-	var view := GridView.new(grid, self)
+## A big backpack's cells are smaller, so its grid is no wider than a medium one's.
+static func _pack_cell(grid: GridInventory) -> int:
+	return mini(CELL, floori(float(PACK_WIDTH) / grid.width))
+
+
+func _add_view(box: Container, grid: GridInventory, cell := CELL) -> void:
+	var view := GridView.new(grid, self, cell)
 	box.add_child(view)
 	_views.append(view)
 
@@ -1454,6 +1480,7 @@ func _build() -> void:
 
 	_columns = HBoxContainer.new()
 	_columns.add_theme_constant_override("separation", 10)
+	_columns.alignment = BoxContainer.ALIGNMENT_CENTER
 	root.add_child(_columns)
 	_quest_page = QuestTracker.new()
 	_quest_page.visible = false
@@ -1462,17 +1489,23 @@ func _build() -> void:
 	_player_box = player_panel.get_meta("box")
 	_carried_panel = _panel(_columns)
 	_carried_box = _carried_panel.get_meta("box")
+	_carried_panel.custom_minimum_size.x = CARRIED_WIDTH
 	_other_panel = _panel(_columns)
 	_other_box = _other_panel.get_meta("box")
 	_doll = _build_doll()
 
 	# Details: the item under the mouse (name in its rarity color, then its stats), or messages.
 	# Empty until you point at something (owner: no placeholder text); keeps its height so nothing jumps.
+	# (0.40.44: it sits in a holder of a fixed size, so a long line or a gun's stat bars can't resize the screen.)
+	_info_box = Control.new()
+	_info_box.custom_minimum_size = INFO_SIZE
+	_info_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_info_box)
 	var info_box := VBoxContainer.new()
-	_info_box = info_box
-	info_box.custom_minimum_size = Vector2(0, 86)
 	info_box.add_theme_constant_override("separation", 0)
-	root.add_child(info_box)
+	info_box.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	info_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_info_box.add_child(info_box)
 	_info_label = _title("", 30)
 	_info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	info_box.add_child(_info_label)
@@ -1482,6 +1515,8 @@ func _build() -> void:
 	_info_desc = _small("")
 	_info_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_info_desc.modulate = Color(1, 1, 1, 0.55)
+	_info_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_info_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info_box.add_child(_info_desc)
 	_stat_bars = GunStatBars.new()
 	info_box.add_child(_stat_bars)

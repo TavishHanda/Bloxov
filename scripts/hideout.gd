@@ -74,6 +74,7 @@ var _menu_layer: Control
 var _menu_panel: PanelContainer
 var _menu_box: VBoxContainer
 var _menu_button: Button
+var _traders_button: Button
 ## SHOP as a gem counter by the money (0.40.0).
 var _shop_button: Button
 ## PvP and not signed in: covers the stash, loadout and traders (owner, 2026-11-07: no playing with a stash that
@@ -1300,6 +1301,22 @@ func _build_top_bar() -> void:
 		else:
 			open_craft())
 	_menu_box.add_child(craft_button)
+	# TRADERS (0.40.44, owner: no quick way to them from the menu): their full screen, on the last trader you looked
+	# at. Phones have their own TRADERS tab.
+	_traders_button = Button.new()
+	_traders_button.name = "TradersButton"
+	_traders_button.text = "TRADERS"
+	_traders_button.tooltip_text = "Buy, sell, repair and quests"
+	_traders_button.focus_mode = Control.FOCUS_NONE
+	_traders_button.visible = not GameSettings.is_phone()
+	_traders_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	LootUI.style_button(_traders_button)
+	_traders_button.pressed.connect(func() -> void:
+		if trader_screen.visible:
+			close_trader_screen()
+		else:
+			show_screen("traders"))
+	row.add_child(_traders_button)
 	# SHOP (0.40.0): your gems beside your money; pressing it opens the battle pass and the shop (account-wide, so it
 	# needs the PvP account).
 	_shop_button = Button.new()
@@ -2439,7 +2456,8 @@ func _build_trader() -> Control:
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.custom_minimum_size = Vector2(0, 290)   # (0.40.38: 340 until the level row and pixel words took 50 above)
+	# (0.40.44: it fills what the other columns leave, so a trader with more to say can't make the screen taller.)
+	scroll.custom_minimum_size = Vector2(0, 150)
 	scroll.scroll_deadzone = 8
 	# (The bar always shows, so a short list doesn't make the column narrower; 0.17.2.)
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
