@@ -105,8 +105,8 @@ func set_crouching(crouch: bool) -> void:
 
 ## Z: lie down, or get up (standing if there's room, else crouched).
 func set_prone(on: bool) -> void:
-	if on == is_prone or downed or (on and _swimming):
-		return   # (0.39.24: no lying down while afloat)
+	if on == is_prone or downed or (on and (_swimming or _climbing != null)):
+		return   # (0.39.24: no lying down while afloat, nor on a ladder)
 	if not on:
 		set_crouching(false)
 		if is_prone:

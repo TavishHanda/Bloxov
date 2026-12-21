@@ -976,11 +976,15 @@ func _section_ladder() -> void:
 	var climbed := false
 	var climb_hands := player.camera.find_children("*", "ClimbHands", true, false)[0] as ClimbHands
 	var hand_back := false
+	var lay_down := false
 	var hand_top := 0
 	for i in 60 * 4:
 		await physics_frame
 		climbed = climbed or player.is_climbing()
 		if player.is_climbing():
+			player.set_prone(true)
+			lay_down = lay_down or player.is_prone
+			player.set_prone(false)
 			# (0.35.13) going up, neither hand ever goes back down a rung
 			for side: String in ["R", "L"]:
 				if climb_hands._rung[side] < hand_top - 2:
@@ -990,6 +994,7 @@ func _section_ladder() -> void:
 			break
 	Input.action_release("move_forward")
 	await create_timer(0.3).timeout
+	_check(climbed and not lay_down, "Z on a ladder doesn't lie you down")
 	_check(climbed and not hand_back, "climbing up, the hands only ever reach up (top rung %d)" % hand_top)
 	var top := player.global_position
 	_check(climbed and top.y > 3.9 and top.y < 4.2 and top.z < spot.z and not player.is_climbing(),
