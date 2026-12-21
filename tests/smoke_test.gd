@@ -2446,6 +2446,23 @@ func _section_meds() -> void:
 		meds_bar._input(touch)
 	_check(player.is_healing() and inv.count_of("medkit") == 0 and inv.count_of("bandage") == 1, "tapping the meds slot uses the picked medkit")
 	player.heal_time_left = 0.0
+	# Key 3 let go while the raid is paused (or the free camera has the view): the player never hears the release, and
+	# the med used to keep switching for good after.
+	inv.meds_choice = ""
+	Input.action_press("hotbar_3")
+	player.meds_press()
+	Input.action_release("hotbar_3")
+	await create_timer(hold + Player.MEDS_REPEAT_TIME).timeout
+	_check(player._meds_held < 0.0 and inv.meds_choice == "", "key 3 let go unheard (paused): the med stops switching")
+	# A med used out of a crate and cancelled comes to you: the crate may be shut (or, online, someone else's) by then.
+	var med_box := GridInventory.new("Crate", 4, 3)
+	med_box.add("medkit", 1)
+	player.use_item(med_box, med_box.stacks[0])
+	await create_timer(Player.HEAL_CANCEL_AFTER + 0.1).timeout
+	player.cancel_heal()
+	_check(not player.is_healing() and med_box.is_empty() and inv.count_of("medkit") == 1,
+		"cancelling a med used out of a crate: you keep it, it doesn't go back in the crate")
+	inv.take("medkit", 1)
 	_check(inv.find_meds(10)[1].id == "bandage" and meds_bar.slot_info(2)["auto"], "out of the picked med: back to Auto (bandage)")
 	# 0.38.7 (owner): painkillers (a quick small heal) and the trauma kit (heals everything, slowly)
 	var pills := ItemDB.item("painkillers")
@@ -2548,7 +2565,13 @@ func _section_extract() -> void:
 	# (what you carry is worth what it is now: the hits earlier wore the armor down, 0.14.0)
 	expected_value = player.inventory.total_value()
 	player.teleport_to(open_zone.global_position + Vector3(0, 0.2, 0))
-	await create_timer(open_zone.extract_time + 1.0).timeout
+	# (halfway through a bandage as the timer runs out: it comes home with you)
+	await create_timer(open_zone.extract_time - 1.0).timeout
+	player.health.current -= 20
+	player.try_heal()
+	player.heal_time_left = 60.0
+	_check(player.is_healing() and player.inventory.total_value() < expected_value, "still healing as the extract timer runs out")
+	await create_timer(2.0).timeout
 	_check(raid.result == "extracted" and raid.extract_used == open_zone.extract_name, "standing in an open extract extracts (%s)" % raid.result)
 	_check(raid.loot_value == expected_value, "extracted loot is counted (%s, expected %s)" % [ItemDB.money(raid.loot_value), ItemDB.money(expected_value)])
 	_check(not raid.loot_summary.is_empty(), "end screen lists the loot")

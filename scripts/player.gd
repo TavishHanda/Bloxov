@@ -159,6 +159,8 @@ func revive() -> void:
 ## Called by the Raid when you make it out.
 func extract() -> void:
 	extracted = true
+	if is_healing():
+		_give_back_heal()   # (not used up yet: it comes home with you)
 	heal_time_left = 0.0
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
@@ -663,13 +665,39 @@ func cancel_heal() -> bool:
 	if not can_cancel_heal():
 		return false
 	heal_time_left = 0.0
+	if _give_back_heal() > 0:
+		# No room left for it (something else took its spot): at your feet, like anything else that doesn't fit.
+		var stack := ItemStack.new(_heal_item)
+		stack.set_marks(_heal_marks)
+		drop_on_ground(stack)
+	return true
+
+
+## Puts the heal or drink in your hand back where it came from, else anywhere on you. Returns 1 if there was no room.
+## Only into a grid you're wearing: one used out of a crate or a body, or out of a backpack you've since swapped, used
+## to go back in there, which online (someone else's crate again by then) or in the old backpack lost it.
+func _give_back_heal() -> int:
 	var left := 1
 	if _heal_grid != null:
 		left = _heal_grid.add(_heal_item, 1, _heal_marks)
 	for grid in inventory.grids():
 		if left > 0:
 			left = grid.add(_heal_item, left, _heal_marks)
-	return true
+	return left
+
+
+## Drops a loose stack just in front of you: on the pile that's there, or in a new bag.
+func drop_on_ground(stack: ItemStack) -> void:
+	if Network.main.in_online_raid():
+		# Online, the server makes the bag (so everyone sees the same one).
+		Network.main.drop_items([GridInventory.stack_data(stack)])
+		return
+	var at := global_position - global_basis.z * 0.8
+	var pile := LootContainer.pile_near(self, at)
+	if pile != null:
+		pile.add_to_pile([stack])
+	else:
+		LootContainer.spawn_bag(get_tree().current_scene, at, "Dropped Items", [stack])
 
 
 ## Key 4 with a grenade bound: pull one out (then click to throw), or put it away if it's already out.

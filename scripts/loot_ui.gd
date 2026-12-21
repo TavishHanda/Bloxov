@@ -595,16 +595,7 @@ func _stow(stack: ItemStack, preferred: GridInventory, cell: Vector2i) -> void:
 func _drop_or_overflow(stack: ItemStack) -> void:
 	if player != null:
 		_dropped = true   # (_after_move plays the drop sound)
-	if player != null and Network.main.in_online_raid():
-		# Online, the server makes the bag (so everyone sees the same one).
-		Network.main.drop_items([GridInventory.stack_data(stack)])
-	elif player != null:
-		var drop_pos := player.global_position - player.global_basis.z * 0.8
-		var pile := LootContainer.pile_near(player, drop_pos)
-		if pile != null:
-			pile.add_to_pile([stack])
-		else:
-			LootContainer.spawn_bag(get_tree().current_scene, drop_pos, "Dropped Items", [stack])
+		player.drop_on_ground(stack)
 	elif stash != null:
 		stack.set_spot(Vector2i(0, stash.height), false)
 		stash.height += ItemDB.size(stack.id).y
