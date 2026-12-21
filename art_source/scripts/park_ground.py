@@ -13,16 +13,19 @@ paths' edges and silt under the lake. assets/materials/park_ground.tres holds wh
     python3 art_source/scripts/make_park.py ground
 """
 import json
+import math
 import os
 
 import numpy as np
 
 import park_kit as K
+import park_themes as T      # (registers the themed ground and room textures in the kit)
 import make_building as mb
 
 ROOT = mb.ROOT
 SRC = os.path.join(ROOT, "art_source", "buildings", "park_ground.json")
 MASK = os.path.join(ROOT, "assets", "textures", "park_ground_mask.png")
+LOOKUP = os.path.join(ROOT, "assets", "textures", "park_ground_cells.png")
 MATERIAL = os.path.join(ROOT, "assets", "materials", "park_ground.tres")
 PX = 2              # mask pixels a metre
 RANGE = 4.0         # metres of distance across the channel's 0..1
@@ -62,6 +65,45 @@ def sd_turned_rect(px, pz, c, sx, sz, yaw):
 
 def channel(sd):
     return np.clip(np.round((0.5 - sd / RANGE) * 255.0), 0, 255).astype(np.uint8)
+
+
+def write_lookup(g, cells, size, n):
+    """The ground's cell lookup (touch-up 2026-12-19; same 2 px/m grid as the mask, read texel by texel): which atlas
+    cell each spot draws, as cx + 16 * cy (255: the material's own). Outside: R the path, G its second painting, B
+    the open paving, by land (park_themes.land); inside a ground-floor room: R = G = B its floor
+    (park_themes.ROOM_LOOKS)."""
+    def code(name):
+        if not name:
+            return 255
+        x, y = cells[name]
+        return int(round(x * 8)) + 16 * int(round(y * 8))
+    out = np.full((n, n, 4), 255, dtype=np.uint8)
+    lands = {}
+    for k in range(n):                      # rows: z (north first)
+        z = -size / 2 + (k + 0.5) / PX
+        for i in range(n):
+            x = -size / 2 + (i + 0.5) / PX
+            name = T.land_name(x + size / 2, z + size / 2)
+            if name not in lands:
+                lands[name] = [code(t) for t in T.LANDS[name]]
+            out[k, i, :3] = lands[name]
+    for grow in (0.6, 0.0):                 # (grown first, so the gaps under walls take a neighbour's floor)
+        for r in g["rooms"]:
+            floor = T.room_look(r[4] if len(r) > 4 else "")[0]
+            c = code(floor)
+            i0 = max(0, int(math.floor((r[0] - grow + size / 2) * PX + 0.5)))
+            i1 = min(n, int(math.floor((r[2] + grow + size / 2) * PX + 0.5)))
+            k0 = max(0, int(math.floor((r[1] - grow + size / 2) * PX + 0.5)))
+            k1 = min(n, int(math.floor((r[3] + grow + size / 2) * PX + 0.5)))
+            out[k0:k1, i0:i1, :3] = c
+    rows = [list(map(list, row)) for row in out[::-1]]
+    mb.write_png(LOOKUP, n, n, rows)
+    imp = LOOKUP + ".import"
+    if not os.path.exists(imp):
+        with open(imp, "w") as f:
+            f.write('[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\ncompress/mode=0\n'
+                    'mipmaps/generate=false\nprocess/fix_alpha_border=false\nprocess/premult_alpha=false\n'
+                    'detect_3d/compress_to=0\n')
 
 
 def build():
@@ -111,6 +153,7 @@ def build():
                     'mipmaps/generate=false\nprocess/fix_alpha_border=false\nprocess/premult_alpha=false\n'
                     'detect_3d/compress_to=0\n')
     cells = K.park_atlas()
+    write_lookup(g, cells, size, n)
 
     def v(name):
         x, y = cells[name]
@@ -118,12 +161,14 @@ def build():
     params = {"c_paving": "pk_paving", "c_paving_b": "pk_paving_b", "c_path": "pk_path", "c_path_b": "pk_path_b",
               "c_asphalt": "pk_asphalt", "c_asphalt_b": "pk_asphalt_b", "c_lawn": "pk_lawn", "c_lawn_b": "pk_lawn_b",
               "c_floor": "pk_conc_floor", "c_mud": "pk_mud"}
-    lines = ['[gd_resource type="ShaderMaterial" load_steps=4 format=3]', "",
+    lines = ['[gd_resource type="ShaderMaterial" load_steps=5 format=3]', "",
              '[ext_resource type="Shader" path="res://assets/shaders/park_ground.gdshader" id="1_shader"]',
              '[ext_resource type="Texture2D" path="res://assets/textures/park_atlas.png" id="2_atlas"]',
-             '[ext_resource type="Texture2D" path="res://assets/textures/park_ground_mask.png" id="3_mask"]', "",
+             '[ext_resource type="Texture2D" path="res://assets/textures/park_ground_mask.png" id="3_mask"]',
+             '[ext_resource type="Texture2D" path="res://assets/textures/park_ground_cells.png" id="4_cells"]', "",
              "[resource]", 'resource_name = "park_ground"', "render_priority = 0", 'shader = ExtResource("1_shader")',
              'shader_parameter/atlas = ExtResource("2_atlas")', 'shader_parameter/mask = ExtResource("3_mask")',
+             'shader_parameter/cells = ExtResource("4_cells")',
              "shader_parameter/map_size = %g" % size, "shader_parameter/mask_range = %g" % RANGE]
     lines += ["shader_parameter/%s = %s" % (k, v(name)) for k, name in params.items()]
     with open(MATERIAL, "w") as f:

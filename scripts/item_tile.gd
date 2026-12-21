@@ -7,13 +7,16 @@ extends Control
 var stack: ItemStack
 var grid: GridInventory
 var ui: LootUI
+## The cell size of the grid it sits in (a big backpack's grid draws smaller, 0.40.44).
+var cell := GridView.CELL
 
 var _name_label: Label
 var _count_label: Label
 var _icon: Texture2D
 
 
-func _init(target: ItemStack, owner_grid: GridInventory, owner_ui: LootUI, is_preview := false) -> void:
+func _init(target: ItemStack, owner_grid: GridInventory, owner_ui: LootUI, is_preview := false, cell_size := GridView.CELL) -> void:
+	cell = cell_size
 	stack = target
 	grid = owner_grid
 	ui = owner_ui
@@ -38,7 +41,7 @@ func _init(target: ItemStack, owner_grid: GridInventory, owner_ui: LootUI, is_pr
 
 
 func set_tile_size(cells: Vector2i) -> void:
-	size = Vector2(cells) * GridView.CELL
+	size = Vector2(cells) * cell
 	_count_label.text = "x%d" % stack.count if stack.count > 1 else ""
 	_count_label.position = Vector2(4, size.y - 22)
 	_count_label.size = Vector2(size.x - 9, 18)
@@ -120,7 +123,7 @@ func _gui_input(event: InputEvent) -> void:
 		if button.shift_pressed:
 			ui.quick_move(grid, stack)
 		else:
-			ui.start_drag(grid, stack, button.position)
+			ui.start_drag(grid, stack, button.position, cell)
 		accept_event()
 	elif button.button_index == MOUSE_BUTTON_RIGHT:
 		ui.open_menu(grid, stack)

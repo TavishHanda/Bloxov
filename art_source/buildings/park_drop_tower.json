@@ -10,7 +10,7 @@
 {"axis": "z", "at": 10.0, "a0": 4.5, "a1": 7.5, "y0": 0, "y1": 1, "t": 0.3, "gid": 0, "kind": "drop_base", "door": true}
 ],
 "rooms": [
-[-4.0, -0.25, -7.0, 4.0, 45.45, 7.0]
+[-4.0, -0.25, -7.0, 4.0, 45.45, 7.0, "stairwell"]
 ],
 "boxes": [
 {"pos": [0.0, 41.875, -5.5], "size": [8.0, 0.25, 3.0], "yaw": 0.0, "pitch": 0.0, "colour": "concrete", "solid": true, "kind": "landing", "group": "stairwell", "gid": 172},

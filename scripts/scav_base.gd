@@ -111,6 +111,9 @@ enum State { IDLE, ALERT, ENGAGE, DEAD, INVESTIGATE, SEARCH }
 @export var burst_cooldown_max := 1.0
 ## Time to kill: 15 = an unarmored player (100 HP) dies in 7 hits (9 with light armor, 12 with heavy).
 @export var shot_damage := 15
+## Damage a hit with a shotgun (Mauler, Brawler) in its hands, for AI whose own number replaces the shotgun style's
+## (AILoadouts.STYLES). Raiders, Troopers and AI PMCs (0.40.45, owner). 0 = the style's.
+@export var shotgun_damage := 0
 ## Chance each bullet hits: accuracy_near up close, accuracy_far at accuracy_range, then down to accuracy_long at
 ## shoot_range (0.12.8, owner: "at far their accuracy should be even worse ... a gradient, as they get closer it's better").
 @export var accuracy_near := 0.6

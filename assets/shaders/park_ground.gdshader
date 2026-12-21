@@ -4,11 +4,15 @@
 // its edge: 0.5 on the edge, so linear filtering draws smooth, exact edges): R path, G asphalt, B lawn, A inside.
 // The textures are the park kit's, from its atlas (16 px/m, the same cells and sampling as kit_atlas.gdshader); each
 // 4 m tile picks one of two paintings of the same texture, so the ground doesn't repeat every 4 m.
+// (touch-up 2026-12-19) Which paving and which floor come from `cells` (park_ground_cells.png, the mask's grid, read
+// texel by texel): per land outside (R path, G its second painting, B open paving) and per room inside (R), each
+// an atlas cell as cx + 16 * cy, 255 = the material's own (c_path, c_paving, c_floor).
 shader_type spatial;
 render_mode cull_back;
 
 uniform sampler2D atlas : source_color, filter_nearest_mipmap, repeat_disable;
 uniform sampler2D mask : filter_linear, repeat_disable;
+uniform sampler2D cells : filter_nearest, repeat_disable;
 uniform float map_size = 360.0;
 uniform float mask_range = 4.0;    // metres across a mask channel's 0..1
 uniform vec2 c_paving;
@@ -29,6 +33,12 @@ const vec2 INSIDE_SCALE = vec2((CELL_PX - 1.0) / ATLAS_PX);
 const vec2 INSIDE_OFFSET = vec2(0.5 / ATLAS_PX);
 varying vec3 world;
 
+vec2 cell_of(float code, vec2 fallback) {
+	float k = floor(code * 255.0 + 0.5);
+	if (k > 254.5) return fallback;
+	return vec2(mod(k, 16.0), floor(k / 16.0)) / 8.0;
+}
+
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -38,11 +48,14 @@ void fragment() {
 	vec2 uv = vec2(world.x, -world.z) / tile;
 	float pick = fract(sin(dot(floor(uv), vec2(12.9898, 78.233))) * 43758.5453);
 	vec4 m = texture(mask, (world.xz + vec2(map_size * 0.5)) / map_size);
-	vec2 cell = pick < 0.5 ? c_paving : c_paving_b;
+	ivec2 tx = clamp(ivec2(floor((world.xz + vec2(map_size * 0.5)) * float(textureSize(cells, 0).x) / map_size)),
+			ivec2(0), textureSize(cells, 0) - ivec2(1));
+	vec4 look = texelFetch(cells, tx, 0);
+	vec2 cell = cell_of(look.b, pick < 0.5 ? c_paving : c_paving_b);
 	if (m.b > 0.5) cell = pick < 0.5 ? c_lawn : c_lawn_b;
 	if (m.g > 0.5) cell = pick < 0.5 ? c_asphalt : c_asphalt_b;
-	if (m.r > 0.5) cell = pick < 0.5 ? c_path : c_path_b;
-	if (m.a > 0.5) cell = c_floor;
+	if (m.r > 0.5) cell = pick < 0.5 ? cell_of(look.r, c_path) : cell_of(look.g, c_path_b);
+	if (m.a > 0.5) cell = cell_of(look.r, c_floor);
 	if (world.y < -0.5) cell = c_mud;
 	vec2 inside = fract(uv) * INSIDE_SCALE + INSIDE_OFFSET;
 	vec3 col = textureGrad(atlas, cell * 0.5 + inside, dFdx(uv) * INSIDE_SCALE, dFdy(uv) * INSIDE_SCALE).rgb;

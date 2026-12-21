@@ -11,12 +11,15 @@ const DROP_BAD := Color(1.0, 0.3, 0.25, 0.28)
 
 var grid: GridInventory
 var ui: LootUI
+## This grid's cell size: smaller than CELL for a big backpack, so it takes no more room than a medium one (0.40.44).
+var cell := CELL
 
 
-func _init(target: GridInventory, owner_ui: LootUI) -> void:
+func _init(target: GridInventory, owner_ui: LootUI, cell_size := CELL) -> void:
 	grid = target
 	ui = owner_ui
-	custom_minimum_size = Vector2(grid.width, grid.height) * CELL
+	cell = cell_size
+	custom_minimum_size = Vector2(grid.width, grid.height) * cell
 	size = custom_minimum_size
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
@@ -38,20 +41,20 @@ func rebuild() -> void:
 	for stack in grid.stacks:
 		if stack == ui.drag_stack:
 			continue
-		var tile := ItemTile.new(stack, grid, ui)
-		tile.position = Vector2(stack.x, stack.y) * CELL
+		var tile := ItemTile.new(stack, grid, ui, false, cell)
+		tile.position = Vector2(stack.x, stack.y) * cell
 		add_child(tile)
 	queue_redraw()
 
 
 func cell_at_global(pos: Vector2) -> Vector2i:
 	var local := pos - global_position
-	return Vector2i(floori(local.x / CELL), floori(local.y / CELL))
+	return Vector2i(floori(local.x / cell), floori(local.y / cell))
 
 
 func _draw() -> void:
-	InvLook.draw_cells(self, Vector2i(grid.width, grid.height), CELL)
+	InvLook.draw_cells(self, Vector2i(grid.width, grid.height), cell)
 	if ui.drag_stack != null and ui.hover_view == self:
-		var cell := ui.drop_cell(self)
-		var color := DROP_OK if ui.can_drop_at(self, cell) else DROP_BAD
-		draw_rect(Rect2(Vector2(cell) * CELL, Vector2(ui.drag_size()) * CELL), color)
+		var at := ui.drop_cell(self)
+		var color := DROP_OK if ui.can_drop_at(self, at) else DROP_BAD
+		draw_rect(Rect2(Vector2(at) * cell, Vector2(ui.drag_size()) * cell), color)
