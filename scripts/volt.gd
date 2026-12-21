@@ -118,6 +118,8 @@ func _go_to(marker: Marker3D) -> void:
 	if marker == null or marker == at_spot:
 		_spot_left = randf_range(look_time_min, look_time_max)
 		return
+	if _cover_phase == Cover.HEALING:
+		_cover_phase = Cover.NONE   # (someone's up here with him: no more patching up)
 	going_to = marker
 	holds_position = false
 	_trip_time = 0.0
@@ -183,7 +185,7 @@ func _physics_process(delta: float) -> void:
 		var fighting := state == State.ENGAGE and _can_see
 		if not fighting:
 			_spot_left -= delta
-		if _spot_left <= 0.0 and going_to == null:
+		if _spot_left <= 0.0 and going_to == null and _cover_phase != Cover.HEALING:   # (patched up first)
 			_go_to(_next_spot())
 		if going_to == null and _sees_close():
 			_draw_sidearm()
@@ -246,11 +248,16 @@ func _watch_with_spotters(delta: float) -> void:
 
 ## On his way to `going_to`: walks the deck (or the stairs), and shoots his pistol at anyone close he can see.
 func _trip(delta: float) -> void:
+	# (Calm and far from everyone he thinks every few frames and glides between, Scav's level of detail: that glide ends
+	# here. Left half done, it put him back at his old lookout the moment he arrived at the new one.)
+	_lod_glide_finish()
+	_lod_delta = 0.0
 	_tick_delta = delta
 	_lod_scale = 1.0
 	_trip_time += delta
 	_state_time += delta
 	_since_threat += delta
+	_prep_left = maxf(_prep_left - delta, 0.0)   # (lining up a fresh sighting: it stayed up, and he never fired)
 	if not is_on_floor():
 		velocity += get_gravity() * delta
 	if _target == null or not is_instance_valid(_target) or _target.out_of_fight():
@@ -266,7 +273,7 @@ func _trip(delta: float) -> void:
 		_can_see = dist < sight_range and _has_line_of_sight()
 	var goal := going_to.global_position
 	var desired := _path_velocity(goal, move_speed)
-	if _can_see and dist < sidearm_range * 1.5:
+	if _can_see and global_position.distance_to(_target.global_position) < sidearm_range * 1.5:   # (not someone on the ground below)
 		if not sidearm_out:
 			_draw_sidearm()
 		if state != State.ENGAGE:
@@ -296,6 +303,16 @@ func _trip(delta: float) -> void:
 		holds_position = true
 		home_center = global_position
 		_spot_left = randf_range(5.0, 10.0)
+
+
+## He never uses the others' cover or flanks: his tower is his cover. (Badly hurt or picked to flank while on his way
+## to another spot, he took a cover spot he couldn't go to and stood there not firing.)
+func _try_take_cover(_radius := -1.0) -> void:
+	pass
+
+
+func _try_flank(_to_target: Vector3, _dist: float) -> void:
+	pass
 
 
 func _on_damaged(amount: int, source_position: Vector3) -> void:

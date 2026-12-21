@@ -11375,6 +11375,17 @@ func _section_volt() -> void:
 			if volt.at_spot != spots[0]:
 				break
 	_check(visited.size() >= 2 and volt.at_spot != spots[0], "calm, he moves on to another spot on his tower after a while")
+	# (Setting off in the middle of a far AI's slow step doesn't put him back where he was once he's there.)
+	volt._lod_glide_start(volt.global_position + Vector3(0.1, 0, 0), volt.rotation.y)
+	var left_at := volt.global_position
+	volt._go_to(spots[0] if volt.at_spot != spots[0] else spots[1])
+	for i in 600:
+		await physics_frame
+		if volt.going_to == null:
+			break
+	await _frames(10)
+	_check(volt.going_to == null and volt._glide_frame == 0 and volt._flat(volt.global_position - left_at).length() > 2.0,
+		"at his new lookout he stays there")
 	volt.sight_range = eyes
 	volt._settle_on(spots[0])
 	volt.global_position = spots[0].global_position
@@ -11400,8 +11411,14 @@ func _section_volt() -> void:
 	volt._settle_on(spots[0])
 	volt.global_position = player.global_position + Vector3(0, 0.1, 8)
 	_face_player(volt)
-	for i in 30:
+	volt._prep_left = 0.5   # (a fresh sighting: he lines the shot up first)
+	var pistol_shots := [0]
+	var count_shot := func(_end: Vector3) -> void: pistol_shots[0] += 1
+	volt.fired.connect(count_shot)
+	for i in 60:
 		await physics_frame
+	volt.fired.disconnect(count_shot)
+	_check(pistol_shots[0] > 0, "backing off, he fires his pistol")
 	_check(volt.sidearm_out and volt.carried_gun == "pistol" and volt.going_to != null
 		and volt.glint_strength(player.camera.global_position) == 0.0,
 		"someone close: out comes his pistol (no glint) and he backs off to the far side")
