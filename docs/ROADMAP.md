@@ -128,14 +128,14 @@ Steam fee dates, is `docs/RELEASE_PLAN.md`. It comes before the older list below
   shows the same on every device and to visitors. Store rules: anything other players see that players can write
   goes through `NameFilter`; any bought decorations follow the gems rules above.
 - **Sound 2.0 (owner, 2026-10-26; after World Reacts and the character poses, before the security pass):** built in
-  0.30.0-0.30.3; only the optional hi-fi pass is left. Shooter-grade hearing, built only from today's sounds (they stay
+  0.30.0-0.30.3; the hi-fi pass went out as 0.40.42. Shooter-grade hearing, built only from today's sounds (they stay
   as they are; no outside recordings). Each gun
   gets near/mid/far and indoor versions made from its own shot; "through the floor" versions for above/below you,
   slightly duller from behind; sound comes through open doors and broken windows instead of only muffled through
   walls; footsteps and enemy shots cut through while ambience dips in a fight. Echo and muffle are baked into the
   files, since the web skips bus effects. Footstep range and your own gun's loudness stay as today (owner).
-  Optional: a full-quality remake of today's sounds (made at 22 kHz mono now), only for the sounds the owner picks
-  after comparing old and new. Plan: `docs/archive/SOUND_2_PLAN.md` (the steps, the file list, the numbers and the
+  Full-quality remakes (0.40.42, `tools/make_hifi_sounds.py`): gun shots, grenade, glass, getting hit and hit ticks,
+  picked by the owner after comparing old and new; footsteps, reload, pump and bolt stay (owner). Plan: `docs/archive/SOUND_2_PLAN.md` (the steps, the file list, the numbers and the
   decisions that need the owner).
 - **Online security update (before the web beta / Steam; owner 2026-10-12, from a friend's checklist):** a server
   authority audit plus free, home-made anti-cheat (no paid anti-cheat service). Already on the server: what every

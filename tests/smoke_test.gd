@@ -12355,6 +12355,10 @@ func _section_sound() -> void:
 		"a footstep plays")
 	# Sound 2.0 (0.30.0): the same shot at distance and indoors, made from the gun's own file; up close it is still
 	# today's sound, and the pistol is no longer the Hound's shot.
+	# (0.40.42: the remade shots ring longer up close, but a far one holds its FAR_AT_ONCE place no longer than before.)
+	var far_lens := {"default": 0.86, "pistol": 0.72, "wasp": 0.78, "mauler": 0.96, "lancer": 1.08}
+	_check(far_lens.keys().all(func(k: String) -> bool: return ["mid", "far", "room_far", "floor"].all(func(v: String) -> bool:
+		return (GunSounds.VARIANTS[k][v] as AudioStream).get_length() <= far_lens[k])), "far shots are no longer than before the remake")
 	_check(GunSounds.shot_for("ak", 5.0, GunSounds.Place.OUTDOOR, Hearing.Block.NONE, false) == GunSounds.DEFAULT_SHOT
 		and GunSounds.shot_for("ak", 30.0, GunSounds.Place.OUTDOOR, Hearing.Block.NONE, false) == GunSounds.VARIANTS["default"]["mid"]
 		and GunSounds.shot_for("ak", 80.0, GunSounds.Place.OUTDOOR, Hearing.Block.NONE, false) == GunSounds.VARIANTS["default"]["far"]

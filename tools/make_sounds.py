@@ -10,13 +10,18 @@ from pathlib import Path
 
 RATE = 22050
 OUT = Path(__file__).resolve().parent.parent / "audio"
+# Remade at full quality (0.40.42): tools/make_hifi_sounds.py owns these files now, so this script writes its versions to
+# art_source/sounds/, which the remakes are built on.
+REMADE = {"shot.wav", "shot_pistol.wav", "shot_wasp.wav", "shot_mauler.wav", "shot_lancer.wav", "explosion.wav",
+          "glass.wav", "hurt.wav", "hit.wav", "headshot.wav", "kill.wav"}
+BEFORE = OUT.parent / "art_source" / "sounds"
 random.seed(1)
 
 
 def write(name, samples):
     peak = max(1e-9, max(abs(s) for s in samples))
     gain = 0.9 / peak
-    with wave.open(str(OUT / name), "wb") as w:
+    with wave.open(str((BEFORE if name in REMADE else OUT) / name), "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(RATE)
