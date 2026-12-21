@@ -775,10 +775,17 @@ func throw_grenade(grid: GridInventory, stack: ItemStack) -> void:
 	var online := Network.main.in_online_raid()
 	var grenade := Grenade.spawn(get_tree().current_scene, from, vel, not online)
 	if not online:
-		grenade.on_kill = func(target: String, _ai: Node) -> void: Quests.record_kill(target, "grenade", ["grenade"])
+		grenade.on_kill = _on_grenade_kill
 	if online:
 		Network.main.send_grenade(from, vel)
 	Effects.sound(get_tree().current_scene, THROW_SOUND, -4.0)
+
+
+## Offline: our grenade killed `target`. It counts like a gun's or the knife's (on_hit_landed).
+func _on_grenade_kill(target: String, _ai: Node) -> void:
+	kills += 1
+	Quests.record_kill(target, "grenade", ["grenade"])
+	killed.emit(target)
 
 
 func _on_damaged(amount: int, source_position: Vector3) -> void:

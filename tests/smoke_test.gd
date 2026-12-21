@@ -1431,6 +1431,19 @@ func _section_items() -> void:
 	await create_timer(0.2).timeout
 	_check(far_scav.health.current == hp_before, "a wall between it and the blast keeps it safe")
 	wall.queue_free()
+	# Yours that kills counts on the end screen and in the kill feed, like the gun's and the knife's.
+	var kills_before := player.kills
+	var fed: Array[String] = []
+	var on_fed := func(what: String) -> void: fed.append(what)
+	player.killed.connect(on_fed)
+	far_scav.health.current = 1
+	blast = Grenade.spawn(main, far_scav.global_position + Vector3(0, 0.2, 1.0), Vector3.ZERO)
+	blast.on_kill = player._on_grenade_kill
+	blast.fuse = 0.05
+	await create_timer(0.2).timeout
+	player.killed.disconnect(on_fed)
+	_check(player.kills == kills_before + 1 and fed == ["scav"], "a grenade kill counts and shows in the kill feed (%s)" % str(fed))
+	player.kills = kills_before
 	for s2 in [near_scav, far_scav]:
 		if is_instance_valid(s2):
 			s2.queue_free()
