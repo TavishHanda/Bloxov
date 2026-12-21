@@ -2474,11 +2474,21 @@ func _section_meds() -> void:
 		"holding 3 again switches to the medkit, and the slot shows it")
 	# A touch on the meds slot is a tap of key 3: it uses the picked medkit even for a scratch.
 	var at := meds_bar.get_global_transform_with_canvas() * meds_bar.slot_rect(2).get_center()
-	for down in [true, false]:
-		var touch := InputEventScreenTouch.new()
-		touch.position = at
-		touch.pressed = down
-		meds_bar._input(touch)
+	var touch_was := [TouchInput.active, TouchInput.paused, TouchInput.screen_free]
+	TouchInput.active = true
+	TouchInput.screen_free = true
+	for paused in [true, false]:   # (a tap through the pause menu does nothing)
+		TouchInput.paused = paused
+		for down in [true, false]:
+			var touch := InputEventScreenTouch.new()
+			touch.position = at
+			touch.pressed = down
+			meds_bar._input(touch)
+		if paused:
+			_check(not player.is_healing(), "the meds slot ignores taps while the pause menu is open")
+	TouchInput.active = touch_was[0]
+	TouchInput.paused = touch_was[1]
+	TouchInput.screen_free = touch_was[2]
 	_check(player.is_healing() and inv.count_of("medkit") == 0 and inv.count_of("bandage") == 1, "tapping the meds slot uses the picked medkit")
 	player.heal_time_left = 0.0
 	# Key 3 let go while the raid is paused (or the free camera has the view): the player never hears the release, and
@@ -3169,6 +3179,10 @@ func _section_hideout_world() -> void:
 	# Phones (0.21.10): every screen you'd walk to has a tab on the menu.
 	var menu_node = world.menu
 	_check(menu_node.phone_nav != null and menu_node.phone_nav.get_child_count() == 6, "the menu has phone tabs: gear, traders, characters, craft, shop, record")
+	menu_node._show_phone_nav(true)
+	var bar_need: float = menu_node._top_row.get_combined_minimum_size().x + 32.0
+	menu_node._show_phone_nav(false)
+	_check(bar_need <= 1280.0 and menu_node.character_button.visible, "the top bar fits with the phone tabs on it (%d px)" % bar_need)
 	menu_node.show_screen("wardrobe")
 	_check(menu_node.current_screen() == "characters", "the wardrobe is the CHARACTERS screen (0.39)")
 	menu_node.show_screen("record")
@@ -3374,6 +3388,17 @@ func _section_hideout_world() -> void:
 	_check((picker_guns.get_node("ak") as Button).disabled and (picker_guns.get_node("sniper") as Button).disabled, "at Ponta level 1 the Hound and Lancer are locked at the range")
 	world.leave_range()
 	Profile.trader_levels["guns"] = Traders.max_level("guns")
+	var use_g := InputEventKey.new()
+	use_g.physical_keycode = KEY_G
+	Keybinds.bind("interact", use_g)
+	world.enter_range()
+	_check(world._range_info.text.contains("G: change gun"), "the range names the use key you've set (%s)" % world._range_info.text)
+	Keybinds.reset_all()
+	# The war table's map left open doesn't wait over the next station's screen.
+	world.open_menu()
+	world.menu.open_map_select()
+	world.close_menu()
+	_check(not world.menu.map_select.visible, "leaving the hideout menu closes the war table's map")
 	world.enter_range()
 	_check(not (picker_guns.get_node("ak") as Button).disabled and not (picker_guns.get_node("sniper") as Button).disabled, "levelling Ponta up opens the Hound and Lancer at the range")
 	world.pick_gun("sniper")
@@ -3958,6 +3983,22 @@ func _section_hideout() -> void:
 		and not ask.get_node("Buttons/FreeKit").visible, "START RAID asks first")
 	(ask.get_node("Buttons/Back") as Button).pressed.emit()
 	_check(not hideout.gear_warning.visible and started[0] == 11, "BACK on the START RAID ask starts nothing")
+	# With OPTIONS left open the ask comes up over it, and Escape closes what's open (starting nothing).
+	hideout.open_options()
+	hideout.confirm_raid(func() -> void: started[0] += 100)
+	_check(hideout.gear_warning.get_index() > hideout.options_window.get_index(), "the START RAID ask comes up over an open OPTIONS window")
+	var esc := InputEventAction.new()
+	esc.action = "ui_cancel"
+	esc.pressed = true
+	hideout._unhandled_input(esc)
+	_check(not hideout.gear_warning.visible and not hideout.options_window.visible and started[0] == 11 and not hideout.close_windows(),
+		"Escape closes the hideout menu's open windows")
+	# A button styled again draws one label, not the old one under the new.
+	var styled := Button.new()
+	for face: Color in [HudStyle.FACE, HudStyle.HAZARD, HudStyle.FACE]:
+		LootUI.style_button(styled, 20, face)
+	_check(styled.draw.get_connections().size() == 1, "a button styled three times draws its label once")
+	styled.free()
 	hideout.confirm_raid(func() -> void: started[0] += 100)
 	(ask.get_node("Buttons/Go") as Button).pressed.emit()
 	_check(not hideout.gear_warning.visible and started[0] == 111, "pressing START RAID on the ask starts it")
@@ -4484,6 +4525,9 @@ func _section_stash_modes() -> void:
 		"picking Riptide on it sets the raid's map, and START RAID shows it (%s)" % hideout._raid_button.text)
 	(hideout.map_select.get_node("Map0") as Button).pressed.emit()
 	_check(hideout._raid_button.text.ends_with(": FRONTLINES"), "and back to Frontlines")
+	hideout._signin_note.text = "Connecting..."
+	hideout._on_connect_failed("Couldn't reach the server.")
+	_check(hideout._signin_note.text == "Couldn't reach the server.", "signing in with the server away says so on the sign-in panel")
 	hideout.map_select.close()
 	RaidMap.scene_path = ""
 	hideout._update_raid_button()
@@ -4593,6 +4637,16 @@ func _section_keybinds() -> void:
 	_check(press.is_action_pressed("interact"), "G works as use, even with Shift held (sprinting)")
 	_check("G search/loot" in (load("res://scripts/hud.gd") as Script).call("controls_text"),
 		"the pause menu's controls list shows the rebound key (G search/loot, 0.40.4)")
+	_check(LootUI.raid_hint().contains("Tab/G close"), "so does the inventory's hint line (%s)" % LootUI.raid_hint())
+	var up_key := InputEventKey.new()
+	up_key.physical_keycode = KEY_UP
+	Keybinds.bind("move_forward", up_key)
+	_check("Up/A/S/D move" in (load("res://scripts/hud.gd") as Script).call("controls_text"), "arrow keys aren't run together in that list")
+	var aim_was := PromptHUD.cancel_key()
+	var x_key := InputEventKey.new()
+	x_key.physical_keycode = KEY_X
+	Keybinds.bind("aim", x_key)
+	_check(aim_was == "mouse" and PromptHUD.cancel_key() == "X", "the TO CANCEL hint shows the right mouse button, or Aim's key once it's moved")
 	var r := InputEventKey.new()
 	r.physical_keycode = KEY_R
 	var swap := Keybinds.bind("interact", r)
@@ -5270,6 +5324,11 @@ func _section_net() -> void:
 	hud.teammate_alert._process(0.016)
 	_check(hud.teammate_alert.text.ends_with("IS DOWN") and RaidEndScreen.squad_line().contains(": DOWN"),
 		"a teammate going down: alert '%s', squad line '%s'" % [hud.teammate_alert.text, RaidEndScreen.squad_line()])
+	# The end screen left open keeps up: the last teammate dies, so the line says so and there's nobody to SPECTATE.
+	Network.main.states[78] = [mate.global_position, 0.0, 0.0, 0.0, Hitbox.FLAG_DEAD]
+	hud.end_screen._process(1.0)
+	_check(hud.end_screen._squad.text.contains("KILLED") and hud.end_screen.summary()["spectate"] == "",
+		"the end screen follows a teammate dying while it's up ('%s', button '%s')" % [hud.end_screen._squad.text, hud.end_screen.summary()["spectate"]])
 	if not had_mate:
 		Network.main.teammates.erase(78)
 	hud.end_screen.visible = false
@@ -10000,6 +10059,15 @@ func _section_hud() -> void:
 	raid.time_left = 75.2
 	_check(hud_node.timer_hud.text() == "01:16", "the raid timer shows 01:16 (%s)" % hud_node.timer_hud.text())
 	raid.time_left = old_time
+	# The pause menu never gets taller than the screen: with MIX open its rows scroll, every slider in the same look.
+	var pause: PanelContainer = hud_node.menu
+	var mix_button: Button = pause.get_node("Margin/VBox/VolumeRow/MixButton")
+	mix_button.pressed.emit()
+	PauseMenuStyle.fit(pause)
+	_check(pause.get_combined_minimum_size().y <= pause.get_viewport_rect().size.y, "the pause menu fits the screen with MIX open (%d px)" % pause.get_combined_minimum_size().y)
+	_check(GameSettings.mix.keys().all(func(key: String) -> bool:
+		return pause.get_node("Margin/VBox/Mix_%s/Slider" % key).has_theme_stylebox_override("slider")), "every MIX slider has the menu's look")
+	mix_button.pressed.emit()
 	# The kill feed (0.18.9, owner): your kills show up in it, the oldest lines drop off, and they fade away.
 	var feed: KillFeedHUD = hud_node.kill_feed
 	feed._lines.clear()   # (earlier sections shot a scav or two)
@@ -10022,6 +10090,11 @@ func _section_hud() -> void:
 	_check(map_hud.visible, "M opens the map (loot screen open: %s)" % hud_node.loot_ui.visible)
 	_check(map_hud.open_extracts().size() == raid.open_extract_count, "the map shows the open extracts (%d)" % map_hud.open_extracts().size())
 	_check(map_hud.get_viewport_rect().encloses(map_hud.map_rect()), "the map fits on screen")
+	_check(map_hud.map_rect().end.y + 10.0 <= hud_node.hotbar.get_global_rect().end.y - HotbarHUD.SLOT_SIZE.y - HotbarHUD.RISE,
+		"...and its frame stays clear of the hotbar's slots")
+	hud_node.timer_hud.set_aside(true)
+	_check(hud_node.timer_hud.get_global_rect().end.x > map_hud.get_viewport_rect().size.x - 20.0, "the timer moves to the corner beside the open inventory")
+	hud_node.timer_hud.set_aside(false)
 	# Polish: the crosshair's gap follows the gun's spread; a worn gun's stat bars show its wear.
 	var xh: CrosshairHUD = hud_node.crosshair
 	xh.gun = player.gun
@@ -10074,7 +10147,9 @@ func _section_hud() -> void:
 	escape.physical_keycode = KEY_ESCAPE
 	escape.pressed = true
 	loot_ui.open_for(null)
+	loot_ui._menu.popup()
 	hud._input(escape)
+	_check(not loot_ui._menu.visible, "closing the inventory takes its right-click menu with it")
 	hud._process(0.0)
 	_check(not loot_ui.visible and not hud.menu.visible and hud.resume_pending, "Escape closes the inventory, back to playing (no pause menu)")
 	hud._input(escape)
@@ -13186,6 +13261,13 @@ func _section_touch() -> void:
 	await _frames(3)
 	_check(not TouchInput.active and Input.emulate_mouse_from_touch, "a mouse click turns the touch controls off")
 	_check(hud_bar.slot_at(Vector2(-100, -100)) == -1, "no hotbar slot off screen")
+	# The meds slot only takes a finger while you're playing (not through the pause menu over it).
+	var on_meds := InputEventScreenTouch.new()
+	on_meds.pressed = true
+	on_meds.position = hud_bar.get_global_transform_with_canvas() * hud_bar.slot_rect(2 + Inventory.MEDS_KEY).get_center()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	hud_bar._input(on_meds)
+	_check(hud_bar.slot_at(on_meds.position) == 2 + Inventory.MEDS_KEY and hud_bar._meds_touch == -1, "a tap on the pause menu doesn't use the meds slot under it")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	touch.process_mode = Node.PROCESS_MODE_INHERIT
 

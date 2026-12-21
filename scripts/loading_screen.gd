@@ -36,7 +36,7 @@ const TIPS := [
 	"Low walls, sandbags and crates can be vaulted. Jump at them.",
 	"Lean round corners to shoot while showing less of yourself.",
 	"Some doors need keys. The bunker and the bank vault hide the best loot.",
-	"Bandages stop bleeding. Heal up in cover before you push.",
+	"Bandages are quick, medkits heal more. Heal up in cover before you push.",
 ]
 
 ## The browser key remembering which Godot version this browser has built the raid's shaders for (0.29.5): until

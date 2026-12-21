@@ -123,6 +123,9 @@ func _ready() -> void:
 	quest_tracker = QuestTracker.new()
 	add_child(quest_tracker)
 	menu.visibility_changed.connect(_show_quests)
+	menu.get_node("Margin/VBox").minimum_size_changed.connect(_fit_menu)
+	get_viewport().size_changed.connect(_fit_menu)
+	_fit_menu()
 
 	hotbar = HotbarHUD.new(player)
 	add_child(hotbar)
@@ -151,6 +154,7 @@ func _ready() -> void:
 	add_child(world_labels)
 	map_hud = MapHUD.new(player, raid)
 	add_child(map_hud)
+	move_child(teammate_alert, -1)   # (over the map)
 	loot_ui = LootUI.new(player)
 	add_child(loot_ui)
 	spectator = Spectator.new()
@@ -296,10 +300,13 @@ func _process(delta: float) -> void:
 		element.visible = not loot_ui.visible and not end_screen.visible and not spectator.visible and not free_cam.active
 	tips.visible = tips.visible and not touch.editing
 	teammate_alert.visible = not end_screen.visible and not free_cam.active
+	# (under a tip, or the SPECTATING plate and its buttons, not on top of them)
+	teammate_alert.top = maxf(TeammateAlertHUD.TOP, maxf(tips.card_bottom(), spectator.plate_bottom()) + 10.0)
 	_scale_for_phone()
 	# Spectating a teammate: their name tag stays.
 	world_labels.visible = world_labels.visible or spectator.visible
 	timer_hud.visible = not end_screen.visible
+	timer_hud.set_aside(loot_ui.visible)
 	_update_recording()
 	if map_hud.visible and (loot_ui.visible or end_screen.visible or spectator.visible):
 		map_hud.visible = false
@@ -608,6 +615,10 @@ func _close_keys() -> void:
 	menu.get_node("Margin").visible = true
 
 
+func _fit_menu() -> void:
+	PauseMenuStyle.fit(menu)
+
+
 ## The quest tracker shows (freshly filled) with the pause menu.
 func _show_quests() -> void:
 	quest_tracker.visible = menu.visible
@@ -775,6 +786,8 @@ func spectate(peer: int) -> void:
 
 func _on_raid_ended(_result: String) -> void:
 	loot_ui.close()
+	if touch.editing:
+		touch.stop_edit()   # (the button editor would stay up over the end screen and take its taps)
 	end_screen.show_result(player.kills)
 
 
@@ -816,7 +829,9 @@ func _update_debug(delta: float) -> void:
 static func controls_text() -> String:
 	var k := func(action: String) -> String:
 		return {"Left mouse": "Click", "Right mouse": "Right-click"}.get(Keybinds.key_of(action), Keybinds.key_of(action))
-	var move := "%s%s%s%s" % [k.call("move_forward"), k.call("move_left"), k.call("move_back"), k.call("move_right")]
+	var moves: Array = ["move_forward", "move_left", "move_back", "move_right"].map(k)
+	# ("WASD", but "Up/Left/Down/Right")
+	var move := ("" if moves.all(func(key: String) -> bool: return key.length() == 1) else "/").join(moves)
 	var line1 := "%s move · Mouse look · %s shoot · %s aim · %s reload · %s knife" % [
 		move, k.call("shoot"), k.call("aim"), k.call("reload"), k.call("melee")]
 	var line2 := "%s sprint · %s jump · %s crouch · %s prone · %s/%s lean · %s search/loot · %s backpack" % [

@@ -99,7 +99,9 @@ func _process(_delta: float) -> void:
 
 func _place() -> void:
 	if _menu != null and is_instance_valid(_menu):
-		position = Vector2(_menu.position.x + _menu.size.x + 12.0, _menu.position.y)
+		# (Pulled up when it would run off the bottom: the KEYS page makes the menu shorter, so its top is lower.)
+		var lowest := get_viewport_rect().size.y - size.y - 12.0
+		position = Vector2(_menu.position.x + _menu.size.x + 12.0, maxf(minf(_menu.position.y, lowest), 8.0))
 
 
 func _label(text: String, size: int, color: Color, pixel := false) -> Label:

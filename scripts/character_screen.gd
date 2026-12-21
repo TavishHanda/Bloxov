@@ -175,7 +175,7 @@ func _init(menu: Node) -> void:
 	middle.add_child(_action)
 	_status = UiKit.note("", HudStyle.INK_DIM, true)
 	middle.add_child(_status)
-	var note := UiKit.note("Traits grow from level 1 to 20, the good and the bad. Level by playing raids as them. Upgrade points are shared: any character earns them (2 at level 10, 3 at level 20, 2 for each expedition escape, up to 10 per character) and you spend them on whoever you like.", Color(HudStyle.INK, 0.45), true)
+	var note := UiKit.note("Traits grow from level 1 to 20, the good and the bad. Level by playing raids as them. Each character has its own upgrade points: 1 per level, 2 per expedition escape, %d at most." % Characters.MAX_POINTS, Color(HudStyle.INK, 0.45), true)
 
 	var right := _panel(columns, SIDE_WIDTH)
 	right.add_child(_heading("UPGRADES"))

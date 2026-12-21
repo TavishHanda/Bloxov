@@ -63,6 +63,13 @@ func _ready() -> void:
 	_next_button.offset_bottom = PLATE_TOP + PLATE_SIZE.y + 98
 
 
+## Where the plate and its buttons end down the screen (0 = not spectating), for what else goes under the timer.
+func plate_bottom() -> float:
+	if not visible:
+		return 0.0
+	return _next_button.offset_bottom if _next_button.visible else _button.offset_bottom
+
+
 ## A teammate we could watch (in the raid, not dead or extracted; downed is fine), or 0.
 static func watchable_teammate() -> int:
 	if not Network.main.in_online_raid():
