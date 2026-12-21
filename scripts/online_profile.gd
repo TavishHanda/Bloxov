@@ -306,10 +306,12 @@ static func reward_items(old: Dictionary, new: Dictionary) -> Variant:
 
 
 ## Counts by id: "all" (with attachments and loaded rounds, like count), "free" and "found" (stacks with that mark),
-## and "wear": the durability on each id's not-free stacks added up.
+## "free_loaded": the rounds in free kit guns (unloading one makes them free kit rounds), and "wear": the durability on
+## each id's not-free stacks added up.
 static func tally(profile: Dictionary) -> Dictionary:
 	var all := {}
 	var free := {}
+	var free_loaded := {}
 	var found := {}
 	var wear := {}
 	for entry: Dictionary in entries(profile):
@@ -337,7 +339,9 @@ static func tally(profile: Dictionary) -> Dictionary:
 		var ammo := String(ItemDB.item(id).get("ammo", ""))
 		if int(entry.get("loaded", 0)) > 0 and ammo != "":
 			all[ammo] = int(all.get(ammo, 0)) + int(entry["loaded"])
-	return {"all": all, "free": free, "found": found, "wear": wear}
+			if entry.get("free") == true:
+				free_loaded[ammo] = int(free_loaded.get(ammo, 0)) + int(entry["loaded"])
+	return {"all": all, "free": free, "free_loaded": free_loaded, "found": found, "wear": wear}
 
 
 ## Checks a hideout change. `old` is the server's profile, `new` the cleaned one the game sent. Returns "" if it's
@@ -354,7 +358,7 @@ static func audit(old: Dictionary, new: Dictionary) -> String:
 	if int(new.get("free_kit_raid", -1)) != int(old.get("free_kit_raid", -1)) and not kit_taken:
 		return "free kit raid changed"
 	for id: String in b["free"]:
-		if int(b["free"][id]) > int(a["free"].get(id, 0)) + (int(FREE_KIT.get(id, 0)) if kit_taken else 0):
+		if int(b["free"][id]) > int(a["free"].get(id, 0)) + int(a["free_loaded"].get(id, 0)) + (int(FREE_KIT.get(id, 0)) if kit_taken else 0):
 			return "free mark on %s" % id
 	for id: String in b["found"]:
 		if int(b["found"][id]) > int(a["found"].get(id, 0)):
