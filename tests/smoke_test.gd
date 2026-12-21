@@ -2615,6 +2615,12 @@ func _section_extract() -> void:
 	_check(raid.loot_value == expected_value, "extracted loot is counted (%s, expected %s)" % [ItemDB.money(raid.loot_value), ItemDB.money(expected_value)])
 	_check(not raid.loot_summary.is_empty(), "end screen lists the loot")
 	_check(player.controls_locked(), "controls lock after extracting")
+	# (out is out: a grenade or the end of a burst can't kill you on the end screen)
+	var hp_out := player.health.current
+	var late := Grenade.spawn(main, player.global_position + Vector3(0.5, 0.3, 0), Vector3.ZERO)
+	late.explode()
+	player.take_ai_hit(500, player.global_position + Vector3(0, 0, 5), false, 0)
+	_check(player.health.current == hp_out and not player.is_dead, "nothing hurts you once you've extracted")
 	var end_screen: RaidEndScreen = main.get_node("HUD").end_screen
 	var shown := end_screen.summary()
 	_check(end_screen.visible and shown["stamp"] == "EXTRACTED" and String(shown["value"]).begins_with("KEPT"),

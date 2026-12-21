@@ -168,8 +168,8 @@ func _hurt_around(at: Vector3) -> void:
 	for node in targets:
 		var target := node as Node3D
 		var health := Health.of(target)
-		if target == null or health == null or health.is_dead:
-			continue
+		if target == null or health == null or health.is_dead or target.get(&"extracted") == true:
+			continue   # (nor someone who's already out: they died on their own end screen)
 		var middle := target.global_position + Vector3(0, 0.9, 0)
 		var amount := damage_at(middle.distance_to(at))
 		if amount <= 0:

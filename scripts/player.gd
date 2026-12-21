@@ -808,6 +808,8 @@ func take_bash(amount: int, from: Vector3, shove: float, aim_block: float) -> vo
 	if proxy:
 		bashed.emit(amount, from, shove, aim_block)
 		return
+	if extracted:
+		return
 	health.take_damage(amount, from)
 	var push := global_position - from
 	push.y = 0.0
@@ -839,7 +841,7 @@ func take_ai_hit(amount: int, from: Vector3, head: bool, burst: int) -> void:
 		health.take_damage(amount, from, false, head)   # (passed on to the player's game, which decides)
 		last_hit_burst = -1
 		return
-	if not spares_hit(amount, head, burst):
+	if not extracted and not spares_hit(amount, head, burst):   # (out: the end of a burst can't hurt you any more)
 		health.take_damage(amount, from, false, head)
 
 
