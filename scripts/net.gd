@@ -1203,6 +1203,9 @@ func _on_peer_left(peer: int) -> void:
 	_log("%s (peer %d) went offline" % [matchmaker.players[peer]["name"], peer])
 	if _can_come_back(peer):
 		_away[peer] = _now() + RECONNECT_TIME
+		var world := _world_of(peer)
+		if world != null:
+			world.close_containers(peer)   # (or nobody else could loot it until they're back)
 		_log("%s: keeping their place in the raid for %d s" % [matchmaker.players[peer]["name"], int(RECONNECT_TIME)])
 		return
 	_drop(peer)
@@ -1239,8 +1242,11 @@ func rejoin(old: int, new: int) -> void:
 	_away.erase(old)
 	var raid := int(matchmaker.players[old]["raid"])
 	matchmaker.rebind(old, new)
-	for table: Dictionary in [_player_states, _hits_out, _reviving, _fix_sent, _carried, _in_extract, _health,
-			_player_kills, _last_shot, _shot_budget, _last_attacker, _fitted]:
+	# (not _hits_out: hits sent to the old connection never get their report, so every later one would be matched to
+	# the wrong hit)
+	_hits_out.erase(old)
+	for table: Dictionary in [_player_states, _reviving, _fix_sent, _carried, _in_extract, _health,
+			_player_kills, _last_shot, _shot_budget, _last_attacker, _fitted, _tagged, _settled, _not_back]:
 		if table.has(old):
 			table[new] = table[old]
 			table.erase(old)
@@ -1439,6 +1445,9 @@ func _send_raid_start(id: int) -> void:
 		var kit: Dictionary = accounts.raid_starting(peer, id) if accounts != null else {}
 		if not kit.is_empty():
 			_carried[peer] = OnlineProfile.count(kit)
+		if not _peer_open(peer):
+			continue   # (closing as it starts)
+		if not kit.is_empty():
 			_kit_issued.rpc_id(peer, kit)
 		_raid_start.rpc_id(peer, raid["seed"], matchmaker.raid_time_left(id), raid_names, team, raid["spawns"].get(peer, []), raid_looks, int(raid.get("map", 0)))
 
@@ -1787,7 +1796,7 @@ func _on_server_disconnected() -> void:
 		_rejoin_next = _now() + 1.0
 	go_offline.call_deferred()
 	if was_online:
-		connection_lost.emit()
+		connection_lost.emit.call_deferred()   # (once we're offline: the hideout signs back in from it straight away)
 	else:
 		connect_failed.emit("The server closed the connection.")
 
@@ -1946,7 +1955,7 @@ func _rejected(reason: String) -> void:
 	update_needed = reason == REASON_UPDATE
 	connect_failed.emit(reason_text(reason))
 	if was_in_raid:
-		connection_lost.emit()
+		connection_lost.emit.call_deferred()
 
 
 ## The server counted our health at 0 and we didn't go down (0.25.2): we're dead.

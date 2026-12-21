@@ -200,6 +200,9 @@ func on_lid_moved(id: String, open: bool) -> void:
 
 ## Asks the server to open a container (it's shared: only one player at a time has it open).
 func request_open(box: LootContainer) -> void:
+	if not Network.main.in_online_raid():
+		_show_message("Reconnecting: you can loot again in a moment.")
+		return
 	_asked = box
 	Network.main.open_container(String(box.name))
 
@@ -421,6 +424,13 @@ func _on_kill_confirmed(target: String) -> void:
 
 func _on_connection_lost() -> void:
 	_lost = true
+	# The server has let go of what we had open: anything taken out of it from here on it would never count as ours.
+	_asked = null
+	if _open != null:
+		var hud := get_parent().get_node_or_null("HUD")
+		if hud != null and hud.loot_ui.visible and hud.loot_ui.container == _open:
+			hud.loot_ui.close()
+		_update_open_container()
 
 
 ## Back in after a dropped connection (PvP: the server kept our place for 2 minutes).

@@ -997,6 +997,7 @@ func start_with_free_kit() -> void:
 func start_raid() -> void:
 	if _loading != null:   # (already on its way in: the web build can wait here for the map download, 0.36.30)
 		return
+	var online := Network.main.in_online_raid()
 	save_now()
 	# PvP (0.31): the raid takes the kit the server issued from the stash it keeps.
 	if Profile.mode == Profile.ONLINE or Network.main.is_client():
@@ -1016,9 +1017,29 @@ func start_raid() -> void:
 	if RaidPrep.wanted():   # (0.36.35: the big pieces a step at a time, with the loading screen counting up)
 		await RaidPrep.prepare(get_tree(), RaidMap.scene_path, (_loading as LoadingScreen).show_progress)
 		await (_loading as LoadingScreen).entering_now()
-		get_tree().change_scene_to_packed(RaidPrep.raid_scene())
+		if await _raid_still_on(online):
+			get_tree().change_scene_to_packed(RaidPrep.raid_scene())
 		return
-	get_tree().change_scene_to_file(RAID_SCENE)
+	if await _raid_still_on(online):
+		get_tree().change_scene_to_file(RAID_SCENE)
+
+
+## The connection dropped while an online raid was loading: waits until we're back in it (going in without it would
+## start an offline raid with the online kit). False = it's lost: back to the hideout.
+func _raid_still_on(online: bool) -> bool:
+	while online and Network.main.rejoining():
+		await get_tree().process_frame
+	if not online or Network.main.in_online_raid():
+		return true
+	_loading.queue_free()
+	_loading = null
+	Music.play(&"hideout")
+	if not Network.main.is_client():
+		_on_connection_lost()
+	else:   # (back online, but the raid ended meanwhile)
+		_show_online_profile()
+		_message("You lost the connection, and the raid ended without you.")
+	return false
 
 
 ## The loading screen (LoadingScreen, 0.19.3) over everything while the raid loads.
@@ -1812,7 +1833,7 @@ func _account_action(action: String, fields: Dictionary) -> void:
 
 
 func _on_account(action: String, ok: bool, data: Dictionary) -> void:
-	if signin_panel == null:
+	if signin_panel == null or data.get("rejoin") == true:   # (back in the raid we're loading: the kit we have stays)
 		return
 	_update_raid_button.call_deferred()   # (ACCOUNT / SIGN IN by the switch)
 	if action in ["wallet", "pass_buy", "pass_claim", "shop_buy", "stash_gems", "test_gems"]:
@@ -2206,6 +2227,8 @@ func _on_connection_lost() -> void:
 	_online_status.text = "Lost the connection to the server."
 	_leaving = false   # (an expedition the server never answered: without this nothing would save any more)
 	_refresh_online()
+	if _loading != null and Network.main.rejoining():
+		return   # (on the way into a raid: Network gets us back into it by itself, start_raid waits for that)
 	if Profile.mode == Profile.ONLINE and signin_panel != null:
 		var session := SessionStore.read()
 		if not session.is_empty():

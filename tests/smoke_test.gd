@@ -5540,8 +5540,16 @@ func _section_pvp_accounts() -> void:
 	# A dropped connection mid-raid (owner, 2026-11-04: 2 minutes to come back): the server keeps the place, the game
 	# reconnects by itself and carries on, with what the server counted it carrying.
 	var b_carried: Dictionary = server._carried[b_id].duplicate()
+	var b_world: RaidWorld = server._worlds.values()[0]
+	b_world.locks["Crate0"] = b_id   # (looting as it happens)
+	server._hits_out[b_id] = [[0, false, Vector3.ZERO]]
+	var offline_then := []
+	b.connection_lost.connect(func() -> void: offline_then.append(not b.is_online()), CONNECT_ONE_SHOT)
 	server.multiplayer.multiplayer_peer.disconnect_peer(b_id)
 	await _until(func() -> bool: return server._away.has(b_id) and b.rejoining())
+	_check(not b_world.locks.has("Crate0"), "someone who drops out lets go of what they were looting")
+	await _until(func() -> bool: return not offline_then.is_empty())
+	_check(offline_then == [true], "the game is offline by the time it hears the connection is lost (so the hideout can sign back in from it)")
 	b._rejoin_next = 0.0   # (try straight away: the game waits a second, which is a lot of frames here)
 	_check(server._away.has(b_id) and server.matchmaker.players.has(b_id) and server.accounts.in_raid(b_id) and b.rejoining(),
 		"a PvP player who drops out of a raid keeps their place, and their game tries to get back in")
@@ -5553,6 +5561,7 @@ func _section_pvp_accounts() -> void:
 		and not server.matchmaker.players.has(b_old),
 		"coming back on a new connection carries on in the same raid, with the same kit counted")
 	await _until(func() -> bool: return a.names.has(b_id))
+	_check(not server._hits_out.has(b_id), "hits sent to the old connection don't wait for a report that never comes")
 	_check(a.names.get(b_id) == "Bravo" and not a.names.has(b_old), "the others see them under their new connection")
 	b.send_kit([GridInventory.stack_data(ItemStack.new("gold_watch", 9))])
 	await _frames(5)
