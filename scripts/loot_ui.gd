@@ -474,6 +474,9 @@ func equip_from_grid(grid: GridInventory, stack: ItemStack, slot: String) -> boo
 	if old != null and not inventory.can_unequip(slot):
 		_say("Empty your backpack first")
 		return false
+	if old != null and not _room_for([old], stack, slot == "backpack"):
+		_no_room(false)
+		return false
 	var old_cell := Vector2i(stack.x, stack.y)
 	grid.remove(stack)
 	if old != null:
@@ -583,6 +586,9 @@ func unequip_to_inventory(slot: String) -> void:
 	if not inventory.can_unequip(slot):
 		_say("Empty your backpack first")
 		return
+	if not _room_for([inventory.equipped(slot)], null, slot == "backpack"):
+		_no_room(false)
+		return
 	var stack := inventory.unequip(slot)
 	_stow(stack, null, Vector2i.ZERO)
 	_after_move(stack.id)
@@ -603,7 +609,24 @@ func _stow(stack: ItemStack, preferred: GridInventory, cell: Vector2i) -> void:
 		_drop_or_overflow(stack)
 
 
-## Nowhere to put it: in a raid it drops on the ground; in the hideout the stash grows to fit it.
+## The PvP stash never grows by itself: the server keeps only the sizes you can buy, and refuses (and counts against
+## you) a save with any other. So there, taking something off a full loadout needs room first. False = no room for
+## `loose` with `leaving` gone from its grid (`packs`: it's a backpack going on or off, so nothing goes in yours).
+func _room_for(loose: Array[ItemStack], leaving: ItemStack = null, packs := false) -> bool:
+	if player != null or stash == null or Profile.mode != Profile.ONLINE:
+		return true
+	var trials: Array[GridInventory] = []
+	for grid: GridInventory in inventory.grids() + other_grids():
+		if packs and grid == inventory.backpack:
+			continue
+		var trial := GridInventory.new("Trial", grid.width, grid.height)
+		trial.refuses_quest = grid.refuses_quest
+		trial.stacks = grid.stacks.filter(func(s: ItemStack) -> bool: return s != leaving)
+		trials.append(trial)
+	return loose.all(func(s: ItemStack) -> bool: return _place_in_first(ItemStack.new(s.id, s.count), trials))
+
+
+## Nowhere to put it: in a raid it drops on the ground; in the hideout the (PvE) stash grows to fit it.
 func _drop_or_overflow(stack: ItemStack) -> void:
 	if player != null:
 		_dropped = true   # (_after_move plays the drop sound)
@@ -849,6 +872,9 @@ func _fits_gun(gun: ItemStack, part: ItemStack) -> bool:
 ## Takes attachment `part` out of `from` and puts it on `gun` (in `gun_grid`, or equipped when null). Whatever it
 ## replaces, and rounds a smaller mag can't hold, go back near where they came from.
 func attach_from_grid(from: GridInventory, part: ItemStack, gun: ItemStack, gun_grid: GridInventory) -> void:
+	if not _room_for(_loosened(gun, ItemDB.attachment_slot_for(gun.id, part.id), part.id), part):
+		_no_room(false)
+		return
 	var spot := Vector2i(part.x, part.y)
 	from.remove(part)
 	var result := inventory.attach(gun, part.id, part.found)
@@ -860,6 +886,9 @@ func attach_from_grid(from: GridInventory, part: ItemStack, gun: ItemStack, gun_
 
 ## Takes the attachment in `slot` off `gun` (in `gun_grid`, or equipped when null).
 func detach(gun: ItemStack, slot: String, gun_grid: GridInventory) -> void:
+	if not _room_for(_loosened(gun, slot)):
+		_no_room(false)
+		return
 	var result := inventory.detach(gun, slot)
 	if result[0] == "":
 		return
@@ -867,6 +896,23 @@ func detach(gun: ItemStack, slot: String, gun_grid: GridInventory) -> void:
 	if gun_grid != null:
 		gun_grid.changed.emit()
 	_after_move(gun.id)
+
+
+## What comes off `gun` when `slot` changes to `part_id` ("" = nothing): the old attachment and the rounds that no
+## longer fit in the mag.
+func _loosened(gun: ItemStack, slot: String, part_id := "") -> Array[ItemStack]:
+	var loose: Array[ItemStack] = []
+	if gun.attachments.has(slot):
+		loose.append(ItemStack.new(gun.attachments[slot]))
+	var after := ItemStack.new(gun.id)
+	after.attachments = gun.attachments.duplicate()
+	after.attachments.erase(slot)
+	if part_id != "":
+		after.attachments[slot] = part_id
+	var spare := gun.loaded - int(ItemDB.weapon_stats(after)["mag"])
+	if spare > 0:
+		loose.append(ItemStack.new(ItemDB.item(gun.id)["ammo"], spare))
+	return loose
 
 
 ## [attachment id or "", spare rounds, found] from Inventory.attach/detach: puts them in `grid` (at `cell` if it
@@ -1367,7 +1413,8 @@ func _build_other_column() -> void:
 				return
 			sort_button.text = "SORT"
 			style_button(sort_button)
-			stash.sort())
+			if not stash.sort(Profile.mode != Profile.ONLINE):   # (the PvP stash only has the rows you've bought)
+				_say("Too full to sort: make some room first"))
 		header.add_child(sort_button)
 		_other_box.add_child(header)
 	else:
