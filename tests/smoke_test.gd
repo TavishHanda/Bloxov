@@ -5042,6 +5042,8 @@ func _section_net() -> void:
 		"same raid: same extract seed, a fresh clock, 3 players")
 	var c1_id: int = c1.multiplayer.get_unique_id()
 	var c2_id: int = c2.multiplayer.get_unique_id()
+	_check(server._party_not_back(c1_id) != "" and server._not_back.size() == 3,
+		"nobody's party can start another raid until everyone's game says they're back (even after the server closes the raid)")
 	_check(c1.teammates == [c2_id] and c3.teammates.is_empty() and c3.names.get(c1_id) == "Alpha", "Alpha and Bravo are teammates; Charlie knows their names")
 	_check(c3.looks.get(c1_id) == ghost_text and c3.looks.has(c2_id), "everyone in the raid gets Alpha's look from the wardrobe")
 	_check(c1.raid_spawn.size() == 2 and c1.raid_spawn[0] == c2.raid_spawn[0] and c1.raid_spawn[1] != c2.raid_spawn[1]
@@ -5577,8 +5579,16 @@ func _section_pvp_accounts() -> void:
 	# A dropped connection mid-raid (owner, 2026-11-04: 2 minutes to come back): the server keeps the place, the game
 	# reconnects by itself and carries on, with what the server counted it carrying.
 	var b_carried: Dictionary = server._carried[b_id].duplicate()
+	var b_world: RaidWorld = server._worlds.values()[0]
+	b_world.locks["Crate0"] = b_id   # (looting as it happens)
+	server._hits_out[b_id] = [[0, false, Vector3.ZERO]]
+	var offline_then := []
+	b.connection_lost.connect(func() -> void: offline_then.append(not b.is_online()), CONNECT_ONE_SHOT)
 	server.multiplayer.multiplayer_peer.disconnect_peer(b_id)
 	await _until(func() -> bool: return server._away.has(b_id) and b.rejoining())
+	_check(not b_world.locks.has("Crate0"), "someone who drops out lets go of what they were looting")
+	await _until(func() -> bool: return not offline_then.is_empty())
+	_check(offline_then == [true], "the game is offline by the time it hears the connection is lost (so the hideout can sign back in from it)")
 	b._rejoin_next = 0.0   # (try straight away: the game waits a second, which is a lot of frames here)
 	_check(server._away.has(b_id) and server.matchmaker.players.has(b_id) and server.accounts.in_raid(b_id) and b.rejoining(),
 		"a PvP player who drops out of a raid keeps their place, and their game tries to get back in")
@@ -5590,6 +5600,7 @@ func _section_pvp_accounts() -> void:
 		and not server.matchmaker.players.has(b_old),
 		"coming back on a new connection carries on in the same raid, with the same kit counted")
 	await _until(func() -> bool: return a.names.has(b_id))
+	_check(not server._hits_out.has(b_id), "hits sent to the old connection don't wait for a report that never comes")
 	_check(a.names.get(b_id) == "Bravo" and not a.names.has(b_old), "the others see them under their new connection")
 	b.send_kit([GridInventory.stack_data(ItemStack.new("gold_watch", 9))])
 	await _frames(5)
@@ -5600,8 +5611,18 @@ func _section_pvp_accounts() -> void:
 	var strikes_before: float = server.guard.strike_points(b_id, server._now())
 	server.accounts.raid_kill(b_id, "scav", "ak")   # (as net.gd's _damage reports a kill)
 	server.accounts.raid_kill(b_id, "scav", "")
+	var flushed := [0]
+	b.items_leaving.connect(func() -> void: flushed[0] += 1)
 	b.send_final_kit(out)
+	_check(flushed[0] == 1, "a loot move made as you extract goes to the server before what you came out with")
 	await _until(func() -> bool: return server.accounts.by_peer[b_id]["final"] != null)
+	server._player_states[b_id] = [Vector3(0, 0.1, -10), 0.0, 0.0, 0.0, 0]
+	server._carried[b_id]["bandage"] = 1
+	var settled_bags := b_world.bags().size()
+	b.drop_items([GridInventory.stack_data(ItemStack.new("bandage"))])
+	await _frames(5)
+	_check(server._settled.has(b_id) and b_world.bags().size() == settled_bags,
+		"once their game has said what they came out with, it can't also be dropped for a friend")
 	server.accounts.extracted(b_id)
 	await _until(func() -> bool: return b.online_profile.get("stats", {}).get("extracts", 0) == 1)
 	_check(int(b.online_profile["stats"]["extracts"]) == 1 and fake.profiles[server.accounts.by_peer[b_id]["account_id"]]["raid"]["state"] == "idle"
@@ -6665,7 +6686,52 @@ func _section_pvp() -> void:
 	_check(feed_lines.size() == 2 and feed_lines[0][0] == "Shooter>Target" and feed_lines[0][1] != feed_lines[1][1]
 		and feed_lines[0][2] != feed_lines[1][2],
 		"the kill feed goes to the whole raid, marked for the killer and the one who died (%s)" % [feed_lines])
+	# Grenades online: a kill counts for the thrower, player or AI, and their game knows it was the grenade.
+	server._player_states[c2_id][4] = 0   # (back up, for this)
+	for table: Dictionary in [server._last_attacker, server._player_kills]:
+		table.clear()
+	got["feed"].clear()
+	var events := []
+	c1.enemy_event.connect(func(_id: int, kind: String, _pos: Vector3) -> void: events.append(kind))
+	c1.kill_confirmed.connect(func(target: String) -> void: events.append("kill " + target))
+	await stand.call(c2, Vector3(0, 0.1, -10))
+	await stand.call(c1, Vector3(0, 0.1, -4))
+	var prey := (load(SCAV_SCENE) as PackedScene).instantiate() as Scav
+	prey.process_mode = Node.PROCESS_MODE_DISABLED
+	world.raid.add_child(prey)
+	prey.global_position = Vector3(1.5, 0.1, -7)
+	prey.health.current = 1
+	c1.send_grenade(Vector3(0, 1.5, -4), Vector3.ZERO)
+	var nades: Array = []
+	await _until(func() -> bool:
+		nades.assign(world.raid.get_children().filter(func(n: Node) -> bool: return n is Grenade))
+		return not nades.is_empty())
+	(nades[0] as Grenade).global_position = Vector3(0, 0.4, -8.5)
+	(nades[0] as Grenade).explode()
+	await _until(func() -> bool: return events.has("kill scav"))
+	_check(events.find(Network.GRENADE_KILL) >= 0 and events.find("kill scav") > events.find(Network.GRENADE_KILL),
+		"an AI your grenade kills online is confirmed to you, as the grenade's (%s)" % [events])
+	_check(server._last_attacker.get(c2_id, [0])[0] == c1_id and not server._last_attacker.has(c1_id),
+		"a player your grenade hurts is your kill if they die of it (you're never your own)")
+	c2.send_state([Vector3(0, 0.1, -10), 0.0, 0.0, 0.0, RemotePlayer.FLAG_DEAD])
+	await _until(func() -> bool: return got["feed"].size() >= 2)
+	_check(got["feed"].has(["Shooter>Target", true, false]), "and the feed says so (%s)" % [got["feed"]])
+	# Nobody to credit (a scav, a fall): the raid still hears of the death.
+	server._player_states[c2_id][4] = 0
+	got["feed"].clear()
+	await stand.call(c2, Vector3(0, 0.1, -10))
+	c2.send_state([Vector3(0, 0.1, -10), 0.0, 0.0, 0.0, RemotePlayer.FLAG_DEAD])
+	await _until(func() -> bool: return got["feed"].size() >= 2)
+	_check(got["feed"].size() == 2 and got["feed"][0][0] == ">Target", "a death nobody gets the credit for is in the feed too (%s)" % [got["feed"]])
 	var net_raid := main.get_node("NetRaid") as NetRaid
+	var raid_kills_were: Array = Quests.raid_kills.duplicate()
+	var kills_were := player.kills
+	net_raid.on_enemy_event(1, Network.GRENADE_KILL, Vector3.ZERO)
+	net_raid._on_kill_confirmed("scav")
+	_check(player.kills == kills_were + 1 and Quests.raid_kills[-1] == ["scav", "grenade", ["grenade"]] and not net_raid._grenade_kill,
+		"online, your grenade's kill counts as the grenade's, not the gun's in your hand")
+	Quests.raid_kills = raid_kills_were
+	player.kills = kills_were
 	var before := player.health.current
 	net_raid.apply_hit(28, Vector3(0, 0, -20), false)
 	# (In a full run the player died in an earlier section, and a dead player takes no more hits.)
@@ -7043,6 +7109,15 @@ func _section_anticheat() -> void:
 		"a gun they don't carry, and a third shot from two rounds, are refused")
 	var crate := world.container("Crate0")
 	var crate_before := crate.net_data()
+	var refused := []
+	c1.container_busy.connect(func(box: String) -> void: refused.append(box))
+	c1.open_container("Crate0")
+	await _until(func() -> bool: return not refused.is_empty())
+	_check(refused == ["Crate0"] and not c1_got["opened"].has("Crate0"), "a crate on the other side of the map doesn't open")
+	server.guard.reset_moves(id)
+	await _until(func() -> bool:
+		c1.send_state([crate.global_position + Vector3(0, 0, 1.5), 0.0, 0.0, 0.0, 0])
+		return server._near(id, crate))
 	c1.open_container("Crate0")
 	await _until(func() -> bool: return c1_got["opened"].has("Crate0"), 10.0)   # (real time: slow Windows CI)
 	var stuffed: Array = c1_got["opened"]["Crate0"].duplicate(true)
@@ -7059,6 +7134,10 @@ func _section_anticheat() -> void:
 	await _frames(4)
 	_check(int(server._carried[id].get(took[0], 0)) >= int(took[1]), "what a player takes from a crate counts as theirs (%s)" % took[0])
 	c1.close_container()
+	server.guard.reset_moves(id)
+	await _until(func() -> bool:
+		c1.send_state([Vector3(0, 0.1, -10), 0.0, 0.0, 0.0, 0])
+		return (server._player_states[id][0] as Vector3).is_equal_approx(Vector3(0, 0.1, -10)))
 	var bags_before := world.raid.get_children().filter(func(n: Node) -> bool: return n is LootContainer).size()
 	var bandages_before := int(server._carried[id].get("bandage", 0))   # (the crate may have had one too)
 	c1.drop_items([["sniper", 1, 0, 0, false, 5], ["bandage", 1, 0, 0, false, 0]])
@@ -7072,6 +7151,18 @@ func _section_anticheat() -> void:
 	c1.send_grenade(Vector3(0, 1.5, -10), Vector3(0, 2, -5))
 	await _until(func() -> bool: return server.guard.strike_points(id, server._now()) > strikes_before + 2.5)
 	_check(server.guard.strike_points(id, server._now()) > strikes_before + 2.5, "a grenade they don't have is refused")
+	# Broken numbers in what they send (a changed game) go no further: not a position, a shot or a throw.
+	_check(not Network.is_valid_state([Vector3(NAN, 0, 0), 0.0, 0.0, 0.0, 0]) and not Network.is_valid_state([Vector3.ZERO, INF, 0.0, 0.0, 0]),
+		"a position or a turn that isn't a number isn't a state")
+	var leaning: Array = server._checked_state(id, [server._player_states[id][0], 0.0, 9.0, 50.0, 0], 0, world)
+	_check(leaning[3] == 1.0 and leaning[2] < 1.6, "a lean and a look only go as far as a body does (%s)" % [leaning])
+	server._carried[id]["grenade"] = 1
+	server._carried[id]["pistol_ammo"] = 1
+	OS.delay_msec(300)
+	c1.send_grenade(Vector3(0, 1.5, -10), Vector3(NAN, 0, 0))
+	c1.send_shot(muzzle, PackedVector3Array([Vector3(NAN, 0, 0)]), "pistol")
+	await _frames(6)
+	_check(server._carried[id]["grenade"] == 1 and server._carried[id]["pistol_ammo"] == 1, "nor a throw or a shot")
 	# Health (0.25.2): the server counts other players' hits (through the best armor carried) and finished heals; a
 	# game that stays up at 0 is dead on the server.
 	_check(Network.MAX_HEALTH == player.health.max_health and Network.REVIVE_HEALTH == player.revive_health,
@@ -7137,6 +7228,13 @@ func _section_anticheat() -> void:
 	await _frames(6)
 	_check(server._player_states[id][4] & Hitbox.FLAG_DEAD and (server._player_states[id][0] as Vector3).is_equal_approx(Vector3(0, 0.1, -10)),
 		"a dead player stays dead, and their body stays put")
+	var bags_then := world.bags().size()
+	server._carried[id]["bandage"] = 1
+	server._player_states[id][4] = Hitbox.FLAG_EXTRACTED
+	c1.drop_items([["bandage", 1, 0, 0, false, 0]])
+	c1.drop_items([["bandage", 1, 0, 0, false, 0]], true)
+	await _frames(6)
+	_check(world.bags().size() == bags_then and server._carried[id]["bandage"] == 1, "once out, nothing they took out can be dropped back into the raid")
 	server.kick_cheaters = true
 	server.guard.forget(id)   # (the item strikes above were on purpose; this kick is for movement alone)
 	for i in 5:
@@ -7531,6 +7629,29 @@ func _section_online_loot() -> void:
 	var tag_stack: ItemStack = tagged.gear[LootContainer.TAG_SLOT].stacks[0] if tagged != null and tagged.gear.has(LootContainer.TAG_SLOT) and not tagged.gear[LootContainer.TAG_SLOT].is_empty() else null
 	_check(tag_stack != null and tag_stack.id == "player_tag" and tag_stack.title() == "Rival's Dog Tag",
 		"killed by another player: \"Rival's Dog Tag\" in the body's own Dog Tag slot")
+	server._last_attacker[c2_peer] = [c1_peer, server._now()]
+	bodies_before = got[c1]["bags"].size()
+	c2.drop_items([["bandage", 1, 0, 0, false, 0]], true)
+	await _until(func() -> bool: return got[c1]["bags"].size() > bodies_before)
+	_check(not world.container(got[c1]["bags"].keys()[-1]).gear.has(LootContainer.TAG_SLOT), "one dog tag a player a raid")
+	# Someone still loading (their first state hasn't come) hears what the raid has been through so far.
+	var missed := {"bags": [], "doors": []}
+	c2.bag_spawned.connect(func(id: String, _p: Vector3, _y: float, _t: String, _s: float) -> void: missed["bags"].append(id))
+	c2.door_state.connect(func(id: String, state: int) -> void: missed["doors"].append([id, state]))
+	# (the test map has no doors: one made for this)
+	var doors := Node3D.new()
+	doors.name = "Doors"
+	world.raid.add_child(doors)
+	var a_door := Door.new()
+	a_door.name = "TestDoor"
+	doors.add_child(a_door)
+	a_door.set_state(-1)
+	server._player_states.erase(c2_peer)
+	c2.send_state([Vector3(2, 0.1, -10), 0.0, 0.0, 0.0, 0])
+	await _until(func() -> bool: return missed["bags"].size() >= world.bags().size())
+	_check(not world.bags().is_empty() and missed["bags"] == world.bags().map(func(b: LootContainer) -> String: return String(b.name))
+		and missed["doors"] == [["TestDoor", -1]],
+		"a player who loads in late gets the bags and open doors already there (%s)" % [missed])
 	var copy := LootContainer.new()
 	copy.grid = GridInventory.new("Pockets", 4, 3)
 	copy.load_net_data(tagged.net_data())

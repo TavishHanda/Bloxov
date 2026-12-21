@@ -142,6 +142,61 @@ func _announce_bag(bag: LootContainer) -> void:
 	bag_spawned.emit(String(bag.name), bag.global_position, bag.rotation.y, bag.display_name, bag.search_time)
 
 
+# What a player who was still loading, or away, missed (Network._catch_up).
+
+## Every bag lying about in the raid (the ones already announced: they have their "Bag12" name).
+func bags() -> Array[LootContainer]:
+	var list: Array[LootContainer] = []
+	for i in range(1, _next_bag):
+		var bag := raid.get_node_or_null("Bag%d" % i) as LootContainer
+		if bag != null and not bag.is_queued_for_deletion():
+			list.append(bag)
+	return list
+
+
+## The ids of the bags that have been emptied.
+func gone_bags() -> Array[String]:
+	var list: Array[String] = []
+	for i in range(1, _next_bag):
+		var bag := raid.get_node_or_null("Bag%d" % i)
+		if bag == null or bag.is_queued_for_deletion():
+			list.append("Bag%d" % i)
+	return list
+
+
+## The key doors that have been unlocked (their node names).
+func open_key_doors() -> Array[String]:
+	var list: Array[String] = []
+	var doors := raid.get_node_or_null("KeyDoors")
+	if doors != null:
+		for door in doors.get_children():
+			if door.get("is_open"):
+				list.append(String(door.name))
+	return list
+
+
+## Every door's state (node name -> 1, -1 or 0).
+func door_states() -> Dictionary:
+	var states := {}
+	var doors := raid.get_node_or_null("Doors")
+	if doors != null:
+		for door in doors.get_children():
+			if door.has_signal("changed"):
+				states[String(door.name)] = int(door.get("state"))
+	return states
+
+
+## The window panes that have been broken (numbers, as `window_broken`).
+func broken_windows() -> Array[int]:
+	var list: Array[int] = []
+	var blocks := raid.get_node_or_null("Level/Blocks")   # untyped: no BoxMap type here (see the top)
+	if blocks != null and blocks.has_method("pane_whole"):
+		for i: int in blocks.call("panes"):
+			if not blocks.call("pane_whole", i):
+				list.append(i)
+	return list
+
+
 ## A shared container by id, or null.
 func container(id: String) -> LootContainer:
 	if id.is_empty() or id.contains("/") or id.contains(".."):
@@ -280,9 +335,14 @@ func quiet_noise(pos: Vector3, reach: float) -> void:
 ## A player threw a grenade: this raid's copy flies and does the damage (to the AI, and to players through their
 ## proxies). Loaded by path: no Grenade type here (see the top).
 ## `on_kill(target, ai)`: an AI it killed (by its scene name, and the AI), for the thrower's quests and the kill feed.
-func throw_grenade(from: Vector3, vel: Vector3, on_kill := Callable()) -> void:
+## `on_hurt(peer, ai)`: a player (else 0) or an AI (else null) it's about to hurt.
+func throw_grenade(from: Vector3, vel: Vector3, on_kill := Callable(), on_hurt := Callable()) -> void:
 	var grenade: Node = (load("res://scripts/grenade.gd") as GDScript).call("spawn", raid, from, vel, true)
 	grenade.set("on_kill", on_kill)
+	if on_hurt.is_valid():
+		grenade.set("on_hurt", func(target: Node) -> void:
+			var peer: Variant = proxies.find_key(target)
+			on_hurt.call(int(peer) if peer != null else 0, target if peer == null else null))
 
 
 ## A bag of items (a dead player's body, things a player dropped) at `pos`. A body gets gear slots.
