@@ -192,6 +192,7 @@ func close(recapture := true) -> void:
 	if not visible:
 		return
 	_cancel_drag()
+	_close_menu()
 	visible = false
 	container = null
 	_clear_views()
@@ -211,6 +212,7 @@ func _process(_delta: float) -> void:
 	# Walked away (or the bag was emptied): keep your inventory open, drop the container.
 	if container != null and (not is_instance_valid(container) or container.global_position.distance_to(player.global_position) > 3.5):
 		_cancel_drag()
+		_close_menu()
 		container = null
 		_rebuild_layout()
 
@@ -631,6 +633,12 @@ func _after_move(id := "") -> void:
 		container.fit_pack()
 		if size != Vector2i(container.pack.width, container.pack.height):
 			_rebuild_layout.call_deferred()
+	_remove_if_emptied()
+	_update_labels()
+
+
+## A bag goes once there's nothing left in it.
+func _remove_if_emptied() -> void:
 	if _has_container() and container.remove_when_empty and container.is_empty():
 		container.queue_free()
 		container = null
@@ -1049,6 +1057,15 @@ func _add_drop_entry(in_other_grid: bool) -> void:
 		_menu.add_item("Drop", MenuAction.DROP)
 
 
+## The right-click menu goes with the screen or container it was about: left up, its Equip or Use could still take
+## something out of a crate you'd walked away from (online, a copy: the server had let it go).
+func _close_menu() -> void:
+	_menu.hide()
+	_menu_grid = null
+	_menu_stack = null
+	_menu_slot = ""
+
+
 func _popup_menu() -> void:
 	_menu.position = Vector2i(get_global_mouse_position())
 	_menu.reset_size()
@@ -1086,6 +1103,7 @@ func _on_menu(action: int) -> void:
 		MenuAction.USE:
 			if player != null:
 				player.use_item(grid, stack)
+				_remove_if_emptied()   # (that was the last thing in the bag)
 		MenuAction.SPLIT:
 			split_stack(grid, stack)
 		MenuAction.DROP:

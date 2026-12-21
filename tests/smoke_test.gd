@@ -2013,6 +2013,23 @@ func _section_loot_ui() -> void:
 	corpse.queue_free()
 	await _check_backpack_swap(main, player, loot_ui, inv)
 	expected_value = inv.total_value()
+	# The right-click menu goes with the screen: left up, Equip or Use could still take from a crate you'd left (online, a copy).
+	var left_bag := LootContainer.spawn_bag(main, player.global_position + Vector3(0, 0, 1), "Dropped Items", [["bandage", 1]])
+	loot_ui.open_for(left_bag)
+	loot_ui.open_menu(left_bag.grid, left_bag.grid.stacks[0])
+	loot_ui.close()
+	player.health.current -= 20
+	loot_ui._on_menu(LootUI.MenuAction.USE)
+	_check(not player.is_healing() and left_bag.grid.count_of("bandage") == 1, "closing the loot screen closes its right-click menu")
+	# Using the last thing in a bag: the bag goes, as when you take it.
+	loot_ui.open_for(left_bag)
+	loot_ui.open_menu(left_bag.grid, left_bag.grid.stacks[0])
+	loot_ui._on_menu(LootUI.MenuAction.USE)
+	_check(player.is_healing() and left_bag.is_queued_for_deletion() and loot_ui.container == null, "using the last thing in a bag: the bag goes")
+	player.heal_time_left = 0.0
+	player.health.current += 20
+	loot_ui.close()
+	await physics_frame
 	# Pressing F to close the loot screen doesn't reopen it (F has to be let go first).
 	var it := player.interactor
 	loot_ui.open_for(null)
