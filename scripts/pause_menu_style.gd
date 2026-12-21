@@ -14,14 +14,24 @@ static func apply(menu: PanelContainer) -> void:
 	# Wide enough that the controls list doesn't wrap mid-line.
 	menu.offset_left = -WIDTH * 0.5
 	menu.offset_right = WIDTH * 0.5
+	var padding := StyleBoxEmpty.new()
+	padding.set_content_margin_all(22)
+	padding.content_margin_left = 28
+	padding.content_margin_right = 28
+	menu.get_node("Margin").add_theme_stylebox_override("panel", padding)
+	menu.get_node("Margin").add_theme_constant_override("scrollbar_h_separation", 10)
 	var box := menu.get_node("Margin/VBox")
+	box.add_theme_constant_override("separation", 10)   # (so it all fits a 720-high screen until MIX is open)
 	HudStyle.style_label(box.get_node("Title"), 50)
 	var version: Label = box.get_node("Version")
 	HudStyle.style_label(version, 20, Color(HudStyle.INK, 0.45))
 	version.modulate = Color.WHITE
 	var play: Button = box.get_node("PlayButton")
 	LootUI.style_button(play, 30, HudStyle.HAZARD)
-	for row_name in ["VolumeRow", "SensitivityRow", "Mix_effects", "Mix_voices", "Mix_ambience", "Mix_ui"]:
+	var rows := ["VolumeRow", "SensitivityRow"]
+	for key: String in GameSettings.mix:
+		rows.append("Mix_" + key)
+	for row_name: String in rows:
 		var row := box.get_node_or_null(row_name)
 		if row == null:
 			continue
@@ -63,8 +73,17 @@ static func reflow(text: String, font: Font, size: int, width: float) -> String:
 	return "\n".join(lines)
 
 
+## The menu is as tall as its rows, up to the screen's height; past that (MIX open, the touch rows) the rows scroll.
+static func fit(menu: PanelContainer) -> void:
+	var scroll: ScrollContainer = menu.get_node("Margin")
+	var rows: Control = scroll.get_node("VBox")
+	scroll.custom_minimum_size.y = minf(rows.get_combined_minimum_size().y + 44.0, menu.get_viewport_rect().size.y - 16.0)
+
+
 ## A slider: a sunk-in track that fills with brass up to the handle, and a small gunmetal handle with a brass line.
+## The mouse wheel doesn't drag it: it scrolls the page the slider is on.
 static func style_slider(slider: HSlider) -> void:
+	slider.scrollable = false
 	var track := StyleBoxFlat.new()
 	track.bg_color = HudStyle.DEEP
 	track.border_color = Color.BLACK
