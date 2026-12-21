@@ -4042,6 +4042,8 @@ func _section_hideout() -> void:
 	_check(hideout.hand_in("spare_parts") == 1 and Profile.stash.count_of("suppressor") == 0 and Profile.stash.count_of("red_dot") == 1
 		and Profile.trader_level("guns") == 1 and Profile.can_level_up("guns"), "handing in the rest finishes the last quest: Ponta can level up")
 	hideout.open_trader("guns")
+	_check((hideout._view_tabs["quests"] as Button).text == "QUESTS !", "the QUESTS tab is marked when a level is waiting")
+	(hideout._view_tabs["quests"] as Button).pressed.emit()
 	var level_button := hideout._trader_rows.get_node_or_null("LevelUp") as Button
 	_check(level_button != null and not level_button.disabled and level_button.text == "LEVEL UP TO 2", "the trader shows a LEVEL UP button (0.17.1)")
 	level_button.pressed.emit()
@@ -4080,8 +4082,11 @@ func _section_hideout() -> void:
 	_check(not crate.grid.stacks.is_empty() and crate.grid.stacks.all(func(st: ItemStack) -> bool: return st.found), "loot in containers is found in raid")
 	crate.free()
 	hideout.open_trader("meds")
-	_check(hideout._trader_title.text == "MERCY" and hideout._trader_rows.get_child_count() == Traders.stock("meds").size() + Quests.for_level("meds", 2).size() + 4,
-		"the trader tabs switch the stock shown, with the current job and the next level's quests on top")
+	_check(hideout._trader_title.text == "MERCY" and hideout._trader_rows.get_child_count() == Traders.stock("meds").size(),
+		"the trader tabs switch the stock shown, and a trader opens on what they sell (0.40.45)")
+	hideout.show_trader_view("quests")
+	_check(hideout._trader_rows.get_child_count() == Quests.for_level("meds", 2).size() + 4,
+		"QUESTS lists the current job and the next level's quests")
 	var trader_panel := hideout._trader_title.get_parent().get_parent().get_parent() as Control
 	var widths := {}
 	for trader: String in Traders.LIST:
@@ -11258,7 +11263,7 @@ func _section_volt() -> void:
 	_check(first[0] >= 0.95 and glinted, "his scope glints while he aims, and his first shot comes a second in (%.2f s)" % first[0])
 	_check(volt.going_to == null and volt.at_spot == spots[0], "fighting someone he can see, he stays at his lookout")
 	_check(volt.global_position.z < spots[0].global_position.z - 0.4, "in a fight he steps up to the rail, to see down over it")
-	# 0.40.46 (owner: "when he gets shot, he just runs away, he doesn't even shoot back"): he fires back, then moves to
+	# 0.40.47 (owner: "when he gets shot, he just runs away, he doesn't even shoot back"): he fires back, then moves to
 	# another lookout that can see the shooter, and is back on them.
 	volt._fire_timer = 1.0
 	first[0] = -1.0
@@ -11437,7 +11442,7 @@ func _section_boss() -> void:
 	guards[0]._opened_on = null
 	guards[0]._start_burst()
 	_check(the_boss._opening_burst == 0 and guards[0]._opening_burst == 0, "Bon's and his guards' opening bursts can kill")
-	# 0.40.46 (owner: "the bosses are kind of stupid"): he weaves while firing, fires at the corner you went behind, and
+	# 0.40.47 (owner: "the bosses are kind of stupid"): he weaves while firing, fires at the corner you went behind, and
 	# sends his guards round your sides. Nobody else does.
 	var plain := load(RAIDER_SCENE).instantiate() as Scav
 	_check(the_boss.weave > 0.0 and the_boss.corner_fire > 0.0 and the_boss.orders_every > 0.0 and plain.weave == 0.0

@@ -69,7 +69,7 @@ var _move_seen_from := INF
 var _move_target_from := Vector3.ZERO
 
 
-## Boss tactics (0.40.46): which way it's weaving and for how long, when it gives its men orders again, and whether it
+## Boss tactics (0.40.47): which way it's weaving and for how long, when it gives its men orders again, and whether it
 ## has made up its mind about the corner you went behind.
 const WEAVE_MIN := 0.6
 const WEAVE_MAX := 1.3
@@ -535,7 +535,7 @@ func _try_take_cover(radius := -1.0) -> void:
 ## A flank (0.12.28-0.12.29, owner: no sideways runs across your view, no messy loops): it circles to a spot
 ## 50-90 degrees round from where it is now, 10-20 m from where it knows you are, that you can't see, along a path
 ## that's not too long and doesn't pass close to you. With no such spot it takes cover instead.
-## True if it's going round. `side` (0.40.46, a boss's orders): the way to try first (0 = either), and with no way round
+## True if it's going round. `side` (0.40.47, a boss's orders): the way to try first (0 = either), and with no way round
 ## it goes on with what it was doing. `longest`: the longest way round it'll walk (meters).
 func _try_flank(to_target: Vector3, dist: float, side := 0.0, longest := 30.0) -> bool:
 	var cooldown_was := _cover_cooldown_left

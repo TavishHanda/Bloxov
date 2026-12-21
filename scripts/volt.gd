@@ -4,7 +4,7 @@ extends Scav
 ## not a 2-minute walk between perches, he patrols his tower, looks out to different parts, hides inside a bit). He lives on the Drop Tower (EnemySpawner._spawn_perch_boss gives him the
 ## map's "volt_spot" markers: lookouts round the top deck's edge, the stair core at the top to hide in, the mid
 ## balcony). Calm, he walks the deck from lookout to lookout (15-30 s at each, looking out over that side), now and then
-## ducks into the stair core for a bit or goes down to the balcony. In a fight (0.40.46, owner: "when he gets shot, he
+## ducks into the stair core for a bit or goes down to the balcony. In a fight (0.40.47, owner: "when he gets shot, he
 ## just runs away, he doesn't even shoot back") he steps up to the rail, so he sees down past it; hit by someone he can
 ## see, he fires back first, then moves to another lookout that can still see them; hit by someone he can't, he goes to
 ## one that can. He keeps after them for fight_memory seconds, and only ducks inside when badly hurt, briefly.

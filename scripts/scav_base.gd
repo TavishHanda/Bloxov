@@ -176,7 +176,7 @@ enum State { IDLE, ALERT, ENGAGE, DEAD, INVESTIGATE, SEARCH }
 @export var reposition_chance := 0.5
 
 @export_group("Boss tactics")
-## Bosses fight smarter than their men (0.40.46, owner: "the bosses are kind of stupid"). All off (0) for everyone else.
+## Bosses fight smarter than their men (0.40.47, owner: "the bosses are kind of stupid"). All off (0) for everyone else.
 ## Weaving: this share of its speed goes sideways while it comes at you or stands firing, swapping sides every
 ## WEAVE_MIN-MAX seconds, so it's never a still target. It keeps facing you and shooting.
 @export_range(0.0, 1.0) var weave := 0.0
