@@ -405,6 +405,7 @@ func _section_ttk() -> void:
 	var viper_data := ItemDB.item("viper")
 	_check(hits_to_kill.call(scav_hp, viper_data["damage"]) == 5 and hits_to_kill.call(scav_hp, viper_data["damage"] * viper_data["head"]) == 3,
 		"Viper: 5 body shots or 3 headshots (0.39.22 nerf)")
+	_check(4 * 60.0 / float(viper_data["rpm"]) < 7 * 0.2, "Viper: kills a little faster than a Stinger clicked 5 times a second (0.40.45)")
 	var to_kill_player: int = hits_to_kill.call(player.health.max_health, scav_probe.shot_damage)
 	_check(to_kill_player >= 6 and to_kill_player <= 7, "you die in %d scav hits" % to_kill_player)
 	_check(hits_to_kill.call(player.health.max_health, scav_probe.shot_damage * (1.0 - ItemDB.item("armor_light")["reduction"])) > to_kill_player,
@@ -2337,6 +2338,13 @@ func _section_ai_loadouts() -> void:
 	_check(probe.chase_range == base_chase.chase_range and probe.shoot_range == base_range, "an AK AI fights as before")
 	probe.free()
 	base_chase.free()
+	# Enemy shotguns (0.40.45, owner): Raiders, Troopers and AI PMCs hit for 50; scavs and Raijin's weak guards as before.
+	for spec: Array in [["raider", 50], ["trooper", 50], ["pmc_ai", 50], ["scav", 33], ["deckhand", 33], ["guard_riptide", 40]]:
+		for gun_id: String in ["shotgun", "brawler"]:
+			var gunner := (load("res://scenes/%s.tscn" % spec[0]) as PackedScene).instantiate() as Scav
+			AILoadouts.apply_style(gunner, gun_id)
+			_check(gunner.shot_damage == spec[1], "%s with a %s hits for %d (%d)" % [spec[0], gun_id, spec[1], gunner.shot_damage])
+			gunner.free()
 	# Each gun's sound (0.15.12) and the gun sent to puppets online.
 	probe = (load(SCAV_SCENE) as PackedScene).instantiate() as Scav
 	probe.loadout = "shotgun"

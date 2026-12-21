@@ -98,6 +98,8 @@ static func apply_style(ai: Object, gun: String) -> void:
 		ai.set(stat, maxi(roundi(value), 1) if typeof(ai.get(stat)) == TYPE_INT else value)
 	for stat: String in style.get("set", {}):
 		ai.set(stat, style["set"][stat])
+	if STYLE_OF.get(gun, gun) == "shotgun" and int(ai.get("shotgun_damage")) > 0:
+		ai.set("shot_damage", int(ai.get("shotgun_damage")))
 	if STYLE_OF.has(gun):
 		ai.set("shot_pitch", float(ai.get("shot_pitch")) * float(ItemDB.item(gun).get("shot_pitch", 1.0)))
 
