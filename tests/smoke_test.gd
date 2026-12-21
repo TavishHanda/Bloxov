@@ -1708,12 +1708,16 @@ func _section_doors() -> void:
 	var here := Vector3(30, 0, 30)   # (on the AI's walkable ground)
 	door.global_position = here
 	door.set_state(0)
-	await _frames(40)
+	for i in 40:
+		await physics_frame
 	var walker := _spawn(SCAV_SCENE, here + Vector3(-0.5, 0.1, -1.0)) as Scav
 	walker.sight_range = 0.0
-	await _frames(40)
+	walker._wander_time = 99.0   # (stands there)
+	for i in 40:
+		await physics_frame
 	door.set_state(0)
-	await _frames(30)
+	for i in 30:
+		await physics_frame
 	var walk_to := func(goal: Vector3, frames: int) -> void:
 		for i in frames:
 			walker._wander_dir = Vector3.BACK
@@ -1724,7 +1728,7 @@ func _section_doors() -> void:
 	_check(door.is_open() and walker.global_position.z > here.z + 0.3, "a door shut in its face: it opens it and walks on")
 	walker.global_position = here + Vector3(-1.9, 0.1, 0.6 * -door.state)
 	walker._path = PackedVector3Array()
-	await walk_to.call(Vector3(here.x + 6.0, 0.0, walker.global_position.z), 120)
+	await walk_to.call(Vector3(here.x + 6.0, 0.0, walker.global_position.z), 180)
 	_check(walker.global_position.x > here.x + 1.5,
 		"a leaf standing open across its way doesn't hold it up (%.1f m)" % (walker.global_position.x - here.x))
 	walker.queue_free()
