@@ -16,8 +16,8 @@ Notes from playtesting. Nothing here is scheduled yet; we tackle one area at a t
 - **Inventory:** redesign in progress, see `docs/INVENTORY_DESIGN.md`.
 - **Sound:** the Sound update (0.20) and Sound 2.0 (0.30.0-0.30.3) are built; the sounds are still generated
   placeholders from `tools/make_sounds.py`. **The hideout bunker ambience (0.30.2) is approved by the owner
-  (2026-11-04: "ambience sounds good")**; leave it alone unless they ask again. Optional next: the hi-fi pass
-  (0.30.4), only for the sounds the owner picks after comparing old and new. Plan and status:
+  (2026-11-04: "ambience sounds good")**; leave it alone unless they ask again. The hi-fi pass is
+  done (0.40.42: the owner picked guns, grenade, glass, hurt, hit ticks; steps, reload, pump, bolt stay). Plan:
   `docs/archive/SOUND_2_PLAN.md`.
 - **Body bags should despawn when fully looted (owner, 0.5.7).** Moving the last item out already removes the bag
   (tested since 0.5.7). If one still stays in play, note how it was emptied (used an item from it? dropped?).
