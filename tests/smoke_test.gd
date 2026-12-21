@@ -3096,6 +3096,10 @@ func _section_hideout_world() -> void:
 	# Phones (0.21.10): every screen you'd walk to has a tab on the menu.
 	var menu_node = world.menu
 	_check(menu_node.phone_nav != null and menu_node.phone_nav.get_child_count() == 6, "the menu has phone tabs: gear, traders, characters, craft, shop, record")
+	menu_node._show_phone_nav(true)
+	var bar_need: float = menu_node._top_row.get_combined_minimum_size().x + 32.0
+	menu_node._show_phone_nav(false)
+	_check(bar_need <= 1280.0 and menu_node.character_button.visible, "the top bar fits with the phone tabs on it (%d px)" % bar_need)
 	menu_node.show_screen("wardrobe")
 	_check(menu_node.current_screen() == "characters", "the wardrobe is the CHARACTERS screen (0.39)")
 	menu_node.show_screen("record")
@@ -9965,6 +9969,15 @@ func _section_hud() -> void:
 	raid.time_left = 75.2
 	_check(hud_node.timer_hud.text() == "01:16", "the raid timer shows 01:16 (%s)" % hud_node.timer_hud.text())
 	raid.time_left = old_time
+	# The pause menu never gets taller than the screen: with MIX open its rows scroll, every slider in the same look.
+	var pause: PanelContainer = hud_node.menu
+	var mix_button: Button = pause.get_node("Margin/VBox/VolumeRow/MixButton")
+	mix_button.pressed.emit()
+	PauseMenuStyle.fit(pause)
+	_check(pause.get_combined_minimum_size().y <= pause.get_viewport_rect().size.y, "the pause menu fits the screen with MIX open (%d px)" % pause.get_combined_minimum_size().y)
+	_check(GameSettings.mix.keys().all(func(key: String) -> bool:
+		return pause.get_node("Margin/VBox/Mix_%s/Slider" % key).has_theme_stylebox_override("slider")), "every MIX slider has the menu's look")
+	mix_button.pressed.emit()
 	# The kill feed (0.18.9, owner): your kills show up in it, the oldest lines drop off, and they fade away.
 	var feed: KillFeedHUD = hud_node.kill_feed
 	feed._lines.clear()   # (earlier sections shot a scav or two)
@@ -9987,6 +10000,11 @@ func _section_hud() -> void:
 	_check(map_hud.visible, "M opens the map (loot screen open: %s)" % hud_node.loot_ui.visible)
 	_check(map_hud.open_extracts().size() == raid.open_extract_count, "the map shows the open extracts (%d)" % map_hud.open_extracts().size())
 	_check(map_hud.get_viewport_rect().encloses(map_hud.map_rect()), "the map fits on screen")
+	_check(map_hud.map_rect().end.y + 10.0 <= hud_node.hotbar.get_global_rect().end.y - HotbarHUD.SLOT_SIZE.y - HotbarHUD.RISE,
+		"...and its frame stays clear of the hotbar's slots")
+	hud_node.timer_hud.set_aside(true)
+	_check(hud_node.timer_hud.get_global_rect().end.x > map_hud.get_viewport_rect().size.x - 20.0, "the timer moves to the corner beside the open inventory")
+	hud_node.timer_hud.set_aside(false)
 	# Polish: the crosshair's gap follows the gun's spread; a worn gun's stat bars show its wear.
 	var xh: CrosshairHUD = hud_node.crosshair
 	xh.gun = player.gun

@@ -123,6 +123,10 @@ func _ready() -> void:
 	quest_tracker = QuestTracker.new()
 	add_child(quest_tracker)
 	menu.visibility_changed.connect(_show_quests)
+	var fit_menu := PauseMenuStyle.fit.bind(menu)
+	menu.get_node("Margin/VBox").minimum_size_changed.connect(fit_menu)
+	get_viewport().size_changed.connect(fit_menu)
+	fit_menu.call()
 
 	hotbar = HotbarHUD.new(player)
 	add_child(hotbar)
@@ -151,6 +155,7 @@ func _ready() -> void:
 	add_child(world_labels)
 	map_hud = MapHUD.new(player, raid)
 	add_child(map_hud)
+	move_child(teammate_alert, -1)   # (over the map)
 	loot_ui = LootUI.new(player)
 	add_child(loot_ui)
 	spectator = Spectator.new()
@@ -302,6 +307,7 @@ func _process(delta: float) -> void:
 	# Spectating a teammate: their name tag stays.
 	world_labels.visible = world_labels.visible or spectator.visible
 	timer_hud.visible = not end_screen.visible
+	timer_hud.set_aside(loot_ui.visible)
 	_update_recording()
 	if map_hud.visible and (loot_ui.visible or end_screen.visible or spectator.visible):
 		map_hud.visible = false
