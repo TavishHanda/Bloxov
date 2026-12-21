@@ -156,7 +156,7 @@ func _bottom_shelf() -> void:
 		for k in mini(folders, 12):
 			_box(stack, Vector3(0.26, 0.022, 0.2), Vector3(0.0, 0.011 + k * 0.023, 0.0),
 				[MANILA, OLIVE, MANILA, MAROON][k % 4], "", (k % 3 - 1) * 0.06)
-		_add(stack, "Job folders: %d job%s done" % [done, "" if done == 1 else "s"])
+		_add(stack, "Job folders: %d jobs and quests done" % done)
 
 
 # --- The pieces ----------------------------------------------------------------------------------------------------
