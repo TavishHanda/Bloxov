@@ -28,6 +28,14 @@ signal fired(end: Vector3)
 signal bash_started
 
 
+## Out of the fight (its target died or left, it was called home): a bash it was winding up is dropped too, or it stays
+## leaning back, never patches up and carries on with the bash in its next fight.
+func _set_state(new_state: State) -> void:
+	if new_state != State.ENGAGE:
+		_windup_left = 0.0
+	super(new_state)
+
+
 ## Rifle-butt bash: wind up (visible), then hit if the target is still in reach.
 func _update_melee(delta: float, dist: float) -> void:
 	if _windup_left <= 0.0:

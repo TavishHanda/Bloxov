@@ -8757,6 +8757,10 @@ func _section_ai_cleanup() -> void:
 	scav._windup_left = scav.melee_windup * 0.5
 	scav._fight(0.016, false, player.global_position - scav.global_position, 25.0)
 	_check(scav._windup_left <= 0.0, "a bash cut off by losing sight is dropped, not frozen (%.2f left)" % scav._windup_left)
+	scav._windup_left = scav.melee_windup * 0.5
+	scav._set_state(Scav.State.IDLE)
+	_check(scav._windup_left <= 0.0, "...and when whoever it was bashing is gone")
+	scav._set_state(Scav.State.ENGAGE)
 	# A heal throws away pinning-down time left over, so it doesn't fire at an old spot afterwards.
 	scav._suppress_left = 2.0
 	scav._start_heal()
