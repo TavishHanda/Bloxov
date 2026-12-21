@@ -26,6 +26,10 @@ chase_pause_min = 0.5
 chase_pause_max = 1.0
 reposition_chance = 0.0
 burst_size = 7
+weave = 0.6
+corner_fire = 1.0
+corner_flank = 0.4
+orders_every = 6.0
 burst_cooldown_min = 0.25
 burst_cooldown_max = 0.4
 
