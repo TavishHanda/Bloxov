@@ -23,6 +23,14 @@ when he gets shot, he just runs away, he doesn't even shoot back"; Riptide's bos
 - `tests/boss_duel.gd`: a report of one scripted player against any boss. Raijin wins 24 of 24 against the player Volt
   beats about half the time.
 
+## 0.40.45 (Viper and enemy shotgun balance)
+The owner asked for a check of all the guns, enemies and damage, saw what was off, and picked which to change.
+- **Viper:** 170 -> 200 rounds a minute. It cost twice the Stinger and killed no faster. Damage stays at 24.
+- **Raiders, Troopers and AI PMCs with a Mauler or Brawler** hit for 50 (was 40): they took about twice as long to
+  kill you as the same enemy with a Hound. Scavs, Deckhands and the guards of Raijin, Ace and Orbit are unchanged.
+- **Lancer unchanged (owner):** a headshot on a new Combat Helmet should take two shots, as it does now.
+- Net version 39 (a gun's fire rate changed, which the server checks).
+
 ## 0.40.44 (Traders button, and the inventory holds still)
 The owner: "add like a traders button in the menu tab on the top", and the inventory "changes the size ... and it like
 throws everything off".
