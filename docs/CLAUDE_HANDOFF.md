@@ -102,8 +102,8 @@ loading, shaders and draw calls:
   about mouse and keys. `BACKLOG.md` lists it as the remaining touch job.
 - **Live playtest of the big map.** Still never done properly: one-at-a-time extraction, downed timer expiring, squads
   spawning together, AI on the big map.
-- **Sound 2.0 is built** (0.30.0-0.30.3); only the optional 0.30.4 hi-fi pass is left, and it waits for the owner to
-  pick sounds after listening. The 0.30.2 bunker ambience is approved (owner, 2026-11-04: "ambience sounds good").
+- **Sound 2.0 is built** (0.30.0-0.30.3), and its hi-fi pass went out as 0.40.42 (the owner picked the sounds; footsteps,
+  reload, pump and bolt stay as they were). The 0.30.2 bunker ambience is approved (owner, 2026-11-04: "ambience sounds good").
 - **Stash update** is the gate before the beta/Steam release: PvE and PvP modes, the current stash becoming the solo
   stash, and a server-owned online stash with real PvP accounts (PvE stays accountless) and a database. It also
   unblocks bans and finishes the anti-cheat story. **Plan: `docs/archive/STASH_UPDATE_PLAN.md`** (written 2026-11-04, plan
