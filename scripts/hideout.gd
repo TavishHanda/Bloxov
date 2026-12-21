@@ -74,6 +74,7 @@ var _menu_layer: Control
 var _menu_panel: PanelContainer
 var _menu_box: VBoxContainer
 var _menu_button: Button
+var _traders_button: Button
 ## SHOP as a gem counter by the money (0.40.0).
 var _shop_button: Button
 ## PvP and not signed in: covers the stash, loadout and traders (owner, 2026-11-07: no playing with a stash that
@@ -1215,6 +1216,7 @@ func add_back_button(text: String, tip: String, on_press: Callable) -> Button:
 	back.focus_mode = Control.FOCUS_NONE
 	LootUI.style_button(back)   # (the other buttons' size: 0.21.16, owner: it was big and awkward)
 	back.pressed.connect(on_press)
+	_slim(back)
 	_top_row.add_child(back)
 	_top_row.move_child(back, 0)
 	return back
@@ -1235,7 +1237,7 @@ func _build_top_bar() -> void:
 	margin.add_theme_constant_override("margin_bottom", 4)
 	bar.add_child(margin)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 18)
+	row.add_theme_constant_override("separation", 14)   # (0.40.44: 18 until TRADERS; it has to fit 1280 wide)
 	margin.add_child(row)
 	_top_row = row
 	_build_menu_dropdown()
@@ -1300,6 +1302,22 @@ func _build_top_bar() -> void:
 		else:
 			open_craft())
 	_menu_box.add_child(craft_button)
+	# TRADERS (0.40.44, owner: no quick way to them from the menu): their full screen, on the last trader you looked
+	# at. Phones have their own TRADERS tab.
+	_traders_button = Button.new()
+	_traders_button.name = "TradersButton"
+	_traders_button.text = "TRADERS"
+	_traders_button.tooltip_text = "Buy, sell, repair and quests"
+	_traders_button.focus_mode = Control.FOCUS_NONE
+	_traders_button.visible = not GameSettings.is_phone()
+	_traders_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	LootUI.style_button(_traders_button)
+	_traders_button.pressed.connect(func() -> void:
+		if trader_screen.visible:
+			close_trader_screen()
+		else:
+			show_screen("traders"))
+	row.add_child(_traders_button)
 	# SHOP (0.40.0): your gems beside your money; pressing it opens the battle pass and the shop (account-wide, so it
 	# needs the PvP account).
 	_shop_button = Button.new()
@@ -1442,7 +1460,19 @@ func _build_top_bar() -> void:
 	LootUI.style_button(_raid_button, 30, HudStyle.HAZARD)
 	_raid_button.pressed.connect(press_start_raid)
 	row.add_child(_raid_button)
+	for item: Node in row.get_children():
+		if item is Button:
+			_slim(item)
 	_update_raid_button()
+
+
+## Less padding on a top bar button, so the whole bar fits 1280 wide with TRADERS on it (0.40.44).
+static func _slim(button: Button) -> void:
+	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		if button.has_theme_stylebox_override(state):
+			var box := button.get_theme_stylebox(state)
+			box.content_margin_left = 9
+			box.content_margin_right = 9
 
 
 ## The top bar's MENU list: built empty, filled by _build_top_bar, shown under the MENU button.
@@ -2439,7 +2469,8 @@ func _build_trader() -> Control:
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.custom_minimum_size = Vector2(0, 290)   # (0.40.38: 340 until the level row and pixel words took 50 above)
+	# (0.40.44: it fills what the other columns leave, so a trader with more to say can't make the screen taller.)
+	scroll.custom_minimum_size = Vector2(0, 150)
 	scroll.scroll_deadzone = 8
 	# (The bar always shows, so a short list doesn't make the column narrower; 0.17.2.)
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS

@@ -3219,6 +3219,67 @@ func _section_hideout_world() -> void:
 	# (0.40.38) the stash screen with the trader column still fits 720p without shrinking.
 	var stash_need: Vector2 = world.menu.screen.fit_need()
 	_check(stash_need.y <= 720.0 and stash_need.x <= 1280.0, "the stash screen fits 1280x720 (%s)" % stash_need)
+	# (0.40.44, owner: the screen "changes size and throws everything off") no trader tab, backpack or long line of
+	# item text resizes it.
+	var menu_ui: LootUI = world.menu.screen
+	var carried: Inventory = world.menu.inventory
+	var worn := carried.equipped("backpack")
+	var tab_before: String = world.menu._trader_tab
+	var sizes := {}
+	for trader: String in Traders.LIST:
+		world.menu.open_trader(trader)
+		await process_frame
+		sizes[trader] = menu_ui.fit_need()
+	for pack: String in ["backpack_small", "backpack_medium", "backpack_large", "backpack_raid"]:
+		carried.equipment["backpack"] = null
+		carried.backpack = null
+		carried.equip("backpack", ItemStack.new(pack))
+		await process_frame
+		await process_frame
+		sizes[pack] = menu_ui.fit_need()
+	menu_ui.show_info(ItemStack.new("nine_file_3"))
+	await process_frame
+	sizes["long text"] = menu_ui.fit_need()
+	var steady := sizes.values().all(func(s: Vector2) -> bool: return s == sizes.values()[0] and s.x <= 1280.0 and s.y <= 720.0)
+	_check(steady, "the stash screen stays one size whatever it shows (%s)" % [sizes])
+	menu_ui._say("")
+	carried.equipment["backpack"] = null
+	carried.backpack = null
+	if worn != null:
+		carried.equip("backpack", worn)
+	world.menu.open_trader(tab_before)
+	var traders_button := world.menu._traders_button as Button
+	traders_button.pressed.emit()
+	var traders_open: bool = world.menu.current_screen() == "traders"
+	traders_button.pressed.emit()
+	_check(traders_button.get_parent() == top and traders_open and world.menu.current_screen() == "gear", "TRADERS on the top bar opens and closes the traders screen")
+	# (the bar at its fullest: the way back, the free kit, the longest map name)
+	var kit: Button = world.menu._free_kit_button
+	var kit_was := [kit.visible, kit.text]
+	var raid_text: String = world.menu._raid_button.text
+	kit.visible = true
+	kit.text = "RAID WITH FREE KIT"
+	world.menu._raid_button.text = "START RAID: FRONTLINES"
+	await process_frame
+	var bar_need := top.get_combined_minimum_size().x + 32.0
+	_check(bar_need <= 1280.0, "the top bar fits 1280 wide at its fullest (%d)" % bar_need)
+	kit.text = "TAKE FREE KIT"
+	var mode_was: String = world.menu.mode_button.text if world.menu.mode_button != null else ""
+	if world.menu.mode_button != null:
+		var account: Button = world.menu._account_button
+		var account_was := [account.visible, account.text]
+		world.menu.mode_button.text = "PvP \u00b7 ONLINE"
+		account.visible = true
+		account.text = "ACCOUNT"
+		await process_frame
+		bar_need = top.get_combined_minimum_size().x + 32.0
+		_check(bar_need <= 1280.0, "and in PvP with the account button (%d)" % bar_need)
+		world.menu.mode_button.text = mode_was
+		account.visible = account_was[0]
+		account.text = account_was[1]
+	kit.visible = kit_was[0]
+	kit.text = kit_was[1]
+	world.menu._raid_button.text = raid_text
 	var sent := Network.main.my_look
 	var who := Characters.character_of_look(sent, Operators.SLOTS.size())
 	_check(who == [playing, second_skin] and sent.ends_with(Characters.net_tag(Profile.characters)),
