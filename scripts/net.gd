@@ -220,6 +220,14 @@ var _last_attacker := {}
 var _hits_out := {}
 ## Players killed by another player (0.15.28): their body gets their PMC dog tag.
 var _player_kills := {}
+## Players whose body has had its dog tag this raid (one each, however many bodies their game says they left).
+var _tagged := {}
+## Signed-in players whose game has sent its last word on what they came out with (`_final_kit`): what they carry is
+## settled, so nothing goes in or out of it any more (or the same items could be kept and handed to a friend).
+var _settled := {}
+## Players who haven't said they're back from the raid they were last put in: a raid the server closed on its own
+## (Matchmaker.RAID_GRACE) can still have them on its end screen, and their party can't start another until they are.
+var _not_back := {}
 ## peer -> server time of their last shot (to ignore impossible fire rates).
 var _last_shot := {}
 ## Server: when each peer last reported a reload or heal noise (0.39.21, `_made_noise`).
@@ -451,7 +459,17 @@ func _leave_party() -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _set_queued(on: bool) -> void:
-	_server_call(func(peer: int) -> String: return matchmaker.set_queued(peer, on))
+	_server_call(func(peer: int) -> String:
+		var problem := _party_not_back(peer) if on else ""
+		return problem if problem != "" else matchmaker.set_queued(peer, on))
+
+
+## Why `peer`'s party can't raid yet ("" = it can): someone is still on the end screen of a raid the server has closed.
+func _party_not_back(peer: int) -> String:
+	for member: int in matchmaker.party_of(peer).get("members", []):
+		if _not_back.has(member):
+			return "Wait until everyone in your party is back from their raid."
+	return ""
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -465,6 +483,9 @@ func _start_now() -> void:
 		# PvP is played against other players: no raids alone (owner, 2026-11-06).
 		if accounts != null and accounts.signed_in(peer):
 			return "PvP raids start from the queue, with other players."
+		var problem := _party_not_back(peer)
+		if problem != "":
+			return problem
 		var why := []
 		var id := matchmaker.start_now(peer, why)
 		if id != 0:
@@ -484,6 +505,8 @@ func _leave_raid() -> void:
 		_health.erase(peer)
 		guard.reset_moves(peer)
 		_reviving.erase(peer)
+		_forget_raid(peer)
+		_not_back.erase(peer)
 		matchmaker.leave_raid(peer)
 		return "")
 
@@ -1172,7 +1195,10 @@ func _server_call(action: Callable) -> void:
 
 
 func _on_peer_left(peer: int) -> void:
-	if not matchmaker.players.has(peer) or _away.has(peer):
+	if not matchmaker.players.has(peer):
+		guard.forget(peer)   # (turned away, or never said hello: its rate limits are all there is of it)
+		return
+	if _away.has(peer):
 		return
 	_log("%s (peer %d) went offline" % [matchmaker.players[peer]["name"], peer])
 	if _can_come_back(peer):
@@ -1283,7 +1309,8 @@ func _drop(peer: int) -> void:
 	if accounts != null:
 		accounts.sign_out(peer)
 	_player_states.erase(peer)
-	_hits_out.erase(peer)
+	_forget_raid(peer)
+	_not_back.erase(peer)
 	_reviving.erase(peer)
 	_kicked.erase(peer)
 	_fix_sent.erase(peer)
@@ -1294,6 +1321,12 @@ func _drop(peer: int) -> void:
 	guard.forget(peer)
 	matchmaker.remove_player(peer)
 	_flush()
+
+
+## What the server remembers of a player only for the raid they were in: a new raid (or going) starts it over.
+func _forget_raid(peer: int) -> void:
+	for table: Dictionary in [_last_attacker, _player_kills, _tagged, _settled, _hits_out, _last_shot, _last_noise, _shot_budget]:
+		table.erase(peer)
 
 
 ## Sends a fresh party update to everyone whose party changed.
@@ -1381,7 +1414,9 @@ func _send_raid_start(id: int) -> void:
 	for peer in raid["players"]:
 		raid_names[peer] = matchmaker.players[peer]["name"]
 		raid_looks[peer] = matchmaker.players[peer].get("look", "")
-		_hits_out.erase(peer)
+		_not_back[peer] = true
+		_player_states.erase(peer)
+		_forget_raid(peer)
 		_carried.erase(peer)
 		_fitted.erase(peer)
 		_in_extract.erase(peer)
