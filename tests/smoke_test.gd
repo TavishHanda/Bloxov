@@ -3247,9 +3247,9 @@ func _section_hideout_world() -> void:
 	var menu_node = world.menu
 	_check(menu_node.phone_nav != null and menu_node.phone_nav.get_child_count() == 6, "the menu has phone tabs: gear, traders, characters, craft, shop, record")
 	menu_node._show_phone_nav(true)
-	var bar_need: float = menu_node._top_row.get_combined_minimum_size().x + 32.0
+	var tabs_need: float = menu_node._top_row.get_combined_minimum_size().x + 32.0
 	menu_node._show_phone_nav(false)
-	_check(bar_need <= 1280.0 and menu_node.character_button.visible, "the top bar fits with the phone tabs on it (%d px)" % bar_need)
+	_check(tabs_need <= 1280.0 and menu_node.character_button.visible, "the top bar fits with the phone tabs on it (%d px)" % tabs_need)
 	menu_node.show_screen("wardrobe")
 	_check(menu_node.current_screen() == "characters", "the wardrobe is the CHARACTERS screen (0.39)")
 	menu_node.show_screen("record")

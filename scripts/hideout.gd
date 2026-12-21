@@ -2747,7 +2747,8 @@ func _show_phone_nav(on: bool) -> void:
 	phone_nav.visible = on
 	character_button.visible = not on
 	_shop_button.visible = not on
-	_top_row.add_theme_constant_override("separation", 8 if on else 18)
+	_traders_button.visible = not on
+	_top_row.add_theme_constant_override("separation", 8 if on else 14)
 
 
 func show_screen(id: String) -> void:
