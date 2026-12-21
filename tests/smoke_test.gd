@@ -7573,6 +7573,11 @@ func _section_riptide() -> void:
 			winch.use(Vector3.ZERO)
 			await physics_frame
 			_check(winch.used and not boat.is_open and winch.prompt().begins_with("Wait"), "%s: not ready at once" % zone_name)
+			var was_paused := paused
+			paused = true
+			await create_timer(0.45).timeout
+			_check(not boat.is_open, "%s: its wait stops while a solo raid is paused" % zone_name)
+			paused = was_paused
 			await create_timer(0.45).timeout
 			_check(boat.is_open and winch.prompt() == "Ready", "%s: ready once its time is up" % zone_name)
 	_check(world.raid.find_child("SternLadder", true, false) == null, "the stern ladder is no longer an extract (the lifeboat is)")
