@@ -88,6 +88,11 @@ var _trader_title: Label
 var _trader_info: Label
 var _trader_level: HBoxContainer
 var _trader_rows: VBoxContainer
+## What the column lists under the trader (0.40.45, owner: the stock was out of sight under the quests): "buy" or
+## "quests".
+var _trader_view := "buy"
+var _view_row: HBoxContainer
+var _view_tabs := {}
 var _online_panel: PanelContainer
 var _offline_box: VBoxContainer
 var _online_box: VBoxContainer
@@ -2461,6 +2466,25 @@ func _build_trader() -> Control:
 	box.add_child(_trader_level)
 	_trader_info = UiKit.note("", HudStyle.INK_DIM, true)
 	box.add_child(_trader_info)
+	# BUY and QUESTS (0.40.45): the stock opens first, quests are one tap away.
+	_view_row = HBoxContainer.new()
+	_view_row.add_theme_constant_override("separation", 4)
+	box.add_child(_view_row)
+	for view: String in ["buy", "quests"]:
+		var tab := Button.new()
+		tab.name = view.capitalize() + "Tab"
+		tab.text = view.to_upper()
+		tab.toggle_mode = true
+		tab.focus_mode = Control.FOCUS_NONE
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab.custom_minimum_size = Vector2(0, 40)
+		LootUI.style_button(tab, 20, UiKit.PANEL_DARK)
+		for state in ["pressed", "hover_pressed"]:
+			var lit := UiKit.box(HudStyle.FACE_HI, HudStyle.BRASS, 2, 4)
+			tab.add_theme_stylebox_override(state, lit)
+		tab.pressed.connect(show_trader_view.bind(view))
+		_view_row.add_child(tab)
+		_view_tabs[view] = tab
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 4)
 	box.add_child(gap)
@@ -2487,13 +2511,17 @@ func _build_trader() -> Control:
 ## One width for every trader (0.17.2, owner: the column changed size when switching tabs): the widest one's.
 func _lock_trader_width(panel: Control) -> void:
 	var shown := _trader_tab
+	var shown_view := _trader_view
 	var widest := 0.0
 	for trader: String in Traders.LIST:
-		_trader_tab = trader
-		_fill_trader()
-		widest = maxf(widest, panel.get_combined_minimum_size().x)
+		for view: String in ["buy", "quests"]:
+			_trader_tab = trader
+			_trader_view = view
+			_fill_trader()
+			widest = maxf(widest, panel.get_combined_minimum_size().x)
 	panel.custom_minimum_size.x = widest
 	_trader_tab = shown
+	_trader_view = shown_view
 	_fill_trader()
 
 
@@ -2590,10 +2618,26 @@ func level_up(trader: String) -> bool:
 	return true
 
 
-## Shows trader `trader`'s stock in the trader column.
+## Shows trader `trader` in the trader column: a different one opens on what they sell.
 func open_trader(trader: String) -> void:
+	if trader != _trader_tab:
+		_trader_view = "buy"
 	_trader_tab = trader
 	_fill_trader()
+
+
+## The column's BUY or QUESTS list.
+func show_trader_view(view: String) -> void:
+	_trader_view = view
+	_fill_trader()
+
+
+## Something to do with this trader's quests right now: a level to take, or found items one of them wants.
+func _quests_ready(trader: String) -> bool:
+	if Profile.can_level_up(trader):
+		return true
+	return Quests.open_for(trader).any(func(id: String) -> bool:
+		return Quests.LIST[id]["kind"] == "hand_in" and Quests.hand_in_count(id, [Profile.stash] + inventory.grids()) > 0)
 
 
 ## The trader's own full screen (0.21.4): stock as big cards, their level and quests, and what you have to sell them.
@@ -2723,7 +2767,18 @@ func _fill_trader() -> void:
 		_trader_tabs[tab].button_pressed = tab == trader
 	var lv := Profile.trader_level(trader)
 	_trader_title.text = Traders.title(trader).to_upper()
-	var lines: Array[String] = [info["about"]]
+	# (A trader with no quests has no tabs: just what they sell.)
+	var has_quests := Quests.current_job(trader) != "" or not Quests.for_level(trader, lv + 1).is_empty()
+	var quests_view := has_quests and _trader_view == "quests"
+	_view_row.visible = has_quests
+	if has_quests:
+		var ready := _quests_ready(trader)
+		(_view_tabs["quests"] as Button).text = "QUESTS !" if ready else "QUESTS"
+		for view: String in _view_tabs:
+			(_view_tabs[view] as Button).button_pressed = view == ("quests" if quests_view else "buy")
+	var lines: Array[String] = []
+	if not quests_view:
+		lines.append(info["about"])
 	for child in _trader_level.get_children():
 		_trader_level.remove_child(child)
 		child.queue_free()
@@ -2736,7 +2791,7 @@ func _fill_trader() -> void:
 		meter.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_trader_level.add_child(meter)
 		_trader_level.add_child(UiKit.note("OF %d" % Traders.max_level(trader), HudStyle.INK_DIM))
-		if lv < Traders.max_level(trader):
+		if lv < Traders.max_level(trader) and quests_view:
 			lines.append("Level %d: the quests below" % (lv + 1) + (" and spend %s more here" % ItemDB.money(next) if next > 0 else "") + ".")
 	# (0.40.38: one line for selling, so the bigger pixel words take no more room than the old small ones)
 	var sell: Array[String] = []
@@ -2744,17 +2799,22 @@ func _fill_trader() -> void:
 		sell.append("Buys these back for %d%%" % roundi(float(info["rate"]) * 100))
 	if trader != "ming":
 		sell.append("right-click to sell")
-	if sell.size() == 2:
+	if quests_view:
+		pass
+	elif sell.size() == 2:
 		lines.append(sell[0] + " · " + sell[1] + ".")
 	elif trader != "ming":
 		lines.append("Right-click any item to sell.")
 	_trader_info.text = "\n".join(lines)
+	_trader_info.visible = not lines.is_empty()
 	for child in _trader_rows.get_children():
 		_trader_rows.remove_child(child)
 		child.queue_free()
-	_fill_quests(trader, lv)
 	if trader_screen != null and trader_screen.visible:
 		trader_screen.refresh()
+	if quests_view:
+		_fill_quests(trader, lv)
+		return
 	for entry: Array in Traders.stock(trader):
 		var id: String = entry[0]
 		var amount: int = entry[1]
