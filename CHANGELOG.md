@@ -7,6 +7,22 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.46 (Smarter bosses)
+The owner (2026-12-21): "the bosses are kind of stupid, especially when they get shot, like the new boss on the park map,
+when he gets shot, he just runs away, he doesn't even shoot back"; Riptide's boss must stay the hardest.
+- **Volt fights back.** A hit used to send him to the far side of his tower, where he couldn't see you (0 of 24 test
+  fights had him fire back). Now he fires back first (about a second after the hit), then moves to another lookout that
+  can still see you. He steps up to the rail in a fight, so he sees people much closer to his tower. Badly hurt he drops
+  out of sight for 2-3 seconds, then comes back at you. He keeps looking for you for 25 seconds instead of going back
+  to his patrol, and hits throw his aim off half as much. Health, damage and aim time unchanged.
+- **Bon, Raijin, Ace and Orbit** weave from side to side while they fire instead of walking straight at you, fire at the
+  corner you went behind, sometimes come round another way (a short way round only), and send their guards round your
+  sides. Bon still never takes cover, still pauses and stays near his guards. Health and damage unchanged.
+- Scavs, Raiders and snipers fight exactly as before (same-seed log identical with the boss settings off); the new
+  settings are off for AI PMCs too.
+- `tests/boss_duel.gd`: a report of one scripted player against any boss. Raijin wins 24 of 24 against the player Volt
+  beats about half the time.
+
 ## 0.40.45 (Viper and enemy shotgun balance)
 The owner asked for a check of all the guns, enemies and damage, saw what was off, and picked which to change.
 - **Viper:** 170 -> 200 rounds a minute. It cost twice the Stinger and killed no faster. Damage stays at 24.

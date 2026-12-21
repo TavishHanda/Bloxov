@@ -175,6 +175,18 @@ enum State { IDLE, ALERT, ENGAGE, DEAD, INVESTIGATE, SEARCH }
 @export var chase_pause_max := 2.5
 @export var reposition_chance := 0.5
 
+@export_group("Boss tactics")
+## Bosses fight smarter than their men (0.40.46, owner: "the bosses are kind of stupid"). All off (0) for everyone else.
+## Weaving: this share of its speed goes sideways while it comes at you or stands firing, swapping sides every
+## WEAVE_MIN-MAX seconds, so it's never a still target. It keeps facing you and shooting.
+@export_range(0.0, 1.0) var weave := 0.0
+## You duck out of its sight: it fires at that corner for about this many seconds before it comes after you.
+@export var corner_fire := 0.0
+## Chance it then comes round another way instead of straight at the corner you're watching.
+@export_range(0.0, 1.0) var corner_flank := 0.0
+## While it can see you it sends its men round your sides, one each way, every this many seconds.
+@export var orders_every := 0.0
+
 @export_group("Teamwork")
 ## Smarter fights (Scavs 2.0, owner: AI were "too dumb"). When it starts a fight it calls for help: unaware AI
 ## within this many meters jog over to where the fight is. 0 = never.

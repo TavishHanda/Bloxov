@@ -11665,13 +11665,39 @@ func _section_volt() -> void:
 		glinted = glinted or volt.glint_strength(player.camera.global_position) >= 0.9
 	_check(first[0] >= 0.95 and glinted, "his scope glints while he aims, and his first shot comes a second in (%.2f s)" % first[0])
 	_check(volt.going_to == null and volt.at_spot == spots[0], "fighting someone he can see, he stays at his lookout")
+	_check(volt.global_position.z < spots[0].global_position.z - 0.4, "in a fight he steps up to the rail, to see down over it")
+	# 0.40.46 (owner: "when he gets shot, he just runs away, he doesn't even shoot back"): he fires back, then moves to
+	# another lookout that can see the shooter, and is back on them.
+	volt._fire_timer = 1.0
+	first[0] = -1.0
+	t[0] = 0.0
 	volt.health.take_damage(1, player.global_position)
-	var dodged := false
-	for i in 240:
+	var moved_at := -1.0
+	var moved_to: Marker3D = null
+	for i in 420:
 		await physics_frame
-		dodged = dodged or (volt.going_to != null and (volt.going_to == hide or volt.going_to == spots[2]))
-	_check(dodged and (volt.at_spot == hide or volt.at_spot == spots[2]),
-		"hit, within seconds he puts his tower between you: inside, or round the far side")
+		t[0] += 1.0 / 60.0
+		if moved_at < 0.0 and volt.going_to != null:
+			moved_at = t[0]
+			moved_to = volt.going_to
+	_check(first[0] > 0.0 and first[0] < 2.5 and moved_at >= first[0] and spots.slice(0, 4).has(moved_to)
+		and volt.state == Scav.State.ENGAGE and volt._can_see,
+		"hit, Volt fires back first (%.1f s), then fights on from another lookout that sees you (moved at %.1f s)" % [first[0], moved_at])
+	# Badly hurt, he backs off from the rail (or ducks inside, if that's close) for 2-3 seconds, then comes back at you.
+	volt._settle_on(spots[0])
+	volt.global_position = spots[0].global_position
+	volt.hide_near = 0.0
+	volt.health.current = 100
+	volt.health.take_damage(1, player.global_position)
+	var backed := false
+	var back := false
+	for i in 420:
+		await physics_frame
+		backed = backed or volt._back_left > 0.0
+		back = back or (backed and volt._back_left <= 0.0 and volt.going_to == null and volt._can_see and volt.state == Scav.State.ENGAGE)
+	_check(backed and back, "badly hurt, he drops back out of sight for a breath, then fights on")
+	volt.health.current = volt.health.max_health
+	volt._hide_cooldown = 0.0
 	volt._settle_on(spots[0])
 	volt.global_position = player.global_position + Vector3(0, 0.1, 8)
 	_face_player(volt)
@@ -11825,6 +11851,28 @@ func _section_boss() -> void:
 	guards[0]._opened_on = null
 	guards[0]._start_burst()
 	_check(the_boss._opening_burst == 0 and guards[0]._opening_burst == 0, "Bon's and his guards' opening bursts can kill")
+	# 0.40.46 (owner: "the bosses are kind of stupid"): he weaves while firing, fires at the corner you went behind, and
+	# sends his guards round your sides. Nobody else does.
+	var plain := load(RAIDER_SCENE).instantiate() as Scav
+	_check(the_boss.weave > 0.0 and the_boss.corner_fire > 0.0 and the_boss.orders_every > 0.0 and plain.weave == 0.0
+		and plain.corner_fire == 0.0 and plain.corner_flank == 0.0 and plain.orders_every == 0.0, "only bosses use the boss tactics")
+	plain.free()
+	the_boss.set_physics_process(false)
+	the_boss.global_position = AINav.closest(the_boss, player.global_position + Vector3(0, 0, 12))
+	var straight := Vector3(0, 0, -3.0)
+	the_boss._weave_left = 1.0
+	var woven := the_boss._weaving(0.01, straight, Vector3(0, 0, -20), 3.0)
+	the_boss._weave_left = 0.0
+	var other_way := the_boss._weaving(0.01, straight, Vector3(0, 0, -20), 3.0)
+	_check(absf(woven.x) > 1.0 and woven.x * other_way.x < 0.0 and woven.z < -2.0 and woven.length() < 3.1,
+		"coming at you Bon weaves from side to side, no faster than before")
+	the_boss._target = player
+	the_boss._suppress_at = player.global_position
+	the_boss._lost_sight_time = 0.1
+	the_boss._corner_done = false
+	var pins := the_boss._try_corner_fire() and the_boss._suppress_left > 0.0
+	_check(pins and not the_boss._try_corner_fire(), "you duck out of sight: he fires at that corner a moment, once")
+	the_boss._suppress_left = 0.0
 	the_boss.get_node("Health").take_damage(10000)
 	await _frames(2)
 	_check(guards.all(func(g: Scav) -> bool: return g.home_radius == 12.0), "without the boss, the guards keep to its zone")
