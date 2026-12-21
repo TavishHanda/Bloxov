@@ -164,6 +164,7 @@ func extract() -> void:
 	if is_healing():
 		_give_back_heal()   # (not used up yet: it comes home with you)
 	heal_time_left = 0.0
+	gun.is_reloading = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
@@ -952,6 +953,7 @@ func _on_downed() -> void:
 		WorldSounds.own_soft(self, WorldSounds.DOWNED, WorldSounds.DOWNED_DB, 0.03)
 	downed = true
 	heal_time_left = 0.0
+	gun.is_reloading = false   # (it used to carry on while you were down, sounds and all)
 	being_revived = false
 	_sprinting = false
 	_lean_toggled = 0
@@ -979,6 +981,7 @@ func _on_died() -> void:
 	downed = false
 	being_revived = false
 	heal_time_left = 0.0
+	gun.is_reloading = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	# (0.40.7) The fall: the knees go first (a short sag), then you drop to the ground, rolling onto your side and
 	# looking a little down; the end screen's dark red fade plays over it.

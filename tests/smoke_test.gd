@@ -2534,6 +2534,12 @@ func _section_downed() -> void:
 	# The player, with a stand-in teammate: down, crawling, hands off everything, scavs leave you alone, revive.
 	player.squad_check = func() -> bool: return true
 	var heals := inv.count_of("bandage")
+	var mag_full := gun.in_mag
+	var mag_was := maxi(gun.mag_size - 5, 0)
+	gun.in_mag = mag_was
+	inv.add(gun.ammo_id, 5)
+	gun.start_reload()
+	gun._reload_left = 0.3
 	player.health.take_damage(9999)
 	await physics_frame
 	_check(player.downed and not player.is_dead and not player.controls_locked() and player.out_of_fight(), "the player is downed, not dead")
@@ -2552,6 +2558,9 @@ func _section_downed() -> void:
 	_check(absf(crawl - player.walk_speed * 0.25) < 0.15, "downed players crawl at 1/4 walk speed (%.2f)" % crawl)
 	await create_timer(0.5).timeout
 	_check(player.head.position.y < 0.6, "the view drops to the ground (eyes at %.2f)" % player.head.position.y)
+	_check(not gun.is_reloading and gun.in_mag == mag_was, "going down stops a reload (%d rounds in)" % gun.in_mag)
+	gun.in_mag = mag_full
+	inv.take(gun.ammo_id, 5)
 	var hud: Node = main.get_node("HUD")
 	_check(hud.downed_hud.revive_fraction() < 0.0 and hud.prompt_hud.current().is_empty(), "the downed bar shows; no revive bar until someone revives you")
 	player.set_being_revived(true)
