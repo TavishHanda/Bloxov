@@ -511,7 +511,9 @@ func swap_backpacks() -> bool:
 	var mine := inventory.equipped("backpack")
 	if theirs == null and mine == null:
 		return false
-	var my_items: Array[ItemStack] = inventory.backpack.stacks.duplicate() if inventory.backpack != null else []
+	var my_items: Array[ItemStack] = []   # (typed by itself: the bare [] of a one-line if stopped the swap with no backpack on)
+	if inventory.backpack != null:
+		my_items.assign(inventory.backpack.stacks)
 	var their_items: Array[ItemStack] = container.pack.stacks.duplicate()
 	for stack in my_items:
 		inventory.backpack.remove(stack)

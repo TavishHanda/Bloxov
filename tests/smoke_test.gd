@@ -13351,3 +13351,12 @@ func _check_backpack_swap(main: Node, player: Node, loot_ui: LootUI, inv: Invent
 	inv.backpack.remove(my_stuff)   # (the rest of the test expects the kit as it was)
 	if not had_bag:
 		inv.unequip("backpack")
+	# With no backpack of your own on: a straight move, contents and all (it used to do nothing).
+	var my_pack := inv.backpack
+	inv.equipment["backpack"] = null
+	inv.backpack = null
+	loot_ui.quick_move(corpse.gear["backpack"], their_bag)
+	_check(inv.equipped("backpack") == their_bag and inv.backpack.stacks == [gold] and corpse.gear["backpack"].is_empty() and corpse.pack.is_empty(),
+		"shift+click a body's full backpack with none on: you wear it, with what's in it")
+	inv.equipment["backpack"] = my_bag
+	inv.backpack = my_pack
