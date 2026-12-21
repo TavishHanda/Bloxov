@@ -41,8 +41,8 @@ func _run() -> void:
 			var entry: Array = list[mini(n, list.size() - 1)]
 			Profile.decor[spot] = entry[0]
 		corner.refresh()
-		cam.global_position = corner.global_transform * Vector3(-0.2, 1.75, 27.3)
-		cam.look_at(corner.global_transform * Vector3(-3.4, 0.7, 29.0))
+		cam.global_position = corner.global_transform * Vector3(-2.05, 1.8, 27.6)
+		cam.look_at(corner.global_transform * Vector3(-4.2, 0.8, 29.3))
 		for i in 8:
 			await process_frame
 		root.get_viewport().get_texture().get_image().save_png(out + "set%d.png" % n)
@@ -57,8 +57,8 @@ func _run() -> void:
 	world._hud.visible = true
 	world.open_decor()
 	world.decor_picker.show_spot("poster")
-	cam.global_position = corner.global_transform * Vector3(-1.3, 1.6, 28.6)
-	cam.look_at(corner.global_transform * Vector3(-3.9, 0.9, 29.2))
+	cam.global_position = corner.global_transform * Vector3(-2.05, 1.8, 27.6)
+	cam.look_at(corner.global_transform * Vector3(-4.2, 0.8, 29.3))
 	for i in 8:
 		await process_frame
 	root.get_viewport().get_texture().get_image().save_png(out + "picker.png")
