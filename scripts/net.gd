@@ -1871,6 +1871,7 @@ func save_online(data: Dictionary) -> void:
 ## Client: what we came out of the raid with (extracted). The server checks it against what it counted.
 func send_final_kit(loadout: Dictionary) -> void:
 	if signed_in():
+		items_leaving.emit()   # (something taken out of a crate a moment ago has to be counted as ours first)
 		_final_kit.rpc_id(1, loadout)
 
 

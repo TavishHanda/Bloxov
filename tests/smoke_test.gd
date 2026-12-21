@@ -5572,7 +5572,10 @@ func _section_pvp_accounts() -> void:
 	var strikes_before: float = server.guard.strike_points(b_id, server._now())
 	server.accounts.raid_kill(b_id, "scav", "ak")   # (as net.gd's _damage reports a kill)
 	server.accounts.raid_kill(b_id, "scav", "")
+	var flushed := [0]
+	b.items_leaving.connect(func() -> void: flushed[0] += 1)
 	b.send_final_kit(out)
+	_check(flushed[0] == 1, "a loot move made as you extract goes to the server before what you came out with")
 	await _until(func() -> bool: return server.accounts.by_peer[b_id]["final"] != null)
 	server._player_states[b_id] = [Vector3(0, 0.1, -10), 0.0, 0.0, 0.0, 0]
 	server._carried[b_id]["bandage"] = 1
