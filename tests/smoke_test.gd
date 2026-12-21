@@ -2837,6 +2837,37 @@ func _saved_loadouts(hideout: Node) -> void:
 	hideout.equip_loadout(0, false)
 	var ammo := carried.all_stacks().filter(func(st: ItemStack) -> bool: return st.id == "pistol_ammo")
 	_check(not ammo.is_empty() and ammo.all(func(st: ItemStack) -> bool: return st.free), "free kit rounds stay free kit rounds in a loadout")
+	# ...also the ones that were loaded in a free kit gun (they came out as plain rounds you could sell).
+	Loadouts.stow_all(stash, carried)
+	stash.clear()
+	var free_gun := ItemStack.new("pistol")
+	free_gun.free = true
+	free_gun.loaded = 7
+	stash.place(_spot_for(stash, free_gun))
+	var full_mag: int = Profile.loadout_presets[0]["kit"]["equipment"]["secondary"]["loaded"]
+	Profile.loadout_presets[0]["kit"]["equipment"]["secondary"]["loaded"] = 0
+	hideout.equip_loadout(0, false)
+	Profile.loadout_presets[0]["kit"]["equipment"]["secondary"]["loaded"] = full_mag
+	var loose := (stash.stacks + carried.all_stacks()).filter(func(st: ItemStack) -> bool: return st.id == "pistol_ammo" and st.free)
+	_check(not loose.is_empty(), "rounds out of a free kit gun stay free kit rounds in a loadout")
+	# A job's reward that had no room goes into the stash as soon as there's some.
+	Loadouts.stow_all(stash, carried)
+	stash.clear()
+	while not stash.find_spot("bandage").is_empty():
+		stash.place(_spot_for(stash, ItemStack.new("bandage", ItemDB.max_stack("bandage"))))
+	var jobs_done: Array = Profile.quests_done.duplicate()
+	var taken_before: Array = Profile.rewards_taken.duplicate()
+	Profile.quests_done.append("long_shot")
+	hideout.save_now()
+	var waited: bool = Quests.rewards_waiting().has("long_shot") and stash.count_of("scope_4x") == 0
+	stash.clear()
+	hideout.save_now()
+	_check(waited and stash.count_of("scope_4x") == 1 and not Quests.rewards_waiting().has("long_shot"),
+		"a reward that had no room arrives once you make some")
+	Profile.quests_done.assign(jobs_done)
+	Profile.rewards_taken.assign(taken_before)
+	stash.clear()
+	hideout.equip_loadout(0, true)
 	# Loot-only items you don't have are left out, the rest is equipped.
 	carried.add("gold_watch", 1)
 	hideout.save_loadout("Watch")
@@ -3405,6 +3436,14 @@ func _section_hideout_world() -> void:
 	await physics_frame
 	var lancer: ItemStack = (world.shooter as Player).inventory.equipped("primary")
 	_check(lancer != null and lancer.id == "sniper", "a borrowed Lancer in your hands")
+	# Blown up by your own grenade at the range: back at the bench picking a gun, not left lying there dead.
+	world.shooter.health.take_damage(5000)
+	for i in 150:
+		await process_frame
+	var picking: bool = world.in_range() and world._picker.visible and world.shooter == null
+	world.pick_gun("pistol")
+	await physics_frame
+	_check(picking and world.shooter != null and not world.shooter.is_dead, "dying at the range takes you back to its bench for a new gun")
 	world.leave_range()
 	await process_frame
 	Profile.trader_levels = levels_before
@@ -6317,6 +6356,34 @@ func _section_pvp_hideout() -> void:
 	raid_gain.call(func() -> void:   # (dying in a raid: the server keeps only the secure pocket)
 		Profile.apply_inventory(hideout.inventory, Profile.death_loadout(Profile.capture_inventory(hideout.inventory))))
 	step.call("taking the free kit with nothing on", func() -> void: hideout.take_free_kit())
+	step.call("unloading the free kit's gun", func() -> void:
+		var free_gun: ItemStack = hideout.inventory.equipped("secondary")
+		_check(free_gun != null and free_gun.free and free_gun.loaded > 0, "(the test has the free kit's loaded gun)")
+		hideout.screen.unload_gun(free_gun, null))
+	# A full PvP stash never grows by itself: the server only keeps the sizes you can buy, so it refused every save after.
+	var rows: int = Profile.stash.height
+	var full_before: Array = Profile.stash.stacks.duplicate()
+	for grid: GridInventory in hideout.inventory.grids() + [Profile.stash]:
+		while not grid.find_spot("bandage").is_empty():
+			grid.place(_spot_for(grid, ItemStack.new("bandage", ItemDB.max_stack("bandage"))))
+	hideout.screen.unequip_to_inventory("secondary")
+	var full_gun: ItemStack = hideout.inventory.equipped("secondary")
+	full_gun.attachments = {"scope": "red_dot"}
+	hideout.screen.detach(full_gun, "scope", null)
+	_check(hideout.inventory.equipped("secondary") == full_gun and full_gun.attachments.has("scope") and Profile.stash.height == rows
+		and not OnlineProfile.clean(snap.call()).is_empty(), "a full PvP stash refuses what has no room instead of growing (%d rows)" % Profile.stash.height)
+	full_gun.attachments = {}
+	for grid: GridInventory in hideout.inventory.grids():
+		for st: ItemStack in grid.stacks.filter(func(b: ItemStack) -> bool: return b.id == "bandage" and not b.free):
+			grid.remove(st)
+	Profile.stash.stacks.assign(full_before)
+	# SORT without growing puts everything back if it can't fit (here: more than the grid holds).
+	var tight := GridInventory.new("Tight", 2, 2)
+	for i in 4:
+		tight.place(ItemStack.new("bandage", ItemDB.max_stack("bandage"), i % 2, i / 2))
+	tight.stacks.append(ItemStack.new("bandage", ItemDB.max_stack("bandage"), 1, 1))
+	_check(not tight.sort(false) and tight.height == 2 and tight.stacks.size() == 5 and tight.sort() and tight.height > 2,
+		"SORT leaves things alone when they don't fit and it can't add rows")
 	hideout.save_now()
 	# Made-up changes are refused.
 	var base := OnlineProfile.clean(snap.call())
