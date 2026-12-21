@@ -13113,6 +13113,13 @@ func _section_touch() -> void:
 	await _frames(3)
 	_check(not TouchInput.active and Input.emulate_mouse_from_touch, "a mouse click turns the touch controls off")
 	_check(hud_bar.slot_at(Vector2(-100, -100)) == -1, "no hotbar slot off screen")
+	# The meds slot only takes a finger while you're playing (not through the pause menu over it).
+	var on_meds := InputEventScreenTouch.new()
+	on_meds.pressed = true
+	on_meds.position = hud_bar.get_global_transform_with_canvas() * hud_bar.slot_rect(2 + Inventory.MEDS_KEY).get_center()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	hud_bar._input(on_meds)
+	_check(hud_bar.slot_at(on_meds.position) == 2 + Inventory.MEDS_KEY and hud_bar._meds_touch == -1, "a tap on the pause menu doesn't use the meds slot under it")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	touch.process_mode = Node.PROCESS_MODE_INHERIT
 

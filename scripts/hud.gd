@@ -775,6 +775,8 @@ func spectate(peer: int) -> void:
 
 func _on_raid_ended(_result: String) -> void:
 	loot_ui.close()
+	if touch.editing:
+		touch.stop_edit()   # (the button editor would stay up over the end screen and take its taps)
 	end_screen.show_result(player.kills)
 
 

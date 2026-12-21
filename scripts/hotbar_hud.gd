@@ -71,13 +71,13 @@ func _input(event: InputEvent) -> void:
 	if not event is InputEventScreenTouch:
 		return
 	var touch := event as InputEventScreenTouch
-	if touch.pressed and _meds_touch == -1:
+	if touch.pressed and _meds_touch == -1 and TouchInput.playing():   # (not through the pause menu or the button editor)
 		var slot := slot_at(touch.position)
 		if slot == 2 + Inventory.MEDS_KEY:
 			_meds_touch = touch.index
 			player.meds_press()
 			get_viewport().set_input_as_handled()
-		elif slot >= 0 and TouchInput.active and TouchInput.playing():
+		elif slot >= 0 and TouchInput.active:
 			var action := InputEventAction.new()
 			action.action = slot_action(slot)
 			action.pressed = true
