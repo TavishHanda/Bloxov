@@ -280,9 +280,14 @@ func quiet_noise(pos: Vector3, reach: float) -> void:
 ## A player threw a grenade: this raid's copy flies and does the damage (to the AI, and to players through their
 ## proxies). Loaded by path: no Grenade type here (see the top).
 ## `on_kill(target, ai)`: an AI it killed (by its scene name, and the AI), for the thrower's quests and the kill feed.
-func throw_grenade(from: Vector3, vel: Vector3, on_kill := Callable()) -> void:
+## `on_hurt(peer, ai)`: a player (else 0) or an AI (else null) it's about to hurt.
+func throw_grenade(from: Vector3, vel: Vector3, on_kill := Callable(), on_hurt := Callable()) -> void:
 	var grenade: Node = (load("res://scripts/grenade.gd") as GDScript).call("spawn", raid, from, vel, true)
 	grenade.set("on_kill", on_kill)
+	if on_hurt.is_valid():
+		grenade.set("on_hurt", func(target: Node) -> void:
+			var peer: Variant = proxies.find_key(target)
+			on_hurt.call(int(peer) if peer != null else 0, target if peer == null else null))
 
 
 ## A bag of items (a dead player's body, things a player dropped) at `pos`. A body gets gear slots.

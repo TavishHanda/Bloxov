@@ -6598,7 +6598,52 @@ func _section_pvp() -> void:
 	_check(feed_lines.size() == 2 and feed_lines[0][0] == "Shooter>Target" and feed_lines[0][1] != feed_lines[1][1]
 		and feed_lines[0][2] != feed_lines[1][2],
 		"the kill feed goes to the whole raid, marked for the killer and the one who died (%s)" % [feed_lines])
+	# Grenades online: a kill counts for the thrower, player or AI, and their game knows it was the grenade.
+	server._player_states[c2_id][4] = 0   # (back up, for this)
+	for table: Dictionary in [server._last_attacker, server._player_kills]:
+		table.clear()
+	got["feed"].clear()
+	var events := []
+	c1.enemy_event.connect(func(_id: int, kind: String, _pos: Vector3) -> void: events.append(kind))
+	c1.kill_confirmed.connect(func(target: String) -> void: events.append("kill " + target))
+	await stand.call(c2, Vector3(0, 0.1, -10))
+	await stand.call(c1, Vector3(0, 0.1, -4))
+	var prey := (load(SCAV_SCENE) as PackedScene).instantiate() as Scav
+	prey.process_mode = Node.PROCESS_MODE_DISABLED
+	world.raid.add_child(prey)
+	prey.global_position = Vector3(1.5, 0.1, -7)
+	prey.health.current = 1
+	c1.send_grenade(Vector3(0, 1.5, -4), Vector3.ZERO)
+	var nades: Array = []
+	await _until(func() -> bool:
+		nades.assign(world.raid.get_children().filter(func(n: Node) -> bool: return n is Grenade))
+		return not nades.is_empty())
+	(nades[0] as Grenade).global_position = Vector3(0, 0.4, -8.5)
+	(nades[0] as Grenade).explode()
+	await _until(func() -> bool: return events.has("kill scav"))
+	_check(events.find(Network.GRENADE_KILL) >= 0 and events.find("kill scav") > events.find(Network.GRENADE_KILL),
+		"an AI your grenade kills online is confirmed to you, as the grenade's (%s)" % [events])
+	_check(server._last_attacker.get(c2_id, [0])[0] == c1_id and not server._last_attacker.has(c1_id),
+		"a player your grenade hurts is your kill if they die of it (you're never your own)")
+	c2.send_state([Vector3(0, 0.1, -10), 0.0, 0.0, 0.0, RemotePlayer.FLAG_DEAD])
+	await _until(func() -> bool: return got["feed"].size() >= 2)
+	_check(got["feed"].has(["Shooter>Target", true, false]), "and the feed says so (%s)" % [got["feed"]])
+	# Nobody to credit (a scav, a fall): the raid still hears of the death.
+	server._player_states[c2_id][4] = 0
+	got["feed"].clear()
+	await stand.call(c2, Vector3(0, 0.1, -10))
+	c2.send_state([Vector3(0, 0.1, -10), 0.0, 0.0, 0.0, RemotePlayer.FLAG_DEAD])
+	await _until(func() -> bool: return got["feed"].size() >= 2)
+	_check(got["feed"].size() == 2 and got["feed"][0][0] == ">Target", "a death nobody gets the credit for is in the feed too (%s)" % [got["feed"]])
 	var net_raid := main.get_node("NetRaid") as NetRaid
+	var raid_kills_were: Array = Quests.raid_kills.duplicate()
+	var kills_were := player.kills
+	net_raid.on_enemy_event(1, Network.GRENADE_KILL, Vector3.ZERO)
+	net_raid._on_kill_confirmed("scav")
+	_check(player.kills == kills_were + 1 and Quests.raid_kills[-1] == ["scav", "grenade", ["grenade"]] and not net_raid._grenade_kill,
+		"online, your grenade's kill counts as the grenade's, not the gun's in your hand")
+	Quests.raid_kills = raid_kills_were
+	player.kills = kills_were
 	var before := player.health.current
 	net_raid.apply_hit(28, Vector3(0, 0, -20), false)
 	# (In a full run the player died in an earlier section, and a dead player takes no more hits.)

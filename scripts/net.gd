@@ -122,6 +122,12 @@ const NOISE_RELOAD := 0
 const NOISE_HEAL := 1
 const NOISE_DOOR := 2
 const QUIET_NOISES: Array[float] = [10.0, 6.0, 15.0]
+## A player with any of these flags can't shoot, stab or throw.
+const OUT_OF_FIGHT := Hitbox.FLAG_DEAD | Hitbox.FLAG_EXTRACTED | Hitbox.FLAG_DOWNED
+## An `_enemy_event` kind only the thrower gets: the kill confirmed next was their grenade's (an older game ignores it).
+const GRENADE_KILL := "grenade_kill"
+## The furthest the server has a player from a container they open (reach is 2.6 m; the rest is for lag).
+const LOOT_REACH := 10.0
 
 var mode := Mode.OFFLINE
 
@@ -505,23 +511,27 @@ func _state(state: Array) -> void:
 	if world != null:
 		world.record(peer, state, _now())
 		world.update_proxy(peer, state)
-	# Just died: credit whoever hit them last (within 10 s, or 40 s if they bled out downed: down for up to 30 s).
-	var window := 40.0 if old_flags & Hitbox.FLAG_DOWNED else 10.0
-	if state[4] & Hitbox.FLAG_DEAD and not was_dead and _last_attacker.has(peer):
-		var attacker: Array = _last_attacker[peer]
-		var killer := 0
-		if _now() - attacker[1] < window:
-			_player_kills[peer] = true
-			killer = attacker[0]
+	if state[4] & Hitbox.FLAG_DEAD and not was_dead:
+		# (downed first: they bleed out for up to 30 s)
+		_player_died(peer, 40.0 if old_flags & Hitbox.FLAG_DOWNED else 10.0)
+
+
+## Server: `peer` just died in their raid: credit whoever hit them within `window` seconds, and tell the kill feed. An
+## AI PMC that got them (0.36.2) is named as a player is; a scav, a fall or leaving names nobody.
+func _player_died(peer: int, window: float) -> void:
+	var raid: int = matchmaker.players[peer]["raid"]
+	var world: RaidWorld = _worlds.get(raid)
+	var killer := 0
+	if _last_attacker.has(peer) and _now() - float(_last_attacker[peer][1]) < window:
+		_player_kills[peer] = true
+		killer = _last_attacker[peer][0]
+		if matchmaker.players.has(killer) and int(matchmaker.players[killer]["raid"]) == raid:   # (not in their next raid)
 			if _peer_open(killer):
 				_kill_confirmed.rpc_id(killer, "player")
 			if accounts != null:
 				accounts.raid_kill(killer, "player", "")   # (0.36.2: counted the same as a bot kill)
-		_last_attacker.erase(peer)
-		_tell_kill_feed(matchmaker.players[peer]["raid"], killer, peer, world.bot_killer(peer, window) if killer == 0 and world != null else "")
-	elif state[4] & Hitbox.FLAG_DEAD and not was_dead and world != null and world.bot_killer(peer, window) != "":
-		# (an AI PMC got them, 0.36.2: the feed names it as it names a player)
-		_tell_kill_feed(matchmaker.players[peer]["raid"], 0, peer, world.bot_killer(peer, window))
+	_last_attacker.erase(peer)
+	_tell_kill_feed(raid, killer, peer, world.bot_killer(peer, window) if killer == 0 and world != null else "")
 
 
 ## Server: a state that passed the anti-cheat checks. Dead and extracted stay that way (until the next raid);
@@ -926,9 +936,24 @@ func _grenade(from: Vector3, vel: Vector3) -> void:
 		_caught(peer, "item", "threw a grenade they don't have")
 		return
 	world.throw_grenade(from, vel, func(target: String, ai: Node) -> void:
+		if not matchmaker.players.has(peer) or _world_of(peer) != world:
+			return   # (they left before it went off)
 		_ai_killed(peer, world, ai)
+		target = _kill_target(world, ai, target)
+		if _peer_open(peer):
+			# (their game is told it was the grenade first, or it would count the kill for the gun in their hand)
+			_enemy_event.rpc_id(peer, ai.get_instance_id(), GRENADE_KILL, (ai as Node3D).global_position)
+			_kill_confirmed.rpc_id(peer, target)
 		if accounts != null:
-			accounts.raid_kill(peer, _kill_target(world, ai, target), "grenade", ["grenade"]))
+			accounts.raid_kill(peer, target, "grenade", ["grenade"]),
+		func(victim: int, ai: Node) -> void:
+			# (what it hurt: whoever it leaves dying is the thrower's kill, as with a shot)
+			if not matchmaker.players.has(peer) or _world_of(peer) != world:
+				return
+			if ai != null:
+				world.note_player_hit(ai, peer)
+			elif victim != peer:
+				_last_attacker[victim] = [peer, _now()])
 	for other in _raid_peers(matchmaker.players[peer]["raid"]):
 		if other != peer:
 			_grenade_seen.rpc_id(other, from, vel)
@@ -1176,7 +1201,7 @@ func _check_away() -> void:
 		if matchmaker.players.has(peer):
 			_log("%s didn't come back: %s" % [matchmaker.players[peer]["name"], "killed" if dead else "gear lost"])
 			if dead and raid != 0:
-				_tell_kill_feed(raid, _last_attacker.get(peer, [0])[0], peer)
+				_player_died(peer, 10.0)
 		_drop(peer)
 
 
