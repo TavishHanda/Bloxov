@@ -11918,6 +11918,33 @@ func _section_ai_vault() -> void:
 		"a scav's path goes round low cover, not over it (%s)" % [path])
 	scav.queue_free()
 	wall.queue_free()
+	# A low platform its path goes over (a carousel's floor): it steps up onto it instead of pushing against the edge.
+	var platform := StaticBody3D.new()
+	platform.add_to_group(NavBaker.SOURCE_GROUP)
+	var slab := CollisionShape3D.new()
+	slab.shape = BoxShape3D.new()
+	(slab.shape as BoxShape3D).size = Vector3(8, 0.35, 8)
+	platform.add_child(slab)
+	main.add_child(platform)
+	platform.global_position = Vector3(-20, 0.175, 28)
+	await physics_frame
+	nav._bake()
+	await nav.baked
+	for i in 3:
+		await physics_frame
+	var stepper := _spawn(SCAV_SCENE, Vector3(-20, 0.1, 21.5)) as Scav
+	stepper.sight_range = 0.0
+	for i in 300:
+		stepper._wander_dir = Vector3.BACK
+		stepper._wander_point = Vector3(-20, 0.35, 29)
+		stepper._patrol_time = 0.0
+		await physics_frame
+		if stepper.global_position.y > 0.3 and stepper.global_position.z > 26.0:
+			break
+	_check(stepper.global_position.y > 0.3 and stepper.global_position.z > 26.0,
+		"a scav steps up onto a low platform its path goes over (%.1v)" % stepper.global_position)
+	stepper.queue_free()
+	platform.queue_free()
 	await physics_frame
 	nav._bake()
 	await nav.baked
