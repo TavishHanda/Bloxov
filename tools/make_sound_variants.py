@@ -10,8 +10,11 @@ Check the levels:          python tools/make_sound_variants.py --check
 One base only:             python tools/make_sound_variants.py --only reaper
 
 Rules (see docs/SOUND_2_PLAN.md §3.2):
-- Same format as the rest: 22 050 Hz, mono, 16-bit.
+- Same rate as the base file (48 kHz for the remade shots, 22 050 Hz for the Reaper), mono, 16-bit.
 - Never peak-normalise a variant: match the base file's RMS instead, or distance attenuation would quieten it twice.
+- A remade shot's variants (0.40.42) keep the level and, for the ones heard from afar, the length they had before the
+  remake: the length decides how long a far shot holds one of Hearing's FAR_AT_ONCE places, so a longer tail there
+  would mean fewer far shots heard.
 - Soft-clip before writing so an added tail cannot wrap around.
 - Only audio/guns/ is written; the base files in audio/ are never touched.
 """
@@ -21,9 +24,10 @@ import sys
 import wave
 from pathlib import Path
 
-RATE = 22050
+RATE = 22050   # (build() sets it to the base file's own rate)
 OUT = Path(__file__).resolve().parent.parent / "audio"
 GUNS = OUT / "guns"
+BEFORE = OUT.parent / "art_source" / "sounds"   # the shots before the remake (see make_hifi_sounds.py)
 
 # The base sound each gun uses (ak -> the original shot.wav; the pistol got its own in 0.30.0).
 BASES = {
@@ -39,7 +43,9 @@ VARIANTS = ("mid", "far", "room", "room_far", "floor", "behind")
 # The level each variant is made at, in dB against its base. Everything else is level-matched; these two carry their
 # own quieter level because the effect is meant to be a step back (plan §3.2).
 EXTRA_DB = {"floor": -2.0, "behind": -1.5}
-MAX_SECONDS = 1.2
+MAX_SECONDS = 2.0
+# Heard past Hearing.DISTANT_FROM: these keep the length they had before the remake.
+FAR_KINDS = ("mid", "far", "room_far", "floor")
 
 
 def read(name):
@@ -69,9 +75,9 @@ def soft_clip(samples):
     return [math.tanh(s) for s in samples]
 
 
-def lowpass(xs, cutoff, rate=RATE):
+def lowpass(xs, cutoff):
     """One-pole low-pass: -6 dB an octave, enough to take the crack off a shot without a filter library."""
-    a = 1.0 - math.exp(-2.0 * math.pi * cutoff / rate)
+    a = 1.0 - math.exp(-2.0 * math.pi * cutoff / RATE)
     out, y = [], 0.0
     for x in xs:
         y += a * (x - y)
@@ -79,14 +85,14 @@ def lowpass(xs, cutoff, rate=RATE):
     return out
 
 
-def highpass(xs, cutoff, rate=RATE):
-    low = lowpass(xs, cutoff, rate)
+def highpass(xs, cutoff):
+    low = lowpass(xs, cutoff)
     return [x - l for x, l in zip(xs, low)]
 
 
-def shelf_cut(xs, cutoff, amount, rate=RATE):
+def shelf_cut(xs, cutoff, amount):
     """Take `amount` (0..1) of the top off above `cutoff`: a duller copy without changing the level much."""
-    high = highpass(xs, cutoff, rate)
+    high = highpass(xs, cutoff)
     return [x - amount * h for x, h in zip(xs, high)]
 
 
@@ -94,11 +100,11 @@ def rms(xs):
     return math.sqrt(sum(s * s for s in xs) / max(1, len(xs)))
 
 
-def match_rms(variant, base, extra_db=0.0):
-    """Scale `variant` so its first len(base) samples have the same RMS as `base` (the sound's own loudness), then
-    apply `extra_db`. Never peak-normalise: the 3D distance attenuation must stay the only thing deciding loudness."""
-    head = variant[: len(base)]
-    want = rms(base) * (10.0 ** (extra_db / 20.0))
+def match_rms(variant, level, extra_db=0.0):
+    """Scale `variant` so its opening, as long as the sound before the remake, has that sound's RMS (`level` is
+    (rms, seconds)), then apply `extra_db`. Never peak-normalise: the 3D distance attenuation must stay the only thing deciding loudness."""
+    head = variant[: int(level[1] * RATE)]
+    want = level[0] * (10.0 ** (extra_db / 20.0))
     have = rms(head)
     return [s * (want / have) for s in variant] if have > 1e-9 else variant
 
@@ -183,10 +189,28 @@ def behind_of(base):
     return shelf_cut(base, 4000.0, 0.37)
 
 
+def level_of(name):
+    """(RMS, seconds) every variant of `name` is matched to: the shot before the remake, or the base if it has none."""
+    path = BEFORE / BASES[name]
+    samples, rate = read(path if path.exists() else BASES[name])
+    return rms(samples), len(samples) / rate
+
+
+def trim(samples, seconds):
+    """Cut to `seconds` with a short fade, so a tail never stops dead."""
+    out = samples[: int(seconds * RATE)]
+    fade = min(len(out), int(0.06 * RATE))
+    if len(out) < len(samples):
+        for i in range(fade):
+            out[-1 - i] *= i / fade
+    return out
+
+
 def build(name):
-    base, rate = read(BASES[name])
-    if rate != RATE:
-        raise SystemExit(f"{BASES[name]}: expected {RATE} Hz, got {rate}")
+    global RATE
+    base, RATE = read(BASES[name])
+    level = level_of(name)
+    longer = len(base) / RATE - level[1]
     made = {
         "mid": mid_of(base),
         "far": far_of(base),
@@ -198,22 +222,24 @@ def build(name):
     for kind in VARIANTS:
         # Soft-clip first, then match: tanh takes about a decibel off the RMS, and matching before it would leave
         # every variant quieter than its base.
-        samples = match_rms(soft_clip(made[kind]), base, EXTRA_DB.get(kind, 0.0))[: int(MAX_SECONDS * RATE)]
+        samples = match_rms(soft_clip(made[kind]), level, EXTRA_DB.get(kind, 0.0))
+        length = len(samples) / RATE - (longer if kind in FAR_KINDS else 0.0)
+        samples = trim(samples, min(length, MAX_SECONDS))
         write(f"{name}_{kind}.wav", samples)
 
 
 def check():
     print(f"{'file':22} {'length':>7} {'rms dB vs base':>15} {'peak':>6}")
     for name in BASES:
-        base, _ = read(BASES[name])
+        level = level_of(name)
         for kind in VARIANTS:
             path = GUNS / f"{name}_{kind}.wav"
             if not path.exists():
                 print(f"{path.name:22} missing")
                 continue
-            samples, _ = read(f"guns/{path.name}")
-            ratio = 20.0 * math.log10(max(1e-9, rms(samples[: len(base)]) / max(1e-9, rms(base))))
-            print(f"{path.name:22} {len(samples) / RATE:6.2f}s {ratio:+14.2f}  {max(abs(s) for s in samples):5.2f}")
+            samples, rate = read(f"guns/{path.name}")
+            ratio = 20.0 * math.log10(max(1e-9, rms(samples[: int(level[1] * rate)]) / max(1e-9, level[0])))
+            print(f"{path.name:22} {len(samples) / rate:6.2f}s {ratio:+14.2f}  {max(abs(s) for s in samples):5.2f}")
 
 
 if __name__ == "__main__":
