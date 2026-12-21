@@ -500,6 +500,8 @@ func _state(state: Array) -> void:
 	var was_dead := old_flags & Hitbox.FLAG_DEAD != 0
 	var world: RaidWorld = _worlds.get(matchmaker.players[peer]["raid"])
 	state = _checked_state(peer, state, old_flags, world)
+	if not _player_states.has(peer):
+		_catch_up(peer, world)
 	_player_states[peer] = state
 	if not state[4] & Hitbox.FLAG_DEAD:
 		_player_kills.erase(peer)
@@ -1243,18 +1245,36 @@ func _send_roster(id: int, back: int) -> void:
 				team.append(other)
 		if peer == back:
 			_raid_rejoined.rpc_id(peer, matchmaker.raid_time_left(id), raid_names, team, raid_looks)
-			# (0.33.8) switches thrown while they were away
-			var back_world: RaidWorld = _worlds.get(id)
-			if back_world != null:
-				for node in back_world.switches():
-					if node.get("used"):
-						_switch_on.rpc_id(peer, String(node.get("switch_id")))
+			_catch_up(peer, _worlds.get(id), true)   # (0.33.8 only the switches: also bags, doors and windows)
 		else:
 			_raid_roster.rpc_id(peer, raid_names, team, raid_looks)
 		# Everyone's gun parts again (the one who came back has none of them, the others know them by the old id).
 		for other in raid["players"]:
 			if other != peer and _fitted.has(other) and (peer == back or other == back):
 				_player_parts.rpc_id(peer, other, _fitted[other][0], _fitted[other][1])
+
+
+## Server: what has changed in `peer`'s raid so far, for a game that wasn't listening: it was still loading the raid (so
+## its first state just came), or its connection had dropped (`rejoined`: bags may have gone meanwhile too).
+func _catch_up(peer: int, world: RaidWorld, rejoined := false) -> void:
+	if world == null or not _peer_open(peer):
+		return
+	if rejoined:
+		for id: String in world.gone_bags():
+			_bag_gone.rpc_id(peer, id)
+	for bag: LootContainer in world.bags():
+		_bag.rpc_id(peer, String(bag.name), bag.global_position, bag.rotation.y, bag.display_name, bag.search_time)
+	for id: String in world.open_key_doors():
+		_door_open.rpc_id(peer, id)
+	var doors := world.door_states()
+	for id: String in doors:
+		if rejoined or doors[id] != 0:
+			_door_state.rpc_id(peer, id, doors[id])
+	for pane: int in world.broken_windows():
+		_window_broke.rpc_id(peer, pane)
+	for node in world.switches():
+		if node.get("used"):
+			_switch_on.rpc_id(peer, String(node.get("switch_id")))
 
 
 ## Gone for good: everything about them goes.
@@ -2037,6 +2057,7 @@ func _raid_start(seed_value: int, time_left: float, raid_names: Dictionary, team
 	names = raid_names
 	teammates = team
 	states.clear()
+	enemies = []   # (the last raid's)
 	remote_parts.clear()
 	_sent_parts = ""
 	raid_started.emit()

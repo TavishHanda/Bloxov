@@ -7509,6 +7509,29 @@ func _section_online_loot() -> void:
 	var tag_stack: ItemStack = tagged.gear[LootContainer.TAG_SLOT].stacks[0] if tagged != null and tagged.gear.has(LootContainer.TAG_SLOT) and not tagged.gear[LootContainer.TAG_SLOT].is_empty() else null
 	_check(tag_stack != null and tag_stack.id == "player_tag" and tag_stack.title() == "Rival's Dog Tag",
 		"killed by another player: \"Rival's Dog Tag\" in the body's own Dog Tag slot")
+	server._last_attacker[c2_peer] = [c1_peer, server._now()]
+	bodies_before = got[c1]["bags"].size()
+	c2.drop_items([["bandage", 1, 0, 0, false, 0]], true)
+	await _until(func() -> bool: return got[c1]["bags"].size() > bodies_before)
+	_check(not world.container(got[c1]["bags"].keys()[-1]).gear.has(LootContainer.TAG_SLOT), "one dog tag a player a raid")
+	# Someone still loading (their first state hasn't come) hears what the raid has been through so far.
+	var missed := {"bags": [], "doors": []}
+	c2.bag_spawned.connect(func(id: String, _p: Vector3, _y: float, _t: String, _s: float) -> void: missed["bags"].append(id))
+	c2.door_state.connect(func(id: String, state: int) -> void: missed["doors"].append([id, state]))
+	# (the test map has no doors: one made for this)
+	var doors := Node3D.new()
+	doors.name = "Doors"
+	world.raid.add_child(doors)
+	var a_door := Door.new()
+	a_door.name = "TestDoor"
+	doors.add_child(a_door)
+	a_door.set_state(-1)
+	server._player_states.erase(c2_peer)
+	c2.send_state([Vector3(2, 0.1, -10), 0.0, 0.0, 0.0, 0])
+	await _until(func() -> bool: return missed["bags"].size() >= world.bags().size())
+	_check(not world.bags().is_empty() and missed["bags"] == world.bags().map(func(b: LootContainer) -> String: return String(b.name))
+		and missed["doors"] == [["TestDoor", -1]],
+		"a player who loads in late gets the bags and open doors already there (%s)" % [missed])
 	var copy := LootContainer.new()
 	copy.grid = GridInventory.new("Pockets", 4, 3)
 	copy.load_net_data(tagged.net_data())

@@ -109,6 +109,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _label == null:
 		return
+	_quiet_left -= minf(delta, 0.05)   # (the first frame after loading can be seconds long)
 	if Network.main.in_online_raid():
 		_send_left -= delta
 		if _send_left <= 0.0:
@@ -178,7 +179,7 @@ func on_door_opened(id: String) -> void:
 func on_window_broken(pane: int) -> void:
 	var blocks := get_parent().get_node_or_null("Level/Blocks") as BoxMap
 	if blocks != null:
-		blocks.break_pane(pane)
+		blocks.break_pane(pane, _quiet_left > 0.0)
 
 
 ## A door in the raid swung open or shut (someone else, the AI, or the server agreeing with us).
@@ -425,6 +426,7 @@ func _on_connection_lost() -> void:
 ## Back in after a dropped connection (PvP: the server kept our place for 2 minutes).
 func _on_rejoined() -> void:
 	_lost = false
+	_quiet_left = 1.0
 	_show_message("Reconnected: back in the raid.")
 
 

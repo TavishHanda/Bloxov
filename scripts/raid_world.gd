@@ -142,6 +142,61 @@ func _announce_bag(bag: LootContainer) -> void:
 	bag_spawned.emit(String(bag.name), bag.global_position, bag.rotation.y, bag.display_name, bag.search_time)
 
 
+# What a player who was still loading, or away, missed (Network._catch_up).
+
+## Every bag lying about in the raid (the ones already announced: they have their "Bag12" name).
+func bags() -> Array[LootContainer]:
+	var list: Array[LootContainer] = []
+	for i in range(1, _next_bag):
+		var bag := raid.get_node_or_null("Bag%d" % i) as LootContainer
+		if bag != null and not bag.is_queued_for_deletion():
+			list.append(bag)
+	return list
+
+
+## The ids of the bags that have been emptied.
+func gone_bags() -> Array[String]:
+	var list: Array[String] = []
+	for i in range(1, _next_bag):
+		var bag := raid.get_node_or_null("Bag%d" % i)
+		if bag == null or bag.is_queued_for_deletion():
+			list.append("Bag%d" % i)
+	return list
+
+
+## The key doors that have been unlocked (their node names).
+func open_key_doors() -> Array[String]:
+	var list: Array[String] = []
+	var doors := raid.get_node_or_null("KeyDoors")
+	if doors != null:
+		for door in doors.get_children():
+			if door.get("is_open"):
+				list.append(String(door.name))
+	return list
+
+
+## Every door's state (node name -> 1, -1 or 0).
+func door_states() -> Dictionary:
+	var states := {}
+	var doors := raid.get_node_or_null("Doors")
+	if doors != null:
+		for door in doors.get_children():
+			if door.has_signal("changed"):
+				states[String(door.name)] = int(door.get("state"))
+	return states
+
+
+## The window panes that have been broken (numbers, as `window_broken`).
+func broken_windows() -> Array[int]:
+	var list: Array[int] = []
+	var blocks := raid.get_node_or_null("Level/Blocks")   # untyped: no BoxMap type here (see the top)
+	if blocks != null and blocks.has_method("pane_whole"):
+		for i: int in blocks.call("panes"):
+			if not blocks.call("pane_whole", i):
+				list.append(i)
+	return list
+
+
 ## A shared container by id, or null.
 func container(id: String) -> LootContainer:
 	if id.is_empty() or id.contains("/") or id.contains(".."):
