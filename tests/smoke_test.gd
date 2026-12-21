@@ -9995,6 +9995,9 @@ func _section_pmc_leave() -> void:
 	var walker := _blind_bot(Vector3(0, 0.1, 30))
 	walker.leave_at = 0.0
 	walker._plan_wait = 0.0
+	var way := PackedVector3Array([Vector3(0, 0.5, 30), Vector3(12, 0.5, 30)])
+	_check(walker._reaches(way, Vector3(12.5, 0, 30)) and not walker._reaches(way, Vector3(26, 0, 30)),
+		"an extract whose way stops short (across water) isn't one it can take")
 	var died := [false]
 	walker.health.died.connect(func() -> void: died[0] = true)
 	var bags_before := RaidScope.nodes(main, &"loot_containers").size()
