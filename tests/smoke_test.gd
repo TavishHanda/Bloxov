@@ -3301,6 +3301,17 @@ func _section_hideout_world() -> void:
 	_check((picker_guns.get_node("ak") as Button).disabled and (picker_guns.get_node("sniper") as Button).disabled, "at Ponta level 1 the Hound and Lancer are locked at the range")
 	world.leave_range()
 	Profile.trader_levels["guns"] = Traders.max_level("guns")
+	var use_g := InputEventKey.new()
+	use_g.physical_keycode = KEY_G
+	Keybinds.bind("interact", use_g)
+	world.enter_range()
+	_check(world._range_info.text.contains("G: change gun"), "the range names the use key you've set (%s)" % world._range_info.text)
+	Keybinds.reset_all()
+	# The war table's map left open doesn't wait over the next station's screen.
+	world.open_menu()
+	world.menu.open_map_select()
+	world.close_menu()
+	_check(not world.menu.map_select.visible, "leaving the hideout menu closes the war table's map")
 	world.enter_range()
 	_check(not (picker_guns.get_node("ak") as Button).disabled and not (picker_guns.get_node("sniper") as Button).disabled, "levelling Ponta up opens the Hound and Lancer at the range")
 	world.pick_gun("sniper")
@@ -3885,6 +3896,22 @@ func _section_hideout() -> void:
 		and not ask.get_node("Buttons/FreeKit").visible, "START RAID asks first")
 	(ask.get_node("Buttons/Back") as Button).pressed.emit()
 	_check(not hideout.gear_warning.visible and started[0] == 11, "BACK on the START RAID ask starts nothing")
+	# With OPTIONS left open the ask comes up over it, and Escape closes what's open (starting nothing).
+	hideout.open_options()
+	hideout.confirm_raid(func() -> void: started[0] += 100)
+	_check(hideout.gear_warning.get_index() > hideout.options_window.get_index(), "the START RAID ask comes up over an open OPTIONS window")
+	var esc := InputEventAction.new()
+	esc.action = "ui_cancel"
+	esc.pressed = true
+	hideout._unhandled_input(esc)
+	_check(not hideout.gear_warning.visible and not hideout.options_window.visible and started[0] == 11 and not hideout.close_windows(),
+		"Escape closes the hideout menu's open windows")
+	# A button styled again draws one label, not the old one under the new.
+	var styled := Button.new()
+	for face: Color in [HudStyle.FACE, HudStyle.HAZARD, HudStyle.FACE]:
+		LootUI.style_button(styled, 20, face)
+	_check(styled.draw.get_connections().size() == 1, "a button styled three times draws its label once")
+	styled.free()
 	hideout.confirm_raid(func() -> void: started[0] += 100)
 	(ask.get_node("Buttons/Go") as Button).pressed.emit()
 	_check(not hideout.gear_warning.visible and started[0] == 111, "pressing START RAID on the ask starts it")
@@ -4411,6 +4438,9 @@ func _section_stash_modes() -> void:
 		"picking Riptide on it sets the raid's map, and START RAID shows it (%s)" % hideout._raid_button.text)
 	(hideout.map_select.get_node("Map0") as Button).pressed.emit()
 	_check(hideout._raid_button.text.ends_with(": FRONTLINES"), "and back to Frontlines")
+	hideout._signin_note.text = "Connecting..."
+	hideout._on_connect_failed("Couldn't reach the server.")
+	_check(hideout._signin_note.text == "Couldn't reach the server.", "signing in with the server away says so on the sign-in panel")
 	hideout.map_select.close()
 	RaidMap.scene_path = ""
 	hideout._update_raid_button()
