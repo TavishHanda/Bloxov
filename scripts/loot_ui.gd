@@ -643,7 +643,6 @@ func _remove_if_emptied() -> void:
 		container.queue_free()
 		container = null
 		_rebuild_layout.call_deferred()
-	_update_labels()
 
 
 # --- Dragging ------------------------------------------------------------------

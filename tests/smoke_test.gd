@@ -7486,6 +7486,13 @@ func _section_online_loot() -> void:
 	loot_ui.close()
 	net_raid._update_open_container()
 	_check(net_raid._open == null and not net_raid._dirty, "closing the screen lets the container go")
+	# A late answer about a container we've already left for another isn't opened (letting it go again dropped the new one).
+	var other_box := LootContainer.spawn_bag(main, player.global_position, "Test Bag", [])
+	net_raid._asked = other_box
+	net_raid.on_container_opened("Crate0", [4, 3, []])
+	_check(net_raid._open == null and net_raid._asked == other_box and not loot_ui.visible, "a late answer about another container is left alone")
+	net_raid._asked = null
+	other_box.queue_free()
 
 	# Take something out and drop it at once (0.38.13: a gold watch vanished while swapping backpacks): the game sends
 	# the loot move before the drop, so the server knows it's carried and the drop isn't refused.
@@ -13419,11 +13426,6 @@ func _check_backpack_swap(main: Node, player: Node, loot_ui: LootUI, inv: Invent
 	loot_ui.quick_move(corpse.gear["backpack"], my_bag)
 	_check(inv.equipped("backpack") == my_bag and inv.backpack.stacks.has(my_stuff) and inv.backpack.stacks.size() == my_count and corpse.gear["backpack"].stacks == [their_bag]
 		and corpse.pack.stacks == [gold], "shift+click it back: they swap again")
-	loot_ui.close()
-	corpse.queue_free()
-	inv.backpack.remove(my_stuff)   # (the rest of the test expects the kit as it was)
-	if not had_bag:
-		inv.unequip("backpack")
 	# With no backpack of your own on: a straight move, contents and all (it used to do nothing).
 	var my_pack := inv.backpack
 	inv.equipment["backpack"] = null
@@ -13433,3 +13435,8 @@ func _check_backpack_swap(main: Node, player: Node, loot_ui: LootUI, inv: Invent
 		"shift+click a body's full backpack with none on: you wear it, with what's in it")
 	inv.equipment["backpack"] = my_bag
 	inv.backpack = my_pack
+	loot_ui.close()
+	corpse.queue_free()
+	inv.backpack.remove(my_stuff)   # (the rest of the test expects the kit as it was)
+	if not had_bag:
+		inv.unequip("backpack")

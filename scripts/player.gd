@@ -682,7 +682,7 @@ func cancel_heal() -> bool:
 ## to go back in there, which online (someone else's crate again by then) or in the old backpack lost it.
 func _give_back_heal() -> int:
 	var left := 1
-	if _heal_grid != null:
+	if inventory.grids().has(_heal_grid):
 		left = _heal_grid.add(_heal_item, 1, _heal_marks)
 	for grid in inventory.grids():
 		if left > 0:

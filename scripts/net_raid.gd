@@ -65,7 +65,10 @@ func _ready() -> void:
 	Network.main.enemy_event.connect(on_enemy_event)
 	Network.main.container_opened.connect(on_container_opened)
 	Network.main.items_leaving.connect(_send_container_change)
-	Network.main.container_busy.connect(func(_id: String) -> void: _show_message("Someone else is looting that."))
+	Network.main.container_busy.connect(func(id: String) -> void:
+		if _asked != null and String(_asked.name) == id:
+			_asked = null
+		_show_message("Someone else is looting that."))
 	Network.main.bag_spawned.connect(on_bag_spawned)
 	Network.main.bag_removed.connect(on_bag_removed)
 	Network.main.door_opened.connect(on_door_opened)
@@ -206,6 +209,8 @@ func find_container(id: String) -> LootContainer:
 
 func on_container_opened(id: String, data: Array) -> void:
 	var box := find_container(id)
+	if _asked != null and _asked != box:
+		return   # (a late answer about one we've left for another: closing it would let go of the new one)
 	if box == null:
 		Network.main.close_container()
 		return
