@@ -70,7 +70,7 @@ const ITEMS := {
 	# The second gun of each type (0.36.42, owner 2026-11-20: "2 of each weapon type", names OK'd; numbers are a start,
 	# tuned after playing). They use the ammo of the gun of their type, and that gun's shot sound at their own pitch.
 	"viper": {"name": "Viper", "desc": "Heavy sidearm. Hits almost twice as hard as the Stinger, holds 7 and kicks.", "short": "Viper", "kind": "weapon", "slot": "secondary", "rarity": "uncommon", "w": 2, "h": 1, "stack": 1, "value": 6500, "durability": 700,
-		"model": "viper", "ammo": "pistol_ammo", "auto": false, "damage": 24, "head": 1.8, "rpm": 170, "mag": 7, "reload": 1.4,
+		"model": "viper", "ammo": "pistol_ammo", "auto": false, "damage": 24, "head": 1.8, "rpm": 200, "mag": 7, "reload": 1.4,
 		"spread": 0.3, "hip_spread": 0.55, "move_spread": 1.1, "ads_time": 0.18, "ads_fov": 66.0,
 		"bloom": 0.5, "max_bloom": 1.8, "recoil": 2.4, "recoil_yaw": 0.45, "noise": 30.0, "falloff": [15.0, 40.0, 0.6], "flash": 1.2, "shot_pitch": 0.8,
 		"slots": ["barrel", "sight"]},

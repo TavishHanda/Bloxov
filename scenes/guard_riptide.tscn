@@ -5,6 +5,7 @@
 [node name="Trooper" instance=ExtResource("1_trooper")]
 heals = 1
 burst_size = 3
+shotgun_damage = 0
 accuracy_near = 0.6
 accuracy_far = 0.27
 accuracy_long = 0.16
