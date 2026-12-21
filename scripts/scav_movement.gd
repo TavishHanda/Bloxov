@@ -83,6 +83,8 @@ func _check_stuck(delta: float, desired: Vector3) -> void:
 		_stuck_time += delta
 	else:
 		_stuck_time = maxf(_stuck_time - delta * 2.0, 0.0)
+	if _stuck_time > DOOR_STUCK:
+		_pass_door()
 	if _stuck_time < 1.5:
 		return
 	_stuck_time = 0.0
@@ -106,6 +108,27 @@ func _check_stuck(delta: float, desired: Vector3) -> void:
 		# (0.15.28, owner: lost you up close and got stuck on the way: it still hunts for you, not a quick look)
 		_set_state(State.SEARCH)
 		_start_hunt()
+
+
+## Held up by a door this long (seconds): it deals with it (_pass_door).
+const DOOR_STUCK := 0.4
+
+
+## Walking into a door and getting nowhere. Its paths ignore doors, so along a wall they can run into a leaf standing
+## open (Bon once pushed against one for a minute): it goes through that one for a moment. One you shut in its face
+## while it stood at it: it opens it again, as when it walks up to one.
+func _pass_door() -> void:
+	for i in get_slide_collision_count():
+		var door := get_slide_collision(i).get_collider() as Door
+		if door == null or get_collision_exceptions().has(door):
+			continue
+		if not door.is_open():
+			door.ai_near(self)
+			continue
+		add_collision_exception_with(door)
+		get_tree().create_timer(2.0, false, true).timeout.connect(func() -> void:
+			if is_instance_valid(door) and is_inside_tree():
+				remove_collision_exception_with(door))
 
 
 ## Scav footsteps, so you can hear them coming.

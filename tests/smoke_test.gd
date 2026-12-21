@@ -1704,6 +1704,30 @@ func _section_doors() -> void:
 		await physics_frame
 	_check(door.state == -1, "a scav walking up to a shut door opens it (away from them)")
 	scav.queue_free()
+	# Shut in its face while it stands there, it opens it again; and it doesn't get stuck pushing on a leaf standing open.
+	var here := Vector3(30, 0, 30)   # (on the AI's walkable ground)
+	door.global_position = here
+	door.set_state(0)
+	await _frames(40)
+	var walker := _spawn(SCAV_SCENE, here + Vector3(-0.5, 0.1, -1.0)) as Scav
+	walker.sight_range = 0.0
+	await _frames(40)
+	door.set_state(0)
+	await _frames(30)
+	var walk_to := func(goal: Vector3, frames: int) -> void:
+		for i in frames:
+			walker._wander_dir = Vector3.BACK
+			walker._wander_point = goal
+			walker._patrol_time = 0.0
+			await physics_frame
+	await walk_to.call(here + Vector3(-0.5, 0, 6), 150)
+	_check(door.is_open() and walker.global_position.z > here.z + 0.3, "a door shut in its face: it opens it and walks on")
+	walker.global_position = here + Vector3(-1.9, 0.1, 0.6 * -door.state)
+	walker._path = PackedVector3Array()
+	await walk_to.call(Vector3(here.x + 6.0, 0.0, walker.global_position.z), 120)
+	_check(walker.global_position.x > here.x + 1.5,
+		"a leaf standing open across its way doesn't hold it up (%.1f m)" % (walker.global_position.x - here.x))
+	walker.queue_free()
 	door.queue_free()
 	# Wrecked doors (World art round 3): only a picture, nothing to bump into or press F on.
 	var wreck: Door = (load("res://scenes/door.tscn") as PackedScene).instantiate()
