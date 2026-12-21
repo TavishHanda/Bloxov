@@ -820,7 +820,9 @@ func _update_debug(delta: float) -> void:
 static func controls_text() -> String:
 	var k := func(action: String) -> String:
 		return {"Left mouse": "Click", "Right mouse": "Right-click"}.get(Keybinds.key_of(action), Keybinds.key_of(action))
-	var move := "%s%s%s%s" % [k.call("move_forward"), k.call("move_left"), k.call("move_back"), k.call("move_right")]
+	var moves: Array = ["move_forward", "move_left", "move_back", "move_right"].map(k)
+	# ("WASD", but "Up/Left/Down/Right")
+	var move := ("" if moves.all(func(key: String) -> bool: return key.length() == 1) else "/").join(moves)
 	var line1 := "%s move · Mouse look · %s shoot · %s aim · %s reload · %s knife" % [
 		move, k.call("shoot"), k.call("aim"), k.call("reload"), k.call("melee")]
 	var line2 := "%s sprint · %s jump · %s crouch · %s prone · %s/%s lean · %s search/loot · %s backpack" % [

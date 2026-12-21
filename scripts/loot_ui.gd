@@ -118,11 +118,21 @@ func open_for(target: LootContainer) -> void:
 	container = target
 	visible = true
 	_tabs.visible = player != null
+	if player != null:
+		_footer_hint.text = raid_hint()   # (each time: the keys can be changed mid-raid)
 	show_quests(false)
 	if player != null:
 		player.interactor.blocked = true
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_rebuild_layout()
+
+
+## The raid's hint line, with the keys (or touch buttons) as they are now.
+static func raid_hint() -> String:
+	if TouchInput.active:
+		return "Drag to move or equip · Let go outside the panels to drop · The raid doesn't pause!"
+	return "Drag to move/equip · R rotate · Shift+click quick-move · Right-click for options · %s/%s close · the raid doesn't pause!" % [
+		Keybinds.name_of("inventory"), Keybinds.name_of("interact")]
 
 
 ## Hideout: show the stash opposite your loadout, always open, no dimmed backdrop.
@@ -1499,7 +1509,7 @@ func _build() -> void:
 	footer.add_child(_tabs)
 	_inventory_tab = _tab_button("INVENTORY", false)
 	_quests_tab = _tab_button("QUESTS", true)
-	_footer_hint = _small("Drag to move/equip · R rotate · Shift+click quick-move · Right-click for options · %s/%s close · the raid doesn't pause!" % [Keybinds.name_of("inventory"), Keybinds.name_of("interact")])
+	_footer_hint = _small("")
 	footer.add_child(_footer_hint)
 	_close_button = Button.new()
 	_close_button.text = "CLOSE"

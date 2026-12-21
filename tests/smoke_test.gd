@@ -4520,6 +4520,16 @@ func _section_keybinds() -> void:
 	_check(press.is_action_pressed("interact"), "G works as use, even with Shift held (sprinting)")
 	_check("G search/loot" in (load("res://scripts/hud.gd") as Script).call("controls_text"),
 		"the pause menu's controls list shows the rebound key (G search/loot, 0.40.4)")
+	_check(LootUI.raid_hint().contains("Tab/G close"), "so does the inventory's hint line (%s)" % LootUI.raid_hint())
+	var up_key := InputEventKey.new()
+	up_key.physical_keycode = KEY_UP
+	Keybinds.bind("move_forward", up_key)
+	_check("Up/A/S/D move" in (load("res://scripts/hud.gd") as Script).call("controls_text"), "arrow keys aren't run together in that list")
+	var aim_was := PromptHUD.cancel_key()
+	var x_key := InputEventKey.new()
+	x_key.physical_keycode = KEY_X
+	Keybinds.bind("aim", x_key)
+	_check(aim_was == "mouse" and PromptHUD.cancel_key() == "X", "the TO CANCEL hint shows the right mouse button, or Aim's key once it's moved")
 	var r := InputEventKey.new()
 	r.physical_keycode = KEY_R
 	var swap := Keybinds.bind("interact", r)
