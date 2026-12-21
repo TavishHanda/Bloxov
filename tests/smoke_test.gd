@@ -1704,6 +1704,34 @@ func _section_doors() -> void:
 		await physics_frame
 	_check(door.state == -1, "a scav walking up to a shut door opens it (away from them)")
 	scav.queue_free()
+	# Shut in its face while it stands there, it opens it again; and it doesn't get stuck pushing on a leaf standing open.
+	var here := Vector3(30, 0, 30)   # (on the AI's walkable ground)
+	door.global_position = here
+	door.set_state(0)
+	for i in 40:
+		await physics_frame
+	var walker := _spawn(SCAV_SCENE, here + Vector3(-0.5, 0.1, -1.0)) as Scav
+	walker.sight_range = 0.0
+	walker._wander_time = 99.0   # (stands there)
+	for i in 40:
+		await physics_frame
+	door.set_state(0)
+	for i in 30:
+		await physics_frame
+	var walk_to := func(goal: Vector3, frames: int) -> void:
+		for i in frames:
+			walker._wander_dir = Vector3.BACK
+			walker._wander_point = goal
+			walker._patrol_time = 0.0
+			await physics_frame
+	await walk_to.call(here + Vector3(-0.5, 0, 6), 150)
+	_check(door.is_open() and walker.global_position.z > here.z + 0.3, "a door shut in its face: it opens it and walks on")
+	walker.global_position = here + Vector3(-1.9, 0.1, 0.6 * -door.state)
+	walker._path = PackedVector3Array()
+	await walk_to.call(Vector3(here.x + 6.0, 0.0, walker.global_position.z), 180)
+	_check(walker.global_position.x > here.x + 1.5,
+		"a leaf standing open across its way doesn't hold it up (%.1f m)" % (walker.global_position.x - here.x))
+	walker.queue_free()
 	door.queue_free()
 	# Wrecked doors (World art round 3): only a picture, nothing to bump into or press F on.
 	var wreck: Door = (load("res://scenes/door.tscn") as PackedScene).instantiate()
@@ -8921,6 +8949,10 @@ func _section_ai_cleanup() -> void:
 	scav._windup_left = scav.melee_windup * 0.5
 	scav._fight(0.016, false, player.global_position - scav.global_position, 25.0)
 	_check(scav._windup_left <= 0.0, "a bash cut off by losing sight is dropped, not frozen (%.2f left)" % scav._windup_left)
+	scav._windup_left = scav.melee_windup * 0.5
+	scav._set_state(Scav.State.IDLE)
+	_check(scav._windup_left <= 0.0, "...and when whoever it was bashing is gone")
+	scav._set_state(Scav.State.ENGAGE)
 	# A heal throws away pinning-down time left over, so it doesn't fire at an old spot afterwards.
 	scav._suppress_left = 2.0
 	scav._start_heal()
@@ -10151,6 +10183,9 @@ func _section_pmc_leave() -> void:
 	var walker := _blind_bot(Vector3(0, 0.1, 30))
 	walker.leave_at = 0.0
 	walker._plan_wait = 0.0
+	var way := PackedVector3Array([Vector3(0, 0.5, 30), Vector3(12, 0.5, 30)])
+	_check(walker._reaches(way, Vector3(12.5, 0, 30)) and not walker._reaches(way, Vector3(26, 0, 30)),
+		"an extract whose way stops short (across water) isn't one it can take")
 	var died := [false]
 	walker.health.died.connect(func() -> void: died[0] = true)
 	var bags_before := RaidScope.nodes(main, &"loot_containers").size()
@@ -11535,6 +11570,17 @@ func _section_volt() -> void:
 			if volt.at_spot != spots[0]:
 				break
 	_check(visited.size() >= 2 and volt.at_spot != spots[0], "calm, he moves on to another spot on his tower after a while")
+	# (Setting off in the middle of a far AI's slow step doesn't put him back where he was once he's there.)
+	volt._lod_glide_start(volt.global_position + Vector3(0.1, 0, 0), volt.rotation.y)
+	var left_at := volt.global_position
+	volt._go_to(spots[0] if volt.at_spot != spots[0] else spots[1])
+	for i in 600:
+		await physics_frame
+		if volt.going_to == null:
+			break
+	await _frames(10)
+	_check(volt.going_to == null and volt._glide_frame == 0 and volt._flat(volt.global_position - left_at).length() > 2.0,
+		"at his new lookout he stays there")
 	volt.sight_range = eyes
 	volt._settle_on(spots[0])
 	volt.global_position = spots[0].global_position
@@ -11560,8 +11606,14 @@ func _section_volt() -> void:
 	volt._settle_on(spots[0])
 	volt.global_position = player.global_position + Vector3(0, 0.1, 8)
 	_face_player(volt)
-	for i in 30:
+	volt._prep_left = 0.5   # (a fresh sighting: he lines the shot up first)
+	var pistol_shots := [0]
+	var count_shot := func(_end: Vector3) -> void: pistol_shots[0] += 1
+	volt.fired.connect(count_shot)
+	for i in 60:
 		await physics_frame
+	volt.fired.disconnect(count_shot)
+	_check(pistol_shots[0] > 0, "backing off, he fires his pistol")
 	_check(volt.sidearm_out and volt.carried_gun == "pistol" and volt.going_to != null
 		and volt.glint_strength(player.camera.global_position) == 0.0,
 		"someone close: out comes his pistol (no glint) and he backs off to the far side")
@@ -12054,6 +12106,33 @@ func _section_ai_vault() -> void:
 		"a scav's path goes round low cover, not over it (%s)" % [path])
 	scav.queue_free()
 	wall.queue_free()
+	# A low platform its path goes over (a carousel's floor): it steps up onto it instead of pushing against the edge.
+	var platform := StaticBody3D.new()
+	platform.add_to_group(NavBaker.SOURCE_GROUP)
+	var slab := CollisionShape3D.new()
+	slab.shape = BoxShape3D.new()
+	(slab.shape as BoxShape3D).size = Vector3(8, 0.35, 8)
+	platform.add_child(slab)
+	main.add_child(platform)
+	platform.global_position = Vector3(-20, 0.175, 28)
+	await physics_frame
+	nav._bake()
+	await nav.baked
+	for i in 3:
+		await physics_frame
+	var stepper := _spawn(SCAV_SCENE, Vector3(-20, 0.1, 21.5)) as Scav
+	stepper.sight_range = 0.0
+	for i in 300:
+		stepper._wander_dir = Vector3.BACK
+		stepper._wander_point = Vector3(-20, 0.35, 29)
+		stepper._patrol_time = 0.0
+		await physics_frame
+		if stepper.global_position.y > 0.3 and stepper.global_position.z > 26.0:
+			break
+	_check(stepper.global_position.y > 0.3 and stepper.global_position.z > 26.0,
+		"a scav steps up onto a low platform its path goes over (%.1v)" % stepper.global_position)
+	stepper.queue_free()
+	platform.queue_free()
 	await physics_frame
 	nav._bake()
 	await nav.baked

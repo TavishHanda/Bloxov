@@ -79,7 +79,7 @@ func _ready() -> void:
 	zone.position.y = size.y * 0.5
 	sensor.add_child(zone)
 	add_child(sensor)
-	sensor.body_entered.connect(_on_ai_near)
+	sensor.body_entered.connect(ai_near)
 	_place_shapes()
 	set_physics_process(false)
 	_draw_less()
@@ -210,7 +210,7 @@ func use(from: Vector3) -> void:
 
 
 ## The AI walked up to it: open it away from them (offline, or on the server; players' copies wait to be told).
-func _on_ai_near(body: Node3D) -> void:
+func ai_near(body: Node3D) -> void:
 	if is_open() or Network.main.in_online_raid():
 		return
 	set_state(_away_from(body.global_position))
