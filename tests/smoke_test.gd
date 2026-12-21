@@ -9225,7 +9225,8 @@ func _section_pmc_fights_ai() -> void:
 	await _ticks_until(func() -> bool: return scav.state in [Scav.State.ALERT, Scav.State.ENGAGE], 240)
 	_check(scav._target == bot and scav.state in [Scav.State.ALERT, Scav.State.ENGAGE],
 		"a scav spots an AI PMC and goes for it (%s, far from any player: slow ticks %s)" % [Scav.State.keys()[scav.state], scav._lod_far])
-	await _ticks_until(func() -> bool: return bot.health.current < bot_hp, 600)
+	# (up to 30 s: about 1 fight in 60 went its first 10 s without a hit, on luck alone)
+	await _ticks_until(func() -> bool: return bot.health.current < bot_hp, 1800)
 	_check(bot.health.current < bot_hp and bot._target == scav and bot.state in [Scav.State.ALERT, Scav.State.ENGAGE],
 		"its shots hurt the bot (%d -> %d HP) and the bot turns on it (%s)" % [bot_hp, bot.health.current, Scav.State.keys()[bot.state]])
 	scav.free()
