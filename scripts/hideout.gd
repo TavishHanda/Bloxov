@@ -2665,7 +2665,6 @@ func _build_phone_nav() -> void:
 	phone_nav = HBoxContainer.new()
 	phone_nav.name = "PhoneNav"
 	phone_nav.add_theme_constant_override("separation", 4)
-	phone_nav.visible = GameSettings.is_phone()
 	for spec: Array in [["gear", "GEAR"], ["traders", "TRADERS"], ["characters", "CHARS"], ["craft", "CRAFT"], ["shop", "SHOP"], ["record", "RECORD"]]:
 		var id: String = spec[0]
 		var button := Button.new()
@@ -2680,6 +2679,16 @@ func _build_phone_nav() -> void:
 		_nav_buttons[id] = button
 	_top_row.add_child(phone_nav)
 	_top_row.move_child(phone_nav, _money_label.get_index() + 1)
+	_show_phone_nav(GameSettings.is_phone())
+
+
+## With the tabs on it the bar has no room to spare (START RAID ran off the screen): the CHARS and SHOP tabs stand in
+## for those two buttons, and everything sits closer together.
+func _show_phone_nav(on: bool) -> void:
+	phone_nav.visible = on
+	character_button.visible = not on
+	_shop_button.visible = not on
+	_top_row.add_theme_constant_override("separation", 8 if on else 18)
 
 
 func show_screen(id: String) -> void:
