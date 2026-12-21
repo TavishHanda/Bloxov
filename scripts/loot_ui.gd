@@ -192,6 +192,7 @@ func close(recapture := true) -> void:
 	if not visible:
 		return
 	_cancel_drag()
+	_menu.hide()   # (or its right-click menu stayed up over the raid or the end screen, and still worked)
 	visible = false
 	container = null
 	_clear_views()
@@ -211,6 +212,7 @@ func _process(_delta: float) -> void:
 	# Walked away (or the bag was emptied): keep your inventory open, drop the container.
 	if container != null and (not is_instance_valid(container) or container.global_position.distance_to(player.global_position) > 3.5):
 		_cancel_drag()
+		_menu.hide()   # (its choices could be for something in what you just left)
 		container = null
 		_rebuild_layout()
 
@@ -1271,6 +1273,7 @@ func _update_labels() -> void:
 
 func _clear_views() -> void:
 	_views.clear()
+	hover_view = null
 	for box in [_other_box, _player_box, _carried_box]:
 		for child in box.get_children():
 			box.remove_child(child)

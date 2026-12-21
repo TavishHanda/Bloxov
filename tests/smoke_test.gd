@@ -9994,7 +9994,9 @@ func _section_hud() -> void:
 	escape.physical_keycode = KEY_ESCAPE
 	escape.pressed = true
 	loot_ui.open_for(null)
+	loot_ui._menu.popup()
 	hud._input(escape)
+	_check(not loot_ui._menu.visible, "closing the inventory takes its right-click menu with it")
 	hud._process(0.0)
 	_check(not loot_ui.visible and not hud.menu.visible and hud.resume_pending, "Escape closes the inventory, back to playing (no pause menu)")
 	hud._input(escape)
