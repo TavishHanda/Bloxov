@@ -8092,6 +8092,20 @@ func _section_old_bloxov() -> void:
 	world.break_window(1)
 	world.break_window(1)
 	_check(broken_sent == [1] and not glass.pane_whole(1), "the server breaks a pane once and tells the raid (%s)" % [broken_sent])
+	# An AI's shot breaks glass on the server only: the raid is told of that one too.
+	var third := glass._pane_transform(2)
+	var hit_panes := BoxMap.break_window_along(glass, third.origin + third.basis.z * 0.3, third.origin - third.basis.z * 0.3, false)
+	_check(hit_panes == 2 and broken_sent == [1, 2], "a pane an AI's shot breaks is sent to the raid (%s)" % [broken_sent])
+	# A shot in one window and out of another breaks both.
+	var two := BoxMap.new()
+	two.window_panes = PackedFloat32Array([0, 1, 0, 1, 1, 0, 0, 1, -4, 1, 1, 0])
+	world.raid.add_child(two)
+	two.global_position = Vector3(0, 300, 0)
+	await physics_frame
+	await physics_frame
+	BoxMap.break_window_along(two, Vector3(0, 301, 3), Vector3(0, 301, -8), false)
+	_check(not two.pane_whole(0) and not two.pane_whole(1), "a shot through two windows breaks both")
+	two.free()
 	# The ghost cloth over the bunker ramp (0.18.6, owner): it fades once someone goes through it.
 	var cloth := world.raid.find_child("GhostCloth", true, false) as GhostCloth
 	var walker := CharacterBody3D.new()
