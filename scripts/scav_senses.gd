@@ -93,7 +93,8 @@ func _set_investigate_limit() -> void:
 ## there taking shots from high up. Bosses spot you from 60 m and shoot to 80: shot from in between, they never saw who
 ## it was and never fired back.)
 func _sight_reach() -> float:
-	return maxf(sight_range, shoot_range) if state in [State.ALERT, State.ENGAGE] else sight_range
+	var reach := maxf(sight_range, shoot_range) if state in [State.ALERT, State.ENGAGE] else sight_range
+	return minf(reach, Look.sight_limit(self))   # (nobody sees through the fog)
 
 
 ## Fills the spot meter while the target is in view (by distance, stance, movement); true once it's noticed.

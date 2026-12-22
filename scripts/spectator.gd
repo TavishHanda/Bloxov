@@ -140,6 +140,7 @@ func start(peer: int) -> bool:
 		camera.name = "SpectatorCamera"
 		camera.fov = FOV
 		body.get_parent().add_child(camera)
+		Look.limit_camera(camera, 10.0)   # (it sits a few metres behind their eyes)
 	update_camera()
 	camera.make_current()
 	visible = true

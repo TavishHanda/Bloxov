@@ -1123,7 +1123,7 @@ func _player_in_fight() -> bool:
 		return true
 	for node in RaidScope.nodes(self, &"player"):
 		var someone := node as Player
-		if someone != null and not someone.out_of_fight() and someone.global_position.distance_to(global_position) < sight_range:
+		if someone != null and not someone.out_of_fight() and someone.global_position.distance_to(global_position) < minf(sight_range, Look.sight_limit(self)):
 			return true
 	return false
 
