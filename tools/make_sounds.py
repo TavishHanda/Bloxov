@@ -1460,6 +1460,35 @@ def main_meds():
     write("items/pills.wav", pills())
 
 
+def _resonate(xs, freq, q):
+    """A band-pass (two-pole) round `freq` Hz; `freq` may be a list, one value per sample, for a band that drifts."""
+    out, x1, x2, y1, y2 = [], 0.0, 0.0, 0.0, 0.0
+    for i, x in enumerate(xs):
+        w = 2 * math.pi * (freq[i] if isinstance(freq, list) else freq) / RATE
+        alpha = math.sin(w) / (2 * q)
+        y = (alpha * (x - x2) + 2 * math.cos(w) * y1 - (1 - alpha) * y2) / (1 + alpha)
+        x2, x1, y2, y1 = x1, x, y1, y
+        out.append(y)
+    return out
+
+
+def raid_air():
+    """(0.40.71) The raid's background noise: open air over a dead town. A soft band of wind that breathes slowly and a
+    little hiss on top, kept where laptop and phone speakers can play it (the old wind is mostly too deep to hear)."""
+    random.seed(4000)
+    n = length(16.5)
+    swell = [0.7 + 0.2 * math.sin(2 * math.pi * i / n * 3 + 0.7) + 0.1 * math.sin(2 * math.pi * i / n * 7) for i in range(n)]
+    body = _resonate(noise(n), 320, 0.7)
+    air = _resonate(noise(n), 900, 0.8)
+    hiss = _highpass(noise(n, 0.4), 0.6)
+    return _seamless([(b + a * 0.45 * g + h * 0.04) * g for b, a, h, g in zip(body, air, hiss, swell)], 1.5)
+
+
+def main_raid_air():
+    (OUT / "ambience").mkdir(exist_ok=True)
+    write("ambience/raid_air.wav", raid_air())
+
+
 if __name__ == "__main__":
     main()
     main_sound_update()
@@ -1471,3 +1500,4 @@ if __name__ == "__main__":
     main_lively()
     main_riptide()
     main_meds()
+    main_raid_air()

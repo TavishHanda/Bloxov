@@ -1,9 +1,12 @@
 class_name Ambience
 extends Node
-## The raid's background sound (Sound update 0.20.5), for the local player only: wind outdoors, birds and insects in
+## The raid's background sound (Sound update 0.20.5), for the local player only: a steady background noise (0.40.71),
+## wind outdoors, birds and insects in
 ## the woods, the creek and the waterfall where they are, the war rumbling far off now and then, and a quiet room
 ## tone indoors. Everything fades smoothly as you move; it all goes through the Ambience bus.
 
+## The background noise of a raid (0.40.71, owner): steady open air, fainter indoors. The Ambience slider mutes it.
+const RAID_AIR := preload("res://audio/ambience/raid_air.wav")
 const WIND := preload("res://audio/ambience/wind.wav")
 const WOODS := preload("res://audio/ambience/woods.wav")
 const CREEK := preload("res://audio/ambience/creek.wav")
@@ -21,6 +24,7 @@ const BUNKER_BED_DB: Array[float] = [-31.0, -35.0, -34.0]
 const BUNKER_BED_PITCH: Array[float] = [0.997, 1.0, 1.003]
 const BUS := &"Ambience"
 ## Loudness (dB) of each at full: quiet, under the game.
+const AIR_DB := -25.0   # (about 10 dB under your own walking step; it is noise, so keep it low)
 const WIND_DB := -22.0
 const WOODS_DB := -20.0
 const ROOM_DB := -30.0
@@ -41,6 +45,7 @@ const STEP_DUCK_DB := -2.5
 var listener: Node3D
 ## True in the hideout: only the steady bunker beds (no wind, birds, water or war down there).
 var bunker := false
+var _air: AudioStreamPlayer
 var _wind: AudioStreamPlayer
 var _woods: AudioStreamPlayer
 var _room: AudioStreamPlayer
@@ -79,6 +84,8 @@ static func start_bunker(parent: Node) -> Ambience:
 func _ready() -> void:
 	Hearing.bus(BUS)
 	_rumble_left = _dice.randf_range(15.0, 40.0)
+	if not bunker:
+		_air = _loop(RAID_AIR)
 	_wind = _loop(WIND)
 	_woods = _loop(WOODS)
 	_room = _loop(ROOM)
@@ -162,6 +169,7 @@ func _process(delta: float) -> void:
 				_creek.play()
 		_woods_level = clampf(float(map.trees_near(listener.global_position, WOODS_RADIUS)) / WOODS_FULL, 0.0, 1.0) if map else 0.0
 	_duck(delta)
+	_fade(_air, db_to_linear(AIR_DB) * (0.3 if indoors else 1.0) * db_to_linear(_duck_db), delta)
 	_fade(_wind, db_to_linear(WIND_DB) * (0.25 if indoors else 1.0) * db_to_linear(_duck_db), delta)
 	_fade(_woods, db_to_linear(WOODS_DB) * _woods_level * (0.3 if indoors else 1.0) * db_to_linear(_duck_db), delta)
 	_fade(_room, (db_to_linear(ROOM_DB) if indoors else 0.0) * db_to_linear(_duck_db), delta)
