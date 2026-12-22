@@ -426,7 +426,7 @@ static func gear_pile_look(title: String) -> String:
 	return String(GEAR_PILES.get(title, "gear_pile" if title.ends_with("'s Body") else "gear_pile_olive" if title.ends_with(" Body") else ""))
 
 
-## Drops a bag in the world holding `contents` ([id, count] pairs, or ItemStacks). Bodies and dropped items.
+## Drops a bag in the world holding `contents` ([id, count] pairs, or ItemStacks): a body (dropped items: GroundItem).
 ## A body (`body`) gets gear slots: the first gun/armor/backpack for each slot goes there, the rest in its pockets.
 ## `pack_contents` (ItemStacks, bodies only, 0.38.9): what was in the backpack it wore; it stays in that backpack
 ## (where it was, if it still fits), and anything that doesn't fit goes in the pockets.
@@ -494,17 +494,6 @@ func _put_in_pack(stack: ItemStack) -> bool:
 		stack.set_spot(Vector2i(spot[0], spot[1]), spot[2])
 	pack.place(stack)
 	return true
-
-
-## Dropped items go on the pile already at your feet, not a new bag each time (owner, 0.15.16: "really
-## cluttered"). The "Dropped Items" bag within 2.5 m of `pos` in this raid, or null.
-static func pile_near(world: Node, pos: Vector3) -> LootContainer:
-	for node in RaidScope.nodes(world, &"loot_containers"):
-		var bag := node as LootContainer
-		if (bag != null and bag.remove_when_empty and bag.gear.is_empty() and bag.display_name == "Dropped Items"
-				and not bag.is_queued_for_deletion() and bag.global_position.distance_to(pos) < 2.5):
-			return bag
-	return null
 
 
 ## Adds stacks to this bag, with more rows when they don't fit.

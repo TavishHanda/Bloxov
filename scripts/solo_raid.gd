@@ -77,7 +77,7 @@ static func capture(raid: Raid) -> Dictionary:
 		"crouch": player.is_crouching, "health": player.health.current,
 		"loadout": Profile.capture_inventory(player.inventory), "worth": raid.kit_worth(),
 		"kills": Quests.raid_kills.duplicate(true), "marks": Quests.raid_marks.duplicate(),
-		"extracts": raid.open_names(), "boxes": {}, "bags": [], "doors": [], "switches": [], "bosses_gone": [],
+		"extracts": raid.open_names(), "boxes": {}, "bags": [], "ground": [], "doors": [], "switches": [], "bosses_gone": [],
 	}
 	for node in RaidScope.nodes(raid, &"loot_containers"):
 		var box := node as LootContainer
@@ -87,6 +87,10 @@ static func capture(raid: Raid) -> Dictionary:
 			data["bags"].append([box.global_position, box.rotation.y, box.display_name, box.search_time, box.searched, box.net_data()])
 		elif box.searched:
 			data["boxes"][String(world.get_path_to(box))] = box.net_data()
+	for node in RaidScope.nodes(raid, GroundItem.GROUP):
+		var item := node as GroundItem
+		if not item.is_queued_for_deletion():
+			data["ground"].append([item.global_position, item.rotation.y, GroundItem.data_of(item.stack)])
 	for node in RaidScope.nodes(raid, KeyDoor.GROUP):
 		if (node as KeyDoor).is_open:
 			data["doors"].append(String(world.get_path_to(node)))
@@ -112,6 +116,10 @@ static func restore_map(raid: Raid, data: Dictionary) -> void:
 		box.rotation.y = bag[1]
 		box.load_net_data(bag[5])
 		box.searched = bag[4]
+	for item: Array in data.get("ground", []):
+		var stack := GridInventory.data_stack(item[2])
+		if stack != null:
+			GroundItem.lay(world, item[0], stack, item[1])
 	for path: String in data["doors"]:
 		var door := world.get_node_or_null(path) as KeyDoor
 		if door != null:

@@ -760,6 +760,9 @@ func _on_hit_confirmed(_killed: bool, headshot: bool) -> void:
 
 ## Online, containers are shared: the raid asks the server first (NetRaid opens the screen when it says yes).
 func _on_container_opened(container: LootContainer) -> void:
+	if container is GroundItem:   # (a dropped item: your inventory, with everything on the ground near you listed)
+		loot_ui.open_for(null)
+		return
 	Quests.searched(container)   # (visit quests, 0.31.15; online the server notes it too, and its count is the one)
 	var net_raid := get_node_or_null("../NetRaid") as NetRaid
 	if (Network.main.in_online_raid() or Network.main.rejoining()) and net_raid != null:

@@ -45,6 +45,7 @@ static func warm_up(camera: Camera3D) -> void:
 	if DisplayServer.get_name() != "headless":
 		for look: String in ["gear_pile", "gear_pile_olive", "gear_pile_boss"]:
 			holder.add_child(GearPile.build(look))
+		holder.add_child(GroundItemLook.build(ItemStack.new("medkit")))   # (every dropped item shares its material)
 	_free_after(holder, 0.5)
 
 
