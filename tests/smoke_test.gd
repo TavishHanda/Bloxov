@@ -17,7 +17,7 @@ extends SceneTree
 
 ## Every section, in the order they run.
 const SECTIONS: Array[String] = [
-	"shoot", "reload", "ads", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam",
+	"shoot", "reload", "ads", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam",
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "ladder", "prone", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
@@ -8695,6 +8695,21 @@ func _section_park() -> void:
 		and String(volt_entry[0]["scene"]).ends_with("boss_volt.tscn") and int(volt_entry[0]["guards"]) == 2
 		and int(spawner_meta.get("snipers", -1)) == 0,
 		"the park has Volt and two spotters (its perches are his: no sniper scavs), every perch with a spot below for them")
+	# 0.40.66 (owner: "that map is a sniper haven so make sure most ai stay inside"; Volt's guards and troops approved).
+	var insides := {}
+	var guard_posts := {}
+	for m in map.get_node("EnemySpawns").get_children():
+		if m.has_meta("building"):
+			insides[String(m.get_meta("building"))] = true
+		if m.has_meta("volt_guard"):
+			guard_posts[int(m.get_meta("volt_guard"))] = true
+	var posts: Array = spawner_meta["troops"][0]["posts"]
+	_check(spawner_meta["shelter"] and float(spawner_meta["indoor_chance"]) >= 0.9 and insides.size() >= 20,
+		"the park's AI start and stay inside: %d buildings with spots for them" % insides.size())
+	_check(posts.size() == 8 and posts.filter(func(p: Array) -> bool: return int(p[0]) == 0).size() == 4
+		and posts.all(func(p: Array) -> bool: return insides.has(p[1])) and int(spawner_meta["scav_budget"]) == 23,
+		"Volt's 8 troops (4 at the start, 2 at 3:20, 2 at 6:40) come in for 8 of the park's scavs")
+	_check(volt_entry[0]["tower_guards"] == ["shotgun", "smg"] and guard_posts.size() == 2, "two guards on Volt's tower, a Mauler and a Wasp")
 	_check(map.find_children("*", "Area3D", true, false).any(func(a: Node) -> bool: return a is SwimZone),
 		"the park's lake is swimmable")
 	# Art step 1 (make_park.py): every drawn surface is a textured model on the park's own atlas, the gray boxes
@@ -12205,6 +12220,8 @@ func _section_volt() -> void:
 	var eyes := volt.sight_range
 	volt.sight_range = 1.0   # (nobody in sight)
 	volt._spot_left = 0.0
+	var his_spotters := volt.spotters
+	volt.spotters = []   # (nor any word from them)
 	var visited := {spots[0]: true}
 	for i in 600:
 		await physics_frame
@@ -12214,32 +12231,62 @@ func _section_volt() -> void:
 				break
 	_check(visited.size() >= 2 and volt.at_spot != spots[0], "calm, he moves on to another spot on his tower after a while")
 	# (Setting off in the middle of a far AI's slow step doesn't put him back where he was once he's there.)
+	volt._settle_on(spots[2])
+	volt.global_position = spots[2].global_position
 	volt._lod_glide_start(volt.global_position + Vector3(0.1, 0, 0), volt.rotation.y)
 	var left_at := volt.global_position
-	volt._go_to(spots[0] if volt.at_spot != spots[0] else spots[1])
+	volt._go_to(spots[0])
 	for i in 600:
 		await physics_frame
 		if volt.going_to == null:
 			break
-	await _frames(10)
-	_check(volt.going_to == null and volt._glide_frame == 0 and volt._flat(volt.global_position - left_at).length() > 2.0,
-		"at his new lookout he stays there")
+	await _frames(45)
+	_check(volt.going_to == null and volt._flat(volt.global_position - left_at).length() > 2.0, "at his new lookout he stays there")
+	# 0.40.66 (owner: not close to the edge that often, never standing still on it): calm, he stands back from the rail.
+	volt._settle_on(spots[0])
+	volt._spot_left = 60.0
+	await _frames(90)
+	_check(volt.global_position.z > spots[0].global_position.z + 1.2, "calm at a lookout, he stands back from the rail")
+	volt._step_up_to_rail(2.0)
+	var stood := 0.0
+	var stood_at := volt.global_position
+	var longest := 0.0
+	var up := false
+	for i in 110:
+		await physics_frame
+		up = up or volt.global_position.z < spots[0].global_position.z - 0.4
+		stood += 1.0 / 60.0
+		if volt.global_position.distance_to(stood_at) > 0.3:
+			stood_at = volt.global_position
+			stood = 0.0
+		longest = maxf(longest, stood)
+	_check(up and longest < 1.2, "looking over the rail he keeps moving from side to side (%.1f s on one spot at most)" % longest)
 	volt.sight_range = eyes
+	volt.spotters = his_spotters
 	volt._settle_on(spots[0])
 	volt.global_position = spots[0].global_position
 	_face_player(volt)
 	volt._alert(player.global_position, 0.0)
 	var first := [-1.0]
 	var t := [0.0]
-	volt.fired.connect(func(_end: Vector3) -> void: first[0] = t[0] if first[0] < 0.0 else first[0])
+	var shot_from := [Vector3.ZERO]
+	volt.fired.connect(func(_end: Vector3) -> void:
+		if first[0] < 0.0:
+			first[0] = t[0]
+			shot_from[0] = volt.global_position)
+	var ran_to: Marker3D = null
 	var glinted := false
 	for i in 150:
 		await physics_frame
 		t[0] += 1.0 / 60.0
 		glinted = glinted or volt.glint_strength(player.camera.global_position) >= 0.9
+		if ran_to == null and volt.going_to != null:
+			ran_to = volt.going_to
 	_check(first[0] >= 0.95 and glinted, "his scope glints while he aims, and his first shot comes a second in (%.2f s)" % first[0])
-	_check(volt.going_to == null and volt.at_spot == spots[0], "fighting someone he can see, he stays at his lookout")
-	_check(volt.global_position.z < spots[0].global_position.z - 0.4, "in a fight he steps up to the rail, to see down over it")
+	_check(shot_from[0].z < spots[0].global_position.z - 0.3, "in a fight he steps up to the rail to shoot, to see down over it")
+	_check(ran_to != null and ran_to != spots[0], "after his shot he runs to another lookout")
+	volt._settle_on(spots[0])
+	volt.global_position = spots[0].global_position
 	# 0.40.47 (owner: "when he gets shot, he just runs away, he doesn't even shoot back"): he fires back, then moves to
 	# another lookout that can see the shooter, and is back on them.
 	volt._fire_timer = 1.0
@@ -12293,6 +12340,18 @@ func _section_volt() -> void:
 	await physics_frame
 	_check(not volt.sidearm_out and volt.carried_gun == "arclight" and volt.shot_damage == 0,
 		"settled with nobody close, the rifle comes back")
+	# His troops and tower guards (0.40.66, numbers approved by the owner 2026-12-22).
+	var crew := {}
+	for kind in ["troop_volt", "guard_volt"]:
+		var one := (load("res://scenes/%s.tscn" % kind) as PackedScene).instantiate() as Scav
+		crew[kind] = [one.get_node("Health").max_health, one.armor, one.helmet, one.heals, one.shot_damage, one.burst_size,
+			snappedf(one.accuracy_near, 0.01), snappedf(one.accuracy_far, 0.01), one.min_drops, one.max_drops,
+			snappedf(one.weapon_drop_chance, 0.01), one.net_kind, NetRaid.ENEMY_SCENES[one.net_kind].resource_path.get_file().get_basename() == kind]
+		one.free()
+	_check(str(crew["troop_volt"]) == str([80, "armor_light", "helmet_basic", 1, 16, 3, 0.7, 0.38, 1, 3, 0.2, 8, true]),
+		"Volt's troops: 80 health, light armor, one heal, a bit weaker than Raiders (%s)" % [crew["troop_volt"]])
+	_check(str(crew["guard_volt"]) == str([150, "armor_light", "helmet_good", 1, 18, 4, 0.85, 0.5, 2, 4, 1.0, 9, true]),
+		"Volt's guards: 150 health, a Combat Helmet, a Raider's aim, always drop their gun (%s)" % [crew["guard_volt"]])
 	# What a spotter sees, he goes to look at.
 	volt._settle_on(spots[2])
 	volt.global_position = spots[2].global_position
@@ -12307,6 +12366,63 @@ func _section_volt() -> void:
 		"a spotter that sees you puts Volt on you: he heads for the side of his tower that looks your way")
 	for node: Node in [volt, tower] + guards + spots:
 		node.queue_free()
+	player.health.heal(player.health.max_health)
+	await physics_frame
+
+
+func _section_shelter() -> void:
+	# 0.40.66 (owner, the park): AI in the open run for a building or cover and don't walk out to far-off trouble.
+	var here := player.global_position + Vector3(0, 0, 48)
+	var ai := (load(SCAV_SCENE) as PackedScene).instantiate() as Scav
+	main.add_child(ai)
+	ai.global_position = here + Vector3(0, 0.1, 0)
+	ai.shelter = true
+	await _frames(5)
+	_check(ai._in_the_open(), "with no roof over it, it knows it's in the open")
+	# A roof 14 m off, its "building".
+	var roof := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(8, 0.3, 8)
+	shape.shape = box
+	roof.add_child(shape)
+	main.add_child(roof)
+	roof.global_position = here + Vector3(14, 4, 0)
+	var rooms: Array[Vector3] = [here + Vector3(14, 0, 0), here + Vector3(16, 0, 2)]
+	ai.shelter_buildings = [rooms]
+	var eyes := ai.sight_range
+	ai.sight_range = 1.0
+	ai._wander_dir = Vector3.ZERO
+	ai._wander_time = 5.0
+	var fastest := 0.0
+	var inside := false
+	for i in 480:
+		await physics_frame
+		fastest = maxf(fastest, ai._flat(ai.velocity).length())
+		if not ai._in_the_open():
+			inside = true
+			break
+	_check(inside and fastest > ai.move_speed * 0.9, "calm but out in the open, it runs straight inside (%.1f m/s)" % fastest)
+	ai.hear_noise(ai.global_position + Vector3(0, 0, 45), 200.0, true)
+	_check(inside and ai.state != Scav.State.INVESTIGATE, "inside, it doesn't walk out to a gunshot 45 m off")
+	ai._set_state(Scav.State.IDLE)
+	ai.hear_noise(ai.global_position + Vector3(0, 0, 12), 200.0, true)
+	_check(ai.state == Scav.State.INVESTIGATE, "but it does go and look at one close by")
+	# Sniped in the open: off to the building, not standing there trading shots.
+	ai.global_position = here + Vector3(0, 0.1, 0)
+	ai.velocity = Vector3.ZERO
+	ai._glide_frame = 0   # (a far AI's slow step in progress would put it back)
+	ai.sight_range = eyes
+	ai._open_checked = -1.0
+	ai._target = player
+	ai._alert(player.global_position, 0.0)
+	var ran := false
+	for i in 90:
+		await physics_frame
+		ran = ran or ai._cover_phase == Scav.Cover.MOVING
+	_check(ran and ai._in_the_open(), "seen from 48 m out in the open, it runs for cover")
+	ai.queue_free()
+	roof.queue_free()
 	player.health.heal(player.health.max_health)
 	await physics_frame
 

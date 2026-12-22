@@ -198,6 +198,8 @@ func _start_hunt() -> void:
 
 ## Hunting: walk to a spot near where it lost you, look around there a moment, pick the next.
 func _hunt(delta: float) -> Vector3:
+	if _runs_in():
+		_hunt_pause = minf(_hunt_pause, 0.3)   # (no standing about in the open)
 	if _hunt_point == Vector3.INF or _hunt_pause > 0.0:
 		_look_around(delta)   # (0.40.35: a sweep with pauses, not a spin)
 		_hunt_pause -= delta
@@ -211,7 +213,7 @@ func _hunt(delta: float) -> Vector3:
 		_hunt_point = Vector3.INF   # (Bon: not that far from his guards, 0.21.18)
 		_hunt_pause = 1.0
 		return Vector3.ZERO
-	var move := _path_velocity(_hunt_point, move_speed * investigate_speed * 1.2)
+	var move := _path_velocity(_hunt_point, move_speed * (1.0 if _runs_in() else investigate_speed * 1.2))
 	_face(move, delta, 5.0)
 	if _arrived(_hunt_point):
 		_hunted.append(_hunt_point)
@@ -427,7 +429,7 @@ func _wander(delta: float) -> Vector3:
 		_wander_dir = _flat(spot - global_position).normalized()
 		# (fallen behind: jogs to catch up)
 		var catch_up := leader._patrol_jog or _flat(spot - global_position).length() > 8.0
-		var follow := _path_velocity(spot, move_speed * (jog_speed if catch_up else patrol_speed) * 1.1)
+		var follow := _path_velocity(spot, move_speed * (1.0 if _runs_in() else (jog_speed if catch_up else patrol_speed) * 1.1))
 		_face(follow, delta, 4.0)
 		return follow
 	if leader != null and not _lost_leader:
@@ -437,6 +439,9 @@ func _wander(delta: float) -> Vector3:
 		_wander_dir = Vector3.ZERO
 		_wander_time = 0.0
 	if _wander_dir == Vector3.ZERO:
+		if _wander_time > 0.3 and not shelter_buildings.is_empty() and _in_the_open():
+			_wander_time = 0.3   # (no roof over it: straight on, inside)
+			_looting_left = 0.0
 		_wander_time -= delta
 		_looting_left -= delta
 		if _looting_left > 0.0 and is_instance_valid(_patrol_container):
@@ -467,7 +472,7 @@ func _wander(delta: float) -> Vector3:
 		else:
 			_wander_time = randf_range(patrol_pause_min, patrol_pause_max)
 		return Vector3.ZERO
-	var move := _path_velocity(_wander_point, move_speed * (jog_speed if _patrol_jog else patrol_speed))
+	var move := _path_velocity(_wander_point, move_speed * (1.0 if _runs_in() else jog_speed if _patrol_jog else patrol_speed))
 	_face(move, delta, 4.0)
 	return move
 
@@ -524,7 +529,6 @@ func follow(new_leader: Scav) -> void:
 
 
 var _trips_left := -1
-var _alive_time := 0.0
 var _next_trip_at := 0.0
 ## Where its current trip goes (INF: at home). Its guards check it too.
 var _trip_point := Vector3.INF
@@ -532,6 +536,9 @@ var _trip_point := Vector3.INF
 func _pick_patrol_point() -> Vector3:
 	# (not the ones behind key doors, 0.14.0: the AI can't get in there)
 	var spots := RaidScope.nodes(self, &"loot_containers").filter(func(c: Node) -> bool: return not c.has_meta("locked"))
+	if shelter and not shelter_buildings.is_empty():
+		var inside := _pick_shelter_stop(spots)
+		return inside if inside != Vector3.ZERO else global_position
 	if _trip_point != Vector3.INF and _in_home(global_position):
 		_trip_point = Vector3.INF   # back from its trip
 	if excursions > 0 and home_radius > 0.0:
@@ -594,6 +601,43 @@ func _pick_patrol_point() -> Vector3:
 		return fallback
 	# No navigation map yet: somewhere a few meters ahead.
 	return global_position + _flat(-global_basis.z).normalized().rotated(Vector3.UP, randf_range(-1.2, 1.2)) * 6.0
+
+
+## A sheltering AI's next stop: another room of its building, or now and then (OTHER_BUILDING) the nearest rooms of another
+## building in its area, which it takes as its own. In the open it goes to the nearest building there is.
+const OTHER_BUILDING := 0.12
+const OTHER_FAR := 60.0
+func _pick_shelter_stop(spots: Array[Node]) -> Vector3:
+	_patrol_container = null
+	_patrol_jog = false
+	if _in_the_open() or indoor_rooms.is_empty() or (shelter_buildings.size() > 1 and randf() < OTHER_BUILDING):
+		var here := indoor_rooms
+		var best: Array[Vector3] = []
+		var best_at := Vector3.INF
+		var go_on := not _in_the_open()   # (moving on: not the one it's in)
+		for rooms: Array[Vector3] in shelter_buildings:
+			if go_on and rooms == here:
+				continue
+			for room in rooms:
+				if go_on and _flat(room - global_position).length() > OTHER_FAR:
+					continue   # (not a run right across the park)
+				if _flat(room - global_position).length() < 2.5 and absf(room.y - global_position.y) < ARRIVE_HEIGHT:
+					continue   # (it's at that one, and still not under a roof)
+				if _flat(room - global_position).length() < _flat(best_at - global_position).length() and not _room_taken(room):
+					best_at = room
+					best = rooms
+		if not best.is_empty():
+			indoor_rooms = best
+			var at := AINav.closest(self, best_at)
+			if at != Vector3.ZERO:
+				return at
+	return _pick_room(spots.filter(func(c: Node) -> bool: return _roofed((c as Node3D).global_position))) if not indoor_rooms.is_empty() else Vector3.ZERO
+
+
+## Under a roof (a loot spot by the back door isn't).
+func _roofed(at: Vector3) -> bool:
+	var from := at + Vector3(0, 1.8, 0)
+	return not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3(0, 12, 0), 1)).is_empty()
 
 
 ## An indoor guard's next stop in its building (0.20.14): another room, or now and then a loot spot in the building
