@@ -7,6 +7,21 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.96 (Blast Radius)
+The owner (2026-12-22): "maybe even a blasted part of the boat because of the lore, the failed science experiment", and picked
+"all eight bad ones" for the stairs and "hotel and ship" for the long halls. The ship's half:
+- **The blast**: Raijin's tank burst and took the ship with it. One hole goes up from the lab's hall through the engine room,
+  the hold and the main deck and out of the port side over the water. The torn decks hang down into each other, so you can
+  climb from the main deck to the hold and the engine room. The last one hangs over Raijin's hall: from its end you drop in,
+  and there is no way back up.
+- **The ship's four closed stairwells have ways out**: the bow stairs onto a new service deck over the lab, the tower's stairs
+  onto new stores and a gallery to the observation room, the grain headhouse onto a fire stair down to the quay, and the ship
+  loader's stairs lost their walls.
+- **No more views down the whole ship**: five bulkheads across the engine deck (209 m clear before, 89 m now), seven across the
+  side passages (166 m before, 84 m now) and crates along the hold's sides, the doors never in line.
+- Two more loot spots, one in each new part of the lab.
+- Net version 59 (the map's shape and routes).
+
 ## 0.40.94 (Animations remade)
 The owner (2026-12-22): "look into all animations and remake them with blender if they are bad". They picked all
 six that were, and "enemies fall down too". Made in Blender. Every heal and reload takes exactly as long as before.

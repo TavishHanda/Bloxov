@@ -1313,12 +1313,12 @@ metadata/place = "ShipBridge"
 metadata/look = "safe"
 
 [node name="LabWing_Crate2" parent="Loot" instance=ExtResource("3_crate")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 48, -12.25, -55.51)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 48, -18.25, -55.51)
 metadata/place = "LabWing"
 metadata/look = "sample_case"
 
 [node name="LabWing_Crate3" parent="Loot" instance=ExtResource("3_crate")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 30.59, -12.25, -32.5)
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 30.59, -18.25, -32.5)
 metadata/place = "LabWing"
 metadata/look = "sample_case"
 
@@ -1328,32 +1328,22 @@ metadata/place = "LabWing"
 metadata/look = "sample_case"
 
 [node name="LabWing_Crate5" parent="Loot" instance=ExtResource("3_crate")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 65.41, -18.25, -35)
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 65.41, -12.25, -35)
 metadata/place = "LabWing"
 metadata/look = "sample_case"
 
-[node name="LabWing_Crate6" parent="Loot" instance=ExtResource("3_crate")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 31.5, -18.25, -11.8)
-metadata/place = "LabWing"
-metadata/look = "sample_case"
-
-[node name="LabWing_Crate7" parent="Loot" instance=ExtResource("3_crate")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, -12.25, 31.51)
-metadata/place = "LabWing"
-metadata/look = "sample_case"
-
-[node name="LabWing_Safe8" parent="Loot" instance=ExtResource("5_safe")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 64.6, -12.25, -12)
+[node name="LabWing_Safe6" parent="Loot" instance=ExtResource("5_safe")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 65.36, -12.25, -10.75)
 metadata/place = "LabWing"
 metadata/look = "safe"
 
-[node name="LabWing_Crate9" parent="Loot" instance=ExtResource("3_crate")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 65.41, -18.25, 99.05)
+[node name="LabWing_Crate7" parent="Loot" instance=ExtResource("3_crate")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, -18.25, 31.51)
 metadata/place = "LabWing"
 metadata/look = "sample_case"
 
-[node name="LabWing_Crate10" parent="Loot" instance=ExtResource("3_crate")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 64.5, -18.25, 29.5)
+[node name="LabWing_Crate8" parent="Loot" instance=ExtResource("3_crate")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 65.41, -18.25, 31)
 metadata/place = "LabWing"
 metadata/look = "sample_case"
 
@@ -1377,8 +1367,18 @@ transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 45, -18.25, 38.48)
 metadata/place = "LabCore"
 metadata/look = "sample_case"
 
+[node name="LabWing_Crate9" parent="Loot" instance=ExtResource("3_crate")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 65.41, -18.25, 99.05)
+metadata/place = "LabWing"
+metadata/look = "sample_case"
+
+[node name="LabWing_Crate10" parent="Loot" instance=ExtResource("3_crate")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 64.6, -12.25, -72.5)
+metadata/place = "LabWing"
+metadata/look = "sample_case"
+
 [node name="LabWing_Crate11" parent="Loot" instance=ExtResource("3_crate")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 64.5, -18.25, 98.8)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 37.2, -12.25, 98.8)
 metadata/place = "LabWing"
 metadata/look = "sample_case"
 

@@ -785,7 +785,7 @@ def _open_stair_rails():
     rails = []
     for s in (-1, 1):           # the gangway, then across to the gap in the ship's own rail
         rails += [((20.0, PIER, 1.69 * s), (SX0, DECK, 1.69 * s)), ((SX0, DECK, 1.69 * s), (SX0, DECK, 2.0 * s))]
-    # (0.40.94) the headhouse's fire stairs
+    # (0.40.96) the headhouse's fire stairs
     rails += [((-37.74, 8.0, 46.0), (-37.74, SHORE, 57.0)), ((-35.46, 8.0, 46.0), (-35.46, SHORE, 57.0)),
               ((-35.46, 8.0, 42.0), (-35.46, 8.0, 46.0)), ((-37.85, 8.0, 42.06), (-35.46, 8.0, 42.06))]
     # the customs hall: the stair's open side (the hall's wall is on the other), and the edges of the hole over it
@@ -1266,7 +1266,7 @@ def _grain():
     with kinded("headhouse"):
         stairwell(-46.0, 42.0, [GALLERY, 11.0, 8.0, 5.0, SHORE], {0: "E", 2: "E", 4: "W"})
         box(-46.0, GALLERY + 3.45, 42.0, -38.0, 34.0, 56.0, "concrete")
-    # (0.40.94) a door halfway, and the fire stairs from it down to the quay
+    # (0.40.96) a door halfway, and the fire stairs from it down to the quay
     with kinded("fire_stair"):
         box(-37.85, 8.0 - SLAB_T, 42.0, -35.4, 8.0, 46.0, "metal")
         ramp((-36.6, 8.0, 46.0), (-36.6, SHORE, 57.0), 2.4, "metal")
@@ -1534,7 +1534,7 @@ def water_ladders():
 
 
 def open_stairs(x0, z0, levels):
-    """(0.40.94, owner: "the stairway loops are bad game design") The ship loader's stairs with their walls off: the same
+    """(0.40.96, owner: "the stairway loops are bad game design") The ship loader's stairs with their walls off: the same
     flights and landings as `stairwell`, on six posts, railed, so you see out all the way round and can be seen. The ways
     on and off: the top landing's west side (the gallery), the bottom one's east side (the ship)."""
     x1, z1 = x0 + 8.0, z0 + 14.0
@@ -1723,14 +1723,14 @@ SIDE_LADDERS = [(SX0 + 1.9, -60.0, -90), (SX0 + 1.9, 50.0, -90), (SX1 - 1.9, -60
 SERVICE_TUBE = (46.0, 48.4, -65.4, -63.0)
 # (0.35.3, owner: "stair cases going up and down near the front/backs of the ship") both stairwells carry on down from
 # the engine room deck to the lab's lower deck: four short flights, so the bottom landing is on the south end
-# (0.40.94, owner: "the stairway loops are bad game design") the second landing is level with the lab's upper deck (LAB1),
+# (0.40.96, owner: "the stairway loops are bad game design") the second landing is level with the lab's upper deck (LAB1),
 # a door onto it halfway down
 def lab_flights():
     return [(HULL_B + LAB1) / 2, LAB1, (LAB1 + LAB2) / 2, LAB2]
 # (0.33.7) ramps down through the main deck into the hold's side passages (x0, x1, z at the deck, z at the hold floor):
 # aft on the sea side, forward on the port side
 COMPANIONS = [(62.8, 65.4, 54.0, 72.0), (30.6, 33.2, -58.0, -40.0)]
-# (0.40.94, owner: "a blasted part of the boat because of the failed science experiment lore") the blast: Raijin's tank burst,
+# (0.40.96, owner: "a blasted part of the boat because of the failed science experiment lore") the blast: Raijin's tank burst,
 # and it went up through the engine room, the hold and the main deck and out of the port side. The holes in each deck
 # (x0, x1, z0, z1) and the bent deck plates you climb between them: (x0, x1, y at the top, z there, y at the foot, z there).
 # The last one hangs over Raijin's hall: from its end you drop in, and there's no way back up it.
@@ -1798,7 +1798,7 @@ def hull_sides():
 def hull_inside():
     # Hull B: pump room forward, the bilge, the engine room aft
     hull_slab(HULL_B, "metal", holes=[hole(MOON), hole(BOW_STAIRS), hole(TOWER_STAIRS), hole(SERVICE_TUBE)] + BLAST_ENGINE)
-    # (0.40.94, owner picked "hotel and ship" for the long halls: 209 m clear down this deck) five bulkheads, no two doors in line
+    # (0.40.96, owner picked "hotel and ship" for the long halls: 209 m clear down this deck) five bulkheads, no two doors in line
     for z, doors in ((-56.0, (34.0, 56.0)), (-34.0, (45.0, 62.0)), (12.0, (38.0, 57.0)), (30.0, (42.5, 62.0)), (68.4, (34.0, 48.0))):
         wall("x", z, SX0, SX1, HULL_B, HULL_A - SLAB_T - HULL_B, "metal", [door(x, 2.0) for x in doors])
     labels.append(("PUMP ROOM", 48, -80, 0))
@@ -1828,7 +1828,7 @@ def hull_inside():
     wall("z", 60.0, -92.0, 74.0, HULL_A, hold_h, "metal", doors_w)
     wall("x", -92.0, SX0, SX1, HULL_A, hold_h, "metal", [door(33.0, 2.0), door(40.0, 2.0), door(63.0, 2.0)])
     wall("x", 74.0, SX0, SX1, HULL_A, hold_h, "metal", [door(33.0, 2.0), door(48.0, 4.0), door(63.0, 2.0)])
-    # (0.40.94) bulkheads across the side passages (166 m clear before), their doors on alternate sides: (x0, x1, z, door)
+    # (0.40.96) bulkheads across the side passages (166 m clear before), their doors on alternate sides: (x0, x1, z, door)
     for x0, x1, z, dx in ((30.25, 35.85, -67.0, 34.6), (30.25, 35.85, -20.5, 31.5), (30.25, 35.85, 27.0, 34.6),
                           (60.15, 65.75, -63.0, 63.0), (60.15, 65.75, -21.5, 61.4), (60.15, 65.75, 12.0, 64.5),
                           (60.15, 65.75, 52.0, 61.4)):
@@ -1851,7 +1851,7 @@ def hull_inside():
     for i, (x, z, high) in enumerate(stacks):
         container(x, HULL_A, z, "z" if i % 2 else "x", ("container_a", "container_b", "container_c")[i % 3], high,
                   kind=("risers", "mud", "equip")[i % 3], length=5.4 if i == 0 else 6.0)
-    # (0.40.94) crates against the long bulkheads: you could see all 166 m along them
+    # (0.40.96) crates against the long bulkheads: you could see all 166 m along them
     for x0, x1, z0, col in ((57.5, 59.8, -72.0, "container_a"), (57.5, 59.8, -45.0, "container_c"), (57.5, 59.8, 27.0, "container_b"),
                             (36.2, 38.5, -46.0, "container_b"), (36.2, 38.5, 21.0, "container_c"), (36.2, 38.5, 49.5, "container_a")):
         box(x0, HULL_A, z0, x1, HULL_A + 2.6, z0 + 3.0, col, kind="equip")
@@ -2298,7 +2298,7 @@ def lab():
     wall("x", -74.0, BOW_STAIRS[1], l1, LAB2, H, "lab")
     wall("x", 100.0, l0, l1, LAB2, H, "lab")
 
-    # ---- (0.40.94) the upper deck fore and aft, closed until now: the stairs' halfway doors open onto it. Fore, over
+    # ---- (0.40.96) the upper deck fore and aft, closed until now: the stairs' halfway doors open onto it. Fore, over
     # INTAKE, the SERVICE DECK (air plant and stores) leads to the offices' mezzanine; aft, over OPERATIONS, the STORES and a
     # gallery up the hull's sea side lead to the OBSERVATION room.
     h1 = HULL_B - SLAB_T - LAB1
@@ -2317,8 +2317,6 @@ def lab():
     for z in (-68.0, -52.5):                 # the air plant over the labs
         box(38.5, LAB1, z - 1.75, 41.5, LAB1 + 3.0, z + 1.75, "metal", kind="air_handler")
     box(59.5, LAB1, -69.0, 62.5, LAB1 + 3.0, -65.5, "metal", kind="air_handler")
-    add_loot("LabWing", "crate", 64.6, LAB1, -72.5, -90)
-    add_loot("LabWing", "crate", 37.2, LAB1, 98.8, 180)
 
     # ---- INTAKE (z -74..-46): the bow stairs' door (x 50) and the service tube come into the checkpoint hall
     labels.append(("INTAKE", 41, -67, 0))
@@ -2411,7 +2409,7 @@ def lab():
     wall("x", -27.0, 55.1, mx, LAB1, 1.0, "rust", t=0.15)            # (0.40.55: this edge was open beside the ramp's rail)
     wall("z", mx, -42.0, -10.0, LAB1, 1.0, "rust", [(-25.5, 3.0, 0.0, 1.0)], t=0.15)
     wall("x", -42.0, mx, 61.0, LAB1, 1.0, "rust", t=0.15)
-    slab(63.2, l1, -46.0, -42.0, LAB1, "metal")                      # (0.40.94: the way in from the service deck)
+    slab(63.2, l1, -46.0, -42.0, LAB1, "metal")                      # (0.40.96: the way in from the service deck)
     wall("z", 63.2, -45.85, -42.0, LAB1, 1.0, "rust", t=0.15)
     ladder(62.0, LAB2, -42.1, 180, LAB1 - LAB2, "Mezzanine")
     labels.append(("OFFICES (UPPER)", 62, -32, 0))
@@ -2504,7 +2502,7 @@ def lab():
     for x0, z0, x1, z1, h in ((46.2, 50.2, 49.8, 50.6, 1.3), (46.2, 53.4, 47.6, 53.8, 0.9), (48.6, 53.4, 49.8, 53.8, 1.6),
                               (46.2, 50.6, 46.6, 52.0, 1.0), (49.4, 51.6, 49.8, 53.4, 1.2)):
         box(x0, LAB2 + 0.5, z0, x1, LAB2 + 0.5 + h, z1, "lab", kind="shard")
-    # (0.40.94) what the blast brought down, under the bent deck: you land on it
+    # (0.40.96) what the blast brought down, under the bent deck: you land on it
     for x0, z0, x1, z1, hh_ in ((45.4, 45.0, 50.6, 49.4, 0.6), (46.4, 45.8, 49.6, 49.0, 1.2)):
         box(x0, LAB2, z0, x1, LAB2 + hh_, z1, "rust", kind="wreckage")
     add_loot("LabCore", "safe", 37.0, LAB2, 60.5, 180)
@@ -2543,6 +2541,9 @@ def lab():
         box(43.0, LAB2, z - 0.4, 50.0, LAB2 + 2.2, z + 0.4, "core", kind="server_rack")
         box(52.5, LAB2, z - 0.4, 63.0, LAB2 + 2.2, z + 0.4, "core", kind="server_rack")
     add_loot("LabWing", "crate", 64.5, LAB2, 98.8, 180)
+    # (0.40.96: the service deck and the stores. Last: NINE's files go by a spot's number, item_db.gd SPECIAL_FINDS)
+    add_loot("LabWing", "crate", 64.6, LAB1, -72.5, -90)
+    add_loot("LabWing", "crate", 37.2, LAB1, 98.8, 180)
 
     # ---- upstairs (LAB1): the dock (the moon pool comes in from the north, the sub bay east, the freight ramp
     # west), and the observation room over the hall's north end
@@ -2560,7 +2561,7 @@ def lab():
     labels.append(("OBSERVATION", 48, 31, 0))
     wall("x", 27.0, hx0, hx1, LAB1, h1, "lab", [door(48.0, 2.4)])
     wall("z", hx0, 27.0, hz0, LAB1, h1, "lab")
-    wall("z", hx1, 27.0, hz0, LAB1, h1, "lab", [door(32.0)])      # (0.40.94: from the gallery)
+    wall("z", hx1, 27.0, hz0, LAB1, h1, "lab", [door(32.0)])      # (0.40.96: from the gallery)
     for x in (40.0, 44.0, 52.0, 56.0):       # consoles at the hall's windows
         box(x - 1.2, LAB1, hz0 - 1.3, x + 1.2, LAB1 + 1.0, hz0 - 0.5, "core", kind="console")
     slab(46.0, 50.0, hz0, hz0 + 2.5, LAB1, "labfloor")           # the balcony, a ladder down into the hall
@@ -2603,8 +2604,8 @@ LAB_PROPS = [
     ("chair_s", 51.7, 52.3, 35.5, 36.1, LAB1, 0.9), ("chair_s", 55.7, 56.3, 35.5, 36.1, LAB1, 0.9),
     # the director's bookcase, the offices' filing cabinet
     ("lab_shelves", 65.1, 65.7, -21.0, -17.8, LAB1, 2.0), ("files", 65.1, 65.7, -29.5, -27.9, LAB1, 1.3),
-    ("freezer", 55.6, 58.0, -31.0, -29.8, LAB2, 2.0),      # (0.40.94: long views)
-    # (0.40.94) the service deck and the stores, upstairs
+    ("freezer", 55.6, 58.0, -31.0, -29.8, LAB2, 2.0),      # (0.40.96: long views)
+    # (0.40.96) the service deck and the stores, upstairs
     ("crates", 46.0, 49.0, -55.0, -53.4, LAB1, 1.4), ("shelves", 65.1, 65.7, -68.0, -62.0, LAB1, 2.1),
     ("drums", 52.0, 54.4, -60.8, -60.0, LAB1, 1.0), ("shelves", 30.3, 30.9, -55.0, -49.0, LAB1, 2.1),
     ("cylinders", 55.0, 57.5, -46.8, -46.2, LAB1, 1.6), ("crates", 30.4, 32.0, -72.0, -69.0, LAB1, 1.4),

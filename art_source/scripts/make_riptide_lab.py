@@ -209,7 +209,7 @@ def place(x, y, z):
         if z > 90.0 and x < 62.0:
             return "LOBBY"
         return None
-    # the upper deck (the dock's; 0.40.94: the service deck, the stores and the sea gallery opened up)
+    # the upper deck (the dock's; 0.40.96: the service deck, the stores and the sea gallery opened up)
     if z < -46.0:
         return "SERVICE DECK"
     if z > 62.0:
@@ -828,7 +828,7 @@ def l_prop(m, row):
                     (cx - sp, y0 + 0.008, cz + sp)], (0, 1, 0), "graffiti", m.d("spill"))
             b.poly([(x0 + 0.1, y1 + 0.006, z0 + 0.1), (x1 - 0.1, y1 + 0.006, z0 + 0.1), (x1 - 0.1, y1 + 0.006, z1 - 0.1),
                     (x0 + 0.1, y1 + 0.006, z1 - 0.1)], (0, 1, 0), "graffiti", m.d("spill"))
-            # (0.40.94: its cap went up through the ceiling with the blast, riptide_blast.py)
+            # (0.40.96: its cap went up through the ceiling with the blast, riptide_blast.py)
     elif kind == "growth_tank":              # a glass cylinder of glowing green fluid, steel bands, a ladder rung row
         r = min(s[0], s[2]) / 2 - 0.02
         b.group = bake_light.GLOW

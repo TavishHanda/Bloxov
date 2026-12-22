@@ -1,4 +1,4 @@
-"""The Leviathan's blast (0.40.94, owner: "maybe even a blasted part of the boat because of the failed science experiment
+"""The Leviathan's blast (0.40.96, owner: "maybe even a blasted part of the boat because of the failed science experiment
 lore"): Raijin's tank burst in the lab's hall, and it went up through the engine room, the hold and the main deck and out
 of the port side. The holes and the bent deck plates are gen_riptide.py's (BLAST_*, BENT); this draws what is torn about
 them, for the hull, the two decks below and the lab:

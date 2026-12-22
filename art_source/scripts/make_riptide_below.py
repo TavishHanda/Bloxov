@@ -106,7 +106,7 @@ def place(x, y, z):
             return "STBD PASSAGE"
         return "CARGO HOLD"
     if d == "B":
-        if z < -56.0:                         # (0.40.94: five bulkheads across this deck, so five more rooms)
+        if z < -56.0:                         # (0.40.96: five bulkheads across this deck, so five more rooms)
             return "PUMP ROOM"
         if z < -34.0:
             return "FORE TANKS"
@@ -713,7 +713,7 @@ def hull_pipes(m):
             b.group = None
 
 
-ACROSS = {-1: (-67.0, -20.5, 27.0), 1: (-63.0, -21.5, 12.0, 52.0)}     # (0.40.94) the bulkheads across the side passages
+ACROSS = {-1: (-67.0, -20.5, 27.0), 1: (-63.0, -21.5, 12.0, 52.0)}     # (0.40.96) the bulkheads across the side passages
 
 
 def passage_detail(m):
@@ -912,7 +912,7 @@ def wall_signs(m):
 
 
 def blast(m):
-    """(0.40.94) The holes the lab's explosion tore up through these two decks and out through the hold's port side."""
+    """(0.40.96) The holes the lab's explosion tore up through these two decks and out through the hold's port side."""
     rows = m.data["boxes"]
     for holes, y, bent in ((G.BLAST_HOLD, A, G.BENT[1]), (G.BLAST_ENGINE, B, G.BENT[2])):
         RB.torn_holes(m, holes, y, lambda x, z, y=y: ceiling_at(rows, x, z, y), [(bent[0], bent[1], bent[3])])

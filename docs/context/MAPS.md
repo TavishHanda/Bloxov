@@ -69,6 +69,10 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
   wall stretch's, floor's and ceiling's paint and the sign over each door. Furniture is the gray box's own boxes with a
   `kind` plus `LAB_PROPS`. The glass (cleanroom, cells, director, security window, the hall's windows) is breakable
   panes from `glaze()` in `lab()`.
+- The ship's blast (0.40.96): `BLAST_*` (the holes in each deck and the port side) and `BENT` (the hanging decks, kind
+  `bent_deck`) in `gen_riptide.py`; the torn edges and the soot are `art_source/scripts/riptide_blast.py`. Draw nothing
+  across a gap people walk through, soot included: `fit_shapes.py` makes a sheet in the air a wall for the AI.
+  `leviathan_hull`'s signs aren't repainted on a build: delete its `_decals.png` after adding one.
 - The Leviathan's outline (0.36.17): `BOW_LINE` / `STERN_LINE` in `gen_riptide.py` (the bow narrows from z -93.5 to a
   2.8 m stem, the stern's corners round off at r 5). The plate there is yawed boxes (kind `hull_curve`), the decks
   `hull_slab` strips (kind `deck_curve`); `make_riptide.py` draws both smooth along the line. The sea's surface in the

@@ -1329,7 +1329,7 @@ def hull_openings(m):
 
 # ------------------------------------------------------------------------------------------------ the model
 def blast(m):
-    """(0.40.94) The hole the lab's explosion tore in the main deck and the port side."""
+    """(0.40.96) The hole the lab's explosion tore in the main deck and the port side."""
     import riptide_blast as RB
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     import gen_riptide as G

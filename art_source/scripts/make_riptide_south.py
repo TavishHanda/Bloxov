@@ -348,7 +348,7 @@ def build_south(name="south_port"):
             boathouse(m, row)
         elif kind in P.PROP_KINDS or kind == "tool_cab" or kind.startswith("chair_"):
             R.t_prop(m, row)
-        elif kind == "fire_stair" and row["pitch"]:       # (0.40.94) the loader's open stairs, the headhouse's fire stairs
+        elif kind == "fire_stair" and row["pitch"]:       # (0.40.96) the loader's open stairs, the headhouse's fire stairs
             R.stair_flight(m, row)
         elif kind == "fire_stair":
             m.box(row["pos"], row["size"], R.deck_style(m, row, "rip_roof" if row["colour"] == "roof" else "rip_deck", "rip_iron"))
