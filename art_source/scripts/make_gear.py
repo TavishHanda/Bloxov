@@ -1,4 +1,4 @@
-"""The backpacks and armor vests in the inventory (0.40.52; owner 2026-12-22: "way too realistic for bloxov", then
+"""The backpacks and armor vests in the inventory (0.40.53; owner 2026-12-22: "way too realistic for bloxov", then
 "more blocky pls", then picked the square army camo look). Built in Blender from plain square blocks: no cut corners, no
 slopes, few big parts, 16 px/m pixels. Blender runs without a window as a Python package (`pip install bpy`):
 

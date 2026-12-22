@@ -20,7 +20,7 @@ const CARRIED_WIDTH := PACK_WIDTH + 20
 const INFO_SIZE := Vector2(1250, 86)
 const OTHER_HEIGHT := 480
 const PICKUP_SOUND := preload("res://audio/mag_in.wav")   # (loading and unloading rounds; items sound like themselves, WorldSounds.loot_sound)
-## Your character on the gear side (the PMC model, for now; owner: swap for new art later).
+## The PMC body every playable character is built on (the tests measure it).
 const CHARACTER_MODEL := preload("res://assets/models/characters/pmc.glb")
 const PIXEL_MODEL_SCRIPT := preload("res://scripts/pixel_model.gd")
 enum MenuAction { USE, SPLIT, DROP, EQUIP, UNEQUIP, BIND, UNBIND, SELL, GROUND, LOAD, UNLOAD, REPAIR }
@@ -86,7 +86,8 @@ var _info_detail: Label
 var _info_desc: Label
 ## A gun's stat bars under its details (0.15.12).
 var _stat_bars: GunStatBars
-var _doll: SubViewportContainer
+var _doll: PanelContainer
+var _doll_view: CharacterPreview
 var _carried_panel: Control
 var _carried_box: VBoxContainer
 var _footer_hint: Label
@@ -1561,6 +1562,7 @@ func _build() -> void:
 	_other_panel = _panel(_columns)
 	_other_box = _other_panel.get_meta("box")
 	_doll = _build_doll()
+	show_look()
 
 	# Details: the item under the mouse (name in its rarity color, then its stats), or messages.
 	# Empty until you point at something (owner: no placeholder text); keeps its height so nothing jumps.
@@ -1658,60 +1660,23 @@ func _notification(what: int) -> void:
 ## Shows the character you play, in its skin (the wardrobe or the CHARACTERS screen changed it; 0.39). `_look`
 ## is the old wardrobe look, no longer drawn.
 func show_look(_look := {}) -> void:
-	if _doll == null:
+	if _doll_view == null:
 		return
-	var old := _doll.find_child("Character", true, false) as Node3D
-	if old == null:
-		return
-	var view := old.get_parent()
 	var id := str(Profile.characters.get("selected", "vega"))
-	var model := PlayableModels.make(id, Characters.skin_of(Profile.characters, id))
-	model.name = "Character"
-	model.rotation = old.rotation
-	view.remove_child(old)
-	old.queue_free()
-	view.add_child(model)
-	var stance := BodyPose.new(model)
-	stance.armed = false
-	stance.update(0.0)
+	_doll_view.show_character(id, Characters.skin_of(Profile.characters, id))
 
 
-## Your character, drawn by its own little camera (its own world, so it never shows up in the raid).
-## Kept across rebuilds (only moved between layouts).
-func _build_doll() -> SubViewportContainer:
-	var holder := SubViewportContainer.new()
-	holder.stretch = true
-	holder.custom_minimum_size = Vector2(176, 150)
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var view := SubViewport.new()
-	view.own_world_3d = true
-	view.transparent_bg = true
-	view.size = Vector2i(176, 150)
-	view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
-	holder.add_child(view)
-	var id := str(Profile.characters.get("selected", "vega"))   # (the character you play, in its skin: 0.39)
-	var model := PlayableModels.make(id, Characters.skin_of(Profile.characters, id))
-	model.name = "Character"
-	model.rotation.y = PI + 0.5
-	view.add_child(model)
-	var stance := BodyPose.new(model)   # standing at ease, no gun (0.23 jointed model)
-	stance.armed = false
-	stance.update(0.0)
-	var camera := Camera3D.new()
-	camera.fov = 30.0
-	# Aimed by its transform (it isn't in the scene tree yet, so look_at() can't be used).
-	var eye := Vector3(0, 1.05, 4.6)
-	camera.transform = Transform3D(Basis.looking_at(Vector3(0, 1.0, 0) - eye), eye)
-	view.add_child(camera)
-	var light := DirectionalLight3D.new()
-	light.rotation = Vector3(-0.7, 0.5, 0)
-	view.add_child(light)
-	var environment := WorldEnvironment.new()
-	environment.environment = Environment.new()
-	environment.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.environment.ambient_light_color = Color(0.75, 0.75, 0.8)
-	view.add_child(environment)
-	return holder
+## Your character on the CHARACTERS screen's stage (0.40.52): the same picture, on the same dark box and brass glow.
+## It only takes room the column has spare, so the screen is the same size. Kept across rebuilds (only moved).
+func _build_doll() -> PanelContainer:
+	var stage := PanelContainer.new()
+	stage.add_theme_stylebox_override("panel", UiKit.box(Color("15171a"), Color.BLACK, 3, 3))
+	stage.add_child(UiKit.glow(HudStyle.BRASS, 0.3, Vector2(0.5, 0.6)))
+	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_doll_view = CharacterPreview.new(4.4)
+	_doll_view.custom_minimum_size = Vector2(176, 144)   # (150 with the box's edges, as before)
+	stage.add_child(_doll_view)
+	return stage
 
 
 ## A column: a gunmetal plate (the raid HUD's "Ammo Can" look, 0.8.8) around a margin and a VBox (meta "box").
