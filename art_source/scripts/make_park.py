@@ -238,7 +238,7 @@ class ParkModel:
         """style(n, mid, corners) -> None (left out), a kit name, (name, uv), or a list of rectangles on the face
         [(along0, along1, up0, up1, name)] in metres from its bottom-left corner as seen from outside."""
         def st(n, mid, corners):
-            if ground and n[1] < -0.7 and -0.5 <= mid[1] <= 0.021:
+            if ground and n[1] < -0.7 and -0.5 <= mid[1] <= 0.021 and not UNDERGROUND[0]:
                 return None                           # (standing on the ground)
             if self.outside and n[1] < 0.7 and max(q[1] for q in corners) <= 0.011:
                 return None                           # (the sides of the land and roads outside: under the ground)
@@ -946,6 +946,8 @@ def build(name):
     zone = zone_module(name)
     if zone is not None:
         STYLES.update(getattr(zone, "STYLES", {}))
+    LAMPS.clear()
+    UNDERGROUND[0] = getattr(zone, "UNDERGROUND", False)
     m = ParkModel(name, data)
     # (park round 2, interiors) the furniture (fu_* kinds) goes in its own meshes, one per 20 m square
     # ("Interior_<x>_<z>"): tools/building_import.gd gives them no sun shadow and draws them only near the camera
@@ -961,8 +963,6 @@ def build(name):
         if park_shapes.wanted(row):        # (its hitbox follows the drawing: park_shapes.py)
             park_shapes.add(m, row, first)
         m.b = main
-    LAMPS.clear()
-    UNDERGROUND[0] = getattr(zone, "UNDERGROUND", False)
     first = len(m.b.faces)
     if not m.outside:
         frames(m)

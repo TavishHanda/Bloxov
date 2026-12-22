@@ -1561,7 +1561,7 @@ def staff_tunnel():
         "costumes": (t, 3.0, [(100, 118, 126, 142)], "works_costumes"),
         "lockers": (t, 3.0, [(138, 146, 150, 161)], "works_staff"),
         "break": (t, 3.0, [(138, 130, 158, 146)], "works_staff"),
-        "hub_way": (t, 3.0, [(150, 156, 160, 161)], "works_passage"),
+        "hub_way": (t, 3.0, [(150, 156, 160, 160)], "works_passage"),
         "south_way": (t, 3.0, [(140, 126, 157, 130), (152, 122, 157, 126)], "works_passage"),
         "west_way": (t, 3.0, [(119, 150, 138, 154), (119, 142, 123, 150)], "works_passage"),
         "upper_way": (t, 3.0, [(158, 64, 162, 80), (162, 64, 174, 68), (170, 68, 174, 70), (170, 46, 174, 64),
@@ -1570,7 +1570,7 @@ def staff_tunnel():
         "incline": (b, WORKS_TOP - b, [(132, 42, 136, 58)], "works_passage"),
         "exit": (t, 3.0, [(124, 24, 152, 42)], "works_exit"),
     }, [
-        ("v", 150, 158.5, 2.4, t, 2.5), ("u", 146, 141.0, 2.4, t, 2.5), ("v", 138, 152.0, 2.4, t, 2.5),
+        ("v", 150, 158.4, 2.4, t, 2.5), ("u", 146, 141.0, 2.4, t, 2.5), ("v", 138, 152.0, 2.4, t, 2.5),
         ("u", 130, 142.0, 2.4, t, 2.5), ("u", 122, 154.5, 2.8, t, 2.6), ("u", 142, 121.0, 2.4, t, 2.5),
         ("v", 126, 120.0, 2.6, t, 2.6),      # costumes to the catwalk
         ("v", 168, 84.0, 3.0, t, 2.6),       # winches to the catwalk
@@ -1579,7 +1579,7 @@ def staff_tunnel():
         ("u", 50, 162.0, 2.2, t, 2.4), ("v", 152, 36.0, 3.0, t, 2.6), ("u", 42, 134.0, 3.2, t, 2.6),
         ("u", 58, 134.0, 3.2, b, 2.8),
     ], wells=[(103.5, 111.5, 130.2, 132.8, False), (176, 184, 75, 89, True)],
-        skip=[("v", 160, 156, 161)])      # (the Hub's stairs have their own wall and door)
+        skip=[("v", 160, 156, 160)])      # (the Hub's stairs have their own wall and door)
     dig({
         "low_way": (b, 3.2, [(144, 62, 148, 80), (132, 58, 148, 62)], "works_passage"),
         "pumps": (b, 3.2, [(148, 62, 160, 77)], "works_hall"),
@@ -1675,12 +1675,13 @@ def _works_rooms(t, b):
     wdeco("fu_clock", "N", 130, 147.0, t + 2.1, 0.4, 0.4)
     # ---- the costume store (up the stair: the coaster's station): rails of costumes in rows, the parade's heads
     for v in (124.0, 128.2):
-        for a, c in ((107.0, 112.6), (115.4, 121.6)):
+        for a, c in ((107.0, 112.6), (114.4, 119.6)):
             box(a, t, v - 0.45, c, t + 1.9, v + 0.45, "purple", kind="costume_rail")
     for v in (135.4, 138.4):
         box(108.0, t, v - 0.45, 116.0, t + 1.9, v + 0.45, "purple", kind="costume_rail")
     for u, v in ((104.0, 122.0), (113.9, 131.9), (122.6, 136.2)):
         box(u - 0.3, t, v - 0.3, u + 0.3, t + 3.0, v + 0.3, "concrete", kind="works_pillar")
+    box(121.6, t, 121.6, 122.5, t + 1.9, 126.6, "purple", kind="costume_rail")       # (nobody sees in from the hall)
     box(119.4, t, 133.4, 120.3, t + 1.9, 139.0, "purple", kind="costume_rail")
     for u, v, h in ((103.2, 135.4, 1.6), (104.8, 136.0, 1.2), (124.6, 124.6, 1.6)):
         box(u - h / 2, t, v - h / 2, u + h / 2, t + h, v + h / 2, "wood", kind="crate")
@@ -2317,11 +2318,11 @@ def _coaster_station():
         ramp((103.5, 0.0, 131.5), (111.5, TUNNEL_Y, 131.5), 2.6)
     for a, c, e, f in ((103.5, 111.5, 130.0, 130.2), (103.5, 111.5, 132.8, 133.0), (111.5, 111.7, 130.0, 133.0),
                        (103.3, 103.5, 130.0, 133.0)):
-        box(a, WORKS_TOP, e, c, -0.02, f, "concrete", kind="stair_lining")
+        box(a, WORKS_TOP + SLAB_T, e, c, -0.02, f, "concrete", kind="stair_lining")
     with kinded("rail"):
-        wall("u", 130.1, 103.5, 111.7, 0, 1.1, "metal", t=0.2)
-        wall("u", 132.9, 103.5, 111.7, 0, 1.1, "metal", t=0.2)
-        wall("v", 111.6, 130.2, 132.8, 0, 1.1, "metal", t=0.2)
+        wall("u", 130.1, 103.5, 111.5, 0, 1.1, "metal", t=0.2)
+        wall("u", 132.9, 103.5, 111.5, 0, 1.1, "metal", t=0.2)
+        wall("v", 111.6, 130.0, 133.0, 0, 1.1, "metal", t=0.2)
     stairwell(114.0, 143.0, [4.5, 0.0], {0: "N", 1: "S"})
     footprint(98, 127, 122, 143)
     label("COASTER STATION", 110, 122)

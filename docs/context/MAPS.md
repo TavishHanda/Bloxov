@@ -85,3 +85,11 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
 - The park's stairs are smooth ramps drawn as steps by `stairs()` in `park_props.py`: everything steeper than 1 in 3. Gentler
   slopes (Sky Wheel deck, stunt jump, pool beach) are drawn as ramps.
 - Cover round the park's extracts is `EXTRACT_COVER` in `gen_park.py`; measure with `tools/extract_camps.gd -- map=park`.
+- The Works (the park's underground, 0.40.90): `dig()` in `gen_park.py` cuts rooms out on a 1 m grid and puts walls wherever two
+  spaces meet; doors, stretches another thing walls (`skip`) and stairs through the ceiling (`wells`) are given. Machines are
+  `works_*` kinds (`park_works.py`), lamps go in `bake_light.LAMPS` (they light the bake where there is no sky), a model that
+  reaches underground sets `UNDERGROUND = True`. Things built later take a fixed `grouped(name, gid)` and signs go in
+  `LATE_SIGNS`: a shifted group number renames booths and shops, a shifted sign sheet breaks every model not redrawn.
+  `OLD_CLEAR` keeps the lawns' dressing where it was.
+- The Drop Tower's stages (`_tower_core`): the AI needs each deck's doorway about as wide as the core (narrower ones fell out of the
+  navigation bake), and old hitboxes stay in `park_shapes.json` until the model is redrawn: redraw before judging a route.
