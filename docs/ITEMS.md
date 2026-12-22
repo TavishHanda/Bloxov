@@ -8,6 +8,7 @@ edit the item database, then re-run the script (don't edit this file by hand).
 | Item | Type | Rarity | Size | Stack | Value (each) | Notes | Description |
 |---|---|---|---|---|---|---|---|
 | Stinger (`pistol`) | Weapon | Common | 2×1 | 1 | $3,000 | secondary slot; semi-auto; 14 dmg, 360 rpm, 12-round mag, pistol ammo; damage drops to 60% from 15 to 40 m; attachment slots: barrel, sight | Small sidearm. Quick to aim, one shot per click. |
+| Mutt (`mutt`) | Weapon | Common | 4×2 | 1 | $8,000 | primary slot; semi-auto; 30 dmg, 260 rpm, 15-round mag, rifle ammo; damage drops to 65% from 30 to 80 m; attachment slots: scope, barrel, grip, mag | Scruffy rifle put together from spare parts. One shot per click. Slow, but every round counts. |
 | Wasp (`smg`) | Weapon | Common | 3×2 | 1 | $10,000 | primary slot; full-auto; 20 dmg, 750 rpm, 25-round mag, smg ammo; damage drops to 50% from 10 to 30 m; attachment slots: scope, barrel, grip, mag | Small and fast. Sprays at close range, weak far away. |
 | Mauler (`shotgun`) | Weapon | Common | 4×1 | 1 | $11,000 | primary slot; semi-auto; 8 pellets x 14 dmg, 70 rpm, 6-round mag, shells; damage drops to 40% from 12 to 30 m; attachment slots: barrel, grip, sight | Pump shotgun. Deadly up close, useless far away. Loads one shell at a time. |
 | Viper (`viper`) | Weapon | Uncommon | 2×1 | 1 | $6,500 | secondary slot; semi-auto; 24 dmg, 200 rpm, 7-round mag, pistol ammo; damage drops to 60% from 15 to 40 m; attachment slots: barrel, sight | Heavy sidearm. Hits almost twice as hard as the Stinger, holds 7 and kicks. |
@@ -18,21 +19,21 @@ edit the item database, then re-run the script (don't edit this file by hand).
 | Talon (`talon`) | Weapon | Rare | 5×1 | 1 | $26,000 | primary slot; semi-auto; 90 dmg, 44 rpm, 5-round mag, sniper ammo; damage drops to 85% from 80 to 200 m; attachment slots: scope, barrel, grip, mag | Heavy bolt-action sniper rifle. Hits much harder than the Lancer: one to the head goes through an Old Helmet. |
 | Reaper (`reaper`) | Weapon | Epic | 4×2 | 1 | $30,000 | primary slot; full-auto; 28 dmg, 650 rpm, 30-round mag, rifle ammo; damage drops to 65% from 30 to 80 m; attachment slots: scope, barrel, grip, mag | Site Zero's own rifle. Takes Hound rounds, shoots straighter and faster. Only Raijin carries one. |
 | Arclight (`arclight`) | Weapon | Epic | 5×1 | 1 | $30,000 | primary slot; semi-auto; 95 dmg, 48 rpm, 6-round mag, sniper ammo; damage drops to 85% from 80 to 200 m; attachment slots: scope, barrel, grip, mag; only from one-off finds:  | Volt's own bolt-action rifle. Its headshots go through a Combat Helmet, it holds six, quicker to aim and to work the bolt. Only Volt carries one. |
-| Taped Grip (`taped_grip`) | Attachment | Common | 1×1 | 1 | $400 | fits Hound, Reaper, Wasp, Mauler, Lancer, Hornet, Brawler, Arclight, Talon; recoil x0.9, recoil_yaw x0.9 | A block of wood taped under the barrel. A little less kick. |
-| Fast Mag (`fast_mag`) | Attachment | Common | 1×1 | 1 | $500 | fits Hound, Reaper, Wasp, Lancer, Hornet, Arclight, Talon; reload x0.85 | A mag with a pull tab. Same size, 15% quicker to reload. |
-| Muzzle Brake (`muzzle_brake`) | Attachment | Common | 1×1 | 1 | $600 | fits Hound, Reaper, Stinger, Wasp, Lancer, Viper, Hornet, Arclight, Talon; recoil x0.92, recoil_yaw x0.92, noise x1.15 | Vents the blast sideways. Less kick, but your shots are louder. |
-| Red Dot (`red_dot`) | Attachment | Uncommon | 1×1 | 1 | $500 | fits Hound, Reaper, Stinger, Wasp, Mauler, Lancer, Viper, Hornet, Brawler, Arclight, Talon; ads_time x0.9, ads_fov x0.92 | Small sight with a red dot. Quicker to aim, a little more zoom. |
+| Taped Grip (`taped_grip`) | Attachment | Common | 1×1 | 1 | $400 | fits Hound, Mutt, Reaper, Wasp, Mauler, Lancer, Hornet, Brawler, Arclight, Talon; recoil x0.9, recoil_yaw x0.9 | A block of wood taped under the barrel. A little less kick. |
+| Fast Mag (`fast_mag`) | Attachment | Common | 1×1 | 1 | $500 | fits Hound, Mutt, Reaper, Wasp, Lancer, Hornet, Arclight, Talon; reload x0.85 | A mag with a pull tab. Same size, 15% quicker to reload. |
+| Muzzle Brake (`muzzle_brake`) | Attachment | Common | 1×1 | 1 | $600 | fits Hound, Mutt, Reaper, Stinger, Wasp, Lancer, Viper, Hornet, Arclight, Talon; recoil x0.92, recoil_yaw x0.92, noise x1.15 | Vents the blast sideways. Less kick, but your shots are louder. |
+| Red Dot (`red_dot`) | Attachment | Uncommon | 1×1 | 1 | $500 | fits Hound, Mutt, Reaper, Stinger, Wasp, Mauler, Lancer, Viper, Hornet, Brawler, Arclight, Talon; ads_time x0.9, ads_fov x0.92 | Small sight with a red dot. Quicker to aim, a little more zoom. |
 | Choke (`choke`) | Attachment | Uncommon | 1×1 | 1 | $700 | fits Mauler, Brawler; pellet_spread x0.85 | Shotgun muzzle. Keeps the pellets tighter. |
-| Foregrip (`foregrip`) | Attachment | Uncommon | 1×1 | 1 | $800 | fits Hound, Reaper, Wasp, Mauler, Lancer, Hornet, Brawler, Arclight, Talon; recoil x0.82, recoil_yaw x0.82 | Something to hold on to. Less kick. |
-| Holo Sight (`holo_sight`) | Attachment | Uncommon | 1×1 | 1 | $1,200 | fits Hound, Reaper, Stinger, Wasp, Mauler, Lancer, Viper, Hornet, Brawler, Arclight, Talon; ads_time x0.85, ads_fov x0.92, spread x0.95 | A better sight. Quicker to aim than a red dot, and steadier aimed. |
-| Extended Mag (`ext_mag`) | Attachment | Rare | 1×1 | 1 | $1,200 | fits Hound, Reaper, Wasp, Lancer, Hornet, Arclight, Talon; mag x1.5, reload x1.1 | Holds more rounds. Slower to reload. |
-| 4x Scope (`scope_4x`) | Attachment | Rare | 2×1 | 1 | $1,500 | fits Hound, Reaper, Wasp, Lancer, Hornet, Arclight, Talon; ads_time x1.2, ads_fov = 30.0 | Brings far targets close. Slower to aim. |
-| Suppressor (`suppressor`) | Attachment | Rare | 2×1 | 1 | $1,800 | fits Hound, Reaper, Stinger, Wasp, Lancer, Viper, Hornet, Arclight, Talon; noise x0.5, recoil x0.95, recoil_yaw x0.95 | Your shots are heard half as far. A little less kick. |
+| Foregrip (`foregrip`) | Attachment | Uncommon | 1×1 | 1 | $800 | fits Hound, Mutt, Reaper, Wasp, Mauler, Lancer, Hornet, Brawler, Arclight, Talon; recoil x0.82, recoil_yaw x0.82 | Something to hold on to. Less kick. |
+| Holo Sight (`holo_sight`) | Attachment | Uncommon | 1×1 | 1 | $1,200 | fits Hound, Mutt, Reaper, Stinger, Wasp, Mauler, Lancer, Viper, Hornet, Brawler, Arclight, Talon; ads_time x0.85, ads_fov x0.92, spread x0.95 | A better sight. Quicker to aim than a red dot, and steadier aimed. |
+| Extended Mag (`ext_mag`) | Attachment | Rare | 1×1 | 1 | $1,200 | fits Hound, Mutt, Reaper, Wasp, Lancer, Hornet, Arclight, Talon; mag x1.5, reload x1.1 | Holds more rounds. Slower to reload. |
+| 4x Scope (`scope_4x`) | Attachment | Rare | 2×1 | 1 | $1,500 | fits Hound, Mutt, Reaper, Wasp, Lancer, Hornet, Arclight, Talon; ads_time x1.2, ads_fov = 30.0 | Brings far targets close. Slower to aim. |
+| Suppressor (`suppressor`) | Attachment | Rare | 2×1 | 1 | $1,800 | fits Hound, Mutt, Reaper, Stinger, Wasp, Lancer, Viper, Hornet, Arclight, Talon; noise x0.5, recoil x0.95, recoil_yaw x0.95 | Your shots are heard half as far. A little less kick. |
 | Full Choke (`full_choke`) | Attachment | Epic | 1×1 | 1 | $2,000 | fits Mauler, Brawler; pellet_spread x0.75 | The tightest shotgun muzzle. Pellets stay together much farther. |
-| Tactical Grip (`tactical_grip`) | Attachment | Epic | 1×1 | 1 | $2,500 | fits Hound, Reaper, Wasp, Mauler, Lancer, Hornet, Brawler, Arclight, Talon; recoil x0.75, recoil_yaw x0.75, ads_time x0.95 | The best grip there is. Much less kick, a little quicker to aim. |
+| Tactical Grip (`tactical_grip`) | Attachment | Epic | 1×1 | 1 | $2,500 | fits Hound, Mutt, Reaper, Wasp, Mauler, Lancer, Hornet, Brawler, Arclight, Talon; recoil x0.75, recoil_yaw x0.75, ads_time x0.95 | The best grip there is. Much less kick, a little quicker to aim. |
 | 8x Scope (`scope_8x`) | Attachment | Epic | 2×1 | 1 | $3,000 | fits Lancer, Arclight, Talon; ads_time x1.3, ads_fov = 14.0 | A sniper's scope. Huge zoom, slow to aim. |
-| Drum Mag (`drum_mag`) | Attachment | Epic | 2×2 | 1 | $3,000 | fits Hound, Reaper, Wasp, Lancer, Hornet, Arclight, Talon; mag x2.0, reload x1.25, ads_time x1.1 | Twice the rounds. Heavy: slower to reload and to aim. |
-| Heavy Suppressor (`heavy_suppressor`) | Attachment | Epic | 2×1 | 1 | $4,000 | fits Hound, Reaper, Stinger, Wasp, Lancer, Viper, Hornet, Arclight, Talon; noise x0.4, recoil x0.88, recoil_yaw x0.88, ads_time x1.05 | Long, fat and quiet. Heard less than half as far, less kick, a little slower to aim. |
+| Drum Mag (`drum_mag`) | Attachment | Epic | 2×2 | 1 | $3,000 | fits Hound, Mutt, Reaper, Wasp, Lancer, Hornet, Arclight, Talon; mag x2.0, reload x1.25, ads_time x1.1 | Twice the rounds. Heavy: slower to reload and to aim. |
+| Heavy Suppressor (`heavy_suppressor`) | Attachment | Epic | 2×1 | 1 | $4,000 | fits Hound, Mutt, Reaper, Stinger, Wasp, Lancer, Viper, Hornet, Arclight, Talon; noise x0.4, recoil x0.88, recoil_yaw x0.88, ads_time x1.05 | Long, fat and quiet. Heard less than half as far, less kick, a little slower to aim. |
 | Light Armor (`armor_light`) | Armor | Uncommon | 3×3 | 1 | $7,500 | -20% damage taken | Soft vest. Takes the edge off a hit. |
 | Heavy Armor (`armor_heavy`) | Armor | Rare | 3×3 | 1 | $20,000 | -40% damage taken | Plated vest. Stops a lot. |
 | Assault Armor (`armor_assault`) | Armor | Epic | 3×3 | 1 | $35,000 | -50% damage taken; only from one-off finds:  | Site Zero plate carrier. The best armor there is. Only off Raijin. |
@@ -45,7 +46,7 @@ edit the item database, then re-run the script (don't edit this file by hand).
 | Raid Pack (`backpack_raid`) | Backpack | Epic | 4×4 | 1 | $18,000 | 7×6 storage; only from one-off finds:  | Raijin's own pack. Nothing carries more. |
 | Pistol Rounds (`pistol_ammo`) | Ammo | Common | 1×1 | 50 | $10 | full stack $500 | Pistol rounds for the Stinger and the Viper. Loaded when you reload. |
 | SMG Rounds (`smg_ammo`) | Ammo | Common | 1×1 | 90 | $10 | full stack $900 | Small rounds for the Wasp and the Hornet. Loaded when you reload. |
-| Rifle Rounds (`rifle_ammo`) | Ammo | Common | 1×1 | 120 | $15 | full stack $1,800 | Rifle rounds for the Hound and the Reaper. Loaded when you reload. |
+| Rifle Rounds (`rifle_ammo`) | Ammo | Common | 1×1 | 120 | $15 | full stack $1,800 | Rifle rounds for the Mutt, the Hound and the Reaper. Loaded when you reload. |
 | Shotgun Shells (`shells`) | Ammo | Common | 1×1 | 30 | $30 | full stack $900 | Buckshot for the Mauler and the Brawler. Loaded one at a time. |
 | Sniper Rounds (`sniper_ammo`) | Ammo | Uncommon | 1×1 | 30 | $75 | full stack $2,250 | Long rounds for the Lancer and the Talon. Loaded when you reload. |
 | Bandage (`bandage`) | Healing | Common | 1×1 | 5 | $500 | heals 25 over 2 s | Patches up a little health. Quick to use. |
@@ -141,6 +142,7 @@ A roll gives one item, except these come as a stack: Rifle Rounds 20–60, SMG R
 | Epic valuable (Gold Bar, Exion Orders, Military Chip, Exion Medal, Graphics Card, Antique Vase) | 3% |
 | Frag Grenade | 2% |
 | Small Backpack | 2% |
+| Mutt | 1% |
 | Wasp | 1% |
 | Mauler | 1% |
 | Sniper Rounds | 1% |
@@ -305,7 +307,7 @@ so a gun store's lockers are mostly guns. Places not listed roll the plain table
 | BigHouse2 | Processor 8, Wires 8, Graphics Card 6, Hard Drive 10, Laptop 15, Old Phone 25, Car Battery 10 |
 | BigHouse3 | Antique Vase 15, epic valuable 8 |
 | Police | Mauler 10, Shotgun Shells 15, Red Dot 6, Foregrip 5, Extended Mag 3, Powder Tin 4, Novarra Badge 8, Frag Grenade 8, Novarra Field Report 4, Light Armor 15, Heavy Armor 4, Old Helmet 10, Combat Helmet 3, Stinger 15, Pistol Rounds 20 |
-| GunStore | Wasp 10, Mauler 10, Lancer 4, SMG Rounds 20, Shotgun Shells 20, Sniper Rounds 10, Red Dot 10, 4x Scope 6, 8x Scope 2, Suppressor 5, Choke 6, Foregrip 8, Extended Mag 6, Taped Grip 8, Muzzle Brake 6, Fast Mag 6, Holo Sight 4, Powder Tin 15, Hound 12, Stinger 15, Rifle Rounds 30, Pistol Rounds 25 |
+| GunStore | Mutt 10, Wasp 10, Mauler 10, Lancer 4, SMG Rounds 20, Shotgun Shells 20, Sniper Rounds 10, Red Dot 10, 4x Scope 6, 8x Scope 2, Suppressor 5, Choke 6, Foregrip 8, Extended Mag 6, Taped Grip 8, Muzzle Brake 6, Fast Mag 6, Holo Sight 4, Powder Tin 15, Hound 12, Stinger 15, Rifle Rounds 30, Pistol Rounds 25 |
 | Pharmacy | Med Parts 25, Bandage 45, Medkit 25 |
 | Grocery | Energy Drink 15, Canned Beans 30, Water Bottle 30, Ration Pack 10 |
 | Diner | Energy Drink 15, Canned Beans 30, Water Bottle 30, Ration Pack 10 |
