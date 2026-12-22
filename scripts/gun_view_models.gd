@@ -346,7 +346,7 @@ const RELOAD_STEPS := 61
 const RELOAD_FPS := 30.0
 ## From here on the gun goes back to how it's normally held.
 const RELOAD_LOWER := 0.86
-static var _reloads: Node3D
+static var _reload_meshes := {}
 static var _reload_moves: Animation
 
 
@@ -357,9 +357,14 @@ static func has_reload_clip(key: String) -> bool:
 static func _load_reloads() -> void:
 	if _reload_moves != null:
 		return
-	_reloads = (load(RELOADS) as PackedScene).instantiate()
-	var player := _reloads.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+	var scene := (load(RELOADS) as PackedScene).instantiate()
+	var player := scene.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
 	_reload_moves = player.get_animation(player.get_animation_list()[0])
+	PixelModel.make_crisp(scene)
+	for mesh: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		(mesh.mesh.surface_get_material(0) as BaseMaterial3D).vertex_color_use_as_albedo = true
+		_reload_meshes[String(mesh.name)] = mesh.mesh
+	scene.free()
 
 
 ## Where `node` ("Gun", "HandL", "Mag", "Bolt", "Extra") is `t` (0-1) through view model `key`'s reload: the gun in front
@@ -385,14 +390,12 @@ static func _reload_mesh(name: String, parent: Node3D) -> Node3D:
 	if had != null:
 		return had
 	_load_reloads()
-	var mesh := (_reloads.find_child(name, true, false) as MeshInstance3D).duplicate() as MeshInstance3D
+	var mesh := MeshInstance3D.new()
 	mesh.name = name
-	(mesh.mesh.surface_get_material(0) as BaseMaterial3D).vertex_color_use_as_albedo = true
+	mesh.mesh = _reload_meshes[name]
 	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mesh.transform = Transform3D.IDENTITY
 	mesh.visible = false
 	parent.add_child(mesh)
-	PixelModel.make_crisp(mesh)
 	return mesh
 
 

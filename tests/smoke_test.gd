@@ -12209,6 +12209,23 @@ func _section_leaves() -> void:
 		built.free()
 	await _frames(3)
 	var bag_look := gear_pile.get_node("Look") as GearPile
+	# Dying (0.40.90): an enemy's body falls down, lies on the ground, and is gone once what it left takes its place.
+	var falling := (load("res://scenes/scav.tscn") as PackedScene).instantiate() as Scav
+	main.add_child(falling)
+	falling.global_position = player.global_position + Vector3(3, 0, 0)
+	await _frames(2)
+	falling.health.take_damage(9999, player.global_position)
+	await _frames(1)
+	var fallen := get_nodes_in_group(FallenBody.GROUP)
+	_check(fallen.size() == 1 and not is_instance_valid(falling) or falling.is_queued_for_deletion(), "a dead scav leaves a falling body")
+	if fallen.size() == 1:
+		var body := fallen[0] as FallenBody
+		for i in 60:
+			await process_frame
+		var pose := body._pose
+		_check(pose.dead >= 1.0 and body.to_local(pose.joint("Neck").global_position).y < 0.6
+			and body.to_local(pose.joint("Hips").global_position).y < 0.45, "it lies on the ground")
+		body.clear_away()
 	_check(bag_look.global_basis.y.y > 0.99 and absf(bag_look.global_position.y - player.global_position.y) < 0.1,
 		"on flat ground the gear pile lies flat on it (%s, tilt %.3f)" % [bag_look.global_position - player.global_position, bag_look.global_basis.y.y])
 	gear_pile.queue_free()

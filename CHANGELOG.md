@@ -7,9 +7,9 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.40.90 (Hands at work)
-The owner (2026-12-22): "look into all animations and remake them with blender if they are bad". The first four of the
-six they picked, made and animated in Blender. Every heal and reload takes exactly as long as before.
+## 0.40.90 (Animations remade)
+The owner (2026-12-22): "look into all animations and remake them with blender if they are bad". They picked all
+six that were, and "enemies fall down too". Made in Blender. Every heal and reload takes exactly as long as before.
 - **Medkit and trauma kit:** the kit opens on your palm. Scissors and tape in the lid, dressings and pills inside; you
   take out a dressing, bind your forearm, take the injector, use it, and shut the lid
   (`art_source/scripts/make_fp_medkit.py`).
@@ -18,6 +18,13 @@ six they picked, made and animated in Blender. Every heal and reload takes exact
   empty you see the handle or slide worked.
 - **Mauler and Brawler:** the gun rolls over and each shell comes up in your fingers and goes into the port. Loading more
   than one, the hand goes straight back for the next instead of back to the gun each time.
+- **Dying:** players fall one of three ways, picked by where the last shot came from: onto the back, onto the knees and then
+  the face, or folding up sideways. The gun drops out of their hands (`art_source/scripts/make_falls.py`,
+  `BodyPose._fall_down`). It takes 0.85 s (was 0.5 s, stiff).
+- **Enemies** fall the same ways instead of bursting into cubes the moment they die; then their backpack or gear pile takes
+  their place in a little dust (`scripts/fallen_body.gd`). What they carried can be looted from the moment they die, as before.
+- **Vaulting and reviving, seen on others:** a vault goes over on one arm with the legs swinging through; reviving, they bend
+  over with a foot forward and press down with both arms.
 - Reload sounds follow the hands (`GunViewModels.reload_sounds`). Clips: `art_source/scripts/make_fp_reloads.py`.
 
 ## 0.40.89 (Gear piles)

@@ -494,7 +494,8 @@ func _on_died() -> void:
 		killer_ai_id = _hit_by.get_instance_id()   # (killed by an AI's hit, 0.36.10: the kill feed's business)
 	remove_from_group("enemies")
 	var world := get_tree().current_scene
-	Effects.burst(world, global_position + Vector3(0, 0.9, 0), burst_color)
+	if FallenBody.take(self) == null:
+		Effects.burst(world, global_position + Vector3(0, 0.9, 0), burst_color)
 	Effects.sound_at(world, POP_SOUND, global_position)
 	if not puppet and _last_hit_from != Vector3.INF:
 		_warn_friends()
@@ -595,7 +596,7 @@ func net_push(net_state: Array, at := -1.0) -> void:
 		_net_buffer.pop_front()
 
 
-## Puppet: the server's scav died (pop into voxels, like offline; its body bag comes from the server).
+## Puppet: the server's scav died (falls down, like offline; its body bag comes from the server).
 func net_died() -> void:
 	if state != State.DEAD:
 		_on_died()

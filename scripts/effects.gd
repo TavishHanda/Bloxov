@@ -120,6 +120,21 @@ static func burst(world: Node, pos: Vector3, color: Color) -> void:
 	_emit(world, particles, pos, 1.5)
 
 
+## A little dust, low over the ground (a body swapped for its gear, 0.40.90).
+static func puff(world: Node, pos: Vector3) -> void:
+	if world == null:
+		return
+	var particles := _cube_particles(Color(0.62, 0.58, 0.5), 0.09, 14)
+	particles.lifetime = 0.6
+	particles.direction = Vector3.UP
+	particles.spread = 85.0
+	particles.initial_velocity_min = 0.6
+	particles.initial_velocity_max = 1.8
+	particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	particles.emission_box_extents = Vector3(0.6, 0.05, 0.4)
+	_emit(world, particles, pos, 0.9)
+
+
 ## A floating damage number (owner toggle). Just a marker in the world: the HUD draws it, crisp in the pixel font
 ## (WorldLabelsHUD, 0.8.16; it used to be a Label3D, which blurred). It lives for WORLD_LABEL_LIFE seconds.
 static func damage_number(world: Node, pos: Vector3, amount: int, critical: bool) -> void:
