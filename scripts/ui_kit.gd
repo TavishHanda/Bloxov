@@ -234,3 +234,12 @@ static func card_style(b: Button, edge: Color, face := PANEL_DARK) -> void:
 		b.add_theme_stylebox_override(state, s)
 	b.text = ""
 	b.focus_mode = Control.FOCUS_NONE
+
+
+## A name too long for its space wraps onto a second line instead of being cut off (0.40.82, playtest: "Stash upgrade
+## (+10 rows)" read "ash upgrade (+10 ..."). Chosen over scrolling text: readable at a glance, and phones have no hover.
+## Only something longer than two lines still ends in "...".
+static func two_lines(label: Label) -> void:
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.max_lines_visible = 2
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

@@ -17,6 +17,17 @@ The owner (2026-12-22) picked "Build all four" from the last sweep's list.
   (`tilted_steps`, `close_prop_gaps`) and is only tall where something tall stands. Shots already went by the drawn shape.
 - Net version up: the map's collision changed.
 
+## 0.40.82 (Playtest fixes)
+From the owner's playtest list (2026-12-22).
+- A gun on a body's loot screen keeps its shape: the Mauler and other one-row guns were drawn twice as tall.
+- Descriptions that didn't match: the Brawler no longer says it fires as fast as you click; Sniper Rounds list the
+  Arclight; the Holy Grail and Graphics Card no longer claim to beat things they don't; Med Parts sell to Supreme.
+- Names too long for their space (the stash upgrade at The Big Don, rows in crafting, the locker and quests) wrap onto
+  a second line instead of being cut off.
+- Volt's scope no longer glints. Ordinary snipers' still do.
+- The camera no longer drops for a moment each time you step up a kerb, stair or lump of rubble, and stepping down one
+  no longer dips the view or thuds like a landing.
+
 ## 0.40.81 (Guns follow the aim)
 The owner (2026-12-22): "the guns can tilt up and down, but like make sure it works properly".
 - Other players' guns and arms point up and down with where they look, standing, crouched and lying down (0.40.73 left them
