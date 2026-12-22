@@ -1,4 +1,4 @@
-"""The expedition's ending (0.40.79, owner 2026-12-22: "that whole cutscene is properly made", "show a little bit of
+"""The expedition's ending (0.40.80, owner 2026-12-22: "that whole cutscene is properly made", "show a little bit of
 that safe haven... a bunch of NPCs there... a market"): the two sets scripts/expedition_cutscene.gd films.
 
   haven_shore.glb   the shore below the hideout: the garage's mouth in the cliff, its apron, the ramp into the sea.

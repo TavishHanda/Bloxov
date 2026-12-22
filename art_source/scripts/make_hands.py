@@ -235,6 +235,31 @@ def fist(m, name, rx, rz, look, left):
         m.box((s * (rx + 0.031), 0.0, -rz + 0.004), (0.006, 0.07, 0.016), L["pads"], part=name)
 
 
+def bare_fist(m, look, left):
+    """Your own clenched fist (0.40.79, owner: the first ones looked awkward): origin at the wrist, pointing along -z so
+    it carries straight on from the forearm; thumb up and to the inside, knuckle pads across the front."""
+    name = "bare_L" if left else "bare_R"
+    L = LOOKS[look]
+    g, t = L["glove"], L["tips"]
+    s = -1.0 if left else 1.0                                                              # +s: the outside
+    m.part(name, (0.0, 0.0, 0.0))
+
+    def box(c, size, mat):                                                                 # sunk onto the arm's cuff
+        m.box((c[0], c[1], c[2] + 0.024), size, mat, part=name)
+
+    box((0, 0, -0.012), (0.064, 0.07, 0.036), g)                              # wrist
+    box((s * 0.004, 0, -0.054), (0.082, 0.092, 0.056), g)                     # hand
+    for k, y in enumerate((0.034, 0.0115, -0.011, -0.0335)):                               # four curled fingers
+        box((s * 0.004, y, -0.095), (0.082 if k < 3 else 0.074, 0.02, 0.028), t)
+    box((-s * 0.04, 0.022, -0.052), (0.022, 0.046, 0.04), g)                  # thumb's ball
+    box((-s * 0.024, 0.052, -0.074), (0.03, 0.022, 0.066), t)                 # thumb over the top
+    if L["pads"]:                                                                          # on the back of the hand
+        for y in (0.033, 0.011, -0.011, -0.033):                                           # one per knuckle
+            box((s * 0.049, y, -0.086), (0.01, 0.017, 0.022), L["pads"])
+        box((s * 0.047, 0.0, -0.045), (0.006, 0.07, 0.034), L["pads"])        # guard plate
+        box((0, 0, -0.008), (0.068, 0.074, 0.01), L["pads"])                  # wrist strap
+
+
 def palm(m, look):
     """The left hand open, palm up (0.40.15): fingers forward (-z), the thumb out to the right, the wrist behind. A thing
     put on it sits on the model's origin."""
@@ -347,8 +372,8 @@ def build(look):
     fist(m, "grab_L", 0.034, 0.034, look, True)
     fist(m, "small_R", 0.012, 0.016, look, False)
     fist(m, "small_L", 0.008, 0.008, look, True)
-    fist(m, "bare_R", 0.001, 0.002, look, False)
-    fist(m, "bare_L", 0.001, 0.002, look, True)
+    bare_fist(m, look, False)
+    bare_fist(m, look, True)
     palm(m, look)
     items(m)
     arm(m, "ArmR", look, False)
