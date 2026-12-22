@@ -68,12 +68,17 @@ static func add_hands(holder: Node3D, gun: String, path := HANDS) -> void:
 	hands.name = "Hands"
 	PixelModel.make_crisp(hands)
 	for child: Node in hands.get_children():
-		if not child.name in [gun + "_R", gun + "_L", "ArmR", "ArmL"]:
+		if not child.name in [gun + "_R", gun + "_L", "ArmR", "ArmL", "grab_L", "small_L"]:
 			hands.remove_child(child)
 			child.free()
 	for mesh: GeometryInstance3D in hands.find_children("*", "GeometryInstance3D", true, false):
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	wear(hands, PlayableModels.hands_look(Profile.characters))
+	for fist: String in ["grab_L", "small_L"]:   # (what the left hand reloads with)
+		var hand := hands.get_node_or_null(fist) as Node3D
+		if hand != null:
+			hand.set_meta("wrist", hand.position)
+			hand.visible = false
 	holder.add_child(hands)
 	hands.set_meta("gun", gun)
 
@@ -115,7 +120,8 @@ static func pose_arms(holder: Node3D, frame: Node3D) -> void:
 	var gun: String = hands.get_meta("gun")
 	for side: String in ["R", "L"]:
 		var arm := hands.get_node("Arm" + side) as Node3D
-		var wrist := (hands.get_node(gun + "_" + side) as Node3D).global_position
+		var hand: String = hands.get_meta("left") if side == "L" and hands.has_meta("left") else gun + "_" + side
+		var wrist := (hands.get_node(hand) as Node3D).global_position
 		var elbow := frame.to_global(ELBOW_R if side == "R" else ELBOW_L)
 		arm.global_position = wrist
 		if not wrist.is_equal_approx(elbow):
@@ -262,11 +268,11 @@ static func reload_sounds(key: String, empty: bool) -> Array:
 			return [[0.08, "click"], [0.2, "out"], [0.56, "in"], [0.8, "click"]]
 		"slap":
 			if empty:
-				return [[0.0, "out"], [0.16, "click"], [0.66, "in"], [0.82, "click"]]
-			return [[0.0, "out"], [0.6, "in"]]
+				return [[0.16, "click"], [0.33, "out"], [0.62, "in"], [0.82, "click"]]
+			return [[0.16, "out"], [0.62, "in"]]
 		"drop":
-			return [[0.0, "out"], [0.52, "in"]] + ([[0.82, "click"]] if empty else [])
-	return [[0.0, "out"], [0.62, "in"]] + ([[0.84, "click"]] if empty else [])
+			return [[0.04, "out"], [0.52, "in"]] + ([[0.82, "click"]] if empty else [])
+	return [[0.16, "out"], [0.62, "in"]] + ([[0.84, "click"]] if empty else [])
 
 
 ## How much the whole gun bumps `t` through a reload: as the mag (or rounds) go in and the gun is worked.
@@ -283,16 +289,9 @@ static func reload_jolt(key: String, t: float, empty: bool) -> float:
 static func reload_hold(key: String, t: float, empty: bool) -> Array[Vector3]:
 	var jolt := reload_jolt(key, t, empty)
 	match RELOAD_STYLE.get(key, "rock"):
-		"shells":
-			var push := sin(clampf(t, 0.0, 1.0) * PI)
-			return [Vector3(-0.06, 0.0, 0.04 + 0.02 * push), Vector3(0.1, 0.2, -0.7)]
-		"drop":
-			return [Vector3(-0.07, 0.07 + 0.01 * jolt, 0.02), Vector3(0.3 + 0.06 * jolt, 0.15, -0.35)]
 		"cylinder":
 			return [Vector3(-0.07, 0.05 + 0.01 * jolt, 0.02), Vector3(0.35 + 0.06 * jolt, 0.2, 0.25)]
 		"bolt":
-			return [Vector3(-0.07, 0.02 + 0.01 * jolt, 0.03), Vector3(0.12 + 0.06 * jolt, 0.12, -0.38)]
-		"slap":
 			return [Vector3(-0.07, 0.02 + 0.01 * jolt, 0.03), Vector3(0.12 + 0.06 * jolt, 0.12, -0.38)]
 	return [Vector3(-0.07, 0.02 + 0.01 * jolt, 0.03), Vector3(0.12 + 0.06 * jolt, 0.12, -0.38)]
 
@@ -317,114 +316,129 @@ static func reload_pose(holder: Node3D, key: String, t: float, empty: bool) -> v
 			node.set_meta("rest_turn", node.rotation)
 		node.position = node.get_meta("rest")
 		node.rotation = node.get_meta("rest_turn")
-	if mag != null:
-		mag.visible = true
-	for extra: String in ["Shell", "Rounds"]:
-		var node := left.get_node_or_null(extra) as Node3D
+	left.visible = true
+	for path: String in ["Hands/grab_L", "Hands/small_L", "Shell", "Art/Mag/PistolMag"]:
+		var node := holder.get_node_or_null(path) as Node3D
 		if node != null:
 			node.visible = false
+	var rounds := left.get_node_or_null("Rounds") as Node3D
+	if rounds != null:
+		rounds.visible = false
+	if hands.has_meta("left"):
+		hands.remove_meta("left")
 	if t < 0.0:
 		return
-	match RELOAD_STYLE.get(key, "rock"):
-		"shells":
-			_reload_shells(left, t)
-		"bolt":
-			if bolt != null:
-				_reload_bolt(left, right, bolt, t)
-		"cylinder":
-			if bolt != null:
-				_reload_cylinder(left, bolt, t)
-		_:
-			if mag == null:
-				return
-			match RELOAD_STYLE.get(key, "rock"):
-				"slap":
-					_reload_slap(left, mag, bolt, t, empty)
-				"drop":
-					_reload_drop(left, mag, [bolt, irons], sight_height(holder), t, empty)
-				_:
-					_reload_rock(left, mag, bolt, t, empty)
+	if has_reload_clip(key):
+		_reload_clip(holder, hands, key, t, empty)
+	elif bolt != null and RELOAD_STYLE.get(key) == "cylinder":
+		_reload_cylinder(left, bolt, t)
+	elif bolt != null:
+		_reload_bolt(left, right, bolt, t)
 
 
-## The Hound: the left hand rocks the curved mag forward out of the gun, hooks a new one in and rocks it back; from
-## empty it reaches under to the handle on the right and racks it.
-static func _reload_rock(left: Node3D, mag: Node3D, bolt: Node3D, t: float, empty: bool) -> void:
-	var hand_rest: Vector3 = left.get_meta("rest")
-	var mag_rest: Vector3 = mag.get_meta("rest")
-	var grab := mag_rest + Vector3(-0.035, -0.05, 0.0)
-	var tip := Vector3(0.0, -0.02, -0.035)
-	var away := grab + Vector3(-0.06, -0.3, 0.14)
-	var keys := [[0.0, hand_rest], [0.12, grab], [0.18, grab], [0.27, grab + tip], [0.4, away], [0.47, away],
-		[0.55, grab + tip], [0.62, grab]]
-	if empty and bolt != null:
-		var rack: Vector3 = (bolt.get_meta("rest") as Vector3) + Vector3(0.025, -0.035, 0.0)
-		keys.append_array([[0.68, grab + Vector3(0.02, 0.0, -0.02)], [0.76, rack], [0.82, rack + Vector3(0, 0, 0.1)],
-			[0.86, rack + Vector3(0.01, -0.015, 0.11)], [1.0, hand_rest]])
-		bolt.position.z += _trackf([[0.76, 0.0], [0.82, 0.1], [0.84, 0.1], [0.86, 0.0]], t)
-	else:
-		keys.append([0.8, hand_rest])
-	left.position = _track(keys, t)
-	if t > 0.12 and t < 0.62:
-		mag.position = mag_rest + left.position - grab
-		mag.rotation.x = _trackf([[0.18, 0.0], [0.27, 0.55], [0.55, 0.55], [0.62, 0.0]], t)
+# The reloads made in Blender (0.40.94, owner: "remake them with blender if they are bad"; art_source/scripts/
+# make_fp_reloads.py): the gun is turned so you see its magazine well or loading port, and what goes in and out of it.
+const RELOADS := "res://assets/models/hands/fp_reloads.glb"
+## The clips one after the other in its one animation, and how many frames each has (as in the script).
+const RELOAD_CLIPS: Array[String] = ["rifle", "rifle_empty", "reaper", "reaper_empty", "talon", "talon_empty", "mutt", "mutt_empty",
+	"smg", "smg_empty", "hornet", "hornet_empty", "pistol", "pistol_empty", "viper", "viper_empty", "shotgun", "brawler"]
+const RELOAD_STEPS := 61
+const RELOAD_FPS := 30.0
+## From here on the gun goes back to how it's normally held.
+const RELOAD_LOWER := 0.86
+static var _reload_meshes := {}
+static var _reload_moves: Animation
 
 
-## The Wasp: from empty the cocking handle is pulled back and locked up first; the mag comes straight down and a new one
-## goes in; then the handle is slapped down and snaps home.
-static func _reload_slap(left: Node3D, mag: Node3D, bolt: Node3D, t: float, empty: bool) -> void:
-	var hand_rest: Vector3 = left.get_meta("rest")
-	var mag_rest: Vector3 = mag.get_meta("rest")
-	var grab := mag_rest + Vector3(-0.035, -0.05, 0.0)
-	var away := grab + Vector3(-0.06, -0.3, 0.14)
-	var cocked := empty and bolt != null
-	var s := 0.18 if cocked else 0.0   # when the mag swap starts
-	var keys := [[0.0, hand_rest]]
-	var hold := Vector3.ZERO
-	if cocked:
-		hold = (bolt.get_meta("rest") as Vector3) + Vector3(-0.005, 0.035, 0.0)   # over the top onto the handle
-		keys.append_array([[0.1, hold], [0.16, hold + Vector3(0, 0, 0.08)], [0.2, hold + Vector3(0, 0.012, 0.08)]])
-	keys.append_array([[s + 0.14, grab], [s + 0.2, grab], [s + 0.36, away], [s + 0.42, away], [s + 0.52, grab],
-		[s + 0.56, grab + Vector3(0, 0.014, 0)]])
-	if cocked:
-		keys.append_array([[0.76, hold + Vector3(0.0, 0.06, 0.07)], [0.81, hold + Vector3(0, 0.0, 0.08)],
-			[0.86, hold + Vector3(0.0, -0.01, 0.0)], [1.0, hand_rest]])
-		bolt.position += Vector3(0.0, _trackf([[0.16, 0.0], [0.2, 0.01], [0.81, 0.01], [0.83, 0.0]], t),
-			_trackf([[0.1, 0.0], [0.16, 0.08], [0.81, 0.08], [0.83, 0.0]], t))
-	else:
-		keys.append([0.8, hand_rest])
-	left.position = _track(keys, t)
-	if t > s + 0.14 and t < s + 0.52:
-		mag.position = mag_rest + left.position - grab
+static func has_reload_clip(key: String) -> bool:
+	return key in RELOAD_CLIPS
 
 
-## The Stinger: the mag drops out of the grip, the left hand brings a new one up into it from below and palms it home;
-## from empty it then racks the slide over the top. `slide`: the slide and the sights on it.
-static func _reload_drop(left: Node3D, mag: Node3D, slide: Array, sight: float, t: float, empty: bool) -> void:
-	var hand_rest: Vector3 = left.get_meta("rest")
-	var mag_rest: Vector3 = mag.get_meta("rest")
-	var hold := mag_rest + Vector3(-0.01, -0.05, 0.0)    # cupping the mag's base
-	var pouch := mag_rest + Vector3(-0.09, -0.3, 0.12)
-	var down_grip := Vector3(0.0, -0.96, 0.28)          # the grip leans back 16 degrees
-	var keys := [[0.0, hand_rest], [0.14, pouch], [0.26, pouch], [0.42, hold + down_grip * 0.075], [0.5, hold],
-		[0.54, hold + Vector3(0, 0.012, 0)], [0.58, hold]]
-	if empty:
-		var rack := Vector3(-0.025, sight - 0.01, mag_rest.z - 0.01)
-		keys.append_array([[0.66, hold + Vector3(-0.02, 0.04, 0.0)], [0.74, rack], [0.8, rack + Vector3(0, 0, 0.045)],
-			[0.84, rack + Vector3(0, 0.01, 0.05)], [1.0, hand_rest]])
-		var back := _trackf([[0.74, 0.0], [0.8, 0.03], [0.81, 0.03], [0.83, 0.0]], t)
-		for node: Node3D in slide:
-			if node != null:
-				node.position.z += back
-	else:
-		keys.append([0.78, hand_rest])
-	left.position = _track(keys, t)
-	if t < 0.26:
-		# The old mag falls out of the grip, gone once it's out of sight.
-		var fall := clampf((t - 0.03) / 0.17, 0.0, 1.0)
-		mag.position = mag_rest + down_grip * 0.4 * fall * fall
-		mag.visible = t < 0.2
-	elif t < 0.5:
-		mag.position = mag_rest + left.position - hold
+static func _load_reloads() -> void:
+	if _reload_moves != null:
+		return
+	var scene := (load(RELOADS) as PackedScene).instantiate()
+	var player := scene.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+	_reload_moves = player.get_animation(player.get_animation_list()[0])
+	PixelModel.make_crisp(scene)
+	for mesh: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		(mesh.mesh.surface_get_material(0) as BaseMaterial3D).vertex_color_use_as_albedo = true
+		_reload_meshes[String(mesh.name)] = mesh.mesh
+	scene.free()
+
+
+## Where `node` ("Gun", "HandL", "Mag", "Bolt", "Extra") is `t` (0-1) through view model `key`'s reload: the gun in front
+## of the camera, the others on the gun.
+static func reload_place(node: String, key: String, t: float, empty: bool) -> Transform3D:
+	_load_reloads()
+	var clip := RELOAD_CLIPS.find(key + "_empty") if empty and RELOAD_CLIPS.has(key + "_empty") else RELOAD_CLIPS.find(key)
+	var at := (clip * RELOAD_STEPS + clampf(t, 0.0, 1.0) * (RELOAD_STEPS - 1)) / RELOAD_FPS
+	var place := Transform3D.IDENTITY
+	for i in _reload_moves.get_track_count():
+		if String(_reload_moves.track_get_path(i)).get_file() != node:
+			continue
+		if _reload_moves.track_get_type(i) == Animation.TYPE_POSITION_3D:
+			place.origin = _reload_moves.position_track_interpolate(i, at)
+		elif _reload_moves.track_get_type(i) == Animation.TYPE_ROTATION_3D:
+			place.basis = Basis(_reload_moves.rotation_track_interpolate(i, at))
+	return place
+
+
+## A mesh of the reloads' model (a pistol's whole magazine, a shotgun shell) on `parent`, hidden.
+static func _reload_mesh(name: String, parent: Node3D) -> Node3D:
+	var had := parent.get_node_or_null(name) as Node3D
+	if had != null:
+		return had
+	_load_reloads()
+	var mesh := MeshInstance3D.new()
+	mesh.name = name
+	mesh.mesh = _reload_meshes[name]
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mesh.visible = false
+	parent.add_child(mesh)
+	return mesh
+
+
+## Plays the clip on `holder`'s left hand, magazine and bolt. The holder's "shells" meta (Gun sets it), for guns loaded
+## a shell at a time: [another shell went in just before this one, another goes in after it]; between shells the hand
+## goes straight back for the next.
+static func _reload_clip(holder: Node3D, hands: Node3D, key: String, t: float, empty: bool) -> void:
+	var gun := String(hands.get_meta("gun"))
+	var style := String(RELOAD_STYLE[key])
+	var place := reload_place("HandL", key, t, empty)
+	var fist := "small_L" if style == "shells" else "grab_L"
+	var reaching := t > 0.04 and t < 0.95
+	if style == "shells":
+		var chain: Array = holder.get_meta("shells", [false, false])
+		var fore := Transform3D(Basis(Vector3.RIGHT, PI * 0.4), (holder.get_node("Art/Fore") as Node3D).position + Vector3(-0.02, -0.012, 0.0))
+		if not chain[0]:
+			place = fore.interpolate_with(place, smoothstep(0.0, 0.2, t))
+		if not chain[1]:
+			place = place.interpolate_with(fore, smoothstep(0.7, 0.96, t))
+		reaching = (t > 0.04 or chain[0]) and (t < 0.95 or chain[1])
+		var shell := _reload_mesh("Shell", holder)
+		shell.transform = reload_place("Extra", key, t, empty)
+		shell.visible = t > 0.08 and t < 0.6
+	if reaching:
+		(hands.get_node(gun + "_L") as Node3D).visible = false
+		HandItem.place(hands, fist, place)
+		hands.set_meta("left", fist)
+	var bolt := holder.get_node_or_null("Art/Bolt") as Node3D
+	var mag := holder.get_node_or_null("Art/Mag") as Node3D
+	if mag == null:
+		return
+	var mag_at := reload_place("Mag", key, t, empty)
+	mag.position = mag_at.origin
+	mag.rotation = mag_at.basis.get_euler()
+	if bolt != null:
+		var slid := reload_place("Bolt", key, t, empty).origin - (bolt.get_meta("rest") as Vector3)
+		bolt.position += slid
+		var irons := holder.get_node_or_null("Art/Irons") as Node3D
+		if style == "drop" and irons != null:   # (a pistol's sights are on its slide)
+			irons.position += slid
+	if style == "drop":
+		var whole := _reload_mesh("PistolMag", mag)
+		whole.visible = mag.position.distance_to(mag.get_meta("rest")) > 0.004
 
 
 ## The Lancer: the right hand turns the bolt up and draws it back, the left pushes rounds down into the open action, the
@@ -470,41 +484,6 @@ static func _reload_cylinder(left: Node3D, cylinder: Node3D, t: float) -> void:
 		rounds.scale = Vector3(1, 1, 0.45)
 		left.add_child(rounds)
 	rounds.visible = t > 0.37 and t < 0.57
-
-
-## The Mauler: down to the shell pouch, then the shell goes up into the loading port under the gun.
-static func _reload_shells(left: Node3D, t: float) -> void:
-	var hand_rest: Vector3 = left.get_meta("rest")
-	var port := Vector3(0.0, -0.075, 0.03)
-	left.position = _track([[0.0, hand_rest], [0.22, port + Vector3(-0.05, -0.16, 0.08)],
-		[0.34, port + Vector3(-0.05, -0.16, 0.08)], [0.52, port + Vector3(-0.012, -0.035, 0.04)],
-		[0.62, port + Vector3(0.0, -0.022, -0.015)], [1.0, hand_rest]], t)
-	var shell := left.get_node_or_null("Shell") as Node3D
-	if shell == null:
-		shell = _shell()
-		left.add_child(shell)
-	shell.visible = t > 0.26 and t < 0.62
-
-
-## A shotgun shell for the left hand to load.
-static func _shell() -> MeshInstance3D:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = 0.011
-	mesh.bottom_radius = 0.011
-	mesh.height = 0.06
-	mesh.radial_segments = 8
-	mesh.rings = 1
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.62, 0.12, 0.1)
-	mesh.material = mat
-	var shell := MeshInstance3D.new()
-	shell.name = "Shell"
-	shell.mesh = mesh
-	shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	shell.rotation = Vector3(PI / 2.0, 0.0, 0.0)
-	shell.position = Vector3(0.012, 0.02, -0.01)
-	shell.visible = false
-	return shell
 
 
 ## Two rifle rounds lying along the barrel, for the left hand to push into the Lancer.

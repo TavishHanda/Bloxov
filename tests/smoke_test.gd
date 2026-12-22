@@ -257,7 +257,8 @@ func _section_reload() -> void:
 	gun.start_reload()
 	# Reload animation (0.20.24): the left hand pulls the mag out partway through, both are back after.
 	await create_timer(gun.reload_time * 0.33).timeout
-	_check(hand.position.distance_to(hand_rest) > 0.05 and mag.position.distance_to(mag_rest) > 0.03,
+	var fist := gun.model.get_node("Hands/grab_L") as Node3D
+	_check(fist.visible and not hand.visible and fist.position.distance_to(hand_rest) > 0.05 and mag.position.distance_to(mag_rest) > 0.03,
 		"the left hand takes the mag out while reloading")
 	await create_timer(gun.reload_time * 0.67 + 0.3).timeout
 	_check(gun.in_mag == gun.mag_size and not gun.is_reloading, "reload refills the magazine")
@@ -290,7 +291,8 @@ func _section_reload() -> void:
 		"a swapped-to gun doesn't wait out the other's bolt; back on it, the rest of it is still to go (%.2f)" % gun._cooldown)
 	gun._cooldown = 0.0
 	await create_timer(gun.switch_time + 0.1).timeout
-	_check(hand.position.is_equal_approx(hand_rest) and mag.position.is_equal_approx(mag_rest), "the hand and mag are back on the gun")
+	_check(hand.position.is_equal_approx(hand_rest) and mag.position.is_equal_approx(mag_rest)
+		and hand.visible and not fist.visible, "the hand and mag are back on the gun")
 	# Each gun its own reload (0.25.29): the Lancer's bolt turns up and back and the right hand works it, the Stinger's
 	# mag drops out of the grip; everything is back in place after.
 	var sniper := gun._models["sniper"] as Node3D
@@ -307,6 +309,27 @@ func _section_reload() -> void:
 	GunViewModels.reload_pose(pistol, "pistol", 0.15, true)
 	_check(pistol_mag.position.y < (pistol_mag.get_meta("rest") as Vector3).y - 0.1, "the Stinger's mag drops out of the grip")
 	GunViewModels.reload_pose(pistol, "pistol", -1.0, false)
+	# The reloads made in Blender (0.40.94): a clip for each gun, the new mag in the hand on its way, everything back
+	# where it was by the end, and the Mauler's shell in the fingers.
+	for key: String in ["rifle", "reaper", "talon", "mutt", "smg", "hornet", "pistol", "viper"]:
+		var model := gun._models[key] as Node3D
+		for from_empty: bool in [false, true]:
+			GunViewModels.reload_pose(model, key, 0.0, from_empty)
+			var its_mag := model.get_node("Art/Mag") as Node3D
+			var its_rest: Vector3 = its_mag.get_meta("rest")
+			GunViewModels.reload_pose(model, key, 0.42, from_empty)
+			_check(its_mag.position.distance_to(its_rest) > 0.05, "%s: a new mag is on its way" % key)
+			GunViewModels.reload_pose(model, key, 0.999, from_empty)
+			_check(its_mag.position.distance_to(its_rest) < 0.004
+				and (model.get_node("Art/Bolt") as Node3D).position.distance_to(model.get_node("Art/Bolt").get_meta("rest")) < 0.004,
+				"%s: mag and bolt are home at the end of a reload" % key)
+			GunViewModels.reload_pose(model, key, -1.0, false)
+	for key: String in ["shotgun", "brawler"]:
+		var model := gun._models[key] as Node3D
+		GunViewModels.reload_pose(model, key, 0.3, false)
+		_check((model.get_node("Shell") as Node3D).visible and (model.get_node("Hands/small_L") as Node3D).visible, "%s: a shell in the fingers" % key)
+		GunViewModels.reload_pose(model, key, -1.0, false)
+		_check(not (model.get_node("Shell") as Node3D).visible, "%s: no shell after" % key)
 
 
 func _section_ads() -> void:
@@ -12368,6 +12391,32 @@ func _section_leaves() -> void:
 		built.free()
 	await _frames(3)
 	var bag_look := gear_pile.get_node("Look") as GearPile
+	# Dying (0.40.94): an enemy's body falls down, lies on the ground, and is gone once what it left takes its place.
+	var falling := (load("res://scenes/scav.tscn") as PackedScene).instantiate() as Scav
+	main.add_child(falling)
+	falling.global_position = player.global_position + Vector3(3, 0, 0)
+	await _frames(2)
+	falling.health.take_damage(9999, player.global_position)
+	await _frames(1)
+	var fallen := get_nodes_in_group(FallenBody.GROUP)
+	_check(fallen.size() == 1 and not is_instance_valid(falling) or falling.is_queued_for_deletion(), "a dead scav leaves a falling body")
+	if fallen.size() == 1:
+		var body := fallen[0] as FallenBody
+		for i in 60:
+			await process_frame
+		var pose := body._pose
+		_check(pose.dead >= 1.0 and body.to_local(pose.joint("Neck").global_position).y < 0.6
+			and body.to_local(pose.joint("Hips").global_position).y < 0.45, "it lies on the ground")
+		var left := (load("res://scenes/backpack_bag.tscn") as PackedScene).instantiate() as Node3D
+		main.add_child(left)
+		left.global_position = body.global_position
+		FallenBody.swap(left, left.get_node("Pack") as Node3D)
+		_check(not (left.get_node("Pack") as Node3D).visible, "what it left waits for the body")
+		for i in 40:
+			await physics_frame
+		_check((left.get_node("Pack") as Node3D).visible and (not is_instance_valid(body) or body.is_queued_for_deletion()),
+			"then takes its place")
+		left.queue_free()
 	_check(bag_look.global_basis.y.y > 0.99 and absf(bag_look.global_position.y - player.global_position.y) < 0.1,
 		"on flat ground the gear pile lies flat on it (%s, tilt %.3f)" % [bag_look.global_position - player.global_position, bag_look.global_basis.y.y])
 	gear_pile.queue_free()

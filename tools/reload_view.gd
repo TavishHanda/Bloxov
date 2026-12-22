@@ -41,6 +41,7 @@ func _run() -> void:
 		_shot(out, id, 0)
 		await RenderingServer.frame_post_draw
 		_shot(out, id, 0)
+		Engine.time_scale = 0.2   # (drawing is slow here: without it a short reload is over in a few frames)
 		gun.start_reload()
 		var length := gun.reload_time
 		for k in steps:
@@ -49,6 +50,7 @@ func _run() -> void:
 				await process_frame
 			await RenderingServer.frame_post_draw
 			_shot(out, id, k + 1)
+		Engine.time_scale = 1.0
 		while gun.is_reloading:
 			await process_frame
 	quit()

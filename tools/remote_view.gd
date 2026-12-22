@@ -47,8 +47,9 @@ const SCENES := {
 	"look_crouch": [Vector3(-3.6, 0.6, -1.6), 8, 0.2, "ak"],
 	"look_prone": [Vector3(-3.6, 1.0, -1.6), 8, 0.2, "ak"],
 	"look_sprint": [Vector3(-3.6, 0.6, -1.6), 8, 0.2, "ak"],
-	"die": [Vector3(-4.4, 1.6, -2.0), 6, 0.1, "ak"],
-	"die_forward": [Vector3(-4.4, 1.6, -2.0), 6, 0.1, "ak"],
+	"die": [Vector3(-4.4, 1.6, -2.0), 10, 0.1, "ak"],
+	"die_forward": [Vector3(-4.4, 1.6, -2.0), 10, 0.1, "ak"],
+	"die_side": [Vector3(-3.4, 1.6, -3.4), 10, 0.1, "ak"],
 }
 ## What the hands do in these (from the start of the frames).
 const ACTS := {"reload": Hitbox.ACT_RELOAD, "shells": Hitbox.ACT_RELOAD, "bandage": Hitbox.ACT_BANDAGE, "kit": Hitbox.ACT_KIT,
@@ -162,6 +163,12 @@ func _initialize() -> void:
 			if scene_name == "die_forward" and t >= warm - 0.1 and shot_at < 0:
 				body.flinch(Vector3(0, 0, -1))
 				shot_at = 1
+			if scene_name == "die_side" and t >= warm - 0.1 and shot_at < 0:
+				body.flinch(Vector3(1, 0, 0.2))
+				shot_at = 1
+			if scene_name == "die" and t >= warm - 0.1 and shot_at < 0:
+				body.flinch(Vector3(0, 0, 1))
+				shot_at = 1
 			if scene_name == "fire" and t >= warm and fmod(t - warm, 0.1) < step:
 				body.flash(1.0)
 			clock += step
@@ -245,7 +252,7 @@ func _state(scene_name: String, t: float, warm: float, gun: int) -> Array:
 		"swap":
 			if t < warm:
 				f = Hitbox.FLAG_ARMED | AILoadouts.NET_GUNS.find("smg") << Hitbox.GUN_SHIFT
-		"die", "die_forward":
+		"die", "die_forward", "die_side":
 			if t > warm:
 				f |= Hitbox.FLAG_DEAD
 		"climb":
