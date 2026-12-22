@@ -825,6 +825,12 @@ ROOM_LOOKS = {
     "office": BACK, "control_room": BACK, "staff_offices": BACK, "warehouse": BACK, "workshop": BACK,
     "pit_hut": BACK, "golf_hut": BACK, "wheel_hut": BACK, "kiddie_hut": BACK, "coaster_station": BACK,
     "boathouse": BACK,
+    # The Works (0.40.82; its walls are make_park_tunnel.py's)
+    "works_hall": ("pk_t_sealed", "pk_t_w_block", "pk_concrete"),
+    "works_staff": ("pk_t_terrazzo", "pk_t_w_tile", None),
+    "works_costumes": ("pk_planks", "pk_t_w_block", None),
+    "works_passage": ("pk_conc_floor", "pk_t_w_block", "pk_concrete"),
+    "works_exit": ("pk_conc_floor", "pk_t_w_block", "pk_concrete"),
 }
 
 

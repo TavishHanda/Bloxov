@@ -62,6 +62,7 @@ class Sheets:
 
     def __init__(self):
         self.specs = {}          # key -> (painter(c, x, y), w, h)
+        self.late = []           # keys placed after the rest, in this order (LATE_SIGNS)
         self.regions = {}        # key -> (cell name, (u0, v0, u1, v1))
 
     def add(self, key, w, h, painter):
@@ -73,7 +74,8 @@ class Sheets:
         """First fit by height then width: rows of one height across 64 px cells."""
         cells, rows = [], []          # rows: [cell index, y, height, x used]
         free_y = []                   # per cell: the first free row's y
-        order = sorted(self.specs, key=lambda k: (-self.specs[k][2], -self.specs[k][1], str(k)))
+        order = sorted((k for k in self.specs if k not in self.late),
+                       key=lambda k: (-self.specs[k][2], -self.specs[k][1], str(k))) + self.late
         for key in order:
             painter, w, h = self.specs[key]
             fits = [r for r in rows if r[2] >= h and r[2] - h <= 2 and r[3] + w <= 64]
@@ -281,10 +283,22 @@ SET_SIGNS = {
     "tunnel_exit": ("EXIT", "white", 1.2, 0.35),
     "tunnel_a": ("TUNNEL A", "white", 2.0, 0.4),
 }
+# Signs added since: they take the space the others left on the sheets, so no other model's signs move (and no other
+# model needs drawing again). Add new ones at the end of these. (0.40.82) The Works: the boards over its doors.
+LATE_SIGNS = {
+    "works_works": ("THE WORKS", "yellow", 2.4, 0.35),
+    "works_exit": ("EXIT", "green", 1.4, 0.35),
+    "works_lockers": ("LOCKERS", "white", 2.0, 0.35),
+    "works_hub": ("THE HUB", "white", 2.0, 0.35),
+    "works_costumes": ("COSTUMES", "purple", 2.2, 0.35),
+    "works_winches": ("WINCHES", "white", 2.0, 0.35),
+    "works_control": ("CONTROL", "white", 2.0, 0.35),
+    "works_pumps": ("PUMPS", "white", 1.6, 0.35),
+}
 
 
 def set_sign(key):
-    text, style, bw, bh = SET_SIGNS[key]
+    text, style, bw, bh = SET_SIGNS.get(key) or LATE_SIGNS[key]
     return text_sign(text, style, bw, bh)
 
 
@@ -386,6 +400,10 @@ def plan():
         door_panel(kd)
     for p in ("wheel", "coaster", "star", "balloon"):
         poster(p)
+    first = set(SHEETS.specs)
+    for key in LATE_SIGNS:
+        set_sign(key)
+    SHEETS.late = [k for k in SHEETS.specs if k not in first]
     SHEETS.pack()
 
 

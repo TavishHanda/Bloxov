@@ -176,10 +176,14 @@ def kinded(kind):
 
 
 @contextlib.contextmanager
-def grouped(name):
-    """Boxes made inside belong to one thing (a booth, a shop, the carousel): its name and a number of its own."""
-    _group_n[0] += 1
-    _group.append((name, _group_n[0]))
+def grouped(name, gid=None):
+    """Boxes made inside belong to one thing (a booth, a shop, the carousel): its name and a number of its own.
+    (gid: a fixed number, for things added later: the booths' and shops' names go by their numbers, so counting on
+    would rename them all.)"""
+    if gid is None:
+        _group_n[0] += 1
+        gid = _group_n[0]
+    _group.append((name, gid))
     try:
         yield
     finally:
@@ -1495,34 +1499,236 @@ def hub():
     label("STAFF TUNNEL", 164, 142)
 
 
+WORKS_Y = -8.0        # The Works: the machine hall's floor (its catwalk is at TUNNEL_Y)
+WORKS_TOP = -1.0      # every ceiling down here
+
+
+def dig(spaces, doors, skip=(), wells=(), group="staff_tunnel"):
+    """Rooms and passages cut out of the ground on a 1 m grid. spaces: {name: (floor y, height, [(u0, v0, u1, v1)...],
+    room look)}: floors, ceilings, and walls wherever a space ends or meets another one. doors: (axis, at, centre, width,
+    bottom y, height) cut through those walls; skip: (axis, at, from, to) stretches of wall another space builds; wells: (u0, u1, v0, v1, floor too?) stairs that come
+    down through the ceiling."""
+    cell = {}
+    for name, (y, h, rects, look) in spaces.items():
+        for u0, v0, u1, v1 in rects:
+            with grouped(group, 9001), room_style(look):
+                _room(u0, u1, v0, v1, y, y + h)
+                with kinded("floor"):
+                    slab(u0, u1, v0, v1, y, "concrete", [w[:4] for w in wells if w[4]])
+                with kinded("ceiling"):
+                    slab(u0, u1, v0, v1, y + h + SLAB_T, "concrete", [w[:4] for w in wells])
+            for i in range(round(u0), round(u1)):
+                for j in range(round(v0), round(v1)):
+                    assert cell.get((i, j), name) == name, (name, "runs into", cell[i, j], i, j)
+                    cell[i, j] = name
+    edges = {}
+    for i, j in cell:
+        for axis, at, along, other in (("v", i, j, (i - 1, j)), ("v", i + 1, j, (i + 1, j)), ("u", j, i, (i, j - 1)),
+                                       ("u", j + 1, i, (i, j + 1))):
+            pair = frozenset((cell[i, j], cell.get(other)))
+            if len(pair) > 1 and not any(axis == a and at == w and p <= along < q for a, w, p, q in skip):
+                edges.setdefault((axis, at, pair), set()).add(along)
+    used = set()
+    for (axis, at, pair), cells in sorted(edges.items(), key=lambda e: (e[0][0], e[0][1], min(e[1]))):
+        lo = min(spaces[n][0] for n in pair if n)
+        hi = max(spaces[n][0] + spaces[n][1] for n in pair if n)
+        run = sorted(cells)
+        while run:
+            a0 = a1 = run.pop(0)
+            while run and run[0] == a1 + 1:
+                a1 = run.pop(0)
+            cuts = []
+            for k, (ax, w, c, width, y, h) in enumerate(doors):
+                if ax == axis and w == at and a0 <= c <= a1 + 1:
+                    assert a0 <= c - width / 2 and c + width / 2 <= a1 + 1, ("door too wide", doors[k])
+                    cuts.append((c, width, y - lo, y - lo + h))
+                    used.add(k)
+            with grouped(group, 9001):
+                wall(axis, float(at), float(a0), a1 + 1.0, lo, hi - lo, "concrete", cuts)
+    assert len(used) == len(doors), [d for k, d in enumerate(doors) if k not in used]
+
+
 def staff_tunnel():
-    """The staff tunnel under the park: from the Hub's stair hut north to an exit under the highway
-    (an extract; it gets a key door in a later step)."""
-    y0, h = TUNNEL_Y, 3.0
-    legs = [((146.0, 156.5), (160.0, 160.5)), ((146.0, 28.0), (150.0, 160.5)), ((126.0, 28.0), (150.0, 32.0))]
-    for (u0, v0), (u1, v1) in legs:
-        _room(u0, u1, v0, v1, y0, y0 + h)
-        box(u0, y0 - SLAB_T, v0, u1, y0, v1, "concrete", kind="floor")
-        box(u0, y0 + h, v0, u1, y0 + h + SLAB_T, v1, "concrete", kind="ceiling")
-    wall("u", 156.5, 150.0, 160.0, y0, h, "concrete")
-    wall("u", 160.5, 146.0, 160.0, y0, h, "concrete")
-    wall("v", 146.0, 32.0, 160.5, y0, h, "concrete")
-    wall("v", 150.0, 28.0, 156.5, y0, h, "concrete")
-    wall("u", 28.0, 126.0, 150.0, y0, h, "concrete")
-    wall("u", 32.0, 126.0, 146.0, y0, h, "concrete")
-    wall("v", 126.0, 28.0, 32.0, y0, h, "concrete")
-    for v in (60, 100, 140):
-        box(146.15, y0, v, 147.3, y0 + 1.2, v + 1.2, "metal", kind="cable_drum")         # cable drums against the wall
-    # (park round 2, interiors) a staff locker bank and a tool chest at the far end, notices
-    wloot("Tunnel", "crate", "W", 126, 30.0, "toolbox", y=y0)
-    wloot("Tunnel", "locker", "E", 150, 90.0, "locker", y=y0)
-    wfurn("fu_lockers", "E", 150, 88.4, 1.6, 0.5, 1.9, y=y0)
-    wfurn("fu_lockers", "E", 150, 91.6, 1.6, 0.5, 1.9, y=y0)
-    wfurn("fu_workbench", "N", 28, 129.0, 1.8, 0.6, 1.6, y=y0)
-    for v in (50, 120):
-        wdeco("fu_notice", "E", 150, v, y0 + 1.1, 1.0, 0.7)
+    """The Works (0.40.82, owner picked it 2026-12-22: "dont make it just one big ass long hallway give it some depth,
+    have rooms, multiple routes"): what runs the park, under it. A machine hall on two floors in the middle (the machines
+    at WORKS_Y, a catwalk round them at TUNNEL_Y), and three ways down to it: the lockers from the Hub's stair hut, the
+    costume store from the coaster's station, the winch room from the Drop Tower's stairs. Two ways on to the exit hall
+    (an extract): the pump passage off the hall's floor, or the upper passage past the ride control room."""
+    t, b = TUNNEL_Y, WORKS_Y
+    dig({
+        "hall": (b, WORKS_TOP - b, [(126, 80, 168, 122)], "works_hall"),
+        "winches": (t, 3.0, [(168, 70, 198, 92)], "works_hall"),
+        "costumes": (t, 3.0, [(100, 118, 126, 142)], "works_costumes"),
+        "lockers": (t, 3.0, [(138, 146, 150, 161)], "works_staff"),
+        "break": (t, 3.0, [(138, 130, 158, 146)], "works_staff"),
+        "hub_way": (t, 3.0, [(150, 156, 160, 161)], "works_passage"),
+        "south_way": (t, 3.0, [(140, 126, 157, 130), (152, 122, 157, 126)], "works_passage"),
+        "west_way": (t, 3.0, [(119, 150, 138, 154), (119, 142, 123, 150)], "works_passage"),
+        "upper_way": (t, 3.0, [(158, 64, 162, 80), (162, 64, 174, 68), (170, 68, 174, 70), (170, 46, 174, 64),
+                               (156, 46, 170, 50), (156, 34, 160, 46), (152, 34, 156, 38)], "works_passage"),
+        "control": (t, 3.0, [(160, 50, 170, 64)], "works_staff"),
+        "incline": (b, WORKS_TOP - b, [(132, 42, 136, 58)], "works_passage"),
+        "exit": (t, 3.0, [(124, 24, 152, 42)], "works_exit"),
+    }, [
+        ("v", 150, 158.5, 2.4, t, 2.5), ("u", 146, 141.0, 2.4, t, 2.5), ("v", 138, 152.0, 2.4, t, 2.5),
+        ("u", 130, 142.0, 2.4, t, 2.5), ("u", 122, 154.5, 2.8, t, 2.6), ("u", 142, 121.0, 2.4, t, 2.5),
+        ("v", 126, 120.0, 2.6, t, 2.6),      # costumes to the catwalk
+        ("v", 168, 84.0, 3.0, t, 2.6),       # winches to the catwalk
+        ("u", 80, 160.0, 2.8, t, 2.6), ("u", 80, 146.0, 3.2, b, 2.8),
+        ("u", 70, 172.0, 2.8, t, 2.6), ("u", 64, 165.0, 2.2, t, 2.4), ("v", 170, 55.0, 2.2, t, 2.4),
+        ("u", 50, 162.0, 2.2, t, 2.4), ("v", 152, 36.0, 3.0, t, 2.6), ("u", 42, 134.0, 3.2, t, 2.6),
+        ("u", 58, 134.0, 3.2, b, 2.8),
+    ], wells=[(103.5, 111.5, 130.2, 132.8, False), (176, 184, 75, 89, True)],
+        skip=[("v", 160, 156, 161)])      # (the Hub's stairs have their own wall and door)
+    dig({
+        "low_way": (b, 3.2, [(144, 62, 148, 80), (132, 58, 148, 62)], "works_passage"),
+        "pumps": (b, 3.2, [(148, 62, 160, 77)], "works_hall"),
+    }, [("v", 148, 71.0, 2.6, b, 2.5), ("v", 148, 64.0, 2.2, b, 2.5)], skip=[("u", 80, 144, 148), ("u", 58, 132, 136)])
+    with grouped("staff_tunnel", 9001):
+        # up to the exit hall
+        ramp((134.0, t, 45.0), (134.0, b, 57.0), 3.7)
+        box(132, b, 42, 136, t, 45.0, "concrete", kind="landing")
+        _works_hall(t, b)
+        _works_rooms(t, b)
     x, z = G(130, 30)
-    extracts.append(("StaffTunnel", "STAFF TUNNEL", x, y0, z))
+    extracts.append(("StaffTunnel", "STAFF TUNNEL", x, t, z))
+
+
+def _works_hall(t, b):
+    """The machine hall: the catwalk all round (3 m) and across, two stairs down, the machines between."""
+    u0, v0, u1, v1 = 126.0, 80.0, 168.0, 122.0
+    with kinded("catwalk"):
+        slab(u0, u1, v0, v1, t, "steel", [(129, 165, 83, 99), (129, 165, 102, 119)])
+    with kinded("catwalk_rail"):                                    # (gaps at the stairs' tops)
+        for v, gap in ((83.1, (130.3, 2.4)), (98.9, None), (102.1, None), (118.9, (163.7, 2.4))):
+            wall("u", v, 129, 165, t, 1.1, "yellow", [(*gap, 0, 1.1)] if gap else (), t=0.12)
+        for u in (128.9, 165.1):
+            for a, c in ((83, 99), (102, 119)):
+                wall("v", u, a, c, t, 1.1, "yellow", t=0.12)
+    for u, va, vb in ((130.3, 83.0, 91.0), (163.7, 119.0, 111.0)):
+        ramp((u, t, va), (u, b, vb), 2.4, "steel")
+        for du in (-1.25, 1.25):
+            beam((u + du, t + 0.5, va), (u + du, b + 0.5, vb), 0.1, 1.0, "yellow", kind="stair_side")
+    for u in (129.3, 141.0, 153.0, 164.7):                          # what holds it all up
+        for v in (99.3, 101.7):
+            box(u - 0.25, b, v - 0.25, u + 0.25, t - SLAB_T, v + 0.25, "steel", kind="works_column")
+    for u, v in ((129.3, 94.0), (164.7, 83.3), (164.7, 91.0), (129.3, 110.0), (129.3, 118.7), (141, 118.7), (153, 118.7),
+                 (141, 83.3), (153, 83.3)):
+        box(u - 0.25, b, v - 0.25, u + 0.25, t - SLAB_T, v + 0.25, "steel", kind="works_column")
+    # the great flywheel: its wheel stands higher than the catwalk, so nobody sees right through the hall
+    box(138.0, b, 87.0, 150.0, b + 0.9, 93.6, "concrete", kind="works_plinth")
+    box(141.6, b + 0.9, 87.6, 147.1, b + 6.4, 88.8, "red", kind="works_flywheel")
+    box(139.0, b + 0.9, 89.6, 143.4, b + 3.4, 93.0, "teal", kind="works_engine")
+    box(144.6, b + 0.9, 89.8, 149.2, b + 2.7, 92.8, "teal", kind="works_engine")
+    # the winding drum for the lift hill's chain, over by the west wall
+    box(134.6, b, 106.6, 145.4, b + 0.6, 113.4, "concrete", kind="works_plinth")
+    box(136.6, b + 0.6, 107.6, 143.4, b + 4.4, 112.4, "yellow", kind="works_drum")
+    box(134.9, b + 0.6, 108.6, 136.4, b + 3.0, 111.4, "teal", kind="works_engine")
+    # two generators and the boiler (up to the ceiling: the other half of the view stopped)
+    for v in (106.0, 111.4):
+        box(150.6, b, v - 1.4, 156.4, b + 2.6, v + 1.4, "teal", kind="works_generator")
+    box(153.4, b, 87.4, 157.6, b + 7.0, 91.6, "red", kind="works_boiler")
+    # switchgear along the west wall under the catwalk, stores under the east one
+    for v in (87.0, 95.6, 103.8, 114.4):
+        box(126.2, b, v - 1.5, 127.1, b + 2.3, v + 1.5, "metal", kind="works_switchgear")
+    for u, v in ((167.0, 96.0), (167.0, 106.5), (160.6, 95.4), (147.6, 116.4), (133.4, 96.0)):
+        box(u - 0.6, b, v - 0.6, u + 0.6, b + 1.2, v + 0.6, "metal", kind="cable_drum")
+    for u, v in ((166.9, 100.4), (133.2, 104.4), (159.2, 104.6), (149.2, 97.0)):
+        box(u - 0.7, b, v - 0.7, u + 0.7, b + 1.4, v + 0.7, "wood", kind="crate")
+    wloot("Tunnel", "crate", "E", 168, 113.4, "toolbox", y=b)
+    wfurn("fu_workbench", "E", 168, 110.8, 2.4, 0.8, 1.8, y=b)
+    wfurn("fu_workbench", "S", 122, 137.0, 2.4, 0.8, 1.8, y=b)
+    wloot("Tunnel", "crate", "S", 122, 139.4, "hard_case", y=b)
+    for u, k in ((134.0, "fu_barrel"), (134.8, "fu_barrel")):
+        furn(k, u, 121.3, 0.65, 0.65, 0.95, y=b)
+    # up on the catwalk: lockers and a notice by the doors (3 m wide: kept to the wall)
+    wfurn("fu_lockers", "S", 122, 146.0, 2.4, 0.5, 1.9, y=t)
+    wdeco("fu_notice", "N", 80, 156.6, t + 1.1, 1.0, 0.7)
+    wdeco("fu_notice", "S", 122, 151.4, t + 1.1, 1.0, 0.7)
+
+
+def _works_rooms(t, b):
+    # ---- the lockers: two banks down the middle, benches between them
+    for u in (142.4, 146.0):
+        for v in (150.6, 153.0):
+            box(u - 0.5, t, v - 1.2, u + 0.5, t + 2.0, v + 1.2, "metal", kind="works_lockers")
+    furn("fu_bench", 144.2, 151.8, 1.8, 0.45, 0.45, 90.0, y=t)
+    wloot("Tunnel", "locker", "E", 150, 149.6, "locker", y=t)
+    wloot("Tunnel", "locker", "W", 138, 157.6, "locker", y=t)
+    wfurn("fu_lockers", "E", 150, 152.0, 2.4, 0.5, 1.9, y=t)
+    wfurn("fu_lockers", "S", 161, 146.4, 2.4, 0.5, 1.9, y=t)
+    wdeco("fu_notice", "N", 146, 147.0, t + 1.1, 1.0, 0.7)
+    # ---- the break room: tables, a kitchen corner, a screen wall so you don't see door to door
+    wall("v", 147.0, 134.0, 141.4, t, 3.0, "concrete")
+    furn("fu_table_set", 151.0, 141.6, 2.0, 2.0, 0.8, y=t)
+    furn("fu_table_set", 154.6, 137.6, 2.0, 2.0, 0.8, y=t)
+    furn("fu_table_set", 141.6, 138.4, 2.0, 2.0, 0.8, y=t)
+    box(149.8, t, 135.8, 151.0, t + 2.0, 138.2, "metal", kind="works_lockers")
+    for v in (134.2, 136.2):
+        wfurn("fu_shelf", "W", 138, v, 1.6, 0.45, 2.0, y=t)
+    wfurn("fu_stove", "E", 158, 142.6, 1.2, 0.8, 1.9, y=t)
+    wfurn("fu_prep", "E", 158, 140.8, 1.8, 0.7, 1.0, y=t)
+    wfurn("fu_fridge", "E", 158, 144.6, 1.0, 0.75, 2.0, y=t)
+    wloot("Diner", "crate", "S", 146, 155.0, "kitchen", y=t)
+    furn("fu_sofa", 151.4, 131.1, 2.2, 0.9, 0.9, 180.0, y=t)
+    wfurn("fu_water_cooler", "W", 138, 133.0, 0.4, 0.4, 1.2, y=t)
+    wdeco("fu_clock", "N", 130, 147.0, t + 2.1, 0.4, 0.4)
+    # ---- the costume store (up the stair: the coaster's station): rails of costumes in rows, the parade's heads
+    for v in (124.0, 128.2):
+        for a, c in ((107.0, 112.6), (115.4, 121.6)):
+            box(a, t, v - 0.45, c, t + 1.9, v + 0.45, "purple", kind="costume_rail")
+    for v in (135.4, 138.4):
+        box(108.0, t, v - 0.45, 116.0, t + 1.9, v + 0.45, "purple", kind="costume_rail")
+    for u, v in ((104.0, 122.0), (113.9, 131.9), (122.6, 136.2)):
+        box(u - 0.3, t, v - 0.3, u + 0.3, t + 3.0, v + 0.3, "concrete", kind="works_pillar")
+    box(119.4, t, 133.4, 120.3, t + 1.9, 139.0, "purple", kind="costume_rail")
+    for u, v, h in ((103.2, 135.4, 1.6), (104.8, 136.0, 1.2), (124.6, 124.6, 1.6)):
+        box(u - h / 2, t, v - h / 2, u + h / 2, t + h, v + h / 2, "wood", kind="crate")
+    wloot("Costumes", "locker", "W", 100, 126.4, "wardrobe", y=t)
+    wloot("Costumes", "crate", "E", 126, 138.2, "stock_boxes", y=t)
+    for u in (106.6, 108.2):
+        wfurn("fu_vanity", "N", 118, u, 1.3, 0.5, 1.5, y=t)
+    wfurn("fu_mirror", "N", 118, 110.2, 0.9, 0.3, 2.0, y=t)
+    wfurn("fu_shelf", "W", 100, 122.6, 1.8, 0.45, 2.0, y=t)
+    wfurn("fu_shelf", "E", 126, 128.4, 1.8, 0.45, 2.0, y=t)
+    furn("fu_plush", 124.8, 131.2, 0.8, 0.8, 1.0, 45.0, y=t)
+    furn("fu_crates", 101.0, 141.0, 1.2, 0.8, 1.1, 0.0, y=t)
+    # ---- the winch room: the Drop Tower's stairs come down in the middle of it, its hoist to the east
+    box(187.6, t, 74.6, 194.4, t + 0.4, 80.4, "concrete", kind="works_plinth")
+    box(188.6, t + 0.4, 75.4, 193.4, t + 2.7, 79.6, "red", kind="works_drum")
+    box(187.6, t, 84.6, 191.4, t + 2.1, 86.8, "teal", kind="works_generator")
+    for v in (74.0, 79.0):
+        box(170.6, t, v - 1.5, 171.8, t + 1.3, v + 1.5, "wood", kind="crate")
+    box(171.0, t, 88.6, 172.2, t + 1.2, 89.8, "metal", kind="cable_drum")
+    box(195.8, t, 88.0, 197.0, t + 1.2, 89.2, "metal", kind="cable_drum")
+    for u, v, h in ((179.6, 90.6, 1.2), (193.6, 71.4, 1.6), (186.4, 89.4, 1.6)):
+        box(u - h / 2, t, v - h / 2, u + h / 2, t + h, v + h / 2, "wood", kind="crate")
+    wloot("Tunnel", "crate", "E", 198, 82.6, "toolbox", y=t)
+    wloot("Tunnel", "crate", "N", 70, 181.0, "hard_case", y=t)
+    wfurn("fu_workbench", "S", 92, 183.4, 2.4, 0.8, 1.8, y=t)
+    wfurn("fu_pallet_rack", "N", 70, 187.0, 5.0, 0.9, 2.6, y=t)
+    # ---- the ride control room (between the two arms of the upper passage)
+    wfurn("fu_console", "W", 160, 55.0, 2.6, 0.8, 1.2, y=t)
+    wfurn("fu_console", "W", 160, 58.0, 2.6, 0.8, 1.2, y=t)
+    for v in (55.0, 58.0):
+        furn("fu_chair", 161.8, v, 0.5, 0.5, 1.0, 90.0, y=t)
+    box(164.6, t, 55.4, 165.6, t + 2.1, 60.6, "metal", kind="works_switchgear")
+    wloot("ControlRoom", "crate", "E", 170, 59.0, "filing", y=t)
+    wloot("ControlRoom", "locker", "N", 50, 166.4, "arms_locker", y=t)
+    wfurn("fu_filing", "E", 170, 61.0, 0.5, 0.6, 1.3, y=t)
+    # ---- the pump room, off the lower passage
+    box(152.0, b, 66.0, 156.0, b + 2.4, 68.6, "teal", kind="works_pump")
+    box(152.0, b, 71.6, 156.0, b + 2.4, 74.2, "teal", kind="works_pump")
+    box(149.0, b, 66.6, 150.2, b + 1.2, 67.8, "wood", kind="crate")
+    wloot("Tunnel", "crate", "E", 160, 70.0, "toolbox", y=b)
+    wfurn("fu_shelf", "E", 160, 74.6, 1.8, 0.45, 2.0, y=b)
+    furn("fu_barrel", 159.3, 63.0, 0.65, 0.65, 0.95, y=b)
+    # ---- the exit hall: a loading bay, its shutter in the west wall
+    wloot("Tunnel", "crate", "N", 24, 149.0, "cargo_crate", y=t)
+    wfurn("fu_pallet_rack", "N", 24, 140.0, 5.0, 0.9, 2.6, y=t)
+    wfurn("fu_workbench", "S", 42, 143.4, 1.8, 0.6, 1.6, y=t)
+    for u, v in ((139.0, 34.0), (146.0, 30.0)):
+        box(u - 0.35, t, v - 0.35, u + 0.35, t + 3.0, v + 0.35, "concrete", kind="works_pillar")
 
 
 # ---------------------------------------------------------------- Frontier Street (south-west)
@@ -2105,6 +2311,17 @@ def _coaster_station():
     with kinded("rail"):
         wall("u", 142.8, 98, 114, 4.5, 1.1, "metal", t=0.2)
     _station_rooms()
+    # (0.40.82) a stair down to The Works' costume store, under the track bed
+    holes.append((103.5, 130.2, 111.5, 132.8))
+    with modeled("park_tunnel"):
+        ramp((103.5, 0.0, 131.5), (111.5, TUNNEL_Y, 131.5), 2.6)
+    for a, c, e, f in ((103.5, 111.5, 130.0, 130.2), (103.5, 111.5, 132.8, 133.0), (111.5, 111.7, 130.0, 133.0),
+                       (103.3, 103.5, 130.0, 133.0)):
+        box(a, WORKS_TOP, e, c, -0.02, f, "concrete", kind="stair_lining")
+    with kinded("rail"):
+        wall("u", 130.1, 103.5, 111.7, 0, 1.1, "metal", t=0.2)
+        wall("u", 132.9, 103.5, 111.7, 0, 1.1, "metal", t=0.2)
+        wall("v", 111.6, 130.2, 132.8, 0, 1.1, "metal", t=0.2)
     stairwell(114.0, 143.0, [4.5, 0.0], {0: "N", 1: "S"})
     footprint(98, 127, 122, 143)
     label("COASTER STATION", 110, 122)
@@ -2142,16 +2359,106 @@ def _lift_hill():
     add_loot("LiftHill", "crate", 63.37, 21.0, 56.0, 90.0, look="hard_case")
 
 
+TOWER_DECKS = [0.0, 10.5, 21.0, 31.5, 42.0]
+
+
+def _tower_core(u0, v0):
+    """The Drop Tower's stairs (0.40.82, owner: "the stairway loops are bad game design"): the same 8 x 14 m core, cut into
+    stages. Each stage is three flights from the south landing of one deck to the north landing of the next; there the
+    stairs stop, you go out on the open deck and round it to the next stage's door. Below the ground one flight goes on
+    down to The Works' winch room."""
+    u1, v1, b = u0 + 8.0, v0 + 14.0, TUNNEL_Y
+    um = u0 + 4.0
+    a, c = u0 + 1.9, u0 + 6.1                     # the two lanes
+    north, south = v0 + 3.0, v1 - 3.0
+    doors = {"N": [], "S": [], "W": [], "E": []}
+    base = b - SLAB_T
+    top = 42.0 + 3.2
+
+    def opening(side, at, y, w=DOOR_W, lo=0.0, hi=DOOR_H):
+        doors[side].append((at, w, y + lo - base, y + hi - base))
+    with kinded("landing"):
+        slab(u0, u1, v0, v1, b, "concrete")
+    ramp((a, 0.0, north), (a, b, south), 3.8)
+    opening("W", v0 + 1.5, b)
+    opening("E", v1 - 1.5, b)
+    for k, y in enumerate(TOWER_DECKS):
+        last = k == len(TOWER_DECKS) - 1
+        with kinded("landing"):
+            slab(u0, u1, v0, north, y, "concrete")
+            if not last:
+                slab(u0, u1, south, v1, y, "concrete")
+            if k == 0:
+                slab(u0 + 4.2, u1, north, south, y, "concrete")
+        if k == 0:
+            opening("W", v0 + 1.5, y)
+            opening("E", v1 - 1.5, y)
+        else:
+            if last:
+                opening("N", u0 + 2.0, y)
+            else:
+                opening("N", um, y, 7.4, -SLAB_T, 2.8)            # (wide open to the deck: this is where the stairs stop)
+            if not last:
+                opening("S", um, y, 7.4, -SLAB_T, 2.8)
+                box(u0 + 4.2, y, south, u1 - WALL_T / 2, y + 1.1, south + 0.2, "metal", kind="stair_rail")
+            box(u0 + 4.2, y, north - 0.2, u1 - WALL_T / 2, y + 1.1, north, "metal", kind="stair_rail")
+        if last:
+            break
+        ya, yb, yc = y + 3.5, y + 7.0, y + 10.5
+        with kinded("landing"):
+            slab(u0, u1, v0, north, ya, "concrete")
+            slab(u0, u1, south, v1, yb, "concrete")
+        ramp((a, ya, north), (a, y, south), 3.8)
+        ramp((c, yb, south), (c, ya, north), 3.8)
+        ramp((a, yc, north), (a, yb, south), 3.8)
+        opening("N", um + 2.0, ya, 2.4, 1.0, 2.3)              # a look out at each turn
+        opening("S", um - 2.0, yb, 2.4, 1.0, 2.3)
+        opening("E", v0 + 7.0, yb, 3.0, 0.4, 1.7)
+    box(u0 + 3.8, base, north, u0 + 4.2, top, south, "steel", kind="stair_core")
+    _room(u0, u1, v0, v1, base, top + SLAB_T)
+    wall("u", v0, u0, u1, base, top - base, "steel", doors["N"])
+    wall("u", v1, u0, u1, base, top - base, "steel", doors["S"])
+    wall("v", u0, v0, v1, base, top - base, "steel", doors["W"])
+    wall("v", u1, v0, v1, base, top - base, "steel", doors["E"])
+    slab(u0, u1, v0, v1, top + SLAB_T, "roof")
+
+
 def drop_tower():
-    """The Drop Tower (45 m, the tallest point): a stair core to the top deck (a Volt perch), a mid balcony."""
-    levels = [42.0 - 3.5 * k for k in range(13)]
-    stairwell(176.0, 75.0, levels, {0: "N", 6: "E", 12: "W"}, colour="steel")
-    with kinded("deck"):
-        slab(172, 188, 71, 93, 42.0, "steel", [(176, 184, 75, 89)])
-    for a, b, along, at in ((172, 188, "u", 71.2), (172, 188, "u", 92.8), (71, 93, "v", 172.2), (71, 93, "v", 187.8)):
+    """The Drop Tower (45 m, the tallest point, Volt's): a stair core in four stages with an open deck at the top of each
+    (10.5 the winch deck, 21 the balcony, 31.5 the ride controls, 42 the top), a ladder outside from deck to deck. The
+    seats ride on four guide rails outside the decks."""
+    holes.append((176.0, 75.0, 184.0, 89.0))
+    with grouped("stairwell"):
+        _tower_core(176.0, 75.0)
+    # each deck's hatch (u0, v0, u1, v1), its ladder up from the deck below against a steel plate
+    west, east = (172.65, 81.0, 173.7, 82.3), (186.3, 84.5, 187.35, 85.8)
+    for k, y in enumerate(TOWER_DECKS[1:]):
+        hu0, hv0, hu1, hv1 = west if k % 2 == 0 else east
+        du0, du1, dv0, dv1 = (172.0, 188.0, 71.0, 93.0) if y == 42.0 else (172.4, 187.6, 71.5, 92.5)
+        with kinded("deck"):
+            slab(du0, du1, dv0, dv1, y, "steel", [(176, 184, 75, 89), (hu0, hu1, hv0, hv1)])
         with kinded("rail"):
-            wall(along, at, a, b, 42.0, 1.1, "steel", t=0.2)
+            for at in (dv0 + 0.2, dv1 - 0.2) if y == 42.0 else (dv0 + 0.1, dv1 - 0.1):
+                wall("u", at, du0, du1, y, 1.1, "steel", t=0.2)
+            for at in (du0 + 0.2, du1 - 0.2) if y == 42.0 else (du0 + 0.1, du1 - 0.1):
+                wall("v", at, dv0, dv1, y, 1.1, "steel", t=0.2)
+            inner = hu1 + 0.05 if k % 2 == 0 else hu0 - 0.05
+            wall("v", inner, hv0, hv1 + 0.1, y, 1.1, "steel", t=0.1)
+            wall("u", hv1 + 0.05, hu0, hu1, y, 1.1, "steel", t=0.1)
+        below, mid = TOWER_DECKS[k], (hu0 + hu1) / 2
+        box(mid - 0.4, below, hv0 - 0.12, mid + 0.4, y - SLAB_T, hv0, "steel", kind="ladder_plate")
+        ladder(mid, below, hv0 + 0.1, 0, y - below, "DropTower")
     box(172, 46.2, 71, 188, 46.5, 93, "red", solid=False, kind="drop_hat")                     # the hat
+    for u0, v0, u1, v1 in ((179.8, 71.1, 180.2, 71.5), (179.8, 92.5, 180.2, 92.9), (171.9, 81.8, 172.3, 82.2),
+                           (187.7, 81.8, 188.1, 82.2)):
+        box(u0, 0, v0, u1, 41.7, v1, "steel", kind="guide_rail")
+    # what stands on the decks: cover, and why they're there
+    box(177.2, 10.5, 90.8, 180.4, 11.9, 92.2, "red", kind="works_drum")                # the winch deck
+    box(174.6, 10.5, 71.8, 176.8, 11.8, 72.5, "teal", kind="works_engine")
+    box(172.7, 21.0, 73.6, 173.9, 22.2, 74.8, "wood", kind="crate")                    # the balcony
+    box(172.7, 21.0, 89.4, 173.9, 22.2, 90.6, "wood", kind="crate")
+    box(181.6, 31.5, 91.5, 184.4, 33.4, 92.2, "metal", kind="works_switchgear")        # the ride controls
+    box(174.6, 31.5, 71.8, 176.8, 32.8, 72.5, "metal", kind="works_switchgear")
     x, z = G(180, 91)
     perches.append((x, 42.0, z, 0, 1, G(180.0, 98.0)))
     # (0.40.21, owner 2026-12-13: Volt stays on the tower and patrols it) his spots up here: lookouts round the deck's
@@ -2160,23 +2467,17 @@ def drop_tower():
                          (173.6, 72.6, -1, -1), (186.4, 72.6, 1, -1), (173.6, 91.4, -1, 1), (186.4, 91.4, 1, 1)):
         volt_spots.append((*G(u, v), 42.0, fu, fv, "look"))
     volt_spots.append((*G(179.0, 77.0), 42.0, 0, 1, "hide"))
-    volt_spots.append((*G(188.0, 77.5), 21.0, 1, 0, "low"))
+    volt_spots.append((*G(186.2, 77.5), 21.0, 1, 0, "low"))
     # (park round 2, agent G) the top deck's stash: off the stair's landing and Volt's corner lookouts, backs to the
     # rails, facing in.
     add_loot("Bunker", "crate", 187.3, 42.0, 77.0, 90.0, look="cargo_crate")
     add_loot("Bunker", "safe", 182.0, 42.0, 92.3, 0.0, look="safe")
     add_loot("Bunker", "locker", 172.6, 42.0, 86.0, -90.0, look="arms_locker")
-    box(184, 21.0 - SLAB_T, 74, 190, 21.0, 81, "steel", kind="balcony")                       # mid balcony
-    with kinded("rail"):
-        wall("v", 189.8, 74, 81, 21.0, 1.1, "steel", t=0.2)
-        wall("u", 74.2, 184, 190, 21.0, 1.1, "steel", t=0.2)
-        wall("u", 80.8, 184, 190, 21.0, 1.1, "steel", t=0.2)
-    add_loot("DropTower", "crate", 189.3, 21.0, 79.6, 90.0, look="hard_case")
-    with kinded("seat_ring"):
-        box(174.8, 29, 73.8, 185.2, 30.2, 75.0, "yellow")                          # the seat ring
-        box(174.8, 29, 89.0, 185.2, 30.2, 90.2, "yellow")
-        box(174.8, 29, 75.0, 176.0, 30.2, 89.0, "yellow")
-        box(184.0, 29, 75.0, 185.2, 30.2, 89.0, "yellow")
+    add_loot("DropTower", "crate", 187.0, 21.0, 80.0, 90.0, look="hard_case")
+    with kinded("seat_ring"):                                                      # the seats, round the guide rails
+        for u0, v0, u1, v1 in ((170.7, 70.0, 189.3, 71.1), (170.7, 92.9, 189.3, 94.0), (170.7, 71.1, 171.9, 92.9),
+                               (188.1, 71.1, 189.3, 92.9)):
+            box(u0, 26.0, v0, u1, 27.2, v1, "yellow")
     with kinded("drop_base"):
         wall("u", 70, 170, 190, 0, 1.0, "red", openings=[(180, 3.0, 0, 1)], t=0.3)   # base wall
         wall("u", 94, 170, 190, 0, 1.0, "red", openings=[(180, 3.0, 0, 1)], t=0.3)
@@ -2625,17 +2926,25 @@ def _solid_obstacles():
     return out
 
 
+# Spots the dressing kept off before The Works and the Drop Tower's decks (0.40.82): still kept off, so changing what is
+# under the ground or up the tower doesn't reshuffle every rock and planter on the map.
+OLD_CLEAR = [(126.43, 30.0, 3.5), (149.55, 90.0, 3.5), (189.3, 79.6, 3.5)]
+
+
 def _keep_clear_points():
-    pts = []
+    pts = list(OLD_CLEAR)
     for item in loot:
         u, v = item[2] + HALF, item[4] + HALF
+        if item[3] < -1.0 or item[7] == "DropTower":
+            continue
         # (park round 2, agent G) loot inside a building's footprint is left out: the footprint keeps the dressing
         # away already, and moving a spot indoors no longer reshuffles every rock and planter on the map.
         if any(u0 <= u <= u1 and v0 <= v <= v1 for u0, v0, u1, v1 in footprints):
             continue
         pts.append((u, v, 3.5))
-    for x, y, z, *_ in ladders:
-        pts.append((x + HALF, z + HALF, 3.5))
+    for x, y, z, yaw, h, place in ladders:
+        if place != "DropTower":
+            pts.append((x + HALF, z + HALF, 3.5))
     for e in extracts:
         pts.append((e[2] + HALF, e[4] + HALF, 10.0))
     for x, y, z in player_spawns:
@@ -3132,9 +3441,11 @@ EXTRACT_COVER = {
     # the station's waiting screens and luggage
     "Monorail": [("wall", "teal", 32.4, 66.4, 39.6, 66.7, 2.3, 6.0), ("wall", "teal", 34.6, 80.4, 41.6, 80.7, 2.3, 6.0),
                  ("crate", "wood", 39.6, 77.2, 40.8, 78.4, 1.2, 6.0), ("crate", "wood", 33.4, 76.4, 34.6, 77.6, 1.2, 6.0)],
-    # stores stacked along the tunnel, one side then the other
-    "StaffTunnel": [("crate", "wood", 134.8, 28.15, 136.4, 29.75, 1.6, TUNNEL_Y), ("crate", "wood", 140.4, 30.25, 142.0, 31.85, 1.6, TUNNEL_Y),
-                    ("crate", "wood", 146.15, 34.6, 147.75, 36.2, 1.6, TUNNEL_Y)],
+    # the loading bay's stacks: pallets between the exit and both of the ways in
+    "StaffTunnel": [("crate", "wood", 133.6, 27.4, 135.4, 29.2, 1.8, TUNNEL_Y), ("crate", "wood", 133.6, 29.2, 135.0, 30.6, 1.3, TUNNEL_Y),
+                    ("crate", "wood", 135.6, 33.4, 137.2, 35.0, 1.6, TUNNEL_Y), ("crate", "wood", 129.2, 35.6, 131.0, 37.4, 1.8, TUNNEL_Y),
+                    ("crate", "wood", 131.0, 35.6, 132.2, 36.8, 1.2, TUNNEL_Y), ("crate", "wood", 143.0, 36.4, 144.6, 38.0, 1.6, TUNNEL_Y),
+                    ("crate", "wood", 142.0, 27.0, 143.6, 28.6, 1.6, TUNNEL_Y), ("crate", "wood", 125.4, 38.6, 127.0, 40.2, 1.6, TUNNEL_Y)],
     # the pontoon's windbreaks and crates (its ladders are in the middle of the west and east ends)
     "FlumeOut": [("wall", "wood", 339.9, 294.8, 340.2, 298.4, 2.0, -0.5), ("wall", "wood", 345.9, 293.6, 346.2, 297.2, 2.0, -0.5),
                  ("wall", "wood", 340.2, 291.3, 346.4, 291.6, 2.0, -0.5), ("wall", "wood", 339.6, 300.4, 345.8, 300.7, 2.0, -0.5),
@@ -3217,11 +3528,14 @@ INDOOR_SPOTS = {
 # Volt's own people (0.40.66, owner approved 2026-12-22): 8 troops round his tower, by when they come (s) and where, and
 # his two guards on the tower: the top of the stairs (0), the middle balcony and the landing behind it (1).
 INDOOR_SPOTS["Drop Tower"] = ("Volt", [(178, 76.5, 0.0), (182, 76.5, 0.0), (178, 87.5, 0.0), (182, 87.5, 0.0)])
+# The Works: nobody of its own (0.40.82: enemy numbers are the owner's call), the roamers may come through it.
+INDOOR_SPOTS["The Works"] = ("", [(147.0, 104.6, WORKS_Y), (166.5, 88.0, TUNNEL_Y), (118.0, 133.6, TUNNEL_Y),
+                                  (148.4, 143.6, TUNNEL_Y), (147.6, 33.0, TUNNEL_Y)])
 INDOOR_SPOTS["Lift Hill"] = ("Volt", [(50, 48, 0.0), (54, 48, 0.0), (50, 58, 0.0)])
 TROOP_POSTS = [(0, "Drop Tower"), (0, "Drop Tower"), (0, "Coaster Station"), (0, "Lift Hill"),
                (200, "Coaster Station"), (200, "Drop Tower"), (400, "Lift Hill"), (400, "Drop Tower")]
 TOWER_GUARDS = [(178, 76.6, 42.0, 0), (182, 76.6, 42.0, 0), (178, 78.6, 42.0, 0),
-                (182, 76.8, 21.0, 1), (178, 76.8, 21.0, 1), (186.5, 77.5, 21.0, 1)]
+                (182, 76.8, 21.0, 1), (178, 76.8, 21.0, 1), (186.0, 77.5, 21.0, 1)]
 ROAMER_SPOTS = [(45, 160), (318, 150), (200, 42), (240, 300)]
 AI_ROAMERS = 2
 AI_SCAV_TOTAL = 23     # whole raid, start + later (0.40.66: 8 fewer, Volt's 8 troops came in for them)
