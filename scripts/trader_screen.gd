@@ -341,8 +341,7 @@ func _card(icon: Texture2D, title: String, color: Color, price: String, open: bo
 	HudStyle.style_label(label, 20, color)
 	label.add_theme_font_override("font", HudStyle.spaced_font(20))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.clip_text = true
-	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UiKit.two_lines(label)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(label)
 	# (0.40.32) the price with a cash icon, or a lock and the level it opens at.
@@ -434,8 +433,7 @@ func _add_row(grid: GridInventory, stack: ItemStack, repair: bool) -> void:
 	HudStyle.style_label(label, 20, ItemDB.color(stack.id))
 	label.add_theme_font_override("font", HudStyle.spaced_font(20))
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label.clip_text = true
-	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UiKit.two_lines(label)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(label)
 	var button := UiKit.icon_button(ItemDB.money(Traders.repair_price(stack) if repair else Traders.sell_price(stack)), "" if repair else "cash",

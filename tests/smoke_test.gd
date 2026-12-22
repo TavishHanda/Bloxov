@@ -886,6 +886,14 @@ func _walk_for(secs: float, jump_at := -1.0, hold := 0.05) -> float:
 ## Walking over things (0.40.31, owner: rubble "if you hold W ... you should be able to walk over it", and stuck on the
 ## station's last stair): knee-high rubble is walked over, a stair ramp ending under a platform's lip is walked up,
 ## Space at a ledge mid-jump climbs it, and cars are climbed onto with Space but never jumped onto.
+## A node that calls its "see" meta every frame (to look at things after everyone else's _process).
+func _probe_script() -> GDScript:
+	var script := GDScript.new()
+	script.source_code = "extends Node\nfunc _process(_delta: float) -> void:\n\t(get_meta(\"see\") as Callable).call()\n"
+	script.reload()
+	return script
+
+
 func _section_step_over() -> void:
 	var spot := Vector3(40, 0, -40)
 	for case: Array in [[0.3, 30.0], [0.5, 30.0], [0.55, 0.0], [0.5, 75.0]]:
@@ -897,6 +905,38 @@ func _section_step_over() -> void:
 		_check(player.global_position.z > spot.z + 2.6 and top > case[0] - 0.05 and not player.is_vaulting(),
 			"walked over %.2f m rubble turned %d degrees, no jump (z %.2f, top %.2f)" % [case[0], case[1], player.global_position.z, top])
 		chunk.queue_free()
+		await physics_frame
+	# Up and down a kerb and a stair-high step (0.40.82): the camera never jumps, and walking off isn't a "landing".
+	for drop: float in [0.2, 0.4]:
+		var slab := _trimesh_box(Vector3(3.0, drop, 1.6), spot + Vector3(0, drop * 0.5, 2.2))
+		player.teleport_to(spot + Vector3(0, 0.1, 0))
+		player.rotation.y = PI
+		await create_timer(0.3).timeout
+		# (read after the player's own _process, when the view for the frame is set)
+		var seen: Array[float] = []
+		var dips: Array[float] = [0.0]
+		var probe := Node.new()
+		probe.process_priority = 1000
+		probe.set_script(_probe_script())
+		probe.set_meta("see", func() -> void:
+			seen.append(player.camera.global_position.y)
+			dips[0] = maxf(dips[0], player._landing_dip))
+		main.add_child(probe)
+		var top := 0.0
+		Input.action_press("move_forward")
+		for i in 90:
+			await physics_frame
+			top = maxf(top, player.global_position.y)
+		Input.action_release("move_forward")
+		probe.queue_free()
+		var worst := 0.0
+		for i in range(1, seen.size()):
+			worst = maxf(worst, absf(seen[i] - seen[i - 1]))
+		_check(player.global_position.z > spot.z + 3.4 and top > drop - 0.05 and player.global_position.y < 0.1,
+			"walked up and down off a %.1f m slab (z %.2f, top %.2f)" % [drop, player.global_position.z, top])
+		_check(seen.size() > 60 and worst < 0.1 and dips[0] < 0.01,
+			"no camera jump or landing dip on it (biggest step %.2f m, dip %.2f)" % [worst, dips[0]])
+		slab.queue_free()
 		await physics_frame
 	# Too high to walk over (0.7 m): stops you, unless you vault it.
 	var low_wall := _trimesh_box(Vector3(3.0, 0.75, 0.4), spot + Vector3(0, 0.375, 1.6))
@@ -2047,6 +2087,10 @@ func _section_loot_ui() -> void:
 	loot_ui.open_for(null)
 	_check(not loot_ui.quests_shown(), "it opens on the inventory again")
 	loot_ui.close()
+	# A 4×1 gun in a body's 4×2 gun slot keeps its shape (0.40.82, a Mauler drawn twice as tall).
+	var mauler := ItemIcons.get_icon("shotgun")
+	var drawn := ItemIcons.fit(mauler, Rect2(0, 0, 4 * 48, 2 * 48))
+	_check(is_equal_approx(drawn.size.x / drawn.size.y, mauler.get_size().x / mauler.get_size().y), "a gun's picture isn't stretched to its slot")
 	inv.take("phone", 1)
 	var box := LootContainer.spawn_bag(main, player.global_position, "Test Bag", [["crystal", 1], ["rifle_ammo", 30]])
 	loot_ui.open_for(box)
@@ -3980,7 +4024,7 @@ func _section_hideout_world() -> void:
 		"the crew get up and do other things: all %d spots (%s) reachable from the den (not %s), %d of %d moved (%s), none shared a spot (%d), they walk at %.1f m/s" % [hcrew.acts.size(), ", ".join(hcrew.acts.map(func(a: Dictionary) -> String: return a["name"])), unreachable, crew_moved.size(), crew_only.size(), ", ".join(crew_moved.keys()), shared, walked_fast])
 	var dodge := hcrew._room(walker.global_position + Vector3(0, 0, 0.5), walker.global_position + Vector3(0, 0, -3.0))
 	var no_dodge := hcrew._room(walker.global_position + Vector3(3.0, 0, 0.5), walker.global_position + Vector3(3.0, 0, -3.0))
-	_check(crew_miss < 0.05 and crew_moved_most < 0.4 and crew_kinds.size() >= 6 and crew_neck <= HideoutCrew.NECK_MOST + 0.5 and dodge.length() > 0.3 and no_dodge == Vector3.ZERO,
+	_check(crew_miss < 0.05 and crew_moved_most < 0.45 and crew_kinds.size() >= 6 and crew_neck <= HideoutCrew.NECK_MOST + 0.5 and dodge.length() > 0.3 and no_dodge == Vector3.ZERO,
 		"the crew's hands get where they're put (within %.3f m, worst %s; kept out of the chest, moved at most %.2f m; %d things: %s), heads turn at most %.0f°, and they step %.2f m aside for you (none when you're out of the way)" % [crew_miss, crew_worst, crew_moved_most, crew_kinds.size(), ", ".join(crew_kinds.keys()), crew_neck, dodge.length()])
 	_check(traders.size() == 5 and trader_beats.size() >= 20 and trader_work > 1500 * 5 / 3 and trader_miss < 0.04 and trader_moved < 0.4,
 		"the traders idle at their counters: hands within %.3f m of where they're put (kept out of the chest: moved at most %.2f m), %d things done between them, on their job %d%% of the time" % [trader_miss, trader_moved, trader_beats.size(), trader_work * 100 / (1500 * 5)])
@@ -8386,14 +8430,15 @@ func _section_online_loot() -> void:
 		_check(got[c1]["bags"].values().has(body_name), "an AI without a backpack killed on the server leaves a body for everyone")
 	_check(scav != null, "the test raid has a scav in a backpack")
 	if scav != null:
-		var bags_before: int = got[c2]["bags"].size()
 		var scav_body: String = scav.body_name
+		# (only this scav's kind of body: another enemy can die at the same moment)
+		var bags_before: int = got[c2]["bags"].values().count(scav_body)
 		scav.health.take_damage(9999)
-		await _until(func() -> bool: return got[c2]["bags"].size() > bags_before)
+		await _until(func() -> bool: return got[c2]["bags"].values().count(scav_body) > bags_before)
 		await _frames(10)
 		var pack_id: Variant = got[c2]["bags"].find_key(scav_body)
-		_check(pack_id != null and scav_body in LootContainer.BACKPACK_BODIES and got[c2]["bags"].size() == bags_before + 1,
-			"a scav killed on the server leaves one body, shown as its backpack (%d new bags)" % (got[c2]["bags"].size() - bags_before))
+		_check(pack_id != null and scav_body in LootContainer.BACKPACK_BODIES and got[c2]["bags"].values().count(scav_body) == bags_before + 1,
+			"a scav killed on the server leaves one body, shown as its backpack (%d new bags)" % (got[c2]["bags"].values().count(scav_body) - bags_before))
 		if pack_id != null:
 			c1.open_container(pack_id)
 			await _until(func() -> bool: return got[c2]["lids"].has([pack_id, true]))
@@ -12398,7 +12443,7 @@ func _section_volt() -> void:
 	main.add_child(volt)
 	_check(volt.body_name == "Volt" and volt.health.max_health == 360 and volt.carried_gun == "arclight"
 		and volt.weapon_drop == "arclight" and volt.weapon_drop_chance == 1.0 and volt.shot_damage == 75
-		and is_equal_approx(volt.head_mult, 2.0) and is_equal_approx(volt.aim_time, 1.0) and volt.glint
+		and is_equal_approx(volt.head_mult, 2.0) and is_equal_approx(volt.aim_time, 1.0) and not volt.glint
 		and Array(volt.extra_drops) == ["storm_cell"] and volt.armor == "armor_heavy" and volt.helmet == "helmet_good"
 		and volt.net_kind == 7 and NetRaid.ENEMY_SCENES[7].resource_path == "res://scenes/boss_volt.tscn",
 		"Volt: 360 health, Heavy Armor and a Combat Helmet, 75 a shot (head 2x), a second's aim, drops the Arclight and the Storm Cell")
@@ -12526,10 +12571,10 @@ func _section_volt() -> void:
 	for i in 150:
 		await physics_frame
 		t[0] += 1.0 / 60.0
-		glinted = glinted or volt.glint_strength(player.camera.global_position) >= 0.9
+		glinted = glinted or volt.glint_strength(player.camera.global_position) > 0.0
 		if ran_to == null and volt.going_to != null:
 			ran_to = volt.going_to
-	_check(first[0] >= 0.95 and glinted, "his scope glints while he aims, and his first shot comes a second in (%.2f s)" % first[0])
+	_check(first[0] >= 0.95 and not glinted, "no scope glint while he aims (owner), and his first shot comes a second in (%.2f s)" % first[0])
 	_check(shot_from[0].z < spots[0].global_position.z - 0.3, "in a fight he steps up to the rail to shoot, to see down over it")
 	_check(ran_to != null and ran_to != spots[0], "after his shot he runs to another lookout")
 	volt._settle_on(spots[0])

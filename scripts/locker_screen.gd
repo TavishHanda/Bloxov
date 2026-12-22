@@ -155,8 +155,7 @@ func _build_row(id: String) -> Control:
 	var label := Label.new()
 	label.text = ItemDB.display_name(id)
 	HudStyle.style_label(label, 20, ItemDB.color(id))
-	label.clip_text = true
-	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UiKit.two_lines(label)
 	text.add_child(label)
 	var stash := _small()
 	text.add_child(stash)
