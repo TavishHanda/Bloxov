@@ -459,6 +459,10 @@ def dog_tag():
     tag("steel", "steel_lt", "grey_dk")
 
 
+def bloxov_tag():
+    tag("gold_dk", "black", "gold")
+
+
 def bon_tag():
     tag("gold_dk", "gold", "red_dk")
 
@@ -1341,6 +1345,7 @@ ITEMS = [
     "holy_grail",
     "dog_tag",
     "bon_tag",
+    "bloxov_tag",
     "gold_bar",
     "golden_toilet",
     "backpack_large",

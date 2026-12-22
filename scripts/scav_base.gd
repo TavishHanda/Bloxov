@@ -330,6 +330,8 @@ var shot_sound: AudioStream = GunSounds.DEFAULT_SHOT
 ## An AI PMC's own kit (0.36.4): "pmc" rolls its armor, helmet and backpack each spawn (AILoadouts.roll_pmc_kit) and
 ## puts them, its gun's rounds and some meds on its body. "" = the scene's own armor and helmet, as for every other AI.
 @export var kit := ""
+## The dog tag a named AI PMC (`bot_name`) leaves: a PMC's, with its name on it, or Bloxov's own (0.40.60).
+@export var tag_item := "player_tag"
 ## The backpack that kit gave it (it only ends up on its body).
 var pack := ""
 ## Its kit level (0.39.29, AILoadouts.PMC_KITS: "light", "kitted", "geared"; "" for every other AI).

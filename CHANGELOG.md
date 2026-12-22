@@ -7,16 +7,31 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.40.59 (Finished item pictures)
+## 0.40.61 (Finished item pictures)
 The owner (2026-12-22), on the blocky item pictures: "I like the way the old ones look, but they just don't look like
 detailed or finished"; and yes to the backpacks and armor matching. Pictures only: no numbers changed.
 - New inventory pictures for every item that isn't a gun or an attachment with its own gun model: ammo, mags, meds, food,
-  helmets, crafting parts, tech, papers, keys, tags and valuables. The shapes stay close to the old ones, now with round
+  helmets, crafting parts, tech, papers, keys, tags (Bloxov's too) and valuables. The shapes stay close to the old ones, now with round
   parts and real details (straps, buckles, labels, stitching, engraving).
 - The Large Backpack, Raid Pack, Small Backpack and all three vests are redone in the same look, in the same colours as
   0.40.53 (green and grey army camo, black and purple for the best ones).
 - The models are made in Blender by `art_source/scripts/make_items.py` (`item_kit.py` has the shapes); `make_gear.py`
   and the old models in `tools/item_models.gd` are gone.
+
+## 0.40.60 (Bloxov)
+The owner (2026-12-22) liked the idea of a super AI PMC named after the old kill feed bug, "once in like 5 raids", then:
+"not give him better stats but instead just make him super smart", and picked "Yes, plus grenades".
+- **Bloxov** takes one AI PMC's place in about 1 raid in 5, on every map. A raid full of real players never has him.
+  No message says he's there: he wears black and gold, and his name is gold in the kill feed.
+- His health, aim, damage and heals are any AI PMC's. What's different is how he fights: he moves side to side while
+  shooting, changes cover after each peek, fires at the corner you ducked behind and comes round it, waits in ambush, keeps
+  off shotguns, closes in on snipers, backs off to heal and comes back, watches other AI fight before he joins in, and
+  throws a grenade (he has 2, the same as yours) if you sit behind one spot too long. He only knows what he sees and hears.
+- He wears Heavy Armor and a Combat Helmet, carries a Hound with purple attachments and stays until the raid ends. His body
+  sells for about $71,000 and has a new item, **Bloxov's Dog Tag** ($12,000). He counts as a PMC kill for quests and XP.
+- Nobody can sign up as "Bloxov".
+- In test fights (36 each) against a scripted player he won 13; an ordinary AI PMC won 3.
+- Net version 43 (a new item and a new enemy).
 
 ## 0.40.58 (Riptide: rails on the last open stairs)
 The owner said yes to railings on the three stairs that still had none ("if you feel like it would be good and match").

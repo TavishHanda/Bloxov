@@ -29,7 +29,7 @@ func is_empty() -> bool:
 func fits(id: String, x: int, y: int, rotated: bool, ignore: ItemStack = null) -> bool:
 	if slot != "":
 		# (a player's body's TAG slot holds their PMC dog tag, 0.15.28)
-		var goes_here := id == "player_tag" if slot == "tag" else ItemDB.equip_slot(id) == slot
+		var goes_here := id in ItemDB.PMC_TAGS if slot == "tag" else ItemDB.equip_slot(id) == slot
 		return goes_here and stacks.all(func(stack: ItemStack) -> bool: return stack == ignore)
 	if refuses_quest and ItemDB.ITEMS.get(id, {}).get("quest", false):
 		return false

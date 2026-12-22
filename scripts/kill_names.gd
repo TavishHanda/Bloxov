@@ -3,7 +3,7 @@ extends RefCounted
 ## What each kind of AI is called in the kill feed, by its scene's name (0.40.51, out of kill_feed_hud.gd so the server
 ## can name them too: it must not load a HUD script).
 
-const LIST := {"scav": "Scav", "sniper": "Sniper", "raider": "Raider", "boss": "Bon", "player": "PMC", "pmc_ai": "PMC",
+const LIST := {"scav": "Scav", "sniper": "Sniper", "raider": "Raider", "boss": "Bon", "player": "PMC", "pmc_ai": "PMC", "bloxov_ai": "Bloxov",
 	# (Riptide, 0.35.34)
 	"deckhand": "Deckhand", "trooper": "Exion Trooper", "guard_riptide": "Guard", "boss_raijin": "Raijin", "boss_ace": "Ace",
 	"boss_orbit": "Orbit", "boss_volt": "Volt", "spotter_volt": "Spotter"}

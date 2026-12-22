@@ -21,6 +21,7 @@ const ENEMY_SCENES := {
 	10: preload("res://scenes/boss_raijin.tscn"),
 	11: preload("res://scenes/boss_ace.tscn"),
 	12: preload("res://scenes/boss_orbit.tscn"),
+	13: preload("res://scenes/bloxov_ai.tscn"),
 }
 
 @export var player: Player
