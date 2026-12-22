@@ -10,6 +10,8 @@ Thumbs.db
 
 # Blender backups
 *.blend1
+# Item models to open in Blender, written by make_gear.py / make_items.py (the .glb beside each is kept)
+art_source/items/*.blend
 
 # Local capture/recording scratch (brag reels, screenshots, temp userdata)
 brag-output/

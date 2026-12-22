@@ -5,7 +5,7 @@ slopes, few big parts, 16 px/m pixels. Blender runs without a window as a Python
     python3 art_source/scripts/make_gear.py              (all; or names: backpack_large armor_light ...)
 
 Writes art_source/items/<item id>.glb, which tools/render_icons.gd draws (tools/item_models.gd GEAR), and a .blend of each
-to open in Blender. Nothing here ships with the game, only the pictures. Sizes below are in 1/32 m, x right, y up, z front.
+to open in Blender (not in git: run this to get them). Nothing here ships with the game, only the pictures. Sizes below are in 1/32 m, x right, y up, z front.
 """
 import os
 import random
@@ -194,6 +194,11 @@ def pouch(x, y, z, w, h, d, col, flap, tab=None, fh=2):
         b(x, y + h / 2 - fh, z + d / 2 + .7, 1.6, 1.6, .8, tab)
 
 
+def handle(y, col, z):
+    b(0, y + 2.2, z, 6, 1.4, 2, col)
+    two(2.3, y + .8, z, 1.4, 2, 2, col)
+
+
 def pack(main, dark, side_flap, roll):
     b(0, 0, 0, 14, 14, 8, main)
     b(0, 6, .5, 15, 6, 9.2, dark)                    # the big square lid
@@ -204,8 +209,7 @@ def pack(main, dark, side_flap, roll):
         pouch(x, -3, 0, 3, 8, 6, main, side_flap, None, 2.4)
     b(0, -9.4, .5, 16, 4.6, 4.6, roll)               # the bedroll
     two(4.48, -9.4, .5, 2, 5.4, 5.4, "black")
-    b(0, 11.2, -1, 6, 1.4, 2, "black")               # the handle
-    two(2.3, 9.8, -1, 1.4, 2, 2, "black")
+    handle(9, "black", -1)
 
 
 def shell(main, trim):
