@@ -57,5 +57,13 @@
 {"pos": [-14.479, 0.976, -95.381], "size": [2.323, 1.951, 1.633], "yaw": 58.444, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 450},
 {"pos": [-13.742, 1.259, 34.949], "size": [2.993, 2.518, 2.041], "yaw": 48.612, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 526},
 {"pos": [-14.276, 0.944, 34.424], "size": [2.494, 1.888, 1.96], "yaw": 32.181, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 526},
-{"pos": [-13.218, 0.629, 35.279], "size": [1.995, 1.259, 1.25], "yaw": 61.322, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 526}
+{"pos": [-13.218, 0.629, 35.279], "size": [1.995, 1.259, 1.25], "yaw": 61.322, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 526},
+{"pos": [3.05, 0.5, 81.6], "size": [0.3, 2.0, 3.6], "yaw": 0.0, "pitch": 0.0, "colour": "wood", "solid": true, "kind": "wall", "group": "extract_cover", "gid": 633},
+{"pos": [9.05, 0.5, 80.4], "size": [0.3, 2.0, 3.6], "yaw": 0.0, "pitch": 0.0, "colour": "wood", "solid": true, "kind": "wall", "group": "extract_cover", "gid": 634},
+{"pos": [6.3, 0.5, 76.45], "size": [6.2, 2.0, 0.3], "yaw": 0.0, "pitch": 0.0, "colour": "wood", "solid": true, "kind": "wall", "group": "extract_cover", "gid": 635},
+{"pos": [5.7, 0.5, 85.55], "size": [6.2, 2.0, 0.3], "yaw": 0.0, "pitch": 0.0, "colour": "wood", "solid": true, "kind": "wall", "group": "extract_cover", "gid": 636},
+{"pos": [2.1, 0.2, 77.7], "size": [1.4, 1.4, 1.4], "yaw": 0.0, "pitch": 0.0, "colour": "wood", "solid": true, "kind": "crate", "group": "extract_cover", "gid": 637},
+{"pos": [2.1, 0.2, 79.1], "size": [1.4, 1.4, 1.4], "yaw": 0.0, "pitch": 0.0, "colour": "wood", "solid": true, "kind": "crate", "group": "extract_cover", "gid": 638},
+{"pos": [10.1, 0.2, 82.9], "size": [1.4, 1.4, 1.4], "yaw": 0.0, "pitch": 0.0, "colour": "wood", "solid": true, "kind": "crate", "group": "extract_cover", "gid": 639},
+{"pos": [10.1, 0.2, 84.3], "size": [1.4, 1.4, 1.4], "yaw": 0.0, "pitch": 0.0, "colour": "wood", "solid": true, "kind": "crate", "group": "extract_cover", "gid": 640}
 ]}

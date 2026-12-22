@@ -385,6 +385,7 @@
 {"pos": [-11.1, 5.888, 21.944], "size": [3.8, 0.25, 8.944], "yaw": 0.0, "pitch": 26.565, "colour": "concrete", "solid": true, "kind": "ramp", "group": "stairwell", "gid": 186},
 {"pos": [-9.0, 3.875, 27.5], "size": [8.0, 0.25, 3.0], "yaw": 0.0, "pitch": 0.0, "colour": "concrete", "solid": true, "kind": "landing", "group": "stairwell", "gid": 186},
 {"pos": [-6.9, 1.888, 22.056], "size": [3.8, 0.25, 8.944], "yaw": 180.0, "pitch": 26.565, "colour": "concrete", "solid": true, "kind": "ramp", "group": "stairwell", "gid": 186},
+{"pos": [-6.975, 8.55, 17.9], "size": [3.65, 1.1, 0.2], "yaw": 0.0, "pitch": 0.0, "colour": "metal", "solid": true, "kind": "stair_rail", "group": "stairwell", "gid": 186},
 {"pos": [-9.0, 5.475, 22.0], "size": [0.4, 11.45, 8.0], "yaw": 0.0, "pitch": 0.0, "colour": "concrete", "solid": true, "kind": "stair_core", "group": "stairwell", "gid": 186},
 {"pos": [-9.0, 5.475, 15.0], "size": [8.0, 11.45, 0.3], "yaw": 0.0, "pitch": 0.0, "colour": "concrete", "solid": true, "kind": "wall", "group": "stairwell", "gid": 186},
 {"pos": [-9.0, 5.475, 29.0], "size": [8.0, 11.45, 0.3], "yaw": 0.0, "pitch": 0.0, "colour": "concrete", "solid": true, "kind": "wall", "group": "stairwell", "gid": 186},
@@ -731,5 +732,6 @@
 {"pos": [-15.416, 1.51, -26.092], "size": [3.108, 3.02, 2.417], "yaw": 86.063, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 369},
 {"pos": [-16.271, 1.133, -26.122], "size": [2.59, 2.265, 2.151], "yaw": 19.249, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 369},
 {"pos": [-16.498, 0.755, -26.921], "size": [2.072, 1.51, 1.503], "yaw": 44.078, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 369},
+{"pos": [19.1, 1.2, -26.5], "size": [4.6, 2.4, 0.6], "yaw": 0.0, "pitch": 0.0, "colour": "concrete", "solid": true, "kind": "barrier", "group": "extract_cover", "gid": 623},
 {"pos": [-9.0, -0.105, 16.5], "size": [8.0, 0.25, 3.0], "yaw": 0.0, "pitch": 0.0, "colour": "concrete", "solid": false, "kind": "landing", "group": "stairwell", "gid": 186}
 ]}

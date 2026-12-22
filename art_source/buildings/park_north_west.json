@@ -519,5 +519,12 @@
 {"pos": [56.774, 1.125, 51.679], "size": [2.985, 2.251, 2.384], "yaw": 82.031, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 464},
 {"pos": [-27.364, 2.047, 58.324], "size": [3.345, 4.095, 2.818], "yaw": 64.603, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 468},
 {"pos": [-26.396, 1.535, 58.363], "size": [2.788, 3.071, 1.679], "yaw": 11.523, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 468},
-{"pos": [-25.677, 1.024, 59.683], "size": [2.23, 2.047, 1.58], "yaw": 60.154, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 468}
+{"pos": [-25.677, 1.024, 59.683], "size": [2.23, 2.047, 1.58], "yaw": 60.154, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "rock", "group": "rockwork", "gid": 468},
+{"pos": [-54.0, 7.15, -19.45], "size": [7.2, 2.3, 0.3], "yaw": 0.0, "pitch": 0.0, "colour": "teal", "solid": true, "kind": "wall", "group": "extract_cover", "gid": 626},
+{"pos": [-51.9, 7.15, -5.45], "size": [7.0, 2.3, 0.3], "yaw": 0.0, "pitch": 0.0, "colour": "teal", "solid": true, "kind": "wall", "group": "extract_cover", "gid": 627},
+{"pos": [-49.8, 6.6, -8.2], "size": [1.2, 1.2, 1.2], "yaw": 0.0, "pitch": 0.0, "colour": "wood", "solid": true, "kind": "crate", "group": "extract_cover", "gid": 628},
+{"pos": [-56.0, 6.6, -9.0], "size": [1.2, 1.2, 1.2], "yaw": 0.0, "pitch": 0.0, "colour": "wood", "solid": true, "kind": "crate", "group": "extract_cover", "gid": 629},
+{"pos": [45.6, -3.2, -57.05], "size": [1.6, 1.6, 1.6], "yaw": 0.0, "pitch": 0.0, "colour": "wood", "solid": true, "kind": "crate", "group": "extract_cover", "gid": 630},
+{"pos": [51.2, -3.2, -54.95], "size": [1.6, 1.6, 1.6], "yaw": 0.0, "pitch": 0.0, "colour": "wood", "solid": true, "kind": "crate", "group": "extract_cover", "gid": 631},
+{"pos": [56.95, -3.2, -50.6], "size": [1.6, 1.6, 1.6], "yaw": 0.0, "pitch": 0.0, "colour": "wood", "solid": true, "kind": "crate", "group": "extract_cover", "gid": 632}
 ]}
