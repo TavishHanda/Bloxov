@@ -170,8 +170,7 @@ func _build_row(recipe: String) -> Control:
 	label.text = ItemDB.label(id, int(info["amount"]))
 	HudStyle.style_label(label, 20, ItemDB.color(id))
 	label.add_theme_font_override("font", HudStyle.spaced_font(20))
-	label.clip_text = true
-	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UiKit.two_lines(label)
 	text.add_child(label)
 	var needs := HFlowContainer.new()
 	needs.add_theme_constant_override("h_separation", 12)
