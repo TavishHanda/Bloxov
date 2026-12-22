@@ -1739,7 +1739,7 @@ func show_look(_look := {}) -> void:
 	_dress_doll()
 
 
-## The armor, helmet and backpack you have on, on your character (0.40.69): what the others see in a raid.
+## The armor, helmet and backpack you have on, on your character (0.40.72): what the others see in a raid.
 func _dress_doll() -> void:
 	if _doll_view == null or _doll_view.model == null or inventory == null:
 		return

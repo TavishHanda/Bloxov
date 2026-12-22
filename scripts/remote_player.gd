@@ -17,7 +17,7 @@ const FLAG_PRONE := Hitbox.FLAG_PRONE
 ## How far in the past other players are drawn (two updates' worth, so there's always one to move toward).
 const INTERP_DELAY := 0.1
 const GROUP := &"remote_players"
-## How long a body takes to drop when they die (s; 0.40.69, was there in an instant).
+## How long a body takes to drop when they die (s; 0.40.72, was there in an instant).
 const FALL_TIME := 0.5
 ## BodyPose's action for each Hitbox.ACT_* the hands do (vaulting's also moves the legs; swimming is its own pose).
 const ACT_POSES := {Hitbox.ACT_RELOAD: "reload", Hitbox.ACT_BANDAGE: "bandage", Hitbox.ACT_KIT: "kit", Hitbox.ACT_DRINK: "drink",
@@ -70,7 +70,7 @@ var gun_skins := {}:
 ## {slot: part id}], or [] for none yet): shown on their held gun when it's that gun. Looks only.
 var gun_parts: Array = []
 ## What they have on, as the server last relayed it (Network.remote_gear: [armor, helmet, backpack] item ids, "" = none;
-## [] = nothing heard, shown as their outfit alone), on their body (WornGear, 0.40.69). Looks only.
+## [] = nothing heard, shown as their outfit alone), on their body (WornGear, 0.40.72). Looks only.
 var gear: Array = []:
 	set(value):
 		if value == gear:
@@ -103,7 +103,7 @@ var pose: BodyPose
 ## The neck joint: looking up and down tilts the head.
 var head_pivot: Node3D
 var _was_hit := false
-## What their hands are doing (Hitbox.ACT_*), for how long now, and how long it takes (0.40.69).
+## What their hands are doing (Hitbox.ACT_*), for how long now, and how long it takes (0.40.72).
 var _act := 0
 var _act_time := 0.0
 var _act_length := 1.0
@@ -148,7 +148,7 @@ static func capture(player: Player) -> Array:
 	return [player.global_position, player.rotation.y, player.head.rotation.x, lean, flags]
 
 
-## What `player`'s hands are doing, for the others to see (Hitbox.ACT_*, 0.40.69).
+## What `player`'s hands are doing, for the others to see (Hitbox.ACT_*, 0.40.72).
 static func act_of_player(player: Player) -> int:
 	if player.is_dead or player.downed or player.is_climbing():
 		return 0
@@ -290,7 +290,7 @@ func update_view(time: float, delta: float) -> void:
 		else:
 			WorldSounds.at_soft(get_parent(), WorldSounds.GET_UP, global_position, WorldSounds.GET_UP_DB, WorldSounds.TEAMMATE_RANGE)
 	_was_downed = is_down
-	# (0.40.69: over the ground only, so a jump or a fall doesn't make the legs run; and which way, so they step that way)
+	# (0.40.72: over the ground only, so a jump or a fall doesn't make the legs run; and which way, so they step that way)
 	var going := (global_position - old_position) / maxf(delta, 0.001)
 	going.y = 0.0
 	_going = _going.lerp(going, 1.0 - exp(-delta * 14.0)) if going.length() < 15.0 else Vector3.ZERO
@@ -324,7 +324,7 @@ func _footsteps(flags: int, speed: float, delta: float) -> void:
 	Surfaces.step(self, volume, true, 1.0, unit_size, reach * step_mult)
 
 
-## What their hands do (0.40.69): the same thing their own game shows them, started when their state first says so.
+## What their hands do (0.40.72): the same thing their own game shows them, started when their state first says so.
 func _follow_act(flags: int, delta: float) -> void:
 	var act := Hitbox.act_of(flags)
 	if act != _act:
@@ -418,7 +418,7 @@ func _pose(pitch: float, flags: int, speed: float, delta: float) -> void:
 		var held := HeldGun.show(model, AILoadouts.NET_GUNS[gun], str(gun_skins.get(AILoadouts.NET_GUNS[gun], "")))
 		if held != gun_model:
 			gun_model = held
-			pose.swap()   # (0.40.69: they bring it up)
+			pose.swap()   # (0.40.72: they bring it up)
 	if gun_parts.size() == 2 and gun_model.get_meta("gun", "") == gun_parts[0]:
 		HeldGun.dress(gun_model, gun_parts[0], gun_parts[1])   # (GunViewModels.dress does nothing when they're on already)
 	gun_model.visible = flags & FLAG_ARMED != 0 and _downed < 0.5 and _down < 0.5 and pose.climb < 0.5 and pose.swim < 0.5

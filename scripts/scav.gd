@@ -22,7 +22,7 @@ static var merge_headless := false
 const NET_LEAN_IN := 1
 const NET_WINDUP := 2
 const NET_LUNGE := 4
-## Patching itself up (0.40.69: apart from searching a container, NET_LEAN_IN), and off the ground. (1 << 10 is Volt's.)
+## Patching itself up (0.40.72: apart from searching a container, NET_LEAN_IN), and off the ground. (1 << 10 is Volt's.)
 const NET_HEAL := 128
 const NET_AIR := 256
 ## Times it has been hit (sent to puppets so they flash when it goes up).
@@ -281,7 +281,7 @@ func _process(delta: float) -> void:
 	model.rotation.z = _limp * maxf(sin(_walk_time), 0.0) * 0.18 * minf(speed / 1.5, 1.0)
 	_update_crouch(delta)
 	body_pose.speed = speed
-	# (0.40.69: the hands do what it's doing, the legs step the way it goes, the gun is up only when it's alert)
+	# (0.40.72: the hands do what it's doing, the legs step the way it goes, the gun is up only when it's alert)
 	var going := global_basis.inverse() * velocity
 	body_pose.move = Vector2(going.x, -going.z)
 	body_pose.act = "kit" if healing else ("search" if searching else "")

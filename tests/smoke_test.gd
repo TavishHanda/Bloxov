@@ -7154,7 +7154,7 @@ func _section_pvp() -> void:
 	_check(c1._sent_parts == said_parts, "the same parts aren't sent again")
 	c1_carried.erase("heavy_suppressor")
 	c1.send_gun_parts("", {})
-	# What a player wears (0.40.69): the others hear it, only real gear in its own place.
+	# What a player wears (0.40.72): the others hear it, only real gear in its own place.
 	c1.send_gear(["armor_heavy", "helmet_good", "backpack_large"])
 	await _until(func() -> bool: return c2.remote_gear.has(c1_id))
 	_check(c2.remote_gear.get(c1_id) == ["armor_heavy", "helmet_good", "backpack_large"], "a player's armor, helmet and backpack reach the others (%s)" % [c2.remote_gear.get(c1_id)])
@@ -7303,7 +7303,7 @@ func _section_online_ai() -> void:
 		"their shot flashes at their gun's muzzle, sized like our own")
 	other_body._process(0.1)
 	_check(not their_flash.visible, "and the flash is gone a moment later")
-	# Their armor, helmet and backpack are on their body, over the outfit (0.40.69).
+	# Their armor, helmet and backpack are on their body, over the outfit (0.40.72).
 	WornGear.dress_headless = true
 	var worn_on := func() -> int: return other_body.model.find_children("Worn*", "MeshInstance3D", true, false).size()
 	Network.main.remote_gear[77] = ["armor_heavy", "helmet_good", "backpack_large"]
@@ -7318,7 +7318,7 @@ func _section_online_ai() -> void:
 	_check(all_on > helmet_only and helmet_only >= 1 and worn_on.call() == 0, "another player's gear is on their body and comes off with it (%d, %d, %d pieces)" % [all_on, helmet_only, worn_on.call()])
 	Network.main.remote_gear.erase(77)
 	WornGear.dress_headless = false
-	# What their hands do and the way they move (0.40.69): reloading, off the ground, sideways and backward steps.
+	# What their hands do and the way they move (0.40.72): reloading, off the ground, sideways and backward steps.
 	var pose := other_body.pose
 	var at := 500.0
 	for i in 40:
@@ -8316,7 +8316,7 @@ func _section_online_loot() -> void:
 	_check(not is_instance_valid(shown), "and goes when the server's does")
 	# Opening: the screen shows the server's contents; closing it lets the container go.
 	var local_crate := net_raid.find_container("Crate0")
-	net_raid._asked = local_crate
+	net_raid._asks = [["Crate0", Time.get_ticks_msec()]]
 	net_raid.on_container_opened("Crate0", [4, 3, [["gold_watch", 1, 0, 0, false, 0]]])
 	_check(loot_ui.visible and loot_ui.container == local_crate and local_crate.grid.count_of("gold_watch") == 1,
 		"the loot screen opens with the server's contents")
@@ -8330,11 +8330,12 @@ func _section_online_loot() -> void:
 	_check(net_raid._open == null and not net_raid._dirty, "closing the screen lets the container go")
 	# A late answer about a container we've already left for another isn't opened (letting it go again dropped the new one).
 	var other_box := LootContainer.spawn_bag(main, player.global_position, "Test Bag", [])
-	net_raid._asked = other_box
+	net_raid._asks = [["Crate0", Time.get_ticks_msec()], [String(other_box.name), Time.get_ticks_msec()]]
 	net_raid.on_container_opened("Crate0", [4, 3, []])
-	_check(net_raid._open == null and net_raid._asked == other_box and not loot_ui.visible, "a late answer about another container is left alone")
-	net_raid._asked = null
+	_check(net_raid._open == null and net_raid._asks.size() == 1 and net_raid._asks[0][0] == String(other_box.name) and not loot_ui.visible, "a late answer about another container is left alone")
+	net_raid._asks.clear()
 	other_box.queue_free()
+	await _check_late_answer(net_raid, server, world, c1, got[c1]["opened"])
 
 	# Take something out and drop it at once (0.38.13: a gold watch vanished while swapping backpacks): the game sends
 	# the loot move before the drop, so the server knows it's carried and the drop isn't refused.
@@ -10362,10 +10363,14 @@ func _section_pmc_fights_ai() -> void:
 	scav = _spawn(SCAV_SCENE, center) as Scav
 	scav.sight_range = 0.5
 	_face_off(bot, scav, center, 20.0)
+	# (its shots land, and up to 30 s, as the scav's above: on luck alone about 1 fight in 90 went 10 s without a hit)
+	bot.accuracy_near = 1.0
+	bot.accuracy_far = 1.0
+	bot.opening_shot_accuracy = PackedFloat32Array()
 	var scav_hp := scav.health.current
 	await _ticks_until(func() -> bool: return bot.state in [Scav.State.ALERT, Scav.State.ENGAGE], 240)
 	_check(bot._target == scav and bot.state in [Scav.State.ALERT, Scav.State.ENGAGE], "an AI PMC spots a scav and goes for it")
-	await _ticks_until(func() -> bool: return scav.health.current < scav_hp, 600)
+	await _ticks_until(func() -> bool: return scav.health.current < scav_hp, 1800)
 	_check(scav.health.current < scav_hp and scav._target == bot and scav.state in [Scav.State.ALERT, Scav.State.ENGAGE],
 		"the bot's shots hurt the scav (%d -> %d HP) and the scav turns on it" % [scav_hp, scav.health.current])
 	scav.free()
@@ -10774,7 +10779,7 @@ func _section_pmc_leave() -> void:
 	_check(absf(tiers.light / 4000.0 - 0.5) < 0.03 and absf(tiers.kitted / 4000.0 - 0.35) < 0.03 and absf(tiers.geared / 4000.0 - 0.15) < 0.02
 		and helmet_ok and absf(helmeted / 4000.0 - 0.545) < 0.04,
 		"kit levels by id %s; the same id always gets the same helmet, Geared the Combat Helmet, Light never; %d%% in a helmet" % [tiers, roundi(helmeted / 40.0)])
-	# Its armor and backpack too (0.40.69), so what it wears on every screen is what's on its body.
+	# Its armor and backpack too (0.40.72), so what it wears on every screen is what's on its body.
 	var bot_gear_ok := true
 	for i in 200:
 		var ai := Scav.new()
@@ -13069,13 +13074,14 @@ func _section_patrol() -> void:
 	var farthest := 0.0
 	var top_speed := 0.0
 	# Only while it's unaware (left long enough it may well wander into view of the player and react).
-	for i in 60 * 20:
+	# (20 s, or up to 40 s when its first stop happened to be a close one: it got 14 m once on CI)
+	for i in 60 * 40:
 		await physics_frame
-		if scav.state != Scav.State.IDLE:
+		if scav.state != Scav.State.IDLE or (i >= 60 * 20 and farthest > 15.0):
 			break
 		farthest = maxf(farthest, scav.global_position.distance_to(start))
 		top_speed = maxf(top_speed, Vector2(scav.velocity.x, scav.velocity.z).length())
-	_check(farthest > 15.0, "an unaware scav patrols away from its spawn (%.0f m in 20 s)" % farthest)
+	_check(farthest > 15.0, "an unaware scav patrols away from its spawn (%.0f m)" % farthest)
 	_check(top_speed > 1.7 and top_speed < scav.move_speed, "it patrols at a walking pace (%.1f m/s)" % top_speed)
 	scav.queue_free()
 	# 0.12.31 (owner): a zone can keep its AI out of part of it (the town's scavs stay away from the town hall and the
@@ -14672,6 +14678,76 @@ func _section_raid_prep() -> void:
 	RaidPrep.release()
 	_check(not RaidPrep.ready_for(MAP), "and lets go when told")
 	RaidPrep.always = false
+
+
+## 0.40.69 (a playtester's medium backpack and all its loot vanished): the open key pressed twice on a slow connection.
+## The body is really on the server, and what the raid's screen does to it goes there through `c`. The server's second
+## answer must never undo a backpack swap made since the first, and nothing may be lost or doubled.
+func _check_late_answer(net_raid: NetRaid, server: Network, world: RaidWorld, c: Network, answers: Dictionary) -> void:
+	var real := LootContainer.spawn_bag(world.raid, server._player_states[c.multiplayer.get_unique_id()][0], "Rival's Body",
+		[ItemStack.new("backpack_small"), ItemStack.new("bandage")], 0.0, true)
+	await _frames(4)
+	var id := String(real.name)
+	net_raid.on_bag_spawned(id, player.global_position, 0.0, "Rival's Body", 0.0)
+	var shown := net_raid.find_container(id)
+	var worn := inv.equipment.duplicate()
+	var worn_pack := inv.backpack
+	inv.equipment["backpack"] = null
+	inv.backpack = null
+	inv.equip("backpack", ItemStack.new("backpack_medium"))
+	inv.backpack.add("phone")
+	inv.backpack.add("gold_watch")
+	var peer: int = c.multiplayer.get_unique_id()
+	for item: String in ["backpack_medium", "phone", "gold_watch"]:   # (the server counts them as ours)
+		server._carried[peer][item] = int(server._carried[peer].get(item, 0)) + 1
+	# Every backpack, phone and watch on us and on the server's body.
+	var tally := func() -> Array:
+		return ["backpack_medium", "backpack_small", "phone", "gold_watch"].map(func(item: String) -> int:
+			var n := real.all_grids().reduce(func(sum: int, g: GridInventory) -> int: return sum + g.count_of(item), 0) as int
+			for stack: ItemStack in [inv.equipped("backpack")] + inv.backpack.stacks:
+				n += stack.count if stack.id == item else 0
+			return n)
+	var before: Array = tally.call()
+	answers.erase(id)
+	c.open_container(id)
+	await _until(func() -> bool: return answers.has(id))
+	var first: Array = answers[id]
+	# Pressed twice: asked once.
+	net_raid._asks = [[id, Time.get_ticks_msec()]]
+	_check(net_raid._answered(id) and not net_raid._answered(id), "one answer for each time we ask")
+	# (a body, asked for, left for a crate, then asked for again: its first answer opens nothing)
+	net_raid._asks = [[id, Time.get_ticks_msec()], ["Crate0", Time.get_ticks_msec()], [id, Time.get_ticks_msec()]]
+	net_raid.on_container_opened(id, first)
+	_check(not loot_ui.visible and net_raid._open == null, "an answer we've asked again since opens nothing")
+	net_raid.on_container_opened("Crate0", [4, 3, []])
+	_check(not loot_ui.visible, "nor does the crate's in between")
+	net_raid.on_container_opened(id, first)
+	_check(loot_ui.visible and loot_ui.container == shown and net_raid._asks.is_empty(), "the last answer opens the body")
+	loot_ui.swap_backpacks()
+	c.update_container(id, LootContainer.grids_data(net_raid._open_grids))
+	await _frames(6)
+	_check(real.worn_pack().id == "backpack_medium" and real.pack.count_of("gold_watch") == 1 and inv.equipped("backpack").id == "backpack_small"
+		and tally.call() == before, "online, the medium backpack goes on the body with its loot, the small one on us (%s)" % [tally.call()])
+	# Somebody else takes a look: it's all there for them too (it's the server's body).
+	loot_ui.close()
+	net_raid._update_open_container()
+	net_raid._asks = [[id, Time.get_ticks_msec()]]
+	net_raid.on_container_opened(id, real.net_data())
+	loot_ui.swap_backpacks()
+	c.update_container(id, LootContainer.grids_data(net_raid._open_grids))
+	await _frames(6)
+	_check(inv.equipped("backpack").id == "backpack_medium" and inv.backpack.count_of("phone") == 1 and inv.backpack.count_of("gold_watch") == 1
+		and real.worn_pack().id == "backpack_small" and tally.call() == before, "put back on, it still has everything in it (%s)" % [tally.call()])
+	loot_ui.close()
+	net_raid._update_open_container()
+	c.close_container()
+	inv.equipment["backpack"] = null
+	inv.backpack = null
+	inv.equipment = worn
+	inv.backpack = worn_pack
+	shown.free()
+	world.raid.remove_child(real)
+	real.queue_free()
 
 
 ## Swapping backpacks with a body (0.38.9, owner): you see what's in a body's backpack, and dragging its backpack onto

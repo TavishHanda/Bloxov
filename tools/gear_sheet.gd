@@ -1,5 +1,5 @@
 extends SceneTree
-## Pictures of worn gear (WornGear, 0.40.69): characters in rows of gear sets, from the front, the side and behind.
+## Pictures of worn gear (WornGear, 0.40.72): characters in rows of gear sets, from the front, the side and behind.
 ##   xvfb-run -a godot --rendering-driver opengl3 -s tools/gear_sheet.gd -- [out=/tmp/gear] [who=vega/nova,korr/frost]
 ## Writes <out>-<character>-<skin>.png: a column per set, a row per side.
 const SETS := [["", "", ""], ["armor_light", "helmet_basic", "backpack_small"], ["armor_light", "", "backpack_medium"],

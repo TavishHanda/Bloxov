@@ -9,7 +9,7 @@ extends RefCounted
 ## Hips > Spine > Neck / ArmL > ElbowL / ArmR > ElbowR, Hips > LegL > KneeL / LegR > KneeR, and Gun beside Hips.
 ## Angles below are degrees; a limb hangs down its joint's -Y, so +X swings a leg or arm forward and tips the chest back.
 
-## What the hands can be doing (0.40.69): where the gun goes meanwhile ("aside": lowered across the chest on its sling, "left":
+## What the hands can be doing (0.40.72): where the gun goes meanwhile ("aside": lowered across the chest on its sling, "left":
 ## in the left hand, "up": tipped up in front to load it) and the thing in the hand (a model in hands.glb) and which hand.
 const ACTS := {"reload": ["up", "", ""], "shells": ["up", "", ""], "bandage": ["aside", "item_bandage", "R"],
 	"kit": ["aside", "item_medkit", "L"], "drink": ["aside", "item_can", "R"], "pills": ["aside", "item_pills", "R"],
@@ -86,14 +86,14 @@ var armed := true
 var speed := 0.0
 ## How fast they're turning, radians/s: turning on the spot shuffles the feet (or the knees, lying down).
 var turn := 0.0
-## Which way they're moving, in the body's own frame: x to the right, y ahead (0.40.69: the legs step that way instead of
+## Which way they're moving, in the body's own frame: x to the right, y ahead (0.40.72: the legs step that way instead of
 ## always running forward). Any length.
 var move := Vector2(0, 1)
-## 0..1: off the ground, going over something, afloat (0.40.69).
+## 0..1: off the ground, going over something, afloat (0.40.72).
 var air := 0.0
 var vault := 0.0
 var swim := 0.0
-## What the hands are doing (0.40.69): "" or a key of ACTS, and how far through it is (0..1).
+## What the hands are doing (0.40.72): "" or a key of ACTS, and how far through it is (0..1).
 var act := ""
 var act_t := 0.0
 ## -1..1: an AI's bash, wound up (-1) or landing (1).
@@ -182,7 +182,7 @@ func update(delta: float) -> void:
 	var pace := maxf(_speed, absf(_turn) * 0.45 * (1.0 - downed))
 	_steps(delta, lying)
 	var backing := -1.0 if _backing else 1.0
-	# Steps per metre (0.40.69): matched to how far the legs swing, so the feet don't skate. Short quick steps crouched.
+	# Steps per metre (0.40.72): matched to how far the legs swing, so the feet don't skate. Short quick steps crouched.
 	var per_metre := lerpf(lerpf(3.6, 2.8, clampf((_speed - 1.5) / 2.0, 0.0, 1.0)), 2.2, sprint)
 	per_metre = lerpf(per_metre, 4.2, crouch)
 	_walk += delta * pace * lerpf(per_metre, 4.0, lying) * lerpf(backing, 1.0, lying)
@@ -205,11 +205,11 @@ func update(delta: float) -> void:
 	var run := sprint * (1.0 - crouch) * (1.0 - tuck) * walk
 	var swing := stride * lerpf(lerpf(32.0, 42.0, clampf((_speed - 1.5) / 2.0, 0.0, 1.0)), 56.0, run) * walk
 	var knee := lerpf(48.0, 88.0, run) * walk
-	# (0.40.69, owner: strafing and backing up looked like running forward: the legs swing the way they're going, the hips
+	# (0.40.72, owner: strafing and backing up looked like running forward: the legs swing the way they're going, the hips
 	# turned part of the way there while the chest keeps facing the aim)
 	_add(pose, "LegL", Vector3(swing * _swing_dir.y, 0, swing * _swing_dir.x))
 	_add(pose, "LegR", Vector3(-swing * _swing_dir.y, 0, -swing * _swing_dir.x))
-	# (0.40.69: the knee bends on the leg coming through, off the ground; it used to bend on the one standing)
+	# (0.40.72: the knee bends on the leg coming through, off the ground; it used to bend on the one standing)
 	_add(pose, "KneeL", Vector3(-maxf(push, 0.0) * knee, 0, 0))
 	_add(pose, "KneeR", Vector3(-maxf(-push, 0.0) * knee, 0, 0))
 	_add(pose, "LegL", Vector3(maxf(push, 0.0) * knee * 0.3, 0, 0))
@@ -314,18 +314,18 @@ func flinch(from_dir: Vector3) -> void:
 	_pushed_at = _time
 
 
-## They fired (0.40.69): the gun jumps back into the shoulder and up.
+## They fired (0.40.72): the gun jumps back into the shoulder and up.
 func kick() -> void:
 	_kick = 1.0
 	_since_kick = 0.0
 
 
-## They took out another gun (0.40.69): it comes up from below.
+## They took out another gun (0.40.72): it comes up from below.
 func swap() -> void:
 	_swap = 1.0
 
 
-## Which way the legs step for the way they're moving (0.40.69): the hips turn up to 50 degrees toward it, the legs swing
+## Which way the legs step for the way they're moving (0.40.72): the hips turn up to 50 degrees toward it, the legs swing
 ## sideways for the rest, and going backward the steps run in reverse.
 func _steps(delta: float, lying: float) -> void:
 	var a := 0.0
@@ -356,7 +356,7 @@ func _timers(delta: float) -> void:
 	_kick = _kick * exp(-delta * 14.0)
 	_swap = move_toward(_swap, 0.0, delta * 3.0)
 	_since_kick += delta
-	# At ease the gun points a little down; it's level when they aim, have just fired, or lie prone (0.40.69).
+	# At ease the gun points a little down; it's level when they aim, have just fired, or lie prone (0.40.72).
 	_ease = move_toward(_ease, 1.0 if aim < 0.1 and _since_kick > 1.5 else 0.0, delta * (2.0 if _since_kick > 1.5 else 10.0))
 	if act != "" and act != _doing:
 		_doing = act
@@ -365,7 +365,7 @@ func _timers(delta: float) -> void:
 		_doing = ""
 
 
-## Jumping, falling, landing, going over something and swimming (0.40.69).
+## Jumping, falling, landing, going over something and swimming (0.40.72).
 func _off_ground(pose: Dictionary, w: float) -> void:
 	var a := air * w * (1.0 - vault) * (1.0 - swim)
 	if a > 0.0:
@@ -413,7 +413,7 @@ func _swim_arms() -> void:
 		_reach(side, hanging.lerp(model.global_transform * hand, swim), model.global_basis * Vector3(x, -0.6, 0.3))
 
 
-## How the body moves with what the hands do (0.40.69).
+## How the body moves with what the hands do (0.40.72).
 func _act_body(pose: Dictionary) -> void:
 	var w := _act_w * (1.0 - dead) * (1.0 - downed)
 	if w <= 0.0:
@@ -662,7 +662,7 @@ func _hold(gun: Node3D, lying: float, crawl: float, step := 0.0) -> Dictionary:
 	if tucked > 0.0:
 		grip = grip.lerp(neck + TUCK_GRIP, tucked)
 		raise = lerpf(raise, TUCK_RAISE, tucked)
-	# (0.40.69) At ease it points a little down, it kicks when fired, comes up from below when just taken out, dips on landing,
+	# (0.40.72) At ease it points a little down, it kicks when fired, comes up from below when just taken out, dips on landing,
 	# and an AI's bash pulls it back and drives it forward.
 	var level := (1.0 - sprint) * (1.0 - tucked) * (1.0 - lying)
 	raise -= 0.24 * _ease * level

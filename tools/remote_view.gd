@@ -18,7 +18,7 @@ const SCENES := {
 	"stand_up": [Vector3(-3.0, 1.2, -3.0), 6, 0.12, "ak"],
 	"turn": [Vector3(-2.6, 1.6, -3.4), 6, 0.1, "ak"],
 	"climb": [Vector3(-2.6, 0.4, 1.6), 4, 0.15, "ak"],
-	# (0.40.69: the way they move, off the ground, and what their hands do)
+	# (0.40.72: the way they move, off the ground, and what their hands do)
 	"strafe_right": [Vector3(0.01, 1.2, -4.6), 6, 0.1, "ak"],
 	"strafe_left": [Vector3(0.01, 1.2, -4.6), 6, 0.1, "ak"],
 	"diagonal": [Vector3(-3.0, 1.4, -3.4), 6, 0.1, "ak"],
