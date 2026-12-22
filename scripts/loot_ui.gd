@@ -177,7 +177,7 @@ func _fit_to_window() -> void:
 		return
 	var want := 1.0
 	# In the tree, not just `visible`: the walkable hideout keeps this screen in a hidden layer, where nothing is laid
-	# out and the columns ask for a huge height, which shrank the whole UI (0.40.69).
+	# out and the columns ask for a huge height, which shrank the whole UI (0.40.72).
 	if is_visible_in_tree() and is_instance_valid(_center):
 		# The window's size at a content scale of 1: the visible rect grows as the scale shrinks.
 		want = fit_factor(get_viewport().get_visible_rect().size * window.content_scale_factor, fit_need())
