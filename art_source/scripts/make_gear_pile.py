@@ -20,7 +20,16 @@ from mathutils import Matrix, Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "..", "assets", "models", "loot")
 GUNS = os.path.join(HERE, "..", "..", "assets", "models", "guns")
-k.C.update(speckle="ffffff")
+
+
+def lighter(colour, by=1.55, grey=0.15):
+    """The pictures' colours are too dark, and once lighter too strong, on the ground in a raid."""
+    c = [int(colour[i:i + 2], 16) * by + 8 for i in (0, 2, 4)]
+    return "".join("%02x" % min(235, round(v + (sum(c) / 3 - v) * grey)) for v in c)
+
+
+k.C.update({name: lighter(c, 1.0 if name == "inside" else 1.15 if "purple" in name else 1.55) for name, c in k.C.items()}, speckle="ffffff")
+k.CAMO.update({name: [lighter(c, 1.2 if name == "raijin" else 1.55) for c in shades] for name, shades in k.CAMO.items()})
 
 # look: (rucksack: main, dark, trim, roll, wings), vest, helmet, gun, tag, a gold bar with it
 LOOKS = {
@@ -115,7 +124,7 @@ def gun(name, where):
         for m in o.data.materials:
             image = next((n.image for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image), None)
             px = list(image.pixels) if image else [0.2, 0.2, 0.2, 1]
-            colours.append([min(1.0, sum(px[c::4]) / (len(px) / 4) * 1.5) for c in range(3)])   # (lightened: they're near black)
+            colours.append([min(1.0, sum(px[c::4]) / (len(px) / 4) * 2.0 + 0.03) for c in range(3)])   # (lightened: they're near black)
         o.data.transform(move @ o.matrix_world)
         o.parent = None
         o.matrix_world = Matrix.Identity(4)
@@ -163,7 +172,7 @@ def make(look):
     ruck, vest, helmet, weapon, tag, gold = LOOKS[look]
     k.reset()
     # The rucksack on its back, its top to -x. Its lid: the hood, the flap in front and their straps.
-    lying = place((-0.22, 0.135, 0.10), (-90, -90, 0), 0.95) @ place((0, 0, 0), (0, 0, 7))
+    lying = place((-0.22, 0.135, 0.10), (-90, 90, 0), 0.95) @ place((0, 0, 0), (0, 0, -7))
     pack = put(lambda: items.pack(*ruck), lying)
     lid = pack[1:7] + pack[8:11]
     put(packed, lying)

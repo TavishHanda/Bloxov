@@ -87,7 +87,7 @@ var _stride_left := 0.0
 var _crouch := 0.0
 var _lean := 0.0
 var _down := 0.0
-var _bagged := false
+var _cleared := false
 ## 0..1: how far they're lying prone, and downed.
 var _prone := 0.0
 ## On a ladder (0.32.1): how far to turn the body to face it, the last height (for the climbing rhythm), and how far to
@@ -465,9 +465,9 @@ func has_fallen() -> bool:
 	return _down >= 1.0
 
 
-## Their body bag (scripts/body_bag.gd) takes the place of their body.
-func bag_up() -> void:
-	_bagged = true
+## Their gear pile (scripts/gear_pile.gd) takes the place of their body.
+func clear_away() -> void:
+	_cleared = true
 	model.visible = false
 
 
@@ -504,7 +504,7 @@ func flashing() -> bool:
 
 ## Hides their body and name tag from the camera looking out of their eyes (Spectator); hitboxes stay.
 func hide_body(hide: bool) -> void:
-	model.visible = not hide and not _bagged
+	model.visible = not hide and not _cleared
 	if _tag != null:
 		_tag.visible = not hide
 

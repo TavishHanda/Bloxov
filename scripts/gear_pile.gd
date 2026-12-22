@@ -1,13 +1,13 @@
-class_name BodyBag
+class_name GearPile
 extends Node3D
-## The body bag a dead PMC, raider, guard or boss is on the ground (LootContainer.BODY_BAGS): its model, and how it
+## The gear pile a dead PMC, raider, guard or boss leaves on the ground (LootContainer.GEAR_PILES): its model, and how it
 ## lies: along the slope or the stairs under it, turned so neither end is in a wall. Looks only, every screen for itself;
-## the box you search moves with it. Models: art_source/scripts/make_body_bag.py.
+## the box you search moves with it. Models: art_source/scripts/make_gear_pile.py.
 
 const LAYER_WORLD := 1
 const LAYER_PROPS := 512
-## Half the bag's length, and how far from its middle its weight rests.
-const HALF := 0.95
+## Half the pile's length, and how far from its middle its weight rests.
+const HALF := 0.85
 const REST := 0.62
 const MAX_DROP := 3.0
 const MAX_TILT := 42.0
@@ -20,14 +20,14 @@ static var _scenes := {}
 var _model: Node3D
 
 
-## A bag's model, its colours on.
+## A pile's model, its colours on.
 static func build(look: String) -> Node3D:
 	if not _scenes.has(look):
 		_scenes[look] = load("res://assets/models/loot/%s.glb" % look)
 	var built: Node3D = (_scenes[look] as PackedScene).instantiate()
 	for mesh: MeshInstance3D in built.find_children("*", "MeshInstance3D", true, false):
-		var material := mesh.mesh.surface_get_material(0) as BaseMaterial3D
-		material.vertex_color_use_as_albedo = true   # (each part's colour; the texture is only its speckle)
+		for i in mesh.mesh.get_surface_count():
+			(mesh.mesh.surface_get_material(i) as BaseMaterial3D).vertex_color_use_as_albedo = true   # (each part's colour; the texture is only its speckle)
 	PixelModel.make_crisp(built)
 	return built
 
@@ -35,7 +35,7 @@ static func build(look: String) -> Node3D:
 func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	_model = build(String(get_parent().get_meta("body_bag", "body_bag")))
+	_model = build(String(get_parent().get_meta("gear_pile", "gear_pile")))
 	_model.name = "Model"
 	add_child(_model)
 	_settle()
@@ -50,7 +50,7 @@ func _settle() -> void:
 	# A dead player (0.23) lies there themselves: they fall first, then the bag takes their place.
 	var fallen: Node = null
 	for other in RaidScope.nodes(self, &"remote_players"):
-		if other.has_method("bag_up") and other.is_dying() and other.global_position.distance_to(get_parent().global_position) < 1.5:
+		if other.has_method("clear_away") and other.is_dying() and other.global_position.distance_to(get_parent().global_position) < 1.5:
 			fallen = other
 	var waited := 0.0
 	while is_instance_valid(fallen) and not fallen.has_fallen() and waited < FALL_WAIT:
@@ -59,7 +59,7 @@ func _settle() -> void:
 			return
 		waited += get_process_delta_time()
 	if is_instance_valid(fallen):
-		fallen.bag_up()
+		fallen.clear_away()
 	_model.visible = true
 
 

@@ -43,8 +43,8 @@ static func warm_up(camera: Camera3D) -> void:
 	holder.add_child(particles)
 	particles.restart()
 	if DisplayServer.get_name() != "headless":
-		for look: String in ["body_bag", "body_bag_olive", "body_bag_boss"]:
-			holder.add_child(BodyBag.build(look))
+		for look: String in ["gear_pile", "gear_pile_olive", "gear_pile_boss"]:
+			holder.add_child(GearPile.build(look))
 	_free_after(holder, 0.5)
 
 
