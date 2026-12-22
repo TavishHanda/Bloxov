@@ -12,6 +12,12 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 - The park: the little gift stalls no longer have a see-through strip in their walls.
 - The park: stalls and food carts that stood on the paths now stand beside them.
 
+## 0.40.68 (Assault gear only off Raijin)
+The owner (2026-12-22): "Volt can't drop the assault armor or assault helmet because that's only from Raijin."
+- **Volt** wears and drops Heavy Armor and a Combat Helmet now, the same as Bon. He still drops the Arclight and the Storm Cell.
+- His health went from 300 to 360 to make up for the weaker armor, so he takes about as many hits as before.
+- His guards, troops and spotters never carried Assault gear, and no loot roll gives it. A test now checks both.
+
 ## 0.40.67 (Gun tiers)
 The owner (2026-12-22): "We need a proper gun system/structure I think it's missing". Picked "Tiers plus both fixes", then
 asked for the sniper and SMG changes and left the exact numbers to us.
