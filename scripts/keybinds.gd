@@ -86,6 +86,13 @@ static func code_event(text: String) -> InputEvent:
 	return null
 
 
+## A real mouse button going down. The wheel arrives as a button press too, so "click to play" checks must use this:
+## a scroll in a menu closed it (0.40.68).
+static func is_click(event: InputEvent) -> bool:
+	return event is InputEventMouseButton and event.pressed \
+			and event.button_index not in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_RIGHT]
+
+
 ## Why `event` can't be bound ("" = it can). `web`: the browser rules (default: are we in one).
 static func refusal(event: InputEvent, web := OS.has_feature("web")) -> String:
 	if event is InputEventMouseButton:

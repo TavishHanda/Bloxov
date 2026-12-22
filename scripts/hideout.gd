@@ -1350,22 +1350,6 @@ func _build_top_bar() -> void:
 		else:
 			open_craft())
 	_menu_box.add_child(craft_button)
-	# TRADERS (0.40.44, owner: no quick way to them from the menu): their full screen, on the last trader you looked
-	# at. Phones have their own TRADERS tab.
-	_traders_button = Button.new()
-	_traders_button.name = "TradersButton"
-	_traders_button.text = "TRADERS"
-	_traders_button.tooltip_text = "Buy, sell, repair and quests"
-	_traders_button.focus_mode = Control.FOCUS_NONE
-	_traders_button.visible = not GameSettings.is_phone()
-	_traders_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	LootUI.style_button(_traders_button)
-	_traders_button.pressed.connect(func() -> void:
-		if trader_screen.visible:
-			close_trader_screen()
-		else:
-			show_screen("traders"))
-	row.add_child(_traders_button)
 	# SHOP (0.40.0): your gems beside your money; pressing it opens the battle pass and the shop (account-wide, so it
 	# needs the PvP account).
 	_shop_button = Button.new()
@@ -1384,6 +1368,12 @@ func _build_top_bar() -> void:
 	row.add_child(_shop_button)
 	Network.main.account_result.connect(func(_a: String, _ok: bool, _d: Dictionary) -> void: update_shop_button())
 	update_shop_button()
+	# The SHOP stays on the left with your money; every button that's about playing is past this gap (0.40.68, owner:
+	# "the actual game buttons in one spot and then like the shop button in another spot").
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(gap)
 	if GameSettings.pvp_stash_on():
 		mode_button = Button.new()
 		mode_button.name = "ModeButton"
@@ -1405,10 +1395,22 @@ func _build_top_bar() -> void:
 			else:
 				open_signin())
 		row.add_child(_account_button)
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(gap)
+	# TRADERS (0.40.44, owner: no quick way to them from the menu): their full screen, on the last trader you looked
+	# at. Phones have their own TRADERS tab.
+	_traders_button = Button.new()
+	_traders_button.name = "TradersButton"
+	_traders_button.text = "TRADERS"
+	_traders_button.tooltip_text = "Buy, sell, repair and quests"
+	_traders_button.focus_mode = Control.FOCUS_NONE
+	_traders_button.visible = not GameSettings.is_phone()
+	_traders_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	LootUI.style_button(_traders_button)
+	_traders_button.pressed.connect(func() -> void:
+		if trader_screen.visible:
+			close_trader_screen()
+		else:
+			show_screen("traders"))
+	row.add_child(_traders_button)
 	# Messages are written on a strip of masking tape stuck under the bar (sized to the text, centered; see _message).
 	_message_label = Label.new()
 	_message_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
