@@ -39,7 +39,7 @@ mb.PALETTE.update({"tan": "9a855c", "tan_dark": "7c6a48", "tan_light": "ad9a70",
 PICKED = {"hound": "a", "stinger": "c", "wasp": "a", "mauler": "a", "lancer": "c", "reaper": "k",   # owner, 2026-10-23 (Reaper k: 2026-11-16)
           "viper": "a", "hornet": "a", "brawler": "a", "talon": "a",   # (0.36.42: one look each)
           "arclight": "a",   # (0.40.21, Volt's rifle: one look)
-          "mutt": "c"}       # (0.40.68, the starter rifle: one look)
+          "mutt": "a"}       # (0.40.68, the starter rifle: one look)
 TILE = 0.5                              # 32 px textures over 0.5 m = 64 px per meter
 OUT = os.path.join(mb.ROOT, "assets", "models", "guns")
 
@@ -880,131 +880,49 @@ def arclight(m, look):
     m.mark("Sight", (0, 0.078, 0))
 
 
-MUTT_COLOURS = {
-    "1": dict(butt="wood", front="park", patch="worn", grip="wood", wrap="black", trim="park", mag="black"),
-    "2": dict(butt="worn", front="worn", patch="park", grip="black", wrap="black", trim="black", mag="black"),
-    "3": dict(butt="olive_dark", front="olive_dark", patch="worn", grip="black", wrap="black", trim="black", mag="black"),
-    "4": dict(butt="tan", front="black", patch="park", grip="tan", wrap="black", trim="black", mag="black"),
-}
-
-
 def mutt(m, look):
-    """The Mutt (0.40.68), the starter rifle: cheap and home-made, with its own shape (owner: not "a shittier AK").
-    A a pipe rifle (a water pipe with a plank bolted on), B an old farm rifle (one long wooden stock, no pistol grip),
-    C a scrap bullpup (folded sheet metal, magazine behind the grip, a carry handle)."""
-    if look == "a":
-        m.tube(0, 0.008, 0.17, -0.2, 0.03, "worn")                                # the pipe
-        m.tube(0, 0.008, 0.2, 0.17, 0.035, "park")                                # screw cap on its back end
-        m.tube(0, 0.008, -0.2, -0.235, 0.037, "park", sides=6)                    # big pipe nut
-        m.tube(0, 0.008, -0.235, -0.56, 0.0125, "worn")                           # thin pipe barrel
-        m.tube(0, 0.008, -0.54, -0.575, 0.017, "brass", sides=6)                  # brass plumbing fitting
-        m.box((0, -0.026, -0.36), (0.044, 0.03, 0.22), "wood_light")              # a plank under the barrel
-        for z in (-0.28, -0.44):
-            m.box((0, -0.008, z), (0.05, 0.07, 0.014), "steel")                   # hose clamps
-            m.box((0.029, 0.0, z), (0.01, 0.014, 0.012), "steel")                 # their screws
-        m.box((0, -0.034, 0.0), (0.036, 0.028, 0.2), "park")                      # trigger box
-        m.box((0, -0.095, 0.075), (0.036, 0.11, 0.042), "wood_light", pitch=-14)  # grip: a block of wood
-        for y, z in ((-0.075, 0.07), (-0.115, 0.08)):
-            m.box((0, y, z), (0.04, 0.01, 0.01), "steel")                         # its bolts
-        m.box((0, -0.066, 0.015), (0.01, 0.005, 0.07), "steel")                   # bent-wire guard
-        m.box((0, -0.056, -0.02), (0.01, 0.022, 0.005), "steel")
-        m.box((0, -0.054, 0.018), (0.006, 0.016, 0.006), "steel")                 # trigger
-        m.box((0, -0.005, 0.29), (0.03, 0.036, 0.2), "wood_light")                # plank stock
-        m.box((0, -0.045, 0.38), (0.032, 0.13, 0.03), "wood_light")               # its butt, a second plank
-        m.box((0, -0.045, 0.4), (0.04, 0.136, 0.014), "black")                    # strip of tyre
-        for z in (0.215, 0.25):
-            m.box((0, -0.005, z), (0.036, 0.042, 0.018), "tape")
-        m.part("Bolt", (0.036, 0.02, -0.05))
-        m.box((0.036, 0.02, -0.05), (0.03, 0.01, 0.01), "steel", part="Bolt")     # cocking bolt
-        m.box((0.052, 0.02, -0.05), (0.008, 0.018, 0.018), "steel", part="Bolt")
-        m.box((0.028, 0.02, 0.005), (0.004, 0.012, 0.13), "black")                # its slot
-        m.part("Mag", (0, -0.03, -0.075))
-        m.box((0, -0.085, -0.075), (0.03, 0.12, 0.05), "olive", part="Mag")       # straight tin magazine
-        m.box((0, -0.145, -0.075), (0.034, 0.01, 0.054), "worn", part="Mag")
-        m.box((0, 0.048, 0.1), (0.022, 0.024, 0.016), "park", part="Irons")       # rear sight: a filed nut
-        m.notch(0.1, 0.056, 0.076, "park", width=0.026)
-        m.box((0, 0.035, -0.525), (0.012, 0.034, 0.012), "park")                  # front sight: a bolt
-        m.post(-0.525, 0.045, 0.076, "steel", guard="none")
-        m.box((0, 0.04, 0.0), (0.026, 0.012, 0.13), "park")                       # flat strip on top (for a sight)
-        m.mark("Optic", (0, 0.046, 0.0))
-        m.mark("Muzzle", (0, 0.008, -0.585))
-        m.mark("Grip", (0, -0.08, 0.072))
-        m.mark("Fore", (0, -0.041, -0.36))
-        m.mark("Sight", (0, 0.076, 0))
-    elif look == "b":
-        m.prism([(-0.36, 0.014), (-0.36, -0.018), (-0.1, -0.038), (0.05, -0.038), (0.05, 0.018), (-0.1, 0.018)], 0.03,
-                "wood_light")                                                     # fore-end
-        m.prism([(0.05, 0.018), (0.05, -0.038), (0.14, -0.074), (0.4, -0.108), (0.4, 0.0), (0.2, -0.008)], 0.027,
-                "wood_light")                                                     # wrist and stock, one long piece
-        m.box((0, -0.054, 0.405), (0.05, 0.112, 0.012), "worn")                   # steel butt plate
-        m.box((0, 0.022, 0.0), (0.044, 0.034, 0.23), "worn")                      # low round action
-        m.box((0, 0.041, -0.01), (0.03, 0.008, 0.2), "park")
-        m.box((0, 0.031, -0.22), (0.036, 0.022, 0.2), "wood")                     # darker wood over the barrel
-        m.box((0, 0.004, -0.33), (0.066, 0.05, 0.016), "worn")                    # barrel band
-        m.tube(0, 0.018, -0.32, -0.62, 0.0115, "worn")                            # long thin barrel
-        m.tube(0, -0.008, -0.36, -0.47, 0.009, "park")                            # short tube under it
-        m.box((0, 0.004, -0.47), (0.026, 0.05, 0.016), "worn")
-        m.box((0, -0.055, 0.045), (0.012, 0.006, 0.08), "worn")                   # trigger guard
-        m.box((0, -0.046, 0.02), (0.006, 0.02, 0.006), "steel")
-        for z in (0.17, 0.2):
-            m.box((0, -0.042, z), (0.06, 0.09, 0.02), "tape", pitch=0)            # a cracked stock, taped
-        m.box((0, -0.03, 0.33), (0.057, 0.05, 0.05), "olive")                     # ammo pouch strapped on it
-        m.box((0, -0.03, 0.33), (0.059, 0.012, 0.052), "black")
-        m.part("Bolt", (0.034, 0.026, -0.04))
-        m.box((0.034, 0.026, -0.04), (0.03, 0.01, 0.014), "steel", part="Bolt")   # side handle
-        m.part("Mag", (0, -0.034, -0.05))
-        m.box((0, -0.066, -0.05), (0.032, 0.07, 0.07), "worn", part="Mag")        # short box magazine
-        m.box((0, 0.05, 0.08), (0.022, 0.014, 0.014), "park", part="Irons")
-        m.ring(0, 0.07, 0.08, 0.0065, 0.003, 0.008, "park", part="Irons")         # peep sight
-        m.box((0, 0.036, -0.6), (0.012, 0.03, 0.02), "park")
-        m.post(-0.6, 0.045, 0.07, "park", guard="none")
-        m.mark("Optic", (0, 0.045, -0.02))
-        m.mark("Muzzle", (0, 0.018, -0.63))
-        m.mark("Grip", (0, -0.05, 0.12))
-        m.mark("Fore", (0, -0.032, -0.23))
-        m.mark("Sight", (0, 0.07, 0))
-    else:
-        col = MUTT_COLOURS[os.environ.get("MUTT", "2")]
-        # Short, with everything behind the hand: a deep butt that holds the works and the magazine, the grip out in
-        # front under a big hand guard, a stubby barrel, and a tall carry handle with the sights on it.
-        m.prism([(0.1, 0.04), (0.1, -0.05), (0.2, -0.062), (0.33, -0.105), (0.33, 0.022), (0.29, 0.04)], 0.031, col["butt"])   # butt
-        m.prism([(-0.19, 0.03), (-0.17, -0.034), (0.1, -0.05), (0.1, 0.04), (-0.14, 0.04)], 0.027, col["front"])   # bare front half
-        m.box((0, -0.006, 0.1), (0.066, 0.098, 0.016), "park")                    # the seam where the two are welded
-        m.box((0, -0.042, 0.338), (0.062, 0.13, 0.02), "black")                   # a slab of tyre for a butt pad
-        m.box((0.0315, 0.0, 0.215), (0.003, 0.045, 0.1), col["patch"])                  # patched with a bit of road sign
-        m.box((-0.0315, -0.02, 0.22), (0.003, 0.05, 0.12), "worn")                # and a rusty plate on the other side
-        for z in (0.172, 0.258):
-            for y in (-0.018, 0.018):
-                m.box((0.033, y, z), (0.004, 0.007, 0.007), "steel")              # rivets
-        for y, z in ((0.03, 0.12), (-0.04, 0.12), (0.03, 0.3), (-0.075, 0.31)):
-            m.box((0, y, z), (0.066, 0.008, 0.008), "steel")
-        m.box((0.0285, 0.018, 0.045), (0.003, 0.02, 0.07), "black")               # ejection slot
-        m.box((0, -0.002, -0.215), (0.044, 0.044, 0.07), col["grip"])            # a block of wood for the front hand
-        m.box((0, -0.002, -0.2), (0.05, 0.05, 0.018), col["wrap"])
-        m.box((0, -0.002, -0.238), (0.049, 0.049, 0.01), "steel")                 # hose clamp
-        m.box((0.027, 0.0, -0.238), (0.01, 0.014, 0.014), "steel")
-        m.tube(0, 0.006, -0.25, -0.31, 0.0125, "park")                            # stubby barrel
-        m.tube(0, 0.006, -0.3, -0.345, 0.0185, "worn")                            # a tin can on the end
-        m.prism([(-0.16, 0.035), (-0.12, 0.035), (-0.09, 0.082), (-0.115, 0.082)], 0.009, col["trim"])   # handle, front leg
-        m.prism([(0.06, 0.035), (0.1, 0.035), (0.075, 0.082), (0.045, 0.082)], 0.009, col["trim"])       # back leg
-        m.box((0, 0.082, -0.02), (0.024, 0.014, 0.19), col["trim"])                    # carry handle
-        m.box((0, 0.082, -0.03), (0.029, 0.019, 0.06), col["wrap"])                    # wrapped
-        m.notch(0.06, 0.089, 0.106, "park", width=0.026)
-        m.post(-0.1, 0.086, 0.106, "park")
-        m.box((0, -0.088, -0.03), (0.034, 0.1, 0.044), col["grip"], pitch=-14)         # wooden grip, well ahead of the magazine
-        m.box((0, -0.134, -0.075), (0.012, 0.007, 0.085), "steel")                # big bent-bar hand guard
-        m.box((0, -0.085, -0.119), (0.012, 0.105, 0.007), "steel")
-        m.box((0, -0.05, -0.075), (0.006, 0.022, 0.006), "steel")                 # trigger
-        m.part("Bolt", (0.036, 0.022, -0.06))
-        m.box((0.036, 0.022, -0.06), (0.024, 0.012, 0.014), "steel", part="Bolt")
-        m.part("Mag", (0, -0.05, 0.16))
-        m.curved((0, -0.05, 0.16), 0.032, 0.062, 0.05, (6, 14, 22), col["mag"], part="Mag")   # curved magazine behind the grip
-        m.box((0, -0.115, 0.148), (0.036, 0.022, 0.068), col["wrap"], pitch=14, part="Mag")
-        m.mark("Optic", (0, 0.089, -0.02))
-        m.mark("Muzzle", (0, 0.006, -0.355))
-        m.mark("Grip", (0, -0.078, -0.032))
-        m.mark("Fore", (0, -0.024, -0.215))
-        m.mark("Sight", (0, 0.106, 0))
+    """The Mutt (0.40.68), the starter rifle: a home-made bullpup of bare, rusty sheet metal with black parts (the owner's
+    pick, 2026-12-22; the first look was "a shittier AK", and it had to be its own gun)."""
+    # Short, with everything behind the hand: a deep butt that holds the works and the magazine, the grip out in
+    # front under a big hand guard, a stubby barrel, and a tall carry handle with the sights on it.
+    m.prism([(0.1, 0.04), (0.1, -0.05), (0.2, -0.062), (0.33, -0.105), (0.33, 0.022), (0.29, 0.04)], 0.031, "worn")   # butt
+    m.prism([(-0.19, 0.03), (-0.17, -0.034), (0.1, -0.05), (0.1, 0.04), (-0.14, 0.04)], 0.027, "worn")   # bare front half
+    m.box((0, -0.006, 0.1), (0.066, 0.098, 0.016), "park")                    # the seam where the two are welded
+    m.box((0, -0.042, 0.338), (0.062, 0.13, 0.02), "black")                   # a slab of tyre for a butt pad
+    m.box((0.0315, 0.0, 0.215), (0.003, 0.045, 0.1), "park")                  # a patch riveted on
+    m.box((-0.0315, -0.02, 0.22), (0.003, 0.05, 0.12), "worn")                # and another on the other side
+    for z in (0.172, 0.258):
+        for y in (-0.018, 0.018):
+            m.box((0.033, y, z), (0.004, 0.007, 0.007), "steel")              # rivets
+    for y, z in ((0.03, 0.12), (-0.04, 0.12), (0.03, 0.3), (-0.075, 0.31)):
+        m.box((0, y, z), (0.066, 0.008, 0.008), "steel")
+    m.box((0.0285, 0.018, 0.045), (0.003, 0.02, 0.07), "black")               # ejection slot
+    m.box((0, -0.002, -0.215), (0.044, 0.044, 0.07), "black")            # a block for the front hand
+    m.box((0, -0.002, -0.2), (0.05, 0.05, 0.018), "black")
+    m.box((0, -0.002, -0.238), (0.049, 0.049, 0.01), "steel")                 # hose clamp
+    m.box((0.027, 0.0, -0.238), (0.01, 0.014, 0.014), "steel")
+    m.tube(0, 0.006, -0.25, -0.31, 0.0125, "park")                            # stubby barrel
+    m.tube(0, 0.006, -0.3, -0.345, 0.0185, "worn")                            # a tin can on the end
+    m.prism([(-0.16, 0.035), (-0.12, 0.035), (-0.09, 0.082), (-0.115, 0.082)], 0.009, "black")   # handle, front leg
+    m.prism([(0.06, 0.035), (0.1, 0.035), (0.075, 0.082), (0.045, 0.082)], 0.009, "black")       # back leg
+    m.box((0, 0.082, -0.02), (0.024, 0.014, 0.19), "black")                    # carry handle
+    m.box((0, 0.082, -0.03), (0.029, 0.019, 0.06), "black")                    # wrapped
+    m.notch(0.06, 0.089, 0.106, "park", width=0.026)
+    m.post(-0.1, 0.086, 0.106, "park")
+    m.box((0, -0.088, -0.03), (0.034, 0.1, 0.044), "black", pitch=-14)         # grip, well ahead of the magazine
+    m.box((0, -0.134, -0.075), (0.012, 0.007, 0.085), "steel")                # big bent-bar hand guard
+    m.box((0, -0.085, -0.119), (0.012, 0.105, 0.007), "steel")
+    m.box((0, -0.05, -0.075), (0.006, 0.022, 0.006), "steel")                 # trigger
+    m.part("Bolt", (0.036, 0.022, -0.06))
+    m.box((0.036, 0.022, -0.06), (0.024, 0.012, 0.014), "steel", part="Bolt")
+    m.part("Mag", (0, -0.05, 0.16))
+    m.curved((0, -0.05, 0.16), 0.032, 0.062, 0.05, (6, 14, 22), "black", part="Mag")   # curved magazine behind the grip
+    m.box((0, -0.115, 0.148), (0.036, 0.022, 0.068), "black", pitch=14, part="Mag")
+    m.mark("Optic", (0, 0.089, -0.02))
+    m.mark("Muzzle", (0, 0.006, -0.355))
+    m.mark("Grip", (0, -0.078, -0.032))
+    m.mark("Fore", (0, -0.024, -0.215))
+    m.mark("Sight", (0, 0.106, 0))
 
 
 GUNS = {"hound": hound, "stinger": stinger, "wasp": wasp, "mauler": mauler, "lancer": lancer, "reaper": reaper,
