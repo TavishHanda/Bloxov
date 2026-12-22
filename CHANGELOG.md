@@ -24,6 +24,16 @@ plays differently at normal speed (apart from stances), and nothing changes for 
 - **Reviving:** tapping F by a downed teammate could make the server miss the revive. Starting again now waits half a
   second.
 
+## 0.40.83 (Frontlines, four fixes)
+The owner (2026-12-22) picked "Build all four" from the last sweep's list.
+- **Railway:** the bridge in the west that crossed flat grass is gone; the track runs straight on. Both side tracks at the
+  depot end in a buffer stop, which is also a bit of low cover (`siding_buffers`).
+- **Doors:** furniture stands clear of six doors that used to swing through it: the police front desk, a kitchen table in the
+  old quarter, desks in two rooms upstairs at the school, a bed on the hill, and a crate upstairs in the town hall.
+- **Wreck piles:** you no longer bump into empty air next to fallen beams and roof slabs. The invisible block follows the pile
+  (`tilted_steps`, `close_prop_gaps`) and is only tall where something tall stands. Shots already went by the drawn shape.
+- Net version up: the map's collision changed.
+
 ## 0.40.82 (Playtest fixes)
 From the owner's playtest list (2026-12-22).
 - A gun on a body's loot screen keeps its shape: the Mauler and other one-row guns were drawn twice as tall.
