@@ -15,9 +15,9 @@ const GEAR_SELL_RATE := 0.6
 const LIST := {
 	"guns": {"name": "Ponta", "tab": "GUNS", "about": "Guns, ammo, attachments, grenades.", "kinds": ["weapon", "attachment", "ammo", "throwable"], "rate": GEAR_SELL_RATE,
 		"levels": [
-			{"spent": 0, "stock": [["pistol", 1], ["smg", 1], ["shotgun", 1], ["pistol_ammo", 50], ["smg_ammo", 60],
+			{"spent": 0, "stock": [["pistol", 1], ["mutt", 1], ["smg", 1], ["shotgun", 1], ["rifle_ammo", 60], ["pistol_ammo", 50], ["smg_ammo", 60],
 				["shells", 12], ["red_dot", 1], ["choke", 1], ["taped_grip", 1], ["muzzle_brake", 1], ["fast_mag", 1]]},
-			{"spent": 15000, "stock": [["ak", 1], ["viper", 1], ["hornet", 1], ["brawler", 1], ["rifle_ammo", 60], ["foregrip", 1], ["ext_mag", 1], ["holo_sight", 1], ["grenade", 1],
+			{"spent": 15000, "stock": [["ak", 1], ["viper", 1], ["hornet", 1], ["brawler", 1], ["foregrip", 1], ["ext_mag", 1], ["holo_sight", 1], ["grenade", 1],
 				["sniper", 1], ["sniper_ammo", 10], ["scope_4x", 1]]},
 			{"spent": 40000, "stock": [["talon", 1], ["scope_8x", 1], ["suppressor", 1]]},
 			# 0.39.28 (owner): the Best attachments (Tactical Grip, Heavy Suppressor, Full Choke, Drum Mag) are never sold: found only.
