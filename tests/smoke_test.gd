@@ -3340,11 +3340,12 @@ func _section_hideout_world() -> void:
 	char_screen.look_at_character(playing)
 	var second_skin: String = Characters.SKINS[playing][1]
 	char_screen.pick_skin(second_skin)
-	var doll: Node = world.menu.screen._doll.find_child("Character", true, false)
-	var preview: Node = char_screen._view.get_node_or_null("Character")
+	var doll: Node = world.menu.screen._doll_view.model
+	var preview: Node = char_screen.preview.model
 	_check(world.menu.current_screen() == "characters" and Characters.skin_of(Profile.characters, playing) == second_skin
-		and doll != null and doll.get_meta("who", "") == "" and (doll as PixelModel).outfit.values().all(func(v) -> bool: return v == second_skin)
-		and preview != null and preview.get_meta("who", "") == playing + "/" + second_skin,
+		and doll != null and doll.get_meta("who", "") == playing + "/" + second_skin and (doll as PixelModel).outfit.values().all(func(v) -> bool: return v == second_skin)
+		and preview != null and preview.get_meta("who", "") == playing + "/" + second_skin
+		and is_equal_approx((doll as Node3D).rotation.y, PI),
 		"the wardrobe opens your character: a skin is worn, shown on the stash screen and in the preview")
 	# (0.40.33) the showroom: the picture is the little world's, it idles (turns and breathes), and every character's
 	# page fits the screen (the words beside the picture don't push the columns wider or the button off the bottom).
@@ -3355,12 +3356,12 @@ func _section_hideout_world() -> void:
 	var still := absf((preview as Node3D).rotation.y - turned_from) < 0.0001 and is_equal_approx(turned_from, PI)
 	var drag := InputEventMouseMotion.new()
 	drag.button_mask = MOUSE_BUTTON_MASK_LEFT
-	drag.relative = Vector2(PI / char_screen.DRAG_TURN, 0)
-	char_screen._drag_model(drag)
+	drag.relative = Vector2(PI / CharacterPreview.DRAG_TURN, 0)
+	char_screen.preview._gui_input(drag)
 	await process_frame
 	var round := absf(angle_difference((preview as Node3D).rotation.y, 0.0)) < 0.01
-	char_screen._turn = 0.0
-	_check(char_screen._view.get_parent() is TextureRect and still and round,
+	char_screen.preview.turn = 0.0
+	_check(char_screen.preview.view.get_parent() == char_screen.preview and still and round,
 		"the character's showroom faces the front, stays put, and turns when dragged")
 	var too_big := []
 	for id: String in Characters.LIST:
