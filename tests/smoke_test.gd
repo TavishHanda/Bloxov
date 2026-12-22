@@ -14058,6 +14058,9 @@ func _section_sound() -> void:
 	var ambience := player.get_node_or_null("Ambience") as Ambience
 	_check(ambience != null and ambience._wind.playing and ambience._wind.bus == Ambience.BUS
 		and (ambience._wind.stream as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD, "the raid has ambience: wind, looping")
+	_check(ambience != null and ambience._air != null and ambience._air.playing and ambience._air.bus == Ambience.BUS
+		and (ambience._air.stream as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD,
+		"...and the steady background noise, on the Ambience bus (its slider mutes it)")
 	_check(not ambience._creek.playing, "a map with no creek has no creek sound")
 	# 0.30.3: a fight you can hear ducks the ambience for a few seconds; a far shot or step does not.
 	var ear_duck := Hearing.listener(main).global_position
