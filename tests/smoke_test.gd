@@ -257,6 +257,35 @@ func _section_reload() -> void:
 		"the left hand takes the mag out while reloading")
 	await create_timer(gun.reload_time * 0.67 + 0.3).timeout
 	_check(gun.in_mag == gun.mag_size and not gun.is_reloading, "reload refills the magazine")
+	# (0.40.56, owner) healing stops a reload, no rounds lost.
+	gun.in_mag = mag_now - 1
+	inv.add(gun.ammo_id, 1)
+	var hp_now := player.health.current
+	player.health.current -= 10
+	var meds := inv.count_of("bandage")
+	gun.start_reload()
+	var was_on := gun.is_reloading
+	player.try_heal()
+	_check(was_on and player.is_healing() and not gun.is_reloading and gun.in_mag == mag_now - 1, "healing stops a reload")
+	player.heal_time_left -= Player.HEAL_CANCEL_AFTER
+	player.cancel_heal()
+	player.health.current = hp_now
+	_check(inv.count_of("bandage") == meds, "and the bandage comes back when that's cancelled")
+	inv.take(gun.ammo_id, 1)
+	gun.in_mag = mag_now
+	# (0.40.56, owner) each gun waits out its own shot: the pistol doesn't wait for the rifle's bolt, and swapping back
+	# doesn't skip it.
+	var first := gun.weapon
+	var other_gun := ItemStack.new("pistol")
+	gun._cooldown = 1.4
+	gun._apply_weapon(other_gun)
+	var pistol_wait := gun._cooldown
+	await create_timer(0.2).timeout
+	gun._apply_weapon(first)
+	_check(pistol_wait <= 0.0 and gun._cooldown > 0.9 and gun._cooldown < 1.3 and gun._resting.is_empty(),
+		"a swapped-to gun doesn't wait out the other's bolt; back on it, the rest of it is still to go (%.2f)" % gun._cooldown)
+	gun._cooldown = 0.0
+	await create_timer(gun.switch_time + 0.1).timeout
 	_check(hand.position.is_equal_approx(hand_rest) and mag.position.is_equal_approx(mag_rest), "the hand and mag are back on the gun")
 	# Each gun its own reload (0.25.29): the Lancer's bolt turns up and back and the right hand works it, the Stinger's
 	# mag drops out of the grip; everything is back in place after.
@@ -1099,6 +1128,18 @@ func _section_ladder() -> void:
 	await physics_frame
 	Input.action_release("interact")
 	var on_it := player.is_climbing()
+	# (0.40.56, owner) no reloading or healing on a ladder.
+	gun.is_reloading = true
+	gun._reload_left = 5.0
+	player.heal_time_left = 5.0
+	player._heal_item = "bandage"
+	player._heal_grid = null
+	var meds := inv.count_of("bandage")
+	await process_frame
+	await process_frame
+	_check(on_it and not gun.is_reloading and not player.is_healing() and inv.count_of("bandage") == meds + 1,
+		"grabbing a ladder stops a reload and a heal, and you keep the bandage")
+	inv.take("bandage", 1)
 	Input.action_press("move_forward")
 	for i in 30:
 		await physics_frame
@@ -2069,6 +2110,25 @@ func _section_loot_ui() -> void:
 	player.health.current -= 20
 	loot_ui._on_menu(LootUI.MenuAction.USE)
 	_check(not player.is_healing() and left_bag.grid.count_of("bandage") == 1, "closing the loot screen closes its right-click menu")
+	# Touch (0.40.56, owner): a finger held still on an item, then lifted, opens its menu; a quick tap doesn't, a drag moves it.
+	loot_ui.open_for(left_bag)
+	var finger := InputEventScreenTouch.new()
+	finger.pressed = true
+	var lift := InputEventMouseButton.new()
+	lift.button_index = MOUSE_BUTTON_LEFT
+	var menus: Array[bool] = []
+	for held: Array in [[0.1, 0.0], [LootUI.HOLD_TIME + 0.1, 0.0], [LootUI.HOLD_TIME + 0.1, 60.0]]:
+		loot_ui.start_drag(left_bag.grid, left_bag.grid.stacks[0], Vector2.ZERO, 0)
+		loot_ui._input(finger)
+		loot_ui._hold_at += Vector2(held[1], 0)
+		loot_ui._update_hold(held[0])
+		loot_ui._input(lift)
+		menus.append(loot_ui._menu.visible)
+		loot_ui._close_menu()
+		loot_ui._touching = false
+	_check(menus == [false, true, false] and left_bag.grid.count_of("bandage") == 1 and loot_ui.drag_stack == null,
+		"touch: holding an item still opens its options, a tap or a drag doesn't (%s)" % [menus])
+	loot_ui.close()
 	# Using the last thing in a bag: the bag goes, as when you take it.
 	loot_ui.open_for(left_bag)
 	loot_ui.open_menu(left_bag.grid, left_bag.grid.stacks[0])
@@ -2605,6 +2665,10 @@ func _section_downed() -> void:
 	inv.add(gun.ammo_id, 5)
 	gun.start_reload()
 	gun._reload_left = 0.3
+	inv.take("bandage", 1)   # (halfway through one: you keep it, 0.40.56, owner)
+	player._heal_item = "bandage"
+	player._heal_grid = null
+	player.heal_time_left = 1.0
 	player.health.take_damage(9999)
 	await physics_frame
 	_check(player.downed and not player.is_dead and not player.controls_locked() and player.out_of_fight(), "the player is downed, not dead")
@@ -2666,6 +2730,12 @@ func _section_extract() -> void:
 	_check(raid.result == "extracted" and raid.extract_used == open_zone.extract_name, "standing in an open extract extracts (%s)" % raid.result)
 	_check(raid.loot_value == expected_value, "extracted loot is counted (%s, expected %s)" % [ItemDB.money(raid.loot_value), ItemDB.money(expected_value)])
 	_check(not raid.loot_summary.is_empty(), "end screen lists the loot")
+	# (0.40.56, owner) the "Extract with $X" quests count what you gained, not the gear you brought.
+	var worth := OnlineProfile.worth(Profile.capture_inventory(player.inventory))
+	raid._kit_worth = worth - 500
+	var up := raid.gained()
+	raid._kit_worth = worth + 500
+	_check(up == 500 and raid.gained() == 0, "extract quests count what you gained in the raid (%d)" % up)
 	_check(player.controls_locked(), "controls lock after extracting")
 	# (out is out: a grenade or the end of a burst can't kill you on the end screen)
 	var hp_out := player.health.current
@@ -4217,6 +4287,14 @@ func _section_hideout() -> void:
 		"the hand-in window lists your 2 found attachments (not the bought red dot)")
 	window.offer(found_grip)
 	window.offer(found_grip)
+	var plain := window._warning.visible
+	var full_gun := ItemStack.new("ak")
+	full_gun.loaded = 5
+	window.offered[full_gun] = 1
+	window.refresh()
+	_check(not plain and window._warning.visible, "the hand-in window warns that a gun's rounds and attachments go with it")
+	window.offered.erase(full_gun)
+	window.refresh()
 	_check(window.boxed() == 1 and window._box.get_child_count() == 1 and window._yours.get_child_count() == 1, "tap an item: one goes into the trader's box")
 	window.confirm()
 	_check(not window.visible and Quests.progress("spare_parts") == 1 and Profile.stash.count_of("foregrip") == 0
@@ -8254,6 +8332,8 @@ func _section_park() -> void:
 	var perches := map.get_node("EnemySpawns").get_children().filter(func(m: Node) -> bool: return m.get_meta("perch", false))
 	_check(perches.size() == 4, "the park has Volt's four perches (Drop Tower, Sky Wheel, lift hill, clock tower)")
 	var spawner_meta: Dictionary = map.get_meta("spawner", {})
+	_check((spawner_meta["raider_times"] as PackedFloat32Array).size() + 2 == int(spawner_meta["raider_budget"]),
+		"all the park's Raiders come: 2 at the start, one for each time (0.40.56)")
 	var volt_entry: Array = spawner_meta.get("bosses", []).filter(func(b: Dictionary) -> bool: return b.get("perches", false))
 	_check(perches.all(func(m: Node) -> bool: return m.has_meta("ground")) and volt_entry.size() == 1
 		and String(volt_entry[0]["scene"]).ends_with("boss_volt.tscn") and int(volt_entry[0]["guards"]) == 2
@@ -9200,8 +9280,30 @@ func _section_pmc_routes() -> void:
 	var far := bot._fight_at + Vector3(0, 0, -30)
 	_check(bot._strays_from_guards(far) and not bot._strays_from_guards(bot._fight_at + Vector3(0, 0, -10)),
 		"in a fight with a scav it won't go 30 m off to chase, 10 m is fine")
+	# (0.40.56, owner) an AI it can't chase, out of sight a while: on with its raid. A player: it keeps after them.
+	bot._last_seen = far
+	bot._set_state(Scav.State.ENGAGE)
+	bot._lost_sight_time = PmcAI.MOVE_ON + 1.0
+	bot._wait_for_target(0.016)
+	var moved_on: bool = bot.state == Scav.State.IDLE
 	bot._target = player
 	_check(not bot._strays_from_guards(far), "against a player: no leash")
+	_check(moved_on and not bot._gives_up_foe(), "it moves on from an AI it can't chase, not from a player")
+	# (0.40.56, owner) it stays away from every boss: Bon, Riptide's three and the foot of Volt's tower.
+	var spawner := EnemySpawner.new()
+	spawner.name = "EnemySpawner"
+	spawner.process_mode = Node.PROCESS_MODE_DISABLED
+	spawner.zones = [{"name": "A", "center": Vector3(5, 0, 5), "radius": 9.0}, {"name": "B", "center": Vector3(50, -6, 5), "radius": 40.0}]
+	spawner.boss = {"zone": "A"}
+	spawner.bosses = [{"zone": "B"}, {"perches": true}]
+	var perch := Marker3D.new()
+	perch.set_meta("volt_spot", true)
+	spawner.add_child(perch)
+	main.add_child(spawner)
+	var areas := PmcAI._boss_areas(main)
+	_check(areas.size() == 3 and areas[1]["radius"] == 40.0 and areas[2]["radius"] == PmcAI.TOWER_RADIUS,
+		"AI PMCs stay out of every boss's place (%s)" % [areas])
+	spawner.free()
 	PmcRoutes.test_routes = []
 	bot.free()
 	scav.free()

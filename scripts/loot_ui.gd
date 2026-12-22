@@ -137,7 +137,7 @@ func open_for(target: LootContainer) -> void:
 ## The raid's hint line, with the keys (or touch buttons) as they are now.
 static func raid_hint() -> String:
 	if TouchInput.active:
-		return "Drag to move or equip · Let go outside the panels to drop · The raid doesn't pause!"
+		return "Drag to move or equip · Hold, then let go, for options · Let go outside the panels to drop · The raid doesn't pause!"
 	return "Drag to move/equip · R rotate · Shift+click quick-move · Right-click for options · %s/%s close · the raid doesn't pause!" % [
 		Keybinds.name_of("inventory"), Keybinds.name_of("interact")]
 
@@ -148,6 +148,8 @@ func open_stash(stash_grid: GridInventory) -> void:
 	_dim.visible = false
 	_close_button.visible = false
 	_footer_hint.text = "Drag to move/equip · Drag rounds onto a gun to load it · R rotate · Shift+click quick-move · Right-click to sell or for options"
+	if GameSettings.is_phone():
+		_footer_hint.text = "Drag to move or equip · Drag rounds onto a gun to load it · Hold an item, then let go, to sell it or for options"
 	# (0.21.8, owner: the hint line was cut off at the bottom of the screen when a gun's stat bars showed: in the
 	# hideout it's the details area's text until you point at something, and the footer row goes.)
 	_footer_hint.get_parent().visible = false
@@ -219,8 +221,9 @@ func close(recapture := true) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_fit_to_window()
+	_update_hold(delta)
 	if not visible or player == null:
 		return
 	if player.out_of_fight():
@@ -709,7 +712,47 @@ func start_drag(grid: GridInventory, stack: ItemStack, grab_position: Vector2, c
 	_start_preview(stack)
 
 
+## Touch (0.40.56, owner: phones had no way to an item's options): a finger held still on an item for HOLD_TIME s, then
+## lifted, opens what a right-click opens. (On lifting, not before: the menu would come up under the finger.)
+const HOLD_TIME := 0.4
+const HOLD_SLIP := 14.0   # the finger may wander this far (pixels) and still count as still
+var _touching := false
+var _hold_time := 0.0     # below 0 = the finger moved: it's a drag
+var _hold_at := Vector2.ZERO
+
+
+func _update_hold(delta: float) -> void:
+	if drag_stack == null or not _touching or _hold_time < 0.0:
+		return
+	if get_global_mouse_position().distance_to(_hold_at) > HOLD_SLIP:
+		_hold_time = -1.0
+		_preview.modulate = Color(1, 1, 1, 0.85)
+		return
+	_hold_time += delta
+	if _hold_time >= HOLD_TIME:
+		_preview.modulate = Color(1.5, 1.3, 0.8)   # (lit up: let go now for its options)
+
+
+## The finger lifted: its item's menu, if it was held still long enough.
+func _held_for_menu() -> bool:
+	if not _touching or _hold_time < HOLD_TIME or get_global_mouse_position().distance_to(_hold_at) > HOLD_SLIP:
+		return false
+	var stack := drag_stack
+	var from := drag_from
+	var slot := drag_slot
+	_cancel_drag()
+	if slot != "":
+		open_slot_menu(slot)
+	elif from != null and from.stacks.has(stack):
+		open_menu(from, stack)
+	_touching = false   # (the menu takes the finger's own lift)
+	_refresh_views()
+	return true
+
+
 func _start_preview(stack: ItemStack) -> void:
+	_hold_time = 0.0
+	_hold_at = get_global_mouse_position()
 	_preview = ItemTile.new(stack, null, self, true)
 	_preview.top_level = true
 	_preview.modulate.a = 0.85
@@ -742,6 +785,8 @@ func can_drop_at(view: GridView, cell: Vector2i) -> bool:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		_touching = event.pressed   # (comes just after the click made from it)
 	if drag_stack == null:
 		return
 	if event is InputEventMouseMotion:
@@ -752,7 +797,8 @@ func _input(event: InputEvent) -> void:
 		_update_drag()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		_finish_drag()
+		if not _held_for_menu():
+			_finish_drag()
 		get_viewport().set_input_as_handled()
 
 
@@ -1131,6 +1177,7 @@ func _close_menu() -> void:
 
 
 func _popup_menu() -> void:
+	_menu.add_theme_constant_override("v_separation", 18 if _touching else 4)   # (room for a finger)
 	_menu.position = Vector2i(get_global_mouse_position())
 	_menu.reset_size()
 	_menu.popup()

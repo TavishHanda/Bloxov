@@ -139,6 +139,9 @@ var _model_rests := {}
 var _model_key := ""
 
 var _cooldown := 0.0
+## A gun you've swapped away from -> what was left of its cooldown (0.40.56, owner: the pistol waited out the rifle's
+## bolt). Each keeps its own, so swapping away and back doesn't make a bolt-action any faster.
+var _resting := {}
 var _bloom := 0.0
 var _flinch_spread := 0.0
 var _aim_block_left := 0.0
@@ -232,6 +235,10 @@ func _on_equipment_changed() -> void:
 func _apply_weapon(stack: ItemStack) -> void:
 	if stack != null and weapon != null and is_inside_tree():
 		Effects.sound(get_tree().current_scene, GunSounds.DRAW, -10.0, 0.06)   # (swapping guns, 0.20.3)
+	if weapon != null and _cooldown > 0.0:
+		_resting[weapon] = _cooldown
+	_cooldown = _resting.get(stack, 0.0)
+	_resting.erase(stack)
 	weapon = stack
 	is_reloading = false
 	_raise_left = switch_time
@@ -304,6 +311,10 @@ func _apply_stats(stack: ItemStack) -> Dictionary:
 
 func _process(delta: float) -> void:
 	_cooldown -= delta
+	for other: ItemStack in _resting.keys():
+		_resting[other] -= delta
+		if _resting[other] <= 0.0:
+			_resting.erase(other)
 	_bloom = move_toward(_bloom, 0.0, bloom_recovery_deg * delta)
 	_flinch_spread = move_toward(_flinch_spread, 0.0, flinch_recovery_deg * delta)
 	_aim_block_left -= delta
@@ -312,6 +323,8 @@ func _process(delta: float) -> void:
 	if aim_target > 0.5 and aim == 0.0 and weapon != null:
 		Effects.sound(get_tree().current_scene, GunSounds.AIM, -14.0, 0.1)
 	aim = move_toward(aim, aim_target, delta / maxf(ads_time, 0.01))
+	if player.is_climbing() or player.is_vaulting() or player.is_swimming():
+		is_reloading = false   # (0.40.56, owner: no hands for it; press R again after)
 	_update_reload(delta)
 	_update_model(delta)
 

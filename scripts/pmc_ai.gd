@@ -133,6 +133,9 @@ const ROUTE_STOP_REACHED := 6.0
 ## In a fight with another AI (not a player), it doesn't run after it more than CHASE_LEASH m from where the fight
 ## started: it fights from there, from cover (owner 2026-11-23: fight and kill them, but no runs across the open).
 const CHASE_LEASH := 15.0
+## An AI foe it can't go after (CHASE_LEASH) and hasn't seen for this long (s): it gets on with its raid (0.40.56, owner:
+## it stood there for 40-60 s, waiting and then searching without being allowed to walk to the spot).
+const MOVE_ON := 8.0
 ## Every foe farther than this (m): it hides from them instead of breaking off across the open (snipers).
 const BREAK_FAR := 45.0
 ## Tuning (not the owner's numbers): a wait of RETRY_WAIT s when nowhere is open, containers of one place within
@@ -310,6 +313,9 @@ func _fires_on_cover_runs() -> bool:
 
 ## Hurt and lost sight of you: it gets into cover first instead of waiting out in the open.
 func _wait_for_target(delta: float) -> Vector3:
+	if _lost_sight_time > MOVE_ON and _gives_up_foe():
+		_set_state(State.IDLE)   # (plans again: the hook in _physics_process)
+		return Vector3.ZERO
 	# (0.40.35, owner: also when it's held back by CHASE_LEASH, instead of standing in the open up to 15 s)
 	# Once each time it loses sight (0.40.35): the end of a cover hold restarts the lost-sight clock, so hiding again
 	# and again kept it from ever giving up (bots stuck in fights with other AI for minutes).
@@ -321,6 +327,18 @@ func _wait_for_target(delta: float) -> Vector3:
 			return Vector3.ZERO   # (the cover steps take over from the next frame)
 	return super(delta)
 var _hid_waiting := false
+
+
+## An AI foe last seen farther off than it may chase: not a player, whom it keeps after as before.
+func _gives_up_foe() -> bool:
+	return _target != null and is_instance_valid(_target) and not _target is Player and _strays_from_guards(_last_seen)
+
+
+func _hunt(delta: float) -> Vector3:
+	if _state_time > 1.0 and _gives_up_foe():
+		_set_state(State.IDLE)
+		return Vector3.ZERO
+	return super(delta)
 
 
 ## Puppets (looks only, never on the server): wear the character the server's AI with id `seed_value` is. Call before
@@ -1819,7 +1837,7 @@ static func reset_places(node: Node) -> void:
 
 
 static func _build_places(node: Node) -> Array:
-	var boss_zone := _boss_zone(node)
+	var bosses := _boss_areas(node)
 	var groups: Array = []
 	for c in RaidScope.nodes(node, &"loot_containers"):
 		var box := c as LootContainer
@@ -1844,10 +1862,10 @@ static func _build_places(node: Node) -> Array:
 			center += box.global_position
 			value += container_value(box)
 		center /= (g["containers"] as Array).size()
-		if not boss_zone.is_empty():
-			var zc: Vector3 = boss_zone["center"]
-			if Vector2(center.x - zc.x, center.z - zc.z).length() <= float(boss_zone["radius"]) and absf(center.y - zc.y) < 12.0:
-				continue   # (Bon's place, or Zero's: never)
+		if bosses.any(func(area: Dictionary) -> bool:
+				var at: Vector3 = area["center"]
+				return Vector2(center.x - at.x, center.z - at.z).length() <= float(area["radius"]) and absf(center.y - at.y) < float(area["height"])):
+			continue   # (a boss's place: never)
 		var reach := 0.0
 		for box: LootContainer in g["containers"]:
 			reach = maxf(reach, box.global_position.distance_to(center))
@@ -1863,15 +1881,27 @@ static func _build_places(node: Node) -> Array:
 	return list
 
 
-## The spawner's boss zone ({} if the map has none).
-static func _boss_zone(node: Node) -> Dictionary:
+## Where this raid's bosses are, [{center, radius, height}]: Bon's zone, each of Riptide's three bosses' (0.40.56, owner: only
+## their own deck, so the open deck above two of them still counts) and round the foot and the top of Volt's tower.
+const TOWER_RADIUS := 20.0
+static func _boss_areas(node: Node) -> Array[Dictionary]:
+	var areas: Array[Dictionary] = []
 	var spawner := node.get_viewport().find_child("EnemySpawner", true, false) as EnemySpawner
-	if spawner == null or spawner.boss.is_empty():
-		return {}
-	for zone: Dictionary in spawner.zones:
-		if zone.get("name", "") == spawner.boss.get("zone", ""):
-			return zone
-	return {}
+	if spawner == null:
+		return areas
+	for boss: Dictionary in [spawner.boss] + spawner.bosses:
+		if boss.get("perches", false):
+			var spots := spawner.get_children().filter(func(c: Node) -> bool: return c.has_meta("volt_spot"))
+			var middle := Vector3.ZERO
+			for spot: Node3D in spots:
+				middle += spot.global_position / spots.size()
+			if not spots.is_empty():
+				areas.append({"center": middle, "radius": TOWER_RADIUS, "height": INF})
+			continue
+		for zone: Dictionary in spawner.zones:
+			if not boss.is_empty() and zone.get("name", "") == boss.get("zone", ""):
+				areas.append({"center": zone["center"], "radius": zone["radius"], "height": 12.0 if boss == spawner.boss else 8.0})
+	return areas
 
 
 static var _table_values := {}

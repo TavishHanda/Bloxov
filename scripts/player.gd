@@ -290,6 +290,7 @@ func use_item(grid: GridInventory, stack: ItemStack) -> void:
 		grid.changed.emit()
 	elif grid.take(stack.id, 1) == 0:
 		return
+	gun.is_reloading = false   # (0.40.56, owner: one or the other; no rounds lost, press R again after)
 	_heal_marks = stack.marks()
 	_heal_item = stack.id
 	_heal_grid = grid
@@ -435,6 +436,8 @@ func _process(delta: float) -> void:
 		# Nobody left who could revive us (both down, they died, extracted or left): that's it.
 		if downed and not squad_check.call():
 			health.kill()
+	if is_healing() and (is_climbing() or is_swimming()):
+		_stop_heal()   # (0.40.56, owner: no hands for it on a ladder or in the water)
 	if heal_time_left > 0.0:
 		heal_time_left -= delta
 		if heal_time_left <= 0.0:
@@ -668,13 +671,20 @@ func can_cancel_heal() -> bool:
 func cancel_heal() -> bool:
 	if not can_cancel_heal():
 		return false
+	_stop_heal()
+	return true
+
+
+## Stops the heal or drink in your hand (if any), no effect, and you keep it.
+func _stop_heal() -> void:
+	if not is_healing():
+		return
 	heal_time_left = 0.0
 	if _give_back_heal() > 0:
 		# No room left for it (something else took its spot): at your feet, like anything else that doesn't fit.
 		var stack := ItemStack.new(_heal_item)
 		stack.set_marks(_heal_marks)
 		drop_on_ground(stack)
-	return true
 
 
 ## Puts the heal or drink in your hand back where it came from, else anywhere on you. Returns 1 if there was no room.
@@ -961,7 +971,7 @@ func _on_downed() -> void:
 	if not proxy:
 		WorldSounds.own_soft(self, WorldSounds.DOWNED, WorldSounds.DOWNED_DB, 0.03)
 	downed = true
-	heal_time_left = 0.0
+	_stop_heal()   # (0.40.56, owner: you keep the med)
 	gun.is_reloading = false   # (it used to carry on while you were down, sounds and all)
 	being_revived = false
 	_sprinting = false

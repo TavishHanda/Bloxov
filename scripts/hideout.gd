@@ -2873,13 +2873,13 @@ func _fill_trader() -> void:
 	if trader in ["guns", "meds", "supplies"]:
 		sell.append("Buys these back for %d%%" % roundi(float(info["rate"]) * 100))
 	if trader != "ming":
-		sell.append("right-click to sell")
+		sell.append("hold an item to sell" if GameSettings.is_phone() else "right-click to sell")
 	if quests_view:
 		pass
 	elif sell.size() == 2:
 		lines.append(sell[0] + " · " + sell[1] + ".")
 	elif trader != "ming":
-		lines.append("Right-click any item to sell.")
+		lines.append("Hold any item to sell." if GameSettings.is_phone() else "Right-click any item to sell.")
 	_trader_info.text = "\n".join(lines)
 	_trader_info.visible = not lines.is_empty()
 	for child in _trader_rows.get_children():
