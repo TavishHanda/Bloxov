@@ -2906,6 +2906,24 @@ def _path_yaw(free, cu, cv):
     return yaw
 
 
+KIOSK_DEPTH, KIOSK_WIDTH = 1.8, 3.0
+
+
+# (owner, 2026-12-22) food carts that stood on a path, moved beside it: (where stalls() puts it) -> where it stands. Moved
+# after the dressing, so the rest of the park stays as it was.
+CART_MOVES = {(110, 214): (113.0, 219.5), (250, 222): (251.0, 222.0), (316, 160): (314.0, 160.0),
+              (46, 170): (49.0, 171.5), (210, 46): (214.5, 50.0), (306, 126): (304.5, 128.5)}
+
+
+def move_carts():
+    for i, (b, meta) in enumerate(zip(boxes, box_meta)):
+        if meta[2] != "food_cart":
+            continue
+        for (u, v), (nu, nv) in CART_MOVES.items():
+            if abs(b[0] + HALF - u) < 0.1 and abs(b[2] + HALF - v) < 0.1:
+                boxes[i] = (b[0] + nu - u, b[1], b[2] + nv - v) + tuple(b[3:])
+
+
 def dress():
     """Line the paths with small shops (a real park's streets are built up both sides), fill the edges (parking,
     the staff yard, the hotel garden, the lake walk) with vehicles, containers and garden walls, and put themed
@@ -3000,6 +3018,7 @@ def dress():
                        box(322.2, 3.5, v - 3.8, 337.3, 3.8, v + 3.8, "roof", solid=False, kind="shed_roof")), EDGE)
     # Along the paths: kiosks, photo spots and topiary stands at alternating edges every 15 m, so you can walk
     # a path but not see down it for more than a few dozen metres.
+    stalls_at = []
     for pts, w in PATHS:
         if w >= 10:
             continue
@@ -3017,12 +3036,22 @@ def dress():
                 off = (w / 2 - across / 2) * side
                 cu, cv = a[0] + ux * t - uz * off, a[1] + uz * t + ux * off
                 col = rng.choice(("teal", "red", "yellow", "wood"))
-                # the box's local x runs across the path (yaw = the path's direction)
-                fr = free.ok(cu, cv, across, 2.4, yaw, 2.6, 0.8, -w, (4.0, 24.0, 326.0, 326.0))
-                if fr:
-                    with grouped("kiosk_row"):
-                        obox(cu, 1.3, cv, across, 2.6, 2.4, yaw, col, kind="kiosk")
-                        obox(cu, 2.75, cv, across + 0.4, 0.3, 2.8, yaw, "roof", solid=False, kind="kiosk_roof")
+                # which stalls there are is still picked by the spot on the path they used to stand on (so the rest of
+                # the park doesn't reshuffle); (owner, 2026-12-22: "I think we should just move them") each one then
+                # stands beside the path, its front flush with the edge, at the first free spot near there.
+                if free.ok(cu, cv, across, 2.4, yaw, 2.6, 0.8, -w, (4.0, 24.0, 326.0, 326.0)):
+                    for dt, sd in [(d, s) for d in (0.0, 1.5, -1.5, 3.0, -3.0, 4.5, -4.5) for s in (side, -side)]:
+                        off = (w / 2 + 0.1 + KIOSK_DEPTH / 2) * sd
+                        cu, cv = a[0] + ux * (t + dt) - uz * off, a[1] + uz * (t + dt) + ux * off
+                        # the box's local x runs across the path (yaw = the path's direction)
+                        if all(math.hypot(cu - pu, cv - pv) > KIOSK_WIDTH + 0.5 for pu, pv in stalls_at) and free.ok(
+                                cu, cv, KIOSK_DEPTH, KIOSK_WIDTH, yaw, 2.6, 0.5, 0.05, (4.0, 24.0, 326.0, 326.0)):
+                            stalls_at.append((cu, cv))
+                            with grouped("kiosk_row"):
+                                obox(cu, 1.3, cv, KIOSK_DEPTH, 2.6, KIOSK_WIDTH, yaw, col, kind="kiosk")
+                                obox(cu, 2.75, cv, KIOSK_DEPTH + 0.4, 0.3, KIOSK_WIDTH + 0.4, yaw, "roof",
+                                     solid=False, kind="kiosk_roof")
+                            break
                 t += 11.0
     # The Hub: kiosks and photo spots round the carousel; the gate plaza: planters with topiary on stands.
     for k in range(10):
@@ -3636,6 +3665,7 @@ def main():
     splash_zone()
     fillers()
     dress()
+    move_carts()
     outside()
     ai()
     settle_tops()
