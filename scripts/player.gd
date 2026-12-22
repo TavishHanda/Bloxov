@@ -335,9 +335,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif hotbar_index >= 0:
 		use_hotbar(hotbar_index)
 	elif event.is_action_pressed("crouch"):
-		set_crouching(is_prone or not is_crouching)
+		press_crouch()
 	elif event.is_action_pressed("prone"):
-		set_prone(not is_prone)
+		press_prone()
 	elif (GameSettings.lean_toggle or TouchInput.active) and (event.is_action_pressed("lean_left") or event.is_action_pressed("lean_right")):
 		var dir := -1 if event.is_action_pressed("lean_left") else 1
 		_lean_toggled = 0 if _lean_toggled == dir else dir
@@ -420,7 +420,10 @@ func _process(delta: float) -> void:
 			eye = downed_eye_height
 		if _swimming:
 			eye = stand_eye_height   # (0.39.24: afloat you're always upright, even downed)
-		head.position.y = lerpf(head.position.y, eye, minf(delta * 10.0, 1.0))
+		if _eye_t < _eye_time and not downed and not _swimming and not is_vaulting():
+			head.position.y = lerpf(_eye_from, eye, ease(_eye_t / _eye_time, 0.5))   # (quick at first)
+		else:
+			head.position.y = lerpf(head.position.y, eye, minf(delta * 10.0, 1.0))
 		if _swimming:
 			# Never under the water (0.39.24): the eyes stay just above the surface, even sinking after a plunge.
 			head.position.y = maxf(head.position.y, _swim_surface + SWIM_EYE_CLEAR - global_position.y)
@@ -481,6 +484,7 @@ func _smooth_view() -> void:
 
 func _physics_process(delta: float) -> void:
 	_tick_from = global_position
+	_update_stance(delta)
 	if is_vaulting():
 		_update_vault(delta)
 		return
@@ -518,7 +522,7 @@ func _physics_process(delta: float) -> void:
 			if on_floor and vault_ok and try_vault():
 				_use_stamina(jump_cost)
 			elif is_crouching:
-				set_crouching(false)
+				request_stance(STAND)
 			elif _jump_cooldown_left <= 0.0 and stamina >= jump_cost:
 				velocity.y = jump_velocity
 				_jump_cooldown_left = 10.0   # (counts down from landing)
@@ -531,8 +535,8 @@ func _physics_process(delta: float) -> void:
 	var wants_sprint := (not out_of_fight() and on_floor and (not is_healing() or _heal_sprint()) and not is_exhausted
 		and Input.is_action_pressed("sprint") and input_dir.y < -0.5 and not gun.wants_aim() and not is_leaning()
 		and not BoxMap.is_wading(self))
-	if wants_sprint and is_crouching:
-		set_crouching(false)
+	if wants_sprint and is_crouching and _stance_left <= 0.0:
+		request_stance(STAND)
 	_sprinting = wants_sprint and not is_crouching
 	_update_stamina(delta)
 

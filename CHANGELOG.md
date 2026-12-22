@@ -7,7 +7,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.40.84 (The Jolt)
+## 0.40.88 (The Jolt)
 The owner (2026-12-22): "how does he shoot so fast at close range?" about Volt, and asked for a really good new pistol for
 him. Picked the heavy revolver from three looks.
 - **The Jolt**, an Advanced pistol (blue, Ponta level 3, worth $12,000): a heavy revolver with Volt's yellow in its rib.
@@ -16,7 +16,34 @@ him. Picked the heavy revolver from three looks.
 - Its own reload: the cylinder swings out, rounds go in from behind, it snaps shut.
 - **Volt** draws it instead of a Stinger. He used to fire bursts of 2-4, faster than a player can click that gun. Now it is one
   30-damage shot every 0.65 s, about the same danger. His body has the Jolt half the time, and always the Arclight.
-- Net version 54 (new item, trader stock, Volt's sidearm).
+- Net version 55 (new item, trader stock, Volt's sidearm).
+
+## 0.40.84 (No more spam)
+The owner (2026-12-22): "make sure there's a system to prevent glitches from spamming any button too much". Nothing
+plays differently at normal speed (apart from stances), and nothing changes for the server.
+- **Crouch and prone get slower the more you spam** (owner picked it over a stamina cost): you can switch again after
+  0.25 s (crouch or stand), 0.6 s (going prone) or 0.8 s (getting up from prone). The 3rd switch in a row takes 1.5x,
+  the 4th 2x, the 5th and on 2.5x; 1.5 s without switching starts over. A press during the wait happens when it ends.
+  Standing up also rises your view that slowly. Going down your view moves at the plain pace, so it can't hang up high
+  over a body that's already down. Jumping and sprinting up from a crouch wait their turn too.
+- **PvP stash:** buying, selling or moving things very fast could pass the server's limit, which dropped changes for
+  good. Now a burst goes straight through, and past that the newest stash is sent a moment later.
+- **Ming's boxes in PvP:** pressing again before the box answered bought another and could set the stash back. One box
+  at a time now.
+- **Raids:** tapping reload or heal over and over could use up the limit that also reports your finished heals to the
+  server. The extra reports are no longer sent.
+- **Reviving:** tapping F by a downed teammate could make the server miss the revive. Starting again now waits half a
+  second.
+
+## 0.40.83 (Frontlines, four fixes)
+The owner (2026-12-22) picked "Build all four" from the last sweep's list.
+- **Railway:** the bridge in the west that crossed flat grass is gone; the track runs straight on. Both side tracks at the
+  depot end in a buffer stop, which is also a bit of low cover (`siding_buffers`).
+- **Doors:** furniture stands clear of six doors that used to swing through it: the police front desk, a kitchen table in the
+  old quarter, desks in two rooms upstairs at the school, a bed on the hill, and a crate upstairs in the town hall.
+- **Wreck piles:** you no longer bump into empty air next to fallen beams and roof slabs. The invisible block follows the pile
+  (`tilted_steps`, `close_prop_gaps`) and is only tall where something tall stands. Shots already went by the drawn shape.
+- Net version up: the map's collision changed.
 
 ## 0.40.82 (Playtest fixes)
 From the owner's playtest list (2026-12-22).

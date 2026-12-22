@@ -18,7 +18,7 @@ extends SceneTree
 ## Every section, in the order they run.
 const SECTIONS: Array[String] = [
 	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam",
-	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "ladder", "prone", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
+	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
 	"sound", "sound_polish", "netlock", "web_packs", "web_engine", "raid_prep",
@@ -1355,6 +1355,38 @@ func _section_ladder() -> void:
 
 ## Prone (0.13.6): Z lies you down (low, slow, quiet), Z gets you up, not under a low roof; others' hits use the
 ## lying-down boxes.
+func _section_stance() -> void:
+	# Spamming stances (0.40.84, owner): each switch in a row waits longer. 60 physics frames a second.
+	player.set_prone(false)
+	player.set_crouching(false)
+	await _physics_frames(120)
+	var waits: Array[int] = []
+	for i in 5:
+		player.press_crouch()
+		var frames := 0
+		var before := player.stance()
+		player.press_crouch()   # (pressed again at once: it waits)
+		while player.stance() == before and frames < 200:
+			await physics_frame
+			frames += 1
+		waits.append(frames)
+		while player._stance_left > 0.0:
+			await physics_frame
+	# Each pass is two switches, so the row runs 1..10: the first wait is the plain 0.25 s, later ones up to 2.5x.
+	_check(absi(waits[0] - 15) <= 2 and absi(waits[1] - 23) <= 2 and absi(waits[4] - 38) <= 2,
+		"crouch spam: the wait grows from 0.25 s to 2.5x (%s frames)" % [waits])
+	await _physics_frames(120)
+	player.press_prone()
+	_check(player.is_prone and absf(player._stance_left - 0.6) < 0.02, "after a rest, going prone waits the plain 0.6 s")
+	player.press_prone()
+	player.press_prone()   # (changed their mind while waiting)
+	await _physics_frames(60)
+	_check(player.is_prone, "a second press during the wait takes the first one back")
+	player.press_prone()
+	_check(not player.is_prone and absf(player._stance_left - 0.8) < 0.02, "getting up waits 0.8 s")
+	await _physics_frames(120)
+
+
 func _section_prone() -> void:
 	player.rotation.y = PI
 	player.set_prone(true)   # (what Z does; pressed actions don't reach _unhandled_input in the test)
@@ -6103,6 +6135,17 @@ func _section_pvp_accounts() -> void:
 	_check(opened.size() == 1 and opened[0] != "" and int(server.accounts.by_peer[b_id]["profile"]["money"]) == 12345 - 3500
 		and server.accounts.by_peer[b_id]["profile"]["stash"].any(func(e: Dictionary) -> bool: return e["id"] == opened[0]),
 		"a PvP Ming box is paid and rolled on the server (%s)" % [opened])
+	# Button spam (0.40.84): many changes in a row still end up on the server, without tripping its flood limit.
+	server.guard.forget(b_id)
+	var spam: Dictionary = b.online_profile.duplicate(true)
+	spam["money"] = int(server.accounts.by_peer[b_id]["profile"]["money"])
+	for i in 40:
+		spam["money"] = int(spam["money"]) - 1
+		b.save_online(spam)
+	var spam_money := int(spam["money"])
+	await _until(func() -> bool: return int(server.accounts.by_peer[b_id]["profile"]["money"]) == spam_money, 3.0)
+	_check(int(server.accounts.by_peer[b_id]["profile"]["money"]) == spam_money and server.guard.strike_points(b_id, server._now()) == 0.0,
+		"40 fast stash changes all arrive as the last one, with no flood strikes")
 	# No raids alone in PvP (owner): START NOW is refused.
 	b.start_now()
 	await _until(func() -> bool: return str(last.call(b)[2].get("text", "")).contains("queue"))
@@ -7108,6 +7151,11 @@ func _send_test_kit(c: Network) -> void:
 
 
 ## Waits until `condition` is true (checked every frame, up to ~5 s).
+func _physics_frames(n: int) -> void:
+	for i in n:
+		await physics_frame
+
+
 func _until(condition: Callable, seconds := 0.0) -> void:
 	# (seconds > 0: wait up to that much real time instead of 300 frames, for things on a real clock)
 	var until := Time.get_ticks_msec() + int(seconds * 1000.0)
