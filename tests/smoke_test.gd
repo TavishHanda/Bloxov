@@ -9119,7 +9119,7 @@ func _section_ai_cleanup() -> void:
 	await _frames(12)
 	_check(runner._cover_phase != Scav.Cover.HOLDING, "holding in cover, it fights when you walk up close")
 	runner.queue_free()
-	# 0.40.53 (owner: Raijin stood there taking shots from high up): a boss shot from farther than he spots people
+	# 0.40.54 (owner: Raijin stood there taking shots from high up): a boss shot from farther than he spots people
 	# (60 m) but inside his gun's range (80 m) sees the shooter and fires back. Unaware, he still doesn't notice you there.
 	var floor_far := _block(player.global_position + Vector3(0, 11.5, 70), Vector3(8, 1, 8))   # (up over the yard's wall)
 	var sniped := _spawn("res://scenes/boss.tscn", player.global_position + Vector3(0, 12.1, 70)) as Scav

@@ -89,7 +89,7 @@ func _set_investigate_limit() -> void:
 	_investigate_limit = maxf(15.0, _flat(_goal - global_position).length() / maxf(move_speed * 0.5, 0.5))
 
 
-## How far it sees: sight_range, but once it's in a fight never less than it can shoot. (0.40.53, owner: Raijin stood
+## How far it sees: sight_range, but once it's in a fight never less than it can shoot. (0.40.54, owner: Raijin stood
 ## there taking shots from high up. Bosses spot you from 60 m and shoot to 80: shot from in between, they never saw who
 ## it was and never fired back.)
 func _sight_reach() -> float:

@@ -7,7 +7,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.40.53 (Bosses shoot back from afar)
+## 0.40.54 (Bosses shoot back from afar)
 The owner (2026-12-22): "Raijin was just literally standing still outside, taking all the shots, not doing anything ...
 Maybe it's only from far away."
 - Bosses (Raijin, Bon, Ace, Orbit) spot people from 60 m but can shoot to 80 m. Shot from in between, they never saw who
@@ -15,6 +15,14 @@ Maybe it's only from far away."
   still only notice you from 60 m. Other enemies already saw farther than they shoot: unchanged.
 - Farther than 80 m they still can't answer; what they should do there is the owner's call.
 - A smoke check that failed on luck now and then (a scav against an AI PMC) no longer does.
+
+## 0.40.53 (Blocky backpacks and armor)
+The owner (2026-12-22): "the large backpack and armour look so bad", then of the first new models "way too realistic for
+bloxov" and "more blocky pls", then picked the army camo look. Pictures only: no numbers changed.
+- New inventory pictures for the Large Backpack, Light Armor and Heavy Armor: plain square blocks in big-pixel camo
+  (green, and grey for the heavy one), with straps, buckles, pouches, a square bedroll and a neck you can see into.
+- Assault Armor and Raid Pack get the same shapes in black and purple.
+- The models are made in Blender (`art_source/scripts/make_gear.py`, files in `art_source/items/`); only the pictures ship.
 
 ## 0.40.52 (Inventory character)
 The owner (2026-12-21): "make the character on this page look similar to how it does on the characters page? and same
