@@ -1,6 +1,6 @@
 class_name RejoinPanel
 extends ColorRect
-## "You're still in a raid": asked in the hideout when the game closed or crashed mid-raid (0.40.62, owner). Covers the
+## "You're still in a raid": asked in the hideout when the game closed or crashed mid-raid (0.40.63, owner). Covers the
 ## whole menu until it's answered, so nothing can be changed in the stash meanwhile. GIVE UP asks once more first.
 
 var _go := Callable()

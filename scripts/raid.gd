@@ -84,7 +84,7 @@ func _ready() -> void:
 	(func() -> void: SoloRaid.returning = {}).call_deferred()   # (the spawner reads it too)
 
 
-## Back in a raid the game closed in the middle of (0.40.62): where we were, as we were. `back`: SoloRaid.capture, or
+## Back in a raid the game closed in the middle of (0.40.63): where we were, as we were. `back`: SoloRaid.capture, or
 ## what the server kept (Network.raid_return; its loadout came as the raid's kit).
 func _come_back(back: Dictionary) -> void:
 	_kit_worth = int(back.get("worth", _kit_worth))
@@ -151,7 +151,7 @@ static func spawn_position(points: Array, slot: int, place: int, seed_value := 0
 
 ## Shuffles the extracts the same way on every machine that uses the same seed.
 static func shuffle_seeded(extracts: Array[ExtractZone], seed_value: int) -> void:
-	extracts.sort_custom(func(a: ExtractZone, b: ExtractZone) -> bool: return String(a.name) < String(b.name))   # (0.40.62: names themselves sort by where they sit in memory, different on every machine)
+	extracts.sort_custom(func(a: ExtractZone, b: ExtractZone) -> bool: return String(a.name) < String(b.name))   # (0.40.63: names themselves sort by where they sit in memory, different on every machine)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	for i in range(extracts.size() - 1, 0, -1):

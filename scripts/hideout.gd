@@ -123,7 +123,7 @@ var _buy_new_box: CheckBox
 ## The PvE/PvP switch (Stash update, 0.31 Phase 1; only with GameSettings.pvp_stash_on) and the PvP sign-in panel.
 var mode_button: Button
 var signin_panel: PanelContainer
-## "You're still in a raid" (0.40.62): after the game closed or crashed in one.
+## "You're still in a raid" (0.40.63): after the game closed or crashed in one.
 var rejoin_panel: RejoinPanel
 ## The menu has to be on screen for it (the walkable hideout opens it).
 signal rejoin_asked
@@ -1025,7 +1025,7 @@ func start_raid() -> void:
 		Profile.loadout = Network.main.issued_kit
 		Network.main.issued_kit = {}
 	elif not SoloRaid.returning.is_empty():
-		Profile.loadout = SoloRaid.returning["loadout"]   # (0.40.62: back in with what we had on us)
+		Profile.loadout = SoloRaid.returning["loadout"]   # (0.40.63: back in with what we had on us)
 	UISounds.play(self, UISounds.START, -8.0)
 	Music.stop()   # (the raid starts with its sting; no music in raids)
 	if online and Network.main.signed_in():
@@ -1761,7 +1761,7 @@ func raid_allowed(online: bool) -> bool:
 	return true
 
 
-## The game closed or crashed in a raid (0.40.62): a PvP one means signing in, where the server asks (_ask_pvp_rejoin); a
+## The game closed or crashed in a raid (0.40.63): a PvP one means signing in, where the server asks (_ask_pvp_rejoin); a
 ## solo one is asked here.
 func _offer_rejoin() -> void:
 	if _loading != null or rejoin_panel.visible or Profile.mode != Profile.SOLO or Network.main.is_client():
@@ -1793,7 +1793,7 @@ func _offer_rejoin() -> void:
 	rejoin_asked.emit()
 
 
-## The server still has our character in a PvP raid (0.40.62).
+## The server still has our character in a PvP raid (0.40.63).
 func _ask_pvp_rejoin(data: Dictionary) -> void:
 	var token := str(data.get("token", ""))
 	signin_panel.visible = false
@@ -1910,6 +1910,23 @@ var _signin_box: VBoxContainer
 var _last_account := []
 ## The signed-in PvP account has a Steam account linked (0.39.43: LINK STEAM or UNLINK STEAM on the account page).
 var _steam_linked := false
+
+
+## SIGN IN on the main screen: over to PvP, which signs a remembered account in by itself and otherwise shows the
+## sign-in panel ("steam": asks Steam straight away).
+func sign_in_from_title(how: String) -> void:
+	if not GameSettings.pvp_stash_on():
+		return
+	var session := SessionStore.read()
+	if Profile.mode != Profile.ONLINE:
+		switch_mode(Profile.ONLINE)
+	elif not Network.main.signed_in():
+		if not session.is_empty():
+			_account_action("resume", {"token": session["token"]})
+		else:
+			open_signin()
+	if how == "steam" and session.is_empty() and not Network.main.signed_in():
+		_press_steam("steam_sign_in")
 
 
 ## The sign-in panel: signed in, it's the account page (sign out, delete).

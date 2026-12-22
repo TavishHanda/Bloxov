@@ -1,6 +1,6 @@
 class_name SoloRaid
 extends RefCounted
-## Going back to a solo raid after the game closed or crashed (0.40.62, owner). While a solo raid runs, Raid writes it
+## Going back to a solo raid after the game closed or crashed (0.40.63, owner). While a solo raid runs, Raid writes it
 ## here every few seconds: where you are, your health, what you carry, the clock, and what you've changed on the map
 ## (searched containers and bags with what's left in them, unlocked doors, thrown switches, bosses killed). It's deleted
 ## the moment the raid ends (out, dead or left). The hideout finds it on the next launch and asks: REJOIN RAID, or give

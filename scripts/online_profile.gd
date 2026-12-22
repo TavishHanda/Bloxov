@@ -196,7 +196,7 @@ static func more_than(loadout: Dictionary, carried: Dictionary) -> Dictionary:
 	return extra
 
 
-## `loadout` cut down to what the server counted them carrying (0.40.62, coming back to a raid: their game's last word
+## `loadout` cut down to what the server counted them carrying (0.40.63, coming back to a raid: their game's last word
 ## can be a moment old): items, attachments and loaded rounds past the count are left out. A copy; `carried` stays.
 static func trim(loadout: Dictionary, carried: Dictionary) -> Dictionary:
 	var out := loadout.duplicate(true)

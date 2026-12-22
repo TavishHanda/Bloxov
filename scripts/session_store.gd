@@ -48,7 +48,7 @@ static func clear() -> void:
 		JavaScriptBridge.eval("try { localStorage.removeItem('%s') } catch (e) {}" % WEB_KEY, true)
 
 
-## A PvP raid is on (0.40.62): if the game closes, the next launch goes straight to PvP, where the server asks whether to
+## A PvP raid is on (0.40.63): if the game closes, the next launch goes straight to PvP, where the server asks whether to
 ## go back in (it keeps the place for 3 minutes; this note is only a hint, so it's ignored once it's too old).
 const RAID_PATH := "user://pvp_raid.txt"
 const RAID_WEB_KEY := "bloxov_pvp_raid"

@@ -82,14 +82,10 @@ Agreed order: core gameplay first (scavs next), then the co-op test (M3), then m
 
 ## Review order
 Going through every mechanic in 0.3.0 one by one to hone it. See the list in the chat / CHANGELOG.
-- **Inventory screen:** show the player's own character model (paper-doll) once there's a player model.
 - **Meds wheel (owner, 0.9.3):** more medical items are planned. If meds grow past ~4 types, turn "hold 3" into a
   radial wheel (hold, drag/move onto a med, release). `Inventory.cycle_meds()` already keeps the options as a list.
-- **First-person spectate (owner, 0.9.5):** a toggle (Space) between the over-the-shoulder view (`Spectator`, default)
-  and the teammate's eyes, with their body hidden. Wait for separate gun models (`GunSocket`, above) so the view can
-  show the gun they're actually holding; until then it would be a floating camera with a placeholder gun.
 - **0.9 leftovers (owner paused 0.9 after 0.9.5):** a real playtest of downed/revive/spectate with friends;
   "teammate down" alert (sound, a line on screen, an edge-of-screen arrow to them); a squad line on the end screen
-  ("Bravo: extracted / killed"). (Rejoining a raid: done, 0.40.62.)
+  ("Bravo: extracted / killed"). (Rejoining a raid: done, 0.40.63.)
 - **Code cleanup after 0.10 (owner, 0.10.0):** once the map phase closes, a cleanup pass over the code before the
   next big update (Scavs 2.0 / Items).

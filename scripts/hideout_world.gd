@@ -152,9 +152,10 @@ func _ready() -> void:
 	else:
 		close_menu()
 	menu.replay_tutorial.connect(start_tutorial)
-	menu.rejoin_asked.connect(open_menu)   # (0.40.62: the game closed in a raid)
+	menu.rejoin_asked.connect(open_menu)   # (0.40.63: the game closed in a raid)
 	start_tutorial()
 	_first_pick()
+	_title_sign_in()
 
 
 ## A new player picks VEGA or VOSS (owner, 2026-11-20): the CHARACTERS screen opens once the walk round is done.
@@ -169,6 +170,20 @@ func _first_pick() -> void:
 		return
 	open_menu()
 	menu.open_characters()
+
+
+## A sign-in button on the main screen: open the menu on it (after a new player's walk round).
+func _title_sign_in() -> void:
+	if TitleScreen.account_wish == "" or not is_inside_tree():
+		return
+	if tutorial != null and not tutorial.is_queued_for_deletion():
+		if not tutorial.tree_exited.is_connected(_title_sign_in):
+			tutorial.tree_exited.connect(_title_sign_in, CONNECT_ONE_SHOT)
+		return
+	var how := TitleScreen.account_wish
+	TitleScreen.account_wish = ""
+	open_menu()
+	menu.sign_in_from_title(how)
 
 
 ## The new player's walk round, if it's due (REPLAY TUTORIAL in OPTIONS starts it again here, back to walking).

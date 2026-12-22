@@ -88,7 +88,7 @@ var boss_spawned: Scav = null
 ## Every boss of this raid (boss_spawned is the first).
 var bosses_spawned: Array[Scav] = []
 ## Which of the map's bosses (their place in [boss] + bosses) this raid no longer has: killed, or never came. A solo raid
-## you go back to after the game closed keeps them away (SoloRaid, 0.40.62).
+## you go back to after the game closed keeps them away (SoloRaid, 0.40.63).
 var bosses_gone: Array = []
 ## Where the guards walk around the boss (right/back in its facing), the first three; more get random spots.
 const GUARD_OFFSETS: Array[Vector3] = [Vector3(2.5, 0, 1.5), Vector3(-2.5, 0, 1.5), Vector3(0, 0, 3.5)]
@@ -104,7 +104,7 @@ func _ready() -> void:
 		raider_scene = load(String(looks["raider"])) as PackedScene
 	var all_bosses := ([boss] if not boss.is_empty() else []) + bosses
 	var back := SoloRaid.returning
-	if not back.is_empty():   # (0.40.62: a raid that's already under way)
+	if not back.is_empty():   # (0.40.63: a raid that's already under way)
 		_came_back = true
 		_elapsed = float(back["elapsed"])
 		_next_scav += _elapsed
@@ -241,7 +241,7 @@ func _spawn_boss(b: Dictionary = {}) -> void:
 			return
 		spots = safe
 	var spot := spots.pick_random().global_position as Vector3
-	if _came_back:   # (0.40.62: you may be standing in his room: as far off as it has a spot)
+	if _came_back:   # (0.40.63: you may be standing in his room: as far off as it has a spot)
 		for marker in spots:
 			for p: Node3D in players:
 				if marker.global_position.distance_to(p.global_position) > spot.distance_to(p.global_position):

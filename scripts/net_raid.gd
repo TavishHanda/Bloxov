@@ -147,7 +147,7 @@ func _process(delta: float) -> void:
 		_label.text = "Online · %d %s in this raid" % [count, "player" if count == 1 else "players"]
 
 
-## PvP (0.40.62): tells the server our health and what we carry, so we get it back if our game closes. What we carry only
+## PvP (0.40.63): tells the server our health and what we carry, so we get it back if our game closes. What we carry only
 ## when it changed: right after a change in the inventory, and looked at every 2 s for the rest (rounds fired, wear).
 func _send_carrying(delta: float) -> void:
 	_carrying_left -= delta

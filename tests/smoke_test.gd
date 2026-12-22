@@ -66,7 +66,7 @@ var expected_value := 0
 
 func _initialize() -> void:
 	_backup_profile()
-	SoloRaid.on = false   # (0.40.62: these raids leave no save behind; "solo_rejoin" turns it on)
+	SoloRaid.on = false   # (0.40.63: these raids leave no save behind; "solo_rejoin" turns it on)
 	BotNames.bloxov_one_in = 0   # (0.40.60: his own section brings him in; elsewhere every bot is an ordinary one)
 	# PvP is on for everyone since 0.31.4; the sections test the one-stash online flow unless they force it on.
 	_pvp_default_was = GameSettings.pvp_stash_default
@@ -3021,7 +3021,7 @@ func _section_hideout_world() -> void:
 	for node: Node in title._main_box.find_children("*", "Button", true, false):
 		if node is Button:
 			title_buttons.append(String((node as Button).text))
-	_check(title_buttons.slice(0, 4) == ["PLAY", "OPTIONS", "PRIVACY", "CREDITS"], "main screen: PLAY, OPTIONS, PRIVACY, CREDITS %s" % str(title_buttons))
+	_check(title_buttons.slice(0, 5) == ["PLAY", "SIGN IN FOR PvP", "OPTIONS", "PRIVACY", "CREDITS"], "main screen: PLAY, SIGN IN, OPTIONS, PRIVACY, CREDITS %s" % str(title_buttons))
 	# 0.40.11 (owner: load in instantly): no loading bar; PLAY is up straight away and the shaders build behind it
 	# (headless: nothing to build). The load-times line knows the game is running and the raid is ready.
 	_check(title.ready_to_play and title._play_button.visible and ShaderWarm.is_ready() and ShaderWarm.is_done()
@@ -3029,6 +3029,9 @@ func _section_hideout_world() -> void:
 		and StartupTimes.line().contains("game files") and StartupTimes.line().contains("raid files"),
 		"main screen: PLAY is up straight away, the load-times line has every part")
 	ShaderWarm.skip_hideout()   # (nothing running headless: does nothing)
+	# 0.40.62: SIGN IN on the main screen ends at PvP's sign-in in the hideout.
+	_check(title._account_row.visible == GameSettings.pvp_stash_on() and TitleScreen.account_wish == "",
+		"main screen: the sign-in row shows when PvP is on")
 	# 0.21.15: the dusk town behind it fills the screen and drifts (0.21.20: in a shader, so it's smooth).
 	var title_bg := title._background
 	var screen := title.get_viewport().get_visible_rect().size
@@ -4764,6 +4767,10 @@ func _section_stash_modes() -> void:
 	hideout.signin_panel.visible = false
 	hideout.press_start_raid()
 	_check(hideout.signin_panel.visible and not hideout._online_panel.visible, "START RAID in PvP asks to sign in first")
+	# 0.40.62: SIGN IN on the main screen, arriving from a PvE stash.
+	hideout.switch_mode(Profile.SOLO)
+	hideout.sign_in_from_title("account")
+	_check(Profile.mode == Profile.ONLINE and hideout.signin_panel.visible, "the main screen's SIGN IN opens PvP's sign-in")
 	# CREATE ACCOUNT has its own page with a confirm box (owner, 2026-11-07); passwords that differ aren't sent.
 	(hideout.signin_panel.find_child("SignUp", true, false) as Button).pressed.emit()
 	await process_frame
@@ -5523,9 +5530,32 @@ func _section_net() -> void:
 	spectator._process(0.016)
 	_check(spectator.visible and ended.is_empty() and spectator.watching == mate and not spectator._next_button.visible,
 		"the watched teammate dies with another still in: on to the other, no end screen")
+	# First person: out of their eyes, their body hidden, the gun they hold on the camera.
+	var rifle: int = RemotePlayer.FLAG_ARMED | (AILoadouts.NET_GUNS.find("ak") << Hitbox.GUN_SHIFT)
+	mate.shown = [mate.global_position, 0.0, 0.0, 0.0, rifle]
+	var view_event := InputEventAction.new()
+	view_event.action = "jump"
+	view_event.pressed = true
+	spectator._unhandled_input(view_event)
+	var eyes := spectator.camera.global_position - mate.global_position
+	_check(Spectator.first_person and absf(eyes.y - 1.6) < 0.01 and absf(eyes.z) < 0.01 and not mate.model.visible
+		and spectator.view_gun != null and spectator.view_gun.has_node("Hands") and spectator._view_button.text.contains("OVER THE SHOULDER"),
+		"jump looks out of their eyes: body hidden, their gun in front (%s)" % eyes)
+	mate.shown = [mate.global_position, 0.0, 0.0, 0.0, rifle | RemotePlayer.FLAG_AIM]
+	for i in 30:
+		spectator._process(0.016)
+	_check(absf(spectator.view_gun.position.x) < 0.01 and spectator.camera.fov < 60.0, "they aim: the gun comes up and the view narrows")
+	mate.shown = [mate.global_position, 0.0, 0.0, 0.0, 0]
+	spectator._process(0.016)
+	_check(spectator.view_gun == null and is_equal_approx(spectator.camera.fov, 80.0), "nothing in their hands: no gun")
+	spectator.toggle_view()
+	_check(not Spectator.first_person and mate.model.visible and (spectator.camera.global_position - mate.global_position).z > 1.5,
+		"back over the shoulder, body shown")
+	spectator.toggle_view()
 	mate.shown = [mate.global_position, 0.0, 0.0, 0.0, RemotePlayer.FLAG_EXTRACTED]
 	spectator._process(0.016)
-	_check(not spectator.visible and ended == [true], "once they're out, back to the end-of-raid screen")
+	_check(not spectator.visible and ended == [true] and mate.model.visible, "once they're out, back to the end-of-raid screen")
+	Spectator.first_person = false
 	net_raid.sync_remotes({78: [mate.global_position, 0.0, 0.0, 0.0, 0]})
 	await _frames(1)
 	_check(not spectator.start(999), "nobody to watch: no spectating")
@@ -5656,7 +5686,7 @@ func _section_steam() -> void:
 
 
 func _section_rejoin() -> void:
-	# Back into a PvP raid after the game closed (0.40.62): a new game signs in, is asked, and gets everything back from
+	# Back into a PvP raid after the game closed (0.40.63): a new game signs in, is asked, and gets everything back from
 	# the server; hits taken meanwhile count, dying or giving up drops the body and loses the gear.
 	var server := _net_peer("BackServer")
 	var fake := FakeStash.new()
@@ -5760,7 +5790,7 @@ func _section_rejoin() -> void:
 
 
 func _section_solo_rejoin() -> void:
-	# Back into a solo raid after the game closed (0.40.62): saved as it goes, put back as it was, gone once it's over.
+	# Back into a solo raid after the game closed (0.40.63): saved as it goes, put back as it was, gone once it's over.
 	SoloRaid.on = true
 	SoloRaid.clear()
 	Profile.reset()

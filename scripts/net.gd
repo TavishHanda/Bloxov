@@ -26,7 +26,7 @@ var update_needed := false
 signal connection_lost
 ## Back in the raid after a dropped connection (PvP, within RECONNECT_TIME).
 signal rejoined
-## What we lost while we were away from the raid: our health is at most this now (0.40.62).
+## What we lost while we were away from the raid: our health is at most this now (0.40.63).
 signal health_left(hp: int)
 ## Party, queue, or a message from the server changed (the hideout redraws).
 signal party_changed
@@ -254,7 +254,7 @@ var _frames_slow := 0
 var _carried := {}
 ## Server: peer -> server time their reconnect window closes (dropped out of a raid, see RECONNECT_TIME).
 var _away := {}
-## Server: players whose character stands in the raid without them (0.40.62): away, or back but still loading in.
+## Server: players whose character stands in the raid without them (0.40.63): away, or back but still loading in.
 ## peer -> {"hp": the health left, taking the hits meanwhile, "from": what it was when they dropped out, "fresh": their
 ## game started anew, so it has to hear all that changed in the raid}. Gone with their first state after coming back.
 var _absent := {}
@@ -542,7 +542,7 @@ func _state(state: Array) -> void:
 		_back_in(peer, world)
 	elif not _player_states.has(peer):
 		_catch_up(peer, world)
-	if _died_loading.has(peer):   # (0.40.62: shot while they were loading back in)
+	if _died_loading.has(peer):   # (0.40.63: shot while they were loading back in)
 		_died_loading.erase(peer)
 		_forced_dead.rpc_id(peer)
 	_player_states[peer] = state
@@ -1259,7 +1259,7 @@ func _on_peer_left(peer: int) -> void:
 				float(_health[peer][0]) if _health.has(peer) else float(MAX_HEALTH))
 			_absent[peer] = {"hp": hp, "from": hp, "fresh": false}
 		var world := _world_of(peer)
-		if _player_states.has(peer):   # (0.40.62: they stand there: no running on the spot)
+		if _player_states.has(peer):   # (0.40.63: they stand there: no running on the spot)
 			var still: Array = _player_states[peer].duplicate()
 			still[4] = int(still[4]) & ~(Hitbox.FLAG_SPRINT | Hitbox.FLAG_AIM)
 			_player_states[peer] = still
@@ -1305,7 +1305,7 @@ func rejoin_left(peer: int) -> float:
 	return maxf(float(_away[peer]) - _now(), 0.0) if _away.has(peer) else RECONNECT_TIME
 
 
-## `peer`'s raid is lost while they weren't there (0.40.62): killed, or never back ("left", as LEAVE RAID). Either way
+## `peer`'s raid is lost while they weren't there (0.40.63): killed, or never back ("left", as LEAVE RAID). Either way
 ## they drop dead where they stood, with what they carried on the body.
 func lose_raid(peer: int, how: String) -> void:
 	var loading := _absent.has(peer) and not _away.has(peer)
@@ -1344,7 +1344,7 @@ func _back_in(peer: int, world: RaidWorld) -> void:
 
 ## Back on a new connection (`new`, signed in as the account `old` was away from): `new` takes `old`'s place in the
 ## raid, with what the server counted them carrying, their health and their strikes. Their game carries on; or, `fresh`
-## (0.40.62: it was closed), it loads the raid and gets everything back from the server.
+## (0.40.63: it was closed), it loads the raid and gets everything back from the server.
 func rejoin(old: int, new: int, fresh := false) -> void:
 	_away.erase(old)
 	var raid := int(matchmaker.players[old]["raid"])
@@ -1402,7 +1402,7 @@ func _send_roster(id: int, back: int, fresh := false) -> void:
 				_player_parts.rpc_id(peer, other, _fitted[other][0], _fitted[other][1])
 
 
-## Server: everything a game that was closed needs to carry on where it was (0.40.62), just before its raid starts.
+## Server: everything a game that was closed needs to carry on where it was (0.40.63), just before its raid starts.
 func _send_return(peer: int) -> void:
 	var notes: Dictionary = accounts.raid_notes(peer)
 	var loadout: Dictionary = OnlineProfile.trim(_live[peer][0] if _live.has(peer) else notes["kit"], _carried.get(peer, {}))
@@ -1518,7 +1518,7 @@ func _send_raid_start(id: int) -> void:
 	var world_ms := Time.get_ticks_msec() - world_started
 	_worlds[id] = world
 	world.player_hit.connect(func(peer: int, amount: int, from: Vector3, head: bool, burst: int) -> void:
-		if _absent.has(peer):   # (0.40.62: the AI gets no free pass on someone who dropped out either)
+		if _absent.has(peer):   # (0.40.63: the AI gets no free pass on someone who dropped out either)
 			_hurt(peer, amount, head)
 		elif _peer_open(peer):
 			_send_hit(peer, amount, from, head, 0, Vector3.ZERO, burst))
@@ -2270,7 +2270,7 @@ func _raid_rejoined(time_left: float, raid_names: Dictionary, team: Array[int], 
 	rejoined.emit()
 
 
-## Client: the raid we're about to load is one we were in already (our game was closed, 0.40.62).
+## Client: the raid we're about to load is one we were in already (our game was closed, 0.40.63).
 @rpc("authority", "call_remote", "reliable")
 func _raid_return(back: Dictionary) -> void:
 	raid_return = back

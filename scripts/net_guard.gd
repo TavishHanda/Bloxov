@@ -29,7 +29,7 @@ const RATES := {
 	"lobby": [5.0, 15.0],
 	"report": [80.0, 100.0],
 	"kit": [1.0, 3.0],
-	"carry": [6.0, 20.0],   # (health and loadout, for coming back after a crash, 0.40.62)
+	"carry": [6.0, 20.0],   # (health and loadout, for coming back after a crash, 0.40.63)
 	"use": [4.0, 8.0],
 	"hideout": [15.0, 30.0],   # (hideout visits, 0.39.0: 10 a second)
 	"hideout_act": [15.0, 30.0],   # (range shots and bag punches seen by party mates, 0.39.0)

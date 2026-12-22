@@ -354,6 +354,18 @@ func flash(size: float) -> void:
 	_flash.scale = Vector3.ONE * size
 
 
+## True for the instant their muzzle flash shows (spectating through their eyes draws its own).
+func flashing() -> bool:
+	return _flash_left > 0.0
+
+
+## Hides their body and name tag from the camera looking out of their eyes (Spectator); hitboxes stay.
+func hide_body(hide: bool) -> void:
+	model.visible = not hide
+	if _tag != null:
+		_tag.visible = not hide
+
+
 func _room_ahead() -> float:
 	if not is_inside_tree():
 		return GUN_REACH

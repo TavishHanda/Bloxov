@@ -155,7 +155,7 @@ func handle(peer: int, action: String, fields: Dictionary) -> void:
 	var other: int = by_account.get(reply["account_id"], 0)
 	if other != 0 and other != peer and in_raid(other) and net.can_rejoin(other):
 		if fields.get("rejoin") != true and not take_over:
-			# (0.40.62) Their character is still in a raid and this game isn't in it (it was closed or crashed): it asks
+			# (0.40.63) Their character is still in a raid and this game isn't in it (it was closed or crashed): it asks
 			# whether to go back. Their answer is "resume" with `rejoin` and `fresh`, or with `take_over` (give it up).
 			_answer(peer, action, {"error": "raid_waiting", "token": reply["token"], "username": reply["username"],
 				"left": net.rejoin_left(other)})

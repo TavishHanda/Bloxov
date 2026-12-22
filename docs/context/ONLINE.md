@@ -44,7 +44,7 @@ the game sends a Web API ticket (identity `bloxov`) through the `_account` RPC (
 `STEAM_APP_ID` on Heroku; unset = `steam_off`) and keeps the Steam ID in `credentials` (kind `steam`). Steam Cloud
 holds the PvE save (`Profile._write` / `load_profile`).
 
-## Coming back to a raid (0.40.62)
+## Coming back to a raid (0.40.63)
 The server keeps a dropped PvP player's place for `Network.RECONNECT_TIME` (3 min). `_away` = the connection is gone,
 `_absent` = their character stands there without them (away, or back but still loading): hits on it are counted on the
 server, 0 health or time up = `lose_raid` (body, result, gone). Their game reports health and loadout as it plays
