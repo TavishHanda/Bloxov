@@ -15,6 +15,7 @@ const LAYER := 16
 const SWING := 95.0
 const SWING_TIME := 0.35
 const MODEL := "res://assets/models/props/door_%s.glb"
+const MODEL_W := 0.98   # the leaf models' own width (stretched as if 1 m, shut doors had a slit down the middle)
 const HIDE_BEYOND := 150.0    # metres: past this a door is a few pixels tall, not worth its draw calls
 const HIDE_INDOORS := 40.0    # ... and a door with a roof on both sides (inside a building) past this (0.18.12)
 ## Where to look for a roof: a metre in front of the doorway and a metre behind it.
@@ -100,7 +101,7 @@ func _editor_preview() -> void:
 	for k in leaves:
 		var side := -1.0 if k == 0 else 1.0
 		var model: Node3D = (load(path) as PackedScene).instantiate()
-		model.scale = Vector3(leaf_w, size.y / 2.0, 1.0)
+		model.scale = Vector3(leaf_w / MODEL_W, size.y / 2.0, 1.0)
 		model.position = Vector3(side * size.x * 0.5 - side * leaf_w * 0.5, size.y * 0.5, 0)
 		if side > 0:
 			model.rotation.y = PI
@@ -131,7 +132,7 @@ func _build_wreck(with_model: bool) -> void:
 		var pivot := Node3D.new()
 		add_child(pivot)
 		pivot.add_child(model)
-		model.scale = Vector3(leaf_w, size.y / 2.0, 1.0)
+		model.scale = Vector3(leaf_w / MODEL_W, size.y / 2.0, 1.0)
 		if side > 0:
 			model.rotation.y = PI
 		if broken == "fallen":
@@ -168,7 +169,7 @@ func _add_leaf_model(hinge: Node3D, middle: Vector3, leaf_w: float, side: float)
 		model = (load(path) as PackedScene).instantiate()
 		PixelModel.make_crisp(model)
 		# The model is a 1 m x 2 m leaf, its handle on +x: stretch it to the leaf, handle away from the hinge.
-		model.scale = Vector3(leaf_w, size.y / 2.0, 1.0)
+		model.scale = Vector3(leaf_w / MODEL_W, size.y / 2.0, 1.0)
 		if side > 0:
 			model.rotation.y = PI
 	else:

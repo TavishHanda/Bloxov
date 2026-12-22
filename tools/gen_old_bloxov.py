@@ -2768,8 +2768,8 @@ def station_furniture(ox, oz):
     o(11.6, 0.8, 8.9, 13.6, 1.5, 9.9, "wood", "st_cart")
     o(-23.0, 0.8, 9.9, -21.0, 3.3, 10.1, "metal", "st_nameboard", solid=False)
     o(25.0, 0.8, 9.9, 27.0, 3.3, 10.1, "metal", "st_nameboard", solid=False)
-    o(-22.0, 0.8, 8.4, -21.8, 4.0, 8.6, "metal", "st_lamp", solid=False)
-    o(25.8, 0.8, 8.4, 26.0, 4.0, 8.6, "metal", "st_lamp", solid=False)
+    o(-20.6, 0.8, 8.4, -20.4, 4.0, 8.6, "metal", "st_lamp", solid=False)   # (beside the name boards, not across them)
+    o(24.4, 0.8, 8.4, 24.6, 4.0, 8.6, "metal", "st_lamp", solid=False)
     # The street front: a little canopy over the door (solid like the platform's), the clock gable over it stands
     # on the parapet (solid like it).
     o(-1.7, 2.75, -8.45, 1.7, 2.9, -7.15, "roof", "st_porch")
@@ -3026,7 +3026,7 @@ def build(b, loot_spots=()):
 
 def shops_frontage():
     """The pavement in front of the shops, out to Old Road (made after the scatter, like the shops' turn)."""
-    box(36, 0.0, 112, 44.5, 0.06, 141, "pavement", solid=False)
+    plaza(40.25, 126.5, 8.5, 29.0)   # (paved like the square: it was one bare cream slab)
 
 
 # ---------------------------------------------------------------------------------------------- ground
@@ -4700,6 +4700,19 @@ def clear_sidings():
                           1.7 + math.hypot(bx[3], bx[5]) / 2)
 
 
+def clear_siding_bushes():
+    """No bushes growing up through the depot sidings' rails (bush_pass only keeps off the main line)."""
+    def on_track(b):
+        return b[8] == C["bush"] and any(_seg_rect_gap(p, q, (b[0] + M / 2 - 0.1, b[2] + M / 2 - 0.1, b[0] + M / 2 + 0.1, b[2] + M / 2 + 0.1))
+                                         < 1.5 + max(b[3], b[5]) / 2 for pts in DEPOT_SIDINGS for p, q in zip(pts, pts[1:]))
+    gone = {b[10] for b in boxes if len(b) > 10 and on_track(b)}
+    keep = [k for k, b in enumerate(boxes) if not (len(b) > 10 and b[10] in gone)]
+    boxes[:] = [boxes[k] for k in keep]
+    anchors[:] = [anchors[k] for k in keep]
+    for t in gone:
+        debris[t]["dropped"] = True
+
+
 def derailed_train():
     made = len(boxes)
     for kind, x, z, yaw, lean in TRAIN:
@@ -6323,6 +6336,7 @@ def main():
     lamp_pass()
     sign_pass()
     bush_pass()
+    clear_siding_bushes()
     clear_pens()
     street_details()
     field_caches()
@@ -6951,8 +6965,8 @@ def outside_h(ter, ways, x, z):
     h = e + rise * (8.0 + 26.0 * n) + (_vnoise(x, z, 11.0, 3) - 0.5) * 2.2 * _smoothstep(4.0, 24.0, d)
     if BORDER_LOOK == "c":   # (a rock bank: the land climbs steeply straight from the line)
         h += 5.5 * _smoothstep(0.0, 7.0, d)
-    if x < 0 and 211.0 < z < 236.0:   # (behind the waterfall's cliff: the land is up at its top)
-        w = min(_smoothstep(211.0, 215.0, z), 1.0 - _smoothstep(232.0, 236.0, z))
+    if x < 0 and 211.0 < z < 256.0:   # (behind the waterfall's cliff: the land is up at its top, and slopes down south)
+        w = min(_smoothstep(211.0, 215.0, z), 1.0 - _smoothstep(232.0, 256.0, z))
         h = max(h, e + w * (CAVE_LIP + 3.0 - e) * _smoothstep(-1.0, 3.0, d) + rise * 6.0)
     if z > M and 84.0 < x < 119.0:    # (over the culvert: an embankment at its coping)
         top = ter.water_level(*CULVERT_AT) + 3.25

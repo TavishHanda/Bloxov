@@ -7,6 +7,26 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.71 (Frontlines swept again)
+The owner (2026-12-22): "can we do one more sweep of frontlines to make sure its all nice, swarm, use subagents".
+Every building, floor, street and field was looked at from eye height, plus checks for invisible walls, doors and holes.
+Looks and one missing hitbox: no layout, loot, cover or AI changes.
+- **Signs:** the letter V looked like a U, so signs read "BLOXOU". It's five pixels wide now on every Frontlines sign, poster and
+  safe. The station's lamp posts no longer stand across its name boards, and the NOVA tags are easier to read.
+- **Soot:** a cloud of black dots hung in the air across the blown-out walls of the diner, the highway gas station and the
+  garage. The soot stays on the wall round the hole now (`scorch_wall`).
+- **Bunker:** you walked straight through the four shelves of supplies under the town hall. They're solid to players now.
+- **Houses:** no toilet sign over a family's bathroom, no patches of upstairs wallpaper over downstairs doors, No. 7's roof
+  is no longer blue gym floor, shutters no longer stand sideways out of the wall, the burnt floor upstairs no longer looks
+  like a black hole, fallen front doors look like doors, and the farmhouse's isn't buried in its porch.
+- **Other buildings:** stone poles in every corner of the bank's rooms, light lines across the barn's end walls, and a
+  wedding arch in loose pieces at the town hall are fixed.
+- **Outside:** the shops' pavement is paved (it was one bare cream slab), the land behind the waterfall slopes down
+  instead of ending in a tall flat wall, no bushes grow through the depot's side tracks, and old tyres have a hole in the
+  middle (they looked like frying pans).
+- **Doors:** shut double doors no longer have a thin gap down the middle (every map and the hideout).
+- Net version 49 (the bunker shelves are solid).
+
 ## 0.40.70 (Park gift stalls)
 
 - The park: the little gift stalls no longer have a see-through strip in their walls.
