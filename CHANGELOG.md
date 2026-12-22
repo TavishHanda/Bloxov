@@ -7,11 +7,20 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.40.78 (Better fists)
+## 0.40.79 (Better fists)
 The owner (2026-12-22): "Fists look so awkward especially when running ... the arms look just so weird."
 - A new fist shape: a closed gloved fist with knuckle pads, which carries straight on from the forearm.
 - On guard the thumbs tip inward and you see the backs of your hands.
 - Running, the arms pump like a runner's: one fist comes up and in while the other drops out of view.
+
+## 0.40.78 (The Mutt)
+The owner (2026-12-22): picked "Build it, call it the Mutt" for the missing starter rifle, then asked for its own shape
+instead of a worn Hound.
+- **The Mutt**, a Starter rifle (grey, Ponta level 1, about $12,500): one shot per click, 30 damage, 60 to the head, 260
+  rounds a minute, 15 rounds (22 extended). Loses to the Wasp in a room, better than it from about 30 m, always behind the Hound.
+- Its own look: a home-made bullpup of bare, rusty sheet metal. Takes the Hound's attachments and Rifle Rounds, which Ponta now sells at level 1.
+- Found in lockers and the gun store. No enemy carries one yet.
+- Net version 53 (new item, trader stock).
 
 ## 0.40.77 (Raid background noise)
 The owner (2026-12-22) asked for some noise in the back during raids, with a way to mute it.
@@ -141,7 +150,7 @@ asked for the sniper and SMG changes and left the exact numbers to us.
 - **Shotguns:** a blast that hits the head and the body counts each part on its own, head pellets against the helmet and
   body pellets against the armor. One pellet in the head used to take the whole blast past body armor.
 - Shotguns' RANGE bar is shorter, so it still reads below the SMGs'.
-- Enemies' own damage is unchanged. Net version 48 (gun numbers, and the hit message says how much hit the head).
+- Enemies' own damage is unchanged. Net version 53 (gun numbers, and the hit message says how much hit the head).
 
 ## 0.40.66 (Volt's troops, and a smarter park)
 The owner (2026-12-22): "volt needs guards as well, and also like volts troops which are a bit weaker than raiders";
@@ -1410,7 +1419,7 @@ attachments.** A fully kitted Hound kicks less than a bare Reaper, but the Reape
   Foregrip): Tactical Grip (kick -25%, aims 5% faster), Heavy Suppressor (60% quieter, kick -12%, aims 5% slower), Full
   Choke (pellets 25% tighter), Drum Mag (double rounds, reload 25% and aim 10% slower). Taped Grip can be crafted at
   bench level 1. Each uses an existing model in its tier's finish (Basic bare steel, Good olive, Best coyote tan).
-- Any suppressor counts for "quiet" kills and quieter shots, online too. Net version 48 (gun numbers and items changed).
+- Any suppressor counts for "quiet" kills and quieter shots, online too. Net version 53 (gun numbers and items changed).
 - Smoke test: tiers get better in order, a kitted Hound vs a bare Reaper, attachments never touch damage or fire rate.
 ## 0.39.14 (AI PMCs fight like players)
 Owner (2026-11-22): AI PMCs are "standing still, not shooting back that much, not taking proper cover (like cover over

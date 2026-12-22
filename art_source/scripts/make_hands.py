@@ -108,6 +108,7 @@ GUNS = {
     "brawler": {"grip": (0.036, 0.048, -16, 0.0), "fore": (0.07, 0.062)},
     "talon": {"grip": (0.036, 0.046, -16, 0.0), "fore": (0.062, 0.062)},
     "arclight": {"grip": (0.038, 0.048, -14, 0.0), "fore": (0.066, 0.066)},
+    "mutt": {"grip": (0.036, 0.047, -14, 0.0), "fore": (0.05, 0.05)},
 }
 F = 0.022   # finger thickness (0.017 until 0.32.2, owner: "the hands are too skinny")
 
@@ -235,7 +236,7 @@ def fist(m, name, rx, rz, look, left):
 
 
 def bare_fist(m, look, left):
-    """Your own clenched fist (0.40.78, owner: the first ones looked awkward): origin at the wrist, pointing along -z so
+    """Your own clenched fist (0.40.79, owner: the first ones looked awkward): origin at the wrist, pointing along -z so
     it carries straight on from the forearm; thumb up and to the inside, knuckle pads across the front."""
     name = "bare_L" if left else "bare_R"
     L = LOOKS[look]

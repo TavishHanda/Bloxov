@@ -32,7 +32,7 @@ const PMC_TAGS: Array[String] = ["player_tag", "bloxov_tag"]
 ## (ItemStack.durability); worn items are worth less (ItemStack.value). Ponta and Big Don repair guns and armor
 ## (Traders.repair_price, owner: trader repairs, no kits); keys can't be repaired.
 const ITEMS := {
-	"rifle_ammo": {"name": "Rifle Rounds", "desc": "Rifle rounds for the Hound and the Reaper. Loaded when you reload.", "short": "Rifle", "kind": "ammo", "rarity": "common", "w": 1, "h": 1, "stack": 120, "value": 15},
+	"rifle_ammo": {"name": "Rifle Rounds", "desc": "Rifle rounds for the Mutt, the Hound and the Reaper. Loaded when you reload.", "short": "Rifle", "kind": "ammo", "rarity": "common", "w": 1, "h": 1, "stack": 120, "value": 15},
 	"pistol_ammo": {"name": "Pistol Rounds", "desc": "Pistol rounds for the Stinger and the Viper. Loaded when you reload.", "short": "Pistol", "kind": "ammo", "rarity": "common", "w": 1, "h": 1, "stack": 50, "value": 10},
 	# One ammo per gun type (owner, 0.15.4: the SMG gets its own).
 	"smg_ammo": {"name": "SMG Rounds", "desc": "Small rounds for the Wasp and the Hornet. Loaded when you reload.", "short": "SMG", "kind": "ammo", "rarity": "common", "w": 1, "h": 1, "stack": 90, "value": 10},
@@ -42,6 +42,13 @@ const ITEMS := {
 		"model": "rifle", "ammo": "rifle_ammo", "auto": true, "damage": 25, "head": 1.6, "rpm": 550, "mag": 30, "reload": 1.6,
 		"spread": 0.17, "hip_spread": 0.68, "move_spread": 1.5, "ads_time": 0.28, "ads_fov": 55.0,
 		"bloom": 0.12, "max_bloom": 1.2, "recoil": 1.35, "recoil_yaw": 0.45, "noise": 35.0, "falloff": [30.0, 80.0, 0.65],
+		"slots": ["scope", "barrel", "grip", "mag"]},
+	# The starter rifle (0.40.78, owner named it and OK'd the numbers): one shot per click, hits harder per round than the
+	# Hound but far slower. Loses to the Wasp in a room, better than it from about 30 m.
+	"mutt": {"name": "Mutt", "desc": "Scruffy rifle put together from spare parts. One shot per click. Slow, but every round counts.", "short": "Mutt", "kind": "weapon", "slot": "primary", "rarity": "common", "w": 4, "h": 2, "stack": 1, "value": 8000, "durability": 900,
+		"model": "mutt", "ammo": "rifle_ammo", "auto": false, "damage": 30, "head": 2.0, "rpm": 260, "mag": 15, "mag_ext": 22, "reload": 1.7,
+		"spread": 0.18, "hip_spread": 0.7, "move_spread": 1.5, "ads_time": 0.26, "ads_fov": 55.0,
+		"bloom": 0.2, "max_bloom": 1.2, "recoil": 1.8, "recoil_yaw": 0.5, "noise": 35.0, "falloff": [30.0, 80.0, 0.65], "shot_pitch": 1.08,
 		"slots": ["scope", "barrel", "grip", "mag"]},
 	"reaper": {"name": "Reaper", "desc": "Site Zero's own rifle. Takes Hound rounds, shoots straighter and faster. Only Raijin carries one.", "short": "Reaper", "kind": "weapon", "slot": "primary", "rarity": "epic", "w": 4, "h": 2, "stack": 1, "value": 30000, "durability": 1500,
 		"model": "reaper", "ammo": "rifle_ammo", "auto": true, "damage": 28, "head": 1.6, "rpm": 650, "mag": 30, "reload": 1.6,
@@ -111,7 +118,7 @@ const ITEMS := {
 	"scope_8x": {"name": "8x Scope", "short": "8x", "desc": "A sniper's scope. Huge zoom, slow to aim.", "kind": "attachment", "rarity": "epic",
 		"w": 2, "h": 1, "stack": 1, "value": 3000, "slots": ["scope"], "fits": ["sniper", "talon", "arclight"], "mult": {"ads_time": 1.3}, "set": {"ads_fov": 14.0}, "reticle": "scope"},
 	"suppressor": {"name": "Suppressor", "short": "Supp", "desc": "Your shots are heard half as far. A little less kick.", "kind": "attachment", "rarity": "rare",
-		"w": 2, "h": 1, "stack": 1, "value": 1800, "slots": ["barrel"], "fits": ["pistol", "viper", "ak", "reaper", "smg", "hornet", "sniper", "talon", "arclight"], "mult": {"noise": 0.5, "recoil": 0.95, "recoil_yaw": 0.95}, "quiet": true, "tier": 2},
+		"w": 2, "h": 1, "stack": 1, "value": 1800, "slots": ["barrel"], "fits": ["pistol", "viper", "mutt", "ak", "reaper", "smg", "hornet", "sniper", "talon", "arclight"], "mult": {"noise": 0.5, "recoil": 0.95, "recoil_yaw": 0.95}, "quiet": true, "tier": 2},
 	"choke": {"name": "Choke", "desc": "Shotgun muzzle. Keeps the pellets tighter.", "kind": "attachment", "rarity": "uncommon",
 		"w": 1, "h": 1, "stack": 1, "value": 700, "slots": ["barrel"], "fits": ["shotgun", "brawler"], "mult": {"pellet_spread": 0.85}, "tier": 2},
 	"foregrip": {"name": "Foregrip", "short": "Grip", "desc": "Something to hold on to. Less kick.", "kind": "attachment", "rarity": "uncommon",
@@ -127,9 +134,9 @@ const ITEMS := {
 	"tactical_grip": {"name": "Tactical Grip", "short": "Tac Grip", "desc": "The best grip there is. Much less kick, a little quicker to aim.", "kind": "attachment", "rarity": "epic",
 		"w": 1, "h": 1, "stack": 1, "value": 2500, "slots": ["grip"], "mult": {"recoil": 0.75, "recoil_yaw": 0.75, "ads_time": 0.95}, "tier": 3, "look": "foregrip", "finish": "best"},
 	"muzzle_brake": {"name": "Muzzle Brake", "short": "Brake", "desc": "Vents the blast sideways. Less kick, but your shots are louder.", "kind": "attachment", "rarity": "common",
-		"w": 1, "h": 1, "stack": 1, "value": 600, "slots": ["barrel"], "fits": ["pistol", "viper", "ak", "reaper", "smg", "hornet", "sniper", "talon", "arclight"], "mult": {"recoil": 0.92, "recoil_yaw": 0.92, "noise": 1.15}, "tier": 1, "look": "choke", "finish": "basic"},
+		"w": 1, "h": 1, "stack": 1, "value": 600, "slots": ["barrel"], "fits": ["pistol", "viper", "mutt", "ak", "reaper", "smg", "hornet", "sniper", "talon", "arclight"], "mult": {"recoil": 0.92, "recoil_yaw": 0.92, "noise": 1.15}, "tier": 1, "look": "choke", "finish": "basic"},
 	"heavy_suppressor": {"name": "Heavy Suppressor", "short": "Hv Supp", "desc": "Long, fat and quiet. Heard less than half as far, less kick, a little slower to aim.", "kind": "attachment", "rarity": "epic",
-		"w": 2, "h": 1, "stack": 1, "value": 4000, "slots": ["barrel"], "fits": ["pistol", "viper", "ak", "reaper", "smg", "hornet", "sniper", "talon", "arclight"], "mult": {"noise": 0.4, "recoil": 0.88, "recoil_yaw": 0.88, "ads_time": 1.05}, "quiet": true, "tier": 3, "look": "suppressor", "finish": "best"},
+		"w": 2, "h": 1, "stack": 1, "value": 4000, "slots": ["barrel"], "fits": ["pistol", "viper", "mutt", "ak", "reaper", "smg", "hornet", "sniper", "talon", "arclight"], "mult": {"noise": 0.4, "recoil": 0.88, "recoil_yaw": 0.88, "ads_time": 1.05}, "quiet": true, "tier": 3, "look": "suppressor", "finish": "best"},
 	"full_choke": {"name": "Full Choke", "short": "Full Chk", "desc": "The tightest shotgun muzzle. Pellets stay together much farther.", "kind": "attachment", "rarity": "epic",
 		"w": 1, "h": 1, "stack": 1, "value": 2000, "slots": ["barrel"], "fits": ["shotgun", "brawler"], "mult": {"pellet_spread": 0.75}, "tier": 3, "look": "choke", "finish": "best"},
 	"holo_sight": {"name": "Holo Sight", "short": "Holo", "desc": "A better sight. Quicker to aim than a red dot, and steadier aimed.", "kind": "attachment", "rarity": "uncommon",
@@ -213,7 +220,7 @@ const ITEMS := {
 ## Weights. A key is either an item id or a rarity (= a random valuable of that rarity).
 const LOOT_TABLES := {
 	"crate": {"smg_ammo": 3, "shells": 3, "sniper_ammo": 1, "energy_drink": 5, "pistol_ammo": 8, "backpack_small": 2, "rifle_ammo": 30, "bandage": 18, "medkit": 4, "common": 30, "uncommon": 12, "rare": 3},
-	"locker": {"smg": 2, "shotgun": 2, "smg_ammo": 5, "shells": 5, "sniper_ammo": 2, "gunpowder": 2, "grenade": 3, "energy_drink": 4, "intel_novarra": 1, "pistol": 5, "armor_light": 4, "helmet_basic": 4, "backpack_small": 3, "backpack_medium": 2, "pistol_ammo": 6, "rifle_ammo": 15, "bandage": 10, "medkit": 12, "common": 18, "uncommon": 25, "rare": 15, "epic": 4},
+	"locker": {"mutt": 2, "smg": 2, "shotgun": 2, "smg_ammo": 5, "shells": 5, "sniper_ammo": 2, "gunpowder": 2, "grenade": 3, "energy_drink": 4, "intel_novarra": 1, "pistol": 5, "armor_light": 4, "helmet_basic": 4, "backpack_small": 3, "backpack_medium": 2, "pistol_ammo": 6, "rifle_ammo": 15, "bandage": 10, "medkit": 12, "common": 18, "uncommon": 25, "rare": 15, "epic": 4},
 	# Field caches (0.25.17 map pass, owner: loot out in the countryside, but only cheap stuff; the good loot stays in
 	# the town): ammo, meds, food and scrap, never guns, gear or anything past common.
 	"field": {"rifle_ammo": 30, "pistol_ammo": 12, "smg_ammo": 6, "shells": 6, "bandage": 20, "energy_drink": 6, "beans": 8, "water": 8, "scrap": 6, "bolts": 5},
@@ -274,7 +281,7 @@ const PLACE_LOOT := {
 	"BigHouse2": {"cpu": 8, "wires": 8, "gpu": 6, "hard_drive": 10, "laptop": 15, "phone": 25, "battery": 10},          # electronics
 	"BigHouse3": {"vase": 15, "epic": 8},        # antiques
 	"Police": {"shotgun": 10, "shells": 15, "red_dot": 6, "foregrip": 5, "ext_mag": 3, "gunpowder": 4, "novarra_badge": 8, "grenade": 8, "intel_novarra": 4, "armor_light": 15, "armor_heavy": 4, "helmet_basic": 10, "helmet_good": 3, "pistol": 15, "pistol_ammo": 20},
-	"GunStore": {"smg": 10, "shotgun": 10, "sniper": 4, "smg_ammo": 20, "shells": 20, "sniper_ammo": 10, "red_dot": 10, "scope_4x": 6, "scope_8x": 2, "suppressor": 5, "choke": 6, "foregrip": 8, "ext_mag": 6, "taped_grip": 8, "muzzle_brake": 6, "fast_mag": 6, "holo_sight": 4, "gunpowder": 15, "ak": 12, "pistol": 15, "rifle_ammo": 30, "pistol_ammo": 25},
+	"GunStore": {"mutt": 10, "smg": 10, "shotgun": 10, "sniper": 4, "smg_ammo": 20, "shells": 20, "sniper_ammo": 10, "red_dot": 10, "scope_4x": 6, "scope_8x": 2, "suppressor": 5, "choke": 6, "foregrip": 8, "ext_mag": 6, "taped_grip": 8, "muzzle_brake": 6, "fast_mag": 6, "holo_sight": 4, "gunpowder": 15, "ak": 12, "pistol": 15, "rifle_ammo": 30, "pistol_ammo": 25},
 	"Pharmacy": {"med_supplies": 25, "bandage": 45, "medkit": 25},
 	"Grocery": {"energy_drink": 15, "beans": 30, "water": 30, "ration": 10},
 	"Diner": {"energy_drink": 15, "beans": 30, "water": 30, "ration": 10},
