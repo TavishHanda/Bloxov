@@ -18,7 +18,7 @@ const FLAG_PRONE := Hitbox.FLAG_PRONE
 const INTERP_DELAY := 0.1
 const GROUP := &"remote_players"
 ## How long a body takes to drop when they die (s; 0.40.73, was there in an instant).
-const FALL_TIME := 0.5
+const FALL_TIME := 0.85
 ## BodyPose's action for each Hitbox.ACT_* the hands do (vaulting's also moves the legs; swimming is its own pose).
 const ACT_POSES := {Hitbox.ACT_RELOAD: "reload", Hitbox.ACT_BANDAGE: "bandage", Hitbox.ACT_KIT: "kit", Hitbox.ACT_DRINK: "drink",
 	Hitbox.ACT_PILLS: "pills", Hitbox.ACT_NADE: "nade", Hitbox.ACT_WINDUP: "windup", Hitbox.ACT_THROW: "throw",
@@ -87,6 +87,7 @@ var _stride_left := 0.0
 var _crouch := 0.0
 var _lean := 0.0
 var _down := 0.0
+var _fell_at := 0   # (when they finished falling)
 var _cleared := false
 ## 0..1: how far they're lying prone, and downed.
 var _prone := 0.0
@@ -272,7 +273,9 @@ func update_view(time: float, delta: float) -> void:
 	var step := minf(delta * 10.0, 1.0)
 	_crouch = lerpf(_crouch, 1.0 if flags & FLAG_CROUCH else 0.0, step)
 	_lean = lerpf(from[3], to[3], t)
-	_down = move_toward(_down, 1.0, delta / FALL_TIME) if flags & FLAG_DEAD else lerpf(_down, 0.0, step)
+	_down = move_toward(_down, 1.0, delta / FALL_TIME) if flags & FLAG_DEAD else 0.0
+	if _down < 1.0:
+		_fell_at = Time.get_ticks_msec()
 	_prone = lerpf(_prone, 1.0 if flags & FLAG_PRONE and not flags & (FLAG_DEAD | FLAG_DOWNED) else 0.0, step)
 	_downed = lerpf(_downed, 1.0 if flags & FLAG_DOWNED and not flags & FLAG_DEAD else 0.0, step)
 	if _tag != null:
@@ -389,7 +392,7 @@ func _pose(pitch: float, flags: int, speed: float, delta: float) -> void:
 		hit_flags |= FLAG_PRONE
 	if _downed > 0.5:
 		hit_flags |= FLAG_DOWNED
-	var lying := clampf(_prone + _downed, 0.0, 1.0)
+	var lying := clampf(maxf(_prone + _downed, smoothstep(0.4, 0.9, _down)), 0.0, 1.0)
 	var tilt := Basis.IDENTITY
 	if lying > 0.01 and is_inside_tree():
 		var on := FLAG_DOWNED if _downed > _prone else FLAG_PRONE
@@ -422,7 +425,7 @@ func _pose(pitch: float, flags: int, speed: float, delta: float) -> void:
 			pose.swap()   # (0.40.73: they bring it up)
 	if gun_parts.size() == 2 and gun_model.get_meta("gun", "") == gun_parts[0]:
 		HeldGun.dress(gun_model, gun_parts[0], gun_parts[1])   # (GunViewModels.dress does nothing when they're on already)
-	gun_model.visible = flags & FLAG_ARMED != 0 and _downed < 0.5 and _down < 0.5 and pose.climb < 0.5 and pose.swim < 0.5
+	gun_model.visible = flags & FLAG_ARMED != 0 and _downed < 0.5 and pose.climb < 0.5 and pose.swim < 0.5
 	pose.crouch = _crouch
 	pose.prone = _prone
 	pose.downed = _downed
@@ -462,7 +465,7 @@ func is_dying() -> bool:
 
 
 func has_fallen() -> bool:
-	return _down >= 1.0
+	return _down >= 1.0 and Time.get_ticks_msec() - _fell_at > FallenBody.LIES * 1000.0
 
 
 ## Their gear pile (scripts/gear_pile.gd) takes the place of their body.
