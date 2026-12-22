@@ -230,7 +230,7 @@ static var _parts := {}
 
 ## How hard each model jolts back and up when it fires. Only the model moves: aim, recoil and spread don't change.
 const KICK := {"rifle": 1.0, "reaper": 0.9, "pistol": 0.8, "smg": 0.65, "shotgun": 1.7, "sniper": 1.9, "viper": 1.1, "hornet": 0.75, "brawler": 1.5,
-	"talon": 1.4, "arclight": 1.9}
+	"talon": 1.9, "arclight": 1.9}
 
 ## Each view model's own reload (0.25.29, owner: the Lancer had the same reload as the pistol): "rock" (the Hound: the
 ## mag rocks out and back in, the handle on its right is racked), "slap" (the Wasp: the cocking handle is locked back,

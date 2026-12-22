@@ -1,6 +1,6 @@
 class_name HavenPeople
 extends HideoutCrew
-## Everyone in the expedition's ending (0.40.67, owner 2026-12-22: "show a bunch of NPCs there... like a market"): the
+## Everyone in the expedition's ending (0.40.68, owner 2026-12-22: "show a bunch of NPCs there... like a market"): the
 ## hideout's crew waving you off at the shore, and the haven's people: stall keepers and their customers, dockers,
 ## the gate's watch, friends eating in the square, people walking through. They're HideoutCrew's people (the same
 ## models, hands and poses) each set to one thing for good, plus waving, serving and looking over a stall.
@@ -60,8 +60,8 @@ func fill_town() -> void:
 	person(Vector3(-5.3, QUAY, 3.4), Vector3(0.5, 0.0, -1.0), "wave", TraderLooks.CREW["mechanic"])
 	person(Vector3(5.7, QUAY, 8.4), Vector3(-0.8, 0.0, -1.0), "guard", TraderLooks.look("supplies", 1))
 	person(Vector3(6.5, QUAY, 9.4), Vector3(-1.0, 0.0, -0.6), "coffee", townsman())
-	# People on their way through, up and down the street.
-	for row: Array in [[-1.7, 58.0, 12.0], [1.9, 24.5, 56.0], [2.2, 70.0, 30.0], [-2.3, 31.0, 62.0], [1.2, 47.0, 14.0]]:
+	# People on their way through, up and down the street (clear of the camera, which walks in at x 0.95).
+	for row: Array in [[-2.1, 58.0, 12.0], [1.9, 24.5, 56.0], [2.2, 70.0, 30.0], [-2.3, 31.0, 62.0], [2.6, 47.0, 14.0]]:
 		stroll(row[0], row[1], row[2], townsman())
 
 

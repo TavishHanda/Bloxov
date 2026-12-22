@@ -66,7 +66,7 @@ static func scores(stats: Dictionary) -> Array:
 	var reach := float(falloff[1]) if not falloff.is_empty() else 150.0
 	reach = minf(reach, 15.0 / maxf(float(stats["spread"]), 0.01))
 	if pellets > 1:
-		reach /= maxf(float(stats.get("pellet_spread", 3.0)) / 3.0, 0.1)
+		reach /= maxf(float(stats.get("pellet_spread", 3.0)) / 3.0, 0.1) * 1.5   # (most pellets miss before the drop-off ends)
 	return [
 		clampf(per_shot / 100.0, 0.03, 1.0),
 		clampf(float(stats["rpm"]) / 900.0, 0.03, 1.0),

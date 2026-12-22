@@ -30,7 +30,7 @@ GROUPS = [
     # (0.40.22, owner: a new player waits 30-40 s: raid-only things the title and hideout never load)
     ("assets/models/props/cars/", "raid", 1),
     ("assets/textures/trees/", "raid", 1),
-    # (0.40.67) The expedition's ending: its two sets, only seen when you leave; the film waits for them.
+    # (0.40.68) The expedition's ending: its two sets, only seen when you leave; the film waits for them.
     ("assets/models/props/haven/", "haven", 1),
 ]
 OTHER = ("art", 1)   # every other imported file

@@ -89,3 +89,7 @@ Going through every mechanic in 0.3.0 one by one to hone it. See the list in the
   ("Bravo: extracted / killed"). (Rejoining a raid: done, 0.40.63.)
 - **Code cleanup after 0.10 (owner, 0.10.0):** once the map phase closes, a cleanup pass over the code before the
   next big update (Scavs 2.0 / Items).
+
+## Gun tiers, later (owner, 2026-12-22)
+- A 5th gun tier above Boss: "the legendary tier or whatever ... we can leave that for now".
+- Fill the gaps slowly ("I don't want to add too much stuff at all"): starter rifle first, then a boss shotgun off Bon.
