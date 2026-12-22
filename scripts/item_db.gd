@@ -15,6 +15,10 @@ const RARITY_COLORS := {
 	"legendary": Color(1.0, 0.72, 0.15),
 }
 
+## Gun tiers (0.40.63, owner): a gun's rarity (its colour) is its tier, and the tier is the Ponta level that sells it.
+## Boss guns are never sold. Attachments have their own "tier".
+const GUN_TIERS := {"common": [1, "Starter"], "uncommon": [2, "Standard"], "rare": [3, "Advanced"], "epic": [4, "Boss"]}
+
 ## The tags that go in the TAG slot of a PMC's body: a PMC's own, and Bloxov's (0.40.60).
 const PMC_TAGS: Array[String] = ["player_tag", "bloxov_tag"]
 ## kind: "valuable" (worth money), "heal" (press H or Use), "ammo" (loaded into guns when you reload),
@@ -35,7 +39,7 @@ const ITEMS := {
 	"shells": {"name": "Shotgun Shells", "desc": "Buckshot for the Mauler and the Brawler. Loaded one at a time.", "short": "Shells", "kind": "ammo", "rarity": "common", "w": 1, "h": 1, "stack": 30, "value": 30},
 	"sniper_ammo": {"name": "Sniper Rounds", "desc": "Long rounds for the Lancer and the Talon. Loaded when you reload.", "short": "Sniper", "kind": "ammo", "rarity": "uncommon", "w": 1, "h": 1, "stack": 30, "value": 75},
 	"ak": {"name": "Hound", "desc": "Old army rifle, full auto. Hits hard, kicks harder.", "short": "Hound", "kind": "weapon", "slot": "primary", "rarity": "uncommon", "w": 4, "h": 2, "stack": 1, "value": 12500, "durability": 1200,
-		"model": "rifle", "ammo": "rifle_ammo", "auto": true, "damage": 25, "head": 1.6, "rpm": 600, "mag": 30, "reload": 1.6,
+		"model": "rifle", "ammo": "rifle_ammo", "auto": true, "damage": 25, "head": 1.6, "rpm": 550, "mag": 30, "reload": 1.6,
 		"spread": 0.17, "hip_spread": 0.68, "move_spread": 1.5, "ads_time": 0.28, "ads_fov": 55.0,
 		"bloom": 0.12, "max_bloom": 1.2, "recoil": 1.35, "recoil_yaw": 0.45, "noise": 35.0, "falloff": [30.0, 80.0, 0.65],
 		"slots": ["scope", "barrel", "grip", "mag"]},
@@ -54,20 +58,20 @@ const ITEMS := {
 	# once, each doing "damage"), "falloff" [from m, to m, damage multiplier at the far end and beyond],
 	# "load_one" (reload is per round: "reload" seconds each, and firing stops it), "flash" (muzzle flash size),
 	# "shot_pitch"/"shot_db" (its shot sound), "cycle" ("pump"/"bolt": worked between shots, 0.15.6).
-	"smg": {"name": "Wasp", "desc": "Small and fast. Sprays at close range, weak far away.", "short": "Wasp", "kind": "weapon", "slot": "primary", "rarity": "uncommon", "w": 3, "h": 2, "stack": 1, "value": 10000, "durability": 1500,
+	"smg": {"name": "Wasp", "desc": "Small and fast. Sprays at close range, weak far away.", "short": "Wasp", "kind": "weapon", "slot": "primary", "rarity": "common", "w": 3, "h": 2, "stack": 1, "value": 10000, "durability": 1500,
 		"model": "smg", "ammo": "smg_ammo", "auto": true, "damage": 20, "head": 1.6, "rpm": 750, "mag": 25, "mag_ext": 35, "reload": 1.4,
 		"spread": 0.25, "hip_spread": 0.45, "move_spread": 0.9, "ads_time": 0.2, "ads_fov": 62.0,
-		"bloom": 0.1, "max_bloom": 1.3, "recoil": 1.3, "recoil_yaw": 0.55, "noise": 28.0, "falloff": [15.0, 40.0, 0.55], "flash": 0.8, "shot_db": -6.0,
+		"bloom": 0.1, "max_bloom": 1.3, "recoil": 1.3, "recoil_yaw": 0.55, "noise": 28.0, "falloff": [10.0, 30.0, 0.5], "flash": 0.8, "shot_db": -6.0,
 		"slots": ["scope", "barrel", "grip", "mag"]},
-	"shotgun": {"name": "Mauler", "desc": "Pump shotgun. Deadly up close, useless far away. Loads one shell at a time.", "short": "Mauler", "kind": "weapon", "slot": "primary", "rarity": "uncommon", "w": 4, "h": 1, "stack": 1, "value": 11000, "durability": 300,
+	"shotgun": {"name": "Mauler", "desc": "Pump shotgun. Deadly up close, useless far away. Loads one shell at a time.", "short": "Mauler", "kind": "weapon", "slot": "primary", "rarity": "common", "w": 4, "h": 1, "stack": 1, "value": 11000, "durability": 300,
 		"model": "shotgun", "ammo": "shells", "auto": false, "damage": 14, "head": 1.5, "rpm": 70, "mag": 6, "reload": 0.45, "load_one": true, "cycle": "pump",
 		"pellets": 8, "pellet_spread": 3.0, "spread": 0.3, "hip_spread": 0.6, "move_spread": 1.2, "ads_time": 0.3, "ads_fov": 62.0,
 		"bloom": 0.0, "max_bloom": 0.0, "recoil": 4.0, "recoil_yaw": 0.6, "noise": 40.0, "falloff": [12.0, 30.0, 0.4], "flash": 1.6, "shot_db": -1.0,
 		"slots": ["barrel", "grip", "sight"]},
-	"sniper": {"name": "Lancer", "desc": "Bolt-action sniper rifle. Two body shots or one to the head. Terrible from the hip.", "short": "Lancer", "kind": "weapon", "slot": "primary", "rarity": "rare", "w": 5, "h": 1, "stack": 1, "value": 22500, "durability": 250,
-		"model": "sniper", "ammo": "sniper_ammo", "auto": false, "cycle": "bolt", "damage": 90, "head": 2.0, "rpm": 40, "mag": 5, "reload": 2.4,
+	"sniper": {"name": "Lancer", "desc": "Bolt-action sniper rifle. Two body shots, or one to a bare head. Terrible from the hip.", "short": "Lancer", "kind": "weapon", "slot": "primary", "rarity": "uncommon", "w": 5, "h": 1, "stack": 1, "value": 18000, "durability": 250,
+		"model": "sniper", "ammo": "sniper_ammo", "auto": false, "cycle": "bolt", "damage": 70, "head": 1.56, "rpm": 40, "mag": 5, "reload": 2.4,
 		"spread": 0.03, "hip_spread": 3.0, "move_spread": 3.0, "ads_time": 0.4, "ads_fov": 45.0,
-		"bloom": 0.0, "max_bloom": 0.0, "recoil": 5.0, "recoil_yaw": 0.5, "noise": 60.0, "falloff": [80.0, 200.0, 0.85], "flash": 1.4, "shot_db": -1.0,
+		"bloom": 0.0, "max_bloom": 0.0, "recoil": 5.0, "recoil_yaw": 0.5, "noise": 60.0, "falloff": [80.0, 200.0, 0.92], "flash": 1.4, "shot_db": -1.0,
 		"slots": ["scope", "barrel", "grip", "mag"]},
 	# The second gun of each type (0.36.42, owner 2026-11-20: "2 of each weapon type", names OK'd; numbers are a start,
 	# tuned after playing). They use the ammo of the gun of their type, and that gun's shot sound at their own pitch.
@@ -76,10 +80,10 @@ const ITEMS := {
 		"spread": 0.3, "hip_spread": 0.55, "move_spread": 1.1, "ads_time": 0.18, "ads_fov": 66.0,
 		"bloom": 0.5, "max_bloom": 1.8, "recoil": 2.4, "recoil_yaw": 0.45, "noise": 30.0, "falloff": [15.0, 40.0, 0.6], "flash": 1.2, "shot_pitch": 0.8,
 		"slots": ["barrel", "sight"]},
-	"hornet": {"name": "Hornet", "desc": "Heavier SMG. Fires slower than the Wasp but hits harder and holds up farther out.", "short": "Hornet", "kind": "weapon", "slot": "primary", "rarity": "uncommon", "w": 3, "h": 2, "stack": 1, "value": 14000, "durability": 1400,
+	"hornet": {"name": "Hornet", "desc": "Heavier SMG. Fires slower than the Wasp but hits harder.", "short": "Hornet", "kind": "weapon", "slot": "primary", "rarity": "uncommon", "w": 3, "h": 2, "stack": 1, "value": 14000, "durability": 1400,
 		"model": "hornet", "ammo": "smg_ammo", "auto": true, "damage": 22, "head": 1.6, "rpm": 700, "mag": 30, "mag_ext": 40, "reload": 1.5,
 		"spread": 0.22, "hip_spread": 0.48, "move_spread": 1.0, "ads_time": 0.22, "ads_fov": 60.0,
-		"bloom": 0.11, "max_bloom": 1.3, "recoil": 1.4, "recoil_yaw": 0.6, "noise": 30.0, "falloff": [20.0, 50.0, 0.6], "flash": 0.9, "shot_db": -5.0, "shot_pitch": 0.88,
+		"bloom": 0.11, "max_bloom": 1.3, "recoil": 1.4, "recoil_yaw": 0.6, "noise": 30.0, "falloff": [10.0, 30.0, 0.55], "flash": 0.9, "shot_db": -5.0, "shot_pitch": 0.88,
 		"slots": ["scope", "barrel", "grip", "mag"]},
 	"brawler": {"name": "Brawler", "desc": "Semi-auto shotgun. No pump: it fires as fast as you click. Wider spread than the Mauler.", "short": "Brawler", "kind": "weapon", "slot": "primary", "rarity": "uncommon", "w": 4, "h": 1, "stack": 1, "value": 15000, "durability": 350,
 		"model": "brawler", "ammo": "shells", "auto": false, "damage": 12, "head": 1.5, "rpm": 120, "mag": 8, "reload": 0.45, "load_one": true,
@@ -87,15 +91,15 @@ const ITEMS := {
 		"bloom": 0.0, "max_bloom": 0.0, "recoil": 3.5, "recoil_yaw": 0.7, "noise": 40.0, "falloff": [12.0, 30.0, 0.4], "flash": 1.5, "shot_db": -1.5, "shot_pitch": 1.08,
 		"slots": ["barrel", "grip", "sight"]},
 	# Volt's rifle (0.40.21, owner OK'd 2026-12-12: better than the Lancer, loot-only, never sold by a trader).
-	"arclight": {"name": "Arclight", "desc": "Volt's own bolt-action rifle. Hits harder than the Lancer, holds six, quicker to aim and to work the bolt. Only Volt carries one.", "short": "Arclight", "kind": "weapon", "slot": "primary", "rarity": "epic", "w": 5, "h": 1, "stack": 1, "value": 30000, "durability": 400,
-		"model": "arclight", "ammo": "sniper_ammo", "auto": false, "cycle": "bolt", "damage": 100, "head": 2.0, "rpm": 48, "mag": 6, "reload": 2.3,
+	"arclight": {"name": "Arclight", "desc": "Volt's own bolt-action rifle. Its headshots go through a Combat Helmet, it holds six, quicker to aim and to work the bolt. Only Volt carries one.", "short": "Arclight", "kind": "weapon", "slot": "primary", "rarity": "epic", "w": 5, "h": 1, "stack": 1, "value": 30000, "durability": 400,
+		"model": "arclight", "ammo": "sniper_ammo", "auto": false, "cycle": "bolt", "damage": 95, "head": 2.3, "rpm": 48, "mag": 6, "reload": 2.3,
 		"spread": 0.03, "hip_spread": 2.6, "move_spread": 2.8, "ads_time": 0.34, "ads_fov": 45.0,
 		"bloom": 0.0, "max_bloom": 0.0, "recoil": 5.0, "recoil_yaw": 0.5, "noise": 60.0, "falloff": [80.0, 200.0, 0.85], "flash": 1.5, "shot_db": -0.5, "shot_pitch": 0.92,
 		"slots": ["scope", "barrel", "grip", "mag"], "special": true},
-	"talon": {"name": "Talon", "desc": "Semi-auto marksman rifle. Weaker shots than the Lancer (three to the body, no one-shot heads), but ten of them.", "short": "Talon", "kind": "weapon", "slot": "primary", "rarity": "rare", "w": 5, "h": 1, "stack": 1, "value": 26000, "durability": 400,
-		"model": "talon", "ammo": "sniper_ammo", "auto": false, "damage": 45, "head": 2.0, "rpm": 120, "mag": 10, "reload": 2.2,
-		"spread": 0.06, "hip_spread": 2.0, "move_spread": 2.4, "ads_time": 0.34, "ads_fov": 50.0,
-		"bloom": 0.25, "max_bloom": 1.0, "recoil": 3.0, "recoil_yaw": 0.4, "noise": 55.0, "falloff": [60.0, 150.0, 0.8], "flash": 1.2, "shot_db": -2.0, "shot_pitch": 1.1,
+	"talon": {"name": "Talon", "desc": "Heavy bolt-action sniper rifle. Hits much harder than the Lancer: one to the head goes through an Old Helmet.", "short": "Talon", "kind": "weapon", "slot": "primary", "rarity": "rare", "w": 5, "h": 1, "stack": 1, "value": 26000, "durability": 400,
+		"model": "talon", "ammo": "sniper_ammo", "auto": false, "cycle": "bolt", "damage": 90, "head": 1.92, "rpm": 44, "mag": 5, "reload": 2.3,
+		"spread": 0.03, "hip_spread": 2.8, "move_spread": 2.9, "ads_time": 0.37, "ads_fov": 45.0,
+		"bloom": 0.0, "max_bloom": 0.0, "recoil": 5.0, "recoil_yaw": 0.4, "noise": 60.0, "falloff": [80.0, 200.0, 0.85], "flash": 1.2, "shot_db": -2.0, "shot_pitch": 1.1,
 		"slots": ["scope", "barrel", "grip", "mag"]},
 	# Attachments (0.15.1, owner's plan): each goes in one slot type of a gun ("slots" on the gun) and its "mult"
 	# stats multiply the gun's (ItemDB.weapon_stats). "fits" (optional) limits it to those guns. "reticle": what you
@@ -105,7 +109,7 @@ const ITEMS := {
 	"scope_4x": {"name": "4x Scope", "short": "4x", "desc": "Brings far targets close. Slower to aim.", "kind": "attachment", "rarity": "rare",
 		"w": 2, "h": 1, "stack": 1, "value": 1500, "slots": ["scope"], "mult": {"ads_time": 1.2}, "set": {"ads_fov": 30.0}, "reticle": "scope"},
 	"scope_8x": {"name": "8x Scope", "short": "8x", "desc": "A sniper's scope. Huge zoom, slow to aim.", "kind": "attachment", "rarity": "epic",
-		"w": 2, "h": 1, "stack": 1, "value": 3000, "slots": ["scope"], "fits": ["sniper", "arclight"], "mult": {"ads_time": 1.3}, "set": {"ads_fov": 14.0}, "reticle": "scope"},
+		"w": 2, "h": 1, "stack": 1, "value": 3000, "slots": ["scope"], "fits": ["sniper", "talon", "arclight"], "mult": {"ads_time": 1.3}, "set": {"ads_fov": 14.0}, "reticle": "scope"},
 	"suppressor": {"name": "Suppressor", "short": "Supp", "desc": "Your shots are heard half as far. A little less kick.", "kind": "attachment", "rarity": "rare",
 		"w": 2, "h": 1, "stack": 1, "value": 1800, "slots": ["barrel"], "fits": ["pistol", "viper", "ak", "reaper", "smg", "hornet", "sniper", "talon", "arclight"], "mult": {"noise": 0.5, "recoil": 0.95, "recoil_yaw": 0.95}, "quiet": true, "tier": 2},
 	"choke": {"name": "Choke", "desc": "Shotgun muzzle. Keeps the pellets tighter.", "kind": "attachment", "rarity": "uncommon",
@@ -358,6 +362,12 @@ static func value(id: String) -> int:
 
 static func kind(id: String) -> String:
 	return ITEMS[id]["kind"]
+
+
+## "Tier 2 · Standard" for a gun (GUN_TIERS).
+static func gun_tier(id: String) -> String:
+	var tier: Array = GUN_TIERS[ITEMS[id]["rarity"]]
+	return "Tier %d · %s" % tier
 
 
 static func color(id: String) -> Color:
