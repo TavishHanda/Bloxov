@@ -354,7 +354,7 @@ def pier(m, row, conts):
     elif col == "metal" and not row["pitch"]:    # the grain gallery's steel floor and balcony
         m.box(c, s, lambda n, mid, q: "rip_deck" if n[1] > 0.7 else "rip_steel_in")
     elif col == "metal":
-        m.box(c, s, R.ramp_style, yaw=row["yaw"], pitch=row["pitch"])
+        R.stair_flight(m, row)
     elif col == "wood" and s[1] > 1.0 and not row["pitch"]:
         m.box(c, s, crate_style)
     else:

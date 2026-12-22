@@ -877,12 +877,42 @@ def deck_style(m, row, top="rip_deck", under="rip_steel_in"):
     return style
 
 
-def ramp_style(n, mid, corners):
-    if n[1] > 0.5:
-        return ("rip_ramp", uv_world(4.0))
-    if n[1] < -0.5:
-        return ("rip_iron", uv_world())
-    return ("rip_yellow", uv_world(1.0))
+def stair_flight(m, row, tread="rip_deck", riser="rip_steel_in", stringers=True):
+    """A gray-box ramp drawn as a flight of stairs, as Frontlines does (0.40.55, owner: "a lot more of the ramps ...
+    textured as stairs ... keep them as a smooth movement"). People still walk the smooth ramp: each tread sits where
+    the ramp passes through its middle, so feet are never more than half a step off. Yellow nosings, paler risers, a
+    plate up each open side."""
+    c, s, yaw, pitch = row["pos"], row["size"], row["yaw"], row["pitch"]
+    ends = [v_add(c, mb.rot((0.0, s[1] / 2, e * s[2] / 2), yaw, pitch)) for e in (-1, 1)]
+    lo, hi = sorted(ends, key=lambda p: p[1])                     # the walked line, foot to top
+    run, rise = math.hypot(hi[0] - lo[0], hi[2] - lo[2]), hi[1] - lo[1]
+    fx, fz = (hi[0] - lo[0]) / run, (hi[2] - lo[2]) / run         # the way up
+    rx, rz = -fz, fx                                              # across
+    n = max(2, round(rise / (0.2 if rise / run > 0.25 else 0.13)))   # (low steps on the gentle runs, not metre-deep ones)
+    tread_d, step = run / n, rise / n
+
+    def pt(along, y, side):
+        return (lo[0] + fx * along + rx * side, y, lo[2] + fz * along + rz * side)
+
+    def quad(a, b, n_, mt):                                       # a, b: (along, y) of its near and far (or low and high) edge
+        m.b.poly([pt(a[0], a[1], -w), pt(a[0], a[1], w), pt(b[0], b[1], w), pt(b[0], b[1], -w)], n_, mt, uv_world())
+    w = s[0] / 2
+    nose = 0.06
+    for k in range(n):
+        y = lo[1] + step * (k + 0.5)
+        a0 = tread_d * k
+        quad((a0, lo[1] if k == 0 else y - step), (a0, y - 0.04), (-fx, 0.0, -fz), riser)
+        quad((a0, y - 0.04), (a0, y), (-fx, 0.0, -fz), "rip_yellow")      # (the nosing's face: what you see from below)
+        quad((a0, y), (a0 + nose, y), (0.0, 1.0, 0.0), "rip_yellow")
+        quad((a0 + nose, y), (a0 + tread_d, y), (0.0, 1.0, 0.0), tread)
+    # the underside, along the slope
+    m.box(c, s, lambda nn, mid, q: "rip_iron" if nn[1] < -0.5 else None, yaw=yaw, pitch=pitch)
+    for side in (-1, 1):
+        at = [v_add(c, mb.rot((side * (s[0] / 2 - 0.03), 0.3, t * s[2]), yaw, pitch)) for t in (-0.3, 0.0, 0.3)]
+        if not stringers or all(m.inside(p) for p in at):         # (up against a wall: nothing to see)
+            continue
+        m.box(v_add(c, mb.rot((side * (s[0] / 2 - 0.03), 0.08, 0.0), yaw, pitch)), (0.06, s[1] + 0.16, s[2]),
+              mat("rip_iron"), yaw=yaw, pitch=pitch, cull=False)
 
 
 def rail_style(top="rip_yellow", side="rip_yellow"):
@@ -1394,7 +1424,7 @@ def build(name="leviathan_hull"):
             container(m, row, conts)
             conts += 1
         elif k == "ramp":
-            m.box(row["pos"], row["size"], ramp_style, yaw=row["yaw"], pitch=row["pitch"])
+            stair_flight(m, row)
         elif k == "drawworks":
             drawworks(m, row)
         elif k == "slab":
@@ -2520,7 +2550,7 @@ def build_tower(name="bridge_tower"):
         elif row.get("kind"):
             t_prop(m, row)
         elif row["pitch"]:
-            m.box(row["pos"], row["size"], ramp_style, yaw=row["yaw"], pitch=row["pitch"])
+            stair_flight(m, row, stringers=False)
         elif col == "wall":
             tower_wall(m, row, skirts)
         elif col in ("metal", "concrete", "roof"):

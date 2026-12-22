@@ -234,22 +234,19 @@ def boat_piece(m, row):
 
 
 def ramp_rail(m, row):
-    """(ship detail pass) A rail down a ramp's open side: its box is a 1 m slab along the slope; drawn as a yellow top
-    rail, a mid rail and a kick plate along the slope, with posts every 1.5 m."""
+    """(ship detail pass) A rail down a ramp's open side, or along a landing's edge: its box is a 1 m slab under the top
+    line; drawn as a yellow top rail, a mid rail and a kick plate, with posts every 1.5 m. (0.40.55) Every bar starts
+    and stops straight above the ends of the line, so a stair's rail meets the landing's at the top."""
     c, s, yaw, pitch = row["pos"], row["size"], row["yaw"], row["pitch"]
-    up = mb.rot((0.0, 1.0, 0.0), yaw, pitch)
+    top = R.v_add(c, mb.rot((0.0, s[1] / 2, 0.0), yaw, pitch))     # the middle of the top line
     al = mb.rot((0.0, 0.0, 1.0), yaw, pitch)
-    h = s[1]
-    for off, th, mt in ((h / 2 - 0.04, 0.07, "rip_yellow"), (0.0, 0.05, "rip_yellow"), (-h / 2 + 0.08, 0.16, "rip_iron")):
-        m.box((c[0] + up[0] * off, c[1] + up[1] * off, c[2] + up[2] * off), (0.06, th, s[2]), mat(mt), yaw=yaw, pitch=pitch,
-              cull=False)
+    for drop, th, mt in ((0.035, 0.07, "rip_yellow"), (0.5, 0.05, "rip_yellow"), (0.92, 0.16, "rip_iron")):
+        m.box((top[0], top[1] - drop, top[2]), (0.06, th, s[2]), mat(mt), yaw=yaw, pitch=pitch, cull=False)
     n = max(2, int(s[2] // 1.5) + 1)
     for k in range(n):
-        t = -s[2] / 2 + 0.05 + (s[2] - 0.1) * k / (n - 1)
-        p = (c[0] + al[0] * t, c[1] + al[1] * t, c[2] + al[2] * t)
-        lo = p[1] - up[1] * h / 2
-        hi = p[1] + up[1] * h / 2
-        m.box((p[0], (lo + hi) / 2, p[2]), (0.07, hi - lo, 0.07), mat("rip_yellow"), cull=False)
+        t = -s[2] / 2 + 0.035 + (s[2] - 0.07) * k / (n - 1)
+        y = top[1] + al[1] * t
+        m.box((top[0] + al[0] * t, y - 0.5, top[2] + al[2] * t), (0.07, 1.0, 0.07), mat("rip_yellow"), cull=False)
 
 
 def details(m):
@@ -352,6 +349,8 @@ def build_south(name="south_port"):
             R.t_prop(m, row)
         elif kind == "ramp_rail":
             ramp_rail(m, row)
+        elif kind == "rail_bar":
+            m.box(row["pos"], row["size"], mat("rip_yellow"), yaw=row["yaw"], pitch=row["pitch"], cull=False)
         elif kind == "boxcar":
             boxcar(m, row)
         elif kind in ("ac_unit", "vent", "roof_tank"):

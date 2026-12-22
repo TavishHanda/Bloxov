@@ -1163,7 +1163,7 @@ def build_lab(name="site_zero"):
         elif k == "tower_prop":
             R.t_prop(m, row)          # (R._against is this script's against() while this runs)
         elif k == "ramp":
-            m.box(row["pos"], row["size"], R.ramp_style, yaw=row["yaw"], pitch=row["pitch"])
+            R.stair_flight(m, row)
         elif k == "trunk":
             m.box(row["pos"], row["size"], lambda n, mid, q: ("rip_iron", uv_world(1.0)) if abs(n[1]) > 0.7 else "rip_steel_in")
         elif k == "rail":
