@@ -8217,6 +8217,21 @@ func _section_riptide() -> void:
 				if ship_space.intersect_ray(over).is_empty() == (up < 1.0):
 					rail_gaps.append([at_z, up])
 	_check(rail_gaps.is_empty(), "the boat doors' stairs have one rail from foot to landing (%s)" % [rail_gaps])
+	# (0.40.58) the AI can still climb the stairs with rails on: from the floor to the deck above, a path gets there
+	var stair_nav: NavBaker = null
+	for n in world.raid.find_children("*", "NavigationRegion3D", true, false):
+		if n is NavBaker:
+			stair_nav = n
+	if stair_nav != null and not stair_nav.is_baked:
+		await stair_nav.baked
+	for i in 5: await physics_frame
+	var cut_off := []
+	for stair: Array in [["gangway", Vector3(17, 1.5, 0), Vector3(35, 4, 0)], ["customs hall", Vector3(-72, 2.5, -4), Vector3(-54, 7, 0)],
+			["cannery", Vector3(-128, 2.5, -135), Vector3(-137, 7, -148)], ["boat door", Vector3(62, -4, -60), Vector3(62, 1, -84)]]:
+		var way_up := NavigationServer3D.map_get_path(stair_nav.get_navigation_map(), stair[1], stair[2], true) if stair_nav != null else PackedVector3Array()
+		if way_up.is_empty() or way_up[-1].distance_to(stair[2]) > 1.5:
+			cut_off.append(stair[0])
+	_check(cut_off.is_empty(), "the AI has a way up Riptide's railed stairs (cut off: %s)" % [cut_off])
 	# Swimming (0.33.6): the sea is deep water with ladders down into it (tools/riptide_swim.gd swims to each one)
 	var swim_zones := world.raid.find_children("Swim*", "Area3D", true, false).filter(func(n: Node) -> bool: return n is SwimZone)
 	var water_ladders := world.raid.find_children("Ladder*", "Area3D", true, false).filter(func(n: Node) -> bool:

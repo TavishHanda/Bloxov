@@ -20,7 +20,15 @@ The owner (2026-12-22) liked the idea of a super AI PMC named after the old kill
   sells for about $71,000 and has a new item, **Bloxov's Dog Tag** ($12,000). He counts as a PMC kill for quests and XP.
 - Nobody can sign up as "Bloxov".
 - In test fights (36 each) against a scripted player he won 13; an ordinary AI PMC won 3.
-- Net version 42 (a new item and a new enemy).
+- Net version 43 (a new item and a new enemy).
+
+## 0.40.58 (Riptide: rails on the last open stairs)
+The owner said yes to railings on the three stairs that still had none ("if you feel like it would be good and match").
+- The gangway up to the ship (both sides, joining the ship's own rail), the customs hall's stair and the cannery's
+  office stair, in the same yellow bars. The holes in the floor over the two indoor stairs are railed too.
+- The cannery's stair stopped 2 m short of the office deck, so you had to step off it sideways: it has a top landing now.
+- The customs hall's stair moved 1 m east and is 0.2 m wider, so the AI still gets round the foot of the new rail and up.
+- Navigation re-baked. **Net version 42** (the rails and the landing are solid).
 
 ## 0.40.57 (Bosses answer snipers)
 The owner (2026-12-22), about Raijin taking shots from far away without doing anything, picked "Come at you, or get out
