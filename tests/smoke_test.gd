@@ -10330,10 +10330,14 @@ func _section_pmc_fights_ai() -> void:
 	scav = _spawn(SCAV_SCENE, center) as Scav
 	scav.sight_range = 0.5
 	_face_off(bot, scav, center, 20.0)
+	# (its shots land, and up to 30 s, as the scav's above: on luck alone about 1 fight in 90 went 10 s without a hit)
+	bot.accuracy_near = 1.0
+	bot.accuracy_far = 1.0
+	bot.opening_shot_accuracy = PackedFloat32Array()
 	var scav_hp := scav.health.current
 	await _ticks_until(func() -> bool: return bot.state in [Scav.State.ALERT, Scav.State.ENGAGE], 240)
 	_check(bot._target == scav and bot.state in [Scav.State.ALERT, Scav.State.ENGAGE], "an AI PMC spots a scav and goes for it")
-	await _ticks_until(func() -> bool: return scav.health.current < scav_hp, 600)
+	await _ticks_until(func() -> bool: return scav.health.current < scav_hp, 1800)
 	_check(scav.health.current < scav_hp and scav._target == bot and scav.state in [Scav.State.ALERT, Scav.State.ENGAGE],
 		"the bot's shots hurt the scav (%d -> %d HP) and the scav turns on it" % [scav_hp, scav.health.current])
 	scav.free()
@@ -13023,13 +13027,14 @@ func _section_patrol() -> void:
 	var farthest := 0.0
 	var top_speed := 0.0
 	# Only while it's unaware (left long enough it may well wander into view of the player and react).
-	for i in 60 * 20:
+	# (20 s, or up to 40 s when its first stop happened to be a close one: it got 14 m once on CI)
+	for i in 60 * 40:
 		await physics_frame
-		if scav.state != Scav.State.IDLE:
+		if scav.state != Scav.State.IDLE or (i >= 60 * 20 and farthest > 15.0):
 			break
 		farthest = maxf(farthest, scav.global_position.distance_to(start))
 		top_speed = maxf(top_speed, Vector2(scav.velocity.x, scav.velocity.z).length())
-	_check(farthest > 15.0, "an unaware scav patrols away from its spawn (%.0f m in 20 s)" % farthest)
+	_check(farthest > 15.0, "an unaware scav patrols away from its spawn (%.0f m)" % farthest)
 	_check(top_speed > 1.7 and top_speed < scav.move_speed, "it patrols at a walking pace (%.1f m/s)" % top_speed)
 	scav.queue_free()
 	# 0.12.31 (owner): a zone can keep its AI out of part of it (the town's scavs stay away from the town hall and the

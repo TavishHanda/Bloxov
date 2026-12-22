@@ -17,6 +17,7 @@ when they put the medium one back on "all the stuff in the medium backpack that 
   container had this, not only bodies with backpacks.
 - A body you asked for just before one someone else had open is let go, so others can loot it.
 - Test: online backpack swaps with late answers, there and back, counting every item on both sides. No net version change.
+- Test: the scav patrol and bot-against-scav checks no longer fail now and then on bad luck.
 
 ## 0.40.68 (Assault gear only off Raijin)
 The owner (2026-12-22): "Volt can't drop the assault armor or assault helmet because that's only from Raijin."
