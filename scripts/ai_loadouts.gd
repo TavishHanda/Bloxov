@@ -161,7 +161,7 @@ static func pmc_helmet(seed_value: int) -> String:
 	return roll_weighted(kit["helmets"], rng)
 
 
-## The armor and the backpack an AI PMC with this id wears ("" = none). Like its helmet, only the id decides (0.40.72), so
+## The armor and the backpack an AI PMC with this id wears ("" = none). Like its helmet, only the id decides (0.40.73), so
 ## every screen shows what it really has on.
 static func pmc_armor(seed_value: int) -> String:
 	return _kit_roll(seed_value, "armor", 104729)

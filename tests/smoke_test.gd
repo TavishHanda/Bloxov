@@ -4082,6 +4082,14 @@ func _section_hideout() -> void:
 	_check(hideout_inv.equipped("primary") != null and hideout.screen.visible, "hideout shows your loadout and stash")
 	var version: String = ProjectSettings.get_setting("application/config/version")
 	_check(hideout._version_label.text == "v" + version, "hideout shows the version (%s)" % hideout._version_label.text)
+	# 0.40.72 (owner: the SHOP apart from the game buttons): money and SHOP, the gap, then everything about playing.
+	var top: Node = hideout._traders_button.get_parent()
+	var gap_at := 0
+	for item: Node in top.get_children():
+		if item is Control and (item as Control).size_flags_horizontal == Control.SIZE_EXPAND_FILL:
+			gap_at = item.get_index()
+	_check(hideout._shop_button.get_index() < gap_at and hideout._traders_button.get_index() > gap_at
+		and hideout._raid_button.get_index() > gap_at, "SHOP sits with the money, the game buttons across the gap")
 	# 0.19.6 (Glow look, bigger cells): the inventory screen with the trader column still fits the 1280 px wide screen,
 	# and a long name on a 1-cell tile ("Bandage") fits its tile instead of being cut off.
 	var columns_width: float = hideout.screen._columns.get_combined_minimum_size().x
@@ -4932,6 +4940,10 @@ func _section_keybinds() -> void:
 	_check(Keybinds.refusal(ctrl, true) != "" and Keybinds.refusal(ctrl, false) == "" and Keybinds.refusal(esc, false) != ""
 		and Keybinds.refusal(wheel, false) != "" and Keybinds.refusal(mouse4, true) == "",
 		"Ctrl is refused in the browser only; Escape and the wheel never; mouse 4 is fine")
+	wheel.pressed = true
+	mouse4.pressed = true
+	_check(not Keybinds.is_click(wheel) and Keybinds.is_click(mouse4), "scrolling a menu isn't a click to get back in (0.40.72)")
+	mouse4.pressed = false
 	_check(Keybinds.bind("crouch", mouse4)["ok"] and Keybinds.cap("crouch") == "M4", "crouch on mouse 4 (key cap M4)")
 	# Saved with the settings, and a hand-made file can't double keys up or sneak in refused ones.
 	var text := GameSettings.save_text()
@@ -7154,7 +7166,7 @@ func _section_pvp() -> void:
 	_check(c1._sent_parts == said_parts, "the same parts aren't sent again")
 	c1_carried.erase("heavy_suppressor")
 	c1.send_gun_parts("", {})
-	# What a player wears (0.40.72): the others hear it, only real gear in its own place.
+	# What a player wears (0.40.73): the others hear it, only real gear in its own place.
 	c1.send_gear(["armor_heavy", "helmet_good", "backpack_large"])
 	await _until(func() -> bool: return c2.remote_gear.has(c1_id))
 	_check(c2.remote_gear.get(c1_id) == ["armor_heavy", "helmet_good", "backpack_large"], "a player's armor, helmet and backpack reach the others (%s)" % [c2.remote_gear.get(c1_id)])
@@ -7303,7 +7315,7 @@ func _section_online_ai() -> void:
 		"their shot flashes at their gun's muzzle, sized like our own")
 	other_body._process(0.1)
 	_check(not their_flash.visible, "and the flash is gone a moment later")
-	# Their armor, helmet and backpack are on their body, over the outfit (0.40.72).
+	# Their armor, helmet and backpack are on their body, over the outfit (0.40.73).
 	WornGear.dress_headless = true
 	var worn_on := func() -> int: return other_body.model.find_children("Worn*", "MeshInstance3D", true, false).size()
 	Network.main.remote_gear[77] = ["armor_heavy", "helmet_good", "backpack_large"]
@@ -7318,7 +7330,7 @@ func _section_online_ai() -> void:
 	_check(all_on > helmet_only and helmet_only >= 1 and worn_on.call() == 0, "another player's gear is on their body and comes off with it (%d, %d, %d pieces)" % [all_on, helmet_only, worn_on.call()])
 	Network.main.remote_gear.erase(77)
 	WornGear.dress_headless = false
-	# What their hands do and the way they move (0.40.72): reloading, off the ground, sideways and backward steps.
+	# What their hands do and the way they move (0.40.73): reloading, off the ground, sideways and backward steps.
 	var pose := other_body.pose
 	var at := 500.0
 	for i in 40:
@@ -10779,7 +10791,7 @@ func _section_pmc_leave() -> void:
 	_check(absf(tiers.light / 4000.0 - 0.5) < 0.03 and absf(tiers.kitted / 4000.0 - 0.35) < 0.03 and absf(tiers.geared / 4000.0 - 0.15) < 0.02
 		and helmet_ok and absf(helmeted / 4000.0 - 0.545) < 0.04,
 		"kit levels by id %s; the same id always gets the same helmet, Geared the Combat Helmet, Light never; %d%% in a helmet" % [tiers, roundi(helmeted / 40.0)])
-	# Its armor and backpack too (0.40.72), so what it wears on every screen is what's on its body.
+	# Its armor and backpack too (0.40.73), so what it wears on every screen is what's on its body.
 	var bot_gear_ok := true
 	for i in 200:
 		var ai := Scav.new()

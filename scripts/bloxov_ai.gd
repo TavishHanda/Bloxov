@@ -8,7 +8,7 @@ extends PmcAI
 ## doesn't steer round other AI and never extracts; how he fights is under "How he plays". He searches places but takes nothing.
 
 const GOLD := Color("d9a520")
-## His armor, helmet and backpack are dyed to match (0.40.72).
+## His armor, helmet and backpack are dyed to match (0.40.73).
 const KIT_BLACK := Color(0.3, 0.3, 0.34)
 ## His gold trim: [joint, size, middle], in the joint's own space (the model faces -Z).
 const TRIM := [

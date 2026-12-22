@@ -352,7 +352,7 @@ func dress_as_character(seed_value: int) -> void:
 
 
 ## Dressed as its character: that model's skin is its whole look (no operator outfit on top).
-## Its kit is on its body too (0.40.72: the armor, helmet and backpack its id rolled on the server).
+## Its kit is on its body too (0.40.73: the armor, helmet and backpack its id rolled on the server).
 func pick_look(seed_value: int) -> void:
 	if not _dressed:
 		super(seed_value)

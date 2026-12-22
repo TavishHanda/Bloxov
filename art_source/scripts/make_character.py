@@ -1049,7 +1049,7 @@ def build_pmc(b):
         for cx in (-0.16, 0.0, 0.16):                                                                   # mag pouches
             p.box((cx - 0.06, d + 0.035, CHEST_Z + 0.08), (cx + 0.06, d + 0.095, CHEST_Z + 0.21), skin)
             p.box((cx - 0.065, d + 0.035, CHEST_Z + 0.21), (cx + 0.065, d + 0.1, CHEST_Z + 0.25), dark)
-        p.box((-0.1, d + 0.035, CHEST_Z + 0.27), (0.1, d + 0.075, CHEST_Z + 0.40.72), skin)                 # admin pouch
+        p.box((-0.1, d + 0.035, CHEST_Z + 0.27), (0.1, d + 0.075, CHEST_Z + 0.40.73), skin)                 # admin pouch
         p.box((-0.06, d + 0.075, CHEST_Z + 0.31), (0.06, d + 0.08, CHEST_Z + 0.39), dark)                 # its patch
         p.box((-0.17, -d - 0.085, CHEST_Z + 0.1), (0.17, -d - 0.04, CHEST_Z + 0.37), skin)                # back pouch
         p.box((-0.17, -d - 0.09, CHEST_Z + 0.37), (0.17, -d - 0.04, CHEST_Z + 0.42), dark)
@@ -1756,7 +1756,7 @@ def build_korr(b):
                 p.box((cx - 0.055, D - 0.01, z), (cx + 0.055, D + 0.05, z + 0.14), d)
                 p.box((cx - 0.015, D + 0.05, z + 0.09), (cx + 0.015, D + 0.055, z + 0.12), "t_brass")
         b.finish(p, "Vest__" + k, "Spine")
-        # The huge frame backpack, taller than his head, with a pot and a lantern. A slot of its own (0.40.72): in a raid it's
+        # The huge frame backpack, taller than his head, with a pot and a lantern. A slot of its own (0.40.73): in a raid it's
         # left off (scripts/worn_gear.gd), so a pack on his back is always a pack he really has.
         p = b.part()
         p.box((-0.3, -D - 0.36, CHEST_Z - 0.1), (0.3, -D - 0.02, SHOULDER_Z + 0.55), "k_pack")
@@ -1906,7 +1906,7 @@ def build_volt_crew(b):
         b.finish(p, "Mark__guard__Leg%s" % side, "Leg" + side)
 
 
-# ---------------------------------------------------------------- worn gear (0.40.72, owner 2026-12-22: "make it visible what
+# ---------------------------------------------------------------- worn gear (0.40.73, owner 2026-12-22: "make it visible what
 # equipment each person" has). The armor, helmets and backpacks of ItemDB as they look on a body, in the colours of their
 # inventory pictures (make_items.py). One model, gear.glb, with every piece on the characters' own joints:
 # "Gear__<item id>" (or "Gear__<item id>__<joint>"). scripts/worn_gear.gd copies the worn pieces onto a character.

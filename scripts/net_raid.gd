@@ -134,7 +134,7 @@ func _process(delta: float) -> void:
 			_send_left = 1.0 / Network.SEND_RATE
 			Network.main.send_state(RemotePlayer.capture(player))
 			send_gun_parts()
-			Network.main.send_gear(RemotePlayer.gear_of(player))   # (0.40.72: only when it changed)
+			Network.main.send_gear(RemotePlayer.gear_of(player))   # (0.40.73: only when it changed)
 		_send_carrying(delta)
 	if Network.main.states_msec != _last_states_msec:
 		_last_states_msec = Network.main.states_msec

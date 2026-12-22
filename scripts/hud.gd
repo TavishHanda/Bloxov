@@ -241,7 +241,7 @@ func _input(event: InputEvent) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	# Clicking anywhere outside the menu panel also resumes.
-	if (menu.visible or resume_pending) and event is InputEventMouseButton and event.pressed:
+	if (menu.visible or resume_pending) and Keybinds.is_click(event):
 		_capture_mouse()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_F3:

@@ -22,7 +22,7 @@ const FLAG_HIT := 512
 ## Which gun they hold (0.18.1, AILoadouts.NET_GUNS index), in the bits from here up, so their model shows it.
 const GUN_SHIFT := 10
 const GUN_MASK := 0xFF
-## What their hands are doing (0.40.72, ACT_*), in the 4 bits from here up. Looks only: the others see them reload, heal,
+## What their hands are doing (0.40.73, ACT_*), in the 4 bits from here up. Looks only: the others see them reload, heal,
 ## drink, throw, stab, vault, swim or revive.
 const ACT_SHIFT := 18
 const ACT_MASK := 0xF
@@ -38,7 +38,7 @@ const ACT_KNIFE := 9
 const ACT_VAULT := 10
 const ACT_SWIM := 11
 const ACT_REVIVE := 12
-## Off the ground (jumping or falling; 0.40.72). Looks only.
+## Off the ground (jumping or falling; 0.40.73). Looks only.
 const FLAG_AIR := 1 << 22
 
 const BODY_SIZE := Vector3(0.8, 1.35, 0.6)

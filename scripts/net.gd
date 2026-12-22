@@ -205,7 +205,7 @@ var enemies_msec := 0
 var remote_parts := {}
 ## Client: the held gun and parts we last told the server (send_gun_parts sends only a change).
 var _sent_parts := ""
-## Client: what each other player in our raid has on, as the server last relayed it (0.40.72, sent only when it changes): peer
+## Client: what each other player in our raid has on, as the server last relayed it (0.40.73, sent only when it changes): peer
 ## -> [armor, helmet, backpack] item ids, "" = none. Their bodies wear it (RemotePlayer.gear). Looks only.
 var remote_gear := {}
 ## Client: the gear we last told the server (send_gear sends only a change).
@@ -824,7 +824,7 @@ func _player_parts(peer: int, weapon: String, parts: Dictionary) -> void:
 		remote_parts[peer] = [weapon, parts]
 
 
-## What a player has on: [armor, helmet, backpack] item ids (0.40.72, sent when it changes, `send_gear`). Only real gear in its
+## What a player has on: [armor, helmet, backpack] item ids (0.40.73, sent when it changes, `send_gear`). Only real gear in its
 ## own slot goes on to the rest of the raid, to show on their body. Looks only: what a hit does never comes from this.
 @rpc("any_peer", "call_remote", "reliable")
 func _gear(worn: Array) -> void:

@@ -1,5 +1,5 @@
 class_name WornGear
-## The armor, helmet and backpack a character has on, shown on its model (0.40.72, owner 2026-12-22: "it's kind of important
+## The armor, helmet and backpack a character has on, shown on its model (0.40.73, owner 2026-12-22: "it's kind of important
 ## that we make it visible what equipment each person online" has: "what backpack, what armor, what gun they're holding,
 ## all that stuff needs to match"). Every piece is in one model, assets/models/characters/gear.glb
 ## (art_source/scripts/make_character.py, build_gear), on the same joints as the characters.
