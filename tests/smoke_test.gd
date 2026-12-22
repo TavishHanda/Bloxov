@@ -8875,6 +8875,27 @@ func _section_park() -> void:
 	var ground: Material = blocks.get("ground_material")
 	_check(drawn == 0 and ground != null and ground.resource_name == "park_ground",
 		"the park's gray boxes are collision only (%d still drawn), its ground on the park ground shader" % drawn)
+	# The park sweep (owner, 2026-12-22): "there's an invisible wall, and you can just walk through and there's nothing",
+	# "hitboxes ... actually matching as it visually shows", "the extracts are way too in the open".
+	_check(blocks.shaped_indices.size() > 3 * 50000 and blocks.shot_indices.size() > 3 * 5000,
+		"the park's hitboxes follow its models (%d shaped triangles, %d for shots only; art_source/park_shapes.json)"
+			% [blocks.shaped_indices.size() / 3, blocks.shot_indices.size() / 3])
+	var solid := TriangleMesh.new()
+	solid.create_from_faces((blocks as BoxMap)._solid_faces([]))
+	var bay := solid.intersect_segment(Vector3(-14, -2.5, -26), Vector3(-14, -12, -26))
+	_check(not bay.is_empty() and absf((bay.position as Vector3).y + 4.0) < 0.05,
+		"the staff tunnel's stairwell has a floor on both sides of its stairs (%s)" % [bay.get("position")])
+	var open_extracts := []
+	for extract: Node3D in map.get_node("Extracts").get_children():
+		var eye := extract.position + Vector3(0, 1.3, 0)
+		var covered := 0
+		for k in 72:
+			var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * k / 72.0)
+			if not solid.intersect_segment(eye, eye + way * 15.0).is_empty():
+				covered += 1
+		if covered < 36:
+			open_extracts.append("%s %d%%" % [extract.name, covered * 100 / 72])
+	_check(open_extracts.is_empty(), "every park extract has cover within 15 m on half its sides or more (%s)" % [open_extracts])
 	map.free()
 
 
