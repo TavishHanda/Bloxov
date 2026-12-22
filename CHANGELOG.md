@@ -16,7 +16,7 @@ in your inventory, it'll show you the dropped items, and then when you walk past
   updating as you walk. Drag things off it or onto it; TAKE ALL takes what you have room for. While you loot something it's
   under what you're looting. The use key on a dropped item opens it.
 - Bodies and containers are searched as before, with the same layout.
-- Online everyone sees the same items; if two players grab one at once, the first gets it. Net version 55.
+- Online everyone sees the same items; if two players grab one at once, the first gets it. Net version 56.
 - New: `scripts/ground_item.gd`, `ground_item_look.gd`, `ground_list.gd`; models from `art_source/scripts/make_ground_items.py`
   (about 1.7 MB, downloaded in the background with the maps). Pictures: `tools/ground_items_view.gd`.
 
