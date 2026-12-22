@@ -297,7 +297,7 @@ func _look_out(eye: float, delta: float) -> void:
 
 ## The gun in first person: the one they have out, with its parts, moved up to the eye as they aim.
 func _hold_gun(flags: int, delta: float) -> void:
-	var index := flags >> Hitbox.GUN_SHIFT
+	var index := Hitbox.gun_of(flags)
 	var id := ""
 	if flags & Hitbox.FLAG_ARMED and not flags & Hitbox.FLAG_DOWNED and index < AILoadouts.NET_GUNS.size():
 		# (the pistol is gun 0: FLAG_ARMED says they hold one)

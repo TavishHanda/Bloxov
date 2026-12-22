@@ -1,6 +1,6 @@
 class_name ArmBob
 extends RefCounted
-## How your first-person arms move as you walk and sprint (0.40.70, owner: it looked "so flat"): the gun and its
+## How your first-person arms move as you walk and sprint (0.40.74, owner: it looked "so flat"): the gun and its
 ## hands, the bare fists (fist_hands.gd) and a held item (HandItem) swing with each step, in time with the camera's
 ## own step dip. OPTIONS / pause menu "Arm bob" turns it off (GameSettings.arm_bob), back to the small old wobble.
 ## Looks only: aim, spread and recoil never see it. (The owner did not want any more head bob.)

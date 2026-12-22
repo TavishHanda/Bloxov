@@ -19,7 +19,7 @@ the .glb sits on the gun model's origin:
   grab_R, grab_L    a fist round something about a can wide (0.40.15: grenades, drinks, meds, scripts/hand_item.gd)
   small_R, small_L  a fist round something thin (the knife's grip, a grenade's pin ring)
               Each fist holds a thing standing along y through the model's origin (so -origin from the wrist).
-  bare_R, bare_L    a fist clenched on nothing (0.40.70: your fists with no gun, scripts/fist_hands.gd)
+  bare_R, bare_L    a fist clenched on nothing (0.40.74: your fists with no gun, scripts/fist_hands.gd)
   palm_L      the left hand open, palm up: a thing sits on top of it at the model's origin
   item_<name> the things held (grenade, pin, can, pills, bandage, medkit, trauma_kit, syringe, gauze, knife), each
               with its origin where the hand holds it

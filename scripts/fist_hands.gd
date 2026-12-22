@@ -1,6 +1,6 @@
 class_name FistHands
 extends Node3D
-## Your bare fists, up in front of you while you have no gun (0.40.70, owner). Looks only: there is no punching (V is
+## Your bare fists, up in front of you while you have no gun (0.40.74, owner). Looks only: there is no punching (V is
 ## still the knife). Lives under the player's camera; they drop out of view whenever the hands are doing something else
 ## (knife, heal, grenade, ladder, water, downed...). Hands from hands.glb (HandItem.load_hands: bare_R/L, ArmR/L).
 
