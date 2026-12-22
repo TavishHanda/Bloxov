@@ -20,6 +20,8 @@ var _yours: GridContainer
 var _box: GridContainer
 var _yours_empty: Label
 var _hand_in: Button
+## Shown when a gun in the box has attachments or rounds in it: they go with it (0.40.56, owner).
+var _warning: Label
 
 
 func _init() -> void:
@@ -62,6 +64,11 @@ func _init() -> void:
 	_yours_empty.add_theme_font_size_override("font_size", 14)
 	(left[1] as VBoxContainer).add_child(_yours_empty)
 	_box = _column(columns, "TRADER'S BOX")[0]
+	_warning = Label.new()
+	_warning.text = "A gun's attachments and loaded rounds go with it. Take them off first to keep them."
+	_warning.add_theme_font_size_override("font_size", 14)
+	_warning.add_theme_color_override("font_color", HudStyle.BRASS)
+	box.add_child(_warning)
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_END
 	buttons.add_theme_constant_override("separation", 10)
@@ -176,6 +183,7 @@ func refresh() -> void:
 		if offered.has(stack):
 			_box.add_child(_tile(stack, offered[stack], take_back.bind(stack), true))
 	_yours_empty.visible = not any
+	_warning.visible = offered.keys().any(func(s: ItemStack) -> bool: return s.loaded > 0 or not s.attachments.is_empty())
 	var n := boxed()
 	_hand_in.text = "HAND IN %d/%d" % [n, need]
 	_hand_in.disabled = n == 0

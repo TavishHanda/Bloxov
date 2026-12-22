@@ -23,6 +23,8 @@ var extract_used := ""
 ## Its node name ("Highway"), for quests.
 var extract_used_id := ""
 var loot_value := 0
+## What we came in with was worth this much: "Extract with $X" quests count what we gained (0.40.56, as in PvP).
+var _kit_worth := 0
 ## "Name xN" lines describing what the player had when the raid ended.
 var loot_summary: PackedStringArray = []
 ## The same loot for the end screen's pictures (0.40.7): [[item id, count, title], ...].
@@ -35,6 +37,7 @@ func _ready() -> void:
 	player.health.died.connect(_on_player_died)
 	_set_leave_warning(true)
 	Quests.raid_started()
+	_kit_worth = OnlineProfile.worth(Profile.capture_inventory(player.inventory))
 	Music.sting(&"raid")
 
 	# Where your extracts are picked from: your squad's spawn marker online (0.17.13, owner: a duo got different
@@ -175,11 +178,16 @@ func _set_leave_warning(on: bool) -> void:
 		JavaScriptBridge.eval("window.onbeforeunload = %s;" % ("function(e){e.preventDefault(); e.returnValue=''; return '';}" if on else "null"), true)
 
 
+## How much more what you carry is worth than what you came in with.
+func gained() -> int:
+	return maxi(OnlineProfile.worth(Profile.capture_inventory(player.inventory)) - _kit_worth, 0)
+
+
 func _finish() -> void:
 	_set_leave_warning(false)
 	_tally_loot()
 	_character_ended()
-	Quests.raid_ended(result == "extracted", loot_value, extract_used_id)
+	Quests.raid_ended(result == "extracted", gained(), extract_used_id)
 	_save_to_profile()
 	ended.emit(result)
 

@@ -7,6 +7,20 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.56 (Hands full)
+The owner (2026-12-22) picked "Build items 1 to 11" from the big sweep's list of gameplay choices.
+- **One thing at a time:** healing or drinking stops a reload. Climbing, vaulting or swimming stops one too, and a ladder
+  or deep water stops a heal. No rounds are lost and you keep the med, also when you're downed partway through using it.
+- **Gun swaps:** each gun waits out its own last shot, so the pistol comes out in the normal swap time after a
+  bolt-action shot (it waited for the rifle's bolt, up to 1.5 s). Swapping back doesn't skip the bolt.
+- **Phones:** hold an item still, then let go, for its options (use, split, sell, drop). The hint lines say so.
+- **Hand-in window:** warns when a gun in the box has attachments or rounds, which go with it.
+- **Jobs:** "Extract with $10,000 / $25,000" counts what you gained in the raid in PvE too, not the gear you brought.
+- **Bandage:** its text no longer talks about bleeding (there is none).
+- **AI PMCs:** out of sight of an AI they aren't allowed to chase, they get on with their raid after 8 s instead of standing
+  there up to a minute (players: as before). They stay away from Riptide's three bosses and Volt's tower too.
+- **The Park:** all 7 Raiders come: 2 at the start, 2 at 3:20, 2 at 6:40, 1 at 9:00 (only 5 came before).
+
 ## 0.40.55 (Riptide: real stairs, railings that meet)
 The owner: on Riptide "there's a railing on the actual floor and the second floor going out and not actually connecting
 to the ramp"; "a lot more of the ramps to be textured as stairs ... but keep them as a smooth movement"; "the railing on
