@@ -7,14 +7,123 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.40.68 (The Mutt)
+## 0.40.78 (The Mutt)
 The owner (2026-12-22): picked "Build it, call it the Mutt" for the missing starter rifle, then asked for its own shape
 instead of a worn Hound.
 - **The Mutt**, a Starter rifle (grey, Ponta level 1, about $12,500): one shot per click, 30 damage, 60 to the head, 260
   rounds a minute, 15 rounds (22 extended). Loses to the Wasp in a room, better than it past 25 m, always behind the Hound.
-- Its own look: a home-made pipe rifle. Takes the Hound's attachments and Rifle Rounds, which Ponta now sells at level 1.
+- Its own look: a home-made bullpup of bare, rusty sheet metal. Takes the Hound's attachments and Rifle Rounds, which Ponta now sells at level 1.
 - Found in lockers and the gun store. No enemy carries one yet.
-- Net version 49 (new item, trader stock).
+- Net version 53 (new item, trader stock).
+
+## 0.40.77 (Raid background noise)
+The owner (2026-12-22) asked for some noise in the back during raids, with a way to mute it.
+- Raids have a steady, quiet sound of open air. It is fainter indoors and dips in fights, like the rest of the ambience.
+- The old wind was mostly too deep for laptop and phone speakers, so raids could sound silent. It is still there.
+- Mute it with the **Ambience** slider (OPTIONS, or MIX next to Volume in the pause menu).
+
+## 0.40.76 (True hitboxes)
+The owner (2026-12-22): "change the ramps to stairs where they make sense", on Riptide too, and hitboxes on "every model and
+material on all the maps ... actually matching as it visually shows ... as pixel perfect as possible". The park had its turn in 0.40.75.
+- **Riptide hitboxes:** tanks, reels, drums, shelves, railings, cranes and pipes collide with the shape you see, and shots go
+  through the gaps you can see through. Beams and pipes overhead stop shots now. Mismatches are down by about 75%.
+- **Riptide stairs:** the footway to the pier, the way onto the first barge and the slipway's scaffold are steps. They still walk
+  smoothly. The cart ramp to the pier stays a ramp.
+- **Frontlines hitboxes:** you stand on the roads, pavements, car parks and track beds instead of 5 to 40 cm inside them. Kerbs,
+  train cars, hay, barriers, canopies, awnings and roof edges are solid where they are drawn. Mismatches are down by about 60%.
+- **Enemies** step up kerbs without stopping at them.
+- Net version up: both maps' collision changed.
+
+## 0.40.75 (Park sweep)
+The owner (2026-12-22): "in the staff tunnel here, there's just like a little area with like no textured place ... you can
+just walk through and there's nothing", a big sweep of the park, more cover at its extracts, stairs where they make sense,
+and hitboxes "as pixel perfect as possible".
+- **The staff tunnel's stairwell** has its missing floor: half of it opened onto nothing. A rail closes the drop at the top.
+- **Cover at every park extract:** buses, hedges and a kiosk at the Main Gate and the Bus Lot, containers, a lorry and
+  barriers at the Service Gate, screens and luggage at the Monorail, windbreaks and crates on the Flume Outflow's pontoon,
+  crates along the Staff Tunnel. The ground people can watch them from is down by about 70%.
+- **Stairs:** the park's steep ramps are drawn as steps and still walk smoothly. Gentle slopes stay ramps.
+- **Hitboxes:** walls, rides, roofs, railings and signs in the park collide with the shape you see. Shots go through the gaps
+  you can see through. Spots where the two disagreed are down by about 90%.
+- Net version up: the park's collision changed.
+
+## 0.40.74 (Arm bob and fists)
+The owner (2026-12-22): walking and sprinting "just looks so flat right now"; bob the arms, not the head, and "when you
+have nothing out ... you should have your fists out in front of you as well". With an option to turn it off.
+- Your gun, hands and held items now swing with each step, more when you sprint, and barely at all while aiming.
+- With no gun you hold both fists up, and they pump as you sprint. Looks only: there's no punching.
+- **Arm bob** in OPTIONS and the pause menu (on by default) turns the swing off, back to the small old wobble.
+
+## 0.40.73 (See what they wear)
+The owner (2026-12-22): make other players' animations "look like proper and natural ... go crazy with that", and make it
+"visible what equipment each person online" has: "what backpack, what armor, what gun they're holding, all that stuff
+needs to match".
+- **Gear shows on the body.** Every armor, helmet and backpack has a model that fits all six characters and every skin
+  (`assets/models/characters/gear.glb`, `scripts/worn_gear.gd`). Other players, AI PMCs and your character in the inventory
+  wear what they really have on. The outfit's hat comes off under a helmet and its vest under an armor.
+- KORR's frame backpack was only decoration: it's left off in raids, so a pack on a back is always a real one.
+- An AI PMC's armor and backpack now come from its id, as its helmet did (same odds), so every screen shows the real ones.
+  Bloxov's kit is dyed black.
+- **Legs:** they step the way someone moves (sideways, diagonally, backward) instead of always running forward, the knee
+  bends on the leg coming through (it used to bend the standing one), and the steps match the speed so feet don't skate.
+- **New to see on others:** jumping, falling and landing, vaulting, swimming, reloading (the magazine comes out), loading
+  shells, bandages and kits, drinks, pills, grenades, knife swings, reviving, the gun's kick, and bringing up another gun.
+- At ease a gun points a little down; it comes level when they aim or shoot. A body tips over when it dies, forward if
+  the last shot came from behind.
+- **Scavs, raiders, bosses and AI PMCs** move the same way, and show patching up and searching with their hands. How they
+  think and fight didn't change.
+- Hitboxes didn't change. The net version is 50.
+
+## 0.40.72 (Menu fixes)
+Three menu things the owner reported (2026-12-22):
+- Scrolling the mouse wheel in the pause menu no longer jumps you back into the game (the wheel counted as a "click to
+  keep playing"). The same in the walkable hideout.
+- Back in the hideout after a raid, the text and HUD are full size again. They stayed tiny until you opened and closed
+  the menu: the hidden stash screen was measuring itself and shrinking everything to fit.
+- SHOP sits on the left with your money, and TRADERS moved over with the other game buttons.
+
+## 0.40.71 (Frontlines swept again)
+The owner (2026-12-22): "can we do one more sweep of frontlines to make sure its all nice, swarm, use subagents".
+Every building, floor, street and field was looked at from eye height, plus checks for invisible walls, doors and holes.
+Looks and one missing hitbox: no layout, loot, cover or AI changes.
+- **Signs:** the letter V looked like a U, so signs read "BLOXOU". It's five pixels wide now on every Frontlines sign, poster and
+  safe. The station's lamp posts no longer stand across its name boards, and the NOVA tags are easier to read.
+- **Soot:** a cloud of black dots hung in the air across the blown-out walls of the diner, the highway gas station and the
+  garage. The soot stays on the wall round the hole now (`scorch_wall`).
+- **Bunker:** you walked straight through the four shelves of supplies under the town hall. They're solid to players now.
+- **Houses:** no toilet sign over a family's bathroom, no patches of upstairs wallpaper over downstairs doors, No. 7's roof
+  is no longer blue gym floor, shutters no longer stand sideways out of the wall, the burnt floor upstairs no longer looks
+  like a black hole, fallen front doors look like doors, and the farmhouse's isn't buried in its porch.
+- **Other buildings:** stone poles in every corner of the bank's rooms, light lines across the barn's end walls, and a
+  wedding arch in loose pieces at the town hall are fixed.
+- **Outside:** the shops' pavement is paved (it was one bare cream slab), the land behind the waterfall slopes down
+  instead of ending in a tall flat wall, no bushes grow through the depot's side tracks, and old tyres have a hole in the
+  middle (they looked like frying pans).
+- **Doors:** shut double doors no longer have a thin gap down the middle (every map and the hideout).
+- Net version 49 (the bunker shelves are solid).
+
+## 0.40.70 (Park gift stalls)
+
+- The park: the little gift stalls no longer have a see-through strip in their walls.
+- The park: stalls and food carts that stood on the paths now stand beside them.
+
+## 0.40.69 (Backpack loot no longer vanishes)
+The owner (2026-12-22): a playtester online put an AI PMC's loot in a medium backpack, dropped it for a small one, and
+when they put the medium one back on "all the stuff in the medium backpack that he looted was gone".
+- **Pressing the open key again while a slow server is still answering can't lose loot any more.** The server answered
+  each press, and the second answer put the body on screen back as it was before the backpack swap just made: the
+  backpack and its loot were on neither side, and the next thing taken made that final on the server. Now a body or crate
+  is asked for once, and only the answer to the last one asked for opens anything (`NetRaid._asks`). Every kind of
+  container had this, not only bodies with backpacks.
+- A body you asked for just before one someone else had open is let go, so others can loot it.
+- Test: online backpack swaps with late answers, there and back, counting every item on both sides. No net version change.
+- Test: the scav patrol and bot-against-scav checks no longer fail now and then on bad luck.
+
+## 0.40.68 (Assault gear only off Raijin)
+The owner (2026-12-22): "Volt can't drop the assault armor or assault helmet because that's only from Raijin."
+- **Volt** wears and drops Heavy Armor and a Combat Helmet now, the same as Bon. He still drops the Arclight and the Storm Cell.
+- His health went from 300 to 360 to make up for the weaker armor, so he takes about as many hits as before.
+- His guards, troops and spotters never carried Assault gear, and no loot roll gives it. A test now checks both.
 
 ## 0.40.67 (Gun tiers)
 The owner (2026-12-22): "We need a proper gun system/structure I think it's missing". Picked "Tiers plus both fixes", then
@@ -35,7 +144,7 @@ asked for the sniper and SMG changes and left the exact numbers to us.
 - **Shotguns:** a blast that hits the head and the body counts each part on its own, head pellets against the helmet and
   body pellets against the armor. One pellet in the head used to take the whole blast past body armor.
 - Shotguns' RANGE bar is shorter, so it still reads below the SMGs'.
-- Enemies' own damage is unchanged. Net version 48 (gun numbers, and the hit message says how much hit the head).
+- Enemies' own damage is unchanged. Net version 53 (gun numbers, and the hit message says how much hit the head).
 
 ## 0.40.66 (Volt's troops, and a smarter park)
 The owner (2026-12-22): "volt needs guards as well, and also like volts troops which are a bit weaker than raiders";
@@ -1304,7 +1413,7 @@ attachments.** A fully kitted Hound kicks less than a bare Reaper, but the Reape
   Foregrip): Tactical Grip (kick -25%, aims 5% faster), Heavy Suppressor (60% quieter, kick -12%, aims 5% slower), Full
   Choke (pellets 25% tighter), Drum Mag (double rounds, reload 25% and aim 10% slower). Taped Grip can be crafted at
   bench level 1. Each uses an existing model in its tier's finish (Basic bare steel, Good olive, Best coyote tan).
-- Any suppressor counts for "quiet" kills and quieter shots, online too. Net version 48 (gun numbers and items changed).
+- Any suppressor counts for "quiet" kills and quieter shots, online too. Net version 53 (gun numbers and items changed).
 - Smoke test: tiers get better in order, a kitted Hound vs a bare Reaper, attachments never touch damage or fire rate.
 ## 0.39.14 (AI PMCs fight like players)
 Owner (2026-11-22): AI PMCs are "standing still, not shooting back that much, not taking proper cover (like cover over

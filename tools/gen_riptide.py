@@ -169,6 +169,77 @@ def _add_box(b, kind=None):
     boxes.append(b)
 
 
+# Hitboxes that follow the drawing (2026-12-22, owner: "hitboxes on ... every model and material on all the maps ... as
+# pixel perfect as possible"): art_source/scripts/fit_shapes.py reads each piece's triangles out of the finished models
+# into riptide_shapes.json. Such a box stops colliding; people and shots meet its drawing (`shaped`), or, for things you
+# can see through, the box still stops people (`bars`) and shots go through the gaps (`shots`), as on the other maps.
+# After changing or moving a piece: run this, its make_riptide.py model, fit_shapes.py <model>, then this again (a piece
+# without a fresh shape keeps its plain box; `main` says how many shapes found no box).
+SHAPES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "art_source", "riptide_shapes.json")
+shaped, shots, bars = [], [], []      # corner points (three a triangle), and [x, y, z, size x, y, z, yaw] boxes
+
+
+def shape_boxes():
+    """Swaps the boxes that have a drawn hitbox for it; returns (boxes swapped, shapes left over)."""
+    if not os.path.exists(SHAPES_PATH):
+        return 0, 0
+    with open(SHAPES_PATH) as f:
+        known = json.load(f)
+    at = {b[:9]: i for i, b in enumerate(boxes)}
+    swapped, unused = 0, 0
+    for m in models:
+        shapes = dict(known.get(m["name"], {})) if m["hide"] else {}
+        for b, kind in m["boxes"]:
+            row = [str(kind)] + ["%.2f" % (round(v, 3) + 0.0) for v in (b[0] - m["x"], b[1], b[2] - m["z"], *b[3:8])]
+            shape = shapes.pop(" ".join(row).replace("-0.00", "0.00"), None)
+            i = at.get(b[:9])
+            if shape is None or i is None or boxes[i][9] != 2:
+                continue
+            boxes[i] = b[:9] + (3,)
+            swapped += 1
+            points, ids = shape["mesh"]
+            tris = [tuple(points[k * 3 + a] / 200.0 + b[a] for a in range(3)) for k in ids]
+            if shape["how"] == "solid":
+                shaped.extend(tris)
+            else:
+                shots.extend(tris)
+                bars.extend(upright(b))
+        if "overhead" in shapes:      # (beams, braces and pipes over your head, from the model's origin)
+            points, ids = shapes.pop("overhead")["mesh"]
+            shaped.extend((points[k * 3] / 200.0 + m["x"], points[k * 3 + 1] / 200.0, points[k * 3 + 2] / 200.0 + m["z"]) for k in ids)
+        unused += len(shapes)
+    return swapped, unused
+
+
+def upright(b):
+    """The box as boxes that only turn about y (all `bar_boxes` can do): a sloping rail becomes a row of short ones."""
+    pitch = math.radians(b[7])
+    if abs(b[7]) < 0.01:
+        return [b[:7]]
+    length = b[5] * math.cos(pitch)
+    n = max(1, math.ceil(abs(b[5] * math.sin(pitch)) / 0.15))
+    yaw = math.radians(b[6])
+    out = []
+    for k in range(n):
+        s = ((k + 0.5) / n - 0.5) * b[5]
+        flat = s * math.cos(pitch)
+        out.append((b[0] + flat * math.sin(yaw), b[1] - s * math.sin(pitch), b[2] + flat * math.cos(yaw),
+                    b[3], b[4] / math.cos(pitch), length / n, b[6]))
+    return out
+
+
+def mesh(corners):
+    """Corner points as (points, indices): shared corners once."""
+    points, index, ids = [], {}, []
+    for p in corners:
+        p = tuple(fmt(v) for v in p)
+        if p not in index:
+            index[p] = len(points)
+            points.append(p)
+        ids.append(index[p])
+    return points, ids
+
+
 def write_model_boxes():
     names = {i: n for n, i in C.items()}
     os.makedirs(MODEL_JSON_DIR, exist_ok=True)
@@ -1143,7 +1214,7 @@ def plaza():
             labels.append(("CANTEEN", -113, 28, 0))
         with kinded("road"):
             # the road in from the gate (the extract): a gatehouse, lorries parked across it, barriers round the plaza
-            box(-HALF, SHORE - 0.2, -4.0, -76.0, SHORE + 0.06, 4.0, "road", solid=False)
+            box(-HALF, SHORE - 0.2, -4.0, -76.0, SHORE + 0.06, 4.0, "road")
         with kinded("gatehouse"):
             room(-172.0, -167.0, -11.0, -6.0, SHORE, 2.8, "wood", s=[door(-169.5)], roof="roof")
             extracts.append(("RoadOut", "ROAD OUT", -174.0, SHORE, 0.0))
@@ -2689,6 +2760,7 @@ LOCKED_PLACES = {"Impound"}   # (loot behind a key door)
 def write_scene():
     xs, zs, hs = terrain()
     subs, sea = sea_planes()
+    solid_mesh, shot_mesh = mesh(shaped), mesh(shots)
     scenes = {"crate": "res://scenes/loot_crate.tscn", "locker": "res://scenes/loot_locker.tscn",
               "safe": "res://scenes/loot_safe.tscn", "ladder": "res://scenes/ladder.tscn",
               "door": "res://scenes/key_door.tscn"}
@@ -2727,6 +2799,11 @@ def write_scene():
             "colors = PackedColorArray(" + ", ".join(f"{fmt(r)}, {fmt(g)}, {fmt(b)}, 1" for _, (r, g, b) in COLOURS) + ")",
             "boxes = PackedFloat32Array(" + ", ".join(fmt(v) for b in boxes for v in b) + ")",
             "window_panes = PackedFloat32Array(" + ", ".join(fmt(v) for p in window_panes for v in p) + ")",
+            "bar_boxes = PackedFloat32Array(" + ", ".join(fmt(v) for b in bars for v in b) + ")",
+            "shaped_points = PackedVector3Array(" + ", ".join(v for p in solid_mesh[0] for v in p) + ")",
+            "shaped_indices = PackedInt32Array(" + ", ".join(str(i) for i in solid_mesh[1]) + ")",
+            "shot_points = PackedVector3Array(" + ", ".join(v for p in shot_mesh[0] for v in p) + ")",
+            "shot_indices = PackedInt32Array(" + ", ".join(str(i) for i in shot_mesh[1]) + ")",
             "colour_names = PackedStringArray(" + ", ".join(f'"{name}"' for name, _ in COLOURS) + ")",
             f"terrain_colour = {C['sand']}",
             'ground_material = ExtResource("12_ground")',
@@ -2809,7 +2886,10 @@ def main():
     settle_tops()
     lift_ground_floors()
     write_model_boxes()
+    swapped, unused = shape_boxes()
     write_scene()
+    print(f"drawn hitboxes: {swapped} pieces ({len(shaped) // 3} solid triangles, {len(shots) // 3} for shots only)"
+          + (f"; {unused} shapes found no box: run fit_shapes.py again" if unused else ""))
     print(f"riptide: {len(boxes)} boxes, {len(loot)} loot, {len(ladders)} ladders, {len(extracts)} extracts, "
           f"{len(player_spawns)} player spawns, {len(enemy_spawns)} enemy spawns -> {os.path.normpath(OUT)}")
 

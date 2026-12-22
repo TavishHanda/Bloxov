@@ -205,6 +205,11 @@ var enemies_msec := 0
 var remote_parts := {}
 ## Client: the held gun and parts we last told the server (send_gun_parts sends only a change).
 var _sent_parts := ""
+## Client: what each other player in our raid has on, as the server last relayed it (0.40.73, sent only when it changes): peer
+## -> [armor, helmet, backpack] item ids, "" = none. Their bodies wear it (RemotePlayer.gear). Looks only.
+var remote_gear := {}
+## Client: the gear we last told the server (send_gear sends only a change).
+var _sent_gear := []
 
 ## The game's own connection (the "Net" autoload). The test makes extra Network nodes; those aren't this.
 static var main: Network
@@ -276,6 +281,8 @@ var _in_extract := {}
 ## carry): peer -> [weapon id, {slot: part id}]. Their shots' noise comes from these parts, like solo's (Gun), and the
 ## others in the raid are told, to show them.
 var _fitted := {}
+## Server: what each player has on (`_gear`): peer -> [armor, helmet, backpack].
+var _worn := {}
 ## When each player was last told to go back to where the server has them (put-backs are sent at most ~3 a second).
 var _fix_sent := {}
 var _send_left := 0.0
@@ -516,6 +523,7 @@ func _leave_raid() -> void:
 		_player_states.erase(peer)
 		_carried.erase(peer)
 		_fitted.erase(peer)
+		_worn.erase(peer)
 		_in_extract.erase(peer)
 		_health.erase(peer)
 		guard.reset_moves(peer)
@@ -814,6 +822,34 @@ func _gun_parts(weapon: String, parts: Dictionary) -> void:
 func _player_parts(peer: int, weapon: String, parts: Dictionary) -> void:
 	if in_raid:
 		remote_parts[peer] = [weapon, parts]
+
+
+## What a player has on: [armor, helmet, backpack] item ids (0.40.73, sent when it changes, `send_gear`). Only real gear in its
+## own slot goes on to the rest of the raid, to show on their body. Looks only: what a hit does never comes from this.
+@rpc("any_peer", "call_remote", "reliable")
+func _gear(worn: Array) -> void:
+	var peer := _sender("gear")
+	if peer == 0 or matchmaker.players[peer]["raid"] == 0:
+		return
+	if worn.size() != 3 or not worn.all(func(id: Variant) -> bool: return id is String):
+		_caught(peer, "bad_data", "gear")
+		return
+	var clean := ["", "", ""]
+	for i in 3:
+		var id: String = worn[i]
+		if ItemDB.ITEMS.has(id) and ItemDB.kind(id) == ["armor", "helmet", "backpack"][i]:
+			clean[i] = id
+	_worn[peer] = clean
+	for other in _raid_peers(matchmaker.players[peer]["raid"]):
+		if other != peer and _peer_open(other):
+			_player_gear.rpc_id(other, peer, clean)
+
+
+## Client: what another player has on (`_gear`): kept for their body to wear.
+@rpc("authority", "call_remote", "reliable")
+func _player_gear(peer: int, worn: Array) -> void:
+	if in_raid and worn.size() == 3:
+		remote_gear[peer] = worn
 
 
 ## Tells everyone in raid `raid_id` that `victim` died, and who killed them (0 = nobody got the credit).
@@ -1359,7 +1395,7 @@ func rejoin(old: int, new: int, fresh := false) -> void:
 	# the wrong hit)
 	_hits_out.erase(old)
 	for table: Dictionary in [_player_states, _reviving, _fix_sent, _carried, _in_extract, _health,
-			_player_kills, _last_shot, _shot_budget, _last_attacker, _fitted, _tagged, _settled, _not_back,
+			_player_kills, _last_shot, _shot_budget, _last_attacker, _fitted, _worn, _tagged, _settled, _not_back,
 			_absent, _live]:
 		if table.has(old):
 			table[new] = table[old]
@@ -1406,6 +1442,8 @@ func _send_roster(id: int, back: int, fresh := false) -> void:
 		for other in raid["players"]:
 			if other != peer and _fitted.has(other) and (peer == back or other == back):
 				_player_parts.rpc_id(peer, other, _fitted[other][0], _fitted[other][1])
+			if other != peer and _worn.has(other) and (peer == back or other == back):
+				_player_gear.rpc_id(peer, other, _worn[other])
 
 
 ## Server: everything a game that was closed needs to carry on where it was (0.40.63), just before its raid starts.
@@ -1461,6 +1499,7 @@ func _drop(peer: int) -> void:
 	_fix_sent.erase(peer)
 	_carried.erase(peer)
 	_fitted.erase(peer)
+	_worn.erase(peer)
 	_in_extract.erase(peer)
 	_health.erase(peer)
 	guard.forget(peer)
@@ -1572,6 +1611,7 @@ func _send_raid_start(id: int) -> void:
 		_forget_raid(peer)
 		_carried.erase(peer)
 		_fitted.erase(peer)
+		_worn.erase(peer)
 		_in_extract.erase(peer)
 		_health.erase(peer)
 		guard.reset_moves(peer)
@@ -1799,6 +1839,13 @@ func send_gun_parts(weapon: String, parts: Dictionary) -> void:
 	if said != _sent_parts:
 		_sent_parts = said
 		_gun_parts.rpc_id(1, weapon, parts)
+
+
+## Tells the server what we have on ([armor, helmet, backpack] item ids), only when it changed since we last did.
+func send_gear(worn: Array) -> void:
+	if in_online_raid() and worn != _sent_gear:
+		_sent_gear = worn
+		_gear.rpc_id(1, worn)
 
 
 func open_container(id: String) -> void:
@@ -2155,7 +2202,8 @@ func _hideout_state(state: Array) -> void:
 	if not pos.is_finite():
 		return
 	var shown := [pos, float(state[1]), clampf(float(state[2]), -1.6, 1.6), 0.0,
-		int(state[4]) & (Hitbox.FLAG_CROUCH | Hitbox.FLAG_SPRINT | Hitbox.FLAG_PRONE | Hitbox.FLAG_AIM | Hitbox.FLAG_ARMED | (0xFF << Hitbox.GUN_SHIFT))]
+		int(state[4]) & (Hitbox.FLAG_CROUCH | Hitbox.FLAG_SPRINT | Hitbox.FLAG_PRONE | Hitbox.FLAG_AIM | Hitbox.FLAG_ARMED 
+		| Hitbox.FLAG_AIR | (Hitbox.GUN_MASK << Hitbox.GUN_SHIFT) | (Hitbox.ACT_MASK << Hitbox.ACT_SHIFT))]
 	var who: Dictionary = matchmaker.players[peer]
 	for member: int in party["members"]:
 		if member != peer and matchmaker.players.has(member) and matchmaker.players[member]["raid"] == 0 and _peer_open(member):
@@ -2258,6 +2306,8 @@ func _raid_start(seed_value: int, time_left: float, raid_names: Dictionary, team
 	states.clear()
 	enemies = []   # (the last raid's)
 	remote_parts.clear()
+	remote_gear.clear()
+	_sent_gear = []
 	_sent_parts = ""
 	raid_started.emit()
 
@@ -2273,6 +2323,8 @@ func _raid_rejoined(time_left: float, raid_names: Dictionary, team: Array[int], 
 	looks = raid_looks
 	states.clear()
 	remote_parts.clear()
+	remote_gear.clear()
+	_sent_gear = []
 	_sent_parts = ""   # (the server knows us by a new id now: tell it our gun again)
 	rejoined.emit()
 

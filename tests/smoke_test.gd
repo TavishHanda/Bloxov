@@ -17,7 +17,7 @@ extends SceneTree
 
 ## Every section, in the order they run.
 const SECTIONS: Array[String] = [
-	"shoot", "reload", "ads", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam",
+	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam",
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "ladder", "prone", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
@@ -362,6 +362,43 @@ func _section_ads() -> void:
 	await create_timer(0.5).timeout
 
 
+func _section_arms() -> void:
+	# Arm bob and bare fists (0.40.74): fists only with no gun; the arms swing when walking; OPTIONS turns it off.
+	var fists := player.camera.get_node("FistHands") as FistHands
+	await create_timer(0.3).timeout
+	_check(not fists.wanted() and not fists.visible, "no fists while you hold a gun")
+	var kept: Dictionary = player.inventory.equipment.duplicate()
+	player.inventory.equipment["primary"] = null
+	player.inventory.equipment["secondary"] = null
+	player.inventory.equipment_changed.emit()
+	await create_timer(0.4).timeout
+	var right := fists.find_child("bare_R", true, false) as Node3D
+	var left := fists.find_child("bare_L", true, false) as Node3D
+	_check(fists.visible and right != null and left != null and right.visible and left.visible, "with no gun both fists are up")
+	var still := right.position
+	var moved := 0.0
+	player.rotation.y = PI
+	Input.action_press("move_forward")
+	for i in 40:
+		await process_frame
+		moved = maxf(moved, right.position.distance_to(still))
+	_check(player.arm_swing > 0.8 and moved > 0.022, "the fists bob as you walk (%.3f m)" % moved)
+	GameSettings.arm_bob = false
+	moved = 0.0
+	for i in 40:
+		await process_frame
+		moved = maxf(moved, right.position.distance_to(still))
+	_check(moved < 0.02, "with Arm bob off they barely move (%.3f m)" % moved)
+	GameSettings.arm_bob = true
+	Input.action_release("move_forward")
+	player.inventory.equipment.merge(kept, true)
+	player.inventory.equipment_changed.emit()
+	await create_timer(0.6).timeout
+	_check(not fists.visible, "the fists go once a gun is back in hand")
+	player.global_position = START_SPOT
+	player.rotation.y = 0.0
+
+
 func _section_accuracy() -> void:
 	# Accuracy targets (AK, scav chest 0.5 m wide at 20 m; shots land evenly inside the spread circle).
 	gun._apply_weapon(gun.weapon)  # restore the real stats ("shoot" zeroed the spread)
@@ -446,7 +483,7 @@ func _section_ttk() -> void:
 		return (hits_to_kill.call(100, roundi(g["damage"] * ItemDB.falloff_mult(g["falloff"], metres))) - 1) * 60.0 / float(g["rpm"])
 	_check(kill_time.call("smg", 10.0) < kill_time.call("ak", 10.0) and kill_time.call("smg", 20.0) > kill_time.call("ak", 20.0)
 		and kill_time.call("hornet", 20.0) > kill_time.call("ak", 20.0), "the Wasp wins indoors, the Hound from 20 m")
-	# The Mutt (0.40.68, owner): the cheap starter rifle. Loses to the Wasp in a room, beats it past 25 m, never beats the Hound.
+	# The Mutt (0.40.78, owner): the cheap starter rifle. Loses to the Wasp in a room, beats it past 25 m, never beats the Hound.
 	_check(kill_time.call("mutt", 10.0) > kill_time.call("smg", 10.0) and kill_time.call("mutt", 30.0) < kill_time.call("smg", 30.0)
 		and kill_time.call("mutt", 10.0) > kill_time.call("ak", 10.0) and kill_time.call("mutt", 30.0) > kill_time.call("ak", 30.0)
 		and not ItemDB.item("mutt")["auto"] and roundi(ItemDB.item("mutt")["damage"] * ItemDB.item("mutt")["head"]) == 60,
@@ -4087,6 +4124,14 @@ func _section_hideout() -> void:
 	_check(hideout_inv.equipped("primary") != null and hideout.screen.visible, "hideout shows your loadout and stash")
 	var version: String = ProjectSettings.get_setting("application/config/version")
 	_check(hideout._version_label.text == "v" + version, "hideout shows the version (%s)" % hideout._version_label.text)
+	# 0.40.72 (owner: the SHOP apart from the game buttons): money and SHOP, the gap, then everything about playing.
+	var top: Node = hideout._traders_button.get_parent()
+	var gap_at := 0
+	for item: Node in top.get_children():
+		if item is Control and (item as Control).size_flags_horizontal == Control.SIZE_EXPAND_FILL:
+			gap_at = item.get_index()
+	_check(hideout._shop_button.get_index() < gap_at and hideout._traders_button.get_index() > gap_at
+		and hideout._raid_button.get_index() > gap_at, "SHOP sits with the money, the game buttons across the gap")
 	# 0.19.6 (Glow look, bigger cells): the inventory screen with the trader column still fits the 1280 px wide screen,
 	# and a long name on a 1-cell tile ("Bandage") fits its tile instead of being cut off.
 	var columns_width: float = hideout.screen._columns.get_combined_minimum_size().x
@@ -4937,6 +4982,10 @@ func _section_keybinds() -> void:
 	_check(Keybinds.refusal(ctrl, true) != "" and Keybinds.refusal(ctrl, false) == "" and Keybinds.refusal(esc, false) != ""
 		and Keybinds.refusal(wheel, false) != "" and Keybinds.refusal(mouse4, true) == "",
 		"Ctrl is refused in the browser only; Escape and the wheel never; mouse 4 is fine")
+	wheel.pressed = true
+	mouse4.pressed = true
+	_check(not Keybinds.is_click(wheel) and Keybinds.is_click(mouse4), "scrolling a menu isn't a click to get back in (0.40.72)")
+	mouse4.pressed = false
 	_check(Keybinds.bind("crouch", mouse4)["ok"] and Keybinds.cap("crouch") == "M4", "crouch on mouse 4 (key cap M4)")
 	# Saved with the settings, and a hand-made file can't double keys up or sneak in refused ones.
 	var text := GameSettings.save_text()
@@ -5510,11 +5559,12 @@ func _section_net() -> void:
 	body.push_state([Vector3(2, 0.1, -12), 0.0, 0.0, 0.0, RemotePlayer.FLAG_PRONE | RemotePlayer.FLAG_CROUCH | RemotePlayer.FLAG_ARMED], 10.3)
 	body.update_view(10.3, 0.016)
 	# Turning on the spot moves the knees (a crawl step), not a frozen body.
-	var knee_before := body.pose.joint("LegL").rotation
+	var knees := func() -> Vector3: return body.pose.joint("LegL").rotation - body.pose.joint("LegR").rotation
+	var knees_before: Vector3 = knees.call()
 	for k in 20:
 		body.push_state([Vector3(2, 0.1, -12), 0.15 * (k + 1), 0.0, 0.0, RemotePlayer.FLAG_PRONE | RemotePlayer.FLAG_CROUCH | RemotePlayer.FLAG_ARMED], 10.3 + 0.016 * (k + 1))
 		body.update_view(10.3 + 0.016 * (k + 1), 0.016)
-	_check(not body.pose.joint("LegL").rotation.is_equal_approx(knee_before), "turning while prone shuffles the legs")
+	_check(not (knees.call() as Vector3).is_equal_approx(knees_before), "turning while prone shuffles the legs")
 	_check(not body.can_be_revived(), "only teammates can revive")
 	var lying := [Vector3(0, 0, 0), 0.0, 0.0, 0.0, Hitbox.FLAG_DOWNED]
 	_check(Hitbox.trace(lying, Vector3(-3, 1.5, -0.5), Vector3(3, 1.5, -0.5)).is_empty()
@@ -7158,6 +7208,13 @@ func _section_pvp() -> void:
 	_check(c1._sent_parts == said_parts, "the same parts aren't sent again")
 	c1_carried.erase("heavy_suppressor")
 	c1.send_gun_parts("", {})
+	# What a player wears (0.40.73): the others hear it, only real gear in its own place.
+	c1.send_gear(["armor_heavy", "helmet_good", "backpack_large"])
+	await _until(func() -> bool: return c2.remote_gear.has(c1_id))
+	_check(c2.remote_gear.get(c1_id) == ["armor_heavy", "helmet_good", "backpack_large"], "a player's armor, helmet and backpack reach the others (%s)" % [c2.remote_gear.get(c1_id)])
+	c1.send_gear(["helmet_good", "not_a_helmet", ""])
+	await _until(func() -> bool: return c2.remote_gear.get(c1_id) == ["", "", ""])
+	_check(c2.remote_gear.get(c1_id) == ["", "", ""], "gear in the wrong place, or that isn't gear, isn't passed on (%s)" % [c2.remote_gear.get(c1_id)])
 	c2.send_state([Vector3(0, 0.1, -10), 0.0, 0.0, 0.0, RemotePlayer.FLAG_DEAD])
 	await _until(func() -> bool: return got["kills"] == 1)
 	_check(got["kills"] == 1 and got.get("target") == "player", "the killer is told about the kill (and that it was a player)")
@@ -7300,6 +7357,31 @@ func _section_online_ai() -> void:
 		"their shot flashes at their gun's muzzle, sized like our own")
 	other_body._process(0.1)
 	_check(not their_flash.visible, "and the flash is gone a moment later")
+	# Their armor, helmet and backpack are on their body, over the outfit (0.40.73).
+	WornGear.dress_headless = true
+	var worn_on := func() -> int: return other_body.model.find_children("Worn*", "MeshInstance3D", true, false).size()
+	Network.main.remote_gear[77] = ["armor_heavy", "helmet_good", "backpack_large"]
+	var there := near_you + Vector3(0, 0.1, 6)
+	net_raid.sync_remotes({77: [there, 0.0, 0.0, 0.0, armed_ak]})
+	var all_on: int = worn_on.call()
+	Network.main.remote_gear[77] = ["", "helmet_good", ""]
+	net_raid.sync_remotes({77: [there, 0.0, 0.0, 0.0, armed_ak]})
+	var helmet_only: int = worn_on.call()
+	Network.main.remote_gear[77] = ["", "", ""]
+	net_raid.sync_remotes({77: [there, 0.0, 0.0, 0.0, armed_ak]})
+	_check(all_on > helmet_only and helmet_only >= 1 and worn_on.call() == 0, "another player's gear is on their body and comes off with it (%d, %d, %d pieces)" % [all_on, helmet_only, worn_on.call()])
+	Network.main.remote_gear.erase(77)
+	WornGear.dress_headless = false
+	# What their hands do and the way they move (0.40.73): reloading, off the ground, sideways and backward steps.
+	var pose := other_body.pose
+	var at := 500.0
+	for i in 40:
+		other_body.push_state([there + Vector3(3.0 * i / 60.0, 0, 0), 0.0, 0.0, 0.0, armed_ak | Hitbox.ACT_RELOAD << Hitbox.ACT_SHIFT | Hitbox.FLAG_AIR], at)
+		other_body.update_view(at, 1.0 / 60.0)
+		at += 1.0 / 60.0
+	_check(pose.act == "reload" and pose.act_t > 0.0 and pose.air == 1.0 and pose.move.x > 1.0 and absf(pose.move.y) < 0.5,
+		"other players reload, jump and step sideways on screen (%s %.2f, air %.1f, %s)" % [pose.act, pose.act_t, pose.air, pose.move])
+	_check(Hitbox.gun_of(armed_ak | Hitbox.ACT_RELOAD << Hitbox.ACT_SHIFT | Hitbox.FLAG_AIR) == AILoadouts.NET_GUNS.find("ak"), "and it's still the gun they hold")
 	net_raid.sync_remotes({})
 	Network.main.remote_parts.erase(77)
 	net_raid.sync_enemies(c1.enemies)
@@ -8296,7 +8378,7 @@ func _section_online_loot() -> void:
 	_check(not is_instance_valid(shown), "and goes when the server's does")
 	# Opening: the screen shows the server's contents; closing it lets the container go.
 	var local_crate := net_raid.find_container("Crate0")
-	net_raid._asked = local_crate
+	net_raid._asks = [["Crate0", Time.get_ticks_msec()]]
 	net_raid.on_container_opened("Crate0", [4, 3, [["gold_watch", 1, 0, 0, false, 0]]])
 	_check(loot_ui.visible and loot_ui.container == local_crate and local_crate.grid.count_of("gold_watch") == 1,
 		"the loot screen opens with the server's contents")
@@ -8310,11 +8392,12 @@ func _section_online_loot() -> void:
 	_check(net_raid._open == null and not net_raid._dirty, "closing the screen lets the container go")
 	# A late answer about a container we've already left for another isn't opened (letting it go again dropped the new one).
 	var other_box := LootContainer.spawn_bag(main, player.global_position, "Test Bag", [])
-	net_raid._asked = other_box
+	net_raid._asks = [["Crate0", Time.get_ticks_msec()], [String(other_box.name), Time.get_ticks_msec()]]
 	net_raid.on_container_opened("Crate0", [4, 3, []])
-	_check(net_raid._open == null and net_raid._asked == other_box and not loot_ui.visible, "a late answer about another container is left alone")
-	net_raid._asked = null
+	_check(net_raid._open == null and net_raid._asks.size() == 1 and net_raid._asks[0][0] == String(other_box.name) and not loot_ui.visible, "a late answer about another container is left alone")
+	net_raid._asks.clear()
 	other_box.queue_free()
+	await _check_late_answer(net_raid, server, world, c1, got[c1]["opened"])
 
 	# Take something out and drop it at once (0.38.13: a gold watch vanished while swapping backpacks): the game sends
 	# the loot move before the drop, so the server knows it's carried and the drop isn't refused.
@@ -8533,7 +8616,8 @@ func _section_riptide() -> void:
 	for i in 5: await physics_frame
 	var cut_off := []
 	for stair: Array in [["gangway", Vector3(17, 1.5, 0), Vector3(35, 4, 0)], ["customs hall", Vector3(-72, 2.5, -4), Vector3(-54, 7, 0)],
-			["cannery", Vector3(-128, 2.5, -135), Vector3(-137, 7, -148)], ["boat door", Vector3(62, -4, -60), Vector3(62, 1, -84)]]:
+			["cannery", Vector3(-128, 2.5, -135), Vector3(-137, 7, -148)], ["boat door", Vector3(62, -4, -60), Vector3(62, 1, -84)],
+			["pilot boat", Vector3(50, 2.5, -121), Vector3(64, 2.5, -120)], ["pier", Vector3(-27, 2.5, 3), Vector3(0, 1.5, 1.6)]]:   # (0.40.76)
 		var way_up := NavigationServer3D.map_get_path(stair_nav.get_navigation_map(), stair[1], stair[2], true) if stair_nav != null else PackedVector3Array()
 		if way_up.is_empty() or way_up[-1].distance_to(stair[2]) > 1.5:
 			cut_off.append(stair[0])
@@ -8805,6 +8889,27 @@ func _section_park() -> void:
 	var ground: Material = blocks.get("ground_material")
 	_check(drawn == 0 and ground != null and ground.resource_name == "park_ground",
 		"the park's gray boxes are collision only (%d still drawn), its ground on the park ground shader" % drawn)
+	# The park sweep (owner, 2026-12-22): "there's an invisible wall, and you can just walk through and there's nothing",
+	# "hitboxes ... actually matching as it visually shows", "the extracts are way too in the open".
+	_check(blocks.shaped_indices.size() > 3 * 50000 and blocks.shot_indices.size() > 3 * 5000,
+		"the park's hitboxes follow its models (%d shaped triangles, %d for shots only; art_source/park_shapes.json)"
+			% [blocks.shaped_indices.size() / 3, blocks.shot_indices.size() / 3])
+	var solid := TriangleMesh.new()
+	solid.create_from_faces((blocks as BoxMap)._solid_faces([]))
+	var bay := solid.intersect_segment(Vector3(-14, -2.5, -26), Vector3(-14, -12, -26))
+	_check(not bay.is_empty() and absf((bay.position as Vector3).y + 4.0) < 0.05,
+		"the staff tunnel's stairwell has a floor on both sides of its stairs (%s)" % [bay.get("position")])
+	var open_extracts := []
+	for extract: Node3D in map.get_node("Extracts").get_children():
+		var eye := extract.position + Vector3(0, 1.3, 0)
+		var covered := 0
+		for k in 72:
+			var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * k / 72.0)
+			if not solid.intersect_segment(eye, eye + way * 15.0).is_empty():
+				covered += 1
+		if covered < 36:
+			open_extracts.append("%s %d%%" % [extract.name, covered * 100 / 72])
+	_check(open_extracts.is_empty(), "every park extract has cover within 15 m on half its sides or more (%s)" % [open_extracts])
 	map.free()
 
 
@@ -9262,6 +9367,16 @@ func _section_old_bloxov() -> void:
 		if hit.is_empty() or absf(hit.position.y - spot.y) > 0.3:
 			off_ground.append(spot)
 	_check(off_ground.is_empty(), "spawns and extracts stand on the ground (%s)" % [off_ground])
+	# (0.40.76, owner: hitboxes "as pixel perfect as possible") you stand on the road that's drawn, not inside it
+	var road_sunk := 0
+	var road_tried := 0
+	for i in range(0, blocks.road_points.size() - 1, 6):   # (left, right edge of every third section: its middle)
+		var road_at: Vector3 = blocks.global_transform * blocks.road_points[i].lerp(blocks.road_points[i + 1], 0.4)
+		var on_road: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(road_at + Vector3.UP * 0.3, road_at + Vector3.DOWN, 1))
+		road_tried += 1
+		if not on_road.is_empty() and road_at.y - on_road.position.y > 0.03:
+			road_sunk += 1
+	_check(road_tried > 100 and road_sunk == 0, "Frontlines' roads are solid where they're drawn (%d of %d spots sink in)" % [road_sunk, road_tried])
 	# Scavs 2.0 zones: the raid starts with each zone's AI in it, they patrol only their zone, roamers anywhere.
 	var ai := RaidScope.nodes(world.raid, &"enemies")
 	var snipers := ai.filter(func(e: Node) -> bool: return (e as Scav).holds_position)
@@ -10342,10 +10457,14 @@ func _section_pmc_fights_ai() -> void:
 	scav = _spawn(SCAV_SCENE, center) as Scav
 	scav.sight_range = 0.5
 	_face_off(bot, scav, center, 20.0)
+	# (its shots land, and up to 30 s, as the scav's above: on luck alone about 1 fight in 90 went 10 s without a hit)
+	bot.accuracy_near = 1.0
+	bot.accuracy_far = 1.0
+	bot.opening_shot_accuracy = PackedFloat32Array()
 	var scav_hp := scav.health.current
 	await _ticks_until(func() -> bool: return bot.state in [Scav.State.ALERT, Scav.State.ENGAGE], 240)
 	_check(bot._target == scav and bot.state in [Scav.State.ALERT, Scav.State.ENGAGE], "an AI PMC spots a scav and goes for it")
-	await _ticks_until(func() -> bool: return scav.health.current < scav_hp, 600)
+	await _ticks_until(func() -> bool: return scav.health.current < scav_hp, 1800)
 	_check(scav.health.current < scav_hp and scav._target == bot and scav.state in [Scav.State.ALERT, Scav.State.ENGAGE],
 		"the bot's shots hurt the scav (%d -> %d HP) and the scav turns on it" % [scav_hp, scav.health.current])
 	scav.free()
@@ -10754,6 +10873,20 @@ func _section_pmc_leave() -> void:
 	_check(absf(tiers.light / 4000.0 - 0.5) < 0.03 and absf(tiers.kitted / 4000.0 - 0.35) < 0.03 and absf(tiers.geared / 4000.0 - 0.15) < 0.02
 		and helmet_ok and absf(helmeted / 4000.0 - 0.545) < 0.04,
 		"kit levels by id %s; the same id always gets the same helmet, Geared the Combat Helmet, Light never; %d%% in a helmet" % [tiers, roundi(helmeted / 40.0)])
+	# Its armor and backpack too (0.40.73), so what it wears on every screen is what's on its body.
+	var bot_gear_ok := true
+	for i in 200:
+		var ai := Scav.new()
+		ai.loadout = ""
+		AILoadouts.roll_pmc_kit(ai, i)
+		bot_gear_ok = bot_gear_ok and ai.armor == AILoadouts.pmc_armor(i) and ai.helmet == AILoadouts.pmc_helmet(i) and ai.pack == AILoadouts.pmc_pack(i)
+		ai.free()
+	_check(bot_gear_ok, "an AI PMC carries the armor, helmet and backpack its id shows")
+	for id: String in ["armor_light", "armor_heavy", "armor_assault", "helmet_basic", "helmet_good", "helmet_assault"]:
+		_check(WornGear.shows(id), "%s has a model to wear" % id)
+	for id: String in ItemDB.ITEMS:
+		if ItemDB.ITEMS[id].get("slot", "") in ["armor", "helmet", "backpack"]:
+			_check(WornGear.shows(id), "%s shows on a body" % id)
 	var parts_ok := true
 	var best_seen := 0
 	for i in 400:
@@ -12230,12 +12363,25 @@ func _section_volt() -> void:
 	# second before he fires, pistol and falls back up close, two spotters on the ground who point him at you.
 	var volt := (load("res://scenes/boss_volt.tscn") as PackedScene).instantiate() as Volt
 	main.add_child(volt)
-	_check(volt.body_name == "Volt" and volt.health.max_health == 300 and volt.carried_gun == "arclight"
+	_check(volt.body_name == "Volt" and volt.health.max_health == 360 and volt.carried_gun == "arclight"
 		and volt.weapon_drop == "arclight" and volt.weapon_drop_chance == 1.0 and volt.shot_damage == 75
 		and is_equal_approx(volt.head_mult, 2.0) and is_equal_approx(volt.aim_time, 1.0) and volt.glint
-		and Array(volt.extra_drops) == ["storm_cell"] and volt.armor == "armor_assault" and volt.helmet == "helmet_assault"
+		and Array(volt.extra_drops) == ["storm_cell"] and volt.armor == "armor_heavy" and volt.helmet == "helmet_good"
 		and volt.net_kind == 7 and NetRaid.ENEMY_SCENES[7].resource_path == "res://scenes/boss_volt.tscn",
-		"Volt: 300 health, Raijin's gear, 75 a shot (head 2x), a second's aim, drops the Arclight and the Storm Cell")
+		"Volt: 360 health, Heavy Armor and a Combat Helmet, 75 a shot (head 2x), a second's aim, drops the Arclight and the Storm Cell")
+	# (owner, 2026-12-22: the Assault Armor and Helmet come only off Raijin, whatever else is on the maps)
+	var assault_in: Array[String] = []
+	for file in DirAccess.get_files_at("res://scenes"):
+		if file.ends_with(".tscn") and FileAccess.get_file_as_string("res://scenes/" + file).contains("_assault\""):
+			assault_in.append(file)
+	_check(assault_in == ["boss_raijin.tscn"], "only Raijin wears (and drops) the Assault Armor and Helmet (%s)" % [assault_in])
+	var assault_rolls := false
+	for table: String in ItemDB.LOOT_TABLES:
+		assault_rolls = assault_rolls or ItemDB.LOOT_TABLES[table].has("armor_assault") or ItemDB.LOOT_TABLES[table].has("helmet_assault")
+	for table: String in ItemDB.TABLE_CHANCES:
+		assault_rolls = assault_rolls or ItemDB.TABLE_CHANCES[table].has("armor_assault") or ItemDB.TABLE_CHANCES[table].has("helmet_assault")
+	_check(not assault_rolls and ItemDB.item("armor_assault").get("special", false) and ItemDB.item("helmet_assault").get("special", false),
+		"no loot roll gives the Assault Armor or Helmet")
 	var arc := ItemDB.item("arclight")
 	var lancer := ItemDB.item("sniper")
 	var sold := false
@@ -13022,13 +13168,14 @@ func _section_patrol() -> void:
 	var farthest := 0.0
 	var top_speed := 0.0
 	# Only while it's unaware (left long enough it may well wander into view of the player and react).
-	for i in 60 * 20:
+	# (20 s, or up to 40 s when its first stop happened to be a close one: it got 14 m once on CI)
+	for i in 60 * 40:
 		await physics_frame
-		if scav.state != Scav.State.IDLE:
+		if scav.state != Scav.State.IDLE or (i >= 60 * 20 and farthest > 15.0):
 			break
 		farthest = maxf(farthest, scav.global_position.distance_to(start))
 		top_speed = maxf(top_speed, Vector2(scav.velocity.x, scav.velocity.z).length())
-	_check(farthest > 15.0, "an unaware scav patrols away from its spawn (%.0f m in 20 s)" % farthest)
+	_check(farthest > 15.0, "an unaware scav patrols away from its spawn (%.0f m)" % farthest)
 	_check(top_speed > 1.7 and top_speed < scav.move_speed, "it patrols at a walking pace (%.1f m/s)" % top_speed)
 	scav.queue_free()
 	# 0.12.31 (owner): a zone can keep its AI out of part of it (the town's scavs stay away from the town hall and the
@@ -13924,6 +14071,9 @@ func _section_sound() -> void:
 	var ambience := player.get_node_or_null("Ambience") as Ambience
 	_check(ambience != null and ambience._wind.playing and ambience._wind.bus == Ambience.BUS
 		and (ambience._wind.stream as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD, "the raid has ambience: wind, looping")
+	_check(ambience != null and ambience._air != null and ambience._air.playing and ambience._air.bus == Ambience.BUS
+		and (ambience._air.stream as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD,
+		"...and the steady background noise, on the Ambience bus (its slider mutes it)")
 	_check(not ambience._creek.playing, "a map with no creek has no creek sound")
 	# 0.30.3: a fight you can hear ducks the ambience for a few seconds; a far shot or step does not.
 	var ear_duck := Hearing.listener(main).global_position
@@ -14625,6 +14775,76 @@ func _section_raid_prep() -> void:
 	RaidPrep.release()
 	_check(not RaidPrep.ready_for(MAP), "and lets go when told")
 	RaidPrep.always = false
+
+
+## 0.40.69 (a playtester's medium backpack and all its loot vanished): the open key pressed twice on a slow connection.
+## The body is really on the server, and what the raid's screen does to it goes there through `c`. The server's second
+## answer must never undo a backpack swap made since the first, and nothing may be lost or doubled.
+func _check_late_answer(net_raid: NetRaid, server: Network, world: RaidWorld, c: Network, answers: Dictionary) -> void:
+	var real := LootContainer.spawn_bag(world.raid, server._player_states[c.multiplayer.get_unique_id()][0], "Rival's Body",
+		[ItemStack.new("backpack_small"), ItemStack.new("bandage")], 0.0, true)
+	await _frames(4)
+	var id := String(real.name)
+	net_raid.on_bag_spawned(id, player.global_position, 0.0, "Rival's Body", 0.0)
+	var shown := net_raid.find_container(id)
+	var worn := inv.equipment.duplicate()
+	var worn_pack := inv.backpack
+	inv.equipment["backpack"] = null
+	inv.backpack = null
+	inv.equip("backpack", ItemStack.new("backpack_medium"))
+	inv.backpack.add("phone")
+	inv.backpack.add("gold_watch")
+	var peer: int = c.multiplayer.get_unique_id()
+	for item: String in ["backpack_medium", "phone", "gold_watch"]:   # (the server counts them as ours)
+		server._carried[peer][item] = int(server._carried[peer].get(item, 0)) + 1
+	# Every backpack, phone and watch on us and on the server's body.
+	var tally := func() -> Array:
+		return ["backpack_medium", "backpack_small", "phone", "gold_watch"].map(func(item: String) -> int:
+			var n := real.all_grids().reduce(func(sum: int, g: GridInventory) -> int: return sum + g.count_of(item), 0) as int
+			for stack: ItemStack in [inv.equipped("backpack")] + inv.backpack.stacks:
+				n += stack.count if stack.id == item else 0
+			return n)
+	var before: Array = tally.call()
+	answers.erase(id)
+	c.open_container(id)
+	await _until(func() -> bool: return answers.has(id))
+	var first: Array = answers[id]
+	# Pressed twice: asked once.
+	net_raid._asks = [[id, Time.get_ticks_msec()]]
+	_check(net_raid._answered(id) and not net_raid._answered(id), "one answer for each time we ask")
+	# (a body, asked for, left for a crate, then asked for again: its first answer opens nothing)
+	net_raid._asks = [[id, Time.get_ticks_msec()], ["Crate0", Time.get_ticks_msec()], [id, Time.get_ticks_msec()]]
+	net_raid.on_container_opened(id, first)
+	_check(not loot_ui.visible and net_raid._open == null, "an answer we've asked again since opens nothing")
+	net_raid.on_container_opened("Crate0", [4, 3, []])
+	_check(not loot_ui.visible, "nor does the crate's in between")
+	net_raid.on_container_opened(id, first)
+	_check(loot_ui.visible and loot_ui.container == shown and net_raid._asks.is_empty(), "the last answer opens the body")
+	loot_ui.swap_backpacks()
+	c.update_container(id, LootContainer.grids_data(net_raid._open_grids))
+	await _frames(6)
+	_check(real.worn_pack().id == "backpack_medium" and real.pack.count_of("gold_watch") == 1 and inv.equipped("backpack").id == "backpack_small"
+		and tally.call() == before, "online, the medium backpack goes on the body with its loot, the small one on us (%s)" % [tally.call()])
+	# Somebody else takes a look: it's all there for them too (it's the server's body).
+	loot_ui.close()
+	net_raid._update_open_container()
+	net_raid._asks = [[id, Time.get_ticks_msec()]]
+	net_raid.on_container_opened(id, real.net_data())
+	loot_ui.swap_backpacks()
+	c.update_container(id, LootContainer.grids_data(net_raid._open_grids))
+	await _frames(6)
+	_check(inv.equipped("backpack").id == "backpack_medium" and inv.backpack.count_of("phone") == 1 and inv.backpack.count_of("gold_watch") == 1
+		and real.worn_pack().id == "backpack_small" and tally.call() == before, "put back on, it still has everything in it (%s)" % [tally.call()])
+	loot_ui.close()
+	net_raid._update_open_container()
+	c.close_container()
+	inv.equipment["backpack"] = null
+	inv.backpack = null
+	inv.equipment = worn
+	inv.backpack = worn_pack
+	shown.free()
+	world.raid.remove_child(real)
+	real.queue_free()
 
 
 ## Swapping backpacks with a body (0.38.9, owner): you see what's in a body's backpack, and dragging its backpack onto

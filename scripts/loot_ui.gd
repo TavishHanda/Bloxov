@@ -122,6 +122,7 @@ func _ready() -> void:
 
 
 func _on_equipment_changed() -> void:
+	_dress_doll()
 	if visible:
 		_rebuild_layout.call_deferred()
 
@@ -176,7 +177,9 @@ func _fit_to_window() -> void:
 	if window == null or DisplayServer.get_name() == "headless":
 		return
 	var want := 1.0
-	if visible and is_instance_valid(_center):
+	# In the tree, not just `visible`: the walkable hideout keeps this screen in a hidden layer, where nothing is laid
+	# out and the columns ask for a huge height, which shrank the whole UI (0.40.72).
+	if is_visible_in_tree() and is_instance_valid(_center):
 		# The window's size at a content scale of 1: the visible rect grows as the scale shrinks.
 		want = fit_factor(get_viewport().get_visible_rect().size * window.content_scale_factor, fit_need())
 	if absf(want - _fit_factor) < 0.005:
@@ -1735,6 +1738,17 @@ func show_look(_look := {}) -> void:
 		return
 	var id := str(Profile.characters.get("selected", "vega"))
 	_doll_view.show_character(id, Characters.skin_of(Profile.characters, id))
+	_dress_doll()
+
+
+## The armor, helmet and backpack you have on, on your character (0.40.73): what the others see in a raid.
+func _dress_doll() -> void:
+	if _doll_view == null or _doll_view.model == null or inventory == null:
+		return
+	var on := ["armor", "helmet", "backpack"].map(func(slot: String) -> String:
+		var stack := inventory.equipped(slot)
+		return stack.id if stack != null else "")
+	WornGear.wear(_doll_view.model as PixelModel, on[0], on[1], on[2])
 
 
 ## Your character on the CHARACTERS screen's stage (0.40.52): the same picture, on the same dark box and brass glow.

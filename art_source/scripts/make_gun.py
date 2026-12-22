@@ -39,7 +39,7 @@ mb.PALETTE.update({"tan": "9a855c", "tan_dark": "7c6a48", "tan_light": "ad9a70",
 PICKED = {"hound": "a", "stinger": "c", "wasp": "a", "mauler": "a", "lancer": "c", "reaper": "k",   # owner, 2026-10-23 (Reaper k: 2026-11-16)
           "viper": "a", "hornet": "a", "brawler": "a", "talon": "a",   # (0.36.42: one look each)
           "arclight": "a",   # (0.40.21, Volt's rifle: one look)
-          "mutt": "a"}       # (0.40.68, the starter rifle: one look)
+          "mutt": "a"}       # (0.40.78, the starter rifle: one look)
 TILE = 0.5                              # 32 px textures over 0.5 m = 64 px per meter
 OUT = os.path.join(mb.ROOT, "assets", "models", "guns")
 
@@ -881,7 +881,7 @@ def arclight(m, look):
 
 
 def mutt(m, look):
-    """The Mutt (0.40.68), the starter rifle: a home-made bullpup of bare, rusty sheet metal with black parts (the owner's
+    """The Mutt (0.40.78), the starter rifle: a home-made bullpup of bare, rusty sheet metal with black parts (the owner's
     pick, 2026-12-22; the first look was "a shittier AK", and it had to be its own gun)."""
     # Short, with everything behind the hand: a deep butt that holds the works and the magazine, the grip out in
     # front under a big hand guard, a stubby barrel, and a tall carry handle with the sights on it.

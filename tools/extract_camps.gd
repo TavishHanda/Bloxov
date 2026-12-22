@@ -6,6 +6,7 @@ extends SceneTree
 ##   xvfb-run -a godot --rendering-driver opengl3 -s tools/extract_camps.gd -- out=/tmp/camps   (pictures + report)
 ##   godot --headless -s tools/extract_camps.gd -- out=/tmp/camps                                  (report only)
 ##   ... corners=1 also prints, per crouched point of the square (3 x 3), how much ground sees it: the safe corners.
+## Another map (park sweep, 2026-12-22): `map=park` (its own metres, from the north-west corner).
 ## Score = the ground (m²) a camper could watch the square from, 20 m to RANGE out; lower = better.
 
 const STEP := 3.0          # metres between checked spots
@@ -21,11 +22,17 @@ func _initialize() -> void:
 	var out := "/tmp/camps"
 	var only := ""
 	var corners := false
+	var middle := 175.0
+	var map_name := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("out="):
 			out = a.substr(4)
 		if a.begins_with("view="):
 			VIEW = float(a.substr(5))
+		if a.begins_with("map="):
+			map_name = a.substr(4)
+			middle = 180.0
+			RaidMap.scene_path = "res://scenes/maps/%s.tscn" % map_name
 		if a == "corners=1":
 			corners = true
 		if a.begins_with("only="):
@@ -64,8 +71,8 @@ func _initialize() -> void:
 		for dx in [-1.5, 0.0, 1.5]:
 			for dz in [-1.5, 0.0, 1.5]:
 				var g = _ground(space, c.x + dx, c.z + dz)
-				if g == null:
-					g = c.y
+				if g == null or map_name != "":
+					g = c.y   # (the park has extracts under roofs and under the ground)
 				stand.append(Vector3(c.x + dx, g + STAND, c.z + dz))
 				crouch.append(Vector3(c.x + dx, g + CROUCH, c.z + dz))
 		var spots := []   # [pos, standing points seen, crouched points seen]
@@ -107,7 +114,7 @@ func _initialize() -> void:
 			for r in 3:
 				print("    crouched, m² watching: %6d %6d %6d" % [per[r], per[3 + r], per[6 + r]])
 		print("%-12s map (%.0f, %.0f): watched from %d m² standing, %d m² crouched (%d m² of it within 70 m)" % [
-			ex[0], c.x + 175, c.z + 175, area_s, area_k, close_k])
+			ex[0], c.x + middle, c.z + middle, area_s, area_k, close_k])
 		# the camp spots that see the most, a few metres apart
 		spots.sort_custom(func(a, b): return a[1] * 10 + a[2] > b[1] * 10 + b[2])
 		var listed := []
@@ -118,7 +125,7 @@ func _initialize() -> void:
 				continue
 			listed.append(s[0])
 			print("    sees %d/9 standing, %d/9 crouched from map (%.0f, %.0f), %.0f m out, eye %.1f m over the square" % [s[1], s[2],
-					s[0].x + 175, s[0].z + 175, Vector2(s[0].x - c.x, s[0].z - c.z).length(), s[0].y - c.y])
+					s[0].x + middle, s[0].z + middle, Vector2(s[0].x - c.x, s[0].z - c.z).length(), s[0].y - c.y])
 		if draw:
 			cam.look_at_from_position(Vector3(c.x, 150, c.z), Vector3(c.x, 0, c.z), Vector3(0, 0, -1))
 			for i in 6:

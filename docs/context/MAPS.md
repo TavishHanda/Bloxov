@@ -41,6 +41,17 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
   Rails: `_ship_rails()`, `_open_stair_rails()` and the landings' `edges` in `ship_rails()` (generator), drawn by `ramp_rail()` in
   `make_riptide_south.py`. A new ramp needs its rail to run from its foot to the landing's own rail.
   A rail narrows the way for the AI (0.75 m clear each side): leave 2.5 m free on the steps and round the foot.
+  Drawn as steps since 0.40.76 too: the pier's footway, the way onto the first barge, the slipway's scaffold. The pier's cart ramp stays.
+- Riptide's hitboxes (0.40.76) are read back out of the finished models: `python3 art_source/scripts/fit_shapes.py [model ...]` writes
+  `art_source/riptide_shapes.json`, then `gen_riptide.py`, import, `nav_bake.gd`. Run it after rebuilding a model. Same rules as the
+  park's (solid / open / overhead). `STRUCTURE` and `walked()` keep the gray box for walls, floors, ramps and decks: a deck or a
+  ramp shaped from its drawing cut the AI's way to the pier, the gangway and the pilot boat. After any change compare routes
+  (the smoke test covers the gangway, pier and pilot boat).
+- Frontlines' surfaces (0.40.76): `make_outdoor.py` writes the roads (`road_surface`), kerbs and `FLOORS` (paving, ruin slabs, ballast)
+  into `collision.json`; sleepers and rails stay looks only (they'd trip everyone). `FITTED` pieces (train cars, barriers, hay)
+  stop shots with their drawing. Roof overhangs, canopies and gables: `fit_shapes.py frontlines` -> `art_source/frontlines_overhead.json`.
+  Order: `make_outdoor.py`, `fit_shapes.py frontlines` (if a building changed), `gen_old_bloxov.py`, import, `nav_bake.gd`.
+- Check any map: `tools/park_art_audit.gd -- map=<name> only=depth`, then `park_art_audit.py stage=depth map=<name>`.
 - The bridge tower (0.36.18): `bridge_tower` (origin 48, 0, 90) is drawn by `make_riptide.py bridge_tower`
   (`build_tower`). Its furniture is `TOWER_PROPS` in the generator (boxes with a `kind`, drawn as the real thing);
   the generator's `wall()` writes each modeled wall's doors and windows to the model's json (`openings`), which the
@@ -62,3 +73,15 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
   2.8 m stem, the stern's corners round off at r 5). The plate there is yawed boxes (kind `hull_curve`), the decks
   `hull_slab` strips (kind `deck_curve`); `make_riptide.py` draws both smooth along the line. The sea's surface in the
   corners is `SeaFill` (`scripts/sea_fill.gd`, polygons), the water you swim in there is extra `SwimC*` strips.
+- The park (map 3) is built in this order after any change: `python3 tools/gen_park.py`, `art_source/scripts/make_park.py
+  <model>` for each model that changed, `gen_park.py` again, `godot --headless --import`, `tools/nav_bake.gd`. The first
+  run writes what each model has to draw; the second picks up the shapes the models were drawn with.
+- The park's hitboxes are its models' own triangles (2026-12-22): `art_source/scripts/park_shapes.py` turns every drawn piece
+  into `art_source/park_shapes.json` while make_park.py runs. SOLID pieces stop everything; OPEN ones (railings, tables,
+  frames) stop people with their box and shots with their drawing; OVERHEAD ones are roofs and awnings that used to have no
+  hitbox at all. A piece
+  its box already fills to 6 cm keeps the box (cheaper). Furniture (map flag 5) still lets shots through, as on every map.
+  Check: `tools/park_art_audit.gd -- only=depth` compares what is drawn first with what is solid first along random lines.
+- The park's stairs are smooth ramps drawn as steps by `stairs()` in `park_props.py`: everything steeper than 1 in 3. Gentler
+  slopes (Sky Wheel deck, stunt jump, pool beach) are drawn as ramps.
+- Cover round the park's extracts is `EXTRACT_COVER` in `gen_park.py`; measure with `tools/extract_camps.gd -- map=park`.

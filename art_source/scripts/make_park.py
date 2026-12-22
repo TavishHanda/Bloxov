@@ -912,6 +912,7 @@ def build(name):
     mb.BUILDING_NAME[0] = name
     STYLES.clear()
     STYLES.update(park_props.STYLES)
+    import park_shapes
     import park_shops                              # (art step 2: shops, kiosks, carts, booths everywhere)
     STYLES.update(park_shops.STYLES)
     import park_cover                              # (park cover round: the lawns' park furniture)
@@ -931,16 +932,20 @@ def build(name):
         if (row.get("kind") or "").startswith("fu_"):
             key = (math.floor(row["pos"][0] / INTERIOR_CELL), math.floor(row["pos"][2] / INTERIOR_CELL))
             m.b = interiors.setdefault(key, Builder())
-            draw_row(m, row)
-            m.b = main
-            continue
+        first = len(m.b.faces)
         draw_row(m, row)
+        if park_shapes.wanted(row):        # (its hitbox follows the drawing: park_shapes.py)
+            park_shapes.add(m, row, first)
+        m.b = main
+    first = len(m.b.faces)
     if not m.outside:
         frames(m)
         corner_fills(m)
         hangers(m)
     if zone is not None and hasattr(zone, "details"):
         zone.details(m)
+    if not m.outside:
+        park_shapes.add_details(m, first)
     b = m.b
     drop_buried(b, {})
     if name in ("park_outside_w", "park_outside_e"):
@@ -964,7 +969,8 @@ def build(name):
     out = os.path.join(ROOT, "assets", "models", "buildings", name + ".glb")
     mb.write_glb(out, b, {}, {}, atlas=cells, atlas_name="park_atlas", parts=parts)
     mb.set_import_script(out)
-    print(f"{name}: {tris} triangles -> {os.path.relpath(out, ROOT)}")
+    hit = park_shapes.save(name)
+    print(f"{name}: {tris} triangles, {hit} in hitboxes -> {os.path.relpath(out, ROOT)}")
     return tris
 
 

@@ -26,6 +26,7 @@ import json
 import math
 import os
 import random
+import sys
 
 # Checks after a re-run: godot --headless -s tools/nav_bake.gd (the AI's paths), then
 # godot --headless -s tools/riptide_audit.gd -- map=park and tools/riptide_swim.gd -- map=park (spawns, extracts,
@@ -598,6 +599,13 @@ def _stairwell(u0, v0, levels, doors, colour, roof, flip):
                 ramp((u0 + 1.9, y, v0 + 3.0), (u0 + 1.9, y2, v1 - 3.0), 3.8)
             else:
                 ramp((u0 + 6.1, y, v1 - 3.0), (u0 + 6.1, y2, v0 + 3.0), 3.8)
+    # (park sweep, 2026-12-22, owner: "no textured place ... you can just walk through and there's nothing") the half of
+    # the lowest storey no flight comes down in: under the ground it needs a floor of its own (the staff tunnel's hut
+    # had none), and the top landing gets a rail where it ends over the open bay.
+    if levels[-1] < -0.5:
+        w0, w1 = (u0 + 4.2, u1) if len(levels) % 2 == 0 else (u0, u0 + 3.8)
+        box(w0, levels[-1] - SLAB_T, v0 + 3.0, w1, levels[-1], v1 - 3.0, "concrete", kind="landing")
+    box(u0 + 4.2, levels[0], v0 + 2.8, u1 - WALL_T / 2, levels[0] + 1.1, v0 + 3.0, "metal", kind="stair_rail")
     top, bottom = levels[0] + 3.2, levels[-1] - SLAB_T
     box(u0 + 3.8, bottom, v0 + 3.0, u0 + 4.2, top, v1 - 3.0, colour, kind="stair_core")
     sides = {"N": [], "S": [], "W": [], "E": []}
@@ -1480,6 +1488,10 @@ def hub():
             box(u - 0.9, 0, v - 0.4, u + 0.9, 0.5, v + 0.4, "wood", kind="bench")        # benches
     holes.append((160.0, 146.0, 168.0, 160.0))
     stairwell(160.0, 146.0, [0.0, TUNNEL_Y], {0: "W", 1: "W"}, colour="purple")
+    # (park sweep) the bay beside the stairs, down in the tunnel: the staff's store
+    furn("fu_crates", 167.2, 150.0, 1.2, 0.8, 1.1, -90.0, y=TUNNEL_Y)
+    furn("fu_barrel", 167.3, 151.4, 0.65, 0.65, 0.95, y=TUNNEL_Y)
+    wfurn("fu_shelf", "E", 168, 153.4, 1.6, 0.45, 2.0, y=TUNNEL_Y)
     label("STAFF TUNNEL", 164, 142)
 
 
@@ -2906,6 +2918,24 @@ def _path_yaw(free, cu, cv):
     return yaw
 
 
+KIOSK_DEPTH, KIOSK_WIDTH = 1.8, 3.0
+
+
+# (owner, 2026-12-22) food carts that stood on a path, moved beside it: (where stalls() puts it) -> where it stands. Moved
+# after the dressing, so the rest of the park stays as it was.
+CART_MOVES = {(110, 214): (113.0, 219.5), (250, 222): (251.0, 222.0), (316, 160): (314.0, 160.0),
+              (46, 170): (49.0, 171.5), (210, 46): (214.5, 50.0), (306, 126): (304.5, 128.5)}
+
+
+def move_carts():
+    for i, (b, meta) in enumerate(zip(boxes, box_meta)):
+        if meta[2] != "food_cart":
+            continue
+        for (u, v), (nu, nv) in CART_MOVES.items():
+            if abs(b[0] + HALF - u) < 0.1 and abs(b[2] + HALF - v) < 0.1:
+                boxes[i] = (b[0] + nu - u, b[1], b[2] + nv - v) + tuple(b[3:])
+
+
 def dress():
     """Line the paths with small shops (a real park's streets are built up both sides), fill the edges (parking,
     the staff yard, the hotel garden, the lake walk) with vehicles, containers and garden walls, and put themed
@@ -3000,6 +3030,7 @@ def dress():
                        box(322.2, 3.5, v - 3.8, 337.3, 3.8, v + 3.8, "roof", solid=False, kind="shed_roof")), EDGE)
     # Along the paths: kiosks, photo spots and topiary stands at alternating edges every 15 m, so you can walk
     # a path but not see down it for more than a few dozen metres.
+    stalls_at = []
     for pts, w in PATHS:
         if w >= 10:
             continue
@@ -3017,12 +3048,22 @@ def dress():
                 off = (w / 2 - across / 2) * side
                 cu, cv = a[0] + ux * t - uz * off, a[1] + uz * t + ux * off
                 col = rng.choice(("teal", "red", "yellow", "wood"))
-                # the box's local x runs across the path (yaw = the path's direction)
-                fr = free.ok(cu, cv, across, 2.4, yaw, 2.6, 0.8, -w, (4.0, 24.0, 326.0, 326.0))
-                if fr:
-                    with grouped("kiosk_row"):
-                        obox(cu, 1.3, cv, across, 2.6, 2.4, yaw, col, kind="kiosk")
-                        obox(cu, 2.75, cv, across + 0.4, 0.3, 2.8, yaw, "roof", solid=False, kind="kiosk_roof")
+                # which stalls there are is still picked by the spot on the path they used to stand on (so the rest of
+                # the park doesn't reshuffle); (owner, 2026-12-22: "I think we should just move them") each one then
+                # stands beside the path, its front flush with the edge, at the first free spot near there.
+                if free.ok(cu, cv, across, 2.4, yaw, 2.6, 0.8, -w, (4.0, 24.0, 326.0, 326.0)):
+                    for dt, sd in [(d, s) for d in (0.0, 1.5, -1.5, 3.0, -3.0, 4.5, -4.5) for s in (side, -side)]:
+                        off = (w / 2 + 0.1 + KIOSK_DEPTH / 2) * sd
+                        cu, cv = a[0] + ux * (t + dt) - uz * off, a[1] + uz * (t + dt) + ux * off
+                        # the box's local x runs across the path (yaw = the path's direction)
+                        if all(math.hypot(cu - pu, cv - pv) > KIOSK_WIDTH + 0.5 for pu, pv in stalls_at) and free.ok(
+                                cu, cv, KIOSK_DEPTH, KIOSK_WIDTH, yaw, 2.6, 0.5, 0.05, (4.0, 24.0, 326.0, 326.0)):
+                            stalls_at.append((cu, cv))
+                            with grouped("kiosk_row"):
+                                obox(cu, 1.3, cv, KIOSK_DEPTH, 2.6, KIOSK_WIDTH, yaw, col, kind="kiosk")
+                                obox(cu, 2.75, cv, KIOSK_DEPTH + 0.4, 0.3, KIOSK_WIDTH + 0.4, yaw, "roof",
+                                     solid=False, kind="kiosk_roof")
+                            break
                 t += 11.0
     # The Hub: kiosks and photo spots round the carousel; the gate plaza: planters with topiary on stands.
     for k in range(10):
@@ -3068,6 +3109,58 @@ def dress():
                 free.take(cu, cv, size, size, 0.0)      # (keeps the rockwork's spacing: about as much cover as before)
 
 
+# ---------------------------------------------------------------- cover at the extracts
+
+# (Park sweep, 2026-12-22, owner: "the extracts are a big issue too. They're like way too in the open. You need to give
+# them more cover.") `dress` keeps 10 m round every extract clear; these stand in that circle, a different set at each
+# one, as on Frontlines (0.34.4): tall pieces across the long views, ways in at least 2 m wide, and a few lines left open
+# to shoot along. (kind, colour, u0, v0, u1, v1, height[, y]). Check: tools/extract_camps.gd -- map=park corners=1.
+EXTRACT_COVER = {
+    # hedges round the plaza's end, a shuttle bus across the car park side, an info kiosk
+    "MainGate": [("bus", "teal", 174.5, 329.0, 185.0, 331.6, 3.2), ("hedge_planter", "hedge", 174.4, 319.8, 175.6, 326.6, 2.3),
+                 ("hedge_planter", "hedge", 177.4, 314.6, 182.0, 315.8, 2.3), ("kiosk", "yellow", 184.2, 318.6, 187.2, 320.6, 2.6),
+                 ("hedge_planter", "hedge", 184.6, 323.2, 185.8, 327.0, 2.3), ("crate", "wood", 176.4, 326.6, 177.6, 327.8, 1.2)],
+    # buses drawn up round it, a kiosk and the bus lanes' hedges
+    "BusLot": [("bus", "teal", 49.0, 340.4, 51.6, 351.0, 3.2), ("kiosk", "red", 35.2, 342.6, 37.2, 345.8, 2.6),
+               ("hedge_planter", "hedge", 38.6, 339.6, 45.8, 340.8, 2.3),
+               ("hedge_planter", "hedge", 32.2, 346.6, 33.4, 352.0, 2.3), ("crate", "wood", 45.2, 348.4, 46.4, 349.6, 1.2)],
+    # the staff yard's containers and a lorry, a low barrier to the road
+    "ServiceGate": [("container", "red", 310.4, 17.0, 312.9, 25.0, 2.6), ("truck", "car_b", 323.4, 17.5, 326.0, 25.5, 3.2),
+                    ("barrier", "concrete", 315.2, 18.0, 320.8, 18.6, 1.3), ("container", "teal", 313.6, 11.6, 321.6, 14.0, 2.6),
+                    ("barrier", "concrete", 315.8, 32.2, 320.4, 32.8, 2.4), ("crate", "wood", 320.9, 25.2, 322.1, 26.4, 1.2),
+                    ("barrier", "concrete", 302.0, 24.6, 302.6, 27.9, 2.4)],
+    # the station's waiting screens and luggage
+    "Monorail": [("wall", "teal", 32.4, 66.4, 39.6, 66.7, 2.3, 6.0), ("wall", "teal", 34.6, 80.4, 41.6, 80.7, 2.3, 6.0),
+                 ("crate", "wood", 39.6, 77.2, 40.8, 78.4, 1.2, 6.0), ("crate", "wood", 33.4, 76.4, 34.6, 77.6, 1.2, 6.0)],
+    # stores stacked along the tunnel, one side then the other
+    "StaffTunnel": [("crate", "wood", 134.8, 28.15, 136.4, 29.75, 1.6, TUNNEL_Y), ("crate", "wood", 140.4, 30.25, 142.0, 31.85, 1.6, TUNNEL_Y),
+                    ("crate", "wood", 146.15, 34.6, 147.75, 36.2, 1.6, TUNNEL_Y)],
+    # the pontoon's windbreaks and crates (its ladders are in the middle of the west and east ends)
+    "FlumeOut": [("wall", "wood", 339.9, 294.8, 340.2, 298.4, 2.0, -0.5), ("wall", "wood", 345.9, 293.6, 346.2, 297.2, 2.0, -0.5),
+                 ("wall", "wood", 340.2, 291.3, 346.4, 291.6, 2.0, -0.5), ("wall", "wood", 339.6, 300.4, 345.8, 300.7, 2.0, -0.5),
+                 ("crate", "wood", 338.4, 292.0, 339.8, 293.4, 1.4, -0.5), ("crate", "wood", 338.4, 293.4, 339.8, 294.8, 1.4, -0.5),
+                 ("crate", "wood", 346.4, 297.2, 347.8, 298.6, 1.4, -0.5), ("crate", "wood", 346.4, 298.6, 347.8, 300.0, 1.4, -0.5)],
+}
+
+
+def extract_cover():
+    solids, bad = _solid_obstacles(), []
+    at = {e[0]: (e[2] + HALF, e[4] + HALF) for e in extracts}
+    for name, pieces in EXTRACT_COVER.items():
+        eu, ev = at[name]
+        for kind, colour, u0, v0, u1, v1, h, *y in pieces:
+            y = y[0] if y else 0.0
+            assert not (u0 < eu + 2.2 and u1 > eu - 2.2 and v0 < ev + 2.2 and v1 > ev - 2.2), (name, "stands in the zone", kind)
+            for a0, b0, a1, b1, lo, hi in solids:
+                if a0 < u1 - 0.02 and a1 > u0 + 0.02 and b0 < v1 - 0.02 and b1 > v0 + 0.02 and lo < y + h - 0.05 and hi > y + 0.05:
+                    bad.append((name, kind, (u0, v0, u1, v1), "stands in", tuple(round(k, 1) for k in (a0, b0, a1, b1, lo, hi))))
+            with grouped("extract_cover"):
+                box(u0, y, v0, u1, y + h, v1, colour, kind=kind)
+                if kind == "kiosk":
+                    box(u0 - 0.2, y + h, v0 - 0.2, u1 + 0.2, y + h + 0.3, v1 + 0.2, "roof", solid=False, kind="kiosk_roof")
+    assert not bad, bad
+
+
 # ---------------------------------------------------------------- AI (placeholder numbers until Tavish sets them)
 
 # Zones: (name, u, v, y, radius, scavs, raiders, trickle). Volt and his spotters come in the next step.
@@ -3102,19 +3195,19 @@ INDOOR_SPOTS = {
     "Food Court East": ("Hub", [(196.6, 200.7, 0.0), (190.1, 204.6, 0.0), (201.8, 204.6, 0.0)]),
     "Theater": ("Hub", [(179.8, 235.9, 0.0), (192.8, 246.3, 0.0), (168.1, 246.3, 0.0), (192.8, 228.1, 0.0), (168.1, 228.1, 0.0)]),
     "Saloon": ("Frontier", [(142.6, 259.3, 0.0), (150.4, 254.1, 0.0), (150.4, 264.5, 0.0), (136.1, 254.1, 0.0)]),
-    "Sheriff": ("Frontier", [(105.3, 254.0, 0.0), (100.1, 250.1, 0.0), (100.1, 257.9, 0.0)]),
+    "Sheriff": ("Frontier", [(105.3, 254.7, 0.0), (100.1, 250.1, 0.0), (100.1, 257.9, 0.0)]),
     "Arcade": ("Frontier", [(89.3, 242.7, 0.0), (94.3, 246.6, 0.0), (94.5, 240.1, 0.0)]),
     "Photo Studio": ("Frontier", [(148.6, 224.0, 0.0), (156.4, 227.9, 0.0), (156.3, 220.1, 0.0), (142.1, 220.1, 0.0)]),
-    "Candy Shop": ("Frontier", [(158.3, 244.7, 0.0), (163.5, 248.6, 0.0), (153.1, 248.6, 0.0)]),
+    "Candy Shop": ("Frontier", [(158.3, 244.7, 0.0), (163.5, 248.6, 0.0), (153.1, 247.2, 0.0)]),
     "Prize Shop": ("Midway", [(264.6, 200.0, 0.0), (272.3, 196.1, 0.0), (257.2, 201.2, 0.0), (271.1, 202.6, 0.0)]),
     "Gift Shop": ("Gate", [(164.6, 304.7, 0.0), (172.4, 308.6, 0.0), (158.1, 308.6, 0.0), (171.1, 302.1, 0.0)]),
     "Ticket Office": ("Gate", [(198.7, 306.0, 0.0), (202.6, 302.1, 0.0), (202.6, 308.6, 0.0)]),
     "Coaster Station": ("Volt", [(110.5, 134.3, 0.0), (100.1, 140.8, 0.0), (100.1, 129.1, 0.0), (119.6, 140.8, 0.0), (119.6, 129.1, 0.0)]),
-    "Haunted House": ("Haunted", [(57.6, 226.3, 0.0), (38.1, 244.5, 0.0), (38.1, 208.1, 0.0), (74.5, 244.5, 0.0), (74.5, 208.1, 0.0), (56.3, 244.4, 0.0), (40.7, 227.6, 0.0), (74.5, 227.6, 0.0)]),
+    "Haunted House": ("Haunted", [(57.6, 226.3, 0.0), (38.1, 244.5, 0.0), (38.1, 208.1, 0.0), (74.5, 244.5, 0.0), (74.5, 208.1, 0.0), (56.3, 244.4, 0.0), (39.8, 227.6, 0.0), (74.5, 227.6, 0.0)]),
     "First Aid": ("Splash", [(277.2, 296.7, 0.0), (267.1, 295.4, 0.0), (286.3, 299.3, 0.0), (283.7, 294.1, 0.0)]),
     "Changing Rooms": ("Splash", [(305.9, 293.3, 0.0), (297.2, 297.1, 0.0), (298.1, 288.1, 0.0), (309.8, 288.1, 0.0)]),
-    "Hotel": ("Hotel", [(17.8, 175.3, 0.0), (12.7, 91.2, 0.0), (6.1, 258.5, 4.0), (24.3, 218.2, 0.0), (6.1, 133.7, 4.0), (6.1, 198.7, 0.0), (24.3, 114.2, 4.0), (24.3, 150.6, 0.0), (24.3, 242.9, 0.0), (6.1, 229.9, 4.0), (6.1, 158.4, 4.0), (6.1, 109.0, 0.0), (24.3, 196.1, 4.0), (24.3, 132.4, 4.0)]),
-    "Workshop": ("Backlot", [(263.8, 88.4, 0.0), (276.8, 74.1, 0.0), (276.8, 102.7, 0.0), (252.1, 74.1, 0.0), (252.1, 102.7, 0.0)]),
+    "Hotel": ("Hotel", [(17.8, 175.3, 0.0), (12.7, 91.2, 0.0), (6.1, 258.5, 4.0), (24.3, 218.2, 0.0), (6.1, 133.7, 4.0), (6.1, 198.7, 0.0), (24.3, 114.2, 4.0), (24.3, 150.6, 0.0), (25.0, 242.9, 0.0), (6.1, 229.9, 4.0), (6.1, 158.4, 4.0), (6.1, 109.0, 0.0), (24.3, 196.1, 4.0), (24.3, 132.4, 4.0)]),
+    "Workshop": ("Backlot", [(263.8, 88.4, 0.0), (276.8, 74.1, 0.0), (276.8, 102.7, 0.0), (252.1, 74.8, 0.0), (252.1, 102.7, 0.0)]),
     "Control Room": ("Backlot", [(268.4, 47.9, 0.0), (254.1, 59.6, 0.0), (282.7, 59.6, 0.0), (254.1, 40.1, 0.0), (282.7, 41.4, 0.0), (269.7, 60.9, 0.0)]),
     "Warehouse": ("Backlot", [(306.4, 48.5, 0.0), (322.0, 60.2, 0.0), (322.0, 38.1, 0.0), (292.1, 60.2, 0.0), (292.1, 38.1, 0.0)]),
     "Staff Offices": ("Backlot", [(309.1, 86.5, 0.0), (296.1, 98.2, 4.0), (322.1, 98.2, 4.0), (296.1, 76.1, 4.0), (322.1, 76.1, 4.0), (309.1, 98.2, 4.0)]),
@@ -3452,6 +3545,62 @@ MODEL_ORIGIN = {"park_backlot": (119, -121), "park_coaster": (-40, -83), "park_d
                 "park_west": (-115, 53)}
 
 
+# Hitboxes that follow the drawing (2026-12-22): art_source/scripts/park_shapes.py keeps, for each rock, hedge, vehicle,
+# shop, railing..., the triangles make_park.py drew for its box. Those boxes don't collide any more: people and shots meet
+# the drawing (`shaped`), or for see-through things (`shots`) the box still stops people (`bars`) and shots go through the
+# gaps. After changing any such piece: run this, make_park.py <model>, then this again (a moved piece keeps its plain box
+# until then; `main` says how many).
+SHAPES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "art_source", "scripts")
+shaped, shots, bars = [], [], []      # corner points (three a triangle), and [x, y, z, size x, y, z, yaw] boxes
+unshaped = []
+
+
+def mesh(corners):
+    """Corner points as (points, indices): shared corners once."""
+    points, index, ids = [], {}, []
+    for p in corners:
+        p = tuple(fmt(v) for v in p)
+        if p not in index:
+            index[p] = len(points)
+            points.append(p)
+        ids.append(index[p])
+    return points, ids
+
+
+def shape_boxes(owner, origins, drawn):
+    """The boxes with a drawn hitbox stop colliding (flag 3) and their triangles go to `shaped` / `shots`."""
+    sys.path.insert(0, SHAPES_DIR)
+    import park_shapes
+    if not os.path.exists(park_shapes.PATH):
+        return drawn
+    with open(park_shapes.PATH) as f:
+        known = json.load(f)
+    out = list(drawn)
+    for i, (b, m) in enumerate(zip(boxes, owner)):
+        if m not in known or m not in origins or drawn[i][9] not in (2, 3):
+            continue
+        ox, oz = origins[m]
+        row = {"kind": box_meta[i][1], "pos": [round(b[0] - ox, 3), round(b[1], 3), round(b[2] - oz, 3)],
+               "size": [round(v, 3) for v in b[3:6]], "yaw": round(b[6], 3), "pitch": round(b[7], 3), "solid": b[9] == 1}
+        if not park_shapes.wanted(row):
+            continue
+        shape = known[m].get(park_shapes.key(row))
+        if shape is None:
+            unshaped.append((m, row["kind"]))
+            continue
+        tris = park_shapes.triangles(shape, (b[0], b[1], b[2]))
+        out[i] = b[:9] + (3,)
+        if row["kind"] in park_shapes.OPEN and not b[7]:
+            shots.extend(tris)
+            bars.append((*b[:6], b[6]))
+        else:
+            shaped.extend(tris)
+    for m, shapes in sorted(known.items()):          # (the zone's own dressing: girders, frames, braces)
+        if m in origins and "details" in shapes:
+            shaped.extend(park_shapes.triangles(shapes["details"], (origins[m][0], 0.0, origins[m][1])))
+    return out
+
+
 def write_models(owner):
     """art_source/buildings/<model>.json for every model, park_ground.json for the ground; returns
     {model: origin (x, z)} and the boxes with the flags the scene gets (a model's boxes hidden once it's built)."""
@@ -3511,7 +3660,7 @@ def write_models(owner):
     for i, b in enumerate(boxes):
         hide = (owner[i] in built) or (i in ground and ground_built)
         out.append(b[:9] + ({1: 2, 0: 3}[b[9]],) if hide and b[9] in (0, 1) else b)
-    return origins, built, out
+    return origins, built, shape_boxes(owner, origins, out)
 
 
 def write_scene():
@@ -3554,7 +3703,11 @@ def write_scene():
             "colour_names = PackedStringArray(" + ", ".join(f'"{name}"' for name, _ in COLOURS) + ")",
             f"terrain_colour = {C['paving']}"] + (
             ["prop_boxes = PackedFloat32Array(" + ", ".join(fmt(v) for b in prop_boxes for v in b) + ")"]
-            if prop_boxes else []) + (['ground_material = ExtResource("12_ground")'] if ground_built else []) + [
+            if prop_boxes else []) + (
+            ["bar_boxes = PackedFloat32Array(" + ", ".join(fmt(v) for b in bars for v in b) + ")"] if bars else []) + [
+            line for name, corners in (("shaped", shaped), ("shot", shots)) if corners for pts, ids in [mesh(corners)]
+            for line in (f"{name}_points = PackedVector3Array(" + ", ".join(v for p in pts for v in p) + ")",
+                         f"{name}_indices = PackedInt32Array(" + ", ".join(str(k) for k in ids) + ")")] + (['ground_material = ExtResource("12_ground")'] if ground_built else []) + [
             "terrain_xs = PackedFloat32Array(" + ", ".join(fmt(x) for x in xs) + ")",
             "terrain_zs = PackedFloat32Array(" + ", ".join(fmt(z) for z in zs) + ")",
             "terrain_heights = PackedFloat32Array(" + ", ".join(fmt(h) for h in hs) + ")",
@@ -3636,12 +3789,16 @@ def main():
     splash_zone()
     fillers()
     dress()
+    move_carts()
+    extract_cover()
     outside()
     ai()
     settle_tops()
     lift_ground_floors()
     write_scene()
     solid = sum(1 for b in boxes if b[9] in (1, 2))
+    print(f"park hitboxes: {len(shaped) // 3} triangles that follow the drawing, {len(shots) // 3} for shots only over "
+          f"{len(bars)} boxes; {len(unshaped)} pieces keep their box")
     print(f"park: {len(boxes)} boxes ({solid} solid, ~{solid * 12} collision triangles), {len(loot)} loot, "
           f"{len(ladders)} ladders, {len(extracts)} extracts, {len(player_spawns)} player spawns, "
           f"{len(enemy_spawns)} enemy spawns, {len(perches)} perches -> {os.path.normpath(OUT)}")

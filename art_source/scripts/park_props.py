@@ -942,8 +942,58 @@ def line_worn(rng):
 K.KIT.setdefault("pk_line_worn", line_worn)
 
 
+def stairs(m, row):
+    """A stairwell's ramp drawn as a flight of stairs (park sweep, 2026-12-22, as Riptide's `stair_flight`, 0.40.55, owner:
+    "make stairs where it makes sense"). People still walk the smooth ramp: each tread sits where the ramp passes
+    through its middle, so feet are never more than half a step off. Gentle ramps (under 1 in 3) stay ramps."""
+    c, s, yaw, pitch = row["pos"], row["size"], row["yaw"], row["pitch"]
+    ends = [v_add(c, rot((0.0, s[1] / 2, e * s[2] / 2), yaw, pitch)) for e in (-1, 1)]
+    lo, hi = sorted(ends, key=lambda p: p[1])                     # the walked line, foot to top
+    run, rise = math.hypot(hi[0] - lo[0], hi[2] - lo[2]), hi[1] - lo[1]
+    if rise / run < 0.33:
+        return False
+    wood = row["colour"] == "wood"
+    tread, riser, nosing = ("pk_planks", "pk_wood_dark", "pk_wood_dark") if wood else ("pk_conc_floor", "pk_conc_dark", "pk_line_yellow")
+    fx, fz = (hi[0] - lo[0]) / run, (hi[2] - lo[2]) / run         # the way up
+    rx, rz = -fz, fx                                              # across
+    n = max(2, round(rise / 0.19))
+    deep, step, w, nose = run / n, rise / n, s[0] / 2, 0.05
+
+    def quad(a, b, n_, mt):                                       # a, b: (along, y) of its near and far (or low and high) edge
+        pts = [(lo[0] + fx * al + rx * side, y, lo[2] + fz * al + rz * side)
+               for al, y, side in ((*a, -w), (*a, w), (*b, w), (*b, -w))]
+        m.b.poly(pts, n_, mt, m.uv())
+    for k in range(n):
+        y, a0 = lo[1] + step * (k + 0.5), deep * k
+        quad((a0, lo[1] if k == 0 else y - step), (a0, y - 0.03), (-fx, 0.0, -fz), riser)
+        quad((a0, y - 0.03), (a0, y), (-fx, 0.0, -fz), nosing)
+        quad((a0, y), (a0 + nose, y), (0.0, 1.0, 0.0), nosing)
+        quad((a0 + nose, y), (a0 + deep, y), (0.0, 1.0, 0.0), tread)
+    # (the last step up is the landing's own edge)
+    under = "pk_wood_dark" if wood else "pk_concrete"
+    m.box(c, s, lambda nn, mid, q: under if nn[1] < -0.5 else None, yaw=yaw, pitch=pitch)
+    side_n = [(-rx, 0.0, -rz), (rx, 0.0, rz)]
+    for side, nn in zip((-1, 1), side_n if wood else ()):         # (the stairwells' flights have walls both sides) the open sides, from the steps down to the slope under them
+        t = s[1] / math.cos(math.radians(pitch))
+        for k in range(n):
+            y, a0, a1 = lo[1] + step * (k + 0.5), deep * k, deep * (k + 1)
+            base = [lo[1] + rise * a / run - t for a in (a0, a1)]
+            pts = [(lo[0] + fx * al + rx * w * side, yy, lo[2] + fz * al + rz * w * side)
+                   for al, yy in ((a0, base[0]), (a1, base[1]), (a1, y), (a0, y))]
+            m.b.poly(pts, nn, under, m.uv())
+    return True
+
+
+def stair_rail(m, row):
+    """The rail at a stairwell's top: a solid steel panel (the gray box is solid) with a handrail on it."""
+    f, W, H, L = row_frame(m, row, turn_long=True)
+    f.box(0.0, (H - 0.06) / 2, 0.0, W - 0.08, H - 0.06, L, "pk_steel_grey")
+    f.box(0.0, H - 0.03, 0.0, W, 0.06, L, "pk_line_yellow", bottom=True)
+    return True
+
+
 STYLES = {
-    "rock": rock, "crate": crate, "planter": planter, "bush": bush, "hedge": hedge, "bench": bench, "table": table,
+    "ramp": stairs, "stair_rail": stair_rail, "rock": rock, "crate": crate, "planter": planter, "bush": bush, "hedge": hedge, "bench": bench, "table": table,
     "post": post, "fence": fence, "car_body": car, "car_cabin": car_cabin, "van": van, "bus": bus, "truck": truck,
     "container": container, "marking": marking,
 }

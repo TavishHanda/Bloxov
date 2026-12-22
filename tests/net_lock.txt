@@ -1,8 +1,8 @@
-49
-rpc babf284d1507
+53
+rpc 4a8ab7bea88f
 scripts/item_db.gd a5e7f1d1d7ac
 scripts/online_profile.gd 654a7354e2fc
-scripts/net_guard.gd fc00a3c4c9f7
+scripts/net_guard.gd df0e51cb9b2b
 scripts/net_accounts.gd e4bdd2925542
 scripts/matchmaker.gd 72e91d0f2e32
 scripts/traders.gd d6ac41b8c566
