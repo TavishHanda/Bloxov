@@ -180,7 +180,7 @@ def building_piece(m, row, kind, outside_faces):
     """A wall or slab of a building: outside faces are collected and drawn in bands, the rest painted here."""
     c, s = row["pos"], row["size"]
     if row["pitch"]:                                 # (a stair flight)
-        m.box(c, s, lambda n, mid, q: "rq_conc", yaw=row["yaw"], pitch=row["pitch"])
+        R.stair_flight(m, row, "rq_conc", "rq_conc", stringers=kind in ("customs", "cannery"))
         return
     if row["colour"] == "wood":                      # a counter
         m.box(c, s, lambda n, mid, q: None if n[1] < -0.7 else ("rip_wood" if n[1] > 0.7 else "rip_panel"))

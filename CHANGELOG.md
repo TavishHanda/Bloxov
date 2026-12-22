@@ -18,6 +18,37 @@ of sight".
   view for 3 s or more in 16 fights before, 3 after.
 - Volt and every other enemy: unchanged.
 
+## 0.40.56 (Hands full)
+The owner (2026-12-22) picked "Build items 1 to 11" from the big sweep's list of gameplay choices.
+- **One thing at a time:** healing or drinking stops a reload. Climbing, vaulting or swimming stops one too, and a ladder
+  or deep water stops a heal. No rounds are lost and you keep the med, also when you're downed partway through using it.
+- **Gun swaps:** each gun waits out its own last shot, so the pistol comes out in the normal swap time after a
+  bolt-action shot (it waited for the rifle's bolt, up to 1.5 s). Swapping back doesn't skip the bolt.
+- **Phones:** hold an item still, then let go, for its options (use, split, sell, drop). The hint lines say so.
+- **Hand-in window:** warns when a gun in the box has attachments or rounds, which go with it.
+- **Jobs:** "Extract with $10,000 / $25,000" counts what you gained in the raid in PvE too, not the gear you brought.
+- **Bandage:** its text no longer talks about bleeding (there is none).
+- **AI PMCs:** out of sight of an AI they aren't allowed to chase, they get on with their raid after 8 s instead of standing
+  there up to a minute (players: as before). They stay away from Riptide's three bosses and Volt's tower too.
+- **The Park:** all 7 Raiders come: 2 at the start, 2 at 3:20, 2 at 6:40, 1 at 9:00 (only 5 came before).
+
+## 0.40.55 (Riptide: real stairs, railings that meet)
+The owner: on Riptide "there's a railing on the actual floor and the second floor going out and not actually connecting
+to the ramp"; "a lot more of the ramps to be textured as stairs ... but keep them as a smooth movement"; "the railing on
+the stair itself, make it connect all the way to the top".
+- **Stairs:** every steel and concrete ramp on Riptide is drawn as a flight of stairs with yellow step edges: the
+  ship's decks, drill floor, forecastle, stern and gangway, the moon pool, Site Zero, and every stairwell ashore and
+  aboard. You still walk the same smooth slope (as on Frontlines). Only the wooden boards (the pier's, the barge's, the
+  scaffold) stay ramps.
+- **Railings:** the two boat door stairs had a level guard sticking out over the first 5.5 m; now one rail follows the
+  stair from its foot to the landing and joins the landing's own rail. The stern stair's rails reach the barge plate's.
+  Rails end straight above the top and bottom step instead of leaning past them.
+- **New rail pieces where an edge stopped short of a stair's rail:** the pier door's platform, the landing at the top
+  of Site Zero's inner stair, and hand rails joining the posts down the moon pool (you can see and shoot through those,
+  and vault them).
+- `stair_flight()` in `art_source/scripts/make_riptide.py` draws them all. Navigation re-baked. **Net version 41** (rails
+  are solid, so the server has to have the same map).
+
 ## 0.40.54 (Bosses shoot back from afar)
 The owner (2026-12-22): "Raijin was just literally standing still outside, taking all the shots, not doing anything ...
 Maybe it's only from far away."

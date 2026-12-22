@@ -48,7 +48,7 @@ edit the item database, then re-run the script (don't edit this file by hand).
 | Rifle Rounds (`rifle_ammo`) | Ammo | Common | 1×1 | 120 | $15 | full stack $1,800 | Rifle rounds for the Hound and the Reaper. Loaded when you reload. |
 | Shotgun Shells (`shells`) | Ammo | Common | 1×1 | 30 | $30 | full stack $900 | Buckshot for the Mauler and the Brawler. Loaded one at a time. |
 | Sniper Rounds (`sniper_ammo`) | Ammo | Uncommon | 1×1 | 30 | $75 | full stack $2,250 | Long rounds for the Lancer and the Talon. Loaded when you reload. |
-| Bandage (`bandage`) | Healing | Common | 1×1 | 5 | $500 | heals 25 over 2 s | Stops the bleeding. Quick to use. |
+| Bandage (`bandage`) | Healing | Common | 1×1 | 5 | $500 | heals 25 over 2 s | Patches up a little health. Quick to use. |
 | Painkillers (`painkillers`) | Healing | Uncommon | 1×1 | 6 | $900 | heals 15 over 1 s | A few pills. Takes the edge off, fast. |
 | Medkit (`medkit`) | Healing | Uncommon | 2×1 | 3 | $2,000 | heals 70 over 4 s | Field kit. Heals a lot, takes a while. |
 | Trauma Kit (`trauma_kit`) | Healing | Rare | 2×2 | 1 | $5,500 | heals 100 over 7 s | Everything a field medic carries. Patches you right up, but it takes time. |

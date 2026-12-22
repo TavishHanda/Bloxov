@@ -3118,12 +3118,13 @@ def spawner_meta():
         for n, u, v, y, r, s, rd, t in AI_ZONES)
     # (0.40.26, owner picked "Riptide-like start, trickle in" 2026-12-18: 27 AI at 0:00 jumped him at his spawn) the
     # zones start 10 scavs + the roamers + 2 Raiders; the rest of the same totals come in over the raid
+    # (0.40.56, owner: 2 Raiders each at 3:20 and 6:40 and 1 at 9:00; one each time only made 5 of the 7)
     scavs = AI_SCAV_TOTAL
     raiders = AI_RAIDER_TOTAL
     return (f'metadata/spawner = {{"zones": [{zones}], "roamers": {AI_ROAMERS}, "snipers": {AI_SNIPERS}, '
             f'"initial_count": 0, "bosses": [{VOLT}], "max_alive": 32, "scav_budget": {scavs}, '
             f'"raider_budget": {raiders}, "scav_interval_min": 25.0, "scav_interval_max": 40.0, '
-            f'"raider_times": PackedFloat32Array(200, 400, 540), "min_distance_from_player": 40.0}}')
+            f'"raider_times": PackedFloat32Array(200, 200, 400, 400, 540), "min_distance_from_player": 40.0}}')
 
 
 # Volt (0.40.21, owner OK'd 2026-12-12): the sniper boss on the four perches, his two spotters on the ground below him.
