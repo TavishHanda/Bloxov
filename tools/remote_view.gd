@@ -38,7 +38,7 @@ const SCENES := {
 	"revive": [Vector3(-2.6, 1.0, -3.0), 4, 0.2, "ak"],
 	"fire": [Vector3(-3.4, 1.0, -1.6), 6, 0.03, "ak"],
 	"swap": [Vector3(-2.4, 1.2, -3.0), 6, 0.07, "ak"],
-	# (0.40.78: looking from straight down to straight up)
+	# (0.40.79: looking from straight down to straight up)
 	"look": [Vector3(-3.6, 0.6, -1.6), 8, 0.2, "ak"],
 	"look_aim": [Vector3(-3.6, 0.6, -1.6), 8, 0.2, "ak"],
 	"look_front": [Vector3(1.6, 0.6, -3.6), 8, 0.2, "sniper"],

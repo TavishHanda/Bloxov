@@ -85,7 +85,7 @@ var downed := 0.0
 var dead := 0.0
 ## Looking up (+) or down (-), radians: nods the head.
 var pitch := 0.0
-## Where the gun points up (+) or down (-), radians (0.40.78, owner: other players' guns tilt with where they look), and how
+## Where the gun points up (+) or down (-), radians (0.40.79, owner: other players' guns tilt with where they look), and how
 ## steep the ground they lie on is (the body lies along it; the gun shouldn't add it twice).
 var gun_pitch := 0.0
 var slope := 0.0
