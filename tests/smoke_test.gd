@@ -4082,7 +4082,7 @@ func _section_hideout() -> void:
 	_check(hideout_inv.equipped("primary") != null and hideout.screen.visible, "hideout shows your loadout and stash")
 	var version: String = ProjectSettings.get_setting("application/config/version")
 	_check(hideout._version_label.text == "v" + version, "hideout shows the version (%s)" % hideout._version_label.text)
-	# 0.40.68 (owner: the SHOP apart from the game buttons): money and SHOP, the gap, then everything about playing.
+	# 0.40.69 (owner: the SHOP apart from the game buttons): money and SHOP, the gap, then everything about playing.
 	var top: Node = hideout._traders_button.get_parent()
 	var gap_at := 0
 	for item: Node in top.get_children():
@@ -4942,7 +4942,7 @@ func _section_keybinds() -> void:
 		"Ctrl is refused in the browser only; Escape and the wheel never; mouse 4 is fine")
 	wheel.pressed = true
 	mouse4.pressed = true
-	_check(not Keybinds.is_click(wheel) and Keybinds.is_click(mouse4), "scrolling a menu isn't a click to get back in (0.40.68)")
+	_check(not Keybinds.is_click(wheel) and Keybinds.is_click(mouse4), "scrolling a menu isn't a click to get back in (0.40.69)")
 	mouse4.pressed = false
 	_check(Keybinds.bind("crouch", mouse4)["ok"] and Keybinds.cap("crouch") == "M4", "crouch on mouse 4 (key cap M4)")
 	# Saved with the settings, and a hand-made file can't double keys up or sneak in refused ones.
@@ -12229,12 +12229,25 @@ func _section_volt() -> void:
 	# second before he fires, pistol and falls back up close, two spotters on the ground who point him at you.
 	var volt := (load("res://scenes/boss_volt.tscn") as PackedScene).instantiate() as Volt
 	main.add_child(volt)
-	_check(volt.body_name == "Volt" and volt.health.max_health == 300 and volt.carried_gun == "arclight"
+	_check(volt.body_name == "Volt" and volt.health.max_health == 360 and volt.carried_gun == "arclight"
 		and volt.weapon_drop == "arclight" and volt.weapon_drop_chance == 1.0 and volt.shot_damage == 75
 		and is_equal_approx(volt.head_mult, 2.0) and is_equal_approx(volt.aim_time, 1.0) and volt.glint
-		and Array(volt.extra_drops) == ["storm_cell"] and volt.armor == "armor_assault" and volt.helmet == "helmet_assault"
+		and Array(volt.extra_drops) == ["storm_cell"] and volt.armor == "armor_heavy" and volt.helmet == "helmet_good"
 		and volt.net_kind == 7 and NetRaid.ENEMY_SCENES[7].resource_path == "res://scenes/boss_volt.tscn",
-		"Volt: 300 health, Raijin's gear, 75 a shot (head 2x), a second's aim, drops the Arclight and the Storm Cell")
+		"Volt: 360 health, Heavy Armor and a Combat Helmet, 75 a shot (head 2x), a second's aim, drops the Arclight and the Storm Cell")
+	# (owner, 2026-12-22: the Assault Armor and Helmet come only off Raijin, whatever else is on the maps)
+	var assault_in: Array[String] = []
+	for file in DirAccess.get_files_at("res://scenes"):
+		if file.ends_with(".tscn") and FileAccess.get_file_as_string("res://scenes/" + file).contains("_assault\""):
+			assault_in.append(file)
+	_check(assault_in == ["boss_raijin.tscn"], "only Raijin wears (and drops) the Assault Armor and Helmet (%s)" % [assault_in])
+	var assault_rolls := false
+	for table: String in ItemDB.LOOT_TABLES:
+		assault_rolls = assault_rolls or ItemDB.LOOT_TABLES[table].has("armor_assault") or ItemDB.LOOT_TABLES[table].has("helmet_assault")
+	for table: String in ItemDB.TABLE_CHANCES:
+		assault_rolls = assault_rolls or ItemDB.TABLE_CHANCES[table].has("armor_assault") or ItemDB.TABLE_CHANCES[table].has("helmet_assault")
+	_check(not assault_rolls and ItemDB.item("armor_assault").get("special", false) and ItemDB.item("helmet_assault").get("special", false),
+		"no loot roll gives the Assault Armor or Helmet")
 	var arc := ItemDB.item("arclight")
 	var lancer := ItemDB.item("sniper")
 	var sold := false

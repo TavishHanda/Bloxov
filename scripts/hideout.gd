@@ -1368,7 +1368,7 @@ func _build_top_bar() -> void:
 	row.add_child(_shop_button)
 	Network.main.account_result.connect(func(_a: String, _ok: bool, _d: Dictionary) -> void: update_shop_button())
 	update_shop_button()
-	# The SHOP stays on the left with your money; every button that's about playing is past this gap (0.40.68, owner:
+	# The SHOP stays on the left with your money; every button that's about playing is past this gap (0.40.69, owner:
 	# "the actual game buttons in one spot and then like the shop button in another spot").
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL

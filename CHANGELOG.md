@@ -7,13 +7,19 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.40.68 (Menu fixes)
+## 0.40.69 (Menu fixes)
 Three menu things the owner reported (2026-12-22):
 - Scrolling the mouse wheel in the pause menu no longer jumps you back into the game (the wheel counted as a "click to
   keep playing"). The same in the walkable hideout.
 - Back in the hideout after a raid, the text and HUD are full size again. They stayed tiny until you opened and closed
   the menu: the hidden stash screen was measuring itself and shrinking everything to fit.
 - SHOP sits on the left with your money, and TRADERS moved over with the other game buttons.
+
+## 0.40.68 (Assault gear only off Raijin)
+The owner (2026-12-22): "Volt can't drop the assault armor or assault helmet because that's only from Raijin."
+- **Volt** wears and drops Heavy Armor and a Combat Helmet now, the same as Bon. He still drops the Arclight and the Storm Cell.
+- His health went from 300 to 360 to make up for the weaker armor, so he takes about as many hits as before.
+- His guards, troops and spotters never carried Assault gear, and no loot roll gives it. A test now checks both.
 
 ## 0.40.67 (Gun tiers)
 The owner (2026-12-22): "We need a proper gun system/structure I think it's missing". Picked "Tiers plus both fixes", then
