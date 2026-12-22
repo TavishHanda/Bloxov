@@ -8,6 +8,8 @@ extends PmcAI
 ## doesn't steer round other AI and never extracts; how he fights is under "How he plays". He searches places but takes nothing.
 
 const GOLD := Color("d9a520")
+## His armor, helmet and backpack are dyed to match (0.40.73).
+const KIT_BLACK := Color(0.3, 0.3, 0.34)
 ## His gold trim: [joint, size, middle], in the joint's own space (the model faces -Z).
 const TRIM := [
 	["Neck", Vector3(0.56, 0.05, 0.545), Vector3(0, 0.375, -0.0127)],
@@ -46,6 +48,7 @@ func apply_character(_mult: Dictionary) -> void:
 ## All black (fixed_outfit) with gold trim. The trim is only for screens, never the server.
 func pick_look(seed_value: int) -> void:
 	super(seed_value)
+	WornGear.wear(model as PixelModel, armor, helmet, body_pack, KIT_BLACK)
 	if DisplayServer.get_name() == "headless" or model.has_meta("trim"):
 		return
 	model.set_meta("trim", true)

@@ -1421,6 +1421,8 @@ func net_fired(end: Vector3) -> void:
 		Hearing.gunshot(world, muzzle_pos, end, shot_volume_db)
 	Hearing.heard_shot(world, muzzle_pos)   # (0.30.3: a fight ducks the ambience)
 	_muzzle_flash_time = 0.05
+	if body_pose != null:
+		body_pose.kick()
 
 
 ## Bash wind-up sound (puppets: the server's scav started one).
