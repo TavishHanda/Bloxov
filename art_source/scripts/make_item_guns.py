@@ -823,6 +823,42 @@ def viper():
 
 
 # ---- attachments: finishes as on the guns (GunViewModels.FINISHES): basic bare steel, good olive, best coyote tan
+def jolt():
+    s = 2.0  # (drawn at twice the size, like the Stinger)
+
+    def b(x, y, z, l, h, w, col, c=0.5, rot=0):
+        B(x * s, y * s, z * s, l * s, h * s, w * s, col, c, rot)
+
+    def p(pts, w, col, z=0, c=0.6, seg=1):
+        P([(x * s, y * s) for x, y in pts], w * s, col, z * s, c, seg)
+
+    def t(x0, x1, y, r, col, c=0.3):
+        T(x0 * s, x1 * s, y * s, r * s, col, 0, c)
+
+    p([(-7.2, -2.4), (1.6, -2.4), (1.6, 4.2), (-6.6, 4.2), (-9.2, 1.4), (-9.2, -1.6)], 2.0, "blk", c=0.8, seg=2)  # frame
+    t(-4.6, 1.0, 0.5, 2.6, "steel", 0.7)  # cylinder
+    for y in (-0.6, 1.6):
+        b(-1.2, y, 2.2, 3.6, 0.6, 0.6, "steel_dk", 0.3)  # flutes
+    b(-4.1, 0.5, 2.3, 0.4, 3.2, 0.5, "steel_dk", 0.2)
+    p([(0.8, 2.5), (14.4, 2.5), (14.4, 3.6), (13.8, 4.2), (0.8, 4.2)], 1.8, "blk", c=0.5)  # rib
+    b(7.6, 1.4, 0, 13.0, 2.8, 1.1, "steel_dk", 0.4)
+    for x in (5.0, 7.6, 10.2):
+        b(x, 1.6, 0.6, 1.7, 1.2, 0.5, "volt", 0.3)
+    t(1.0, 14.8, -1.0, 1.45, "steel", 0.4)  # barrel
+    t(13.4, 15.1, -1.0, 1.65, "blk", 0.3)
+    b(-5.4, 4.6, 0, 1.6, 0.9, 1.8, "black", 0.3)
+    b(13.2, 4.6, 0, 1.0, 0.9, 0.6, "black", 0.2)
+    p([(-8.4, 2.0), (-9.8, 4.6), (-10.8, 4.2), (-9.8, 2.6), (-9.2, 0.8)], 0.9, "steel_dk", c=0.3)  # hammer
+    b(-1.7, -4.2, 0, 5.8, 0.5, 0.9, "blk_lt", 0.2)  # trigger guard
+    b(1.0, -3.2, 0, 0.5, 2.4, 0.9, "blk_lt", 0.2)
+    b(-2.1, -2.9, 0, 0.5, 1.7, 0.5, "steel", 0.2, 12)
+    p([(-8.9, -1.0), (-4.4, -1.8), (-5.2, -5.0), (-7.2, -10.6), (-11.4, -9.2), (-9.6, -4.6)], 2.7, "blk", c=0.9, seg=2)
+    for k in range(5):
+        b(-7.1 - k * 0.42, -3.6 - k * 1.2, 1.4, 2.9, 0.45, 0.2, "blk_lt", 0.1, 20)  # grip ribs
+    p([(-7.0, -10.3), (-7.4, -11.5), (-11.9, -10.0), (-11.4, -8.9)], 2.9, "volt", c=0.4)
+    SC(-6.6 * s, 0.2 * s, 1.0 * s, 0.9)
+
+
 def scope(half, r, bell, eye):
     """a scope along x: rail clamp, two rings, turrets, glass in front"""
     y = r + 4.6
@@ -1039,6 +1075,7 @@ def taped_grip():
 
 ITEMS = [
     "ak", "reaper", "mutt", "smg", "hornet", "shotgun", "brawler", "sniper", "talon", "arclight", "pistol", "viper",
+    "jolt",
     "red_dot", "holo_sight", "scope_4x", "scope_8x", "suppressor", "heavy_suppressor", "choke", "full_choke",
     "muzzle_brake", "foregrip", "tactical_grip", "taped_grip",
 ]  # fmt: skip

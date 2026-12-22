@@ -7,7 +7,7 @@ extends RefCounted
 
 ## Weapon item id -> its model, assets/models/guns/<name>.glb.
 const MODELS := {"ak": "hound", "reaper": "reaper", "pistol": "stinger", "smg": "wasp", "shotgun": "mauler", "sniper": "lancer",
-	"viper": "viper", "hornet": "hornet", "brawler": "brawler", "talon": "talon", "arclight": "arclight", "mutt": "mutt"}
+	"viper": "viper", "hornet": "hornet", "brawler": "brawler", "talon": "talon", "arclight": "arclight", "mutt": "mutt", "jolt": "jolt"}
 
 
 ## Skin models loaded so far, kept: "<weapon>/<skin>" -> scene.

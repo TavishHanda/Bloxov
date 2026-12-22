@@ -456,7 +456,7 @@ func _section_ttk() -> void:
 	var ak := ItemDB.item("ak")
 	_check(ItemDB.falloff_mult(ak["falloff"], 20.0) == 1.0 and is_equal_approx(ItemDB.falloff_mult(ak["falloff"], 200.0), 0.65)
 		and is_equal_approx(float(ak["head"]), 1.6), "Hound: full damage to 30 m, 65% from 80 m, heads 1.6x")
-	for id: String in ["ak", "mutt", "reaper", "smg", "hornet", "pistol", "viper", "talon", "sniper", "shotgun", "brawler"]:
+	for id: String in ["ak", "mutt", "reaper", "smg", "hornet", "pistol", "viper", "jolt", "talon", "sniper", "shotgun", "brawler"]:
 		_check(ItemDB.item(id).get("falloff", []).size() == 3, "%s loses damage with distance" % id)
 	var lancer := ItemDB.item("sniper")
 	_check(lancer["damage"] * ItemDB.falloff_mult(lancer["falloff"], 600.0) * lancer["head"] >= 100.0
@@ -499,6 +499,10 @@ func _section_ttk() -> void:
 	_check(hits_to_kill.call(scav_hp, viper_data["damage"]) == 5 and hits_to_kill.call(scav_hp, viper_data["damage"] * viper_data["head"]) == 3,
 		"Viper: 5 body shots or 3 headshots (0.39.22 nerf)")
 	_check(4 * 60.0 / float(viper_data["rpm"]) < 7 * 0.2, "Viper: kills a little faster than a Stinger clicked 5 times a second (0.40.45)")
+	# The Jolt (0.40.81, owner OK'd): the best pistol, still behind the Hound.
+	_check(ItemDB.item("jolt")["damage"] == 34 and hits_to_kill.call(100, 34) == 3 and roundi(34 * float(ItemDB.item("jolt")["head"])) == 61
+		and kill_time.call("jolt", 10.0) < kill_time.call("viper", 10.0) and kill_time.call("jolt", 10.0) > kill_time.call("ak", 10.0),
+		"the Jolt: 3 body shots, 61 to the head, quicker than the Viper, slower than the Hound")
 	var to_kill_player: int = hits_to_kill.call(player.health.max_health, scav_probe.shot_damage)
 	_check(to_kill_player >= 6 and to_kill_player <= 7, "you die in %d scav hits" % to_kill_player)
 	_check(hits_to_kill.call(player.health.max_health, scav_probe.shot_damage * (1.0 - ItemDB.item("armor_light")["reduction"])) > to_kill_player,
@@ -2461,7 +2465,7 @@ func _section_new_guns() -> void:
 		and ItemDB.attachment_slot_for("shotgun", "scope_4x") == "", "the 8x scope and choke go on their guns")
 	# The second gun of each type (0.36.42, owner): Viper, Hornet, Brawler, Talon. Each takes its type's ammo, is sold by
 	# Ponta, has its own model (held and first person, with hands) and its type's sounds.
-	for pair: Array in [["viper", "pistol"], ["hornet", "smg"], ["brawler", "shotgun"], ["talon", "sniper"], ["mutt", "ak"]]:
+	for pair: Array in [["viper", "pistol"], ["hornet", "smg"], ["brawler", "shotgun"], ["talon", "sniper"], ["mutt", "ak"], ["jolt", "pistol"]]:
 		var id: String = pair[0]
 		var data := ItemDB.item(id)
 		var base := ItemDB.item(pair[1])
@@ -2523,7 +2527,7 @@ func _section_new_guns() -> void:
 	dummy_health.current = 100000
 	player.teleport_to(dummy.global_position + Vector3(0, 0, 8))
 	await _frames(3)
-	for id: String in ["pistol", "ak", "smg", "shotgun", "sniper", "viper", "hornet", "brawler", "talon", "mutt"]:
+	for id: String in ["pistol", "ak", "smg", "shotgun", "sniper", "viper", "hornet", "brawler", "talon", "mutt", "jolt"]:
 		var test_gun := ItemStack.new(id)
 		test_gun.loaded = 5
 		var slot := ItemDB.equip_slot(id)
@@ -12533,9 +12537,9 @@ func _section_volt() -> void:
 	_check(volt.body_name == "Volt" and volt.health.max_health == 360 and volt.carried_gun == "arclight"
 		and volt.weapon_drop == "arclight" and volt.weapon_drop_chance == 1.0 and volt.shot_damage == 75
 		and is_equal_approx(volt.head_mult, 2.0) and is_equal_approx(volt.aim_time, 1.0) and not volt.glint
-		and Array(volt.extra_drops) == ["storm_cell"] and volt.armor == "armor_heavy" and volt.helmet == "helmet_good"
+		and volt.extra_drops[0] == "storm_cell" and Array(volt.extra_drops).slice(1) in [[], ["jolt"]] and volt.sidearm_drop_chance == 0.5 and volt.armor == "armor_heavy" and volt.helmet == "helmet_good"
 		and volt.net_kind == 7 and NetRaid.ENEMY_SCENES[7].resource_path == "res://scenes/boss_volt.tscn",
-		"Volt: 360 health, Heavy Armor and a Combat Helmet, 75 a shot (head 2x), a second's aim, drops the Arclight and the Storm Cell")
+		"Volt: 360 health, Heavy Armor and a Combat Helmet, 75 a shot (head 2x), a second's aim, drops the Arclight and the Storm Cell, half the time his Jolt")
 	# (owner, 2026-12-22: the Assault Armor and Helmet come only off Raijin, whatever else is on the maps)
 	var assault_in: Array[String] = []
 	for file in DirAccess.get_files_at("res://scenes"):
@@ -12711,7 +12715,7 @@ func _section_volt() -> void:
 		await physics_frame
 	volt.fired.disconnect(count_shot)
 	_check(pistol_shots[0] > 0, "backing off, he fires his pistol")
-	_check(volt.sidearm_out and volt.carried_gun == "pistol" and volt.going_to != null
+	_check(volt.sidearm_out and volt.carried_gun == "jolt" and volt.burst_size == 1 and volt.going_to != null
 		and volt.glint_strength(player.camera.global_position) == 0.0,
 		"someone close: out comes his pistol (no glint) and he backs off to the far side")
 	volt._settle_on(spots[0])
