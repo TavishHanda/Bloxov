@@ -33,7 +33,7 @@ const PMC_TAGS: Array[String] = ["player_tag", "bloxov_tag"]
 ## (Traders.repair_price, owner: trader repairs, no kits); keys can't be repaired.
 const ITEMS := {
 	"rifle_ammo": {"name": "Rifle Rounds", "desc": "Rifle rounds for the Mutt, the Hound and the Reaper. Loaded when you reload.", "short": "Rifle", "kind": "ammo", "rarity": "common", "w": 1, "h": 1, "stack": 120, "value": 15},
-	"pistol_ammo": {"name": "Pistol Rounds", "desc": "Pistol rounds for the Stinger and the Viper. Loaded when you reload.", "short": "Pistol", "kind": "ammo", "rarity": "common", "w": 1, "h": 1, "stack": 50, "value": 10},
+	"pistol_ammo": {"name": "Pistol Rounds", "desc": "Pistol rounds for the Stinger, the Viper and the Jolt. Loaded when you reload.", "short": "Pistol", "kind": "ammo", "rarity": "common", "w": 1, "h": 1, "stack": 50, "value": 10},
 	# One ammo per gun type (owner, 0.15.4: the SMG gets its own).
 	"smg_ammo": {"name": "SMG Rounds", "desc": "Small rounds for the Wasp and the Hornet. Loaded when you reload.", "short": "SMG", "kind": "ammo", "rarity": "common", "w": 1, "h": 1, "stack": 90, "value": 10},
 	"shells": {"name": "Shotgun Shells", "desc": "Buckshot for the Mauler and the Brawler. Loaded one at a time.", "short": "Shells", "kind": "ammo", "rarity": "common", "w": 1, "h": 1, "stack": 30, "value": 30},
@@ -87,6 +87,12 @@ const ITEMS := {
 		"spread": 0.3, "hip_spread": 0.55, "move_spread": 1.1, "ads_time": 0.18, "ads_fov": 66.0,
 		"bloom": 0.5, "max_bloom": 1.8, "recoil": 2.4, "recoil_yaw": 0.45, "noise": 30.0, "falloff": [15.0, 40.0, 0.6], "flash": 1.2, "shot_pitch": 0.8,
 		"slots": ["barrel", "sight"]},
+	# The Advanced pistol (0.40.81, owner picked the revolver look and OK'd the numbers 2026-12-22): Volt's sidearm.
+	"jolt": {"name": "Jolt", "desc": "Heavy revolver. Six slow, hard shots, the best pistol there is. Volt keeps one for anyone who gets close.", "short": "Jolt", "kind": "weapon", "slot": "secondary", "rarity": "rare", "w": 2, "h": 1, "stack": 1, "value": 12000, "durability": 600,
+		"model": "jolt", "ammo": "pistol_ammo", "auto": false, "damage": 34, "head": 1.8, "rpm": 240, "mag": 6, "reload": 2.0,
+		"spread": 0.22, "hip_spread": 0.6, "move_spread": 1.2, "ads_time": 0.2, "ads_fov": 64.0,
+		"bloom": 0.5, "max_bloom": 1.8, "recoil": 3.2, "recoil_yaw": 0.5, "noise": 34.0, "falloff": [20.0, 50.0, 0.65], "flash": 1.4, "shot_db": 1.0, "shot_pitch": 0.66,
+		"slots": ["barrel", "sight"]},
 	"hornet": {"name": "Hornet", "desc": "Heavier SMG. Fires slower than the Wasp but hits harder.", "short": "Hornet", "kind": "weapon", "slot": "primary", "rarity": "uncommon", "w": 3, "h": 2, "stack": 1, "value": 14000, "durability": 1400,
 		"model": "hornet", "ammo": "smg_ammo", "auto": true, "damage": 22, "head": 1.6, "rpm": 700, "mag": 30, "mag_ext": 40, "reload": 1.5,
 		"spread": 0.22, "hip_spread": 0.48, "move_spread": 1.0, "ads_time": 0.22, "ads_fov": 60.0,
@@ -118,7 +124,7 @@ const ITEMS := {
 	"scope_8x": {"name": "8x Scope", "short": "8x", "desc": "A sniper's scope. Huge zoom, slow to aim.", "kind": "attachment", "rarity": "epic",
 		"w": 2, "h": 1, "stack": 1, "value": 3000, "slots": ["scope"], "fits": ["sniper", "talon", "arclight"], "mult": {"ads_time": 1.3}, "set": {"ads_fov": 14.0}, "reticle": "scope"},
 	"suppressor": {"name": "Suppressor", "short": "Supp", "desc": "Your shots are heard half as far. A little less kick.", "kind": "attachment", "rarity": "rare",
-		"w": 2, "h": 1, "stack": 1, "value": 1800, "slots": ["barrel"], "fits": ["pistol", "viper", "mutt", "ak", "reaper", "smg", "hornet", "sniper", "talon", "arclight"], "mult": {"noise": 0.5, "recoil": 0.95, "recoil_yaw": 0.95}, "quiet": true, "tier": 2},
+		"w": 2, "h": 1, "stack": 1, "value": 1800, "slots": ["barrel"], "fits": ["pistol", "viper", "jolt", "mutt", "ak", "reaper", "smg", "hornet", "sniper", "talon", "arclight"], "mult": {"noise": 0.5, "recoil": 0.95, "recoil_yaw": 0.95}, "quiet": true, "tier": 2},
 	"choke": {"name": "Choke", "desc": "Shotgun muzzle. Keeps the pellets tighter.", "kind": "attachment", "rarity": "uncommon",
 		"w": 1, "h": 1, "stack": 1, "value": 700, "slots": ["barrel"], "fits": ["shotgun", "brawler"], "mult": {"pellet_spread": 0.85}, "tier": 2},
 	"foregrip": {"name": "Foregrip", "short": "Grip", "desc": "Something to hold on to. Less kick.", "kind": "attachment", "rarity": "uncommon",
@@ -134,9 +140,9 @@ const ITEMS := {
 	"tactical_grip": {"name": "Tactical Grip", "short": "Tac Grip", "desc": "The best grip there is. Much less kick, a little quicker to aim.", "kind": "attachment", "rarity": "epic",
 		"w": 1, "h": 1, "stack": 1, "value": 2500, "slots": ["grip"], "mult": {"recoil": 0.75, "recoil_yaw": 0.75, "ads_time": 0.95}, "tier": 3, "look": "foregrip", "finish": "best"},
 	"muzzle_brake": {"name": "Muzzle Brake", "short": "Brake", "desc": "Vents the blast sideways. Less kick, but your shots are louder.", "kind": "attachment", "rarity": "common",
-		"w": 1, "h": 1, "stack": 1, "value": 600, "slots": ["barrel"], "fits": ["pistol", "viper", "mutt", "ak", "reaper", "smg", "hornet", "sniper", "talon", "arclight"], "mult": {"recoil": 0.92, "recoil_yaw": 0.92, "noise": 1.15}, "tier": 1, "look": "choke", "finish": "basic"},
+		"w": 1, "h": 1, "stack": 1, "value": 600, "slots": ["barrel"], "fits": ["pistol", "viper", "jolt", "mutt", "ak", "reaper", "smg", "hornet", "sniper", "talon", "arclight"], "mult": {"recoil": 0.92, "recoil_yaw": 0.92, "noise": 1.15}, "tier": 1, "look": "choke", "finish": "basic"},
 	"heavy_suppressor": {"name": "Heavy Suppressor", "short": "Hv Supp", "desc": "Long, fat and quiet. Heard less than half as far, less kick, a little slower to aim.", "kind": "attachment", "rarity": "epic",
-		"w": 2, "h": 1, "stack": 1, "value": 4000, "slots": ["barrel"], "fits": ["pistol", "viper", "mutt", "ak", "reaper", "smg", "hornet", "sniper", "talon", "arclight"], "mult": {"noise": 0.4, "recoil": 0.88, "recoil_yaw": 0.88, "ads_time": 1.05}, "quiet": true, "tier": 3, "look": "suppressor", "finish": "best"},
+		"w": 2, "h": 1, "stack": 1, "value": 4000, "slots": ["barrel"], "fits": ["pistol", "viper", "jolt", "mutt", "ak", "reaper", "smg", "hornet", "sniper", "talon", "arclight"], "mult": {"noise": 0.4, "recoil": 0.88, "recoil_yaw": 0.88, "ads_time": 1.05}, "quiet": true, "tier": 3, "look": "suppressor", "finish": "best"},
 	"full_choke": {"name": "Full Choke", "short": "Full Chk", "desc": "The tightest shotgun muzzle. Pellets stay together much farther.", "kind": "attachment", "rarity": "epic",
 		"w": 1, "h": 1, "stack": 1, "value": 2000, "slots": ["barrel"], "fits": ["shotgun", "brawler"], "mult": {"pellet_spread": 0.75}, "tier": 3, "look": "choke", "finish": "best"},
 	"holo_sight": {"name": "Holo Sight", "short": "Holo", "desc": "A better sight. Quicker to aim than a red dot, and steadier aimed.", "kind": "attachment", "rarity": "uncommon",

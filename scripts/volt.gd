@@ -61,11 +61,14 @@ extends Scav
 @export var fight_memory := 25.0
 ## Anyone he sees this close: out comes the pistol and he backs off.
 @export var sidearm_range := 15.0
-## His sidearm and its numbers (a Stinger, as a pistol scav's).
-@export var sidearm := "pistol"
-@export var sidearm_damage := 16
-@export var sidearm_burst := 2
-@export var sidearm_cooldown := 0.6
+## His sidearm and its numbers: a Jolt (0.40.81, owner: "how does he shoot so fast at close range?"; it was a Stinger in
+## bursts of 2-4, faster than a player can click one). One hard shot at a time, about the same damage a second.
+@export var sidearm := "jolt"
+@export var sidearm_damage := 30
+@export var sidearm_burst := 1
+@export var sidearm_cooldown := 0.65
+## The chance his body has the Jolt on it (his Arclight always is).
+@export var sidearm_drop_chance := 0.5
 ## His rifle's head hits (the Lancer's 2x; the AI's other hits on heads only lose the helmet's share).
 @export var head_mult := 2.0
 ## How far his spotters walk around the ground spot under his tower.
@@ -103,6 +106,12 @@ var _trip_sight_left := 0.0
 var _calm_left := 0.0
 var _rifle := {}
 var sidearm_out := false
+
+
+func _ready() -> void:
+	super()
+	if not puppet and randf() < sidearm_drop_chance:
+		extra_drops = extra_drops + PackedStringArray([sidearm])
 
 
 ## The spawner's hand-over: his perches, the one he starts on (his tower), his spotters (they go to the ground below
@@ -581,7 +590,7 @@ func _draw_sidearm() -> void:
 	shot_damage = sidearm_damage
 	burst_size = sidearm_burst
 	burst_cooldown_min = sidearm_cooldown
-	burst_cooldown_max = sidearm_cooldown * 1.4
+	burst_cooldown_max = sidearm_cooldown
 	aim_time = 0.2
 	_fire_timer = minf(_fire_timer, 0.3)
 	_show_gun(sidearm)

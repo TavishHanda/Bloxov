@@ -12,13 +12,13 @@ const REST_TURN := {"shotgun": Vector3(0.0, 0.1, 0.1)}
 ## aim_height()). The rifle's and pistol's rest places are their nodes' in player.tscn.
 const REST := {"reaper": Vector3(0.22, -0.2, -0.42), "smg": Vector3(0.2, -0.19, -0.38), "shotgun": Vector3(0.22, -0.2, -0.42), "sniper": Vector3(0.22, -0.2, -0.44),
 	"viper": Vector3(0.17, -0.16, -0.36), "hornet": Vector3(0.2, -0.19, -0.38), "brawler": Vector3(0.22, -0.2, -0.42), "talon": Vector3(0.22, -0.2, -0.44),
-	"arclight": Vector3(0.22, -0.2, -0.44), "mutt": Vector3(0.22, -0.2, -0.42)}
+	"arclight": Vector3(0.22, -0.2, -0.44), "mutt": Vector3(0.22, -0.2, -0.42), "jolt": Vector3(0.17, -0.16, -0.38)}
 const ADS := {"reaper": Vector3(0, -0.092, -0.26), "smg": Vector3(0, -0.086, -0.32), "shotgun": Vector3(0, -0.072, -0.38), "sniper": Vector3(0, -0.084, -0.4),
 	"viper": Vector3(0, -0.036, -0.28), "hornet": Vector3(0, -0.086, -0.32), "brawler": Vector3(0, -0.072, -0.38), "talon": Vector3(0, -0.084, -0.38),
-	"arclight": Vector3(0, -0.086, -0.4), "mutt": Vector3(0, -0.09, -0.36)}
+	"arclight": Vector3(0, -0.086, -0.4), "mutt": Vector3(0, -0.09, -0.36), "jolt": Vector3(0, -0.06, -0.3)}
 ## View model key -> the weapon whose model it shows (HeldGun.MODELS).
 const WEAPONS := {"rifle": "ak", "reaper": "reaper", "pistol": "pistol", "smg": "smg", "shotgun": "shotgun", "sniper": "sniper",
-	"viper": "viper", "hornet": "hornet", "brawler": "brawler", "talon": "talon", "arclight": "arclight", "mutt": "mutt"}
+	"viper": "viper", "hornet": "hornet", "brawler": "brawler", "talon": "talon", "arclight": "arclight", "mutt": "mutt", "jolt": "jolt"}
 ## Aimed, the sight line runs through the middle of the screen, where the shots go (0.21.16: it sat 3 mm under it,
 ## so the sights pointed a little low of the crosshair, owner).
 
@@ -230,15 +230,16 @@ static var _parts := {}
 
 ## How hard each model jolts back and up when it fires. Only the model moves: aim, recoil and spread don't change.
 const KICK := {"rifle": 1.0, "reaper": 0.9, "pistol": 0.8, "smg": 0.65, "shotgun": 1.7, "sniper": 1.9, "viper": 1.1, "hornet": 0.75, "brawler": 1.5,
-	"talon": 1.9, "arclight": 1.9, "mutt": 1.2}
+	"talon": 1.9, "arclight": 1.9, "mutt": 1.2, "jolt": 1.6}
 
 ## Each view model's own reload (0.25.29, owner: the Lancer had the same reload as the pistol): "rock" (the Hound: the
 ## mag rocks out and back in, the handle on its right is racked), "slap" (the Wasp: the cocking handle is locked back,
 ## the mag swapped, the handle slapped home), "drop" (the Stinger: the mag drops out of the grip, a new one goes in from
 ## below, the slide is racked), "bolt" (the Lancer: the bolt turns up and back, rounds are pushed in from the top, the
-## bolt goes home), "shells" (the Mauler: a shell at a time into the port underneath).
+## bolt goes home), "shells" (the Mauler: a shell at a time into the port underneath), "cylinder" (the Jolt, 0.40.81: the
+## cylinder swings out to the left, rounds are pushed in from behind, it snaps shut).
 const RELOAD_STYLE := {"rifle": "rock", "reaper": "rock", "smg": "slap", "pistol": "drop", "sniper": "bolt", "shotgun": "shells",
-	"viper": "drop", "hornet": "slap", "brawler": "shells", "talon": "rock", "arclight": "bolt", "mutt": "rock"}
+	"viper": "drop", "hornet": "slap", "brawler": "shells", "talon": "rock", "arclight": "bolt", "mutt": "rock", "jolt": "cylinder"}
 
 
 ## The kick's offset to the model's place and turn, for kick amount `kick` (a spring, about 1 at its peak) and
@@ -257,6 +258,8 @@ static func reload_sounds(key: String, empty: bool) -> Array:
 			return [[0.6, "in"]]
 		"bolt":
 			return [[0.17, "click"], [0.25, "out"], [0.54, "in"], [0.86, "click"]]
+		"cylinder":
+			return [[0.08, "click"], [0.2, "out"], [0.56, "in"], [0.8, "click"]]
 		"slap":
 			if empty:
 				return [[0.0, "out"], [0.16, "click"], [0.66, "in"], [0.82, "click"]]
@@ -285,6 +288,8 @@ static func reload_hold(key: String, t: float, empty: bool) -> Array[Vector3]:
 			return [Vector3(-0.06, 0.0, 0.04 + 0.02 * push), Vector3(0.1, 0.2, -0.7)]
 		"drop":
 			return [Vector3(-0.07, 0.07 + 0.01 * jolt, 0.02), Vector3(0.3 + 0.06 * jolt, 0.15, -0.35)]
+		"cylinder":
+			return [Vector3(-0.07, 0.05 + 0.01 * jolt, 0.02), Vector3(0.35 + 0.06 * jolt, 0.2, 0.25)]
 		"bolt":
 			return [Vector3(-0.07, 0.02 + 0.01 * jolt, 0.03), Vector3(0.12 + 0.06 * jolt, 0.12, -0.38)]
 		"slap":
@@ -326,6 +331,9 @@ static func reload_pose(holder: Node3D, key: String, t: float, empty: bool) -> v
 		"bolt":
 			if bolt != null:
 				_reload_bolt(left, right, bolt, t)
+		"cylinder":
+			if bolt != null:
+				_reload_cylinder(left, bolt, t)
 		_:
 			if mag == null:
 				return
@@ -440,6 +448,28 @@ static func _reload_bolt(left: Node3D, right: Node3D, bolt: Node3D, t: float) ->
 		rounds = _rounds()
 		left.add_child(rounds)
 	rounds.visible = t > 0.33 and t < 0.56
+
+
+## The Jolt: the left hand pushes the cylinder out to the left, tips the empties out, pushes new rounds in from behind and
+## snaps it shut.
+static func _reload_cylinder(left: Node3D, cylinder: Node3D, t: float) -> void:
+	var hand_rest: Vector3 = left.get_meta("rest")
+	var rest: Vector3 = cylinder.get_meta("rest")
+	var open := _trackf([[0.08, 0.0], [0.17, 1.0], [0.72, 1.0], [0.8, 0.0]], t)
+	cylinder.position = rest + Vector3(-0.056, -0.022, 0.0) * open
+	cylinder.rotation.z = open * 1.2 + _trackf([[0.17, 0.0], [0.3, TAU / 3.0], [0.72, TAU / 3.0], [0.8, 0.0]], t)
+	var side := rest + Vector3(-0.05, -0.03, 0.0)          # the hand on the cylinder's side
+	var behind := rest + Vector3(-0.085, -0.045, 0.095)    # behind the open cylinder
+	var pouch := rest + Vector3(-0.12, -0.3, 0.16)
+	left.position = _track([[0.0, hand_rest], [0.08, side], [0.17, side + Vector3(-0.045, -0.02, 0)],
+		[0.22, side + Vector3(-0.04, -0.02, 0.03)], [0.34, pouch], [0.4, pouch], [0.5, behind], [0.56, behind + Vector3(0, 0, -0.03)],
+		[0.62, behind], [0.7, side + Vector3(-0.06, -0.02, 0)], [0.8, side], [1.0, hand_rest]], t)
+	var rounds := left.get_node_or_null("Rounds") as Node3D
+	if rounds == null:
+		rounds = _rounds()
+		rounds.scale = Vector3(1, 1, 0.45)
+		left.add_child(rounds)
+	rounds.visible = t > 0.37 and t < 0.57
 
 
 ## The Mauler: down to the shell pouch, then the shell goes up into the loading port under the gun.
