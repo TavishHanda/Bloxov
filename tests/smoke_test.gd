@@ -4082,6 +4082,14 @@ func _section_hideout() -> void:
 	_check(hideout_inv.equipped("primary") != null and hideout.screen.visible, "hideout shows your loadout and stash")
 	var version: String = ProjectSettings.get_setting("application/config/version")
 	_check(hideout._version_label.text == "v" + version, "hideout shows the version (%s)" % hideout._version_label.text)
+	# 0.40.72 (owner: the SHOP apart from the game buttons): money and SHOP, the gap, then everything about playing.
+	var top: Node = hideout._traders_button.get_parent()
+	var gap_at := 0
+	for item: Node in top.get_children():
+		if item is Control and (item as Control).size_flags_horizontal == Control.SIZE_EXPAND_FILL:
+			gap_at = item.get_index()
+	_check(hideout._shop_button.get_index() < gap_at and hideout._traders_button.get_index() > gap_at
+		and hideout._raid_button.get_index() > gap_at, "SHOP sits with the money, the game buttons across the gap")
 	# 0.19.6 (Glow look, bigger cells): the inventory screen with the trader column still fits the 1280 px wide screen,
 	# and a long name on a 1-cell tile ("Bandage") fits its tile instead of being cut off.
 	var columns_width: float = hideout.screen._columns.get_combined_minimum_size().x
@@ -4932,6 +4940,10 @@ func _section_keybinds() -> void:
 	_check(Keybinds.refusal(ctrl, true) != "" and Keybinds.refusal(ctrl, false) == "" and Keybinds.refusal(esc, false) != ""
 		and Keybinds.refusal(wheel, false) != "" and Keybinds.refusal(mouse4, true) == "",
 		"Ctrl is refused in the browser only; Escape and the wheel never; mouse 4 is fine")
+	wheel.pressed = true
+	mouse4.pressed = true
+	_check(not Keybinds.is_click(wheel) and Keybinds.is_click(mouse4), "scrolling a menu isn't a click to get back in (0.40.72)")
+	mouse4.pressed = false
 	_check(Keybinds.bind("crouch", mouse4)["ok"] and Keybinds.cap("crouch") == "M4", "crouch on mouse 4 (key cap M4)")
 	# Saved with the settings, and a hand-made file can't double keys up or sneak in refused ones.
 	var text := GameSettings.save_text()

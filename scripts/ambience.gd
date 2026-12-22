@@ -1,11 +1,11 @@
 class_name Ambience
 extends Node
-## The raid's background sound (Sound update 0.20.5), for the local player only: a steady background noise (0.40.71),
+## The raid's background sound (Sound update 0.20.5), for the local player only: a steady background noise (0.40.73),
 ## wind outdoors, birds and insects in
 ## the woods, the creek and the waterfall where they are, the war rumbling far off now and then, and a quiet room
 ## tone indoors. Everything fades smoothly as you move; it all goes through the Ambience bus.
 
-## The background noise of a raid (0.40.71, owner): steady open air, fainter indoors. The Ambience slider mutes it.
+## The background noise of a raid (0.40.73, owner): steady open air, fainter indoors. The Ambience slider mutes it.
 const RAID_AIR := preload("res://audio/ambience/raid_air.wav")
 const WIND := preload("res://audio/ambience/wind.wav")
 const WOODS := preload("res://audio/ambience/woods.wav")
