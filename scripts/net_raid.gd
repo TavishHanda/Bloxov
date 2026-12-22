@@ -134,6 +134,7 @@ func _process(delta: float) -> void:
 			_send_left = 1.0 / Network.SEND_RATE
 			Network.main.send_state(RemotePlayer.capture(player))
 			send_gun_parts()
+			Network.main.send_gear(RemotePlayer.gear_of(player))   # (0.40.73: only when it changed)
 		_send_carrying(delta)
 	if Network.main.states_msec != _last_states_msec:
 		_last_states_msec = Network.main.states_msec
@@ -196,10 +197,12 @@ func sync_remotes(states: Dictionary) -> void:
 			var who := Characters.character_of_look(String(Network.main.looks.get(peer, "")), Operators.SLOTS.size())
 			PlayableModels.replace(remote, who[0], who[1])
 			remote.gun_skins = GunSkins.of_look(String(Network.main.looks.get(peer, "")), Operators.SLOTS.size())
+			remote.gear = Network.main.remote_gear.get(peer, ["", "", ""])
 			get_parent().add_child(remote)
 			remote.step_mult = Characters.steps_of_look(String(Network.main.looks.get(peer, "")), Operators.SLOTS.size())
 			remotes[peer] = remote
 		remote.gun_parts = Network.main.remote_parts.get(peer, [])
+		remote.gear = Network.main.remote_gear.get(peer, ["", "", ""])
 		remote.push_state(states[peer])
 
 

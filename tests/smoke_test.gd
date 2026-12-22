@@ -5517,11 +5517,12 @@ func _section_net() -> void:
 	body.push_state([Vector3(2, 0.1, -12), 0.0, 0.0, 0.0, RemotePlayer.FLAG_PRONE | RemotePlayer.FLAG_CROUCH | RemotePlayer.FLAG_ARMED], 10.3)
 	body.update_view(10.3, 0.016)
 	# Turning on the spot moves the knees (a crawl step), not a frozen body.
-	var knee_before := body.pose.joint("LegL").rotation
+	var knees := func() -> Vector3: return body.pose.joint("LegL").rotation - body.pose.joint("LegR").rotation
+	var knees_before: Vector3 = knees.call()
 	for k in 20:
 		body.push_state([Vector3(2, 0.1, -12), 0.15 * (k + 1), 0.0, 0.0, RemotePlayer.FLAG_PRONE | RemotePlayer.FLAG_CROUCH | RemotePlayer.FLAG_ARMED], 10.3 + 0.016 * (k + 1))
 		body.update_view(10.3 + 0.016 * (k + 1), 0.016)
-	_check(not body.pose.joint("LegL").rotation.is_equal_approx(knee_before), "turning while prone shuffles the legs")
+	_check(not (knees.call() as Vector3).is_equal_approx(knees_before), "turning while prone shuffles the legs")
 	_check(not body.can_be_revived(), "only teammates can revive")
 	var lying := [Vector3(0, 0, 0), 0.0, 0.0, 0.0, Hitbox.FLAG_DOWNED]
 	_check(Hitbox.trace(lying, Vector3(-3, 1.5, -0.5), Vector3(3, 1.5, -0.5)).is_empty()
@@ -6751,7 +6752,7 @@ func _section_expedition() -> void:
 	await process_frame
 	_check(scene.find_child("Truck", true, false) != null, "the leaving cutscene shows the truck")
 	scene.set_process(false)
-	# The film (0.40.73): every shot plays through, the haven has its people, and a key skips to the end card.
+	# The film (0.40.74): every shot plays through, the haven has its people, and a key skips to the end card.
 	_check(scene._sets.size() == 2 and scene._halos.multimesh.instance_count > 20, "the ending has its shore and its lit-up haven")
 	for t in range(0, int(ExpeditionCutscene.LENGTH), 2):
 		scene._time = float(t)
@@ -7187,6 +7188,13 @@ func _section_pvp() -> void:
 	_check(c1._sent_parts == said_parts, "the same parts aren't sent again")
 	c1_carried.erase("heavy_suppressor")
 	c1.send_gun_parts("", {})
+	# What a player wears (0.40.73): the others hear it, only real gear in its own place.
+	c1.send_gear(["armor_heavy", "helmet_good", "backpack_large"])
+	await _until(func() -> bool: return c2.remote_gear.has(c1_id))
+	_check(c2.remote_gear.get(c1_id) == ["armor_heavy", "helmet_good", "backpack_large"], "a player's armor, helmet and backpack reach the others (%s)" % [c2.remote_gear.get(c1_id)])
+	c1.send_gear(["helmet_good", "not_a_helmet", ""])
+	await _until(func() -> bool: return c2.remote_gear.get(c1_id) == ["", "", ""])
+	_check(c2.remote_gear.get(c1_id) == ["", "", ""], "gear in the wrong place, or that isn't gear, isn't passed on (%s)" % [c2.remote_gear.get(c1_id)])
 	c2.send_state([Vector3(0, 0.1, -10), 0.0, 0.0, 0.0, RemotePlayer.FLAG_DEAD])
 	await _until(func() -> bool: return got["kills"] == 1)
 	_check(got["kills"] == 1 and got.get("target") == "player", "the killer is told about the kill (and that it was a player)")
@@ -7329,6 +7337,31 @@ func _section_online_ai() -> void:
 		"their shot flashes at their gun's muzzle, sized like our own")
 	other_body._process(0.1)
 	_check(not their_flash.visible, "and the flash is gone a moment later")
+	# Their armor, helmet and backpack are on their body, over the outfit (0.40.73).
+	WornGear.dress_headless = true
+	var worn_on := func() -> int: return other_body.model.find_children("Worn*", "MeshInstance3D", true, false).size()
+	Network.main.remote_gear[77] = ["armor_heavy", "helmet_good", "backpack_large"]
+	var there := near_you + Vector3(0, 0.1, 6)
+	net_raid.sync_remotes({77: [there, 0.0, 0.0, 0.0, armed_ak]})
+	var all_on: int = worn_on.call()
+	Network.main.remote_gear[77] = ["", "helmet_good", ""]
+	net_raid.sync_remotes({77: [there, 0.0, 0.0, 0.0, armed_ak]})
+	var helmet_only: int = worn_on.call()
+	Network.main.remote_gear[77] = ["", "", ""]
+	net_raid.sync_remotes({77: [there, 0.0, 0.0, 0.0, armed_ak]})
+	_check(all_on > helmet_only and helmet_only >= 1 and worn_on.call() == 0, "another player's gear is on their body and comes off with it (%d, %d, %d pieces)" % [all_on, helmet_only, worn_on.call()])
+	Network.main.remote_gear.erase(77)
+	WornGear.dress_headless = false
+	# What their hands do and the way they move (0.40.73): reloading, off the ground, sideways and backward steps.
+	var pose := other_body.pose
+	var at := 500.0
+	for i in 40:
+		other_body.push_state([there + Vector3(3.0 * i / 60.0, 0, 0), 0.0, 0.0, 0.0, armed_ak | Hitbox.ACT_RELOAD << Hitbox.ACT_SHIFT | Hitbox.FLAG_AIR], at)
+		other_body.update_view(at, 1.0 / 60.0)
+		at += 1.0 / 60.0
+	_check(pose.act == "reload" and pose.act_t > 0.0 and pose.air == 1.0 and pose.move.x > 1.0 and absf(pose.move.y) < 0.5,
+		"other players reload, jump and step sideways on screen (%s %.2f, air %.1f, %s)" % [pose.act, pose.act_t, pose.air, pose.move])
+	_check(Hitbox.gun_of(armed_ak | Hitbox.ACT_RELOAD << Hitbox.ACT_SHIFT | Hitbox.FLAG_AIR) == AILoadouts.NET_GUNS.find("ak"), "and it's still the gun they hold")
 	net_raid.sync_remotes({})
 	Network.main.remote_parts.erase(77)
 	net_raid.sync_enemies(c1.enemies)
@@ -10780,6 +10813,20 @@ func _section_pmc_leave() -> void:
 	_check(absf(tiers.light / 4000.0 - 0.5) < 0.03 and absf(tiers.kitted / 4000.0 - 0.35) < 0.03 and absf(tiers.geared / 4000.0 - 0.15) < 0.02
 		and helmet_ok and absf(helmeted / 4000.0 - 0.545) < 0.04,
 		"kit levels by id %s; the same id always gets the same helmet, Geared the Combat Helmet, Light never; %d%% in a helmet" % [tiers, roundi(helmeted / 40.0)])
+	# Its armor and backpack too (0.40.73), so what it wears on every screen is what's on its body.
+	var bot_gear_ok := true
+	for i in 200:
+		var ai := Scav.new()
+		ai.loadout = ""
+		AILoadouts.roll_pmc_kit(ai, i)
+		bot_gear_ok = bot_gear_ok and ai.armor == AILoadouts.pmc_armor(i) and ai.helmet == AILoadouts.pmc_helmet(i) and ai.pack == AILoadouts.pmc_pack(i)
+		ai.free()
+	_check(bot_gear_ok, "an AI PMC carries the armor, helmet and backpack its id shows")
+	for id: String in ["armor_light", "armor_heavy", "armor_assault", "helmet_basic", "helmet_good", "helmet_assault"]:
+		_check(WornGear.shows(id), "%s has a model to wear" % id)
+	for id: String in ItemDB.ITEMS:
+		if ItemDB.ITEMS[id].get("slot", "") in ["armor", "helmet", "backpack"]:
+			_check(WornGear.shows(id), "%s shows on a body" % id)
 	var parts_ok := true
 	var best_seen := 0
 	for i in 400:
@@ -14146,7 +14193,7 @@ func _section_lost_close() -> void:
 	var wall := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	shape.shape = BoxShape3D.new()
-	# (0.40.73: 200 m wide: a hunter could walk round the end of a 30 m one in the 12 s, rightly see you and engage)
+	# (0.40.74: 200 m wide: a hunter could walk round the end of a 30 m one in the 12 s, rightly see you and engage)
 	(shape.shape as BoxShape3D).size = Vector3(200, 4, 0.5)
 	wall.add_child(shape)
 	main.add_child(wall)
