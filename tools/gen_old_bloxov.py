@@ -566,6 +566,18 @@ def write_model_boxes(ter):
                 for p in clipped_to_box(tris, (b[0] - ox, b[1], b[2] - oz), b[3:6], b[6]):
                     x, z = turn_point(ox + p[0], oz + p[2], ox, oz, m["turned"])
                     shot_faces.extend((x, y + p[1], z))
+            for b, kind in m["boxes"]:   # (car parks and walkways drawn over the grass: you stand on them)
+                if kind in STOOD_ON:
+                    top, corners = b[1] + b[4] / 2, []
+                    for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                        x, z = turn_point(b[0] + sx * b[3] / 2, b[2] + sz * b[5] / 2, ox, oz, m["turned"])
+                        corners.append((x, y + top, z))
+                    for k in (0, 1, 2, 0, 2, 3):
+                        shaped_faces.extend(corners[k])
+            points, indices = OVERHEAD.get(m["name"], ([], []))
+            for i in indices:
+                x, z = turn_point(ox + points[3 * i], oz + points[3 * i + 2], ox, oz, m["turned"])
+                shot_faces.extend((x, y + points[3 * i + 1], z))
             path = os.path.join(MODEL_JSON_DIR, m["name"] + "_solids.json")
             for kx, ky, kz, yaw, kind, colour in (json.load(open(path)).get("kicks", []) if os.path.exists(path) else []):
                 x, z = turn_point(ox + kx, oz + kz, ox, oz, m["turned"])   # (its tins and bottles: kickables.gd)
@@ -592,6 +604,8 @@ def write_model_boxes(ter):
                     + json.dumps(opens) + ',\n"boxes": [\n'
                     + ",\n".join(json.dumps(r) for r in rows) + "\n]}\n")
 
+
+STOOD_ON = {"motel_lot", "gallery_walk"}   # (thin floors with no solid box of their own)
 
 # Barred and boarded-up windows (0.18.3, owner: "make sure windows that are barred up and stuff arent jumpable"): the
 # models draw steel bars (art_source/scripts/make_building.py window_bars) or planks over these; each gets a box that
@@ -7120,12 +7134,19 @@ def write_outdoor(ter):
                     '"pieces": [\n' + ",\n".join(rows) + "\n]}\n")
         if os.path.exists(outdoor_path(chunk)):
             shown.append((chunk, ox, oz))
+            shaped_faces.extend(SHAPED.get("kerbs " + chunk, {}).get("tris", []))
             for kind, _, seed, ks in ps:
                 shaped = SHAPED.get(f"{kind} {seed}")
                 if shaped and shaped.get("people"):   # (what shots hit, inside the boxes that stop people: 0.19.8)
+                    tris = shaped["tris"]
+                    if kind not in CLOTH_KINDS:
+                        over = min(boxes[k][1] - boxes[k][4] / 2 for k in ks) + HEAD_ROOM
+                        high = [t for t in (tris[k:k + 9] for k in range(0, len(tris), 9)) if min(t[1::3]) >= over]
+                        shot_faces.extend(v for t in high for v in t)
+                        tris = [v for t in (tris[k:k + 9] for k in range(0, len(tris), 9)) if min(t[1::3]) < over for v in t]
                     for n in shaped["boxes"]:
                         b = boxes[ks[n]]
-                        shot_faces.extend(v for p in clipped_to_box(shaped["tris"], b[:3], b[3:6], b[6]) for v in p)
+                        shot_faces.extend(v for p in clipped_to_box(tris, b[:3], b[3:6], b[6]) for v in p)
                 elif shaped:   # (collides with its drawing instead: `shaped_faces`)
                     shaped_faces.extend(shaped["tris"])
                 for n, k in enumerate(ks):
@@ -7136,6 +7157,7 @@ def write_outdoor(ter):
                             bar_boxes.append((b[0], b[1], b[2], b[3], b[4], b[5], b[6]))
                     elif b[9] in (0, 1):
                         boxes[k] = b[:9] + (2 if b[9] else 3,) + b[10:]
+    shaped_faces.extend(SHAPED.get("roads", {}).get("tris", []))   # (the road ribbons, make_outdoor.py road_surface)
     return shown
 
 
@@ -7147,6 +7169,11 @@ def write_outdoor(ter):
 SHAPED_JSON = os.path.join(OUTDOOR_JSON_DIR, "collision.json")
 SHAPED = json.load(open(SHAPED_JSON))["shapes"] if os.path.exists(SHAPED_JSON) else {}
 # (0.22.0, World reacts: the litter's cans and bottles, kicked about by scripts/kickables.gd; looks only)
+# (2026-12-22: canopies, roof overhangs, gables and beams that had no gray box: art_source/scripts/fit_shapes.py frontlines)
+OVERHEAD_JSON = os.path.join(MODEL_JSON_DIR, "..", "frontlines_overhead.json")
+OVERHEAD = json.load(open(OVERHEAD_JSON)) if os.path.exists(OVERHEAD_JSON) else {}
+HEAD_ROOM = 2.1     # what a see-through piece draws higher than this stops shots outside its box too (roofs, awnings)
+CLOTH_KINDS = {"net", "tent", "camptent", "stand"}   # (cloth, or right over your head on the deck: only inside its box)
 KICKS = json.load(open(SHAPED_JSON)).get("kicks", []) if os.path.exists(SHAPED_JSON) else []
 shaped_faces = []
 
@@ -7551,6 +7578,8 @@ def write_scene(ter):
             if fitted is not None:
                 (window_boxes if _leaf_key(b) in unjoined else prop_boxes).append(fitted)
             boxes[i] = b[:9] + (3,) + b[10:]
+        elif b[9] == 0 and b[8] == C["lot"]:   # (car parks: you stand on them, not 6 cm into them; only now, so nothing
+            boxes[i] = b[:9] + (1,) + b[10:]   # placed before has to keep clear of them)
     prop_boxes[:] = list(dict.fromkeys(prop_boxes))   # (a prop's box can come from both its kind and its drawing)
     prop_boxes[:] = close_prop_gaps(prop_boxes, floors)
     prop_boxes.extend(window_boxes)   # (windows and door leaves aren't furniture: never joined up)
@@ -7737,7 +7766,7 @@ def write_scene(ter):
                 f"transform = {xform(x, ground_y['player', name] + 0.1, z)}", ""]
     out += ['[node name="EnemySpawns" type="Node3D" parent="."]', ""]
     for name, x, z in enemy_spawns:
-        y = ground_y['enemy', name] + 0.1
+        y = ground_y['enemy', name] + 0.25   # (over the road's or car park's top, where it stands on one)
         if (x, z) in SPAWN_NUDGE:
             x, z = SPAWN_NUDGE[x, z]
             y = ter.lift(x, z) + 0.3

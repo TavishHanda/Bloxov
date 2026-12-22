@@ -357,6 +357,8 @@ def pier(m, row, conts):
         R.stair_flight(m, row)
     elif col == "wood" and s[1] > 1.0 and not row["pitch"]:
         m.box(c, s, crate_style)
+    elif row["pitch"] and s[0] < 4.0:            # the footway down to the pier: steps (the 6 m one beside it is for carts)
+        R.stair_flight(m, row, "rq_plank", "rq_crate")
     else:
         m.box(c, s, plank_style, yaw=row["yaw"], pitch=row["pitch"])
 
@@ -384,6 +386,8 @@ def barge(m, row, conts):
                 x += 3.0
     elif col == "wall":                           # a deck cabin
         m.box(c, s, lambda n, mid, q: None if n[1] < -0.7 else ("rip_roof" if n[1] > 0.7 else "rip_white"))
+    elif row["pitch"]:                            # down onto the first barge: steep, so steps
+        R.stair_flight(m, row, "rq_plank", "rq_crate")
     else:
         m.box(c, s, plank_style, yaw=row["yaw"], pitch=row["pitch"])
 

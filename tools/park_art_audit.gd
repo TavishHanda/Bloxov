@@ -44,6 +44,7 @@ var tex_ids := {}
 var tri_count := 0
 var body_offset := {}         # drawn ray body instance id -> first triangle id
 var box_maps: Array[BoxMap] = []
+var _edges := {}              # BoxMap -> its invisible edge walls (only=depth)
 var body_faces := {}          # drawn ray body instance id -> its triangles (only=depth: front or back face)
 
 
@@ -266,6 +267,8 @@ func _dump_drawn() -> void:
 	var stack: Array[Node] = [map]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
+		if n is BoxMap and n.has_node("Trees"):
+			stack.append(n.get_node("Trees"))
 		if n is BoxMap or String(n.name) == "Far" or String(n.name).begins_with("AuditDrawn_"):
 			continue   # (BoxMaps are drawn above, box by box; far meshes are the same model again)
 		for c in n.get_children():
@@ -304,6 +307,7 @@ func _dump_drawn() -> void:
 				var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV] if arr[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
 				var col: PackedColorArray = arr[Mesh.ARRAY_COLOR] if arr[Mesh.ARRAY_COLOR] != null else PackedColorArray()
 				var mi := _mat(mat, "%s#%d" % [mesh.resource_path.get_file(), s])
+				if path.contains("/Trees/"): mats[mi]["tags"] = ["tree"]
 				if uv.is_empty():
 					mats[mi]["no_uv"] = true
 				_surface(src, mi, x * v, idx, uv, col)
@@ -779,6 +783,23 @@ func _shots(shots: Array) -> void:
 		print("park_art_audit: ", fn)
 
 
+## The invisible walls round a map's edge (BoxMap colour "boundary").
+func _on_edge(hit: Dictionary) -> bool:
+	var bm := hit.collider as BoxMap
+	if bm == null: return false
+	if not _edges.has(bm):
+		var at: Array[AABB] = []
+		var ci := bm.colour_names.find("boundary")
+		for i in range(0, bm.boxes.size(), BoxMap.STRIDE):
+			if int(bm.boxes[i + 8]) == ci:
+				var half := Vector3(bm.boxes[i + 3], bm.boxes[i + 4], bm.boxes[i + 5]) / 2.0
+				at.append(AABB(Vector3(bm.boxes[i], bm.boxes[i + 1], bm.boxes[i + 2]) - half, half * 2.0).grow(0.02))
+		_edges[bm] = at
+	for box: AABB in _edges[bm]:
+		if box.has_point(hit.position): return true
+	return false
+
+
 ## only=depth: rays from every reachable eye (standing, crouched), what's drawn first against what's solid first.
 ## One row per miss: kind (0 ghost, 1 wall, 2 a culled back face seen), point x, y, z, eye x, y, z, miss (m, 9 = over
 ## 0.4), triangle (-1 for walls), collision layer.
@@ -794,7 +815,7 @@ func _depth() -> void:
 	var skip := {}   # materials you see through or push through
 	for m in mats.size():
 		var low := str(mats[m]["name"]).to_lower() + " " + " ".join(PackedStringArray(mats[m]["tags"]))
-		for w in ["glass", "water", "bush", "leaves", "decal", "pool", "smoke", "lake"]:
+		for w in ["glass", "water", "bush", "leaves", "decal", "pool", "smoke", "lake", "sea_mat", "beammat", "paintmat", "tree"]:
 			if low.contains(w): skip[m] = true
 	var tri_mat := PackedInt32Array()
 	for k in range(0, surf_meta.size(), 4):
@@ -819,6 +840,7 @@ func _depth() -> void:
 		solid.from = eye
 		solid.to = eye + dir * far
 		var hc := space.intersect_ray(solid)
+		if hc and BoxMap.hit_from_behind(hc, dir): continue   # (an eye inside something solid: nobody stands there)
 		var dc: float = eye.distance_to(hc.position) if hc else 999.0
 		var at := eye
 		var dd := 999.0
@@ -845,6 +867,8 @@ func _depth() -> void:
 			rows.append_array([2.0, pb.x, pb.y, pb.z, eye.x, eye.y, eye.z, 9.0, tri, 0.0])
 			continue
 		if absf(dc - dd) < 0.05: continue
+		if dc < dd and ((hc.collider as CollisionObject3D).collision_layer == BoxMap.WINDOW_LAYER or _on_edge(hc)):
+			continue   # (a pane of glass, seen through; the map's edge)
 		var ghost := dd < dc
 		var p := eye + dir * minf(dc, dd)
 		near.transform = Transform3D(Basis(), p)

@@ -540,6 +540,78 @@ def see_through(b, f0, piece):
     SHAPES[_SHAPE_KEY[0]]["people"] = True
 
 
+# ...and closed things whose drawing leaves the box's corners or its underside open (2026-12-22, owner: "hitboxes ... as pixel
+# perfect as possible"): the same, with their drawing made simpler first (park_shapes.simplify), as they have many small parts.
+FITTED = {"boxcar", "wagon", "dumpster", "barrier", "hay"}
+
+# What lies on the ground and is walked on (2026-12-22, owner: "every model and material ... matching"): it was only drawn,
+# so feet, dropped things and shots went 5 to 40 cm into it. Now it collides as drawn: paving, garden paths, the floor
+# slabs of ruins, the track's ballast and the road crossings over it. Sleepers, rails and loose stones stay looks only.
+FLOORS = {"plaza": ("dbr_setts", "stone_rough"), "walk": ("dbr_conc", "dbr_slate"), "flags": ("dbr_conc", "dbr_slate"),
+          "ruin": ("concrete",), "track": ("dbr_ballast", "dbr_xing")}
+
+
+def floor(b, f0, piece):
+    """Collides with the piece's big flat faces of its FLOORS materials (and their edges), none of its boxes replaced."""
+    keep = {b.mat_names.index(m) for m in FLOORS[piece["kind"]] if m in b.mat_names}
+    entry = SHAPES.setdefault(_SHAPE_KEY[0], {"boxes": [], "tris": []})
+    for face, m in zip(b.faces[f0:], b.mats[f0:]):
+        pts = [b.verts[i] for i in face]
+        size = [max(p[k] for p in pts) - min(p[k] for p in pts) for k in range(3)]
+        if m not in keep or max(size) < 0.5:
+            continue
+        for k in range(1, len(pts) - 1):
+            for p in (pts[0], pts[k], pts[k + 1]):
+                entry["tris"] += [round(p[0] + ORIGIN[0], 3), round(p[1], 3), round(p[2] + ORIGIN[1], 3)]
+
+
+def fitted(b, f0, piece):
+    """see_through() with the piece's drawing made simpler."""
+    import park_shapes
+    skip = {b.mat_names.index(m) for m in ("glass", "black") if m in b.mat_names}
+    t = park_shapes.simplify([([b.verts[i] for i in f], n) for f, n, m in zip(b.faces[f0:], b.normals[f0:], b.mats[f0:])
+                              if m not in skip], True)
+    SHAPES[_SHAPE_KEY[0]] = {"boxes": [k for k, box in enumerate(piece["boxes"]) if box["solid"]], "people": True,
+                             "tris": [round(float(p[k]) + (ORIGIN[0], 0.0, ORIGIN[1])[k], 3) for q in t for p in q for k in range(3)]}
+
+
+def road_surface():
+    """The road ribbons as people and shots meet them: the drawn surface, and where no kerb is drawn a short slope from
+    its edge down to the ground (the ribbon lies up to 40 cm over it), gentle enough for the AI."""
+    ORIGIN[:] = (0.0, 0.0)
+    tris = []
+    for road in TERRAIN.get("roads", []):
+        P, F = road["points"], road["flags"]
+        for i in range(len(P) // 2 - 1):
+            l0, r0, l1, r1 = P[2 * i:2 * i + 4]
+            tris += [l0, r0, r1, l0, r1, l1]
+            for side in (0, 1):
+                a, c, oa, oc = P[2 * i + side], P[2 * i + 2 + side], P[2 * i + 1 - side], P[2 * i + 3 - side]
+                if road.get("kerb") and not F[2 * i + side] and not F[2 * i + 2 + side]:
+                    continue
+                foot = []
+                for p, o in ((a, oa), (c, oc)):
+                    dx, dz = p[0] - o[0], p[2] - o[2]
+                    ln = math.hypot(dx, dz) or 1.0
+                    out = 0.05
+                    for _ in range(4):               # (the ground falls away too: a few steps to meet it)
+                        out = max(0.05, 1.6 * (p[1] - ground(p[0] + dx / ln * out, p[2] + dz / ln * out)))
+                    out = min(out, 1.2)
+                    x, z = p[0] + dx / ln * out, p[2] + dz / ln * out
+                    foot.append((x, ground(x, z) - 0.03, z))
+                q = [a, c, foot[1], foot[0]]
+                for t in ((q[0], q[1], q[2]), (q[0], q[2], q[3])):
+                    n = cross(v_sub(t[1], t[0]), v_sub(t[2], t[0]))
+                    tris += t if n[1] > 0 else (t[0], t[2], t[1])
+    out = []
+    for k in range(0, len(tris), 3):                  # (every face looks up)
+        t = tris[k:k + 3]
+        if cross(v_sub(t[1], t[0]), v_sub(t[2], t[0]))[1] < 0:
+            t = [t[0], t[2], t[1]]
+        out += [round(v, 3) for p in t for v in p]
+    SHAPES["roads"] = {"boxes": [], "tris": out}
+
+
 def shape_boxes(parts, box, foot=None, yaw=0.0, lean=0.0, pivot_x=0.0):
     """Collides with plain boxes (centre, size: in a frame at the origin) instead of the piece's box(es) `box`; with
     `foot`, they're leaned and placed like `_leaned` does to a drawing."""
@@ -818,7 +890,7 @@ def draw_berm(b, piece, rng):
     same.setstate(rng.getstate())
     earth_bank(b, boxes, rng)
     t = Builder()   # (its collision, owner 0.18.3: the bank itself, not a box inside it; the same bank, coarser)
-    earth_bank(t, boxes, same, step=1.0, smooth=False)
+    earth_bank(t, boxes, same, step=0.7, smooth=False)
     shape(t, 0, list(range(len(boxes))), mats=(GROUND,))
 
 
@@ -2909,8 +2981,10 @@ def draw_culvert(b, piece, rng):
         elif k <= 7:
             b.box(c, s, style=flat("dbr_conc", 2.0))
         else:
+            f0 = len(b.faces)
             rock(b, c, (s[0] * 1.05, s[1], s[2] * 1.05), yaw, rng, rng.choice(("dbr_mossrock", "dbr_granite")),
                  jitter=0.12, chamfer=0.4)
+            shape(b, f0, k)
 
 
 def draw_bank(b, piece, rng):
@@ -3702,8 +3776,16 @@ def main():
                 raise SystemExit(f"{piece['kind']} sways: add it to SWAY_KINDS")
             if piece["kind"] in SEE_THROUGH:
                 see_through(pb, f0, piece)
+            elif piece["kind"] in FITTED:
+                fitted(pb, f0, piece)
+            elif piece["kind"] in FLOORS:
+                floor(pb, f0, piece)
         if os.environ.get("BLOXOV_KERBS") != "0":   # (off for the options sheets' "today" pictures)
+            _SHAPE_KEY[0] = f"kerbs {name}"
+            f0 = len(b.faces)
             draw_road_edges(b, random.Random("road edges " + name))
+            if len(b.faces) > f0:
+                shape(b, f0, [], mats=("dbr_conc",))
         b.sway = {fi: [weight(b.verts[i]) for i in b.faces[fi]] for f0, f1, weight in SWAY for fi in range(f0, f1)}
         out = os.path.join(OUT_DIR, name + ".glb")
         parts = [{"name": f"Small_{ix}_{iz}", "builder": sb, "origin": ((ix + 0.5) * SMALL_CELL, 0.0, (iz + 0.5) * SMALL_CELL)}
@@ -3731,6 +3813,7 @@ def main():
             print(f"outdoor_border: {tris} triangles")
     print(f"outdoor total: {total} triangles")
     if not names:   # (only on a full run: every chunk's shapes)
+        road_surface()
         with open(os.path.join(JSON_DIR, "collision.json"), "w") as f:
             json.dump({"note": "Written by art_source/scripts/make_outdoor.py: collision shaped like the drawing for the "
                        "pieces whose drawing isn't their box (read by tools/gen_old_bloxov.py); kicks: the cans and bottles in the "

@@ -41,6 +41,17 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
   Rails: `_ship_rails()`, `_open_stair_rails()` and the landings' `edges` in `ship_rails()` (generator), drawn by `ramp_rail()` in
   `make_riptide_south.py`. A new ramp needs its rail to run from its foot to the landing's own rail.
   A rail narrows the way for the AI (0.75 m clear each side): leave 2.5 m free on the steps and round the foot.
+  Drawn as steps since 0.40.76 too: the pier's footway, the way onto the first barge, the slipway's scaffold. The pier's cart ramp stays.
+- Riptide's hitboxes (0.40.76) are read back out of the finished models: `python3 art_source/scripts/fit_shapes.py [model ...]` writes
+  `art_source/riptide_shapes.json`, then `gen_riptide.py`, import, `nav_bake.gd`. Run it after rebuilding a model. Same rules as the
+  park's (solid / open / overhead). `STRUCTURE` and `walked()` keep the gray box for walls, floors, ramps and decks: a deck or a
+  ramp shaped from its drawing cut the AI's way to the pier, the gangway and the pilot boat. After any change compare routes
+  (the smoke test covers the gangway, pier and pilot boat).
+- Frontlines' surfaces (0.40.76): `make_outdoor.py` writes the roads (`road_surface`), kerbs and `FLOORS` (paving, ruin slabs, ballast)
+  into `collision.json`; sleepers and rails stay looks only (they'd trip everyone). `FITTED` pieces (train cars, barriers, hay)
+  stop shots with their drawing. Roof overhangs, canopies and gables: `fit_shapes.py frontlines` -> `art_source/frontlines_overhead.json`.
+  Order: `make_outdoor.py`, `fit_shapes.py frontlines` (if a building changed), `gen_old_bloxov.py`, import, `nav_bake.gd`.
+- Check any map: `tools/park_art_audit.gd -- map=<name> only=depth`, then `park_art_audit.py stage=depth map=<name>`.
 - The bridge tower (0.36.18): `bridge_tower` (origin 48, 0, 90) is drawn by `make_riptide.py bridge_tower`
   (`build_tower`). Its furniture is `TOWER_PROPS` in the generator (boxes with a `kind`, drawn as the real thing);
   the generator's `wall()` writes each modeled wall's doors and windows to the model's json (`openings`), which the
