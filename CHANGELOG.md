@@ -10,7 +10,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 ## 0.40.66 (Volt's troops, and a smarter park)
 The owner (2026-12-22): "volt needs guards as well, and also like volts troops which are a bit weaker than raiders";
 "that map is a sniper haven so make sure most ai stay inside", and Volt shouldn't be "standing still on the edge getting
-sniped". The new enemies' numbers were picked from a table ("Yes, build both as shown"). Net version 46.
+sniped". The new enemies' numbers were picked from a table ("Yes, build both as shown"). Net version 47.
 - **Volt's Guards:** two, always up on his tower: one at the top of the stairs with a Mauler, one on the middle balcony
   with a Wasp. 150 health, Light Armor, Combat Helmet, one heal, a Raider's aim; they always drop their gun.
 - **Volt's Troops:** 8 a raid (4 at the start, 2 at 3:20, 2 at 6:40) at the bottom of the Drop Tower, the coaster station
@@ -26,6 +26,18 @@ sniped". The new enemies' numbers were picked from a table ("Yes, build both as 
   another lookout. Test fights: 1.2 s on one spot in your sight at most (was 4.7), and he shoots back more often.
   His health, damage, aim time and time between shots are the same.
 - Other maps' enemies are unchanged (`tests/ai_same_check.gd`: the same, line for line).
+
+## 0.40.65 (Gun skins)
+The owner (2026-12-22): "do we have gun skins? Need to work on that", then picked "Yes, build all 12" from the sample
+pictures, with these rules and prices. Looks only: no gun numbers changed.
+- **12 gun skins** in a new GUN SKINS tab of the SHOP. Hound: WINTER, TIGER, COMMANDER, WILDWOOD. Wasp: DUST, TOXIC,
+  HAZMAT, STARFALL. Lancer: NIGHT, AUTUMN, POLAR, DRAGON. Epics and legendaries have extra parts, and the legendaries
+  and HAZMAT glow; five of them match a character skin of the same name.
+- **Prices:** uncommon 200 tokens, rare 400 tokens, epic 600 gems, legendary 1,000 gems. Straight buys, nothing random.
+- A skin is for one kind of gun and is yours for good. Press USE and it shows on every gun of that kind you hold, for you
+  and for everyone else. Losing the gun doesn't lose the skin; whoever loots it sees their own skin or the plain gun.
+- The iron sights look the same in every skin.
+- Net version 46: the server checks who owns which gun skin.
 
 ## 0.40.64 (Frontlines fog)
 The owner (2026-12-22): "On frontlines I want to add fog to it so you can't just kill ppl from anywhere."

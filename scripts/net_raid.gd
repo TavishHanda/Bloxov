@@ -190,6 +190,7 @@ func sync_remotes(states: Dictionary) -> void:
 			# Their character in its skin (0.39: every PMC is one of the six), swapped in before it's ready.
 			var who := Characters.character_of_look(String(Network.main.looks.get(peer, "")), Operators.SLOTS.size())
 			PlayableModels.replace(remote, who[0], who[1])
+			remote.gun_skins = GunSkins.of_look(String(Network.main.looks.get(peer, "")), Operators.SLOTS.size())
 			get_parent().add_child(remote)
 			remote.step_mult = Characters.steps_of_look(String(Network.main.looks.get(peer, "")), Operators.SLOTS.size())
 			remotes[peer] = remote

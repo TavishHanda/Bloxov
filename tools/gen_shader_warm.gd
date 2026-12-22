@@ -12,7 +12,8 @@ const OUT_DIR := "res://assets/warm/"
 ## Scenes that join a raid after it starts (AI, other players), dropped into it so their materials are listed too.
 const RAID_EXTRAS := ["res://scenes/scav.tscn", "res://scenes/raider.tscn", "res://scenes/boss.tscn", "res://scenes/deckhand.tscn", "res://scenes/trooper.tscn",
 	"res://scenes/sniper.tscn", "res://scenes/remote_player.tscn", "res://scenes/loot_bag.tscn",
-	"res://scenes/backpack_bag.tscn", "res://scenes/smoke_column.tscn"]
+	"res://scenes/backpack_bag.tscn", "res://scenes/smoke_column.tscn",
+	"res://assets/models/guns/skins/hound_wildwood.glb"]   # (a gun skin with glowing parts, 0.40.65)
 
 
 func _initialize() -> void:

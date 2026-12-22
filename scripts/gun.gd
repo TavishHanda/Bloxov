@@ -167,7 +167,7 @@ var _raise_left := 0.0
 
 
 func _ready() -> void:
-	_models.merge(GunViewModels.build_all(self))
+	_models.merge(GunViewModels.build_all(self, GunSkins.worn(Profile.characters, Characters.owned_skins())))
 	_ads_positions.merge(GunViewModels.ADS)
 	for key in _models:
 		var node: Node3D = _models[key]
