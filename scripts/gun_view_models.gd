@@ -23,8 +23,9 @@ const WEAPONS := {"rifle": "ak", "reaper": "reaper", "pistol": "pistol", "smg": 
 ## so the sights pointed a little low of the crosshair, owner).
 
 
-## Puts the gun models into `gun` (the Gun node). Returns {key: model} for the models it adds.
-static func build_all(gun: Node3D) -> Dictionary:
+## Puts the gun models into `gun` (the Gun node), in `skins` (weapon -> gun skin, GunSkins.worn). Returns {key: model}
+## for the models it adds.
+static func build_all(gun: Node3D, skins := {}) -> Dictionary:
 	var flash := gun.get_node("Model/Muzzle/Flash") as Node3D
 	var holders := {"rifle": gun.get_node("Model"), "pistol": gun.get_node("PistolModel")}
 	var models := {}
@@ -42,7 +43,7 @@ static func build_all(gun: Node3D) -> Dictionary:
 		models[key] = holder
 	for key: String in holders:
 		var holder: Node3D = holders[key]
-		var art := HeldGun.instance(WEAPONS[key])
+		var art := HeldGun.instance(WEAPONS[key], str(skins.get(WEAPONS[key], "")))
 		art.name = "Art"
 		holder.add_child(art)
 		for mesh: GeometryInstance3D in art.find_children("*", "GeometryInstance3D", true, false):

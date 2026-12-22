@@ -169,6 +169,7 @@ func _add(peer: int, who: String, look: String) -> RemotePlayer:
 	remote.teammate = true   # (the small green name tag over their head)
 	var character := Characters.character_of_look(look, Operators.SLOTS.size())
 	PlayableModels.replace(remote, character[0], character[1])
+	remote.gun_skins = GunSkins.of_look(look, Operators.SLOTS.size())
 	get_parent().add_child(remote)
 	remote.step_mult = Characters.steps_of_look(look, Operators.SLOTS.size())
 	mates[peer] = remote
