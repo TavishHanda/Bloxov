@@ -13,6 +13,7 @@ The owner (2026-12-22): "the guns can tilt up and down, but like make sure it wo
   level). While sprinting, or right up against a wall, the gun stays where it was.
 - Enemies point theirs at what they shot at, so a sniper in a tower aims down at you.
 - Pistols and SMGs are held further out, so you can see them in front of heavy armor.
+- Arms no longer creep a few centimetres out of place on characters that have been around for a long time.
 - Looks only: hitboxes, aim and damage didn't change.
 
 ## 0.40.78 (The Mutt)

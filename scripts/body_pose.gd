@@ -758,6 +758,10 @@ func _apply(pose: Dictionary) -> void:
 	for name: String in JOINTS:
 		var node := _joints[name] as Node3D
 		var angles: Vector3 = pose.get(name, Vector3.ZERO)
+		# (0.40.79: back at its own place first: aiming the arms and legs in the world leaves a hair of rounding in it each
+		# frame, and over a long raid the elbows crept centimetres out of place)
+		if name != "Hips":
+			node.position = _rest[name]
 		node.rotation = Vector3(deg_to_rad(angles.x), deg_to_rad(angles.y), deg_to_rad(angles.z))
 	var hips := _joints["Hips"] as Node3D
 	hips.position = pose.get("hips_pos", _rest["Hips"])
