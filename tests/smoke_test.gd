@@ -17,7 +17,7 @@ extends SceneTree
 
 ## Every section, in the order they run.
 const SECTIONS: Array[String] = [
-	"shoot", "reload", "ads", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam",
+	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam",
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "ladder", "prone", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
@@ -360,6 +360,43 @@ func _section_ads() -> void:
 	_check(ak_data["hip_spread"] >= ak_data["spread"] * 4.0, "hip fire is much looser than aimed fire")
 	player.teleport_to(START_SPOT)
 	await create_timer(0.5).timeout
+
+
+func _section_arms() -> void:
+	# Arm bob and bare fists (0.40.74): fists only with no gun; the arms swing when walking; OPTIONS turns it off.
+	var fists := player.camera.get_node("FistHands") as FistHands
+	await create_timer(0.3).timeout
+	_check(not fists.wanted() and not fists.visible, "no fists while you hold a gun")
+	var kept: Dictionary = player.inventory.equipment.duplicate()
+	player.inventory.equipment["primary"] = null
+	player.inventory.equipment["secondary"] = null
+	player.inventory.equipment_changed.emit()
+	await create_timer(0.4).timeout
+	var right := fists.find_child("bare_R", true, false) as Node3D
+	var left := fists.find_child("bare_L", true, false) as Node3D
+	_check(fists.visible and right != null and left != null and right.visible and left.visible, "with no gun both fists are up")
+	var still := right.position
+	var moved := 0.0
+	player.rotation.y = PI
+	Input.action_press("move_forward")
+	for i in 40:
+		await process_frame
+		moved = maxf(moved, right.position.distance_to(still))
+	_check(player.arm_swing > 0.8 and moved > 0.022, "the fists bob as you walk (%.3f m)" % moved)
+	GameSettings.arm_bob = false
+	moved = 0.0
+	for i in 40:
+		await process_frame
+		moved = maxf(moved, right.position.distance_to(still))
+	_check(moved < 0.02, "with Arm bob off they barely move (%.3f m)" % moved)
+	GameSettings.arm_bob = true
+	Input.action_release("move_forward")
+	player.inventory.equipment.merge(kept, true)
+	player.inventory.equipment_changed.emit()
+	await create_timer(0.6).timeout
+	_check(not fists.visible, "the fists go once a gun is back in hand")
+	player.global_position = START_SPOT
+	player.rotation.y = 0.0
 
 
 func _section_accuracy() -> void:

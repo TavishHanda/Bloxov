@@ -131,6 +131,10 @@ func _ready() -> void:
 	var climb_hands := ClimbHands.new()
 	climb_hands.player = self
 	camera.add_child(climb_hands)
+	var fists := FistHands.new()
+	fists.name = "FistHands"
+	fists.player = self
+	camera.add_child(fists)
 	inventory.equipment_changed.connect(_on_equipment_changed)
 	# Bring in the loadout from the hideout (or the starter kit on a new profile).
 	if not at_range:
@@ -403,6 +407,8 @@ func _process(delta: float) -> void:
 	camera.h_offset = randf_range(-1.0, 1.0) * 0.06 * shake
 	camera.v_offset = randf_range(-1.0, 1.0) * 0.06 * shake
 	_update_camera_motion(delta, shake)
+	if hand != null:
+		hand.position = ArmBob.offset(step_phase(), arm_swing, arm_sprint)[0] if GameSettings.arm_bob else Vector3.ZERO
 	# Eyes move smoothly between standing and crouched height.
 	if not controls_locked():
 		var eye := crouch_eye_height if is_crouching else stand_eye_height
