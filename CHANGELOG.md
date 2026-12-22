@@ -13,6 +13,26 @@ The owner (2026-12-22) asked for some noise in the back during raids, with a way
 - The old wind was mostly too deep for laptop and phone speakers, so raids could sound silent. It is still there.
 - Mute it with the **Ambience** slider (OPTIONS, or MIX next to Volume in the pause menu).
 
+## 0.40.71 (Frontlines swept again)
+The owner (2026-12-22): "can we do one more sweep of frontlines to make sure its all nice, swarm, use subagents".
+Every building, floor, street and field was looked at from eye height, plus checks for invisible walls, doors and holes.
+Looks and one missing hitbox: no layout, loot, cover or AI changes.
+- **Signs:** the letter V looked like a U, so signs read "BLOXOU". It's five pixels wide now on every Frontlines sign, poster and
+  safe. The station's lamp posts no longer stand across its name boards, and the NOVA tags are easier to read.
+- **Soot:** a cloud of black dots hung in the air across the blown-out walls of the diner, the highway gas station and the
+  garage. The soot stays on the wall round the hole now (`scorch_wall`).
+- **Bunker:** you walked straight through the four shelves of supplies under the town hall. They're solid to players now.
+- **Houses:** no toilet sign over a family's bathroom, no patches of upstairs wallpaper over downstairs doors, No. 7's roof
+  is no longer blue gym floor, shutters no longer stand sideways out of the wall, the burnt floor upstairs no longer looks
+  like a black hole, fallen front doors look like doors, and the farmhouse's isn't buried in its porch.
+- **Other buildings:** stone poles in every corner of the bank's rooms, light lines across the barn's end walls, and a
+  wedding arch in loose pieces at the town hall are fixed.
+- **Outside:** the shops' pavement is paved (it was one bare cream slab), the land behind the waterfall slopes down
+  instead of ending in a tall flat wall, no bushes grow through the depot's side tracks, and old tyres have a hole in the
+  middle (they looked like frying pans).
+- **Doors:** shut double doors no longer have a thin gap down the middle (every map and the hideout).
+- Net version 49 (the bunker shelves are solid).
+
 ## 0.40.70 (Park gift stalls)
 
 - The park: the little gift stalls no longer have a see-through strip in their walls.
