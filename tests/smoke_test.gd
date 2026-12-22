@@ -11671,7 +11671,7 @@ func _section_volt() -> void:
 	_check(first[0] >= 0.95 and glinted, "his scope glints while he aims, and his first shot comes a second in (%.2f s)" % first[0])
 	_check(volt.going_to == null and volt.at_spot == spots[0], "fighting someone he can see, he stays at his lookout")
 	_check(volt.global_position.z < spots[0].global_position.z - 0.4, "in a fight he steps up to the rail, to see down over it")
-	# 0.40.46 (owner: "when he gets shot, he just runs away, he doesn't even shoot back"): he fires back, then moves to
+	# 0.40.47 (owner: "when he gets shot, he just runs away, he doesn't even shoot back"): he fires back, then moves to
 	# another lookout that can see the shooter, and is back on them.
 	volt._fire_timer = 1.0
 	first[0] = -1.0
@@ -11856,7 +11856,7 @@ func _section_boss() -> void:
 	guards[0]._opened_on = null
 	guards[0]._start_burst()
 	_check(the_boss._opening_burst == 0 and guards[0]._opening_burst == 0, "Bon's and his guards' opening bursts can kill")
-	# 0.40.46 (owner: "the bosses are kind of stupid"): he weaves while firing, fires at the corner you went behind, and
+	# 0.40.47 (owner: "the bosses are kind of stupid"): he weaves while firing, fires at the corner you went behind, and
 	# sends his guards round your sides. Nobody else does.
 	var plain := load(RAIDER_SCENE).instantiate() as Scav
 	_check(the_boss.weave > 0.0 and the_boss.corner_fire > 0.0 and the_boss.orders_every > 0.0 and plain.weave == 0.0
