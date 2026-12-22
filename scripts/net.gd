@@ -169,6 +169,17 @@ var wallet := {}
 var wallet_tester := false
 var issued_kit := {}
 var _pending_account: Array = []
+## Client, against button spam (0.40.84, owner): the server drops requests over its rate limit (NetGuard.RATES), so a
+## PvP stash change could be lost for good by clicking fast. Changes go at once until SAVE_BURST in a row, then
+## SAVE_RATE a second, the newest standing for all that waited ("save" allows 3 a second, 10 in a row).
+const SAVE_BURST := 8.0
+const SAVE_RATE := 2.5
+## The server ignores a second reload or heal noise inside this long; not sending it keeps the "use" limit for heals.
+const NOISE_GAP := 0.5
+var _save_waiting := {}
+var _save_tokens := SAVE_BURST
+var _save_counted := 0.0
+var _noise_sent := -NOISE_GAP
 ## Client: where and as whom we went online, and the session token, for coming back after a dropped connection.
 var _address := ""
 var _player_name := ""
@@ -1669,6 +1680,8 @@ func _process(delta: float) -> void:
 		else:
 			_rejoin_next = _now() + 4.0
 			go_online(_address, _player_name)
+	if not _save_waiting.is_empty():
+		_send_save()
 	if mode != Mode.SERVER:
 		return
 	# (0.39.1) how the server keeps up: slow frames make everyone's raid stutter at once.
@@ -1758,6 +1771,8 @@ func go_online(address: String, player_name: String) -> void:
 func go_offline() -> void:
 	if mode == Mode.SERVER:
 		return
+	_send_save(true)
+	_save_waiting = {}
 	for sig: Signal in [multiplayer.connected_to_server, multiplayer.connection_failed, multiplayer.server_disconnected]:
 		for c in sig.get_connections():
 			if c.callable.get_object() == self:
@@ -1793,6 +1808,7 @@ func leave_party() -> void:
 
 func set_queued(on: bool) -> void:
 	if is_client():
+		_send_save(true)   # (the raid's kit is issued from the server's copy)
 		_set_queued.rpc_id(1, on)
 
 
@@ -1805,6 +1821,7 @@ func set_map(map: int) -> void:
 ## Starts a raid with just our party, no queue (testing, or playing online alone).
 func start_now() -> void:
 	if is_client():
+		_send_save(true)
 		_start_now.rpc_id(1)
 
 
@@ -1898,7 +1915,9 @@ func report_heal(item: String) -> void:
 ## We started a reload or a heal (0.39.21): online the server tells the AI PMCs near us; offline they hear it here.
 func report_noise(from: Node, kind: int, pos: Vector3) -> void:
 	if in_online_raid():
-		_made_noise.rpc_id(1, kind)
+		if _now() - _noise_sent >= NOISE_GAP:
+			_noise_sent = _now()
+			_made_noise.rpc_id(1, kind)
 	elif not is_client():
 		from.get_tree().call_group(&"pmc_bots", &"hear_player_noise", pos, QUIET_NOISES[kind])   # (offline: one raid)
 
@@ -2021,6 +2040,7 @@ func _welcome(has_accounts := false) -> void:
 ## fields. Not connected yet: it goes as soon as the server welcomes us (connect with go_online first).
 func account(action: String, fields: Dictionary) -> void:
 	if is_client():
+		_send_save(true)   # (signing out and the rest come after what was changed)
 		_account.rpc_id(1, action, fields)
 	else:
 		_pending_account = [action, fields]
@@ -2038,7 +2058,25 @@ func signed_in() -> bool:
 ## Client: the hideout's PvP profile, after a change (not during a raid: the server owns it then).
 func save_online(data: Dictionary) -> void:
 	if signed_in() and not in_raid:
-		_save_online.rpc_id(1, data)
+		_save_waiting = data.duplicate(true)
+		_send_save()
+
+
+## Sends the waiting stash change if there's room for it (`now`: regardless, before a request that needs it there).
+func _send_save(now := false) -> void:
+	if _save_waiting.is_empty():
+		return
+	if not signed_in() or in_raid:
+		_save_waiting = {}
+		return
+	var time := _now()
+	_save_tokens = minf(_save_tokens + (time - _save_counted) * SAVE_RATE, SAVE_BURST)
+	_save_counted = time
+	if _save_tokens < 1.0 and not now:
+		return
+	_save_tokens = maxf(_save_tokens - 1.0, 0.0)
+	_save_online.rpc_id(1, _save_waiting)
+	_save_waiting = {}
 
 
 ## Client: what we came out of the raid with (extracted). The server checks it against what it counted.
@@ -2051,6 +2089,7 @@ func send_final_kit(loadout: Dictionary) -> void:
 ## Client (PvP): open one of Ming's boxes; the server rolls it (box_opened says what came out).
 func open_box(box: String) -> void:
 	if signed_in() and not in_raid:
+		_send_save(true)
 		_open_box.rpc_id(1, box)
 
 
@@ -2070,6 +2109,7 @@ func _box_result(box: String, id: String) -> void:
 ## (expedition_left says how it went).
 func leave_expedition() -> void:
 	if signed_in() and not in_raid:
+		_send_save(true)
 		_leave_expedition.rpc_id(1)
 
 
@@ -2130,6 +2170,7 @@ func _save_online(data: Dictionary) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _profile_sync(data: Dictionary) -> void:
+	_save_waiting = {}   # (made before the server's copy changed: it would undo that)
 	online_profile = data
 	profile_synced.emit()
 
