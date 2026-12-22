@@ -42,10 +42,11 @@ var _pills: Node3D
 func _ready() -> void:
 	visible = false
 	_hands = load_hands(["grab_R", "grab_L", "small_L", "palm_L", "ArmR", "ArmL", "item_grenade", "item_pin",
-		"item_can", "item_pills", "item_bandage", "item_medkit", "item_trauma_kit", "item_syringe", "item_gauze"])
+		"item_can", "item_pills", "item_bandage", "item_syringe", "item_gauze"])
 	if _hands == null:
 		return
 	add_child(_hands)
+	_load_kit()
 	# The bandage going round the left forearm, longer as you wrap it, and the pills tipped into the palm.
 	var gauze := (_hands.get_node("item_bandage") as MeshInstance3D).mesh.surface_get_material(0)
 	_wrap = MeshInstance3D.new()
@@ -171,6 +172,7 @@ func pose_at(anim: String, t: float, secs: float) -> void:
 	for child: Node3D in _hands.get_children():
 		child.visible = false
 	_wrap.visible = false
+	_kit_model.visible = anim == "kit"
 	var low := Vector3(0, -0.45, 0.1) * (1.0 - _ease(_up))
 	match anim:
 		"grenade": _grenade(t, secs, low)
@@ -289,29 +291,46 @@ func _bandage(t: float, low: Vector3) -> void:
 		place(_hands, "item_bandage", right)
 
 
+## The medkit and trauma kit, made and animated in Blender (art_source/scripts/make_fp_medkit.py): the kit comes up on the
+## left palm, the right hand throws it open, presses a dressing on the forearm, jabs the injector into the leg and shuts
+## it. The animation says where the hands and things are; the hands themselves are yours (hands.glb).
+const KIT := "res://assets/models/hands/fp_medkit.glb"
+var _kit_model: Node3D
+var _kit_moves: Animation
+
+
+func _load_kit() -> void:
+	_kit_model = (load(KIT) as PackedScene).instantiate()
+	var player := _kit_model.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+	_kit_moves = player.get_animation(player.get_animation_list()[0])
+	for mesh: MeshInstance3D in _kit_model.find_children("*", "MeshInstance3D", true, false):
+		(mesh.mesh.surface_get_material(0) as BaseMaterial3D).vertex_color_use_as_albedo = true
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	PixelModel.make_crisp(_kit_model)
+	add_child(_kit_model)
+
+
+## Where the kit's animation has `node` at `t` (0..1).
+func _kit_place(node: String, t: float) -> Transform3D:
+	var at := t * _kit_moves.length
+	var place := Transform3D.IDENTITY
+	for i in _kit_moves.get_track_count():
+		if String(_kit_moves.track_get_path(i)).get_file() != node:
+			continue
+		if _kit_moves.track_get_type(i) == Animation.TYPE_POSITION_3D:
+			place.origin = _kit_moves.position_track_interpolate(i, at)
+		elif _kit_moves.track_get_type(i) == Animation.TYPE_ROTATION_3D:
+			place.basis = Basis(_kit_moves.rotation_track_interpolate(i, at))
+	return place
+
+
 func _kit(t: float, low: Vector3) -> void:
-	# The kit on the left palm; the right hand takes out a dressing or injector, presses it on, and goes back for more.
-	var big := item_id == "trauma_kit"
-	var left_at := track([[0.0, Vector3(-0.1, -0.18, -0.38)], [0.92, Vector3(-0.1, -0.18, -0.38)], [1.0, Vector3(-0.12, -0.5, -0.3)]], t) + low
-	var left := grip_at(left_at, Vector3(0.45, 0.2, 0.0))
-	place(_hands, "palm_L", left, ELBOW_L)
-	place(_hands, "item_trauma_kit" if big else "item_medkit", left)
-	var trips := 3 if big else 2
-	var u := clampf((t - 0.08) / 0.84, 0.0, 0.9999) * trips
-	var trip := int(u)
-	var k := u - trip
-	var kit_top := left * Vector3(0.02, 0.09, 0.0)
-	var held := Vector3(0.12, -0.1, -0.32)
-	var on := Vector3(0.1, -0.6, -0.2)   # pressed on below the view (at the leg)
-	var at := track([[0.0, held], [0.2, kit_top], [0.32, kit_top + Vector3(0, 0.03, 0)], [0.5, held],
-		[0.62, on], [0.85, on + Vector3(0.02, 0.01, 0)], [1.0, held]], k)
-	if t < 0.08:
-		at = (HOLD + Vector3(0.05, -0.4, 0.1)).lerp(held, t / 0.08)
-	elif t > 0.92:
-		at = held.lerp(HOLD + Vector3(0.05, -0.45, 0.1), (t - 0.92) / 0.08)
-	var rub := sin(k * 60.0) * 0.01 if k > 0.62 and k < 0.85 else 0.0
-	var right := grip_at(at + Vector3(rub, 0, 0) + low, Vector3(0.2, 0.3, -0.15))
-	place(_hands, "grab_R", right, ELBOW_R)
-	if k > 0.25 and k < 0.9 and t > 0.08 and t < 0.92:
-		var thing := "item_gauze" if (trip + (0 if big else 1)) % 2 == 0 else "item_syringe"
-		place(_hands, thing, right)
+	var down := Transform3D(Basis(), low)
+	place(_hands, "palm_L", down * _kit_place("HandL", t), ELBOW_L)
+	place(_hands, "grab_R", down * _kit_place("HandR", t), ELBOW_R)
+	place(_hands, "item_gauze", down * _kit_place("Gauze", t))
+	place(_hands, "item_syringe", down * _kit_place("Injector", t))
+	var shown := "trauma" if item_id == "trauma_kit" else "med"
+	for mesh: MeshInstance3D in _kit_model.find_children("*", "MeshInstance3D", true, false):
+		mesh.visible = String(mesh.name).begins_with(shown)
+		mesh.transform = down * _kit_place("Lid" if String(mesh.name).ends_with("lid") else "Kit", t)
