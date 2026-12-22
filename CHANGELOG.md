@@ -7,13 +7,41 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.40.58 (Every item in blocks)
-The owner (2026-12-22), after the blocky backpacks: "we should continue to redesign items in the same style please keep
-going". Pictures only: no numbers changed.
-- New square-block inventory pictures for every item that isn't a gun or an attachment with its own gun model: helmets,
-  the small backpack, ammo, mags, meds, food, crafting parts, tech, papers, keys, tags and valuables.
-- Brighter colours and bigger details, so the one-square items read at a glance.
-- The models come from `art_source/scripts/make_items.py`; the old ones in `tools/item_models.gd` are gone.
+## 0.40.58 (Finished item pictures)
+The owner (2026-12-22), on the blocky item pictures: "I like the way the old ones look, but they just don't look like
+detailed or finished"; and yes to the backpacks and armor matching. Pictures only: no numbers changed.
+- New inventory pictures for every item that isn't a gun or an attachment with its own gun model: ammo, mags, meds, food,
+  helmets, crafting parts, tech, papers, keys, tags and valuables. The shapes stay close to the old ones, now with round
+  parts and real details (straps, buckles, labels, stitching, engraving).
+- The Large Backpack, Raid Pack, Small Backpack and all three vests are redone in the same look, in the same colours as
+  0.40.53 (green and grey army camo, black and purple for the best ones).
+- The models are made in Blender by `art_source/scripts/make_items.py` (`item_kit.py` has the shapes); `make_gear.py`
+  and the old models in `tools/item_models.gd` are gone.
+
+## 0.40.57 (Bosses answer snipers)
+The owner (2026-12-22), about Raijin taking shots from far away without doing anything, picked "Come at you, or get out
+of sight".
+- Raijin, Bon, Ace and Orbit, shot from beyond their guns' range (80 m), run at the shooter, well into range (about
+  68 m), firing as soon as they can.
+- If they can't get closer (no way there, more than 60 m to run, out of their area or too far from their guards), they
+  get fully out of sight and lie low for 20 s, as other enemies do. Only then: up close they still never hide.
+- Test on Riptide, sniped from 82-130 m for 20 s (72 fights each): 1.2 shots back before, 14.9 after; he stood still in
+  view for 3 s or more in 16 fights before, 3 after.
+- Volt and every other enemy: unchanged.
+
+## 0.40.56 (Hands full)
+The owner (2026-12-22) picked "Build items 1 to 11" from the big sweep's list of gameplay choices.
+- **One thing at a time:** healing or drinking stops a reload. Climbing, vaulting or swimming stops one too, and a ladder
+  or deep water stops a heal. No rounds are lost and you keep the med, also when you're downed partway through using it.
+- **Gun swaps:** each gun waits out its own last shot, so the pistol comes out in the normal swap time after a
+  bolt-action shot (it waited for the rifle's bolt, up to 1.5 s). Swapping back doesn't skip the bolt.
+- **Phones:** hold an item still, then let go, for its options (use, split, sell, drop). The hint lines say so.
+- **Hand-in window:** warns when a gun in the box has attachments or rounds, which go with it.
+- **Jobs:** "Extract with $10,000 / $25,000" counts what you gained in the raid in PvE too, not the gear you brought.
+- **Bandage:** its text no longer talks about bleeding (there is none).
+- **AI PMCs:** out of sight of an AI they aren't allowed to chase, they get on with their raid after 8 s instead of standing
+  there up to a minute (players: as before). They stay away from Riptide's three bosses and Volt's tower too.
+- **The Park:** all 7 Raiders come: 2 at the start, 2 at 3:20, 2 at 6:40, 1 at 9:00 (only 5 came before).
 
 ## 0.40.55 (Riptide: real stairs, railings that meet)
 The owner: on Riptide "there's a railing on the actual floor and the second floor going out and not actually connecting

@@ -1,7 +1,7 @@
 extends RefCounted
 ## Small 3D models of every item, for the inventory icons (tools/render_icons.gd). Guns and attachments use their real
-## models (assets/models/guns), the medium backpack its own; everything else is square blocks made in Blender by
-## art_source/scripts/make_gear.py and make_items.py. The renderer fits each model to the item's grid size, so only the
+## models (assets/models/guns), the medium backpack its own; everything else is made in Blender by
+## art_source/scripts/make_items.py. The renderer fits each model to the item's grid size, so only the
 ## proportions matter. x is right, y is up, the camera looks from +z.
 ## No real brands or logos on anything (docs/STORE_RULES.md).
 
@@ -12,7 +12,7 @@ const GUNS := {"ak": "hound", "reaper": "reaper", "pistol": "stinger", "smg": "w
 ## Items shown with a model from the game itself (0.19.8, owner: the medium backpack is the green one scavs wear),
 ## and how it's turned (degrees) to face the camera.
 const MODELS := {"backpack_medium": ["res://assets/models/characters/scav_backpack.glb", Vector3(0, 180, 0)]}
-## Where the block models are. They live outside the game's files (only their pictures ship), so they're read straight
+## Where the Blender models are. They live outside the game's files (only their pictures ship), so they're read straight
 ## from disk.
 const GEAR_DIR := "res://art_source/items/"
 

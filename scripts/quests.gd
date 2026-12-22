@@ -9,7 +9,7 @@ extends RefCounted
 ## kind "kill": `target` is the AI's scene name (scav, sniper, raider, boss; none = any), or "ai" for any AI but never a
 ## player (0.35.23, owner: the Mauler quest counts scavs, Raiders, guards and bosses), optional `weapon` = the gun's item id.
 ## kind "hand_in": `item` is an item id, or "kind:a,b" for any item of those kinds.
-## kind "extract": get out alive, optionally carrying at least `min_value` of loot, or at the extract `at` (its node name).
+## kind "extract": get out alive, optionally worth at least `min_value` more than you came in with, or at the extract `at` (its node name).
 ## kind "visit": search a container in `place` (a container's place metadata; "BankVault" = a locked one in the bank).
 ## kind "streak": get out alive `count` raids in a row; dying or leaving starts it again.
 ## A kill quest's `tag` asks for a certain kind of kill: "quiet" (a suppressor on the gun), "far" (FAR_KILL m or more
@@ -35,7 +35,7 @@ const LIST := {
 		"kind": "hand_in", "item": "bandage", "count": 3, "reward": 1500},
 	"house_call": {"trader": "meds", "level": 2, "name": "House Call", "text": "Extract 3 times.",
 		"kind": "extract", "count": 3, "reward": 2000},
-	"packing_up": {"trader": "supplies", "level": 2, "name": "Packing Up", "text": "Extract with $10,000 of loot or more.",
+	"packing_up": {"trader": "supplies", "level": 2, "name": "Packing Up", "text": "Extract with $10,000 more than you brought in.",
 		"kind": "extract", "min_value": 10000, "count": 1, "reward": 3000},
 	"scrap_run": {"trader": "supplies", "level": 2, "name": "Scrap Run", "text": "Hand in 2 armor vests or helmets found in raid.",
 		"kind": "hand_in", "item": "kind:armor,helmet", "count": 2, "reward": 2500},
@@ -62,7 +62,7 @@ const LIST := {
 		"kind": "hand_in", "item": "scrap", "count": 6, "reward": 2000, "items": [["energy_drink", 2]]},
 	"battery_life": {"trader": "supplies", "level": 0, "name": "Battery Life", "text": "Hand in 2 Car Batteries found in raid.",
 		"kind": "hand_in", "item": "battery", "count": 2, "reward": 4000},
-	"heavy_lifting": {"trader": "supplies", "level": 0, "name": "Heavy Lifting", "text": "Extract with $25,000 of loot or more.",
+	"heavy_lifting": {"trader": "supplies", "level": 0, "name": "Heavy Lifting", "text": "Extract with $25,000 more than you brought in.",
 		"kind": "extract", "min_value": 25000, "count": 1, "reward": 6000},
 	"long_haul": {"trader": "supplies", "level": 0, "name": "Long Haul", "text": "Extract at the Highway 3 times.",
 		"kind": "extract", "at": "Highway", "count": 3, "reward": 5000, "items": [["backpack_medium", 1]]},
@@ -207,7 +207,7 @@ static func kill_counts(quest: Dictionary, kill: Array) -> bool:
 		and (not quest.has("tag") or tags.has(quest["tag"]))
 
 
-## What an extract adds to a quest: `kills` and `marks` from the raid, `loot_value` brought out, at extract `at`.
+## What an extract adds to a quest: `kills` and `marks` from the raid, `loot_value` gained (what came out less what went in), at extract `at`.
 static func gain(quest: Dictionary, kills: Array, marks: Array, loot_value: int, at: String) -> int:
 	match quest["kind"]:
 		"kill":

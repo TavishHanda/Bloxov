@@ -149,7 +149,7 @@ const ITEMS := {
 		"kind": "throwable", "rarity": "uncommon", "w": 1, "h": 1, "stack": 3, "value": 3000},
 	"energy_drink": {"name": "Energy Drink", "short": "Energy", "desc": "Fills your stamina, then sprinting costs none for 10 s.",
 		"kind": "drink", "rarity": "common", "w": 1, "h": 1, "stack": 1, "value": 1200, "use_time": 1.5, "boost_time": 10.0},
-	"bandage": {"name": "Bandage", "desc": "Stops the bleeding. Quick to use.", "kind": "heal", "rarity": "common", "w": 1, "h": 1, "stack": 5, "value": 500, "heal": 25, "use_time": 2.0},
+	"bandage": {"name": "Bandage", "desc": "Patches up a little health. Quick to use.", "kind": "heal", "rarity": "common", "w": 1, "h": 1, "stack": 5, "value": 500, "heal": 25, "use_time": 2.0},
 	"medkit": {"name": "Medkit", "desc": "Field kit. Heals a lot, takes a while.", "kind": "heal", "rarity": "uncommon", "w": 2, "h": 1, "stack": 3, "value": 2000, "heal": 70, "use_time": 4.0},
 	# (0.38.7, owner: painkillers yes, a trauma kit yes; no real drug names, docs/STORE_RULES.md) found in the
 	# Port Clinic and the ship's sick bay
