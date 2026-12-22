@@ -12,6 +12,10 @@ const GUNS := {"ak": "hound", "reaper": "reaper", "pistol": "stinger", "smg": "w
 ## Items shown with a model from the game itself (0.19.8, owner: the medium backpack is the green one scavs wear),
 ## and how it's turned (degrees) to face the camera.
 const MODELS := {"backpack_medium": ["res://assets/models/characters/scav_backpack.glb", Vector3(0, 180, 0)]}
+## The square-block backpacks and vests, made in Blender (art_source/scripts/make_gear.py). They live outside the game's
+## files (only their pictures ship), so they're read straight from disk.
+const GEAR := ["backpack_large", "backpack_raid", "armor_light", "armor_heavy", "armor_assault"]
+const GEAR_DIR := "res://art_source/items/"
 
 const C := {
 	"olive": Color("5b6236"), "olive_dk": Color("3e4426"), "olive_lt": Color("78804a"), "tan": Color("9a855c"),
@@ -46,6 +50,14 @@ static func build(id: String) -> Node3D:
 		var base := Node3D.new()
 		base.add_child(model)
 		return base
+	if GEAR.has(id):
+		var doc := GLTFDocument.new()
+		var state := GLTFState.new()
+		if doc.append_from_file(ProjectSettings.globalize_path(GEAR_DIR + id + ".glb"), state) != OK:
+			return null
+		var gear := Node3D.new()
+		gear.add_child(doc.generate_scene(state))
+		return gear
 	var m := Node3D.new()
 	match id:
 		"rifle_ammo": _ammo(m, "olive", "brass", 0.039, 0.0040, 5, "copper")
@@ -66,15 +78,10 @@ static func build(id: String) -> Node3D:
 			box(m, Vector3(0.045, 0.24, 0.024), Vector3(0, 0, 0), "black", Vector3(0, 0, 12))
 			box(m, Vector3(0.05, 0.03, 0.028), Vector3(0.025, -0.12, 0), "steel_dk", Vector3(0, 0, 12))
 			box(m, Vector3(0.03, 0.012, 0.012), Vector3(-0.022, 0.123, 0), "brass", Vector3(0, 0, 12))
-		"armor_light": _vest(m, "olive", "olive_dk", false)
-		"armor_heavy": _vest(m, "steel_dk", "black", true)
 		"helmet_basic": _helmet(m, "olive", "olive_dk", false)
 		"helmet_good": _helmet(m, "olive_dk", "black", true)
-		"backpack_small": _pack(m, Vector3(0.3, 0.36, 0.14), "blue", "navy", false)
-		"backpack_large": _pack(m, Vector3(0.44, 0.5, 0.22), "olive", "olive_dk", true)
-		"armor_assault": _vest(m, "black", "purple", true)
+		"backpack_small": _pack(m, Vector3(0.3, 0.36, 0.14), "blue", "navy")
 		"helmet_assault": _helmet(m, "black", "purple", true)
-		"backpack_raid": _pack(m, Vector3(0.48, 0.54, 0.24), "iron", "purple", true)
 		"nine_file_1", "nine_file_2", "nine_file_3":   # a manila folder with a stamped tab and a "09" mark
 			box(m, Vector3(0.2, 0.26, 0.012), Vector3.ZERO, "tan")
 			box(m, Vector3(0.07, 0.03, 0.012), Vector3(-0.05, 0.14, 0), "tan_dk")
@@ -311,19 +318,6 @@ static func _shells(m: Node3D) -> void:
 		cyl(m, 0.012, 0.014, Vector3(x, 0.007, 0.012), "brass")
 
 
-static func _vest(m: Node3D, main: String, dark: String, plated: bool) -> void:
-	box(m, Vector3(0.42, 0.5, 0.12), Vector3.ZERO, main)
-	box(m, Vector3(0.14, 0.12, 0.122), Vector3(0, 0.22, 0), "black")          # neck hole (dark)
-	box(m, Vector3(0.08, 0.08, 0.12), Vector3(-0.17, 0.27, 0), main)            # shoulders
-	box(m, Vector3(0.08, 0.08, 0.12), Vector3(0.17, 0.27, 0), main)
-	if plated:
-		box(m, Vector3(0.28, 0.3, 0.03), Vector3(0, 0.0, 0.07), dark)
-		box(m, Vector3(0.26, 0.02, 0.032), Vector3(0, 0.1, 0.072), "steel_dk")
-	for i in 3:
-		box(m, Vector3(0.1, 0.11, 0.04), Vector3(-0.13 + i * 0.13, -0.17, 0.075), dark)
-		box(m, Vector3(0.1, 0.02, 0.045), Vector3(-0.13 + i * 0.13, -0.12, 0.078), main)
-
-
 static func _helmet(m: Node3D, main: String, dark: String, good: bool) -> void:
 	var dome := sphere(m, 0.13, Vector3.ZERO, main, Vector3(1.15, 0.95, 1.0), true)
 	dome.position.y = -0.04
@@ -338,16 +332,12 @@ static func _helmet(m: Node3D, main: String, dark: String, good: bool) -> void:
 		box(m, Vector3(0.008, 0.08, 0.01), Vector3(-0.1, -0.08, 0.06), "brown_dk", Vector3(0, 0, 10))   # chin strap
 
 
-static func _pack(m: Node3D, size: Vector3, main: String, accent: String, big: bool) -> void:
+static func _pack(m: Node3D, size: Vector3, main: String, accent: String) -> void:
 	box(m, size, Vector3.ZERO, main)
-	box(m, Vector3(size.x * 1.02, size.y * 0.32, size.z * 1.05), Vector3(0, size.y * 0.36, 0.0), accent if not big else main)
+	box(m, Vector3(size.x * 1.02, size.y * 0.32, size.z * 1.05), Vector3(0, size.y * 0.36, 0.0), accent)
 	box(m, Vector3(size.x * 0.7, size.y * 0.32, size.z * 0.4), Vector3(0, -size.y * 0.18, size.z * 0.6), accent)  # front pocket
 	box(m, Vector3(size.x * 0.12, size.y * 0.08, 0.01), Vector3(0, -size.y * 0.06, size.z * 0.81), "black")   # pocket tab
 	box(m, Vector3(size.x * 0.25, size.y * 0.04, size.z * 0.3), Vector3(0, size.y * 0.53, -size.z * 0.1), "black")  # handle
-	if big:
-		for x in [-0.5, 0.5]:
-			box(m, Vector3(size.x * 0.14, size.y * 0.5, size.z * 0.6), Vector3(x * size.x * 1.07, -size.y * 0.1, 0), accent)
-		cyl(m, size.z * 0.35, size.x * 0.9, Vector3(0, -size.y * 0.58, 0), "olive_lt" if main == "olive" else "brown", Vector3(0, 0, 90))  # bedroll
 
 
 static func _key(m: Node3D, colour: String, big: float) -> void:
