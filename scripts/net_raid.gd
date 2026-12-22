@@ -35,9 +35,13 @@ var remotes := {}
 var enemy_puppets := {}
 var _last_enemies_msec := -1
 var _last_hit_at := Vector3.ZERO   # where our last confirmed hit landed (for a kill's distance)
-## Shared loot: the container we asked to open, the one we have open (and its grids, kept in case the bag is
-## freed when emptied), and whether its contents changed since we last told the server.
-var _asked: LootContainer = null
+## Shared loot: the containers we asked to open and have no answer about yet (`_asks`), the one we have open (and its
+## grids, kept in case the bag is freed when emptied), and whether its contents changed since we last told the server.
+## `_asks`: [id, when asked (msec)], oldest first. The server answers in order, once each, so only the answer to the
+## last one opens anything (0.40.69: a second answer about the same body, from pressing the key again on a slow
+## connection, put the body back as it was before the backpack swap just made, and the backpack and its loot were gone).
+var _asks: Array[Array] = []
+const ASK_WAIT_MSEC := 10000   # no answer after this long: it was lost, so it can be asked again
 var _open: LootContainer = null
 var _open_id := ""
 var _open_grids: Array[GridInventory] = []
@@ -83,8 +87,9 @@ func _ready() -> void:
 	Network.main.container_opened.connect(on_container_opened)
 	Network.main.items_leaving.connect(_send_container_change)
 	Network.main.container_busy.connect(func(id: String) -> void:
-		if _asked != null and String(_asked.name) == id:
-			_asked = null
+		if not _answered(id):
+			return
+		Network.main.close_container()   # (the server may still hold one we asked for before this one)
 		_show_message("Someone else is looting that."))
 	Network.main.bag_spawned.connect(on_bag_spawned)
 	Network.main.bag_removed.connect(on_bag_removed)
@@ -241,8 +246,21 @@ func request_open(box: LootContainer) -> void:
 	if not Network.main.in_online_raid():
 		_show_message("Reconnecting: you can loot again in a moment.")
 		return
-	_asked = box
+	var now := Time.get_ticks_msec()
+	_asks = _asks.filter(func(ask: Array) -> bool: return now - int(ask[1]) < ASK_WAIT_MSEC)
+	if not _asks.is_empty() and _asks[-1][0] == String(box.name):
+		return   # (already asked: the answer is on its way)
+	_asks.append([String(box.name), now])
 	Network.main.open_container(String(box.name))
+
+
+## The server answered about container `id`. True if that's the last one we asked for (nothing newer is on its way).
+func _answered(id: String) -> bool:
+	for i in _asks.size():
+		if _asks[i][0] == id:
+			_asks = _asks.slice(i + 1)
+			return _asks.is_empty()
+	return false
 
 
 ## A container by its id (its node name: "Crate3" under Loot, or a bag's "Bag12").
@@ -255,7 +273,14 @@ func find_container(id: String) -> LootContainer:
 
 func on_container_opened(id: String, data: Array) -> void:
 	var box := find_container(id)
-	if _asked != null and _asked != box:
+	if not _asks.any(func(ask: Array) -> bool: return ask[0] == id):
+		# Not an answer: the server refused our last change to it, and this is what's really in there.
+		if box != null:
+			box.load_net_data(data)
+			if box == _open:
+				_dirty = false
+		return
+	if not _answered(id):
 		return   # (a late answer about one we've left for another: closing it would let go of the new one)
 	if box == null:
 		Network.main.close_container()
@@ -271,9 +296,8 @@ func on_container_opened(id: String, data: Array) -> void:
 	for grid in _open_grids:
 		grid.changed.connect(_mark_dirty)
 	var hud := get_parent().get_node_or_null("HUD")
-	if hud != null and _asked == box:
+	if hud != null:
 		hud.loot_ui.open_for(box)
-	_asked = null
 
 
 func _mark_dirty() -> void:
@@ -463,7 +487,7 @@ func _on_kill_confirmed(target: String) -> void:
 func _on_connection_lost() -> void:
 	_lost = true
 	# The server has let go of what we had open: anything taken out of it from here on it would never count as ours.
-	_asked = null
+	_asks.clear()
 	if _open != null:
 		var hud := get_parent().get_node_or_null("HUD")
 		if hud != null and hud.loot_ui.visible and hud.loot_ui.container == _open:
