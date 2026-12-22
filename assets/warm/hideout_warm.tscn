@@ -131,68 +131,68 @@ shader = ExtResource("3_r1xwb")
 render_priority = 0
 shader = ExtResource("4_hiofj")
 
-[node name="HideoutWarm" type="Node3D" unique_id=268767382]
+[node name="HideoutWarm" type="Node3D" unique_id=1178876959]
 
-[node name="W000" type="MeshInstance3D" parent="." unique_id=1264423524]
+[node name="W000" type="MeshInstance3D" parent="." unique_id=167908735]
 material_override = SubResource("StandardMaterial3D_kmb31")
 mesh = SubResource("ArrayMesh_psil8")
 
-[node name="W001" type="MultiMeshInstance3D" parent="." unique_id=819792649]
+[node name="W001" type="MultiMeshInstance3D" parent="." unique_id=1628324598]
 material_override = SubResource("StandardMaterial3D_a8kqp")
 multimesh = SubResource("MultiMesh_ukwbo")
 
-[node name="W002" type="MeshInstance3D" parent="." unique_id=1792082904]
+[node name="W002" type="MeshInstance3D" parent="." unique_id=1035088188]
 material_override = SubResource("StandardMaterial3D_3ybqt")
 mesh = SubResource("ArrayMesh_psil8")
 
-[node name="W003" type="MultiMeshInstance3D" parent="." unique_id=1963066540]
+[node name="W003" type="MultiMeshInstance3D" parent="." unique_id=1132983028]
 material_override = SubResource("StandardMaterial3D_mc732")
 multimesh = SubResource("MultiMesh_bryx2")
 
-[node name="W004" type="MeshInstance3D" parent="." unique_id=1720618413]
+[node name="W004" type="MeshInstance3D" parent="." unique_id=1906036546]
 material_override = SubResource("StandardMaterial3D_ta76x")
 mesh = SubResource("ArrayMesh_psil8")
 
-[node name="W005" type="MultiMeshInstance3D" parent="." unique_id=1933906367]
+[node name="W005" type="MultiMeshInstance3D" parent="." unique_id=422155219]
 material_override = SubResource("StandardMaterial3D_txq3k")
 multimesh = SubResource("MultiMesh_g3ady")
 
-[node name="W006" type="MeshInstance3D" parent="." unique_id=1098636507]
+[node name="W006" type="MeshInstance3D" parent="." unique_id=1526544875]
 material_override = SubResource("StandardMaterial3D_i02cf")
 mesh = SubResource("ArrayMesh_psil8")
 
-[node name="W007" type="MeshInstance3D" parent="." unique_id=2044540031]
+[node name="W007" type="MeshInstance3D" parent="." unique_id=1469449287]
 material_override = SubResource("StandardMaterial3D_8ybnn")
 mesh = SubResource("ArrayMesh_psil8")
 
-[node name="W008" type="MeshInstance3D" parent="." unique_id=1459915002]
+[node name="W008" type="MeshInstance3D" parent="." unique_id=1077133044]
 material_override = SubResource("StandardMaterial3D_vp885")
 mesh = SubResource("ArrayMesh_psil8")
 
-[node name="W009" type="MultiMeshInstance3D" parent="." unique_id=1599954814]
+[node name="W009" type="MultiMeshInstance3D" parent="." unique_id=1609996186]
 material_override = SubResource("StandardMaterial3D_w8a7d")
 multimesh = SubResource("MultiMesh_raic5")
 
-[node name="W010" type="MeshInstance3D" parent="." unique_id=197659890]
+[node name="W010" type="MeshInstance3D" parent="." unique_id=549031649]
 material_override = SubResource("StandardMaterial3D_mv1o4")
 mesh = SubResource("ArrayMesh_psil8")
 
-[node name="W011" type="MeshInstance3D" parent="." unique_id=568904446]
+[node name="W011" type="MeshInstance3D" parent="." unique_id=1550701271]
 material_override = SubResource("StandardMaterial3D_hnkit")
 mesh = SubResource("ArrayMesh_psil8")
 
-[node name="W012" type="MeshInstance3D" parent="." unique_id=1052020778]
+[node name="W012" type="MeshInstance3D" parent="." unique_id=140552990]
 material_override = SubResource("ShaderMaterial_aig1x")
 mesh = SubResource("ArrayMesh_psil8")
 
-[node name="W013" type="MeshInstance3D" parent="." unique_id=178338596]
+[node name="W013" type="MeshInstance3D" parent="." unique_id=1546771630]
 material_override = SubResource("ShaderMaterial_ni35s")
 mesh = SubResource("ArrayMesh_psil8")
 
-[node name="W014" type="MeshInstance3D" parent="." unique_id=1602012009]
+[node name="W014" type="MeshInstance3D" parent="." unique_id=1383193944]
 material_override = SubResource("ShaderMaterial_8bcfj")
 mesh = SubResource("ArrayMesh_psil8")
 
-[node name="W015" type="MeshInstance3D" parent="." unique_id=1019336908]
+[node name="W015" type="MeshInstance3D" parent="." unique_id=342909514]
 material_override = SubResource("ShaderMaterial_f127i")
 mesh = SubResource("ArrayMesh_psil8")

@@ -7,6 +7,17 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.89 (Gear piles)
+The owner (2026-12-22): "we need to give dead ppl other than scavs proper dead body bags, right now it looks so ass". They
+picked a pile of gear and a packed rucksack together out of six looks, "but make them more on the ground".
+- Dead PMCs (players and AI), raiders, guards, troopers and bosses leave their gear lying low on the ground instead of a
+  plain green box: a full rucksack on its back, with a vest, helmet, gun, boots and magazines round it. Green and grey
+  for PMCs, tan for raiders, guards and troopers, black and purple with a gold bar for bosses. Scavs and snipers keep
+  their backpack. Modelled in Blender (`art_source/scripts/make_gear_pile.py`). The pile is always the same few things.
+- Searching one works as before, with the same layout; the rucksack's lid is thrown open.
+- It lies along slopes and stairs and turns so its ends aren't in a wall (`scripts/gear_pile.gd`; looks only).
+- A dead player falls first, then the pile takes the place of their body.
+
 ## 0.40.88 (The Jolt)
 The owner (2026-12-22): "how does he shoot so fast at close range?" about Volt, and asked for a really good new pistol for
 him. Picked the heavy revolver from three looks.
