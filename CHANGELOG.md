@@ -7,6 +7,21 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.92 (The Works)
+The owner (2026-12-22): "The tunnel in the park is so bad, dont make it just one big ass long hallway give it some depth to it,
+have rooms, multiple routes", and "the stairway loops are bad game design". Picked The Works and the open decks from pictures.
+- **The Works**, under the park where the staff tunnel was: a machine hall on two floors (a flywheel taller than the catwalk, a
+  winding drum, generators, a boiler), lockers, a break room, a costume store, a winch room, a control room, a pump room and a
+  loading bay with the Staff Tunnel extract where it always was.
+- **Three ways in**: the Hub's stairs, a new stair in the coaster station, and the Drop Tower's stairs, which go on down.
+  **Two ways on to the extract**: past the pumps, or through the upper passage and the control room.
+- Eleven more loot spots down there. No enemies of its own yet.
+- **The Drop Tower's stairs** stop at an open deck every 10.5 m (winch deck, balcony, ride controls, top): you go round the
+  deck to the next flight. Every deck also has a ladder up from the one below. Look-outs at every turn. Volt has the same spots
+  on top and on the balcony. The seats now hang on rails outside the decks.
+- Boards over every door say where it goes; the rooms have their own lamps.
+- Net version 57 (the map's shape, loot and routes).
+
 ## 0.40.91 (Drop it)
 The owner (2026-12-22): what you drop should be the actual item, and "when you're walking past items on the ground and you're
 in your inventory, it'll show you the dropped items, and then when you walk past them it'll stop showing them".

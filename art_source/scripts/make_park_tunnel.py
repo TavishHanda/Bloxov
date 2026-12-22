@@ -1,29 +1,49 @@
-"""The staff tunnel's set-pieces (park art step 2, agent D): cast concrete walls with a painted green dado and a
-yellow line, a cable tray on brackets along the west wall and two pipes along the east wall (both 2.4 m and more above
-the floor: out of reach), caged bulkhead lights on the ceiling every 8 m with their conduit, cable drums (two plank
-flanges on a core wound with cable, an axle), TUNNEL A / STAFF ONLY / EXIT boards on the walls.
+"""The Works under the park (0.40.82; before: one long staff tunnel): cast concrete passages with a painted green dado and
+a yellow line, the brick machine hall, tiled staff rooms, the costume store. Every room and passage in the park_tunnel
+model whose look starts "works_" gets caged lights on its ceiling, joined by a conduit; passages get a pipe up each
+long side, the hall its roof beams and a crane. A board over every door says where it goes. The machines are
+park_works.py's.
 
-Local metres: x = u - 143, z = v - 94 (floor top -4.0, ceiling -1.0).
+Local metres: x = u - 143, z = v - 94 (the machine hall's floor -8, everything else -4, every ceiling -1).
 """
 import math
 
+import bake_light
+import make_park as MP
 import park_shops as S
+import park_works
 from park_shops import Face, solid, rod, SIGN_SIZE
 from make_park_gate import sign_on
 from make_building import norm, cross, v_sub
-
-FLOOR, CEIL = -4.0, -1.0
 
 
 def wall(m, row):
     c, s = row["pos"], row["size"]
 
     def st(n, mid, q):
-        if abs(n[1]) > 0.7:
+        if n[1] > 0.7:
             return "pk_concrete"
-        w = s[2] if abs(n[0]) > 0.7 else s[0]
-        return [(0.0, w, 0.0, 0.15, "pk_conc_dark"), (0.0, w, 0.15, 1.2, "pk_plaster_green"),
-                (0.0, w, 1.2, 1.3, "pk_line_yellow"), (0.0, w, 1.3, s[1], "pk_concrete")]
+        if n[1] < -0.7:
+            return "pk_frame"
+        room = m.room_at(tuple(mid[k] + n[k] * 0.2 for k in range(3)))
+        if room is None:
+            return "pk_concrete"
+        look = room[6]
+        if look == "works_staff":
+            return MP.room_wall(m, "pk_t_w_tile", room[1], q)
+        bands = {"works_hall": ("pk_conc_dark", "pk_plaster_green", "pk_line_yellow", "pk_brick"),
+                 "works_costumes": ("pk_conc_dark", "pk_steel_purple", "pk_line_yellow", "pk_plaster"),
+                 "works_exit": ("pk_conc_dark", "pk_conc_block", "pk_line_yellow", "pk_concrete")
+                 }.get(look, ("pk_conc_dark", "pk_plaster_green", "pk_line_yellow", "pk_concrete"))
+        lo = min(p[1] for p in q)
+        out = []
+        for (y0, y1), name in zip(((0.0, 0.15), (0.15, 1.2), (1.2, 1.3), (1.3, 20.0)), bands):
+            a0, a1 = max(0.0, room[1] + y0 - lo), max(0.0, room[1] + y1 - lo)
+            if y0 == 0.0:
+                a0 = 0.0
+            if a1 > a0:
+                out.append((0.0, 1e3, a0, a1, name))
+        return out
     m.box(c, s, st)
     return True
 
@@ -64,52 +84,93 @@ def cable_drum(m, row):
     return True
 
 
-STYLES = {"wall": wall, "cable_drum": cable_drum}
+STYLES = dict(park_works.STYLES, wall=wall, cable_drum=cable_drum)
+
+# Where the doors go: (the wall's axis and line, the middle, the side it faces, the board's foot, sign), layout metres
+SIGNS = [
+    ("v", 150, 158.5, 1, "lockers"), ("v", 150, 158.5, -1, "hub"), ("u", 146, 141, 1, "works"), ("u", 146, 141, -1, "lockers"),
+    ("v", 138, 152, 1, "costumes"), ("u", 130, 142, 1, "works"), ("u", 122, 154.5, 1, "works"), ("u", 122, 154.5, -1, "lockers"),
+    ("u", 142, 121, 1, "costumes"), ("u", 142, 121, -1, "lockers"), ("v", 126, 120, -1, "works"), ("v", 126, 120, 1, "costumes"),
+    ("v", 168, 84, 1, "works"), ("v", 168, 84, -1, "winches"), ("u", 80, 160, 1, "exit"), ("u", 80, 146, 1, "exit"),
+    ("u", 80, 146, -1, "works"), ("u", 80, 160, -1, "works"), ("u", 70, 172, 1, "exit"), ("u", 70, 172, -1, "winches"),
+    ("u", 64, 165, 1, "control"), ("v", 170, 55, 1, "control"), ("u", 50, 162, -1, "control"), ("v", 152, 36, 1, "exit"),
+    ("u", 42, 134, 1, "exit"), ("v", 148, 71, -1, "pumps"),
+]
+
+
+def _board(m, axis, at, mid, side, key):
+    t = 0.15                                     # (half a wall)
+    y = None
+    for o in m.openings:                         # over that door's own top
+        want = "x" if axis == "u" else "z"
+        if o["axis"] == want and abs(o["at"] - (at - (94 if axis == "u" else 143))) < 0.05:
+            c = (o["a0"] + o["a1"]) / 2 + (143 if axis == "u" else 94)
+            if abs(c - mid) < 0.6 and (key != "pumps" or o["y0"] < -7):
+                if at == 80 and (mid == 146) != (o["y0"] < -7):
+                    continue
+                y = o["y1"] + 0.1
+    assert y is not None, (axis, at, mid)
+    k = S.set_sign("works_" + key)
+    w = SIGN_SIZE[k][0] + 0.4
+    if axis == "u":
+        x, z = mid - 143, at - 94 + side * t
+        f = Face(m, (x - w / 2 * side, 0.0, z), (0.0, 0.0, float(side)), w, 0.0)
+    else:
+        x, z = at - 143 + side * t, mid - 94
+        f = Face(m, (x, 0.0, z + w / 2 * side), (float(side), 0.0, 0.0), w, 0.0)
+    sign_on(f, k, w / 2, y, 0.0, 0.03, edge="pk_steel_grey")
+
+
+def _lamp(m, x, y, z, turn):
+    """A caged bulkhead light under a ceiling (its lens: a glowing cream)."""
+    s = (0.25, 0.12, 0.6) if turn else (0.6, 0.12, 0.25)
+    m.box((x, y - 0.06, z), s, lambda n, mid, q: "pk_iron" if n[1] > 0.7 else "pk_lamp_lens", cull=False)
+    for d in (-0.2, 0.0, 0.2):
+        m.box((x + (0 if turn else d), y - 0.135, z + (d if turn else 0)), (0.3, 0.03, 0.03) if turn else (0.03, 0.03, 0.3),
+              solid("pk_iron"), cull=False)
 
 
 def details(m):
-    # ---- the long north-south leg: x 3.15 .. 6.85, z -62 .. 62.5
-    z0, z1 = -61.8, 62.3
-    yt = FLOOR + 2.4
-    # the cable tray on the west wall: a channel 35 cm wide with cables in it, a bracket every 2 m
-    m.box((3.15 + 0.18, yt, (z0 + z1) / 2), (0.34, 0.03, z1 - z0), solid("pk_steel_grey"), cull=False)
-    m.box((3.15 + 0.34, yt + 0.06, (z0 + z1) / 2), (0.02, 0.12, z1 - z0), solid("pk_steel_grey"), cull=False)
-    for k, (dx, mat) in enumerate(((0.08, "pk_rubber"), (0.16, "pk_steel_red"), (0.24, "pk_rubber"))):
-        rod(m, (3.15 + dx, yt + 0.045, z0), (3.15 + dx, yt + 0.045, z1), 0.05, mat)
-    z = z0 + 0.5
-    while z < z1:
-        m.box((3.15 + 0.18, yt - 0.04, z), (0.36, 0.05, 0.05), solid("pk_iron"), cull=False)
-        rod(m, (3.16, yt - 0.2, z), (3.15 + 0.3, yt - 0.04, z), 0.04, "pk_iron")
-        z += 2.0
-    # two pipes along the east wall on saddle clips
-    for y, rr in ((FLOOR + 2.55, 0.08), (FLOOR + 2.8, 0.06)):
-        rod(m, (6.85 - 0.12, y, z0), (6.85 - 0.12, y, z1), rr * 2, "pk_steel_teal" if rr > 0.07 else "pk_steel_grey")
-        z = z0 + 1.0
-        while z < z1:
-            m.box((6.85 - 0.06, y, z), (0.12, 0.05, 0.05), solid("pk_iron"), cull=False)
-            z += 3.0
-    # lights: a caged bulkhead on the ceiling every 8 m, a conduit joining them
-    rod(m, (5.6, CEIL - 0.03, z0), (5.6, CEIL - 0.03, z1), 0.04, "pk_iron")
-    z = z0 + 2.0
-    while z < z1:
-        m.box((5.0, CEIL - 0.06, z), (0.5, 0.12, 0.25), lambda n, mid, q: "pk_cloth_cream" if n[1] < -0.7 else "pk_iron",
-              cull=False)
-        for dx in (-0.2, 0.0, 0.2):
-            m.box((5.0 + dx, CEIL - 0.14, z), (0.03, 0.04, 0.3), solid("pk_iron"), cull=False)
-        rod(m, (5.25, CEIL - 0.03, z), (5.6, CEIL - 0.03, z), 0.04, "pk_iron")
-        z += 8.0
-    # ---- boards: TUNNEL A on both walls every 30 m, STAFF ONLY at the east (stair hut) end, EXIT at the west end
-    west = Face(m, (3.15, 0.0, z1), (1.0, 0.0, 0.0), z1 - z0, 0.0)       # (x 3.15 faces +x; a runs along -z)
-    east = Face(m, (6.85, 0.0, z0), (-1.0, 0.0, 0.0), z1 - z0, 0.0)      # (a runs along +z)
-    ka = S.set_sign("tunnel_a")
-    for zc in (-45.0, -15.0, 15.0, 45.0):
-        sign_on(west, ka, z1 - zc, FLOOR + 1.55, 0.0, 0.03)
-        sign_on(east, ka, zc - z0, FLOOR + 1.55, 0.0, 0.03)
-    ks = S.set_sign("tunnel_staff")
-    sign_on(east, ks, 60.0 - z0, FLOOR + 1.55, 0.0, 0.03)
-    sign_on(west, ks, z1 - 58.0, FLOOR + 1.55, 0.0, 0.03)
-    ke = S.set_sign("tunnel_exit")
-    # EXIT: on the west leg's north wall (z -62, facing -z) by the corner, pointing the way to the extract
-    nw = Face(m, (-17.0 + 20.0 - 0.0, 0.0, -62.15), (0.0, 0.0, -1.0), 20.0, 0.0)
-    sign_on(nw, ke, 3.0, FLOOR + 2.05, 0.0, 0.03, edge="pk_steel_grey")
-    sign_on(west, ke, z1 - (-55.0), FLOOR + 2.05, 0.0, 0.03, edge="pk_steel_grey")
+    for x0, y0, z0, x1, y1, z1, look in m.rooms:
+        if not look.startswith("works_"):
+            continue
+        long_z = z1 - z0 > x1 - x0
+        L, W = (z1 - z0, x1 - x0) if long_z else (x1 - x0, z1 - z0)
+
+        def P(a, y, b, x0=x0, z0=z0, long_z=long_z):
+            return (x0 + b, y, z0 + a) if long_z else (x0 + a, y, z0 + b)
+        rows = 1 if W < 7 else max(2, round(W / 8))
+        n = max(1, round(L / 7.0))
+        for r in range(rows):
+            b = W * (r + 0.5) / rows
+            rod(m, P(0.2, y1 - 0.03, b + 0.3), P(L - 0.2, y1 - 0.03, b + 0.3), 0.04, "pk_iron")
+            for k in range(n):
+                p = P(L * (k + 0.5) / n, y1, b)
+                hung = 0.7 if y1 - y0 > 5 and look == "works_hall" else 0.3
+                bake_light.LAMPS.append((x0, y0, z0, x1, y1, z1, (p[0], y1 - hung, p[2]), 1.5 if hung > 0.5 else 1.0))
+                if look == "works_hall" and y1 - y0 > 5:      # (the machine hall: hung a little, wide shades)
+                    rod(m, p, (p[0], y1 - 0.5, p[2]), 0.05, "pk_iron")
+                    m.box((p[0], y1 - 0.58, p[2]), (0.9, 0.16, 0.9), lambda nn, mid, q: "pk_lamp_lens" if nn[1] < -0.7 else "pk_steel_grey",
+                          cull=False)
+                else:
+                    _lamp(m, *p, long_z)
+        if look == "works_passage" and L > 5 and y1 - y0 < 4:      # a pipe up each side, above every door
+            for b, rr, name in ((0.3, 0.08, "pk_steel_teal"), (W - 0.28, 0.06, "pk_steel_red")):
+                rod(m, P(0.16, y1 - 0.14, b), P(L - 0.16, y1 - 0.14, b), rr * 2, name)
+                a = 1.0
+                while a < L:
+                    q = P(a, y1 - 0.03, b)
+                    m.box(q, (0.24, 0.05, 0.06) if long_z else (0.06, 0.05, 0.24), solid("pk_iron"), cull=False)
+                    a += 3.0
+        if look == "works_hall" and y1 - y0 > 5:                   # roof beams across, a crane rail along the middle
+            for k in range(1, 6):
+                a = L * k / 6
+                rod(m, P(a, y1 - 0.2, 0.15), P(a, y1 - 0.2, W - 0.15), 0.36, "pk_steel_red")
+    for axis, at, mid, side, key in SIGNS:
+        _board(m, axis, at, mid, side, key)
+    # the exit hall's shutter in the west wall (u 124), behind the way out
+    x = 124 - 143 + 0.15
+    m.box((x + 0.03, -2.7, 30 - 94), (0.06, 2.6, 4.4), lambda n, mid, q: "pk_shutter_yellow" if n[0] > 0.7 else "pk_steel_grey",
+          cull=False)
+    f = Face(m, (x, 0.0, 30 - 94 + 1.2), (1.0, 0.0, 0.0), 2.4, 0.0)
+    sign_on(f, S.set_sign("works_exit"), 1.2, -1.36, 0.0, 0.05, edge="pk_steel_grey")

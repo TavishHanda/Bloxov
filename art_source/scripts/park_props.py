@@ -953,7 +953,9 @@ def stairs(m, row):
     if rise / run < 0.33:
         return False
     wood = row["colour"] == "wood"
-    tread, riser, nosing = ("pk_planks", "pk_wood_dark", "pk_wood_dark") if wood else ("pk_conc_floor", "pk_conc_dark", "pk_line_yellow")
+    steel = row["colour"] == "steel"                              # (The Works' open stairs)
+    tread, riser, nosing = ("pk_planks", "pk_wood_dark", "pk_wood_dark") if wood else \
+        ("pk_deck_steel", "pk_steel_grey", "pk_line_yellow") if steel else ("pk_conc_floor", "pk_conc_dark", "pk_line_yellow")
     fx, fz = (hi[0] - lo[0]) / run, (hi[2] - lo[2]) / run         # the way up
     rx, rz = -fz, fx                                              # across
     n = max(2, round(rise / 0.19))
@@ -970,10 +972,10 @@ def stairs(m, row):
         quad((a0, y), (a0 + nose, y), (0.0, 1.0, 0.0), nosing)
         quad((a0 + nose, y), (a0 + deep, y), (0.0, 1.0, 0.0), tread)
     # (the last step up is the landing's own edge)
-    under = "pk_wood_dark" if wood else "pk_concrete"
+    under = "pk_wood_dark" if wood else "pk_steel_grey" if steel else "pk_concrete"
     m.box(c, s, lambda nn, mid, q: under if nn[1] < -0.5 else None, yaw=yaw, pitch=pitch)
     side_n = [(-rx, 0.0, -rz), (rx, 0.0, rz)]
-    for side, nn in zip((-1, 1), side_n if wood else ()):         # (the stairwells' flights have walls both sides) the open sides, from the steps down to the slope under them
+    for side, nn in zip((-1, 1), side_n if wood or steel else ()):         # (the stairwells' flights have walls both sides) the open sides, from the steps down to the slope under them
         t = s[1] / math.cos(math.radians(pitch))
         for k in range(n):
             y, a0, a1 = lo[1] + step * (k + 0.5), deep * k, deep * (k + 1)
