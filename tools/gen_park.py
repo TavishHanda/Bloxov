@@ -1019,6 +1019,10 @@ def _hotel():
     fill(g, 7, 10, 20, 32, "p")
     fill(g, 0, 4, 52, 84, "k")
     fill(g, 7, 10, 52, 77, "r")
+    # (0.40.93, owner: no more "one big ass long hallway") the ground corridor's bends, one a wing: a wall across it, and
+    # the way round takes a corner off the gift shop and the kitchen
+    fill(g, 3, 4, 16, 18, "L")
+    fill(g, 3, 4, 78, 80, "L")
     rows = ["".join(r) for r in g]
     doors = [(4, 3, "E"), (4, 20, "E"), (4, 12, "E"), (7, 13, "W"), (7, 26, "W"), (4, 64, "E"), (4, 76, "E"),
              (7, 58, "W"), (7, 70, "W"), (10, 64, "E"), (10, 41, "E"), (10, 43, "E"), (0, 42, "W"), (5, 0, "N"),
@@ -1027,54 +1031,15 @@ def _hotel():
                   roof=None, styles=lambda i, j, ch: {"m": "office", "g": "shop", "o": "office", "p": "office",
                                                       "k": "kitchen", "r": "diner"}.get(ch) or
                   ("hotel_lobby" if 33 <= j <= 51 else "hotel_corridor"))
-    # Upper floors: a corridor down the middle (C), guest rooms both sides.
-    for fl, y in ((1, 4.0), (2, 7.5), (3, 11.0)):
-        g = blank()
-        fill(g, 5, 6, 0, 84, "C")
-        fill(g, 7, 10, 0, 6, "#")
-        fill(g, 7, 10, 78, 84, "#")
-        doors = []
-        n = 0
-        j = 0
-        while j < NJ:
-            j1 = min(j + 2, NJ - 1) if NJ - j > 4 else NJ - 1
-            fill(g, 0, 4, j, j1, "ab"[n % 2])
-            doors.append((4, (j + j1) // 2, "E"))
-            n += 1
-            j = j1 + 1
-        j, n = 7, 0
-        while j <= 77:
-            j1 = j + 2 if 77 - j > 4 else 77
-            fill(g, 7, 10, j, j1, "pq"[n % 2])
-            doors.append((7, (j + j1) // 2, "W"))
-            n += 1
-            j = j1 + 1
-        rows = ["".join(r) for r in g]
-        grid_building(U0, V0, CELL, rows, y, 3.5 - SLAB_T, "wall", doors, win_every=3, win_phase=1, roof=None,
-                      styles={"C": "hotel_corridor", "a": "hotel_room", "b": "hotel_room", "p": "hotel_room",
-                              "q": "hotel_room"})
-        # (park round 2, interiors) every guest room furnished; the loot spots (the same rooms as before) are the
-        # room's wardrobe (locker) or chest of drawers (crate) by the door
-        loot_west = {jj: ("crate" if k % 2 else "locker") for k, jj in enumerate(range(1, NJ - 2, 9))}
-        loot_east = {jj: "crate" for jj in range(12, 76, 9)}
-        j = 0
-        while j < NJ:
-            j1 = min(j + 2, NJ - 1) if NJ - j > 4 else NJ - 1
-            _guest_room(U0, U0 + 5 * CELL, V0 + j * CELL, V0 + (j1 + 1) * CELL, y, next(
-                (kd for jj, kd in loot_west.items() if j <= jj <= j1), None), j // 3)
-            j = j1 + 1
-        j = 7
-        while j <= 77:
-            j1 = j + 2 if 77 - j > 4 else 77
-            _guest_room(U0 + 11 * CELL, U0 + 7 * CELL, V0 + j * CELL, V0 + (j1 + 1) * CELL, y, next(
-                (kd for jj, kd in loot_east.items() if j <= jj <= j1), None), j // 3 + 1)
-            j = j1 + 1
-        for k, v in enumerate(range(int(V0) + 12, int(V0 + NJ * CELL) - 12, 12)):      # pictures down the corridor
-            # (the east ones 3.2 m along: clear of the stairwell's door at v 246.4-248.6 and the rooms' doors)
-            wdeco("fu_picture", "W" if k % 2 else "E", U0 + (5 if k % 2 else 7) * CELL, v + (0 if k % 2 else 3.2), y + 1.3, 0.9, 0.65)
+    for v in (125.0, 249.0):
+        wall("u", v, 14.0, 18.0, 0.0, 4.0 - SLAB_T, "wall")
+    for y in (4.0, 7.5, 11.0):
+        _hotel_floor(U0, V0, CELL, NI, NJ, y)
     cut = [(su, su + 8.0, sv, sv + 14.0) for su, sv in stairs]
     for y in (4.0, 7.5, 11.0, 14.5):
-        slab(U0, U0 + NI * CELL, V0, V0 + NJ * CELL, y, "concrete" if y < 14 else "roof", cut)
+        slab(U0, U0 + NI * CELL, V0, V0 + NJ * CELL, y, "concrete" if y < 14 else "roof",
+             cut + ([ATRIUM] if y < 14 else []))
+    _atrium()
     with kinded("parapet"):
         wall("u", V0, U0, U0 + 22, 14.5, 1.8, "wall")              # roof parapet
         wall("u", V0 + 170, U0, U0 + 22, 14.5, 1.8, "wall")
@@ -1101,6 +1066,125 @@ def _hotel():
         for u in (10, 14, 18):
             box(u, 0, 290, u + 2, 0.5, 291, "wood", kind="lounger")                   # sun loungers
     add_loot("Hotel", "crate", 26, 0, 292, table="field", look="deck_box")    # (the pool's deck box)
+
+
+ATRIUM = (10.35, 19.65, 162.35, 187.65)      # the hotel lobby's opening through the floors above (u0, u1, v0, v1)
+
+
+def _hotel_floor(U0, V0, CELL, NI, NJ, y):
+    """(0.40.93) One upper floor of the hotel. The corridor (C) starts by the stairwell at each end, steps sideways halfway
+    down its wing and again before the lobby, so no floor has one line down the whole building; the middle (H) is the
+    gallery round the open lobby. A letter of its own for every room, so a wall stands between any two."""
+    g = [[" "] * NI for _ in range(NJ)]
+    names = iter("abdefghijklmnopqrstuvwxyzABDEFGIJKLMNOPQRSTUVWXYZ")
+    doors, rooms_ = [], []
+
+    def fill(i0, i1, j0, j1, ch):
+        for j in range(j0, j1 + 1):
+            for i in range(i0, i1 + 1):
+                g[j][i] = ch
+    fill(0, 10, 33, 51, "H")
+    fill(7, 10, 0, 6, "#")
+    fill(7, 10, 78, 84, "#")
+    for i0, i1, j0, j1 in ((5, 6, 0, 16), (3, 6, 15, 16), (3, 4, 15, 32), (3, 6, 31, 32),
+                           (3, 8, 52, 53), (3, 4, 52, 68), (3, 6, 67, 68), (5, 6, 67, 84)):
+        fill(i0, i1, j0, j1, "C")
+    doors += [(6, 33, "N"), (7, 51, "S")]
+    west = [(4, j, j + 2) for j in range(0, 15, 3)] + [(2, j, j + 2) for j in range(15, 33, 3)] + \
+           [(2, 52, 54), (2, 55, 57), (2, 58, 60), (2, 61, 63), (2, 64, 68)] + \
+           [(4, 69, 71), (4, 72, 74), (4, 75, 77), (4, 78, 80), (4, 81, 84)]
+    east = [(7, 7, 9), (7, 10, 12), (7, 13, 16), (5, 17, 19), (5, 20, 22), (5, 23, 26), (5, 27, 30),
+            (5, 54, 56), (5, 57, 59), (5, 60, 62), (5, 63, 66), (7, 67, 69), (7, 70, 73), (7, 74, 77)]
+    for i1, j0, j1 in west:
+        fill(0, i1, j0, j1, next(names))
+        doors.append((i1, (j0 + j1) // 2, "E"))
+    for i0, j0, j1 in east:
+        fill(i0, 10, j0, j1, next(names))
+        doors.append((i0, (j0 + j1) // 2, "W"))
+    # two little rooms by the lobby: the linen store (north) and the ice and drinks room (south)
+    fill(7, 10, 31, 32, "0")
+    fill(9, 10, 52, 53, "1")
+    doors += [(7, 31, "W"), (9, 53, "W")]
+    grid_building(U0, V0, CELL, ["".join(r) for r in g], y, 3.5 - SLAB_T, "wall", doors, win_every=3, win_phase=1,
+                  roof=None, styles=lambda i, j, ch: {"C": "hotel_corridor", "H": "hotel_lobby", "0": "hotel_corridor",
+                                                      "1": "hotel_corridor"}.get(ch, "hotel_room"))
+    # (park round 2, interiors) every guest room furnished; the loot spots are the room's wardrobe (locker) or chest of
+    # drawers (crate) by the door; the ones that stood where the lobby now opens are on the galleries
+    loot_west = {jj: ("crate" if k % 2 else "locker") for k, jj in enumerate(range(1, NJ - 2, 9))}
+    loot_east = {jj: "crate" for jj in range(12, 76, 9)}
+    for n, (i1, j0, j1) in enumerate(west):
+        _guest_room(U0, U0 + (i1 + 1) * CELL, V0 + j0 * CELL, V0 + (j1 + 1) * CELL, y,
+                    next((kd for jj, kd in loot_west.items() if j0 <= jj <= j1), None), n)
+        if n % 2 and j0 not in (15, 69):                     # pictures down the corridor, where two rooms' wall ends
+            wdeco("fu_picture", "W", U0 + (i1 + 1) * CELL, V0 + j0 * CELL, y + 1.3, 0.9, 0.65)
+    for n, (i0, j0, j1) in enumerate(east):
+        _guest_room(U0 + NI * CELL, U0 + i0 * CELL, V0 + j0 * CELL, V0 + (j1 + 1) * CELL, y,
+                    next((kd for jj, kd in loot_east.items() if j0 <= jj <= j1), None), n + 1)
+        if n % 2 and j0 not in (17, 67):
+            wdeco("fu_picture", "E", U0 + i0 * CELL, V0 + j0 * CELL, y + 1.3, 0.9, 0.65)
+    for u in (20.6, 23.2):
+        wfurn("fu_shelf", "N", 152, u, 2.1, 0.45, 2.0, y)
+    wfurn("fu_cooler", "N", 194, 24.6, 1.0, 0.7, 2.0, y)
+    wfurn("fu_water_cooler", "S", 198, 25.2, 0.4, 0.4, 1.4, y)
+    # the galleries: a seating group at each corner as downstairs, plants, pictures, the lifts' doors, the loot
+    for cu, chair_u, chair_yaw in ((6.2, 8.8, 90.0), (23.8, 21.2, -90.0)):
+        for vm in (166.5, 186.5):
+            furn("fu_rug", cu, vm, 3.6, 4.0, 0.02, y=y, solid=False)
+            furn("fu_sofa", cu, vm - 1.6, 2.4, 0.9, 0.9, 180.0, y=y)
+            furn("fu_low_table", cu, vm, 1.4, 0.7, 0.45, y=y)
+            furn("fu_sofa", cu, vm + 1.6, 2.4, 0.9, 0.9, 0.0, y=y)
+            furn("fu_armchair", chair_u, vm, 0.85, 0.85, 0.95, chair_yaw, y=y)
+    for side, at in (("W", 4), ("E", 26)):
+        wloot("Hotel", "locker" if side == "W" else "crate", side, at, 174.0, "wardrobe" if side == "W" else "dresser", y)
+        wloot("Hotel", "crate", side, at, 180.0, "dresser", y)
+    for u, v in ((4.6, 156.9), (25.4, 156.9), (4.6, 193.1), (25.4, 193.1)):
+        furn("fu_plant", u, v, 0.6, 0.6, 1.4, y=y)
+    for u in (7.4, 10.6):
+        wdeco("fu_lift_doors", "S", 194, u, y, 1.6, 2.5, t=0.08)
+    for u in (8.0, 12.0, 22.5):
+        wdeco("fu_picture", "N", 156, u, y + 1.4, 1.4, 0.9)
+    wdeco("fu_picture", "S", 194, 15.5, y + 1.4, 1.4, 0.9)
+
+
+def _atrium():
+    """(0.40.93, owner: the lobby opens up through every floor, "a stair in the middle") The grand stair in the hotel
+    lobby's opening: up from the lobby's south side to a bridge across the first floor (over the fountain), on north to
+    the second floor's gallery, and back south to a bridge across the third."""
+    u0, u1, v0, v1 = ATRIUM
+    ba, bb = 172.0, 178.0                                   # the bridges, across the middle
+    mid, a, b = (12.5, 17.5), (u0, 14.35), (15.65, u1)      # the flights' lanes (u): up, on, back
+    top = 1.0
+
+    def rail(axis, at, r0, r1, y, gaps=()):
+        edges = [r0] + [e for gap in sorted(gaps) for e in gap] + [r1]
+        for e0, e1 in zip(edges[::2], edges[1::2]):
+            if e1 - e0 > 0.05:
+                wall(axis, at, e0, e1, y, top, "wood", t=0.12)
+
+    def flight(lane, y0, va, y1, vb):
+        ramp(((lane[0] + lane[1]) / 2, y0, va), ((lane[0] + lane[1]) / 2, y1, vb), lane[1] - lane[0], "wood")
+        for u in (lane[0] + 0.06, lane[1] - 0.06):
+            beam((u, y0 + top / 2 - 0.05, va), (u, y1 + top / 2 - 0.05, vb), 0.12, top, "wood", kind="balustrade")
+    for y in (4.0, 11.0):
+        slab(u0, u1, ba, bb, y, "concrete")
+    flight(mid, 0.0, 187.0, 4.0, bb)
+    flight(a, 4.0, ba, 7.5, v0)
+    flight(b, 7.5, v0, 11.0, ba)
+    with kinded("balustrade"):
+        for y in (4.0, 7.5, 11.0):
+            bridge = [(ba, bb)] if y != 7.5 else []
+            rail("v", u0 - 0.06, v0, v1, y, bridge)
+            rail("v", u1 + 0.06, v0, v1, y, bridge)
+            rail("u", v1 + 0.06, u0 - 0.12, u1 + 0.12, y)
+            rail("u", v0 - 0.06, u0 - 0.12, u1 + 0.12, y, [a, b] if y == 7.5 else [])
+        rail("u", bb - 0.06, u0, u1, 4.0, [mid])
+        rail("u", ba + 0.06, u0, u1, 4.0, [a])
+        rail("u", bb - 0.06, u0, u1, 11.0)
+        rail("u", ba + 0.06, u0, u1, 11.0, [b])
+    for u in (10.0, 20.0):                                  # the lobby's columns go on up to the roof
+        for v in (162.0, 168.0, 182.0, 188.0):
+            for y in (4.0, 7.5, 11.0):
+                box(u - 0.35, y, v - 0.35, u + 0.35, y + 3.5 - SLAB_T, v + 0.35, "wall", kind="fu_column")
 
 
 def _guest_room(uw, ud, v0, v1, y, loot_kind, n):
@@ -1132,6 +1216,10 @@ def _guest_room(uw, ud, v0, v1, y, loot_kind, n):
     furn("fu_rug", bed_u, v0 + 3.2, 2.2, 1.4, 0.02, y=y, solid=False)
     if n % 2:
         furn("fu_lamp", at(0.45), v1 - 2.3, 0.45, 0.45, 1.6, y=y)
+    if W > 11.0:                       # (0.40.93) a suite: a sitting corner between the bed and the door
+        wfurn("fu_sofa", "S", v1, at(7.8), 2.4, 0.9, 0.9, y)
+        furn("fu_low_table", at(7.8), v1 - 1.7, 1.2, 0.6, 0.45, y=y)
+        wfurn("fu_bookcase", "N", v0, at(8.0), 1.6, 0.4, 2.0, y)
 
 
 def _hotel_ground():
@@ -1162,7 +1250,7 @@ def _hotel_ground():
         wfurn("fu_shelf", "N", 104, u, 2.1, 0.45, 2.0)
     wfurn("fu_plush", "W", 4, 125.0, 2.0, 0.45, 1.0)
     furn("fu_rack", 11.0, 110.5, 1.6, 0.5, 1.5)
-    furn("fu_rack", 11.0, 125.5, 1.6, 0.5, 1.5)
+    furn("fu_rack", 7.4, 124.6, 1.6, 0.5, 1.5)
     furn("fu_counter", 11.6, 120.6, 2.4, 0.7, 1.0, 90.0)
     furn("fu_register", 11.6, 120.0, 0.4, 0.35, 0.3, 90.0, y=1.0, solid=False)
     furn("fu_jars", 11.6, 121.3, 0.6, 0.2, 0.25, 90.0, y=1.0, solid=False)
@@ -1261,8 +1349,9 @@ def _hotel_ground():
         furn("fu_armchair", cu, 183.55, 0.85, 0.85, 0.95, 0.0)
     for u, v in ((4.6, 157.6), (25.4, 157.6), (4.6, 192.4), (25.4, 192.4)):
         furn("fu_plant", u, v, 0.6, 0.6, 1.4)
-    for v in (165.0, 175.0, 185.0):                           # chandeliers (looks only: their bottoms out of a jump's reach)
-        furn("fu_chandelier", 15.0, v, 1.4, 1.4, 0.7, y=4.0 - SLAB_T - 0.7, solid=False)
+    furn("fu_chandelier", 15.0, 175.0, 1.4, 1.4, 0.7, y=4.0 - SLAB_T - 0.7, solid=False)   # under the bridge (looks only)
+    for v in (168.0, 175.0, 182.0):                           # and at the top of the lobby's opening
+        furn("fu_chandelier", 15.0, v, 1.4, 1.4, 0.7, y=14.5 - SLAB_T - 0.7, solid=False)
     wdeco("fu_banner", "E", 26, 175.0, 2.75, 4.4, 0.6, t=0.03)
     for u in (7.4, 10.6):                                     # the lift doors (fake: no lifts in the game)
         wdeco("fu_lift_doors", "S", 194, u, 0.0, 1.6, 2.5, t=0.08)
@@ -1276,7 +1365,7 @@ def _hotel_ground():
         wfurn("fu_fridge", "S", 260, u, 1.2, 0.8, 2.0)
     for u in (6.0, 8.3, 10.6):
         wfurn("fu_shelf", "N", 194, u, 2.1, 0.45, 2.0)
-    for v in (200.0, 206.0, 230.0, 236.0, 252.0):
+    for v in (200.0, 206.0, 230.0, 236.0, 254.5):
         wfurn("fu_shelf", "E", 14, v, 2.0, 0.45, 2.0)
     for v in (213.0, 225.0):
         wfurn("fu_stove", "E", 14, v, 1.2, 0.8, 1.9)
@@ -1359,7 +1448,8 @@ def gate():
         for u in (176.5, 179.5, 182.5):
             box(u, 0, 305, u + 0.6, 1.0, 306, "metal", kind="turnstile")
     with grouped("clock_tower"):
-        stairwell(186.0, 297.0, [16.0, 12.0, 8.0, 4.0, 0.0], {0: "S", 4: "W"}, colour="red", flip=True)
+        stairwell(186.0, 297.0, [16.0, 12.0, 8.0, 4.0, 0.0], {0: "S", 2: "S", 4: "W"}, colour="red", flip=True)
+        way_down(186.0, 194.0, 311.0, 314.0, 8.0, 192.5, 8.0, "MainGate", colour="concrete")
         box(186, 16.0 - SLAB_T, 311.0, 194, 16.0, 314.0, "concrete", kind="balcony")      # the clock balcony
         with kinded("rail"):
             wall("u", 313.9, 186, 194, 16.0, 1.1, "red", t=0.2)
@@ -2347,9 +2437,25 @@ def _station_rooms():
     add_loot("GunStore", "crate", 101.0, 4.5, 142.37, 0.0, look="hard_case")
 
 
+def way_down(u0, u1, v0, v1, y, at, height, place, colour="steel"):
+    """(0.40.93, owner: "the stairway loops are bad game design") A steel landing outside a stair's halfway door, its north
+    edge on the stair's south wall, railed on the other three sides, with a ladder to the ground at u = `at` on the south."""
+    box(u0, y - SLAB_T, v0, u1, y, v1, colour, kind="platform")
+    with kinded("rail"):
+        wall("u", v1 - 0.1, u0, u1, y, 1.1, colour, openings=[(at, 1.3, 0, 1.1)], t=0.2)
+        wall("v", u0 + 0.1, v0 + 0.15, v1 - 0.2, y, 1.1, colour, t=0.2)
+        wall("v", u1 - 0.1, v0 + 0.15, v1 - 0.2, y, 1.1, colour, t=0.2)
+    box(at - 0.4, y - height, v1 - 0.12, at + 0.4, y - SLAB_T, v1, colour, kind="ladder_plate")
+    ladder(at, y - height, v1 + 0.1, 0, height, place)
+
+
 def _lift_hill():
     # The lift hill: a service stair up to the crest platform.
-    stairwell(48.0, 46.0, [21.0, 17.5, 14.0, 10.5, 7.0, 3.5, 0.0], {0: "E", 6: "W"}, colour="steel")
+    stairwell(48.0, 46.0, [21.0, 17.5, 14.0, 10.5, 7.0, 3.5, 0.0], {0: "E", 3: "S", 6: "W"}, colour="steel")
+    # halfway: a catwalk under the climbing track, for greasing the chain, and a ladder off its end
+    way_down(51.9, 56.2, 60.0, 77.0, 10.5, 53.5, 10.5, "LiftHill")
+    for v in (66.0, 72.0):
+        box(53.4, 0, v - 0.15, 53.7, 10.5 - SLAB_T, v + 0.15, "steel", kind="post")
     box(56, 21.0 - SLAB_T, 44, 64, 21.0, 58, "steel", kind="platform")
     with kinded("rail"):
         wall("u", 44.2, 56, 64, 21.0, 1.1, "steel", t=0.2)
@@ -2528,7 +2634,8 @@ def sky_wheel():
     footprint(284, 184, 306, 192)
     label("SKY WHEEL", 268, 196, 1)
     with grouped("wheel_tower"):
-        stairwell(288.0, 161.0, [24.0, 20.0, 16.0, 12.0, 8.0, 4.0, 0.0], {0: "N", 6: "W"}, colour="steel")
+        stairwell(288.0, 161.0, [24.0, 20.0, 16.0, 12.0, 8.0, 4.0, 0.0], {0: "N", 3: "S", 6: "W"}, colour="steel")
+        way_down(290.5, 296.0, 175.0, 178.0, 12.0, 291.5, 12.0, "SkyWheel")
         box(286, 24.0 - SLAB_T, 155, 298, 24.0, 161, "steel", kind="platform")
         with kinded("rail"):
             wall("u", 155.2, 286, 298, 24.0, 1.1, "steel", t=0.2)
@@ -3518,7 +3625,7 @@ INDOOR_SPOTS = {
     "Haunted House": ("Haunted", [(57.6, 226.3, 0.0), (38.1, 244.5, 0.0), (38.1, 208.1, 0.0), (74.5, 244.5, 0.0), (74.5, 208.1, 0.0), (56.3, 244.4, 0.0), (39.8, 227.6, 0.0), (74.5, 227.6, 0.0)]),
     "First Aid": ("Splash", [(277.2, 296.7, 0.0), (267.1, 295.4, 0.0), (286.3, 299.3, 0.0), (283.7, 294.1, 0.0)]),
     "Changing Rooms": ("Splash", [(305.9, 293.3, 0.0), (297.2, 297.1, 0.0), (298.1, 288.1, 0.0), (309.8, 288.1, 0.0)]),
-    "Hotel": ("Hotel", [(17.8, 175.3, 0.0), (12.7, 91.2, 0.0), (6.1, 258.5, 4.0), (24.3, 218.2, 0.0), (6.1, 133.7, 4.0), (6.1, 198.7, 0.0), (24.3, 114.2, 4.0), (24.3, 150.6, 0.0), (25.0, 242.9, 0.0), (6.1, 229.9, 4.0), (6.1, 158.4, 4.0), (6.1, 109.0, 0.0), (24.3, 196.1, 4.0), (24.3, 132.4, 4.0)]),
+    "Hotel": ("Hotel", [(17.8, 175.3, 0.0), (16.7, 259.7, 0.0), (12.7, 91.2, 0.0), (8.6, 135.3, 4.0), (7.4, 216.9, 0.0), (24.3, 114.2, 4.0), (24.3, 235.1, 4.0), (24.3, 150.6, 0.0), (24.3, 198.7, 0.0), (6.1, 158.4, 4.0), (6.1, 190.9, 4.0), (6.1, 242.9, 4.0), (6.1, 109.0, 0.0), (24.3, 132.4, 4.0)]),
     "Workshop": ("Backlot", [(263.8, 88.4, 0.0), (276.8, 74.1, 0.0), (276.8, 102.7, 0.0), (252.1, 74.8, 0.0), (252.1, 102.7, 0.0)]),
     "Control Room": ("Backlot", [(268.4, 47.9, 0.0), (254.1, 59.6, 0.0), (282.7, 59.6, 0.0), (254.1, 40.1, 0.0), (282.7, 41.4, 0.0), (269.7, 60.9, 0.0)]),
     "Warehouse": ("Backlot", [(306.4, 48.5, 0.0), (322.0, 60.2, 0.0), (322.0, 38.1, 0.0), (292.1, 60.2, 0.0), (292.1, 38.1, 0.0)]),

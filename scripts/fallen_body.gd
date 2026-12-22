@@ -1,6 +1,6 @@
 class_name FallenBody
 extends Node3D
-## An AI's body falling down (0.40.93, owner: "enemies fall down too"; it burst into cubes the moment it died): its
+## An AI's body falling down (0.40.94, owner: "enemies fall down too"; it burst into cubes the moment it died): its
 ## model, going limp where it stood (BodyPose's falls), until what it leaves behind (GearPile, or a scav's backpack) takes
 ## its place. Looks only: what it leaves is there to loot from the moment it dies, and the game server has none.
 
@@ -65,12 +65,14 @@ func clear_away() -> void:
 static func swap(bag: Node3D, look: Node3D) -> void:
 	look.visible = false
 	var waiting := Swap.new()
+	waiting.bag = bag
 	waiting.look = look
-	bag.add_child(waiting)
+	look.add_child(waiting)   # (not to the bag: it takes no children while it's getting ready itself)
 
 
 ## Waits in the bag for the body to have fallen. (A node, not an `await`: it goes when the bag does.)
 class Swap extends Node:
+	var bag: Node3D
 	var look: Node3D
 	var _fallen: Node
 	var _looked := false
@@ -78,7 +80,6 @@ class Swap extends Node:
 
 	## (the first physics frame: where the bag lies is set once it's in the tree)
 	func _physics_process(delta: float) -> void:
-		var bag := get_parent() as Node3D
 		if not _looked:
 			_looked = true
 			var nearest := 1.5

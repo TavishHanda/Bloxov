@@ -309,7 +309,7 @@ func _section_reload() -> void:
 	GunViewModels.reload_pose(pistol, "pistol", 0.15, true)
 	_check(pistol_mag.position.y < (pistol_mag.get_meta("rest") as Vector3).y - 0.1, "the Stinger's mag drops out of the grip")
 	GunViewModels.reload_pose(pistol, "pistol", -1.0, false)
-	# The reloads made in Blender (0.40.93): a clip for each gun, the new mag in the hand on its way, everything back
+	# The reloads made in Blender (0.40.94): a clip for each gun, the new mag in the hand on its way, everything back
 	# where it was by the end, and the Mauler's shell in the fingers.
 	for key: String in ["rifle", "reaper", "talon", "mutt", "smg", "hornet", "pistol", "viper"]:
 		var model := gun._models[key] as Node3D
@@ -9217,7 +9217,14 @@ func _section_park() -> void:
 			["the ground to the winch deck", Vector3(2, 0, -92.5), Vector3(0, 10.5, -106.5)],
 			["the winch deck to the balcony", Vector3(0, 10.5, -106.5), Vector3(6.2, 21, -102.5)],
 			["the balcony to the ride controls", Vector3(6.2, 21, -102.5), Vector3(0, 31.5, -106.5)],
-			["the ride controls to the top", Vector3(0, 31.5, -106.5), Vector3(0, 42, -88.4)]]:
+			["the ride controls to the top", Vector3(0, 31.5, -106.5), Vector3(0, 42, -88.4)],
+			["the hotel lobby up to the first gallery", Vector3(-165, 0, 11), Vector3(-173, 4, -5)],
+			["the first gallery to the second", Vector3(-173, 4, -5), Vector3(-165, 7.5, -21)],
+			["the second gallery to the third", Vector3(-165, 7.5, -21), Vector3(-165, 11, 11)],
+			["the hotel's top corridor, end to end", Vector3(-164, 11, -88), Vector3(-164, 11, 78)],
+			["the Lift Hill's catwalk", Vector3(-134, 0, -132.5), Vector3(-126.5, 10.5, -105)],
+			["the Sky Wheel tower's landing", Vector3(106, 0, -17.5), Vector3(113, 12, -3.5)],
+			["the clock tower's landing", Vector3(4, 0, 129.5), Vector3(10, 8, 132.5)]]:
 		var query := NavigationPathQueryParameters3D.new()
 		query.map = nav_map
 		query.start_position = leg[1]
@@ -9227,7 +9234,15 @@ func _section_park() -> void:
 		NavigationServer3D.query_path(query, found)
 		if found.path.is_empty() or found.path[-1].distance_to(leg[2]) > 1.2:
 			cut_off.append(leg[0])
-	_check(cut_off.is_empty(), "The Works has three ways in and two out, and the Drop Tower's stairs reach every deck (cut off: %s)" % [cut_off])
+	_check(cut_off.is_empty(), "The Works, the towers' decks and landings and the hotel's open lobby can all be walked (cut off: %s)" % [cut_off])
+	# (0.40.93, owner picked "all eight bad ones" and "hotel and ship") halfway ladders, and no long view down the hotel
+	for place: String in ["LiftHill", "SkyWheel", "MainGate"]:
+		_check(map.find_children("*", "Ladder", true, false).any(func(l: Node) -> bool: return l.get_meta("place", "") == place),
+			"the %s stair has a ladder down from its halfway door" % place)
+	var hotel_space := nav_holder.find_world_3d().direct_space_state
+	for floor_y: float in [0.0, 4.0, 7.5, 11.0]:
+		var down := PhysicsRayQueryParameters3D.create(Vector3(-164, floor_y + 1.6, -88), Vector3(-164, floor_y + 1.6, 78), 1)
+		_check(not hotel_space.intersect_ray(down).is_empty(), "the hotel's corridor has no clear line end to end (%.1f m up)" % floor_y)
 	NavigationServer3D.free_rid(nav_region)
 	NavigationServer3D.free_rid(nav_map)
 	var tower_ladders := map.find_children("*", "Ladder", true, false).filter(func(l: Node) -> bool: return l.get_meta("place", "") == "DropTower")
@@ -12354,7 +12369,7 @@ func _section_leaves() -> void:
 		built.free()
 	await _frames(3)
 	var bag_look := gear_pile.get_node("Look") as GearPile
-	# Dying (0.40.93): an enemy's body falls down, lies on the ground, and is gone once what it left takes its place.
+	# Dying (0.40.94): an enemy's body falls down, lies on the ground, and is gone once what it left takes its place.
 	var falling := (load("res://scenes/scav.tscn") as PackedScene).instantiate() as Scav
 	main.add_child(falling)
 	falling.global_position = player.global_position + Vector3(3, 0, 0)
@@ -12370,7 +12385,16 @@ func _section_leaves() -> void:
 		var pose := body._pose
 		_check(pose.dead >= 1.0 and body.to_local(pose.joint("Neck").global_position).y < 0.6
 			and body.to_local(pose.joint("Hips").global_position).y < 0.45, "it lies on the ground")
-		body.clear_away()
+		var left := (load("res://scenes/backpack_bag.tscn") as PackedScene).instantiate() as Node3D
+		main.add_child(left)
+		left.global_position = body.global_position
+		FallenBody.swap(left, left.get_node("Pack") as Node3D)
+		_check(not (left.get_node("Pack") as Node3D).visible, "what it left waits for the body")
+		for i in 40:
+			await physics_frame
+		_check((left.get_node("Pack") as Node3D).visible and (not is_instance_valid(body) or body.is_queued_for_deletion()),
+			"then takes its place")
+		left.queue_free()
 	_check(bag_look.global_basis.y.y > 0.99 and absf(bag_look.global_position.y - player.global_position.y) < 0.1,
 		"on flat ground the gear pile lies flat on it (%s, tilt %.3f)" % [bag_look.global_position - player.global_position, bag_look.global_basis.y.y])
 	gear_pile.queue_free()
