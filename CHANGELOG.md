@@ -7,6 +7,27 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.67 (Gun tiers)
+The owner (2026-12-22): "We need a proper gun system/structure I think it's missing". Picked "Tiers plus both fixes", then
+asked for the sniper and SMG changes and left the exact numbers to us.
+- **Four gun tiers**, and a gun's colour is its tier: Starter (grey, Ponta level 1), Standard (green, level 2), Advanced
+  (blue, level 3), Boss (purple, never sold). The Wasp and the Mauler turn from green to grey. Ponta's cards and a gun's
+  details say the tier.
+- **Lancer**, now the Standard sniper: Ponta level 2, value 22,500 -> 18,000 (Sniper Rounds and the 4x Scope move to
+  level 2 with it). Damage 90 -> 70, heads 180 -> 109 (60 through a new Combat Helmet). One headshot still kills with no
+  helmet at any range; any helmet takes two. Three body shots through Heavy Armor.
+- **Talon**, now the Advanced sniper and a bolt-action (was semi-auto): damage 45 -> 90, heads 173 (95 through a Combat
+  Helmet), 5 rounds, 44 a minute, takes the 8x. One headshot kills through an Old Helmet at any range.
+- **Arclight:** body 100 -> 95, so it no longer kills in one body shot; heads 200 -> 218, one headshot through a Combat
+  Helmet at any range.
+- **SMGs fade sooner:** the Wasp from 15-40 m to 10-30 m (down to 50%), the Hornet from 20-50 m to 10-30 m (55%). They
+  win indoors and lose to the Hound from about 15 m.
+- **Hound:** 600 -> 550 rounds a minute, damage stays 25. It tied or beat both SMGs on body shots even up close.
+- **Shotguns:** a blast that hits the head and the body counts each part on its own, head pellets against the helmet and
+  body pellets against the armor. One pellet in the head used to take the whole blast past body armor.
+- Shotguns' RANGE bar is shorter, so it still reads below the SMGs'.
+- Enemies' own damage is unchanged. Net version 48 (gun numbers, and the hit message says how much hit the head).
+
 ## 0.40.66 (Volt's troops, and a smarter park)
 The owner (2026-12-22): "volt needs guards as well, and also like volts troops which are a bit weaker than raiders";
 "that map is a sniper haven so make sure most ai stay inside", and Volt shouldn't be "standing still on the edge getting
@@ -431,7 +452,6 @@ missed"; the small yellow POPULAR / BEST VALUE tags "look a little weird".
 - Pictures of every skin now (`tools/gen_skin_portraits.gd`, was gen_shop_portraits; `assets/textures/skins/`).
   The screens' shared pieces are in the new `scripts/ui_kit.gd`. `tools/shop_view.gd` also shoots these two screens.
 
-
 ## 0.40.31 (Clean movement: jump, vault, ladders, rubble, stairs)
 The owner (2026-12-18): jumping and vaulting feel "clunky", "you shouldn't be able to just fully jump on cars", rubble
 should be walked over holding W, and walking up the station's steps got stuck at the last stair. Plan with numbers in
@@ -634,8 +654,6 @@ stuff". Step 1 of the fast-loading plan they OK'd (2026-12-14: lag fix, smaller 
   half the connection. START RAID switches to full speed if any are still to come. Each file goes straight into one
   buffer of its size (no second copy joined at the end).
 
-
-
 ## 0.40.21 (Volt, the park's sniper boss)
 The owner OK'd building Volt (2026-12-12) with the plan's numbers and picked his drops; after the first build
 (2026-12-13) asked for his own look and for him to patrol his tower instead of walking 2 minutes between perches.
@@ -660,7 +678,6 @@ The owner OK'd building Volt (2026-12-12) with the plan's numbers and picked his
 - Smoke: new `volt` section (numbers, moving round his tower, aim time and glint, dodging behind the core when hit, the
   pistol up close, the rifle back, spotters sending him to look your way, the Arclight and Storm Cell); `park` checks
   Volt and his spotters are on the map.
-
 
 ## 0.40.20 (Map polish: Riptide flicker)
 The owner (2026-12-13) asked for a sweep of the maps for texture glitches, art consistency and hitboxes.
@@ -1026,7 +1043,6 @@ The owner (2026-11-23): AI PMCs "die off spawn so much", asked for a set of path
   visited 7 / 2.9, bots killed 12 / 13 of 30 (snipers 1 / 0), extracted 15 / 13. Raiders are now the main killer.
 - Smoke test: new `pmc_routes` section.
 
-
 ## 0.39.34 (No AI in your face as you load in)
 The owner (2026-11-24): "I've had multiple raids where a player is loading in and dies before they can even move to
 an AI."
@@ -1279,7 +1295,7 @@ attachments.** A fully kitted Hound kicks less than a bare Reaper, but the Reape
   Foregrip): Tactical Grip (kick -25%, aims 5% faster), Heavy Suppressor (60% quieter, kick -12%, aims 5% slower), Full
   Choke (pellets 25% tighter), Drum Mag (double rounds, reload 25% and aim 10% slower). Taped Grip can be crafted at
   bench level 1. Each uses an existing model in its tier's finish (Basic bare steel, Good olive, Best coyote tan).
-- Any suppressor counts for "quiet" kills and quieter shots, online too. Net version 25 (gun numbers and items changed).
+- Any suppressor counts for "quiet" kills and quieter shots, online too. Net version 48 (gun numbers and items changed).
 - Smoke test: tiers get better in order, a kitted Hound vs a bare Reaper, attachments never touch damage or fire rate.
 ## 0.39.14 (AI PMCs fight like players)
 Owner (2026-11-22): AI PMCs are "standing still, not shooting back that much, not taking proper cover (like cover over
@@ -2527,7 +2543,6 @@ kills (75 m or more) for the job, but the player's own quest tracker online only
 one. Now the client works the distance out from where the killing hit landed, so the tracker matches what the
 server credits. (Long Shot is also only open once Quiet Work is done: jobs go one at a time, as before.)
 
-
 ## 0.35.10 (PvP: REMEMBER ME)
 - **A REMEMBER ME tick on the PvP sign-in and create-account pages** (owner: "add a remember me button so they don't
   have to keep logging in"). On by default: the server's revocable session token (never the password) is kept on
@@ -2535,7 +2550,6 @@ server credits. (Long Shot is also only open once Quiet Work is done: jobs go on
   shared computer and nothing is kept (any kept session is wiped). If the connection drops while you're in the PvP
   stash, a remembered session signs you back in by itself instead of asking for the password again.
   Store rules: no new data (the token was already in `docs/STORE_PRIVACY_FORMS.md`); SIGN OUT and DELETE still wipe it.
-
 
 ## 0.35.9 (S climbs down ladders)
 - **S always takes you down a ladder.** Before, S climbed UP if you were looking steeply down (W followed the look,
@@ -2569,7 +2583,6 @@ Owner: "WAY too many scavs at the beginning... like half the amount in the begin
   could carry one over an edge. A move that would step off an edge with deep water under it is now stopped
   (`Scav._keep_out_of_water`, using the map's `SwimZone`s). Nothing changes on a map without deep water, so
   Frontlines' AI is untouched.
-
 
 ## 0.35.2 (Riptide: the lab is part of the ship)
 Owner: "the lab is supposed to be a part of the cargo ship... there was just a huge gap between the bottom floor of the

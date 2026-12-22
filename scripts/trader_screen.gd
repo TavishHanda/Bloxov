@@ -267,6 +267,13 @@ func _fill_cards(lv: int) -> void:
 		var stack := ItemStack.new(id, mini(amount, ItemDB.max_stack(id)))
 		if ItemDB.kind(id) == "weapon":
 			stack.loaded = int(ItemDB.weapon_stats(stack)["mag"])
+			# (0.40.63, owner: every gun shows its tier) under the name
+			var tier := _small(ItemDB.gun_tier(id))
+			tier.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			tier.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var card_box := (card[0] as Control).get_child(0)
+			card_box.add_child(tier)
+			card_box.move_child(tier, 2)
 		card[0].mouse_entered.connect(_show_details.bind(stack))
 		card[0].gui_input.connect(func(event: InputEvent) -> void:
 			if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
