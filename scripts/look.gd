@@ -42,6 +42,47 @@ static func apply(raid: Node, path: String = current) -> void:
 		clouds.set("color", look.cloud_color)
 
 
+## (Fog, owner 2026-12-22: "so you can't just kill ppl from anywhere") Thick distance fog on `raid`: clear up close,
+## thickening from FOG_FROM of `end`, and solid at `end` metres, sky included (so nothing stands out against it).
+## Measured from the eye, so a scope doesn't cut through, and it's the same on every graphics setting. The raid keeps
+## `end` as its `sight_fog` metadata: the AI sees no further.
+const FOG_FROM := 0.35
+const FOG_COLOR := Color(0.74, 0.69, 0.61)
+
+
+static func add_fog(raid: Node, end: float) -> void:
+	raid.set_meta(&"sight_fog", end)
+	raid.add_to_group(&"sight_fog")
+	var world := raid.get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if world == null or world.environment == null:
+		return
+	var env := world.environment.duplicate() as Environment   # (the saved look itself stays clear)
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_depth_begin = end * FOG_FROM
+	env.fog_depth_end = end
+	env.fog_depth_curve = 1.0
+	env.fog_density = 1.0
+	env.fog_light_color = FOG_COLOR
+	env.fog_sun_scatter = 0.0
+	env.fog_sky_affect = 1.0
+	world.environment = env
+
+
+## How far anyone can see in `node`'s raid: the fog's end, or INF on a map without fog.
+static func sight_limit(node: Node) -> float:
+	for raid in RaidScope.nodes(node, &"sight_fog"):
+		return float(raid.get_meta(&"sight_fog"))
+	return INF
+
+
+## Stops `camera` drawing what the fog hides anyway (fewer things to draw). `spare`: a little past the fog's end.
+static func limit_camera(camera: Camera3D, spare := 5.0) -> void:
+	var limit := sight_limit(camera)
+	if limit < INF:
+		camera.far = limit + spare
+
+
 ## The hideout's light (0.30.8, moved here from HideoutWorld): underground, no sun. ShaderWarm builds the hideout's
 ## shaders under the same light, so keep the two the same.
 static func hideout_environment() -> Environment:

@@ -53,7 +53,7 @@ var quiet := false
 var step_mult := 1.0
 ## The state being shown right now.
 var shown: Array = []
-## Their gun skins, weapon -> skin (0.40.63, GunSkins, from their look text). Loaded as they join, so the first time they
+## Their gun skins, weapon -> skin (0.40.65, GunSkins, from their look text). Loaded as they join, so the first time they
 ## draw a gun doesn't wait for its model.
 var gun_skins := {}:
 	set(value):

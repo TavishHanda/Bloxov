@@ -60,7 +60,7 @@ const SHOP := {
 	"skin:nine/starfall": {"name": "NINE STARFALL", "char": "nine", "skin": "starfall", "rarity": "legendary"},
 	"skin:korr/navy": {"name": "KORR NAVY", "char": "korr", "skin": "navy", "rarity": "uncommon"},
 	"skin:korr/plum": {"name": "KORR PLUM", "char": "korr", "skin": "plum", "rarity": "rare"},
-	# Gun skins (0.40.63, GunSkins): one kind of gun each, priced by GUN_PRICES.
+	# Gun skins (0.40.65, GunSkins): one kind of gun each, priced by GUN_PRICES.
 	"gun:ak/winter": {"name": "HOUND WINTER", "gun": "ak", "skin": "winter", "rarity": "uncommon"},
 	"gun:ak/tiger": {"name": "HOUND TIGER", "gun": "ak", "skin": "tiger", "rarity": "rare"},
 	"gun:ak/commander": {"name": "HOUND COMMANDER", "gun": "ak", "skin": "commander", "rarity": "epic"},

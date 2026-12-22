@@ -1,6 +1,6 @@
 class_name GunSkins
 extends RefCounted
-## Gun skins (0.40.63, owner 2026-12-22): looks only, sold in the SHOP (WalletRules.SHOP, ids "gun:<weapon>/<skin>").
+## Gun skins (0.40.65, owner 2026-12-22): looks only, sold in the SHOP (WalletRules.SHOP, ids "gun:<weapon>/<skin>").
 ## A skin is for one kind of gun and belongs to the account for good: it shows on every gun of that kind you hold, and
 ## losing a gun loses only the gun (whoever loots it sees their own skin on it, or the plain gun).
 ## Which one you wear is in the characters' state ("gun_skins": weapon -> skin, Profile.characters), and others hear of

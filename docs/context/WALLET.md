@@ -40,7 +40,7 @@ or `server/migrations/0003_wallet.sql`. The owner's plan: project file `money/pl
   `Characters.skin_of` falls back for unowned ones. AI PMCs pick from `Characters.free_skins`.
 - Each season: add skins to SHOP and a new `SEASON` id. Skins never leave the shop (owner).
 
-## Gun skins (0.40.63)
+## Gun skins (0.40.65)
 - Owner's rules (2026-12-22): a skin is for one kind of gun, belongs to the account for good and shows on every gun of
   that kind you hold; a looted gun shows its new holder's own skin. Prices in `WalletRules.GUN_PRICES` (about a third
   under character skins). The iron sights are never repainted.

@@ -1,5 +1,5 @@
 extends SceneTree
-## Pictures of every gun skin (0.40.63) for the SHOP's cards: one transparent PNG per skin in GunSkins.SKINS, the gun from
+## Pictures of every gun skin (0.40.65) for the SHOP's cards: one transparent PNG per skin in GunSkins.SKINS, the gun from
 ## the side. Re-run after adding a skin or changing a model:
 ##   xvfb-run -a godot --rendering-driver opengl3 -s tools/gen_gun_skin_pictures.gd
 ## Writes assets/textures/skins/<weapon>_<skin>.png (then run `godot --headless --import`).

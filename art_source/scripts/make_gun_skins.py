@@ -1,4 +1,4 @@
-"""Bloxov gun skins (0.40.63; the owner OK'd all 12 on 2026-12-22): assets/models/guns/skins/<gun>_<skin>.glb.
+"""Bloxov gun skins (0.40.65; the owner OK'd all 12 on 2026-12-22): assets/models/guns/skins/<gun>_<skin>.glb.
 
 A skin takes the gun's real model from make_gun.py, repaints its materials and, from epic up, adds a few looks-only
 parts. The iron sights keep their own look, and nothing may reach the sight line or stick out enough to change the

@@ -559,7 +559,7 @@ static func net_tag(state: Dictionary) -> String:
 
 ## A tag from the network, kept only if it's possible: a real character and steps no quieter than the quietest
 ## anyone can be (a made-up tag can't make you silent).
-## Since 0.39 a fourth digit is the skin; what follows it is the gun skins' (0.40.63, GunSkins), not kept here.
+## Since 0.39 a fourth digit is the skin; what follows it is the gun skins' (0.40.65, GunSkins), not kept here.
 static func clean_tag(tag: String) -> String:
 	tag = tag.left(GunSkins.CHARACTER_TAG)
 	if tag.length() < 3 or not tag.is_valid_int():

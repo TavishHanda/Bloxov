@@ -255,7 +255,7 @@ func _build_skins() -> Control:
 	return page
 
 
-## Gun skins (0.40.63): bought here and put on here.
+## Gun skins (0.40.65): bought here and put on here.
 func _build_guns() -> Control:
 	var page := VBoxContainer.new()
 	page.name = "GunsPage"
