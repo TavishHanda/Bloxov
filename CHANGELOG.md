@@ -24,6 +24,14 @@ the stair itself, make it connect all the way to the top".
 - `stair_flight()` in `art_source/scripts/make_riptide.py` draws them all. Navigation re-baked. **Net version 41** (rails
   are solid, so the server has to have the same map).
 
+## 0.40.53 (Blocky backpacks and armor)
+The owner (2026-12-22): "the large backpack and armour look so bad", then of the first new models "way too realistic for
+bloxov" and "more blocky pls", then picked the army camo look. Pictures only: no numbers changed.
+- New inventory pictures for the Large Backpack, Light Armor and Heavy Armor: plain square blocks in big-pixel camo
+  (green, and grey for the heavy one), with straps, buckles, pouches, a square bedroll and a neck you can see into.
+- Assault Armor and Raid Pack get the same shapes in black and purple.
+- The models are made in Blender (`art_source/scripts/make_gear.py`, files in `art_source/items/`); only the pictures ship.
+
 ## 0.40.52 (Inventory character)
 The owner (2026-12-21): "make the character on this page look similar to how it does on the characters page? and same
 thing in game when your in inventory". Looks only.
