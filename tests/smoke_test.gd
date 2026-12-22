@@ -6194,9 +6194,9 @@ func _section_wallet() -> void:
 		"the next PvP stash upgrade for 150 gems: 30 rows")
 	_check((await answer.call("shop_buy", {"id": "skin:nobody/none"})).get("error") == "bad_item", "the shop sells only what it lists")
 	# Shop skins (0.40.14): locked until owned; the server only lets an owner wear one; AI PMCs wear free skins.
-	_check(WalletRules.SHOP.size() == 17 and WalletRules.price_of("skin:vega/storm") == {"tokens": 300}
+	_check(WalletRules.SHOP.size() == 29 and WalletRules.price_of("skin:vega/storm") == {"tokens": 300}
 		and WalletRules.price_of("skin:vega/polar") == {"gems": 900} and WalletRules.price_of("skin:nine/starfall") == {"gems": 1500},
-		"17 launch skins: uncommon 300 and rare 600 tokens, epic 900 and legendary 1,500 gems")
+		"17 launch skins (and 12 gun skins): uncommon 300 and rare 600 tokens, epic 900 and legendary 1,500 gems")
 	var ai_free := true
 	for n in 60:
 		var pick := Characters.ai_pick(n)
@@ -6217,6 +6217,35 @@ func _section_wallet() -> void:
 		"buying the epic for gems: now others see it")
 	_check(Characters.skin_of({"skins": {"voss": "commander"}}, "voss") == "officer" and Characters.skin_of({"skins": {"vega": "polar"}}, "vega") == "polar",
 		"a skin not owned falls back to the first one; an owned one is worn")
+	# Gun skins (0.40.65): one kind of gun each, cheaper than character skins, kept for good, shown to others if owned.
+	_check(WalletRules.price_of("gun:ak/winter") == {"tokens": 200} and WalletRules.price_of("gun:smg/toxic") == {"tokens": 400}
+		and WalletRules.price_of("gun:sniper/polar") == {"gems": 600} and WalletRules.price_of("gun:ak/wildwood") == {"gems": 1000},
+		"gun skins: 200 / 400 tokens, 600 / 1,000 gems")
+	var all_there := true
+	for weapon: String in GunSkins.ORDER:
+		var plain := HeldGun.instance(weapon)
+		for skin: String in GunSkins.SKINS[weapon]:
+			var art := HeldGun.instance(weapon, skin)
+			all_there = all_there and WalletRules.SHOP.has(GunSkins.id_of(weapon, skin)) and HeldGun._skins[weapon + "/" + skin] != null
+			for part: Node3D in plain.get_children():
+				all_there = all_there and art.has_node(NodePath(part.name)) and (art.get_node(NodePath(part.name)) as Node3D).position.is_equal_approx(part.position)
+			art.free()
+		plain.free()
+	_check(all_there, "every gun skin is sold and has its model, with the plain gun's parts and markers in the same places")
+	_check(GunSkins.from_tag(GunSkins.to_tag({"smg": "hazmat"})) == {"smg": "hazmat"} and GunSkins.from_tag("9x") == {}
+		and GunSkins.clean({"ak": "nope", "pistol": "winter", "smg": 3}) == {}, "gun skins survive the look text; nonsense doesn't")
+	a.set_look(Operators.to_text(Profile.look) + tag_polar + GunSkins.to_tag({"ak": "wildwood", "sniper": "night"}))
+	await _until(func() -> bool: return str(server.matchmaker.players[a_id]["look_sent"]).ends_with(tag_polar + "401"))
+	_check(GunSkins.of_look(str(server.matchmaker.players[a_id]["look"]), Operators.SLOTS.size()) == {}, "gun skins you don't own don't reach others")
+	await answer.call("test_gems")
+	got = await answer.call("shop_buy", {"id": "gun:ak/wildwood"})
+	await _until(func() -> bool: return GunSkins.of_look(str(server.matchmaker.players[a_id]["look"]), Operators.SLOTS.size()).size() == 1)
+	_check(got.get("wallet", {}).get("owned", []).has("gun:ak/wildwood")
+		and GunSkins.of_look(str(server.matchmaker.players[a_id]["look"]), Operators.SLOTS.size()) == {"ak": "wildwood"}
+		and Characters.character_of_look(str(server.matchmaker.players[a_id]["look"]), Operators.SLOTS.size()) == ["vega", "polar"],
+		"a bought gun skin reaches others, next to the character's own skin")
+	_check(GunSkins.worn({"gun_skins": {"ak": "wildwood", "sniper": "night"}}, Characters.owned_skins()) == {"ak": "wildwood"},
+		"only owned gun skins are worn")
 	_check(WalletRules.reward("paid", WalletRules.TIERS).get("own") == "skin:nine/starfall", "the paid pass's last tier gives NINE STARFALL")
 	var rich := a.online_profile.duplicate(true)
 	rich["stash_size"] = [8, 50]
@@ -6230,9 +6259,9 @@ func _section_wallet() -> void:
 	shop.open()
 	_check(shop._cover.visible and shop._cover_text.text.contains("Sign in"), "the SHOP asks you to sign in to your PvP account")
 	# (0.40.27, look B) Tabs: the pass as reward tiles, skins as cards with pictures, gem packs shown but not on sale.
-	_check(ShopScreen.TABS.all(func(t: String) -> bool: return shop.find_child("Tab_" + t, true, false) != null), "the SHOP has its four tabs")
+	_check(ShopScreen.TABS.all(func(t: String) -> bool: return shop.find_child("Tab_" + t, true, false) != null), "the SHOP has its tabs")
 	_check(shop._track.get_child_count() == 2 * (ShopScreen.PAGE + 1), "the pass shows a page of free and paid reward tiles")
-	var cards := shop._shop.find_children("Card_*", "", true, false)
+	var cards := shop._shop.find_children("Card_*", "", true, false) + shop._gun_shop.find_children("Card_*", "", true, false)
 	_check(cards.size() == WalletRules.SHOP.size() and cards.all(func(c: Node) -> bool:
 		return (c.find_children("*", "TextureRect", true, false) as Array).any(func(r: TextureRect) -> bool: return r.texture is CompressedTexture2D)),
 		"every shop skin has a card with its picture (%d)" % cards.size())

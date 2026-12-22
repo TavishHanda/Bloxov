@@ -327,6 +327,7 @@ func _add_stand_in() -> void:
 	stand_in.collision_mask = 0
 	var id := str(Profile.characters.get("selected", "vega"))   # (you, as your character: 0.39)
 	PlayableModels.replace(stand_in, id, Characters.skin_of(Profile.characters, id))
+	stand_in.gun_skins = GunSkins.worn(Profile.characters, Characters.owned_skins())
 	player.get_parent().add_child(stand_in)
 	stand_in.remove_from_group(RemotePlayer.GROUP)
 	stand_in.push_state(RemotePlayer.capture(player))

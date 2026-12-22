@@ -10,29 +10,47 @@ const MODELS := {"ak": "hound", "reaper": "reaper", "pistol": "stinger", "smg": 
 	"viper": "viper", "hornet": "hornet", "brawler": "brawler", "talon": "talon", "arclight": "arclight"}
 
 
-## A new instance of weapon `id`'s model (nodes Body, Mag, Muzzle, Grip, Sight, Optic, Fore: see make_gun.py).
-static func instance(id: String) -> Node3D:
-	var art: Node3D = (load("res://assets/models/guns/%s.glb" % MODELS[id]) as PackedScene).instantiate()
+## Skin models loaded so far, kept: "<weapon>/<skin>" -> scene.
+static var _skins := {}
+
+
+## Weapon `id`'s model in gun skin `skin` (GunSkins; "" or one without a model: the plain gun).
+static func scene(id: String, skin := "") -> PackedScene:
+	if skin != "":
+		var key := id + "/" + skin
+		if not _skins.has(key):
+			var path := "res://assets/models/guns/skins/%s_%s.glb" % [MODELS[id], skin]
+			_skins[key] = load(path) if ResourceLoader.exists(path) else null
+		if _skins[key] != null:
+			return _skins[key]
+	return load("res://assets/models/guns/%s.glb" % MODELS[id])
+
+
+## A new instance of weapon `id`'s model (nodes Body, Mag, Muzzle, Grip, Sight, Optic, Fore: see make_gun.py), in gun
+## skin `skin` if given: the same nodes in the same places, only the looks differ.
+static func instance(id: String, skin := "") -> Node3D:
+	var art: Node3D = scene(id, skin).instantiate()
 	PixelModel.make_crisp(art)
 	return art
 
 
-## Replaces the "Gun" node of `model` with weapon `key`'s model (same place, same name, held by its grip, with a
+## Replaces the "Gun" node of `model` with weapon `key`'s model in gun skin `skin` (same place, same name, held by its grip, with a
 ## "Muzzle" node at its muzzle, so `$Model/Gun/Muzzle` still works). Returns the new gun node, or the old one when
 ## there's nothing to swap.
-static func show(model: Node3D, key: String) -> Node3D:
+static func show(model: Node3D, key: String, skin := "") -> Node3D:
 	var old := model.get_node_or_null("Gun") as Node3D
-	if old == null or not MODELS.has(key) or old.get_meta("gun", "") == key:
+	if old == null or not MODELS.has(key) or (old.get_meta("gun", "") == key and old.get_meta("skin", "") == skin):
 		return old
 	var gun := Node3D.new()
 	gun.transform = old.transform
 	gun.visible = old.visible
 	gun.set_meta("gun", key)
+	gun.set_meta("skin", skin)
 	model.remove_child(old)
 	old.free()
 	gun.name = "Gun"
 	model.add_child(gun)
-	var art := instance(key)
+	var art := instance(key, skin)
 	art.name = "Art"
 	art.position = -(art.get_node("Grip") as Node3D).position
 	gun.add_child(art)
