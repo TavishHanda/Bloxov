@@ -182,7 +182,7 @@ func _ready() -> void:
 	player.killed.connect(func(what: String) -> void:
 		kill_feed.add_kill("You", KillFeedHUD.display_name(what), true))
 	Network.main.kill_feed.connect(func(killer: String, victim: String, mine: bool, ours: bool) -> void:
-		kill_feed.add_kill(KillFeedHUD.display_name(killer, true) if killer != "" else "Bloxov",
+		kill_feed.add_kill(KillFeedHUD.display_name(killer, true) if killer != "" else "",
 			KillFeedHUD.display_name(victim, true), mine, ours))
 	raid.ended.connect(_on_raid_ended)
 
