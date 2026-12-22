@@ -10,6 +10,10 @@ extends SceneTree
 ##   float      drawn pieces (or clumps of touching pieces) that touch nothing reaching down to the ground/water
 ##   uv         textured triangles stretched (one axis) or with a texel density far off the model's own
 ##   invisible  player collision in the reachable band with nothing drawn within 0.3 m
+## and, on its own, `only=depth` (park sweep, 2026-12): do hitboxes match the picture? Rays from reachable eyes ask what
+## is drawn first and what a player or a shot would hit first; the nearer one's distance to the other's surface is the
+## miss. Writes <out>/depth.f32 (rays=N, near=metres), then `python3 tools/park_art_audit.py out=<out> stage=depth`
+## (called from here) groups the misses by the piece they are on: "ghost" = drawn, nothing solid; "wall" = solid, not drawn.
 ## The geometry checks are numpy in tools/park_art_audit.py (called from here); this file does the loading,
 ## physics queries and pictures. Writes <out>/report.txt and <out>/findings.json (check, severity, world pos, what).
 ##   godot --headless -s tools/park_art_audit.gd -- [map=park] [only=zfight,walk,see,float,uv,invisible]
@@ -40,6 +44,7 @@ var tex_ids := {}
 var tri_count := 0
 var body_offset := {}         # drawn ray body instance id -> first triangle id
 var box_maps: Array[BoxMap] = []
+var body_faces := {}          # drawn ray body instance id -> its triangles (only=depth: front or back face)
 
 
 func _initialize() -> void:
@@ -79,6 +84,14 @@ func _run() -> void:
 	_floors()
 	var t2 := Time.get_ticks_msec()
 	print("park_art_audit: floors (%.1f s)" % ((t2 - t1) / 1000.0))
+	if String(args.get("only", "")) == "depth":
+		_depth()
+		var told: Array = []
+		OS.execute("python3", ["-I", ProjectSettings.globalize_path("res://tools/park_art_audit.py"), "stage=depth", "out=" + out,
+			"map=" + map_name], told, true)
+		for line in told: printraw(line)
+		quit(0)
+		return
 	# The python stages: each writes <out>/next.json, the physics queries it wants answered.
 	var stage := 1
 	var shots: Array = []
@@ -218,6 +231,7 @@ func _ray_body(faces: PackedVector3Array, first_tri: int, name: String) -> void:
 	body.add_child(cs)
 	map.add_child(body)
 	body_offset[body.get_instance_id()] = first_tri
+	if String(args.get("only", "")) == "depth": body_faces[body.get_instance_id()] = faces
 
 
 func _model_of(n: Node) -> String:
@@ -763,3 +777,89 @@ func _shots(shots: Array) -> void:
 		var fn := "%s/%s.png" % [out, s["name"]]
 		root.get_texture().get_image().save_png(fn)
 		print("park_art_audit: ", fn)
+
+
+## only=depth: rays from every reachable eye (standing, crouched), what's drawn first against what's solid first.
+## One row per miss: kind (0 ghost, 1 wall, 2 a culled back face seen), point x, y, z, eye x, y, z, miss (m, 9 = over
+## 0.4), triangle (-1 for walls), collision layer.
+func _depth() -> void:
+	var reach := FileAccess.get_file_as_bytes(out + "/floors.f32").to_float32_array()
+	var eyes := PackedVector3Array()
+	for i in range(0, reach.size(), 5):
+		if reach[i + 3] > 0.5: eyes.append(Vector3(reach[i], reach[i + 1], reach[i + 2]))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var rays := int(args.get("rays", "600000"))
+	var far := float(args.get("far", "20"))
+	var skip := {}   # materials you see through or push through
+	for m in mats.size():
+		var low := str(mats[m]["name"]).to_lower() + " " + " ".join(PackedStringArray(mats[m]["tags"]))
+		for w in ["glass", "water", "bush", "leaves", "decal", "pool", "smoke", "lake"]:
+			if low.contains(w): skip[m] = true
+	var tri_mat := PackedInt32Array()
+	for k in range(0, surf_meta.size(), 4):
+		var n := (surf_meta[k + 3] if surf_meta[k + 3] > 0 else surf_meta[k + 2]) / 3
+		var from := tri_mat.size()
+		tri_mat.resize(from + n)
+		for t in range(from, from + n): tri_mat[t] = surf_meta[k + 1]
+	var drawn := PhysicsRayQueryParameters3D.new()
+	drawn.collision_mask = DRAWN_LAYER
+	drawn.hit_back_faces = true
+	var solid := PhysicsRayQueryParameters3D.new()
+	solid.collision_mask = PLAYER_MASK & ~128   # (see-through things: shots meet the drawing, the box only stops people)
+	var ball := SphereShape3D.new()
+	var near := PhysicsShapeQueryParameters3D.new()
+	near.shape = ball
+	var rows := PackedFloat32Array()
+	for i in rays:
+		var eye := eyes[rng.randi() % eyes.size()] + Vector3(rng.randf_range(-0.3, 0.3), 1.6 if i % 2 else 0.9, rng.randf_range(-0.3, 0.3))
+		var yaw := rng.randf() * TAU
+		var pitch := deg_to_rad(clampf(rng.randfn(-8.0, 25.0), -85, 85))
+		var dir := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
+		solid.from = eye
+		solid.to = eye + dir * far
+		var hc := space.intersect_ray(solid)
+		var dc: float = eye.distance_to(hc.position) if hc else 999.0
+		var at := eye
+		var dd := 999.0
+		var tri := -1
+		var back := false
+		for k in 6:
+			drawn.from = at
+			drawn.to = eye + dir * far
+			var hd := space.intersect_ray(drawn)
+			if hd.is_empty(): break
+			var id := (hd.collider as Object).get_instance_id()
+			var t: int = int(body_offset[id]) + int(hd.face_index)
+			at = hd.position + dir * 0.002
+			if t < tri_mat.size() and skip.has(tri_mat[t]): continue
+			dd = eye.distance_to(hd.position)
+			tri = t
+			var fs: PackedVector3Array = body_faces[id]
+			var q := int(hd.face_index) * 3
+			var nrm := (fs[q + 2] - fs[q]).cross(fs[q + 1] - fs[q])
+			back = t < tri_mat.size() and int(mats[tri_mat[t]]["cull"]) == 1 and nrm.dot(dir) > 0.0
+			break
+		if back:
+			var pb := eye + dir * dd
+			rows.append_array([2.0, pb.x, pb.y, pb.z, eye.x, eye.y, eye.z, 9.0, tri, 0.0])
+			continue
+		if absf(dc - dd) < 0.05: continue
+		var ghost := dd < dc
+		var p := eye + dir * minf(dc, dd)
+		near.transform = Transform3D(Basis(), p)
+		near.collision_mask = PLAYER_MASK if ghost else DRAWN_LAYER
+		var miss := 9.0
+		for r in [0.05, 0.1, 0.2, 0.4]:
+			ball.radius = r
+			if not space.intersect_shape(near, 1).is_empty():
+				miss = r
+				break
+		if miss <= 0.05: continue
+		var layer := 0.0
+		if not ghost and hc.collider is CollisionObject3D: layer = float((hc.collider as CollisionObject3D).collision_layer)
+		rows.append_array([0.0 if ghost else 1.0, p.x, p.y, p.z, eye.x, eye.y, eye.z, miss, float(tri) if ghost else -1.0, layer])
+	var f := FileAccess.open(out + "/depth.f32", FileAccess.WRITE)
+	f.store_buffer(rows.to_byte_array())
+	f.close()
+	print("park_art_audit: depth: %d rays, %d misses" % [rays, rows.size() / 10])

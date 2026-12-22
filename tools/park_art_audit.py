@@ -1654,6 +1654,47 @@ def write_report(G, st):
     print("\n".join(lines[:4 + len(checks) + 3]))
 
 
+def depth_report():
+    """stage=depth: the misses of only=depth, grouped by gray-box kind (park) and drawn material, then by place."""
+    D = rd("depth.f32", np.float32, 10)
+    rows = _park_rows() if O.get("map", "park") == "park" else {}
+    flat = [r for rs in rows.values() for r in rs]
+    grid = {}
+    for r in flat:
+        b, c = r
+        e = math.hypot(b["size"][0], b["size"][2]) / 2 + math.sin(abs(math.radians(b.get("pitch", 0)))) * b["size"][1] + 0.5
+        for gx in range(math.floor((c[0] - e) / 8), math.floor((c[0] + e) / 8) + 1):
+            for gz in range(math.floor((c[2] - e) / 8), math.floor((c[2] + e) / 8) + 1):
+                grid.setdefault((gx, gz), []).append(r)
+    mats = json.load(open(os.path.join(OUT, "d_mats.json")))
+    srcs = json.load(open(os.path.join(OUT, "d_srcs.json")))
+    meta = rd("d_meta.i32", np.int32, 4)
+    n = np.where(meta[:, 3] > 0, meta[:, 3], meta[:, 2]) // 3
+    ends = np.cumsum(n)
+    groups = {}
+    for d in D:
+        p = tuple(float(v) for v in d[1:4])
+        kind = _row_at(grid.get((math.floor(p[0] / 8), math.floor(p[2] / 8)), ()), p)
+        what = ""
+        if d[8] >= 0:
+            s = int(np.searchsorted(ends, int(d[8]), side="right"))
+            what = mats[meta[s, 1]]["name"].split("[")[0].strip() + " / " + srcs[meta[s, 0]]["name"].split("/")[-1]
+        name = {0: "ghost", 1: "wall", 2: "back"}[int(d[0])]
+        g = groups.setdefault((name, kind, what if name != "wall" else "layer %d" % d[9]), {})
+        spot = (round(p[0] / 2) * 2, round(p[1] / 2) * 2, round(p[2] / 2) * 2)
+        g.setdefault(spot, []).append((float(d[7]), p, tuple(float(v) for v in d[4:7])))
+    with open(os.path.join(OUT, "depth.txt"), "w") as f:
+        for (name, kind, what), spots in sorted(groups.items(), key=lambda kv: -sum(len(v) for v in kv[1].values())):
+            total = [m for v in spots.values() for m in v]
+            sizes = {r: sum(1 for m in total if abs(m[0] - r) < 0.01) for r in (0.1, 0.2, 0.4, 9.0)}
+            f.write("%s %s [%s]: %d rays, %d places; within 10 cm %d, 20 cm %d, 40 cm %d, more %d\n" % (
+                name, kind or "?", what, len(total), len(spots), *sizes.values()))
+            for spot, v in sorted(spots.items(), key=lambda kv: -len(kv[1]))[:4]:
+                w = max(v)
+                f.write("    %d at (%.2f, %.2f, %.2f) seen from (%.2f, %.2f, %.2f)\n" % (len(v), *w[1], *w[2]))
+    log("depth: %d misses in %d groups -> %s/depth.txt" % (len(D), len(groups), OUT))
+
+
 def rejudge():
     """stage=judge: re-run the park's judgement on <out>/findings_all.json (no Godot) after editing the lists above."""
     class _G(dict):
@@ -1666,6 +1707,9 @@ def rejudge():
 
 
 if __name__ == "__main__":
+    if O.get("stage") == "depth":
+        depth_report()
+        sys.exit(0)
     if O.get("stage") == "judge":
         rejudge()
         sys.exit(0)
