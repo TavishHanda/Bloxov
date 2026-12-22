@@ -517,6 +517,8 @@ def leviathan_decals(rng):
     a.add("drill_floor", w, h, p)
     w, h, p = _sign("NO SMOKING", "rw_white", "rh_red")
     a.add("no_smoking", w, h, p)
+    import riptide_blast
+    riptide_blast.soot_decal(a)
     return a
 
 
@@ -849,7 +851,7 @@ def hull_details(m):
     # a rubbing strake along each side at the deck line: a dark steel band you see the length of the ship
     # (broken round the anchor pockets, the hull doors and the ladders up the side: nothing sticks out across them);
     # round the shaped bow and the stern's corners it follows the plate
-    gaps = {-1: [(4.6, 7.0), (37.4, 39.6)], 1: [(-89.1, -82.8), (42.8, 45.2), (48.9, 51.1)]}
+    gaps = {-1: [(4.6, 7.0), (37.4, 39.6), (56.6, 64.9)], 1: [(-89.1, -82.8), (42.8, 45.2), (48.9, 51.1)]}
     for side in (-1, 1):
         x = side * 18.25
         cuts = [-93.5] + [v for g in gaps[side] for v in g] + [105.0]
@@ -1326,6 +1328,21 @@ def hull_openings(m):
 
 
 # ------------------------------------------------------------------------------------------------ the model
+def blast(m):
+    """(0.40.94) The hole the lab's explosion tore in the main deck and the port side."""
+    import riptide_blast as RB
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import gen_riptide as G
+    slabs = [r for r in m.data["boxes"] if r["colour"] == "metal" and not r["pitch"] and abs(r["pos"][1] + r["size"][1] / 2 - DECK) < 0.02]
+
+    def floor_at(x, z):
+        return any(abs(x - r["pos"][0]) <= r["size"][0] / 2 and abs(z - r["pos"][2]) <= r["size"][2] / 2 for r in slabs)
+    x0, x1, _ya, za, _yb, _zb = G.BENT[0]
+    RB.torn_holes(m, G.BLAST_DECK, DECK, floor_at, [(x0, x1, za)])
+    z0, z1, sill = G.BLAST_SIDE
+    RB.torn_side(m, -18.0, 0.25, z0, z1, sill, DECK + 1.1, "side")
+
+
 def classify(row):
     c, s, col = row["pos"], row["size"], row["colour"]
     if col == "hull":
@@ -1462,6 +1479,7 @@ def build(name="leviathan_hull"):
     drill_beams(m)
     hull_details(m)
     hull_openings(m)
+    blast(m)
     deck_lines(m)
     forecastle_details(m)
     shack_details(m)

@@ -48,15 +48,14 @@ BUILDINGS = {
     "bargeoffice": ([(-58.0, -44.0, 110.0, 122.0)], "rs_sandstone", "rip_panel", "rip_lino", "rip_ceiling", "rip_lino"),
     "signalhut": ([(-2.0, 8.0, -129.2, -124.0)], "rs_block_grey", "rip_panel", "rq_conc", "rip_ceiling", None),
     "wheelhouse": ([(61.5, 67.5, -123.0, -117.0)], "rip_white", "rip_panel", "rip_wood", "rip_ceiling", None),
-    # (art pass 5) the bosun's hut on the forecastle, the ship loader's tower against the ship's side
+    # (art pass 5) the bosun's hut on the forecastle
     "bosun": ([(44.0, 52.0, -102.0, -95.0)], "rip_white", "rip_steel_in", "rip_deck", "rip_steel_in", None),
-    "loader": ([(21.5, 29.5, 42.0, 56.0)], "rq_corr", "rq_conc", "rq_conc", "rip_steel_in", None),
 }
 TOPS = {"grainstore": SHORE + 8.0, "headhouse": 34.0, "fabshed": SHORE + 12.0, "workshop": SHORE + 5.0,
         "tshed1": SHORE + 7.0, "tshed2": SHORE + 7.0, "tshed3": SHORE + 7.0, "weighbridge": SHORE + 4.0,
         "railshed": SHORE + 6.0, "signalbox": SHORE + 7.0, "laneshed": SHORE + 4.0, "sgarage": SHORE + 5.0,
         "sshed": SHORE + 4.0, "bargeoffice": SHORE + 5.0, "signalhut": SHORE + 3.0, "wheelhouse": SHORE + 2.3,
-        "bosun": 7.0 + 2.6, "loader": 14.0 + 3.2}
+        "bosun": 7.0 + 2.6}
 LEVELS = [SHORE, 5.0, 8.0, 11.0, 14.0]        # (floors a doorway can stand on: their openings get no sill)
 
 
@@ -349,6 +348,10 @@ def build_south(name="south_port"):
             boathouse(m, row)
         elif kind in P.PROP_KINDS or kind == "tool_cab" or kind.startswith("chair_"):
             R.t_prop(m, row)
+        elif kind == "fire_stair" and row["pitch"]:       # (0.40.94) the loader's open stairs, the headhouse's fire stairs
+            R.stair_flight(m, row)
+        elif kind == "fire_stair":
+            m.box(row["pos"], row["size"], R.deck_style(m, row, "rip_roof" if row["colour"] == "roof" else "rip_deck", "rip_iron"))
         elif kind == "ramp_rail":
             ramp_rail(m, row)
         elif kind == "rail_bar":

@@ -8879,6 +8879,28 @@ func _section_riptide() -> void:
 		if way_up.is_empty() or way_up[-1].distance_to(stair[2]) > 1.5:
 			cut_off.append(stair[0])
 	_check(cut_off.is_empty(), "the AI has a way up Riptide's railed stairs (cut off: %s)" % [cut_off])
+	# The blast, the open stairs and the new ways off the ship's stairs (owner, 2026-12-22: "maybe even a blasted part of the
+	# boat", "the stairway loops are bad game design"): every one can be walked
+	cut_off.clear()
+	for way: Array in [["the blast, main deck to hold", Vector3(42, 4, 70), Vector3(48, -4, 55)],
+			["the blast, hold to engine room", Vector3(47.5, -4, 68), Vector3(47.5, -8, 57)],
+			["the loader's open stairs", Vector3(10, 14, 43.5), Vector3(32, 4, 54.5)],
+			["the headhouse's fire stairs", Vector3(-42, 14, 43.5), Vector3(-36.6, 2.5, 59)],
+			["the service deck to the offices", Vector3(34, -12.25, -65), Vector3(62, -12.25, -35)],
+			["the stores to the observation room", Vector3(45, -12.25, 90), Vector3(48, -12.25, 32)],
+			["the engine deck, end to end", Vector3(48, -8, -80), Vector3(48, -8, 72)]]:
+		var walk := NavigationServer3D.map_get_path(stair_nav.get_navigation_map(), way[1], way[2], true) if stair_nav != null else PackedVector3Array()
+		if walk.is_empty() or walk[-1].distance_to(way[2]) > 1.5:
+			cut_off.append(way[0])
+	_check(cut_off.is_empty(), "the ship's blast and its new ways through can all be walked (cut off: %s)" % [cut_off])
+	# ... you drop into Raijin's hall through the last hole and there's no walking back up it, and it doesn't hurt
+	var fall := ship_space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(48, -12.0, 48.8), Vector3(48, -20, 48.8), 1))
+	_check(not fall.is_empty() and fall.position.y > -13.7 - 3.5 and fall.position.y < -13.7 - 2.0,
+		"the bent deck over Raijin's hall ends a safe drop above the wreckage (%s)" % [fall.get("position")])
+	for line: Array in [["engine deck, port", Vector3(34, -6.4, -90), Vector3(34, -6.4, 100)], ["engine deck, starboard", Vector3(62, -6.4, -90), Vector3(62, -6.4, 100)],
+			["port passage", Vector3(33, -2.4, -90), Vector3(33, -2.4, 72)], ["starboard passage", Vector3(63, -2.4, -90), Vector3(63, -2.4, 72)]]:
+		_check(not ship_space.intersect_ray(PhysicsRayQueryParameters3D.create(line[1], line[2], 1)).is_empty(),
+			"no clear line down the whole ship (%s)" % line[0])
 	# Swimming (0.33.6): the sea is deep water with ladders down into it (tools/riptide_swim.gd swims to each one)
 	var swim_zones := world.raid.find_children("Swim*", "Area3D", true, false).filter(func(n: Node) -> bool: return n is SwimZone)
 	var water_ladders := world.raid.find_children("Ladder*", "Area3D", true, false).filter(func(n: Node) -> bool:
