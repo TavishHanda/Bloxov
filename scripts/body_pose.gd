@@ -308,7 +308,7 @@ func update(delta: float) -> void:
 	_show_prop()
 
 
-# --- Falling down dead (0.40.90, owner: players fell "stiff like a plank"; art_source/scripts/make_falls.py) ---
+# --- Falling down dead (0.40.92, owner: players fell "stiff like a plank"; art_source/scripts/make_falls.py) ---
 
 const FALL_CLIPS := "res://assets/models/characters/falls.glb"
 ## The falls one after the other in its one animation, and how many frames each has (as in the script).
@@ -320,7 +320,8 @@ static var _fall_tracks := {}
 ## Which fall this is ("" for one who was lying down), and where every joint and the gun were as it began.
 var _fall := ""
 var _fall_from := {}
-var _gun_from := Transform3D.IDENTITY
+var _gun_at := Vector3.ZERO
+var _gun_turn := Quaternion.IDENTITY
 
 
 static func _load_falls() -> void:
@@ -351,7 +352,8 @@ func _start_fall() -> void:
 	_fall_from["at"] = (_joints["Hips"] as Node3D).position
 	var gun := model.get_node_or_null("Gun") as Node3D
 	if gun != null:
-		_gun_from = gun.transform
+		_gun_at = gun.position
+		_gun_turn = gun.quaternion
 
 
 ## `dead` through the fall, eased over from how they stood; the gun slips out of their hands and lands beside them.
@@ -368,8 +370,8 @@ func _fall_down(gun: Node3D) -> void:
 		return
 	var drop := clampf((dead - 0.06) / 0.4, 0.0, 1.0)
 	var flat := Transform3D(Basis.from_euler(Vector3(0.0, 0.7, PI * 0.5)), Vector3(0.42, 0.04, -0.62))
-	var place := _gun_from.interpolate_with(flat, drop)
-	place.origin.y = lerpf(_gun_from.origin.y, 0.04, drop * drop) + 0.05 * sin(PI * clampf((dead - 0.46) / 0.14, 0.0, 1.0))
+	var place := Transform3D(Basis(_gun_turn), _gun_at).interpolate_with(flat, drop)
+	place.origin.y = lerpf(_gun_at.y, 0.04, drop * drop) + 0.05 * sin(PI * clampf((dead - 0.46) / 0.14, 0.0, 1.0))
 	gun.transform = place
 
 
@@ -473,7 +475,7 @@ func _off_ground(pose: Dictionary, w: float) -> void:
 	var v := vault * w
 	_vault_time = _vault_time + _frame if vault > 0.05 else 0.0
 	if v > 0.0:
-		# (0.40.90) One hand down on it, the body tips over that arm and the legs swing through together to the other side,
+		# (0.40.92) One hand down on it, the body tips over that arm and the legs swing through together to the other side,
 		# then reach for the ground.
 		var through := smoothstep(0.05, 0.4, _vault_time)
 		_add(pose, "hips_rot", Vector3(8.0 - 14.0 * through, 0, 26) * v)
@@ -519,7 +521,7 @@ func _act_body(pose: Dictionary) -> void:
 			_add(pose, "Spine", Vector3(-16, 0, 0) * w * stand)
 			_add(pose, "Neck", Vector3(-8, 0, 0) * w * stand)
 		"revive":
-			# (0.40.90) Bent over them, a foot forward and both knees giving with each push. No lower than this standing: the
+			# (0.40.92) Bent over them, a foot forward and both knees giving with each push. No lower than this standing: the
 			# head and chest stay in their hitboxes. Crouched they kneel, as always.
 			var push := 0.5 + 0.5 * sin(_time * 8.0)
 			var up := w * stand * (1.0 - crouch)
@@ -587,7 +589,7 @@ func _act_targets(gun: Node3D) -> Dictionary:
 		"vault":
 			return {"L": n + Vector3(-0.42, -0.68, -0.22)}
 		"revive":
-			# (0.40.90: arms straight down, one hand on the other, pressing)
+			# (0.40.92: arms straight down, one hand on the other, pressing)
 			var press := 0.07 * sin(_time * 8.0)
 			return {"L": n + Vector3(-0.03, -0.72 - press, -0.3), "R": n + Vector3(0.05, -0.66 - press, -0.32)}
 		"search":

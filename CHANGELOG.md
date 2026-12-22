@@ -7,7 +7,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.40.90 (Animations remade)
+## 0.40.92 (Animations remade)
 The owner (2026-12-22): "look into all animations and remake them with blender if they are bad". They picked all
 six that were, and "enemies fall down too". Made in Blender. Every heal and reload takes exactly as long as before.
 - **Medkit and trauma kit:** the kit opens on your palm. Scissors and tape in the lid, dressings and pills inside; you
@@ -26,6 +26,19 @@ six that were, and "enemies fall down too". Made in Blender. Every heal and relo
 - **Vaulting and reviving, seen on others:** a vault goes over on one arm with the legs swinging through; reviving, they bend
   over with a foot forward and press down with both arms.
 - Reload sounds follow the hands (`GunViewModels.reload_sounds`). Clips: `art_source/scripts/make_fp_reloads.py`.
+
+## 0.40.91 (Drop it)
+The owner (2026-12-22): what you drop should be the actual item, and "when you're walking past items on the ground and you're
+in your inventory, it'll show you the dropped items, and then when you walk past them it'll stop showing them".
+- A dropped item lies on the ground as itself: a rifle with its scope on, a medkit, a gold bar. Things dropped in one spot
+  lie beside each other instead of going into one "Dropped Items" bag.
+- In a raid the inventory has an ON THE GROUND list: every dropped item within 2.5 m of you (not through walls), together,
+  updating as you walk. Drag things off it or onto it; TAKE ALL takes what you have room for. While you loot something it's
+  under what you're looting. The use key on a dropped item opens it.
+- Bodies and containers are searched as before, with the same layout.
+- Online everyone sees the same items; if two players grab one at once, the first gets it. Net version 56.
+- New: `scripts/ground_item.gd`, `ground_item_look.gd`, `ground_list.gd`; models from `art_source/scripts/make_ground_items.py`
+  (about 1.7 MB, downloaded in the background with the maps). Pictures: `tools/ground_items_view.gd`.
 
 ## 0.40.89 (Gear piles)
 The owner (2026-12-22): "we need to give dead ppl other than scavs proper dead body bags, right now it looks so ass". They

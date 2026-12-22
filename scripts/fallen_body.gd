@@ -1,6 +1,6 @@
 class_name FallenBody
 extends Node3D
-## An AI's body falling down (0.40.90, owner: "enemies fall down too"; it burst into cubes the moment it died): its
+## An AI's body falling down (0.40.92, owner: "enemies fall down too"; it burst into cubes the moment it died): its
 ## model, going limp where it stood (BodyPose's falls), until what it leaves behind (GearPile, or a scav's backpack) takes
 ## its place. Looks only: what it leaves is there to loot from the moment it dies, and the game server has none.
 
@@ -39,7 +39,8 @@ static func take(scav: Scav) -> FallenBody:
 
 func _process(delta: float) -> void:
 	_time += delta
-	if _time > LONGEST:
+	if _time > LONGEST:   # (it left nothing)
+		Effects.puff(get_tree().current_scene, global_position + Vector3.UP * 0.15)
 		clear_away()
 		return
 	if _pose.dead < 1.0:
@@ -63,23 +64,36 @@ func clear_away() -> void:
 ## Hides `look` (what somebody left on the ground, part of `bag`) until the body it's from has fallen, then swaps them.
 static func swap(bag: Node3D, look: Node3D) -> void:
 	look.visible = false
-	await bag.get_tree().physics_frame   # (where it lies is set once it's in the tree)
-	if not bag.is_inside_tree():
-		return
-	var fallen: Node = null
-	for other: Node3D in RaidScope.nodes(bag, &"remote_players") + RaidScope.nodes(bag, GROUP):
-		if other.has_method("clear_away") and other.is_dying() and not other.has_meta("left") \
-				and other.global_position.distance_to(bag.global_position) < 1.5:
-			fallen = other
-	if fallen != null:
-		fallen.set_meta("left", true)   # (two dying side by side: a body each)
-	var waited := 0.0
-	while is_instance_valid(fallen) and not fallen.has_fallen() and waited < LONGEST:
-		await bag.get_tree().process_frame
-		if not is_instance_valid(bag) or not bag.is_inside_tree():
-			return
-		waited += bag.get_process_delta_time()
-	if is_instance_valid(fallen):
-		fallen.clear_away()
-		Effects.puff(bag.get_tree().current_scene, bag.global_position + Vector3.UP * 0.15)
-	look.visible = true
+	var waiting := Swap.new()
+	waiting.look = look
+	bag.add_child(waiting)
+
+
+## Waits in the bag for the body to have fallen. (A node, not an `await`: it goes when the bag does.)
+class Swap extends Node:
+	var look: Node3D
+	var _fallen: Node
+	var _looked := false
+	var _waited := 0.0
+
+	## (the first physics frame: where the bag lies is set once it's in the tree)
+	func _physics_process(delta: float) -> void:
+		var bag := get_parent() as Node3D
+		if not _looked:
+			_looked = true
+			var nearest := 1.5
+			for other: Node3D in RaidScope.nodes(bag, &"remote_players") + RaidScope.nodes(bag, GROUP):
+				if other.has_method("clear_away") and other.is_dying() and not other.has_meta("left") \
+						and other.global_position.distance_to(bag.global_position) < nearest:
+					nearest = other.global_position.distance_to(bag.global_position)
+					_fallen = other
+			if _fallen != null:
+				_fallen.set_meta("left", true)   # (two dying side by side: a body each)
+		_waited += delta
+		if is_instance_valid(_fallen):
+			if not _fallen.has_fallen() and _waited < LONGEST:
+				return
+			_fallen.clear_away()
+			Effects.puff(get_tree().current_scene, bag.global_position + Vector3.UP * 0.15)
+		look.visible = true
+		queue_free()

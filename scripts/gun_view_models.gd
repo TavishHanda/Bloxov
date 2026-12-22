@@ -336,7 +336,7 @@ static func reload_pose(holder: Node3D, key: String, t: float, empty: bool) -> v
 		_reload_bolt(left, right, bolt, t)
 
 
-# The reloads made in Blender (0.40.90, owner: "remake them with blender if they are bad"; art_source/scripts/
+# The reloads made in Blender (0.40.92, owner: "remake them with blender if they are bad"; art_source/scripts/
 # make_fp_reloads.py): the gun is turned so you see its magazine well or loading port, and what goes in and out of it.
 const RELOADS := "res://assets/models/hands/fp_reloads.glb"
 ## The clips one after the other in its one animation, and how many frames each has (as in the script).
