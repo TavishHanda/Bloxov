@@ -7564,7 +7564,7 @@ func _section_online_bots() -> void:
 		"a bot that leaves is told to the raid as \"left\" (no pop), forgotten by the server, and leaves no body or kill feed line")
 
 	# AI against AI (0.36.10): the feed says what it would for a player killed that way. A bot kills a bot: named as a
-	# player killing a player; a scav kills a bot: "Bloxov" (as for a player); a bot kills a scav: nothing (as a
+	# player killing a player; a scav kills a bot: "Scav" (0.40.51, as for a player); a bot kills a scav: nothing (as a
 	# player's scav kill is only on their own screen); a player who hurt the bot in the last 10 s gets the kill.
 	var fighters: Array[Node] = world.spawn_bots(3, 4242, [], ["Koda_77"])
 	for f: Node in fighters:
@@ -7573,6 +7573,15 @@ func _section_online_bots() -> void:
 	scav.process_mode = Node.PROCESS_MODE_DISABLED
 	world.raid.add_child(scav)
 	scav.global_position = Vector3(0, 0.1, 40)
+	proxy.health.take_damage(15, scav.global_position)
+	_check(world.bot_killer(id, 10.0) == "Scav", "a scav that kills a player is named by its kind (%s)" % world.bot_killer(id, 10.0))
+	var unnamed := NetRaid.ENEMY_SCENES.values().filter(func(s: PackedScene) -> bool:
+		return not KillNames.LIST.has(s.resource_path.get_file().get_basename()))
+	_check(unnamed.is_empty(), "every AI has a kill feed name")
+	var feed_hud := KillFeedHUD.new()
+	feed_hud.add_kill("", "Brisket")
+	_check(feed_hud.lines() == PackedStringArray(["Brisket died"]), "no killer (a fall): the feed just says they died")
+	feed_hud.free()
 	var a := fighters[0] as Scav
 	var b := fighters[1] as Scav
 	var c := fighters[2] as Scav
@@ -7587,7 +7596,7 @@ func _section_online_bots() -> void:
 	a.health.current = 1
 	a.take_hit_from(scav, 30, false)
 	await _until(func() -> bool: return not got["feed"].is_empty())
-	_check(got["feed"] == [[">%s" % names_abc[0], false, false]], "a scav kills a bot: nobody named, as when a scav kills a player (%s)" % str(got["feed"]))
+	_check(got["feed"] == [["Scav>%s" % names_abc[0], false, false]], "a scav kills a bot: the feed says Scav (%s)" % str(got["feed"]))
 	got["feed"].clear()
 	server._damage(id, {"enemy": c, "headshot": false, "end": c.global_position}, 10, c.global_position + Vector3(0, 0, 5), "ak")
 	await _frames(3)

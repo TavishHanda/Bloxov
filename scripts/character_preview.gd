@@ -1,7 +1,7 @@
 class_name CharacterPreview
 extends TextureRect
 ## The character, big and lit like a showroom, drawn by its own little camera in its own world (so it never shows up
-## in a raid). Used by the CHARACTERS screen and (0.40.51, owner: "look similar") the inventory's equipment column.
+## in a raid). Used by the CHARACTERS screen and (0.40.52, owner: "look similar") the inventory's equipment column.
 ## (0.40.33, owner: the model "seems like a placeholder") a warm key light with shadows, a cool rim light from behind
 ## to pick the outline out of the dark, a soft spot on the floor, smoothed edges, and the character breathes.
 ## (0.40.36, owner: the arms were "the wrong way", they faced sideways, and "people want to see one spot") they face

@@ -543,7 +543,7 @@ func _state(state: Array) -> void:
 
 
 ## Server: `peer` just died in their raid: credit whoever hit them within `window` seconds, and tell the kill feed. An
-## AI PMC that got them (0.36.2) is named as a player is; a scav, a fall or leaving names nobody.
+## AI PMC that got them (0.36.2) is named as a player is, any other AI by its kind (0.40.51); a fall or leaving names nobody.
 func _player_died(peer: int, window: float) -> void:
 	var raid: int = matchmaker.players[peer]["raid"]
 	var world: RaidWorld = _worlds.get(raid)
@@ -1195,7 +1195,7 @@ func _ai_killed(attacker: int, world: RaidWorld, ai: Node) -> void:
 
 ## An AI PMC died to another AI's hit (0.36.10): the feed and credit a player killed that way would give. A real
 ## player who hurt it in the last 10 s gets the kill (as _last_attacker does for a player); else the AI PMC that
-## killed it is named; else nobody ("Bloxov", as for a player a scav killed).
+## killed it is named, or what kind of AI did (0.40.51: "Scav", "Raijin").
 func _bot_killed_by_ai(raid_id: int, bot: String, killer: String, by_player: int) -> void:
 	if by_player != 0 and matchmaker.players.has(by_player) and int(matchmaker.players[by_player]["raid"]) == raid_id:
 		if _peer_open(by_player):
