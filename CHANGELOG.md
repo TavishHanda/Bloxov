@@ -23,6 +23,14 @@ of a box opening ... to prevent spam and make it more natural". Prices, recipes,
 - **Fixed:** a built part's "On the truck." was written one letter per line, which pushed the other parts off the screen.
 - `tools/bench_view.gd` takes pictures of all of it.
 
+## 0.40.85 (Gun pictures)
+The owner (2026-12-22) wanted guns in the inventory to match the other items, and picked "A Finished" out of five looks.
+- All 12 guns and 12 attachments have new inventory pictures: the same shapes and colours, with round barrels, screws,
+  ribs, grooves and wood grain. Each attachment tier is its own drawing now, not a recoloured copy. The red dot and holo
+  sight are turned so you see their window.
+- Only the pictures changed. The guns you hold, and everything they do, are the same.
+- Made by `art_source/scripts/make_item_guns.py` (Blender), next to `make_items.py`; `tools/item_models.gd` reads them.
+
 ## 0.40.84 (No more spam)
 The owner (2026-12-22): "make sure there's a system to prevent glitches from spamming any button too much". Nothing
 plays differently at normal speed (apart from stances), and nothing changes for the server.
