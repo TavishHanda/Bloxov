@@ -341,7 +341,7 @@ func _input(event: InputEvent) -> void:
 		leave_range()
 	elif event.is_action_pressed("interact") or event.is_action_pressed("ui_cancel"):
 		_show_picker()
-	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
+	elif Keybinds.is_click(event) \
 			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not TouchInput.active and not GameSettings.is_phone():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	else:
@@ -368,7 +368,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("cam_time"):
 			free_cam.cycle_time()
 			get_viewport().set_input_as_handled()
-		elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
+		elif Keybinds.is_click(event) \
 				and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not TouchInput.active and not GameSettings.is_phone():
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		return   # (flying: no using things; the menu keys still open the menu, which ends it)
