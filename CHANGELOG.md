@@ -7,6 +7,15 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.86 (Body bags)
+The owner (2026-12-22): "we need to give dead ppl other than scavs proper dead body bags, right now it looks so ass".
+- Dead PMCs (players and AI), raiders, guards, troopers and bosses are now a zipped body bag as long as a person, instead of
+  a plain green box. Black for PMCs, olive for raiders, guards and troopers, black with red straps and gold for bosses.
+  Scavs and snipers keep their backpack. Modelled in Blender (`art_source/scripts/make_body_bag.py`).
+- Searching one folds its two flaps open and shows the gear inside. No body is ever shown (store rules).
+- It lies along slopes and stairs and turns so its ends aren't in a wall (`scripts/body_bag.gd`; looks only).
+- A dead player falls first, then the bag takes the place of their body.
+
 ## 0.40.83 (Frontlines, four fixes)
 The owner (2026-12-22) picked "Build all four" from the last sweep's list.
 - **Railway:** the bridge in the west that crossed flat grass is gone; the track runs straight on. Both side tracks at the

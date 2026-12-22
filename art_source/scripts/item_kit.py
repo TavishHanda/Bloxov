@@ -111,7 +111,7 @@ def tex(name):
         amp = 0.07
     else:
         rows = [[rgb(C[name])] * n for _ in range(n)]
-        amp = {"steel": 0.12, "steel_dk": 0.1, "rust": 0.2, "inside": 0.02}.get(name, 0.11)
+        amp = {"steel": 0.12, "steel_dk": 0.1, "rust": 0.2, "inside": 0.02, "speckle": 0.24}.get(name, 0.11)
     for row in rows:
         for c in row:
             v = 1 - r.random() * amp
@@ -343,7 +343,8 @@ def pipe(path, r, col, name="pipe"):
     return finish(bm, col, name=name)
 
 
-def export(name):
+def bake():
+    """soft shading in the corners of every part (the "Col" vertex colours); returns the triangle count"""
     V = []
     F = []
     for o in parts:
@@ -378,6 +379,11 @@ def export(name):
                 a = 1 - 0.38 * hit / tot
                 at.data[li].color_srgb = (a, a, a, 1)
         me.color_attributes.active_color = at
+    return tri
+
+
+def export(name):
+    tri = bake()
     bpy.ops.object.select_all(action="SELECT")
     bpy.context.view_layer.objects.active = parts[0]
     bpy.ops.object.join()

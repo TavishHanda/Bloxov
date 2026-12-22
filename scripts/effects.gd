@@ -42,6 +42,9 @@ static func warm_up(camera: Camera3D) -> void:
 	particles.lifetime = 1.0
 	holder.add_child(particles)
 	particles.restart()
+	if DisplayServer.get_name() != "headless":
+		for look: String in ["body_bag", "body_bag_olive", "body_bag_boss"]:
+			holder.add_child(BodyBag.build(look))
 	_free_after(holder, 0.5)
 
 

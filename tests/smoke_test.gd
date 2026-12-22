@@ -8440,6 +8440,7 @@ func _section_online_loot() -> void:
 		_check(pack_id != null and scav_body in LootContainer.BACKPACK_BODIES and got[c2]["bags"].values().count(scav_body) == bags_before + 1,
 			"a scav killed on the server leaves one body, shown as its backpack (%d new bags)" % (got[c2]["bags"].values().count(scav_body) - bags_before))
 		if pack_id != null:
+			got[c2]["lids"].clear()   # (the body bags opened above have flaps of their own)
 			c1.open_container(pack_id)
 			await _until(func() -> bool: return got[c2]["lids"].has([pack_id, true]))
 			c1.close_container()
@@ -12096,6 +12097,23 @@ func _section_leaves() -> void:
 	scav.queue_free()
 	player.health.heal(player.health.max_health)
 	# A dead scav's backpack: its loot hitbox is on the model (0.17.13, owner: it was off to one side).
+	# Everyone else's body is a body bag: whose it is by its colour, a scav's still a backpack, dropped items a bag.
+	for title: String in {"Raider Body": "body_bag_olive", "Guard": "body_bag_olive", "Raijin": "body_bag_boss", "Volt's Body": "body_bag",
+			"PMC Body": "body_bag", "Scav Body": "", "Sniper Body": "", "Dropped Items": ""}:
+		var expected: String = {"Raider Body": "body_bag_olive", "Guard": "body_bag_olive", "Raijin": "body_bag_boss", "Volt's Body": "body_bag",
+			"PMC Body": "body_bag"}.get(title, "")
+		_check(LootContainer.body_bag_look(title) == expected, "%s is shown as '%s'" % [title, expected])
+	var body_bag := LootContainer.spawn_bag(main, player.global_position + Vector3(1, 0, 0), "Raider Body", [["bandage", 1]], 0.0, true)
+	_check(body_bag.has_lid() and body_bag.get_node("Look") is BodyBag, "a dead raider is a body bag that opens")
+	for look: String in ["body_bag", "body_bag_olive", "body_bag_boss"]:
+		var built := BodyBag.build(look)
+		_check(built.find_children("Lid*", "Node3D", true, false).size() == 2, "%s has its two flaps" % look)
+		built.free()
+	await _frames(3)
+	var bag_look := body_bag.get_node("Look") as BodyBag
+	_check(bag_look.global_basis.y.y > 0.99 and absf(bag_look.global_position.y - player.global_position.y) < 0.1,
+		"on flat ground the body bag lies flat on it (%s, tilt %.3f)" % [bag_look.global_position - player.global_position, bag_look.global_basis.y.y])
+	body_bag.queue_free()
 	var pack := (load("res://scenes/backpack_bag.tscn") as PackedScene).instantiate() as Node3D
 	main.add_child(pack)
 	var box := AABB()
