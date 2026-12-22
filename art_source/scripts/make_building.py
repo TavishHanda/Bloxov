@@ -197,7 +197,7 @@ FONT = {
     "N": ["#..#", "##.#", "#.##", "#..#", "#..#"], "O": [".#.", "#.#", "#.#", "#.#", ".#."],
     "P": ["##.", "#.#", "##.", "#..", "#.."], "Q": [".#.", "#.#", "#.#", "##.", ".##"], "R": ["##.", "#.#", "##.", "#.#", "#.#"],
     "S": [".##", "#..", ".#.", "..#", "##."], "T": ["###", ".#.", ".#.", ".#.", ".#."],
-    "U": ["#.#", "#.#", "#.#", "#.#", "###"], "V": ["#.#", "#.#", "#.#", "#.#", ".#."],
+    "U": ["#.#", "#.#", "#.#", "#.#", "###"], "V": ["#...#", "#...#", ".#.#.", ".#.#.", "..#.."],   # (five wide: a three-wide V read as a U, "BLOXOU")
     "W": ["#...#", "#...#", "#.#.#", "##.##", "#...#"], "Y": ["#.#", "#.#", ".#.", ".#.", ".#."],
     "X": ["#.#", "#.#", ".#.", "#.#", "#.#"], "Z": ["###", "..#", ".#.", "#..", "###"],
     "0": ["###", "#.#", "#.#", "#.#", "###"], "1": [".#", "##", ".#", ".#", ".#"],
@@ -1860,7 +1860,10 @@ def dress_openings(ctx, openings):
                     ang = rng.uniform(-12, 12)               # (round 4: clear of the frame and step)
                     c = P(hinge + sgn * lw * 0.5, lo + 0.03 + k * 0.012, hh / 2 + 0.45 + rng.uniform(0, 0.4))
                     yaw = (0 if ns else 90) + ang
-                    _door_leaf(b, c, lw - 0.12, hh, yaw, 90, mat, rng)
+                    if BUILDING_NAME[0] == "farmhouse":    # (along the veranda's boards: it lay across, buried in them)
+                        c, yaw = P(hinge + sgn * lw * 0.5, lo + 0.16 + k * 0.012, 0.95), yaw + 90
+                    _door_leaf(b, c, lw - 0.12, hh, yaw, 90, mat, rng, solid=BUILDING_NAME[0] in HOUSES
+                               or BUILDING_NAME[0].startswith("old_house"))
                 else:                                                              # hanging open, off a hinge
                     th = math.radians(rng.uniform(70, 110))
                     if BUILDING_NAME[0] in HOUSES:         # (round 11, owner: a leaf across the hall read as a rail
@@ -2038,13 +2041,18 @@ def dress_blast(ctx, o, P, out, ns, a0, a1, lo, hi, rng):
           style=no_bottom("concrete", 2.0))
 
 
-def _door_leaf(b, c, w, h, yaw, tilt, mat, rng, upright=False):
-    """A broken door leaf centred at c: frame of `mat`, its glass smashed out (a few shards left)."""
+def _door_leaf(b, c, w, h, yaw, tilt, mat, rng, upright=False, solid=False):
+    """A broken door leaf centred at c: frame of `mat`, its glass smashed out (a few shards left). solid: a house's
+    front door, panelled wood in the frame (lying on a path, the bare frame read as a painted rectangle)."""
     lay = not upright
     # (grocery z-fight pass: the rails fit between the stiles; overlapping corners flickered)
     parts = [((0, h / 2 - 0.05, 0), (w - 0.2, 0.1, 0.045)), ((0, -h / 2 + 0.12, 0), (w - 0.2, 0.24, 0.045)),
              ((-w / 2 + 0.05, 0, 0), (0.1, h, 0.045)), ((w / 2 - 0.05, 0, 0), (0.1, h, 0.045)),
              ((0, -h * 0.05, 0), (w - 0.2, 0.06, 0.04))]
+    if solid:
+        lo, mid, hi = -h / 2 + 0.24, -h * 0.05, h / 2 - 0.1
+        for y0, y1 in ((lo, mid - 0.03), (mid + 0.03, hi)):
+            parts.append(((0, (y0 + y1) / 2, 0), (w - 0.2, y1 - y0, 0.02)))
     for off, size in parts:
         if lay:
             # lying flat: local y goes along the ground (pitch -90 turns the door's up onto -z then yaw)
@@ -3881,6 +3889,26 @@ def wall_quad(b, axis_n, at, a0, a1, y0, y1, mat, uv):
     b.poly(pts, axis_n, mat, uv)
 
 
+def scorch_wall(b, ctx, side, at, o, y0, w, top, ends):
+    """Soot (the `scorch` picture, w x w from y0) on the wall round a shell hole or window `o`: only where there's wall,
+    never across the hole or past the wall's top and ends (it hung there as a cloud of black dots)."""
+    n = {"N": (0, 0, -1), "S": (0, 0, 1), "W": (-1, 0, 0), "E": (1, 0, 0)}[side]
+    u0, v0, u1, v1 = ctx.decals.regions["scorch"]
+    a0, y1 = o["mid"] - w / 2, y0 + w
+    ha, hb = o["mid"] - o["w"] / 2, o["mid"] + o["w"] / 2
+    lo, hi = max(ends[0], a0), min(ends[1], a0 + w)
+    for p0, p1, q0, q1 in ((lo, ha, y0, y1), (hb, hi, y0, y1), (max(lo, ha), min(hi, hb), y0, o["lo"]),
+                           (max(lo, ha), min(hi, hb), o["hi"], y1)):
+        q0, q1 = max(q0, y0), min(q1, y1, top)
+        if p1 - p0 < 0.03 or q1 - q0 < 0.03:
+            continue
+        f0, f1 = (p0 - a0) / w, (p1 - a0) / w
+        if side in "NE":                               # (seen from outside these run the other way)
+            f0, f1 = 1.0 - f1, 1.0 - f0
+        wall_quad(b, n, at, p0, p1, q0, q1, "graffiti",
+                  uv_fit((u0 + (u1 - u0) * f0, v0 + (v1 - v0) * (y1 - q1) / w, u0 + (u1 - u0) * f1, v0 + (v1 - v0) * (y1 - q0) / w)))
+
+
 def dress_school(ctx):
     b, rng = ctx.b, ctx.rng
     zs = 12.15                                                            # south wall's outside face
@@ -5102,7 +5130,7 @@ def add_faction_decals(a, rng):
     def nova_tag(c):      # 1.25 x 0.6 m, faded blue
         c.rect(0, 0, c.w, c.h, "clear")
         c.ctext(0, c.w, 5, "NOVA", "sky_blue", 2)
-        for _ in range(int(c.w * c.h * 0.08)):
+        for _ in range(int(c.w * c.h * 0.03)):          # (worn, still readable)
             c.put(rng.randrange(c.w), rng.randrange(c.h), "clear")
 
     def x1_circle(c):     # 0.9 m: a red X1 in a sprayed ring, a gap where the can ran dry
@@ -5352,7 +5380,8 @@ def house_room(m):
 
 
 def house_inner(m):
-    f, room = house_room(m)
+    # (walls: the pieces over a ground-floor door or window have their middle at 2.7, still that floor's paper)
+    f, room = house_room((m[0], m[1] if m[1] >= 3.0 else 0.0, m[2]))
     if house()["who"] == "farmer":                 # beadboard below a chair rail, paper above (one tile = one storey)
         return ("farm_wain_kitchen" if (f, room) == (0, "NE") else "farm_wainscot", uv_world(3.0))
     if (f, room) == (0, "NE"):
@@ -5469,7 +5498,7 @@ def flat_roof(b, fp, base, wall, rng):
     for (cx, cz, sx, sz) in (((x0 + x1) / 2, z0 - 0.04, x1 - x0 + 0.1, 0.1), ((x0 + x1) / 2, z1 + 0.04, x1 - x0 + 0.1, 0.1),
                              (x0 - 0.04, (z0 + z1) / 2, 0.1, z1 - z0 + 0.1), (x1 + 0.04, (z0 + z1) / 2, 0.1, z1 - z0 + 0.1)):
         b.box((cx, base - 0.12, cz), (sx, 0.24, sz), style=_solid("trim_dark"))                  # cornice
-    b.box(((x0 + x1) / 2, base + 0.005, (z0 + z1) / 2), (x1 - x0 - 0.4, 0.02, z1 - z0 - 0.4), style=_nb("rubber"))
+    b.box(((x0 + x1) / 2, base + 0.005, (z0 + z1) / 2), (x1 - x0 - 0.4, 0.02, z1 - z0 - 0.4), style=_nb("roof"))
     tx, tz = x1 - 2.2, z0 + 2.0                                                                 # water tank on legs
     for sx in (-0.5, 0.5):
         for sz in (-0.5, 0.5):
@@ -6761,8 +6790,7 @@ def shutters(b, o, fp, col, rng):
         y = (lo + hi) / 2 - (0.05 if tilt else 0)
         c = (a, y, at) if ns else (at, y, a)
         size = (sw, hi - lo + 0.1, 0.04) if ns else (0.04, hi - lo + 0.1, sw)
-        b.box(c, size, yaw=0, pitch=0, style=_nb(col)) if not tilt else \
-            b.box(c, size, yaw=0 if ns else 90, pitch=0, style=_nb(col))
+        b.box(c, size, yaw=0, pitch=0, style=_nb(col))
         for k in range(6):                                                # louvres
             yy = lo + 0.1 + k * (hi - lo - 0.1) / 6
             cc = (a, yy, at + out * 0.025) if ns else (at + out * 0.025, yy, a)
@@ -8597,7 +8625,9 @@ def prop_flower_arch(ctx, c, s):
     for k in range(17):
         t = math.pi * k / 16
         z, y = c[2] - r * math.cos(t), y0 + 2.0 + r * 0.45 * math.sin(t)
-        b.box((c[0], y, z), (0.06, 0.06, 0.25), pitch=0, style=_nb("bone"))
+        if k:                                          # (each piece runs to the next: flat ones hung apart in the air)
+            t0 = math.pi * (k - 1) / 16
+            _beam(b, (c[0], y0 + 2.0 + r * 0.45 * math.sin(t0), c[2] - r * math.cos(t0)), (c[0], y, z), 0.06, 0.06, "bone")
         if rng.random() < 0.6:
             b.box((c[0] + 0.03, y + 0.02, z), (0.1, 0.12, 0.12), yaw=rng.uniform(0, 90), style=_nb(rng.choice(("wine", "red", "bone", "yellow"))))
         else:
@@ -9768,6 +9798,10 @@ def dress_vault(ctx):
     # The shelter keeps its own stores too: rations on shelves along the north wall, west of the ramp.
     shelving(ctx, (-24.2, VF + 1.0, -7.55), (5.0, 2.0, 0.55), "x", (1,), "stores", levels=4,
              frame="olive_dark", lip="trim_dark", fill=0.6)
+    # (people walked into all four: the drawing's boards are too thin to count as solid by themselves)
+    for c, s in (((-5.8, VF + 1.0, V_CORR_Z + 0.45), (4.0, 2.0, 0.55)), ((-5.45, VF + 1.0, 7.55), (4.7, 2.0, 0.55)),
+                 ((-7.55, VF + 1.0, 5.5), (0.55, 2.0, 2.4)), ((-24.2, VF + 1.0, -7.55), (5.0, 2.0, 0.55))):
+        solid_box(c, s)
     # The corridor: the warning down it, the crew's litter.
     pic("+z", 7.84, 0.0, 3.4, VF + 1.9, VF + 2.2, "authorised", "graffiti")
     litter(b, rng, -7.5, 24.5, 3.6, 7.5, VF, 25)
@@ -10003,7 +10037,7 @@ def dress_bank_outside(ctx):
     for cx in (fp[0], fp[2]):                                           # granite corner piers up both storeys
         for cz in (fp[1], fp[3]):
             sx, sz = (1 if cx > 0 else -1), (1 if cz > 0 else -1)
-            b.box((cx + sx * 0.08, 3.1, cz + sz * 0.08), (0.62, 5.0, 0.62), style=st(trim))
+            b.box((cx + sx * 0.17, 3.1, cz + sz * 0.17), (0.62, 5.0, 0.62), style=st(trim))   # (clear of the rooms' corners)
     for o in opens:
         side, mid, w, lo, hi = o["side"], o["mid"], o["w"], o["lo"], o["hi"]
         if o["kind"] != "window":
@@ -13107,6 +13141,8 @@ def _nearest_wet(ctx, c):
 
 def prop_wc_sign(ctx, c, s, decal="wc_sign"):
     """The sign over a washroom door, on the outside: a man and a woman (or one of them), white on blue."""
+    if BUILDING_NAME[0] in HOUSES or BUILDING_NAME[0].startswith("old_house"):
+        return                                         # (a family's bathroom has no public toilet sign)
     mx, mz = _nearest_wet(ctx, c)
     if s[0] > s[2]:
         n = (0, 0, -1 if mz > c[2] else 1)
@@ -15098,7 +15134,7 @@ def gambrel_roof(b, hw, hd, base, mat, end_mat, over=0.35, trim="bone"):
                 xa_ = min(xa, hw + 0.15)
                 ya_ = ya if xa <= hw + 0.15 else base
                 pa, pb = (sx * xa_, ya_, zz + nz * 0.04), (sx * xb, yb, zz + nz * 0.04)
-                _beam(b, pa, pb, 0.18, 0.06, trim)
+                _beam(b, pa, pb, 0.06, 0.18, trim)   # (flat on the gable: the other way it came through inside)
     b.box((0, ridge_y + 0.05, 0), (0.3, 0.12, 2 * hd + 2 * over + 0.1), style=_nb(mat))
 
 
@@ -18256,8 +18292,8 @@ def station_decals(rng):
                 if rng.random() < 0.35:
                     c.rect(x - 1, y - 3, x + 1, y - 1, rng.choice(("red", "hazard_yellow", "bone")))
 
-    a.add("name_n", 112, 18, name_n)
-    a.add("nameboard", 75, 21, nameboard)
+    a.add("name_n", 122, 18, name_n)
+    a.add("nameboard", 79, 21, nameboard)
     a.add("clock", 24, 24, clock)
     a.add("departures", 101, 26, departures)
     a.add("timetable", 41, 48, timetable)
@@ -18708,7 +18744,7 @@ def prop_st_nameboard(ctx, c, s):
     """BLOXOV on two posts at the platform's end, readable from both sides."""
     b = ctx.b
     paint = st_look("paint")
-    w, h = 75 / 32, 21 / 32
+    w, h = 79 / 32, 21 / 32
     y = c[1] + s[1] / 2 - h / 2 - 0.05
     for k in (-1, 1):
         b.box((c[0] + k * (w / 2 - 0.1), (c[1] - s[1] / 2 + y) / 2, c[2]), (0.08, y - c[1] + s[1] / 2, 0.08), style=_nb(paint))
@@ -18895,8 +18931,8 @@ def dress_station_outside(ctx):
                       yaw=0, pitch=0, style=st("wood"))
     # Street front (north): the name board on the parapet, lamps beside the door (the porch and the clock gable
     # are props).
-    quad("N", 0.0, 3.82, 3.82 + 18 / 32, 112 / 32, "name_n", push=0.03)
-    on_wall("N", 0.0, 3.82 + 9 / 32, 112 / 32 + 0.1, 18 / 32 + 0.1, 0.02, paint)
+    quad("N", 0.0, 3.82, 3.82 + 18 / 32, 122 / 32, "name_n", push=0.03)
+    on_wall("N", 0.0, 3.82 + 9 / 32, 122 / 32 + 0.1, 18 / 32 + 0.1, 0.02, paint)
     for k in (-1, 1):
         x = k * 1.95
         on_wall("N", x, 2.2, 0.06, 0.25, 0.25, "black")
@@ -18904,8 +18940,8 @@ def dress_station_outside(ctx):
         on_wall("N", x, 1.82, 0.14, 0.06, 0.14, "steel_light", push=0.08)
     # Platform side (south): the name again on the parapet over the canopy, the clock over the door, the chalk board
     # and the timetable by the door.
-    quad("S", 0.0, 3.82, 3.82 + 18 / 32, 112 / 32, "name_n", push=0.03)
-    on_wall("S", 0.0, 3.82 + 9 / 32, 112 / 32 + 0.1, 18 / 32 + 0.1, 0.02, paint)
+    quad("S", 0.0, 3.82, 3.82 + 18 / 32, 122 / 32, "name_n", push=0.03)
+    on_wall("S", 0.0, 3.82 + 9 / 32, 122 / 32 + 0.1, 18 / 32 + 0.1, 0.02, paint)
     on_wall("S", 0.0, 2.88, 0.84, 0.84, 0.06, dress)
     quad("S", 0.0, 2.88 - 0.375, 2.88 + 0.375, 0.75, "clock", push=0.065, mat="graffiti")
     on_wall("S", 3.0, 1.45 + 15 / 32, 43 / 32 + 0.08, 30 / 32 + 0.08, 0.03, "wood_dark")
@@ -19110,7 +19146,7 @@ def depot_decals(rng):
         c.put(3, 2, "iron")
 
     a.add("goods", 80, 24, goods)
-    a.add("name", 94, 14, name)
+    a.add("name", 104, 14, name)
     small("weigh", "WEIGH OFFICE", 51, paint, ink)
     small("nosmoke", "NO SMOKING", 45, "bone", "red")
     a.add("tally", 40, 30, tally)
@@ -19454,8 +19490,8 @@ def dress_depot_outside(ctx):
         on_wall(o["side"], o["mid"], o["hi"] + 0.18, o["w"] + 0.8, 0.36, 0.06, dress)
         on_wall(o["side"], o["mid"], 4.95, 80 / 32 + 0.12, 24 / 32 + 0.12, 0.03, "wood_dark")
         quad(o["side"], o["mid"], 4.95 - 12 / 32, 4.95 + 12 / 32, 80 / 32, "goods", push=0.035)
-    on_wall("N", 9.5, 5.35, 94 / 32 + 0.1, 14 / 32 + 0.1, 0.03, "wood_dark")
-    quad("N", 9.5, 5.35 - 7 / 32, 5.35 + 7 / 32, 94 / 32, "name", push=0.035)
+    on_wall("N", 9.5, 5.35, 104 / 32 + 0.1, 14 / 32 + 0.1, 0.03, "wood_dark")
+    quad("N", 9.5, 5.35 - 7 / 32, 5.35 + 7 / 32, 104 / 32, "name", push=0.035)
     # The gables over the end walls (the west one broken off ragged), a round vent in the east one.
     for side, ragged in (("W", True), ("E", False)):
         xo = side_at(side, 0.15)
@@ -19704,13 +19740,13 @@ def sb_decals(rng):
         c.put(0, 1, "iron")
         c.put(3, 2, "iron")
 
-    a.add("name", 122, 14, name)
+    a.add("name", 132, 14, name)
     a.add("diagram", 96, 26, diagram)
     def private(c):       # 1.875 x 0.4375 m over the lever room door (owner 2026-10-17: couldn't read NO ADMITTANCE)
         c.rect(0, 0, c.w, c.h, paint)
         c.frame(0, 0, c.w, c.h, ink)
         st_text(c, 2, "PRIVATE", ink, 2)
-    a.add("noadmit", 60, 14, private)
+    a.add("noadmit", 64, 14, private)
     small("bells", "BELL CODES", 41, "bone", "black")
     small("lamps", "LAMP ROOM", 41, paint, ink)
     a.add("hole", 4, 4, hole)
@@ -19958,10 +19994,10 @@ def dress_signal_box(ctx):
                 at = side_at(side, 0.15 + 0.07)
                 b.box((x, y, at) if ns else (at, y, x), (w + 0.12, 0.18, 0.025) if ns else (0.025, 0.18, w + 0.12), style=st("wood"))
     # The name over the line (north), PRIVATE over the stair door, LAMP ROOM over the street door.
-    on_wall("N", -3.0, 3.42, 122 / 32 + 0.1, 14 / 32 + 0.1, 0.03, "wood_dark")
-    quad("N", -3.0, 3.42 - 7 / 32, 3.42 + 7 / 32, 122 / 32, "name", push=0.035)
-    on_wall("S", 1.65, 5.65, 60 / 32 + 0.1, 14 / 32 + 0.1, 0.03, "wood_dark")              # PRIVATE over the stair door
-    quad("S", 1.65, 5.65 - 7 / 32, 5.65 + 7 / 32, 60 / 32, "noadmit", push=0.035)
+    on_wall("N", -3.0, 3.42, 132 / 32 + 0.1, 14 / 32 + 0.1, 0.03, "wood_dark")
+    quad("N", -3.0, 3.42 - 7 / 32, 3.42 + 7 / 32, 132 / 32, "name", push=0.035)
+    on_wall("S", 1.65, 5.65, 64 / 32 + 0.1, 14 / 32 + 0.1, 0.03, "wood_dark")              # PRIVATE over the stair door
+    quad("S", 1.65, 5.65 - 7 / 32, 5.65 + 7 / 32, 64 / 32, "noadmit", push=0.035)
     quad("W", 2.5, 2.52, 2.52 + 9 / 32, 41 / 32, "lamps", push=0.02)
     # The gable roof (ridge along x at 8.0, eaves at 6.0 over a 0.4 m overhang); its south-west half is gone, the
     # rafters there broken off.
@@ -20491,6 +20527,10 @@ def dress_diner(ctx):
         n = {"N": (0, 0, -1), "S": (0, 0, 1), "W": (-1, 0, 0), "E": (1, 0, 0)}[side]
         wall_quad(b, n, at, a - w / 2, a + w / 2, y0, y1, mat, ctx.d(region))
 
+    def soot_round(o, y0, w):
+        scorch_wall(b, ctx, o["side"], side_at(o["side"], 0.25), o, y0, w, 3.0,
+                    (fp[0] - 0.15, fp[2] + 0.15) if o["side"] in "NS" else (fp[1] - 0.15, fp[3] + 0.15))
+
     def band_run(side, y0, y1, d, mat):
         ns = side in "NS"
         a0, a1 = (fp[0], fp[2]) if ns else (fp[1], fp[3])
@@ -20569,7 +20609,7 @@ def dress_diner(ctx):
     for o in opens:
         if o["kind"] == "blast" or (o["kind"] == "window" and o["side"] == "N" and o["mid"] > 0.0):
             w = o["w"] + 1.0
-            quad(o["side"], o["mid"], max(0.0, o["hi"] - w * 0.75), o["hi"] - w * 0.75 + w, w, "scorch", push=0.1, mat="graffiti")
+            soot_round(o, max(0.0, o["hi"] - w * 0.75), w)
     # Bullet holes, most on the highway side.
     for side, a0, a1, n in (("N", -7.8, 7.8, 34), ("W", -5.8, 5.8, 10), ("E", -5.8, 5.8, 12), ("S", -7.8, 7.8, 8)):
         for _ in range(n):
@@ -21016,6 +21056,10 @@ def dress_gas_station_old(ctx):
         n = {"N": (0, 0, -1), "S": (0, 0, 1), "W": (-1, 0, 0), "E": (1, 0, 0)}[side]
         wall_quad(b, n, at, a - w / 2, a + w / 2, y0, y1, mat, ctx.d(region))
 
+    def soot_round(o, y0, w):
+        scorch_wall(b, ctx, o["side"], side_at(o["side"], 0.25), o, y0, w, 3.0,
+                    (fp[0] - 0.15, fp[2] + 0.15) if o["side"] in "NS" else (fp[1] - 0.15, fp[3] + 0.15))
+
     def reg_w(region):
         r = ctx.decals.regions[region]
         return (r[2] - r[0]) * ctx.decals.c.w / 32, (r[3] - r[1]) * ctx.decals.c.h / 32
@@ -21059,7 +21103,7 @@ def dress_gas_station_old(ctx):
     for o in opens:
         if o["kind"] == "blast":
             ww = o["w"] + 1.0
-            quad(o["side"], o["mid"], max(0.0, o["hi"] - ww * 0.75), o["hi"] - ww * 0.75 + ww, ww, "scorch", push=0.1, mat="graffiti")
+            soot_round(o, max(0.0, o["hi"] - ww * 0.75), ww)
     for side, a0, a1, n in (("N", -13.8, 13.8, 40), ("S", -13.8, 13.8, 22), ("E", -6.8, 6.8, 10), ("W", -6.8, 6.8, 10)):
         for _ in range(n):
             a, y = rng.uniform(a0, a1), rng.uniform(0.45, 2.5)
@@ -21296,6 +21340,10 @@ def dress_garage(ctx):
         n = {"N": (0, 0, -1), "S": (0, 0, 1), "W": (-1, 0, 0), "E": (1, 0, 0)}[side]
         wall_quad(b, n, at, a - w / 2, a + w / 2, y0, y1, mat, ctx.d(region))
 
+    def soot_round(o, y0, w):
+        scorch_wall(b, ctx, o["side"], side_at(o["side"], 0.25), o, y0, w, 4.5,
+                    (fp[0] - 0.15, fp[2] + 0.15) if o["side"] in "NS" else (fp[1] - 0.15, fp[3] + 0.15))
+
     def reg_w(region):
         r = ctx.decals.regions[region]
         return (r[2] - r[0]) * ctx.decals.c.w / 32, (r[3] - r[1]) * ctx.decals.c.h / 32
@@ -21340,7 +21388,7 @@ def dress_garage(ctx):
     for o in opens:
         if o["kind"] == "blast":
             ww = o["w"] + 1.2
-            quad(o["side"], o["mid"], 0.2, 0.2 + ww, ww, "scorch", push=0.1, mat="graffiti")
+            soot_round(o, 0.2, ww)
     for side, a0, a1, n in (("N", -6.8, 6.8, 30), ("S", -6.8, 6.8, 14), ("E", -6.8, 6.8, 14), ("W", -6.8, 6.8, 14)):
         for _ in range(n):
             a, y = rng.uniform(a0, a1), rng.uniform(0.45, 4.0)
@@ -22145,8 +22193,18 @@ def caved_old_house(ctx, c, s):
     for _ in range(5):
         rubble_chunk(b, (rng.uniform(x0 + 0.8, x1 - 0.8), y + 0.08, rng.uniform(z0 + 0.8, z1 - 0.8)),
                      (rng.uniform(0.2, 0.45), rng.uniform(0.08, 0.2), rng.uniform(0.2, 0.45)), rng, ("concrete", oh_ext()))
-    b.box((c[0] + rng.uniform(-1, 1), y + 0.026, c[2] + rng.uniform(-1, 1)), (rng.uniform(1.6, 2.6), 0.01, rng.uniform(1.4, 2.2)),
-          yaw=rng.uniform(0, 90), style=no_bottom("black", 1.0))
+    # The burnt patch: charred boards side by side, ends uneven, a gap here and there (one flat black square read as a
+    # hole in the floor).
+    bx, bz, bw, bd, byaw = c[0] + rng.uniform(-1, 1), c[2] + rng.uniform(-1, 1), rng.uniform(1.6, 2.6), rng.uniform(1.4, 2.2), rng.uniform(0, 90)
+    burn = random.Random("burnt%s" % (c,))
+    n = int(bw / 0.2)
+    for k in range(n):
+        edge = 1.0 - 0.55 * abs((k + 0.5) / n - 0.5) * 2
+        L = bd * edge * burn.uniform(0.7, 1.0)
+        if burn.random() < 0.12:
+            continue
+        o = rot((-bw / 2 + 0.2 * (k + 0.5), 0.0, burn.uniform(-0.15, 0.15)), byaw, 0.0)
+        b.box((bx + o[0], y + 0.022, bz + o[2]), (0.18, 0.012, L), yaw=byaw, style=no_bottom(burn.choice(("black", "trim_dark", "wood_dark")), 1.0))
     # Boards, slates and plaster down along the side where the roof tore off the next room's (0.29.2, owner: the hole
     # read as a missing roof, not a bombed one; the torn roof edge itself is drawn by dress_old_house).
     i, j = (0 if c[0] < 0 else 1), (0 if c[2] < 0 else 1)
