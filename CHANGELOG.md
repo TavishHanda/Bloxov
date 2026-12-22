@@ -11,7 +11,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 The owner (2026-12-22): picked "Build it, call it the Mutt" for the missing starter rifle, then asked for its own shape
 instead of a worn Hound.
 - **The Mutt**, a Starter rifle (grey, Ponta level 1, about $12,500): one shot per click, 30 damage, 60 to the head, 260
-  rounds a minute, 15 rounds (22 extended). Loses to the Wasp in a room, better than it past 25 m, always behind the Hound.
+  rounds a minute, 15 rounds (22 extended). Loses to the Wasp in a room, better than it from about 30 m, always behind the Hound.
 - Its own look: a home-made bullpup of bare, rusty sheet metal. Takes the Hound's attachments and Rifle Rounds, which Ponta now sells at level 1.
 - Found in lockers and the gun store. No enemy carries one yet.
 - Net version 53 (new item, trader stock).

@@ -483,7 +483,7 @@ func _section_ttk() -> void:
 		return (hits_to_kill.call(100, roundi(g["damage"] * ItemDB.falloff_mult(g["falloff"], metres))) - 1) * 60.0 / float(g["rpm"])
 	_check(kill_time.call("smg", 10.0) < kill_time.call("ak", 10.0) and kill_time.call("smg", 20.0) > kill_time.call("ak", 20.0)
 		and kill_time.call("hornet", 20.0) > kill_time.call("ak", 20.0), "the Wasp wins indoors, the Hound from 20 m")
-	# The Mutt (0.40.78, owner): the cheap starter rifle. Loses to the Wasp in a room, beats it past 25 m, never beats the Hound.
+	# The Mutt (0.40.78, owner): the cheap starter rifle. Loses to the Wasp in a room, beats it from about 30 m, never beats the Hound.
 	_check(kill_time.call("mutt", 10.0) > kill_time.call("smg", 10.0) and kill_time.call("mutt", 30.0) < kill_time.call("smg", 30.0)
 		and kill_time.call("mutt", 10.0) > kill_time.call("ak", 10.0) and kill_time.call("mutt", 30.0) > kill_time.call("ak", 30.0)
 		and not ItemDB.item("mutt")["auto"] and roundi(ItemDB.item("mutt")["damage"] * ItemDB.item("mutt")["head"]) == 60,
