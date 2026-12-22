@@ -1,14 +1,14 @@
-class_name GearPile
+class_name KitBag
 extends Node3D
-## The gear pile a dead PMC, raider, guard or boss leaves on the ground (LootContainer.GEAR_PILES): its model, and how it
+## The kit bag a dead PMC, raider, guard or boss leaves on the ground (LootContainer.KIT_BAGS): its model, and how it
 ## lies: along the slope or the stairs under it, turned so neither end is in a wall. Looks only, every screen for itself;
-## the box you search moves with it. Models: art_source/scripts/make_gear_pile.py.
+## the box you search moves with it. Models: art_source/scripts/make_kit_bag.py.
 
 const LAYER_WORLD := 1
 const LAYER_PROPS := 512
-## Half the pile's length, and how far from its middle its weight rests.
-const HALF := 0.85
-const REST := 0.62
+## Half the bag's length, and how far from its middle its weight rests.
+const HALF := 0.65
+const REST := 0.45
 const MAX_DROP := 3.0
 const MAX_TILT := 42.0
 
@@ -18,7 +18,7 @@ static var _scenes := {}
 var _model: Node3D
 
 
-## A pile's model, its colours on.
+## A bag's model, its colours on.
 static func build(look: String) -> Node3D:
 	if not _scenes.has(look):
 		_scenes[look] = load("res://assets/models/loot/%s.glb" % look)
@@ -33,7 +33,7 @@ static func build(look: String) -> Node3D:
 func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	_model = build(String(get_parent().get_meta("gear_pile", "gear_pile")))
+	_model = build(String(get_parent().get_meta("kit_bag", "kit_bag")))
 	_model.name = "Model"
 	add_child(_model)
 	_settle()
@@ -45,7 +45,7 @@ func _settle() -> void:
 	if not is_inside_tree():
 		return
 	lie_down()
-	# (whoever it's from falls first, then the pile takes their place)
+	# (whoever it's from falls first, then the bag takes their place)
 	FallenBody.swap(get_parent() as Node3D, _model)
 
 
@@ -66,7 +66,7 @@ func lie_down() -> void:
 	transform = best
 	var shape := bag.get_node_or_null("CollisionShape3D") as CollisionShape3D
 	if shape != null:
-		shape.transform = best * Transform3D(Basis.IDENTITY, Vector3(0, 0.16, 0))
+		shape.transform = best * Transform3D(Basis.IDENTITY, Vector3(0, 0.2, 0))
 
 
 ## The bag turned `turn` more: [its place in the container's space, how badly it lies there (0 = flat and free)].
