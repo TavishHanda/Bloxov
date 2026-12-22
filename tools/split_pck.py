@@ -30,6 +30,7 @@ GROUPS = [
     # (0.40.22, owner: a new player waits 30-40 s: raid-only things the title and hideout never load)
     ("assets/models/props/cars/", "raid", 1),
     ("assets/textures/trees/", "raid", 1),
+    ("assets/models/loot/ground/", "raid", 1),   # (0.40.91: the items as they lie on the ground)
     # (0.40.80) The expedition's ending: its two sets, only seen when you leave; the film waits for them.
     ("assets/models/props/haven/", "haven", 1),
 ]
