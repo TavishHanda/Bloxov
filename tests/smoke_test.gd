@@ -7442,6 +7442,17 @@ func _section_online_ai() -> void:
 	_check(all_on > helmet_only and helmet_only >= 1 and worn_on.call() == 0, "another player's gear is on their body and comes off with it (%d, %d, %d pieces)" % [all_on, helmet_only, worn_on.call()])
 	Network.main.remote_gear.erase(77)
 	WornGear.dress_headless = false
+	# Their gun tilts with where they look (0.40.81), and their body's hitbox stays put.
+	var gun_up := []
+	for look: float in [-0.8, 0.0, 0.8]:
+		other_body._buffer.clear()
+		for i in 60:
+			other_body.push_state([there, 0.0, look, 0.0, armed_ak | RemotePlayer.FLAG_AIM], 400.0 + look * 10.0 + i / 60.0)
+			other_body.update_view(400.0 + look * 10.0 + i / 60.0, 1.0 / 60.0)
+		gun_up.append([asin(-other_body.gun_model.global_basis.z.normalized().y), other_body.body_shape.position])
+	_check(gun_up[0][0] < -0.6 and absf(gun_up[1][0]) < 0.15 and gun_up[2][0] > 0.6 and gun_up[0][1] == gun_up[2][1],
+		"another player's gun points where they look, down, level and up (%.2f, %.2f, %.2f)" % [gun_up[0][0], gun_up[1][0], gun_up[2][0]])
+	other_body._buffer.clear()
 	# What their hands do and the way they move (0.40.73): reloading, off the ground, sideways and backward steps.
 	var pose := other_body.pose
 	var at := 500.0

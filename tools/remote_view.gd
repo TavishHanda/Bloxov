@@ -38,6 +38,15 @@ const SCENES := {
 	"revive": [Vector3(-2.6, 1.0, -3.0), 4, 0.2, "ak"],
 	"fire": [Vector3(-3.4, 1.0, -1.6), 6, 0.03, "ak"],
 	"swap": [Vector3(-2.4, 1.2, -3.0), 6, 0.07, "ak"],
+	# (0.40.81: looking from straight down to straight up)
+	"look": [Vector3(-3.6, 0.6, -1.6), 8, 0.2, "ak"],
+	"look_aim": [Vector3(-3.6, 0.6, -1.6), 8, 0.2, "ak"],
+	"look_front": [Vector3(1.6, 0.6, -3.6), 8, 0.2, "sniper"],
+	"look_pistol": [Vector3(-3.6, 0.6, -1.6), 8, 0.2, "pistol"],
+	"look_smg": [Vector3(3.6, 0.6, -1.6), 8, 0.2, "smg"],
+	"look_crouch": [Vector3(-3.6, 0.6, -1.6), 8, 0.2, "ak"],
+	"look_prone": [Vector3(-3.6, 1.0, -1.6), 8, 0.2, "ak"],
+	"look_sprint": [Vector3(-3.6, 0.6, -1.6), 8, 0.2, "ak"],
 	"die": [Vector3(-4.4, 1.6, -2.0), 6, 0.1, "ak"],
 	"die_forward": [Vector3(-4.4, 1.6, -2.0), 6, 0.1, "ak"],
 }
@@ -244,7 +253,12 @@ func _state(scene_name: String, t: float, warm: float, gun: int) -> Array:
 			yaw = 0.9   # (looking off to the side: the body still faces the ladder)
 	if ACTS.has(scene_name) and t >= warm:
 		f |= int(ACTS[scene_name]) << Hitbox.ACT_SHIFT
-	return [pos, yaw, 0.0, 0.0, f]
+	var pitch := 0.0
+	if scene_name.begins_with("look"):
+		pitch = lerpf(-1.5, 1.5, clampf((t - warm) / 1.4, 0.0, 1.0))
+		f |= {"look_aim": Hitbox.FLAG_AIM, "look_front": Hitbox.FLAG_AIM, "look_crouch": Hitbox.FLAG_CROUCH, "look_sprint": Hitbox.FLAG_SPRINT,
+			"look_prone": Hitbox.FLAG_CROUCH | Hitbox.FLAG_PRONE}.get(scene_name, 0)
+	return [pos, yaw, pitch, 0.0, f]
 
 
 func _boxes(body: RemotePlayer) -> void:

@@ -1423,6 +1423,9 @@ func net_fired(end: Vector3) -> void:
 	_muzzle_flash_time = 0.05
 	if body_pose != null:
 		body_pose.kick()
+		var chest := global_position + Vector3(0, 1.3, 0)
+		_gun_slope = atan2(end.y - chest.y, Vector2(end.x - chest.x, end.z - chest.z).length())
+		_gun_slope_left = GUN_SLOPE_TIME
 
 
 ## Bash wind-up sound (puppets: the server's scav started one).

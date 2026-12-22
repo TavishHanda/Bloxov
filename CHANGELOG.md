@@ -24,6 +24,15 @@ plays differently at normal speed (apart from stances), and nothing changes for 
 - **Reviving:** tapping F by a downed teammate could make the server miss the revive. Starting again now waits half a
   second.
 
+## 0.40.81 (Guns follow the aim)
+The owner (2026-12-22): "the guns can tilt up and down, but like make sure it works properly".
+- Other players' guns and arms point up and down with where they look, standing, crouched and lying down (0.40.73 left them
+  level). While sprinting, or right up against a wall, the gun stays where it was.
+- Enemies point theirs at what they shot at, so a sniper in a tower aims down at you.
+- Pistols and SMGs are held further out, so you can see them in front of heavy armor.
+- Arms no longer creep a few centimetres out of place on characters that have been around for a long time.
+- Looks only: hitboxes, aim and damage didn't change.
+
 ## 0.40.80 (The way out)
 The owner (2026-12-22): the ending of an expedition was "super bare bones"; make beating the game a proper cutscene,
 with "a little bit of that safe haven... a bunch of NPCs there, like a nice little market". Looks and sound only:
