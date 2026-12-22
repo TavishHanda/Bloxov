@@ -7,6 +7,22 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.85 (Open the box)
+The owner (2026-12-22): the workbench and truck screens "still look super outdated", and Ming's boxes need "an animation
+of a box opening ... to prevent spam and make it more natural". Prices, recipes, odds and the server are unchanged.
+- **The truck:** the truck itself, lit and turnable, with the parts still missing as a faint outline; a card per part with its
+  picture, what it takes as little pictures that fill up, its price and BUILD; the haven's price as a bar; what starts over and
+  what you keep side by side. (`truck_preview.gd`, pictures by `tools/gen_truck_part_icons.gd`)
+- **Workbench:** a tile per recipe that says how many you can make, and the picked one big on the right with its parts, how
+  many to make, and CRAFT. All twelve recipes fit on one screen.
+- **Materials locker:** the same look: a tile per material with how full it is.
+- **Ming's boxes open:** the box rattles, the lid flies back and the item rises out in its rarity's colour, then TAKE IT: about
+  two and a half seconds a box, and no other box can be bought until it's taken. The item is in your stash before the lid moves,
+  so nothing is lost by closing the game. In PvP the box rattles until the server answers. Three boxes, modelled and animated in
+  Blender (`art_source/scripts/make_ming_boxes.py`, `box_opening.gd`).
+- **Fixed:** a built part's "On the truck." was written one letter per line, which pushed the other parts off the screen.
+- `tools/bench_view.gd` takes pictures of all of it.
+
 ## 0.40.84 (No more spam)
 The owner (2026-12-22): "make sure there's a system to prevent glitches from spamming any button too much". Nothing
 plays differently at normal speed (apart from stances), and nothing changes for the server.
