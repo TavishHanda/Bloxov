@@ -106,7 +106,7 @@ def place(x, y, z):
             return "STBD PASSAGE"
         return "CARGO HOLD"
     if d == "B":
-        if z < -56.0:                         # (0.40.96: five bulkheads across this deck, so five more rooms)
+        if z < -56.0:                         # (0.40.96: five bulkheads across this deck, so more rooms)
             return "PUMP ROOM"
         if z < -34.0:
             return "FORE TANKS"

@@ -153,6 +153,11 @@ func _check_break_off() -> void:
 	pass
 
 
+## He has his own ways of using cover, ambushes and backing off, close up too.
+func _presses() -> bool:
+	return false
+
+
 ## He doesn't give up on someone he lost: the hunt is his job.
 func _gives_up_foe() -> bool:
 	return false

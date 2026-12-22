@@ -116,10 +116,12 @@ const EAR_CONE_COS := 0.766       # within 40 degrees of the noise
 const COVER_LOOK := 10.0
 ## Shot at (0.39.21, owner picked "suppression + hide", 2026-11-22). A player's bullet passing within near_miss_radius
 ## (5 m, pmc_ai.tscn) or hitting it pins it down for SUPPRESS_TIME s: it ducks into cover first, stays down there
-## instead of peeking, and its shots land SUPPRESSED_AIM as often. Hit by someone it can't see, it gets into cover
-## from them and waits HIDE_WAIT s watching that way, instead of walking toward them in the open.
+## instead of peeking. Hit by someone it can't see, it gets into cover from them and waits HIDE_WAIT s watching that
+## way, instead of walking toward them in the open.
+## (0.40.89, owner 2026-12-22: "AI PMC too stupid still?") Only from farther than PRESS_RANGE: a player closer than that
+## it shoots back at and goes after instead of hiding (`_presses`), and being shot at no longer costs it any aim.
 const SUPPRESS_TIME := 3.0
-const SUPPRESSED_AIM := 0.7
+const PRESS_RANGE := 35.0
 const HIDE_WAIT := 10.0
 ## Routes (0.39.29, owner 2026-11-23: "a bunch of paths then randomizing between them"; PmcRoutes). A bot takes one at
 ## random of those starting within ROUTE_START_NEAR m of where it spawned (none: the nearest start's), walks it, loots its
@@ -319,6 +321,8 @@ func _wait_for_target(delta: float) -> Vector3:
 	# (0.40.35, owner: also when it's held back by CHASE_LEASH, instead of standing in the open up to 15 s)
 	# Once each time it loses sight (0.40.35): the end of a cover hold restarts the lost-sight clock, so hiding again
 	# and again kept it from ever giving up (bots stuck in fights with other AI for minutes).
+	if _presses():
+		return super(delta)
 	if ((is_hurt() or _strays_from_guards(_last_seen)) and not _hid_waiting and not holds_position
 			and _cover_cooldown_left <= 0.0 and is_instance_valid(_target)):
 		_try_take_cover()
@@ -327,6 +331,12 @@ func _wait_for_target(delta: float) -> Vector3:
 			return Vector3.ZERO   # (the cover steps take over from the next frame)
 	return super(delta)
 var _hid_waiting := false
+
+
+## Fighting a player this close, it presses them: no ducking away from their shots, and it comes after them when it
+## loses sight (the brain's own cover and heals stay). Other AI it fights as before.
+func _presses() -> bool:
+	return is_instance_valid(_target) and _target is Player and _flat(_last_seen - global_position).length() < PRESS_RANGE
 
 
 ## An AI foe last seen farther off than it may chase: not a player, whom it keeps after as before.
@@ -622,6 +632,8 @@ func _update_shot_at(delta: float) -> void:
 	_suppressed_left -= delta
 	_hit_unseen_left -= delta
 	_hit_far_left -= delta
+	if _presses():
+		return
 	if state != State.ENGAGE or _target == null or not is_instance_valid(_target):
 		return
 	if ((_hit_unseen_left > 0.0 and not _can_see) or _hit_far_left > 0.0) and _cover_phase == Cover.NONE:
@@ -660,11 +672,6 @@ func _hide_from_unseen() -> void:
 	_fled_left = HIDE_WAIT
 	_cover_cooldown_left = cover_cooldown
 	tactic = Tactic.COVER
-
-
-## Pinned down, its shots land SUPPRESSED_AIM as often.
-func hit_chance(dist: float) -> float:
-	return super(dist) * (SUPPRESSED_AIM if _suppressed_left > 0.0 else 1.0)
 
 
 ## For EAR_TIME s after hearing a player, it spots anyone toward that noise twice as fast.

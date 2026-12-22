@@ -9898,18 +9898,18 @@ func _section_pmc_ai() -> void:
 	post.queue_free()
 	_check(a._fires_on_cover_runs() and not scav._fires_on_cover_runs(), "AI PMCs shoot on their way to cover, scavs don't")
 	var ref := (load(PMC_AI_SCENE) as PackedScene).instantiate() as Scav
-	_check(is_equal_approx(ref.accuracy_near, 0.7) and is_equal_approx(ref.accuracy_far, 0.35) and is_equal_approx(ref.accuracy_long, 0.2)
-		and is_equal_approx(ref.skill_spread, 0.1), "AI PMC hit chance 70/35/20, each one +/- 10%")
+	_check(is_equal_approx(ref.accuracy_near, 0.85) and is_equal_approx(ref.accuracy_far, 0.5) and is_equal_approx(ref.accuracy_long, 0.3)
+		and is_equal_approx(ref.skill_spread, 0.1), "AI PMC hit chance 85/50/30, each one +/- 10%")
 	ref.free()
 	var spread_ok := true
 	for bot: Scav in [a, b]:
 		# (its character's recoil and spread change its hit chances too, 0.38.8: taken out here, checked below)
 		var m := Characters.multipliers((bot as PmcAI).character["state"], (bot as PmcAI).character["id"])
-		var near := 0.7 / (float(m.get("recoil", 1.0)) * float(m.get("hip_spread", 1.0)))
+		var near := 0.85 / (float(m.get("recoil", 1.0)) * float(m.get("hip_spread", 1.0)))
 		var aimed := 1.0 / (float(m.get("recoil", 1.0)) * float(m.get("aim_spread", 1.0)))
-		var skill := bot.accuracy_far / (0.35 * aimed)
+		var skill := bot.accuracy_far / (0.5 * aimed)
 		spread_ok = spread_ok and skill >= 0.899 and skill <= 1.101 and is_equal_approx(bot.accuracy_near, minf(minf(near, 1.0) * skill, 1.0)) \
-			and is_equal_approx(bot.accuracy_long, 0.2 * aimed * skill)
+			and is_equal_approx(bot.accuracy_long, 0.3 * aimed * skill)
 	_check(spread_ok, "each AI PMC rolls one skill for all its hit chances (%.3f, %.3f)" % [a.accuracy_near, b.accuracy_near])
 	_check(String(a.faction).begins_with("pmc_") and a.faction != b.faction, "every AI PMC is its own side (always alone)")
 	_check(not scav.loner and scav.uses_fight_budget and not scav.silent and not scav.operator_look and scav.skill_spread == 0.0
@@ -10384,36 +10384,41 @@ func _section_pmc_ears() -> void:
 	bot.global_position = Vector3(0, 0.1, 13.0)
 	bot.hear_noise(Vector3(0, 0.1, 32.0), 10.0)
 	_check(bot.state == Scav.State.IDLE, "another AI's step 19 m off: heard as before (not at all)")
-	# Shot at (0.39.21, owner: "suppression + hide"): a player's bullet within 5 m pins a bot down (worse aim for 3 s);
-	# a scav still only notices one within 2.5 m.
+	# Shot at (0.39.21, owner: "suppression + hide"): a player's bullet within 5 m pins a bot down; a scav still only
+	# notices one within 2.5 m. It aims as well as ever (0.40.89).
 	var aim_before := bot.hit_chance(20.0)
 	bot.notice_near_miss(at)
 	_check(bot.near_miss_radius == 5.0 and scav.near_miss_radius == 2.5 and bot._suppressed_left > 0.0
-		and is_equal_approx(bot.hit_chance(20.0), aim_before * PmcAI.SUPPRESSED_AIM),
-		"a near miss pins a bot down: its hit chance x%.1f (scavs notice misses within 2.5 m, bots 5 m)" % PmcAI.SUPPRESSED_AIM)
+		and is_equal_approx(bot.hit_chance(20.0), aim_before), "a near miss pins a bot down (scavs notice misses within 2.5 m, bots 5 m), its aim stays")
 	bot._suppressed_left = 0.0
-	_check(is_equal_approx(bot.hit_chance(20.0), aim_before), "not pinned: its aim is back")
-	# In a fight in the open with a wall close by, a near miss sends it into cover.
+	# In a fight in the open with a wall close by, a near miss from far off sends it into cover; from close by it doesn't
+	# (0.40.89: it presses a player closer than PRESS_RANGE).
 	var wall := StaticBody3D.new()
 	var wall_shape := CollisionShape3D.new()
 	wall_shape.shape = BoxShape3D.new()
 	(wall_shape.shape as BoxShape3D).size = Vector3(4.0, 3.0, 0.4)
 	wall.add_child(wall_shape)
 	main.add_child(wall)
+	var hid := {}
 	wall.global_position = at + Vector3(4.0, 1.5, 12.0)
-	bot.global_position = at + Vector3(0, 0.1, 12.0)
-	_face_player(bot)
-	await physics_frame
-	bot._target = player
-	bot._last_seen = at
-	bot._set_state(Scav.State.ENGAGE)
-	bot._cover_cooldown_left = 0.0
-	for f in 3:
+	for off: float in [12.0, PmcAI.PRESS_RANGE + 5.0]:   # (the shooter's distance)
+		bot.global_position = at + Vector3(0, 0.1, 12.0)
+		_face_player(bot)
 		await physics_frame
-	bot.notice_near_miss(at)
-	for f in 3:
-		await physics_frame
-	_check(bot._cover_phase != Scav.Cover.NONE, "a near miss mid-fight: it heads for cover (phase %d)" % bot._cover_phase)
+		bot._target = player
+		bot._last_seen = at
+		bot._set_state(Scav.State.ENGAGE)
+		bot._cover_phase = Scav.Cover.NONE
+		bot._cover_cooldown_left = 0.0
+		for f in 3:
+			await physics_frame
+		bot._cover_phase = Scav.Cover.NONE
+		bot._cover_cooldown_left = 0.0
+		bot.notice_near_miss(at)
+		bot._last_seen = at + Vector3(0, 0, 12.0 - off)
+		bot._update_shot_at(0.0)
+		hid[off] = bot._cover_phase != Scav.Cover.NONE
+	_check(not hid[12.0] and hid[PmcAI.PRESS_RANGE + 5.0], "shot at mid-fight: it heads for cover from far off, not from close by (%s)" % hid)
 	wall.queue_free()
 	bot.free()
 	scav.free()
