@@ -1,7 +1,7 @@
 class_name FallenBody
 extends Node3D
 ## An AI's body falling down (0.40.94, owner: "enemies fall down too"; it burst into cubes the moment it died): its
-## model, going limp where it stood (BodyPose's falls), until what it leaves behind (GearPile, or a scav's backpack) takes
+## model, going limp where it stood (BodyPose's falls), until what it leaves behind (KitBag, or a scav's backpack) takes
 ## its place. Looks only: what it leaves is there to loot from the moment it dies, and the game server has none.
 
 const FALL_TIME := 0.85
