@@ -1,206 +1,233 @@
 class_name CraftScreen
 extends Control
 ## The workbench (0.32.0, owner): crafting from what's in your stash. Instant (owner: no timers), with a selector to
-## make one or more at once. Left: the bench's level and its next upgrade. Right: every recipe as a row with what it
-## needs (have / need, red when short), - / + / MAX, and CRAFT. Big buttons for touch; phones reach it from the menu's
+## make one or more at once. (0.40.87, owner: it looked outdated) Left: the bench's level and its next upgrade, and the
+## ways to the materials locker and the truck. Middle: a tile per recipe with how many you could make now. Right: the
+## picked one, big, with what it needs, - / + / MAX and CRAFT. Big buttons for touch; phones reach it from the menu's
 ## CRAFT tab, computers by walking to the workbench. Crafting goes through the hideout menu (`hideout`).
 
-const SIDE_WIDTH := 300.0
-const ROW_HEIGHT := 84.0
+const SIDE_WIDTH := 290.0
+const PICK_WIDTH := 330.0
+const TILE_COLUMNS := 4
 
 var hideout: Node
-## recipe id -> how many the selector is set to.
-var times := {}
+## The recipe on show, and how many of it the selector is set to.
+var picked := ""
+var times := 1
 var _level: Label
-var _pips: HBoxContainer
+var _meter: Control
 var _next: VBoxContainer
 var _upgrade: Button
-var _rows: VBoxContainer
-## recipe id -> {"count": Label, "parts": HFlowContainer, "craft": Button, "minus", "plus", "max"}
-var _row_parts := {}
+## recipe id -> {"tile": Button, "count": Label, "body": Control}
+var _tiles := {}
+var _pick_glow: Control
+var _pick_picture: TextureRect
+var _pick_name: Label
+var _pick_desc: Label
+var _pick_needs: GridContainer
+var _count: Label
+var _minus: Button
+var _plus: Button
+var _most: Button
+var _craft: Button
 
 
 func _init(menu: Node) -> void:
 	hideout = menu
 	name = "CraftScreen"
-	set_anchors_preset(Control.PRESET_FULL_RECT)
-	offset_top = 56
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	var background := ColorRect.new()
-	background.color = Color(0.1, 0.11, 0.1)
-	background.set_anchors_preset(Control.PRESET_FULL_RECT)
-	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(background)
-	var margin := MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	for side in ["left", "right", "bottom", "top"]:
-		margin.add_theme_constant_override("margin_" + side, 10)
-	add_child(margin)
-	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 10)
-	margin.add_child(columns)
-	columns.add_child(_build_bench())
-	columns.add_child(_build_recipes())
+	var columns := UiKit.menu_columns(self)
+	_build_bench(UiKit.menu_panel(columns, SIDE_WIDTH))
+	_build_tiles(UiKit.menu_panel(columns, 0.0))
+	_build_pick(UiKit.menu_panel(columns, PICK_WIDTH))
+	picked = Crafting.RECIPES.keys()[0]
 
 
-func _panel(width: float) -> Array:
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(width, 0)
-	if width <= 0.0:
-		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	LootUI.skin_panel(panel)
-	var margin := MarginContainer.new()
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 14)
-	panel.add_child(margin)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
-	margin.add_child(box)
-	return [panel, box]
-
-
-func _small(text := "", color := Color(1, 1, 1, 0.65)) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.modulate = color
-	label.add_theme_font_size_override("font_size", 13)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return label
-
-
-func _button(text: String, width: float, on_press: Callable) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size = Vector2(width, 48)
-	LootUI.style_button(button, 20)
-	button.pressed.connect(on_press)
-	return button
-
-
-func _build_bench() -> Control:
-	var parts := _panel(SIDE_WIDTH)
-	var box: VBoxContainer = parts[1]
-	var title := Label.new()
-	title.text = "WORKBENCH"
-	HudStyle.style_label(title, 40)
-	box.add_child(title)
-	box.add_child(_small("Turn what you bring home into gear. Parts come from your stash and materials locker (not the free kit). Crafted things aren't found in raid, so they can't be handed in for jobs."))
-	_pips = HBoxContainer.new()
-	_pips.add_theme_constant_override("separation", 4)
-	box.add_child(_pips)
-	_level = Label.new()
-	HudStyle.style_label(_level, 20, HudStyle.BRASS)
-	box.add_child(_level)
+func _build_bench(box: VBoxContainer) -> void:
+	box.add_child(UiKit.heading("WORKBENCH", 40))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	box.add_child(row)
+	var badge := PanelContainer.new()
+	badge.add_theme_stylebox_override("panel", UiKit.box(HudStyle.BRASS, Color.BLACK, 3, 3, 8))
+	row.add_child(badge)
+	_level = UiKit.heading("", 30, HudStyle.DEEP)
+	_level.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
+	badge.add_child(_level)
+	_meter = UiKit.meter(Crafting.max_level(), 1, HudStyle.BRASS, 16.0)
+	_meter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_meter.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_meter)
 	_next = VBoxContainer.new()
-	_next.add_theme_constant_override("separation", 2)
+	_next.add_theme_constant_override("separation", 6)
 	box.add_child(_next)
-	_upgrade = _button("UPGRADE", 0, func() -> void:
+	_upgrade = UiKit.menu_button("UPGRADE", func() -> void:
 		hideout.upgrade_bench()
-		refresh())
+		refresh(), HudStyle.BRASS)
 	_upgrade.name = "UpgradeButton"
 	box.add_child(_upgrade)
-	# (0.38.0, Expeditions) the truck's parts are built here too.
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(spacer)
-	# (0.38.7) the materials locker.
-	box.add_child(_small("Keep crafting materials out of your stash."))
-	var locker := _button("MATERIALS LOCKER", 0, func() -> void: hideout.open_locker())
-	locker.name = "LockerButton"
-	box.add_child(locker)
-	box.add_child(_small("Your way out: build the truck and leave on an expedition."))
-	var truck := _button("THE TRUCK", 0, func() -> void: hideout.open_expedition())
-	truck.name = "TruckButton"
-	box.add_child(truck)
-	return parts[0]
+	# (0.38.7) the materials locker, and (0.38.0, Expeditions) the truck: its parts are built here too.
+	box.add_child(_way("LockerButton", UiKit.picture(PixelIcons.texture("crate", 3), Vector2(58, 0)), "LOCKER", "Materials, out of your stash",
+		func() -> void: hideout.open_locker()))
+	box.add_child(_way("TruckButton", UiKit.picture(load(ExpeditionScreen.PART_PICTURES % "frame"), Vector2(58, 0)), "THE TRUCK", "Your way out of the war",
+		func() -> void: hideout.open_expedition()))
 
 
-func _build_recipes() -> Control:
-	var parts := _panel(0)
-	var box: VBoxContainer = parts[1]
-	var title := Label.new()
-	title.text = "RECIPES"
-	HudStyle.style_label(title, 20, HudStyle.BRASS)
-	box.add_child(title)
+## A card button to another screen: a picture, its name and what it's for.
+func _way(id: String, picture: TextureRect, title: String, about: String, on_press: Callable) -> Button:
+	var button := Button.new()
+	button.name = id
+	button.custom_minimum_size = Vector2(0, 70)
+	UiKit.card_style(button, Color.BLACK)
+	button.pressed.connect(on_press)
+	var row := HBoxContainer.new()
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 8
+	row.offset_right = -8
+	row.offset_bottom = -4
+	row.add_theme_constant_override("separation", 10)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(row)
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if id == "LockerButton" else CanvasItem.TEXTURE_FILTER_PARENT_NODE
+	row.add_child(picture)
+	var words := VBoxContainer.new()
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(words)
+	words.add_child(UiKit.heading(title, 30))
+	words.add_child(UiKit.tiny(about))
+	return button
+
+
+func _build_tiles(box: VBoxContainer) -> void:
+	box.add_child(UiKit.note("RECIPES", HudStyle.BRASS))
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.scroll_deadzone = 8
 	box.add_child(scroll)
-	_rows = VBoxContainer.new()
-	_rows.add_theme_constant_override("separation", 6)
-	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(_rows)
+	var grid := GridContainer.new()
+	grid.columns = TILE_COLUMNS
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	scroll.add_child(grid)
 	for recipe: String in Crafting.RECIPES:
-		times[recipe] = 1
-		_rows.add_child(_build_row(recipe))
-	return parts[0]
+		grid.add_child(_build_tile(recipe))
 
 
-func _build_row(recipe: String) -> Control:
+func _build_tile(recipe: String) -> Button:
 	var info: Dictionary = Crafting.RECIPES[recipe]
 	var id: String = info["makes"]
-	var row := PanelContainer.new()
-	row.name = recipe
-	row.custom_minimum_size = Vector2(0, ROW_HEIGHT)
-	var plate := StyleBoxFlat.new()
-	plate.bg_color = Color(0, 0, 0, 0.35)
-	plate.border_color = Color(ItemDB.color(id), 0.6)
-	plate.set_border_width_all(2)
-	plate.border_width_left = 4
-	plate.set_content_margin_all(8)
-	row.add_theme_stylebox_override("panel", plate)
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 10)
-	row.add_child(line)
-	var picture := TextureRect.new()
-	picture.texture = ItemIcons.get_icon(id)
-	picture.custom_minimum_size = Vector2(72, 64)
-	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.add_child(picture)
-	var text := VBoxContainer.new()
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.alignment = BoxContainer.ALIGNMENT_CENTER
-	line.add_child(text)
-	var label := Label.new()
-	label.text = ItemDB.label(id, int(info["amount"]))
-	HudStyle.style_label(label, 20, ItemDB.color(id))
-	label.add_theme_font_override("font", HudStyle.spaced_font(20))
-	label.clip_text = true
-	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	text.add_child(label)
-	var needs := HFlowContainer.new()
-	needs.add_theme_constant_override("h_separation", 12)
-	text.add_child(needs)
-	# The selector: - count + MAX, then CRAFT.
-	var minus := _button("-", 48, func() -> void: _set_times(recipe, int(times[recipe]) - 1))
-	line.add_child(minus)
-	var count := Label.new()
-	count.custom_minimum_size = Vector2(44, 0)
+	var tile := Button.new()
+	tile.name = recipe
+	tile.toggle_mode = true
+	tile.custom_minimum_size = Vector2(118, 150)
+	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tile.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	UiKit.card_style(tile, Color(ItemDB.color(id), 1.0).darkened(0.45))
+	tile.pressed.connect(func() -> void: pick(recipe))
+	var glow := UiKit.glow(ItemDB.color(id), 0.22, Vector2(0.5, 0.4))
+	glow.set_anchors_preset(Control.PRESET_FULL_RECT)
+	glow.offset_left = 3
+	glow.offset_top = 3
+	glow.offset_right = -3
+	glow.offset_bottom = -5
+	tile.add_child(glow)
+	var body := VBoxContainer.new()
+	body.set_anchors_preset(Control.PRESET_FULL_RECT)
+	body.offset_left = 7
+	body.offset_top = 7
+	body.offset_right = -7
+	body.offset_bottom = -9
+	body.add_theme_constant_override("separation", 3)
+	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.add_child(body)
+	var picture := UiKit.item_picture(id, Vector2(0, 60))
+	picture.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(picture)
+	var title := UiKit.note(ItemDB.display_name(id), ItemDB.color(id))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.two_lines(title)
+	body.add_child(title)
+	var count := UiKit.note("")
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	HudStyle.style_label(count, 30)
-	line.add_child(count)
-	var plus := _button("+", 48, func() -> void: _set_times(recipe, int(times[recipe]) + 1))
-	line.add_child(plus)
-	var most := _button("MAX", 70, func() -> void: _set_times(recipe, maxi(Crafting.times_possible(Profile.stash, recipe, Profile.locker), 1)))
-	line.add_child(most)
-	var craft := _button("CRAFT", 130, func() -> void:
-		if hideout.craft(recipe, int(times[recipe])):
-			times[recipe] = 1
-		refresh())
-	craft.name = "CraftButton"
-	line.add_child(craft)
-	_row_parts[recipe] = {"count": count, "parts": needs, "craft": craft, "minus": minus, "plus": plus, "max": most, "row": row}
-	return row
+	body.add_child(count)
+	_tiles[recipe] = {"tile": tile, "count": count, "body": body}
+	return tile
 
 
-func _set_times(recipe: String, value: int) -> void:
-	times[recipe] = clampi(value, 1, Crafting.MAX_TIMES)
-	_fill_row(recipe)
+func _build_pick(box: VBoxContainer) -> void:
+	var stage := PanelContainer.new()
+	stage.add_theme_stylebox_override("panel", UiKit.box(Color("15171a"), Color.BLACK, 3, 3))
+	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(stage)
+	_pick_glow = PanelContainer.new()
+	_pick_glow.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	_pick_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(_pick_glow)
+	_pick_picture = UiKit.picture(null, Vector2(0, 110))
+	stage.add_child(_pick_picture)
+	_pick_name = UiKit.heading("", 30)
+	UiKit.two_lines(_pick_name)
+	box.add_child(_pick_name)
+	_pick_desc = UiKit.note("", HudStyle.INK_DIM, true)
+	box.add_child(_pick_desc)
+	box.add_child(UiKit.note("NEEDS", HudStyle.BRASS))
+	_pick_needs = GridContainer.new()
+	_pick_needs.columns = 2
+	_pick_needs.add_theme_constant_override("h_separation", 6)
+	_pick_needs.add_theme_constant_override("v_separation", 6)
+	box.add_child(_pick_needs)
+	# The selector: - count + MAX, then CRAFT.
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 6)
+	box.add_child(line)
+	_minus = UiKit.menu_button("-", func() -> void: set_times(times - 1), HudStyle.FACE_HI, 30)
+	_minus.custom_minimum_size.x = 52
+	line.add_child(_minus)
+	_count = UiKit.heading("1", 40)
+	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(_count)
+	_plus = UiKit.menu_button("+", func() -> void: set_times(times + 1), HudStyle.FACE_HI, 30)
+	_plus.custom_minimum_size.x = 52
+	line.add_child(_plus)
+	_most = UiKit.menu_button("MAX", func() -> void: set_times(Crafting.times_possible(Profile.stash, picked, Profile.locker)))
+	_most.custom_minimum_size.x = 70
+	line.add_child(_most)
+	_craft = UiKit.menu_button("CRAFT", func() -> void:
+		if hideout.craft(picked, times):
+			times = 1
+			_pop()
+		refresh(), HudStyle.BRASS, 30, 56)
+	_craft.name = "CraftButton"
+	box.add_child(_craft)
+	box.add_child(UiKit.tiny("From your stash and locker, not the free kit. Crafted things aren't found in raid, so they can't be handed in for jobs.", HudStyle.INK_DIM, true))
+
+
+## The made thing jumps a little.
+func _pop() -> void:
+	_pick_picture.pivot_offset = _pick_picture.size * 0.5
+	var tween := create_tween()
+	tween.tween_property(_pick_picture, "scale", Vector2.ONE * 1.18, 0.07)
+	tween.tween_property(_pick_picture, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Shows `recipe` on the right.
+func pick(recipe: String) -> void:
+	if recipe != picked:
+		times = 1
+	picked = recipe
+	refresh()
+
+
+func set_times(value: int) -> void:
+	times = clampi(value, 1, Crafting.MAX_TIMES)
+	_fill_pick()
 
 
 func open() -> void:
@@ -210,34 +237,33 @@ func open() -> void:
 
 func refresh() -> void:
 	var lv := Profile.bench_level
-	for pip in _pips.get_children():
-		pip.queue_free()
-	for i in Crafting.max_level():
-		var pip := ColorRect.new()
-		pip.custom_minimum_size = Vector2(36, 10)
-		pip.color = HudStyle.BRASS if i < lv else Color(1, 1, 1, 0.15)
-		_pips.add_child(pip)
-	_level.text = "LEVEL %d OF %d" % [lv, Crafting.max_level()]
-	for child in _next.get_children():
-		_next.remove_child(child)
-		child.queue_free()
+	_level.text = "LV %d" % lv
+	_meter.set_meta("filled", lv)
+	_meter.queue_redraw()
+	UiKit.clear(_next)
 	var cost := Crafting.bench_cost(lv + 1)
 	_upgrade.visible = not cost.is_empty()
 	if cost.is_empty():
-		_next.add_child(_small("Top level: every recipe is open."))
+		_next.add_child(UiKit.note("Top level: every recipe is open.", HudStyle.INK_DIM, true))
 	else:
-		_next.add_child(_small("Level %d opens %s. It takes:" % [lv + 1, _opens(lv + 1)]))
-		var money_ok := Profile.money >= int(cost["money"])
-		_next.add_child(_small(ItemDB.money(int(cost["money"])), Color.WHITE if money_ok else HudStyle.BLOOD))
-		var ready := money_ok
-		for part: Array in Crafting.parts_text(Profile.stash, cost["needs"], 1, Profile.locker):
-			var ok: bool = part[1] >= part[2]
-			ready = ready and ok
-			_next.add_child(_small("%s  %d/%d" % [part[0], mini(part[1], part[2]), part[2]], Color.WHITE if ok else HudStyle.BLOOD))
+		_next.add_child(UiKit.note("LEVEL %d OPENS" % (lv + 1), HudStyle.BRASS))
+		_next.add_child(UiKit.note(_opens(lv + 1), HudStyle.INK, true))
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 6)
+		grid.add_theme_constant_override("v_separation", 6)
+		_next.add_child(grid)
+		var ready := Profile.money >= int(cost["money"])
+		grid.add_child(UiKit.need_chip("money", Profile.money, int(cost["money"]), 128))
+		for id: String in cost["needs"]:
+			var have := Crafting.have(Profile.stash, id, Profile.locker)
+			ready = ready and have >= int(cost["needs"][id])
+			grid.add_child(UiKit.need_chip(id, have, int(cost["needs"][id]), 128))
 		_upgrade.text = "UPGRADE TO LEVEL %d" % (lv + 1)
-		_upgrade.modulate.a = 1.0 if ready else 0.6
+		_upgrade.modulate.a = 1.0 if ready else 0.5
 	for recipe: String in Crafting.RECIPES:
-		_fill_row(recipe)
+		_fill_tile(recipe)
+	_fill_pick()
 
 
 ## What a level opens, by name ("Frag Grenade, Foregrip...").
@@ -249,28 +275,36 @@ func _opens(level: int) -> String:
 	return ", ".join(names)
 
 
-func _fill_row(recipe: String) -> void:
+func _fill_tile(recipe: String) -> void:
 	var info: Dictionary = Crafting.RECIPES[recipe]
-	var parts: Dictionary = _row_parts[recipe]
-	var n := int(times[recipe])
+	var parts: Dictionary = _tiles[recipe]
 	var locked := int(info["level"]) > Profile.bench_level
-	(parts["count"] as Label).text = str(n)
-	var flow: HFlowContainer = parts["parts"]
-	for child in flow.get_children():
-		flow.remove_child(child)
-		child.queue_free()
-	var ready := not locked
-	for part: Array in Crafting.parts_text(Profile.stash, info["needs"], n, Profile.locker):
-		var ok: bool = part[1] >= part[2]
-		ready = ready and ok
-		var label := _small("%s %d/%d" % [part[0], mini(part[1], part[2]), part[2]], Color(1, 1, 1, 0.8) if ok else HudStyle.BLOOD)
-		label.autowrap_mode = TextServer.AUTOWRAP_OFF
-		flow.add_child(label)
-	var craft: Button = parts["craft"]
-	craft.disabled = locked
-	craft.text = "LEVEL %d" % int(info["level"]) if locked else "CRAFT"
-	craft.modulate.a = 1.0 if ready else 0.6
-	for key in ["minus", "plus", "max"]:
-		(parts[key] as Button).disabled = locked
-	(parts["minus"] as Button).disabled = locked or n <= 1
-	(parts["row"] as Control).modulate.a = 0.55 if locked else 1.0
+	var can := Crafting.times_possible(Profile.stash, recipe, Profile.locker)
+	var count: Label = parts["count"]
+	count.text = "LEVEL %d" % int(info["level"]) if locked else "CAN MAKE %d" % can if can > 0 else "MISSING PARTS"
+	count.add_theme_color_override("font_color", HudStyle.HAZARD if locked else UiKit.CLAIM_GREEN if can > 0 else HudStyle.INK_DIM)
+	(parts["tile"] as Button).set_pressed_no_signal(recipe == picked)
+	(parts["body"] as Control).modulate.a = 0.45 if locked else 1.0 if can > 0 else 0.7
+
+
+func _fill_pick() -> void:
+	var info: Dictionary = Crafting.RECIPES[picked]
+	var id: String = info["makes"]
+	var locked := int(info["level"]) > Profile.bench_level
+	UiKit.clear(_pick_glow)
+	_pick_glow.add_child(UiKit.glow(ItemDB.color(id), 0.4))
+	_pick_picture.texture = ItemIcons.get_icon(id)
+	_pick_name.text = ItemDB.label(id, int(info["amount"]) * times)
+	_pick_name.add_theme_color_override("font_color", ItemDB.color(id))
+	_pick_desc.text = ItemDB.description(id)
+	UiKit.clear(_pick_needs)
+	for need: String in info["needs"]:
+		_pick_needs.add_child(UiKit.need_chip(need, Crafting.have(Profile.stash, need, Profile.locker), int(info["needs"][need]) * times, 146))
+	var ready := not locked and Crafting.has_parts(Profile.stash, info["needs"], times, Profile.locker)
+	_count.text = str(times)
+	_minus.disabled = locked or times <= 1
+	_plus.disabled = locked or times >= Crafting.MAX_TIMES
+	_most.disabled = locked
+	_craft.disabled = locked
+	_craft.text = "NEEDS LEVEL %d" % int(info["level"]) if locked else "CRAFT"
+	_craft.modulate.a = 1.0 if ready or locked else 0.5   # (still pressable: it says what's missing)

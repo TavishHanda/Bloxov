@@ -343,7 +343,8 @@ def pipe(path, r, col, name="pipe"):
     return finish(bm, col, name=name)
 
 
-def export(name):
+def shade():
+    """darkens the corners (vertex colours) of everything built so far; returns how many triangles there are"""
     V = []
     F = []
     for o in parts:
@@ -378,6 +379,11 @@ def export(name):
                 a = 1 - 0.38 * hit / tot
                 at.data[li].color_srgb = (a, a, a, 1)
         me.color_attributes.active_color = at
+    return tri
+
+
+def export(name):
+    tri = shade()
     bpy.ops.object.select_all(action="SELECT")
     bpy.context.view_layer.objects.active = parts[0]
     bpy.ops.object.join()

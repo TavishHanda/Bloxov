@@ -38,6 +38,26 @@ var _vault_tilt := 0.0
 var is_crouching := false
 ## Lying prone (is_crouching stays true too, so everything quiet/steady about crouching applies).
 var is_prone := false
+## Switching stance takes a moment, longer the more you spam it (0.40.84, owner picked it). Only what you press is
+## held back: going down, a ladder, a vault or the water change your stance at once.
+enum { STAND, CROUCH, PRONE }
+## Seconds until you can switch again: crouching or standing up from it, going prone, getting up from prone.
+const STANCE_TIME_CROUCH := 0.25
+const STANCE_TIME_DOWN := 0.6
+const STANCE_TIME_UP := 0.8
+## By how many switches in a row (the last one repeats). The row ends after STANCE_REST seconds without one.
+const STANCE_SLOWING: Array[float] = [1.0, 1.0, 1.5, 2.0, 2.5]
+const STANCE_REST := 1.5
+## Switches in a row, seconds left of this one, seconds since it ended, and what was pressed meanwhile (-1 = nothing).
+var _stance_row := 0
+var _stance_left := 0.0
+var _stance_idle := STANCE_REST
+var _stance_next := -1
+## The eyes' move to the new height: where from, how far in (seconds) and how long it takes. Going down takes the
+## plain time however much you spam (eyes left high over a body already down would see over cover); rising slows.
+var _eye_from := 0.0
+var _eye_t := 0.0
+var _eye_time := 0.0
 var _vault_t := 0.0
 var _vault_duration := 0.0
 var _vault_crouch_after := false
@@ -104,6 +124,66 @@ func set_crouching(crouch: bool) -> void:
 		return
 	is_crouching = crouch
 	_set_capsule()
+
+
+func stance() -> int:
+	return PRONE if is_prone else (CROUCH if is_crouching else STAND)
+
+
+## The crouch key: down to a crouch, or up from it (from prone, up to a crouch).
+func press_crouch() -> void:
+	var now := _stance_next if _stance_next >= 0 else stance()
+	request_stance(STAND if now == CROUCH else CROUCH)
+
+
+## The prone key: lie down, or get up.
+func press_prone() -> void:
+	var now := _stance_next if _stance_next >= 0 else stance()
+	request_stance(STAND if now == PRONE else PRONE)
+
+
+## Changes stance if the last switch is over, else as soon as it is (the last press counts). False while waiting.
+func request_stance(want: int) -> bool:
+	if _stance_left > 0.0:
+		_stance_next = -1 if want == stance() else want
+		return false
+	_stance_next = -1
+	var was := stance()
+	var eye := head.position.y
+	match want:
+		PRONE:
+			set_prone(true)
+		CROUCH:
+			set_crouching(true)
+		STAND:
+			if is_prone:
+				set_prone(false)
+			else:
+				set_crouching(false)
+	if stance() == was:
+		return true   # (no room, or not here: nothing happened, so nothing to wait for)
+	_stance_row = _stance_row + 1 if _stance_idle < STANCE_REST else 1
+	var slowing := STANCE_SLOWING[mini(_stance_row, STANCE_SLOWING.size()) - 1]
+	var plain := STANCE_TIME_DOWN if stance() == PRONE else (STANCE_TIME_UP if was == PRONE else STANCE_TIME_CROUCH)
+	_stance_left = plain * slowing
+	_stance_idle = 0.0
+	_eye_from = eye
+	_eye_t = 0.0
+	_eye_time = plain if stance() > was else _stance_left
+	return true
+
+
+func _update_stance(delta: float) -> void:
+	_eye_t += delta
+	if downed or out_of_fight():
+		_stance_next = -1
+		_eye_time = 0.0
+	if _stance_left > 0.0:
+		_stance_left -= delta
+	else:
+		_stance_idle += delta
+	if _stance_left <= 0.0 and _stance_next >= 0:
+		request_stance(_stance_next)
 
 
 ## Z: lie down, or get up (standing if there's room, else crouched).
@@ -646,8 +726,8 @@ func _update_camera_motion(delta: float, shake: float) -> void:
 	_vault_tilt = lerpf(_vault_tilt, vault_target, minf(delta * 14.0, 1.0))
 	bob.y -= _vault_tilt * 0.08
 	_cam_bob = _cam_bob.lerp(bob, minf(delta * 12.0, 1.0))
-	_step_ease = minf(_step_ease, 0.7)
-	_step_ease = move_toward(_step_ease, 0.0, delta * maxf(_step_ease * 9.0, 0.6))
+	_step_ease = clampf(_step_ease, -0.7, 0.7)
+	_step_ease = move_toward(_step_ease, 0.0, delta * maxf(absf(_step_ease) * 9.0, 0.6))
 	camera.position = _cam_bob - Vector3(0.0, _step_ease, 0.0)
 
 	var tilt := deg_to_rad(-_move_input.x * strafe_tilt) + deg_to_rad(4.0) * _vault_tilt

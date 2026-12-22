@@ -14,26 +14,27 @@ edit the item database, then re-run the script (don't edit this file by hand).
 | Viper (`viper`) | Weapon | Uncommon | 2×1 | 1 | $6,500 | secondary slot; semi-auto; 24 dmg, 200 rpm, 7-round mag, pistol ammo; damage drops to 60% from 15 to 40 m; attachment slots: barrel, sight | Heavy sidearm. Hits almost twice as hard as the Stinger, holds 7 and kicks. |
 | Hound (`ak`) | Weapon | Uncommon | 4×2 | 1 | $12,500 | primary slot; full-auto; 25 dmg, 550 rpm, 30-round mag, rifle ammo; damage drops to 65% from 30 to 80 m; attachment slots: scope, barrel, grip, mag | Old army rifle, full auto. Hits hard, kicks harder. |
 | Hornet (`hornet`) | Weapon | Uncommon | 3×2 | 1 | $14,000 | primary slot; full-auto; 22 dmg, 700 rpm, 30-round mag, smg ammo; damage drops to 55% from 10 to 30 m; attachment slots: scope, barrel, grip, mag | Heavier SMG. Fires slower than the Wasp but hits harder. |
-| Brawler (`brawler`) | Weapon | Uncommon | 4×1 | 1 | $15,000 | primary slot; semi-auto; 8 pellets x 12 dmg, 120 rpm, 8-round mag, shells; damage drops to 40% from 12 to 30 m; attachment slots: barrel, grip, sight | Semi-auto shotgun. No pump: it fires as fast as you click. Wider spread than the Mauler. |
+| Brawler (`brawler`) | Weapon | Uncommon | 4×1 | 1 | $15,000 | primary slot; semi-auto; 8 pellets x 12 dmg, 120 rpm, 8-round mag, shells; damage drops to 40% from 12 to 30 m; attachment slots: barrel, grip, sight | Semi-auto shotgun. No pump, so it fires faster than the Mauler and holds more. Wider spread, weaker pellets. |
 | Lancer (`sniper`) | Weapon | Uncommon | 5×1 | 1 | $18,000 | primary slot; semi-auto; 70 dmg, 40 rpm, 5-round mag, sniper ammo; damage drops to 92% from 80 to 200 m; attachment slots: scope, barrel, grip, mag | Bolt-action sniper rifle. Two body shots, or one to a bare head. Terrible from the hip. |
+| Jolt (`jolt`) | Weapon | Rare | 2×1 | 1 | $12,000 | secondary slot; semi-auto; 34 dmg, 240 rpm, 6-round mag, pistol ammo; damage drops to 65% from 20 to 50 m; attachment slots: barrel, sight | Heavy revolver. Six slow, hard shots, the best pistol there is. Volt keeps one for anyone who gets close. |
 | Talon (`talon`) | Weapon | Rare | 5×1 | 1 | $26,000 | primary slot; semi-auto; 90 dmg, 44 rpm, 5-round mag, sniper ammo; damage drops to 85% from 80 to 200 m; attachment slots: scope, barrel, grip, mag | Heavy bolt-action sniper rifle. Hits much harder than the Lancer: one to the head goes through an Old Helmet. |
 | Reaper (`reaper`) | Weapon | Epic | 4×2 | 1 | $30,000 | primary slot; full-auto; 28 dmg, 650 rpm, 30-round mag, rifle ammo; damage drops to 65% from 30 to 80 m; attachment slots: scope, barrel, grip, mag | Site Zero's own rifle. Takes Hound rounds, shoots straighter and faster. Only Raijin carries one. |
 | Arclight (`arclight`) | Weapon | Epic | 5×1 | 1 | $30,000 | primary slot; semi-auto; 95 dmg, 48 rpm, 6-round mag, sniper ammo; damage drops to 85% from 80 to 200 m; attachment slots: scope, barrel, grip, mag; only from one-off finds:  | Volt's own bolt-action rifle. Its headshots go through a Combat Helmet, it holds six, quicker to aim and to work the bolt. Only Volt carries one. |
 | Taped Grip (`taped_grip`) | Attachment | Common | 1×1 | 1 | $400 | fits Hound, Mutt, Reaper, Wasp, Mauler, Lancer, Hornet, Brawler, Arclight, Talon; recoil x0.9, recoil_yaw x0.9 | A block of wood taped under the barrel. A little less kick. |
 | Fast Mag (`fast_mag`) | Attachment | Common | 1×1 | 1 | $500 | fits Hound, Mutt, Reaper, Wasp, Lancer, Hornet, Arclight, Talon; reload x0.85 | A mag with a pull tab. Same size, 15% quicker to reload. |
-| Muzzle Brake (`muzzle_brake`) | Attachment | Common | 1×1 | 1 | $600 | fits Hound, Mutt, Reaper, Stinger, Wasp, Lancer, Viper, Hornet, Arclight, Talon; recoil x0.92, recoil_yaw x0.92, noise x1.15 | Vents the blast sideways. Less kick, but your shots are louder. |
-| Red Dot (`red_dot`) | Attachment | Uncommon | 1×1 | 1 | $500 | fits Hound, Mutt, Reaper, Stinger, Wasp, Mauler, Lancer, Viper, Hornet, Brawler, Arclight, Talon; ads_time x0.9, ads_fov x0.92 | Small sight with a red dot. Quicker to aim, a little more zoom. |
+| Muzzle Brake (`muzzle_brake`) | Attachment | Common | 1×1 | 1 | $600 | fits Hound, Mutt, Reaper, Stinger, Wasp, Lancer, Viper, Jolt, Hornet, Arclight, Talon; recoil x0.92, recoil_yaw x0.92, noise x1.15 | Vents the blast sideways. Less kick, but your shots are louder. |
+| Red Dot (`red_dot`) | Attachment | Uncommon | 1×1 | 1 | $500 | fits Hound, Mutt, Reaper, Stinger, Wasp, Mauler, Lancer, Viper, Jolt, Hornet, Brawler, Arclight, Talon; ads_time x0.9, ads_fov x0.92 | Small sight with a red dot. Quicker to aim, a little more zoom. |
 | Choke (`choke`) | Attachment | Uncommon | 1×1 | 1 | $700 | fits Mauler, Brawler; pellet_spread x0.85 | Shotgun muzzle. Keeps the pellets tighter. |
 | Foregrip (`foregrip`) | Attachment | Uncommon | 1×1 | 1 | $800 | fits Hound, Mutt, Reaper, Wasp, Mauler, Lancer, Hornet, Brawler, Arclight, Talon; recoil x0.82, recoil_yaw x0.82 | Something to hold on to. Less kick. |
-| Holo Sight (`holo_sight`) | Attachment | Uncommon | 1×1 | 1 | $1,200 | fits Hound, Mutt, Reaper, Stinger, Wasp, Mauler, Lancer, Viper, Hornet, Brawler, Arclight, Talon; ads_time x0.85, ads_fov x0.92, spread x0.95 | A better sight. Quicker to aim than a red dot, and steadier aimed. |
+| Holo Sight (`holo_sight`) | Attachment | Uncommon | 1×1 | 1 | $1,200 | fits Hound, Mutt, Reaper, Stinger, Wasp, Mauler, Lancer, Viper, Jolt, Hornet, Brawler, Arclight, Talon; ads_time x0.85, ads_fov x0.92, spread x0.95 | A better sight. Quicker to aim than a red dot, and steadier aimed. |
 | Extended Mag (`ext_mag`) | Attachment | Rare | 1×1 | 1 | $1,200 | fits Hound, Mutt, Reaper, Wasp, Lancer, Hornet, Arclight, Talon; mag x1.5, reload x1.1 | Holds more rounds. Slower to reload. |
 | 4x Scope (`scope_4x`) | Attachment | Rare | 2×1 | 1 | $1,500 | fits Hound, Mutt, Reaper, Wasp, Lancer, Hornet, Arclight, Talon; ads_time x1.2, ads_fov = 30.0 | Brings far targets close. Slower to aim. |
-| Suppressor (`suppressor`) | Attachment | Rare | 2×1 | 1 | $1,800 | fits Hound, Mutt, Reaper, Stinger, Wasp, Lancer, Viper, Hornet, Arclight, Talon; noise x0.5, recoil x0.95, recoil_yaw x0.95 | Your shots are heard half as far. A little less kick. |
+| Suppressor (`suppressor`) | Attachment | Rare | 2×1 | 1 | $1,800 | fits Hound, Mutt, Reaper, Stinger, Wasp, Lancer, Viper, Jolt, Hornet, Arclight, Talon; noise x0.5, recoil x0.95, recoil_yaw x0.95 | Your shots are heard half as far. A little less kick. |
 | Full Choke (`full_choke`) | Attachment | Epic | 1×1 | 1 | $2,000 | fits Mauler, Brawler; pellet_spread x0.75 | The tightest shotgun muzzle. Pellets stay together much farther. |
 | Tactical Grip (`tactical_grip`) | Attachment | Epic | 1×1 | 1 | $2,500 | fits Hound, Mutt, Reaper, Wasp, Mauler, Lancer, Hornet, Brawler, Arclight, Talon; recoil x0.75, recoil_yaw x0.75, ads_time x0.95 | The best grip there is. Much less kick, a little quicker to aim. |
 | 8x Scope (`scope_8x`) | Attachment | Epic | 2×1 | 1 | $3,000 | fits Lancer, Arclight, Talon; ads_time x1.3, ads_fov = 14.0 | A sniper's scope. Huge zoom, slow to aim. |
 | Drum Mag (`drum_mag`) | Attachment | Epic | 2×2 | 1 | $3,000 | fits Hound, Mutt, Reaper, Wasp, Lancer, Hornet, Arclight, Talon; mag x2.0, reload x1.25, ads_time x1.1 | Twice the rounds. Heavy: slower to reload and to aim. |
-| Heavy Suppressor (`heavy_suppressor`) | Attachment | Epic | 2×1 | 1 | $4,000 | fits Hound, Mutt, Reaper, Stinger, Wasp, Lancer, Viper, Hornet, Arclight, Talon; noise x0.4, recoil x0.88, recoil_yaw x0.88, ads_time x1.05 | Long, fat and quiet. Heard less than half as far, less kick, a little slower to aim. |
+| Heavy Suppressor (`heavy_suppressor`) | Attachment | Epic | 2×1 | 1 | $4,000 | fits Hound, Mutt, Reaper, Stinger, Wasp, Lancer, Viper, Jolt, Hornet, Arclight, Talon; noise x0.4, recoil x0.88, recoil_yaw x0.88, ads_time x1.05 | Long, fat and quiet. Heard less than half as far, less kick, a little slower to aim. |
 | Light Armor (`armor_light`) | Armor | Uncommon | 3×3 | 1 | $7,500 | -20% damage taken | Soft vest. Takes the edge off a hit. |
 | Heavy Armor (`armor_heavy`) | Armor | Rare | 3×3 | 1 | $20,000 | -40% damage taken | Plated vest. Stops a lot. |
 | Assault Armor (`armor_assault`) | Armor | Epic | 3×3 | 1 | $35,000 | -50% damage taken; only from one-off finds:  | Site Zero plate carrier. The best armor there is. Only off Raijin. |
@@ -44,11 +45,11 @@ edit the item database, then re-run the script (don't edit this file by hand).
 | Medium Backpack (`backpack_medium`) | Backpack | Uncommon | 3×3 | 1 | $4,500 | 5×4 storage | Hiking pack with room for a good haul. |
 | Large Backpack (`backpack_large`) | Backpack | Rare | 4×4 | 1 | $10,000 | 6×5 storage | Big army rucksack. Carry everything home. |
 | Raid Pack (`backpack_raid`) | Backpack | Epic | 4×4 | 1 | $18,000 | 7×6 storage; only from one-off finds:  | Raijin's own pack. Nothing carries more. |
-| Pistol Rounds (`pistol_ammo`) | Ammo | Common | 1×1 | 50 | $10 | full stack $500 | Pistol rounds for the Stinger and the Viper. Loaded when you reload. |
+| Pistol Rounds (`pistol_ammo`) | Ammo | Common | 1×1 | 50 | $10 | full stack $500 | Pistol rounds for the Stinger, the Viper and the Jolt. Loaded when you reload. |
 | SMG Rounds (`smg_ammo`) | Ammo | Common | 1×1 | 90 | $10 | full stack $900 | Small rounds for the Wasp and the Hornet. Loaded when you reload. |
 | Rifle Rounds (`rifle_ammo`) | Ammo | Common | 1×1 | 120 | $15 | full stack $1,800 | Rifle rounds for the Mutt, the Hound and the Reaper. Loaded when you reload. |
 | Shotgun Shells (`shells`) | Ammo | Common | 1×1 | 30 | $30 | full stack $900 | Buckshot for the Mauler and the Brawler. Loaded one at a time. |
-| Sniper Rounds (`sniper_ammo`) | Ammo | Uncommon | 1×1 | 30 | $75 | full stack $2,250 | Long rounds for the Lancer and the Talon. Loaded when you reload. |
+| Sniper Rounds (`sniper_ammo`) | Ammo | Uncommon | 1×1 | 30 | $75 | full stack $2,250 | Long rounds for the Lancer, the Talon and the Arclight. Loaded when you reload. |
 | Bandage (`bandage`) | Healing | Common | 1×1 | 5 | $500 | heals 25 over 2 s | Patches up a little health. Quick to use. |
 | Painkillers (`painkillers`) | Healing | Uncommon | 1×1 | 6 | $900 | heals 15 over 1 s | A few pills. Takes the edge off, fast. |
 | Medkit (`medkit`) | Healing | Uncommon | 2×1 | 3 | $2,000 | heals 70 over 4 s | Field kit. Heals a lot, takes a while. |
@@ -66,7 +67,7 @@ edit the item database, then re-run the script (don't edit this file by hand).
 | Duct Tape (`duct_tape`) | Valuable | Common | 1×1 | 1 | $300 |  | Fixes everything. Sells well. |
 | Ration Pack (`ration`) | Valuable | Uncommon | 1×1 | 1 | $700 |  | Novarran army meal. Tastes like cardboard, sells like gold. |
 | Old Phone (`phone`) | Valuable | Uncommon | 1×1 | 1 | $800 |  | Cracked screen, still works. Someone wants the parts. |
-| Med Parts (`med_supplies`) | Valuable | Uncommon | 1×1 | 1 | $800 |  | Crafting part: gauze, syringes, pills. Make bandages and medkits at the workbench, or sell them to clinics. |
+| Med Parts (`med_supplies`) | Valuable | Uncommon | 1×1 | 1 | $800 |  | Crafting part: gauze, syringes, pills. Make bandages and medkits at the workbench, or sell them to Supreme. |
 | Raider Dog Tag (`dog_tag`) | Valuable | Uncommon | 1×1 | 1 | $900 | only from one-off finds:  | Taken off a Raider. Proof of a kill, and traders pay for it. |
 | Fuel Can (`fuel_can`) | Valuable | Uncommon | 2×2 | 1 | $900 |  | Half full. Every generator in Bloxov wants it. |
 | Powder Tin (`gunpowder`) | Valuable | Uncommon | 1×1 | 1 | $1,000 |  | A tin of gunpowder. Keep it away from fire. |
@@ -85,7 +86,7 @@ edit the item database, then re-run the script (don't edit this file by hand).
 | Exion Orders (`intel_exion`) | Valuable | Epic | 1×1 | 1 | $8,500 |  | Sealed orders with the Brotherhood's X1 mark. Dangerous to carry, worth a fortune. |
 | Bon's Dog Tag (`bon_tag`) | Valuable | Epic | 1×1 | 1 | $9,000 | only from one-off finds:  | Bon's own tag. Everyone in Bloxov will want to see this. |
 | Antique Vase (`vase`) | Valuable | Epic | 2×2 | 1 | $9,000 |  | Old and fragile. Don't drop it. |
-| Graphics Card (`gpu`) | Valuable | Epic | 2×1 | 1 | $10,000 |  | A high-end graphics card. Worth more than most guns. |
+| Graphics Card (`gpu`) | Valuable | Epic | 2×1 | 1 | $10,000 |  | A high-end graphics card. Worth as much as a good gun. |
 | Bloxov's Dog Tag (`bloxov_tag`) | Valuable | Epic | 1×1 | 1 | $12,000 | only from one-off finds:  | Black and gold. He wasn't supposed to lose it. |
 | Subject 09 File: Intake (`nine_file_1`) | Valuable | Legendary | 1×1 | 1 | $0 | only from one-off finds: 100% in LabWing_Safe6 | Site Zero intake record, page one of three. Subject 09: Brotherhood conscript, volunteered for the program, memory wiped on arrival. 'Strong, quiet, asks nothing.' Bring all three files out to unlock NINE. |
 | Subject 09 File: Trials (`nine_file_2`) | Valuable | Legendary | 1×1 | 1 | $0 | only from one-off finds: 100% in LabWing_Crate7 | Trial log, page two of three. Subject 09 ran the ring for six hours without stopping and lifted the gate the guards couldn't. In the margin: 'It has started asking questions.' Bring all three files out to unlock NINE. |
@@ -94,7 +95,7 @@ edit the item database, then re-run the script (don't edit this file by hand).
 | Rare Crystal (`crystal`) | Valuable | Legendary | 1×1 | 1 | $18,000 |  | Nobody knows where these come from. Everyone wants one. |
 | Golden Toilet (`golden_toilet`) | Valuable | Legendary | 2×3 | 1 | $50,000 | only from one-off finds: 3% in Bank_Safe1, 3% in Bank_Safe2 | Yes, really. |
 | Storm Cell (`storm_cell`) | Valuable | Legendary | 1×2 | 1 | $60,000 | only from one-off finds:  | The power cell that once ran the whole park. Still humming. Volt never lets it out of his reach. |
-| Holy Grail (`holy_grail`) | Valuable | Legendary | 2×2 | 1 | $75,000 | only from one-off finds: 3% in Bank_Safe1, 3% in Bank_Safe2, 1% in Bunker_Safe1, 1% in Bunker_Safe2, 1% in Bunker_Safe3, 1% in Bunker_Safe4 | The most valuable thing in Bloxov. Only ever seen in the town hall and the bank vault. |
+| Holy Grail (`holy_grail`) | Valuable | Legendary | 2×2 | 1 | $75,000 | only from one-off finds: 3% in Bank_Safe1, 3% in Bank_Safe2, 1% in Bunker_Safe1, 1% in Bunker_Safe2, 1% in Bunker_Safe3, 1% in Bunker_Safe4 | One of the most valuable things in Bloxov. Only ever seen in the town hall and the bank vault. |
 | The Formula (`formula`) | Valuable | Legendary | 1×2 | 1 | $100,000 | only from one-off finds:  | What Site Zero was built to make. Raijin never lets it out of his sight. |
 
 Nothing wears out for now: durability (armor, helmets, keys, guns) is its own update later (owner).

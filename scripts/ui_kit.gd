@@ -234,3 +234,133 @@ static func card_style(b: Button, edge: Color, face := PANEL_DARK) -> void:
 		b.add_theme_stylebox_override(state, s)
 	b.text = ""
 	b.focus_mode = Control.FOCUS_NONE
+
+
+## A name too long for its space wraps onto a second line instead of being cut off (0.40.82, playtest: "Stash upgrade
+## (+10 rows)" read "ash upgrade (+10 ..."). Chosen over scrolling text: readable at a glance, and phones have no hover.
+## Only something longer than two lines still ends in "...".
+static func two_lines(label: Label) -> void:
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.max_lines_visible = 2
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+
+
+# --- Whole menu screens (0.40.87: the workbench, the truck and the materials locker) ------------------------------
+## The dark backdrop under the top bar and a row to put the screen's columns in.
+static func menu_columns(screen: Control) -> HBoxContainer:
+	screen.set_anchors_preset(Control.PRESET_FULL_RECT)
+	screen.offset_top = 56
+	screen.mouse_filter = Control.MOUSE_FILTER_STOP
+	var background := ColorRect.new()
+	background.color = Color(0.08, 0.09, 0.1)
+	background.set_anchors_preset(Control.PRESET_FULL_RECT)
+	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.add_child(background)
+	var edge := MarginContainer.new()
+	edge.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for side in ["left", "right", "bottom", "top"]:
+		edge.add_theme_constant_override("margin_" + side, 10)
+	screen.add_child(edge)
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 10)
+	edge.add_child(columns)
+	return columns
+
+
+## A gunmetal column in one of those rows, `width` wide (0 = takes what's left). Returns the box to fill.
+static func menu_panel(columns: Control, width: float) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(width, 0)
+	if width <= 0.0:
+		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	LootUI.skin_panel(panel)
+	columns.add_child(panel)
+	return margin(panel, 14)
+
+
+## A menu button in the pixel font, tall enough for a thumb.
+static func menu_button(text: String, on_press: Callable, face := HudStyle.FACE_HI, size := 20, height := 48.0) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(0, height)
+	LootUI.style_button(b, size, face)
+	b.pressed.connect(on_press)
+	return b
+
+
+## Small print (the tiny stencil caps), one line unless `wrap`.
+static func tiny(text: String, color := HudStyle.INK_DIM, wrap := false) -> Label:
+	var label := Label.new()
+	label.text = text.to_upper()
+	label.add_theme_font_override("font", HudStyle.label_font())
+	label.add_theme_font_size_override("font_size", 8)
+	label.add_theme_color_override("font_color", color)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if wrap:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return label
+
+
+## An item's picture on nothing, at most `size` big.
+static func item_picture(id: String, size: Vector2) -> TextureRect:
+	return picture(ItemIcons.get_icon(id), size)
+
+
+static func picture(texture: Texture2D, size: Vector2) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = texture
+	r.custom_minimum_size = size
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+
+## One thing something costs: its picture, its name, how many you have of how many it takes, and a bar that fills up
+## as you collect them. Green once you have enough. `id` "money" shows cash.
+static func need_chip(id: String, have: int, need: int, width := 104.0) -> PanelContainer:
+	var ok := have >= need
+	var cash := id == "money"
+	var chip := PanelContainer.new()
+	chip.name = id
+	chip.custom_minimum_size = Vector2(width, 0)
+	var face := box(HudStyle.DEEP.lerp(HudStyle.LIFE, 0.12) if ok else HudStyle.DEEP, HudStyle.LIFE.darkened(0.35) if ok else Color.BLACK, 2, 2, 6)
+	face.content_margin_top = 4
+	face.content_margin_bottom = 4
+	chip.add_theme_stylebox_override("panel", face)
+	chip.tooltip_text = "Money" if cash else ItemDB.display_name(id)
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 3)
+	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.add_child(rows)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 6)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rows.add_child(line)
+	if cash:
+		line.add_child(PixelIcons.rect("cash", 2))
+	else:
+		line.add_child(item_picture(id, Vector2(30, 28)))
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", 0)
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(words)
+	var short := "Money" if cash else ItemDB.short_name(id)
+	if short.length() > 9:
+		short = short.get_slice(" ", short.get_slice_count(" ") - 1)   # ("Car Battery" -> "Battery": the picture says the rest)
+	var title := tiny(short)
+	title.clip_text = true
+	words.add_child(title)
+	words.add_child(note(ItemDB.money(need) if cash else "%d/%d" % [mini(have, need), need], CLAIM_GREEN if ok else HudStyle.INK))
+	rows.add_child(bar(float(have) / maxi(need, 1), CLAIM_GREEN if ok else HudStyle.BRASS, 7.0))
+	return chip
+
+
+## Empties a container right away (so a refill never shows both).
+static func clear(parent: Node) -> void:
+	for child in parent.get_children():
+		parent.remove_child(child)
+		child.queue_free()

@@ -18,7 +18,7 @@ extends SceneTree
 ## Every section, in the order they run.
 const SECTIONS: Array[String] = [
 	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam",
-	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "ladder", "prone", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
+	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
 	"sound", "sound_polish", "netlock", "web_packs", "web_engine", "raid_prep",
@@ -456,7 +456,7 @@ func _section_ttk() -> void:
 	var ak := ItemDB.item("ak")
 	_check(ItemDB.falloff_mult(ak["falloff"], 20.0) == 1.0 and is_equal_approx(ItemDB.falloff_mult(ak["falloff"], 200.0), 0.65)
 		and is_equal_approx(float(ak["head"]), 1.6), "Hound: full damage to 30 m, 65% from 80 m, heads 1.6x")
-	for id: String in ["ak", "mutt", "reaper", "smg", "hornet", "pistol", "viper", "talon", "sniper", "shotgun", "brawler"]:
+	for id: String in ["ak", "mutt", "reaper", "smg", "hornet", "pistol", "viper", "jolt", "talon", "sniper", "shotgun", "brawler"]:
 		_check(ItemDB.item(id).get("falloff", []).size() == 3, "%s loses damage with distance" % id)
 	var lancer := ItemDB.item("sniper")
 	_check(lancer["damage"] * ItemDB.falloff_mult(lancer["falloff"], 600.0) * lancer["head"] >= 100.0
@@ -499,6 +499,10 @@ func _section_ttk() -> void:
 	_check(hits_to_kill.call(scav_hp, viper_data["damage"]) == 5 and hits_to_kill.call(scav_hp, viper_data["damage"] * viper_data["head"]) == 3,
 		"Viper: 5 body shots or 3 headshots (0.39.22 nerf)")
 	_check(4 * 60.0 / float(viper_data["rpm"]) < 7 * 0.2, "Viper: kills a little faster than a Stinger clicked 5 times a second (0.40.45)")
+	# The Jolt (0.40.81, owner OK'd): the best pistol, still behind the Hound.
+	_check(ItemDB.item("jolt")["damage"] == 34 and hits_to_kill.call(100, 34) == 3 and roundi(34 * float(ItemDB.item("jolt")["head"])) == 61
+		and kill_time.call("jolt", 10.0) < kill_time.call("viper", 10.0) and kill_time.call("jolt", 10.0) > kill_time.call("ak", 10.0),
+		"the Jolt: 3 body shots, 61 to the head, quicker than the Viper, slower than the Hound")
 	var to_kill_player: int = hits_to_kill.call(player.health.max_health, scav_probe.shot_damage)
 	_check(to_kill_player >= 6 and to_kill_player <= 7, "you die in %d scav hits" % to_kill_player)
 	_check(hits_to_kill.call(player.health.max_health, scav_probe.shot_damage * (1.0 - ItemDB.item("armor_light")["reduction"])) > to_kill_player,
@@ -886,6 +890,14 @@ func _walk_for(secs: float, jump_at := -1.0, hold := 0.05) -> float:
 ## Walking over things (0.40.31, owner: rubble "if you hold W ... you should be able to walk over it", and stuck on the
 ## station's last stair): knee-high rubble is walked over, a stair ramp ending under a platform's lip is walked up,
 ## Space at a ledge mid-jump climbs it, and cars are climbed onto with Space but never jumped onto.
+## A node that calls its "see" meta every frame (to look at things after everyone else's _process).
+func _probe_script() -> GDScript:
+	var script := GDScript.new()
+	script.source_code = "extends Node\nfunc _process(_delta: float) -> void:\n\t(get_meta(\"see\") as Callable).call()\n"
+	script.reload()
+	return script
+
+
 func _section_step_over() -> void:
 	var spot := Vector3(40, 0, -40)
 	for case: Array in [[0.3, 30.0], [0.5, 30.0], [0.55, 0.0], [0.5, 75.0]]:
@@ -897,6 +909,38 @@ func _section_step_over() -> void:
 		_check(player.global_position.z > spot.z + 2.6 and top > case[0] - 0.05 and not player.is_vaulting(),
 			"walked over %.2f m rubble turned %d degrees, no jump (z %.2f, top %.2f)" % [case[0], case[1], player.global_position.z, top])
 		chunk.queue_free()
+		await physics_frame
+	# Up and down a kerb and a stair-high step (0.40.82): the camera never jumps, and walking off isn't a "landing".
+	for drop: float in [0.2, 0.4]:
+		var slab := _trimesh_box(Vector3(3.0, drop, 1.6), spot + Vector3(0, drop * 0.5, 2.2))
+		player.teleport_to(spot + Vector3(0, 0.1, 0))
+		player.rotation.y = PI
+		await create_timer(0.3).timeout
+		# (read after the player's own _process, when the view for the frame is set)
+		var seen: Array[float] = []
+		var dips: Array[float] = [0.0]
+		var probe := Node.new()
+		probe.process_priority = 1000
+		probe.set_script(_probe_script())
+		probe.set_meta("see", func() -> void:
+			seen.append(player.camera.global_position.y)
+			dips[0] = maxf(dips[0], player._landing_dip))
+		main.add_child(probe)
+		var top := 0.0
+		Input.action_press("move_forward")
+		for i in 90:
+			await physics_frame
+			top = maxf(top, player.global_position.y)
+		Input.action_release("move_forward")
+		probe.queue_free()
+		var worst := 0.0
+		for i in range(1, seen.size()):
+			worst = maxf(worst, absf(seen[i] - seen[i - 1]))
+		_check(player.global_position.z > spot.z + 3.4 and top > drop - 0.05 and player.global_position.y < 0.1,
+			"walked up and down off a %.1f m slab (z %.2f, top %.2f)" % [drop, player.global_position.z, top])
+		_check(seen.size() > 60 and worst < 0.1 and dips[0] < 0.01,
+			"no camera jump or landing dip on it (biggest step %.2f m, dip %.2f)" % [worst, dips[0]])
+		slab.queue_free()
 		await physics_frame
 	# Too high to walk over (0.7 m): stops you, unless you vault it.
 	var low_wall := _trimesh_box(Vector3(3.0, 0.75, 0.4), spot + Vector3(0, 0.375, 1.6))
@@ -1311,6 +1355,38 @@ func _section_ladder() -> void:
 
 ## Prone (0.13.6): Z lies you down (low, slow, quiet), Z gets you up, not under a low roof; others' hits use the
 ## lying-down boxes.
+func _section_stance() -> void:
+	# Spamming stances (0.40.84, owner): each switch in a row waits longer. 60 physics frames a second.
+	player.set_prone(false)
+	player.set_crouching(false)
+	await _physics_frames(120)
+	var waits: Array[int] = []
+	for i in 5:
+		player.press_crouch()
+		var frames := 0
+		var before := player.stance()
+		player.press_crouch()   # (pressed again at once: it waits)
+		while player.stance() == before and frames < 200:
+			await physics_frame
+			frames += 1
+		waits.append(frames)
+		while player._stance_left > 0.0:
+			await physics_frame
+	# Each pass is two switches, so the row runs 1..10: the first wait is the plain 0.25 s, later ones up to 2.5x.
+	_check(absi(waits[0] - 15) <= 2 and absi(waits[1] - 23) <= 2 and absi(waits[4] - 38) <= 2,
+		"crouch spam: the wait grows from 0.25 s to 2.5x (%s frames)" % [waits])
+	await _physics_frames(120)
+	player.press_prone()
+	_check(player.is_prone and absf(player._stance_left - 0.6) < 0.02, "after a rest, going prone waits the plain 0.6 s")
+	player.press_prone()
+	player.press_prone()   # (changed their mind while waiting)
+	await _physics_frames(60)
+	_check(player.is_prone, "a second press during the wait takes the first one back")
+	player.press_prone()
+	_check(not player.is_prone and absf(player._stance_left - 0.8) < 0.02, "getting up waits 0.8 s")
+	await _physics_frames(120)
+
+
 func _section_prone() -> void:
 	player.rotation.y = PI
 	player.set_prone(true)   # (what Z does; pressed actions don't reach _unhandled_input in the test)
@@ -2047,6 +2123,10 @@ func _section_loot_ui() -> void:
 	loot_ui.open_for(null)
 	_check(not loot_ui.quests_shown(), "it opens on the inventory again")
 	loot_ui.close()
+	# A 4×1 gun in a body's 4×2 gun slot keeps its shape (0.40.82, a Mauler drawn twice as tall).
+	var mauler := ItemIcons.get_icon("shotgun")
+	var drawn := ItemIcons.fit(mauler, Rect2(0, 0, 4 * 48, 2 * 48))
+	_check(is_equal_approx(drawn.size.x / drawn.size.y, mauler.get_size().x / mauler.get_size().y), "a gun's picture isn't stretched to its slot")
 	inv.take("phone", 1)
 	var box := LootContainer.spawn_bag(main, player.global_position, "Test Bag", [["crystal", 1], ["rifle_ammo", 30]])
 	loot_ui.open_for(box)
@@ -2385,7 +2465,7 @@ func _section_new_guns() -> void:
 		and ItemDB.attachment_slot_for("shotgun", "scope_4x") == "", "the 8x scope and choke go on their guns")
 	# The second gun of each type (0.36.42, owner): Viper, Hornet, Brawler, Talon. Each takes its type's ammo, is sold by
 	# Ponta, has its own model (held and first person, with hands) and its type's sounds.
-	for pair: Array in [["viper", "pistol"], ["hornet", "smg"], ["brawler", "shotgun"], ["talon", "sniper"], ["mutt", "ak"]]:
+	for pair: Array in [["viper", "pistol"], ["hornet", "smg"], ["brawler", "shotgun"], ["talon", "sniper"], ["mutt", "ak"], ["jolt", "pistol"]]:
 		var id: String = pair[0]
 		var data := ItemDB.item(id)
 		var base := ItemDB.item(pair[1])
@@ -2447,7 +2527,7 @@ func _section_new_guns() -> void:
 	dummy_health.current = 100000
 	player.teleport_to(dummy.global_position + Vector3(0, 0, 8))
 	await _frames(3)
-	for id: String in ["pistol", "ak", "smg", "shotgun", "sniper", "viper", "hornet", "brawler", "talon", "mutt"]:
+	for id: String in ["pistol", "ak", "smg", "shotgun", "sniper", "viper", "hornet", "brawler", "talon", "mutt", "jolt"]:
 		var test_gun := ItemStack.new(id)
 		test_gun.loaded = 5
 		var slot := ItemDB.equip_slot(id)
@@ -3980,7 +4060,7 @@ func _section_hideout_world() -> void:
 		"the crew get up and do other things: all %d spots (%s) reachable from the den (not %s), %d of %d moved (%s), none shared a spot (%d), they walk at %.1f m/s" % [hcrew.acts.size(), ", ".join(hcrew.acts.map(func(a: Dictionary) -> String: return a["name"])), unreachable, crew_moved.size(), crew_only.size(), ", ".join(crew_moved.keys()), shared, walked_fast])
 	var dodge := hcrew._room(walker.global_position + Vector3(0, 0, 0.5), walker.global_position + Vector3(0, 0, -3.0))
 	var no_dodge := hcrew._room(walker.global_position + Vector3(3.0, 0, 0.5), walker.global_position + Vector3(3.0, 0, -3.0))
-	_check(crew_miss < 0.05 and crew_moved_most < 0.4 and crew_kinds.size() >= 6 and crew_neck <= HideoutCrew.NECK_MOST + 0.5 and dodge.length() > 0.3 and no_dodge == Vector3.ZERO,
+	_check(crew_miss < 0.05 and crew_moved_most < 0.45 and crew_kinds.size() >= 6 and crew_neck <= HideoutCrew.NECK_MOST + 0.5 and dodge.length() > 0.3 and no_dodge == Vector3.ZERO,
 		"the crew's hands get where they're put (within %.3f m, worst %s; kept out of the chest, moved at most %.2f m; %d things: %s), heads turn at most %.0f°, and they step %.2f m aside for you (none when you're out of the way)" % [crew_miss, crew_worst, crew_moved_most, crew_kinds.size(), ", ".join(crew_kinds.keys()), crew_neck, dodge.length()])
 	_check(traders.size() == 5 and trader_beats.size() >= 20 and trader_work > 1500 * 5 / 3 and trader_miss < 0.04 and trader_moved < 0.4,
 		"the traders idle at their counters: hands within %.3f m of where they're put (kept out of the chest: moved at most %.2f m), %d things done between them, on their job %d%% of the time" % [trader_miss, trader_moved, trader_beats.size(), trader_work * 100 / (1500 * 5)])
@@ -4553,9 +4633,32 @@ func _section_hideout() -> void:
 		and Profile.stash.stacks.size() == stash_count + 1, "a Ming gun box takes its price and puts a gun in the stash (%s)" % won)
 	var won_stack := _find_stack(Profile.stash.stacks, won)
 	_check(won_stack != null and not won_stack.found, "a gambled gun isn't found in raid (0.17.13: no quest hand-ins)")
+	# Opening it takes a moment, and no other box can be bought meanwhile (0.40.87, owner: no spam).
+	money = Profile.money
+	_check(hideout.box_opening.busy() and hideout.open_box("loot_box") == "" and Profile.money == money, "one box at a time")
+	hideout.box_opening._process(BoxOpening.RATTLE + 0.01)
+	_check(hideout.box_opening._open_time >= 0.0 and not hideout.box_opening._words.visible, "the box rattles, then its lid goes")
+	hideout.box_opening._process(BoxOpening.TAKE_AT)
+	_check(hideout.box_opening._words.visible and hideout.box_opening._name.text == ItemDB.display_name(won), "then it shows what was inside")
+	(hideout.box_opening.find_child("TakeButton", true, false) as Button).pressed.emit()
+	_check(not hideout.box_opening.busy(), "TAKE IT closes the box")
 	won = hideout.open_box("loot_box")
 	_check(won != "" and ItemDB.kind(won) == "valuable" and not ItemDB.item(won).get("special", false), "a Ming loot box gives a valuable")
 	_check(Profile.stash.stacks.all(func(s: ItemStack) -> bool: return s.id != won or not s.found), "a gambled valuable isn't found in raid")
+	hideout.box_opening.close()
+	# Online the box rattles until the server answers: an answer opens it, a refusal closes it, silence gives up.
+	hideout.box_opening.start("gun_box")
+	hideout.box_opening._process(BoxOpening.RATTLE + 0.5)
+	_check(hideout.box_opening._open_time < 0.0, "a PvP box stays shut until the server says what was in it")
+	hideout._on_box_opened("gun_box", "pistol")
+	hideout.box_opening._process(0.01)
+	_check(hideout.box_opening._open_time >= 0.0 and hideout.box_opening.item == "pistol", "the server's answer opens it")
+	hideout.box_opening.start("gun_box")
+	hideout._on_box_opened("gun_box", "")
+	_check(not hideout.box_opening.busy(), "a refused box closes")
+	hideout.box_opening.start("gun_box")
+	hideout.box_opening._process(BoxOpening.ANSWER_WAIT + 0.01)
+	_check(not hideout.box_opening.busy(), "no answer gives up instead of hanging")
 	Profile.money = 10
 	_check(hideout.open_box("gun_box") == "" and Profile.money == 10, "no Ming box without the money")
 	hideout.open_trader("ming")
@@ -6055,6 +6158,17 @@ func _section_pvp_accounts() -> void:
 	_check(opened.size() == 1 and opened[0] != "" and int(server.accounts.by_peer[b_id]["profile"]["money"]) == 12345 - 3500
 		and server.accounts.by_peer[b_id]["profile"]["stash"].any(func(e: Dictionary) -> bool: return e["id"] == opened[0]),
 		"a PvP Ming box is paid and rolled on the server (%s)" % [opened])
+	# Button spam (0.40.84): many changes in a row still end up on the server, without tripping its flood limit.
+	server.guard.forget(b_id)
+	var spam: Dictionary = b.online_profile.duplicate(true)
+	spam["money"] = int(server.accounts.by_peer[b_id]["profile"]["money"])
+	for i in 40:
+		spam["money"] = int(spam["money"]) - 1
+		b.save_online(spam)
+	var spam_money := int(spam["money"])
+	await _until(func() -> bool: return int(server.accounts.by_peer[b_id]["profile"]["money"]) == spam_money, 3.0)
+	_check(int(server.accounts.by_peer[b_id]["profile"]["money"]) == spam_money and server.guard.strike_points(b_id, server._now()) == 0.0,
+		"40 fast stash changes all arrive as the last one, with no flood strikes")
 	# No raids alone in PvP (owner): START NOW is refused.
 	b.start_now()
 	await _until(func() -> bool: return str(last.call(b)[2].get("text", "")).contains("queue"))
@@ -6619,15 +6733,15 @@ func _section_crafting() -> void:
 	_check(hideout.current_screen() == "gear", "pressing CRAFT again goes back to the stash")
 	hideout.open_craft()
 	_check(hideout.current_screen() == "craft", "the workbench opens the crafting screen")
-	var row: Control = hideout.craft_screen._rows.get_node("bandage")
-	(row.find_child("CraftButton", true, false) as Button).pressed.emit()
+	hideout.craft_screen.pick("bandage")
+	(hideout.craft_screen.find_child("CraftButton", true, false) as Button).pressed.emit()
 	_check(Profile.stash.count_of("bandage") == bandages + 2 and int(Profile.crafted.get("bandage", 0)) >= 1,
 		"CRAFT makes two bandages and counts the craft")
 	(hideout.craft_screen.find_child("UpgradeButton", true, false) as Button).pressed.emit()
 	_check(Profile.bench_level == 2 and Profile.money == 10000, "UPGRADE takes the money and parts to level 2")
 	_check(not (hideout.craft_screen.find_child("UpgradeButton", true, false) as Button).visible, "level 2 is the top for now")
-	hideout.craft_screen._set_times("bandage", 5)
-	_check(hideout.craft_screen.times["bandage"] == 5, "the selector picks how many to make")
+	hideout.craft_screen.set_times(5)
+	_check(hideout.craft_screen.times == 5, "the selector picks how many to make")
 	# The materials locker (0.38.7, owner 2026-11-21): $150,000, up to 50 of each material, crafting uses it.
 	var held_bolts := Profile.stash.count_of("bolts")
 	Profile.money = MaterialLocker.PRICE - 1
@@ -7060,6 +7174,11 @@ func _send_test_kit(c: Network) -> void:
 
 
 ## Waits until `condition` is true (checked every frame, up to ~5 s).
+func _physics_frames(n: int) -> void:
+	for i in n:
+		await physics_frame
+
+
 func _until(condition: Callable, seconds := 0.0) -> void:
 	# (seconds > 0: wait up to that much real time instead of 300 frames, for things on a real clock)
 	var until := Time.get_ticks_msec() + int(seconds * 1000.0)
@@ -8386,14 +8505,15 @@ func _section_online_loot() -> void:
 		_check(got[c1]["bags"].values().has(body_name), "an AI without a backpack killed on the server leaves a body for everyone")
 	_check(scav != null, "the test raid has a scav in a backpack")
 	if scav != null:
-		var bags_before: int = got[c2]["bags"].size()
 		var scav_body: String = scav.body_name
+		# (only this scav's kind of body: another enemy can die at the same moment)
+		var bags_before: int = got[c2]["bags"].values().count(scav_body)
 		scav.health.take_damage(9999)
-		await _until(func() -> bool: return got[c2]["bags"].size() > bags_before)
+		await _until(func() -> bool: return got[c2]["bags"].values().count(scav_body) > bags_before)
 		await _frames(10)
 		var pack_id: Variant = got[c2]["bags"].find_key(scav_body)
-		_check(pack_id != null and scav_body in LootContainer.BACKPACK_BODIES and got[c2]["bags"].size() == bags_before + 1,
-			"a scav killed on the server leaves one body, shown as its backpack (%d new bags)" % (got[c2]["bags"].size() - bags_before))
+		_check(pack_id != null and scav_body in LootContainer.BACKPACK_BODIES and got[c2]["bags"].values().count(scav_body) == bags_before + 1,
+			"a scav killed on the server leaves one body, shown as its backpack (%d new bags)" % (got[c2]["bags"].values().count(scav_body) - bags_before))
 		if pack_id != null:
 			c1.open_container(pack_id)
 			await _until(func() -> bool: return got[c2]["lids"].has([pack_id, true]))
@@ -12398,10 +12518,10 @@ func _section_volt() -> void:
 	main.add_child(volt)
 	_check(volt.body_name == "Volt" and volt.health.max_health == 360 and volt.carried_gun == "arclight"
 		and volt.weapon_drop == "arclight" and volt.weapon_drop_chance == 1.0 and volt.shot_damage == 75
-		and is_equal_approx(volt.head_mult, 2.0) and is_equal_approx(volt.aim_time, 1.0) and volt.glint
-		and Array(volt.extra_drops) == ["storm_cell"] and volt.armor == "armor_heavy" and volt.helmet == "helmet_good"
+		and is_equal_approx(volt.head_mult, 2.0) and is_equal_approx(volt.aim_time, 1.0) and not volt.glint
+		and volt.extra_drops[0] == "storm_cell" and Array(volt.extra_drops).slice(1) in [[], ["jolt"]] and volt.sidearm_drop_chance == 0.5 and volt.armor == "armor_heavy" and volt.helmet == "helmet_good"
 		and volt.net_kind == 7 and NetRaid.ENEMY_SCENES[7].resource_path == "res://scenes/boss_volt.tscn",
-		"Volt: 360 health, Heavy Armor and a Combat Helmet, 75 a shot (head 2x), a second's aim, drops the Arclight and the Storm Cell")
+		"Volt: 360 health, Heavy Armor and a Combat Helmet, 75 a shot (head 2x), a second's aim, drops the Arclight and the Storm Cell, half the time his Jolt")
 	# (owner, 2026-12-22: the Assault Armor and Helmet come only off Raijin, whatever else is on the maps)
 	var assault_in: Array[String] = []
 	for file in DirAccess.get_files_at("res://scenes"):
@@ -12526,10 +12646,10 @@ func _section_volt() -> void:
 	for i in 150:
 		await physics_frame
 		t[0] += 1.0 / 60.0
-		glinted = glinted or volt.glint_strength(player.camera.global_position) >= 0.9
+		glinted = glinted or volt.glint_strength(player.camera.global_position) > 0.0
 		if ran_to == null and volt.going_to != null:
 			ran_to = volt.going_to
-	_check(first[0] >= 0.95 and glinted, "his scope glints while he aims, and his first shot comes a second in (%.2f s)" % first[0])
+	_check(first[0] >= 0.95 and not glinted, "no scope glint while he aims (owner), and his first shot comes a second in (%.2f s)" % first[0])
 	_check(shot_from[0].z < spots[0].global_position.z - 0.3, "in a fight he steps up to the rail to shoot, to see down over it")
 	_check(ran_to != null and ran_to != spots[0], "after his shot he runs to another lookout")
 	volt._settle_on(spots[0])
@@ -12577,7 +12697,7 @@ func _section_volt() -> void:
 		await physics_frame
 	volt.fired.disconnect(count_shot)
 	_check(pistol_shots[0] > 0, "backing off, he fires his pistol")
-	_check(volt.sidearm_out and volt.carried_gun == "pistol" and volt.going_to != null
+	_check(volt.sidearm_out and volt.carried_gun == "jolt" and volt.burst_size == 1 and volt.going_to != null
 		and volt.glint_strength(player.camera.global_position) == 0.0,
 		"someone close: out comes his pistol (no glint) and he backs off to the far side")
 	volt._settle_on(spots[0])

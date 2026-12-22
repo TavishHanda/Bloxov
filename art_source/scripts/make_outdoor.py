@@ -1953,9 +1953,9 @@ def draw_road_edges(b, rng):
 
 # ------------------------------------------------------------------------------------------------ the railway
 # (outdoor step 5) The track: a ballast bed, creosoted sleepers every 0.65 m, two steel rails (standard gauge) with
-# rusty sides and a bright running top. Over the creek the sleepers lie on the bridge; at the level crossing the road
-# covers it. The bridge: timber deck on two steel plate girders and concrete abutments. Boxcars: ribbed steel bodies
-# on two bogies, sliding doors, a roof walk, end ladders; looks b brown-red / blue, c army olive, d burnt out.
+# rusty sides and a bright running top. At the level crossing the road covers it.
+# Boxcars: ribbed steel bodies on two bogies, sliding doors, a roof walk, end ladders; looks b brown-red / blue, c army
+# olive, d burnt out.
 GAUGE = 1.435
 
 
@@ -2085,43 +2085,25 @@ def draw_track(b, piece, rng):
         top = y + s[1] / 2
         L = s[0]
         a, c = (x - L / 2, 0.0, z), (x + L / 2, 0.0, z)
-        long_x = True
-        # (over the creek: no ballast, the sleepers lie on the bridge deck)
-        cuts = [0.0, 1.0]
-        wa, wc = a[0] + ORIGIN[0], c[0] + ORIGIN[0]
-        if long_x and wa < -133.0 < wc:   # (the bridge spans map x 36..48 = Godot -139..-127)
-            cuts = [0.0, (-139.0 - wa) / (wc - wa), (-127.0 - wa) / (wc - wa), 1.0]
-        for k in range(len(cuts) - 1):
-            p0 = v_add(a, v_scale(v_sub(c, a), cuts[k]))
-            p1 = v_add(a, v_scale(v_sub(c, a), cuts[k + 1]))
-            on_bridge = len(cuts) == 4 and k == 1
-            _track_line(b, p0, p1, 0.25 if on_bridge else top, rng, ballast=not on_bridge)
+        _track_line(b, a, c, top, rng)
 
 
-def draw_bridge(b, piece, rng):
+def draw_buffer(b, piece, rng):
+    """A siding's buffer stop (0.40.79), facing west like the depot's own (make_building prop_dp_buffer): old rails bent
+    up into a frame, a red timber beam with a white band, two buffers."""
     box = piece["boxes"][0]
-    (x, y, z), s = box["pos"], box["size"]
-    f = frame_of(b, box)   # (local x along the track: the deck is 12 m along x, 6 m across)
-    W, D = s[0], s[2]
-    top = s[1]
-    for k in range(int(D / 0.25)):   # deck planks across the girders
-        zz = -D / 2 + 0.125 + k * 0.25
-        f.box((0, top - 0.04, zz), (W, 0.08, 0.23), style=no_bottom("wood_dark" if k % 3 else "dbr_pole", 1.0))
-    for side in (-1, 1):   # plate girders under the rails
-        f.box((0, top - 0.6, side * 0.9), (W + 0.4, 1.04, 0.04), style=flat("dbr_rail", 1.0))
-        for yy in (top - 0.1, top - 1.1):
-            f.box((0, yy, side * 0.9), (W + 0.4, 0.04, 0.4), style=flat("dbr_rail", 1.0))
-        for k in range(7):   # stiffeners
-            f.box((-W / 2 + k * W / 6, top - 0.6, side * 0.9), (0.05, 1.0, 0.25), style=flat("dbr_rail", 1.0))
-        f.box((0, top + 0.5, side * (D / 2 - 0.1)), (W, 0.06, 0.06), style=flat("trim_dark", 1.0))   # hand rail
-        for k in range(7):
-            f.box((-W / 2 + 0.05 + k * (W - 0.1) / 6, top + 0.25, side * (D / 2 - 0.1)), (0.05, 0.5, 0.05),
-                  style=flat("trim_dark", 1.0))
-    for end in (-1, 1):   # concrete abutments down into the banks
-        p = f.p(end * (W / 2 + 0.4), 0, 0)
-        g = ground(p[0], p[2])
-        h = top - 0.1 - g + 1.0
-        f.box((end * (W / 2 + 0.4), top - 0.1 - h / 2, 0), (1.0, h, D + 0.6), style=no_bottom("dbr_conc", 2.0))
+    f = frame_of(b, box)
+    sx, _, sz = box["size"]
+    x0, x1 = -sx / 2, sx / 2
+    for zz in (-GAUGE / 2, GAUGE / 2):
+        _beam(b, f.p(x0 - 1.1, 0.2, zz), f.p(x1 - 0.1, 0.95, zz), 0.09, 0.14, "dbr_rail")
+        f.box((x1 - 0.1, 0.45, zz), (0.12, 1.1, 0.12), style=flat("dbr_rail", 1.0))
+    f.box((x0 + 0.2, 0.9, 0), (0.3, 0.3, sz), style=flat("red", 1.0))
+    f.box((x0 + 0.2, 1.06, 0), (0.32, 0.02, sz - 0.4), style=flat("bone", 1.0))
+    for zz in (-0.6, 0.6):
+        f.box((x0, 0.9, zz), (0.2, 0.14, 0.14), style=flat("trim_dark", 1.0))
+        f.box((x0 - 0.12, 0.9, zz), (0.05, 0.32, 0.32), style=flat("steel_light", 1.0))
+    f.box((x1 - 0.1, 0.5, 0), (0.1, 0.12, sz - 0.2), style=flat("dbr_rail", 1.0))   # the cross tie
 
 
 BOXCAR_SKINS = {"b": ("dbr_cont_r", "dbr_rail", "dbr_cont_b"), "c": ("dbr_cont_g",), "d": ("dbr_burnt",)}
@@ -3325,7 +3307,7 @@ DRAW = {"hesco": draw_hesco, "ruin": draw_ruin, "wall": draw_wall, "berm": draw_
         "trench": draw_trench, "tent": draw_tent, "hut": draw_hut, "crates": draw_crates, "net": draw_net,
         "shelter": draw_shelter, "bench": draw_bench, "pole": draw_pole, "pole_snap": draw_pole_snap,
         "wire": draw_wire, "wire_down": draw_wire_down, "walk": draw_walk, "flags": draw_walk,
-        "sign_rail": draw_sign, "track": draw_track, "bridge": draw_bridge, "boxcar": draw_boxcar,
+        "sign_rail": draw_sign, "track": draw_track, "buffer": draw_buffer, "boxcar": draw_boxcar,
         "loco": draw_loco, "wagon": draw_boxcar, "tanker": draw_tanker, "signal": draw_signal, "points": draw_points,
         "cave": draw_cave, "tree": draw_none, "deadtree": draw_none, "culvert": draw_culvert, "bank": draw_bank, "log": draw_log, "stones": draw_stones, "sign_town": draw_sign, "sign_stop": draw_sign, "sign_speed": draw_sign, "sign_dir": draw_sign,
         "booth": draw_hut, "camptent": draw_tent, "firepit": draw_firepit, "logseat": draw_logseat, "stand": draw_stand,

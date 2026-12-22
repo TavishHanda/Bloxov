@@ -44,6 +44,8 @@ const JUMP_BUFFER := 0.2
 const COYOTE_TIME := 0.12
 const STEP_HEIGHT := 0.6
 const STEP_HOLD := 0.15
+## Walking off something no taller than this (a kerb, a stair, rubble) isn't a landing: no camera dip, no thud.
+const STEP_DOWN := 0.45
 const SLOW_LANDING_SPEED := 5.0
 ## On the game server, each player in a raid is a proxy: a body the AI can see, hear, shoot and bash, moved by the
 ## states their game sends (apply_net_state). No input, camera, profile or physics of its own. Set before adding.
@@ -333,9 +335,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif hotbar_index >= 0:
 		use_hotbar(hotbar_index)
 	elif event.is_action_pressed("crouch"):
-		set_crouching(is_prone or not is_crouching)
+		press_crouch()
 	elif event.is_action_pressed("prone"):
-		set_prone(not is_prone)
+		press_prone()
 	elif (GameSettings.lean_toggle or TouchInput.active) and (event.is_action_pressed("lean_left") or event.is_action_pressed("lean_right")):
 		var dir := -1 if event.is_action_pressed("lean_left") else 1
 		_lean_toggled = 0 if _lean_toggled == dir else dir
@@ -418,7 +420,10 @@ func _process(delta: float) -> void:
 			eye = downed_eye_height
 		if _swimming:
 			eye = stand_eye_height   # (0.39.24: afloat you're always upright, even downed)
-		head.position.y = lerpf(head.position.y, eye, minf(delta * 10.0, 1.0))
+		if _eye_t < _eye_time and not downed and not _swimming and not is_vaulting():
+			head.position.y = lerpf(_eye_from, eye, ease(_eye_t / _eye_time, 0.5))   # (quick at first)
+		else:
+			head.position.y = lerpf(head.position.y, eye, minf(delta * 10.0, 1.0))
 		if _swimming:
 			# Never under the water (0.39.24): the eyes stay just above the surface, even sinking after a plunge.
 			head.position.y = maxf(head.position.y, _swim_surface + SWIM_EYE_CLEAR - global_position.y)
@@ -479,6 +484,7 @@ func _smooth_view() -> void:
 
 func _physics_process(delta: float) -> void:
 	_tick_from = global_position
+	_update_stance(delta)
 	if is_vaulting():
 		_update_vault(delta)
 		return
@@ -516,7 +522,7 @@ func _physics_process(delta: float) -> void:
 			if on_floor and vault_ok and try_vault():
 				_use_stamina(jump_cost)
 			elif is_crouching:
-				set_crouching(false)
+				request_stance(STAND)
 			elif _jump_cooldown_left <= 0.0 and stamina >= jump_cost:
 				velocity.y = jump_velocity
 				_jump_cooldown_left = 10.0   # (counts down from landing)
@@ -529,8 +535,8 @@ func _physics_process(delta: float) -> void:
 	var wants_sprint := (not out_of_fight() and on_floor and (not is_healing() or _heal_sprint()) and not is_exhausted
 		and Input.is_action_pressed("sprint") and input_dir.y < -0.5 and not gun.wants_aim() and not is_leaning()
 		and not BoxMap.is_wading(self))
-	if wants_sprint and is_crouching:
-		set_crouching(false)
+	if wants_sprint and is_crouching and _stance_left <= 0.0:
+		request_stance(STAND)
 	_sprinting = wants_sprint and not is_crouching
 	_update_stamina(delta)
 
@@ -550,7 +556,9 @@ func _physics_process(delta: float) -> void:
 	_step_up(horizontal, delta)
 
 	# Landing (0.18.3: an ordinary jump doesn't slow you down after; a drop from higher still does).
-	if is_on_floor() and not _was_on_floor and _fall_speed > 2.0:
+	# (0.40.82, playtest: the camera jumped on every slight height change) a jump counts its cooldown down from 10.
+	var small_drop := _jump_cooldown_left <= jump_cooldown and _last_floor_y - global_position.y <= STEP_DOWN
+	if is_on_floor() and not _was_on_floor and _fall_speed > 2.0 and not small_drop:
 		if _fall_speed > SLOW_LANDING_SPEED:
 			_landing_left = landing_slowdown_time
 		_landing_dip = clampf(_fall_speed * 0.02, 0.03, 0.15)
@@ -654,6 +662,9 @@ func _step_up(horizontal: Vector3, delta: float) -> void:
 	if rise > 0.3 and test_move(global_transform.translated(Vector3.UP * (rise + 0.04)), horizontal.normalized() * 0.2):
 		return
 	global_position.y += rise
+	# (0.40.82: the view is drawn between the last two physics steps, so the step's start moves up too. Without this the
+	# rise was taken off twice and the camera dropped under you for a frame at every kerb and stair.)
+	_tick_from.y += rise
 	_step_ease += rise   # (the eyes follow over a moment: walking up over rubble, not popping up onto it)
 	velocity = Vector3(horizontal.x, 0.0, horizontal.z)
 	_step_hold_left = STEP_HOLD   # (walk on over the edge at that height, as if on the floor)

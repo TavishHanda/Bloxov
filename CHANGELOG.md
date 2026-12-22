@@ -7,6 +7,80 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.88 (The Jolt)
+The owner (2026-12-22): "how does he shoot so fast at close range?" about Volt, and asked for a really good new pistol for
+him. Picked the heavy revolver from three looks.
+- **The Jolt**, an Advanced pistol (blue, Ponta level 3, worth $12,000): a heavy revolver with Volt's yellow in its rib.
+  34 damage, 61 to the head, 240 shots a minute, six rounds, 2 s reload, Pistol Rounds. 3 body shots with no armor, 5 through
+  Heavy Armor. Quicker than the Viper to kill, slower than the Hound.
+- Its own reload: the cylinder swings out, rounds go in from behind, it snaps shut.
+- **Volt** draws it instead of a Stinger. He used to fire bursts of 2-4, faster than a player can click that gun. Now it is one
+  30-damage shot every 0.65 s, about the same danger. His body has the Jolt half the time, and always the Arclight.
+- Its inventory picture is in the new gun picture style (0.40.85).
+- Net version 55 (new item, trader stock, Volt's sidearm).
+
+## 0.40.87 (Open the box)
+The owner (2026-12-22): the workbench and truck screens "still look super outdated", and Ming's boxes need "an animation
+of a box opening ... to prevent spam and make it more natural". Prices, recipes, odds and the server are unchanged.
+- **The truck:** the truck itself, lit and turnable, with the parts still missing as a faint outline; a card per part with its
+  picture, what it takes as little pictures that fill up, its price and BUILD; the haven's price as a bar; what starts over and
+  what you keep side by side. (`truck_preview.gd`, pictures by `tools/gen_truck_part_icons.gd`)
+- **Workbench:** a tile per recipe that says how many you can make, and the picked one big on the right with its parts, how
+  many to make, and CRAFT. All twelve recipes fit on one screen.
+- **Materials locker:** the same look: a tile per material with how full it is.
+- **Ming's boxes open:** the box rattles, the lid flies back and the item rises out in its rarity's colour, then TAKE IT: about
+  two and a half seconds a box, and no other box can be bought until it's taken. The item is in your stash before the lid moves,
+  so nothing is lost by closing the game. In PvP the box rattles until the server answers. Three boxes, modelled and animated in
+  Blender (`art_source/scripts/make_ming_boxes.py`, `box_opening.gd`).
+- **Fixed:** a built part's "On the truck." was written one letter per line, which pushed the other parts off the screen.
+- `tools/bench_view.gd` takes pictures of all of it.
+
+## 0.40.85 (Gun pictures)
+The owner (2026-12-22) wanted guns in the inventory to match the other items, and picked "A Finished" out of five looks.
+- All 12 guns and 12 attachments have new inventory pictures: the same shapes and colours, with round barrels, screws,
+  ribs, grooves and wood grain. Each attachment tier is its own drawing now, not a recoloured copy. The red dot and holo
+  sight are turned so you see their window.
+- Only the pictures changed. The guns you hold, and everything they do, are the same.
+- Made by `art_source/scripts/make_item_guns.py` (Blender), next to `make_items.py`; `tools/item_models.gd` reads them.
+
+## 0.40.84 (No more spam)
+The owner (2026-12-22): "make sure there's a system to prevent glitches from spamming any button too much". Nothing
+plays differently at normal speed (apart from stances), and nothing changes for the server.
+- **Crouch and prone get slower the more you spam** (owner picked it over a stamina cost): you can switch again after
+  0.25 s (crouch or stand), 0.6 s (going prone) or 0.8 s (getting up from prone). The 3rd switch in a row takes 1.5x,
+  the 4th 2x, the 5th and on 2.5x; 1.5 s without switching starts over. A press during the wait happens when it ends.
+  Standing up also rises your view that slowly. Going down your view moves at the plain pace, so it can't hang up high
+  over a body that's already down. Jumping and sprinting up from a crouch wait their turn too.
+- **PvP stash:** buying, selling or moving things very fast could pass the server's limit, which dropped changes for
+  good. Now a burst goes straight through, and past that the newest stash is sent a moment later.
+- **Ming's boxes in PvP:** pressing again before the box answered bought another and could set the stash back. One box
+  at a time now.
+- **Raids:** tapping reload or heal over and over could use up the limit that also reports your finished heals to the
+  server. The extra reports are no longer sent.
+- **Reviving:** tapping F by a downed teammate could make the server miss the revive. Starting again now waits half a
+  second.
+
+## 0.40.83 (Frontlines, four fixes)
+The owner (2026-12-22) picked "Build all four" from the last sweep's list.
+- **Railway:** the bridge in the west that crossed flat grass is gone; the track runs straight on. Both side tracks at the
+  depot end in a buffer stop, which is also a bit of low cover (`siding_buffers`).
+- **Doors:** furniture stands clear of six doors that used to swing through it: the police front desk, a kitchen table in the
+  old quarter, desks in two rooms upstairs at the school, a bed on the hill, and a crate upstairs in the town hall.
+- **Wreck piles:** you no longer bump into empty air next to fallen beams and roof slabs. The invisible block follows the pile
+  (`tilted_steps`, `close_prop_gaps`) and is only tall where something tall stands. Shots already went by the drawn shape.
+- Net version up: the map's collision changed.
+
+## 0.40.82 (Playtest fixes)
+From the owner's playtest list (2026-12-22).
+- A gun on a body's loot screen keeps its shape: the Mauler and other one-row guns were drawn twice as tall.
+- Descriptions that didn't match: the Brawler no longer says it fires as fast as you click; Sniper Rounds list the
+  Arclight; the Holy Grail and Graphics Card no longer claim to beat things they don't; Med Parts sell to Supreme.
+- Names too long for their space (the stash upgrade at The Big Don, rows in crafting, the locker and quests) wrap onto
+  a second line instead of being cut off.
+- Volt's scope no longer glints. Ordinary snipers' still do.
+- The camera no longer drops for a moment each time you step up a kerb, stair or lump of rubble, and stepping down one
+  no longer dips the view or thuds like a landing.
+
 ## 0.40.81 (Guns follow the aim)
 The owner (2026-12-22): "the guns can tilt up and down, but like make sure it works properly".
 - Other players' guns and arms point up and down with where they look, standing, crouched and lying down (0.40.73 left them
