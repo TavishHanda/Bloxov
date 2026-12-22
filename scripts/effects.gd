@@ -121,7 +121,7 @@ static func burst(world: Node, pos: Vector3, color: Color) -> void:
 	_emit(world, particles, pos, 1.5)
 
 
-## A little dust, low over the ground (a body swapped for its gear, 0.40.92).
+## A little dust, low over the ground (a body swapped for its gear, 0.40.93).
 static func puff(world: Node, pos: Vector3) -> void:
 	if world == null:
 		return

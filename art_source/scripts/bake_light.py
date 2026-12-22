@@ -17,6 +17,7 @@ REACH = 40.0        # metres: a ray that gets this far without hitting anything 
 GROUND = 0.7        # a ray that escapes downwards sees lit ground, not sky
 SHADE_KINDS = ("canopy",)   # props big enough to cast shade (the rest of the furniture is left out)
 GLOW = "glow"       # group of faces that light themselves (neon signs): always full light
+LAMPS = []          # the park's lamps underground (make_park.py lamplight fills the sky in with them)
 DARK = 0.45         # vertex colour of a spot that sees no sky at all
 GAIN = 4.0          # how fast the colour rises to 1 with the share of sky seen
 

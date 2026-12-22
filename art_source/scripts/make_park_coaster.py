@@ -18,6 +18,8 @@ import park_kit as K                     # noqa: E402
 import park_rides as R                   # noqa: E402
 from park_rides import rod, tube, mat, sign, railing, local_pt   # noqa: E402
 
+UNDERGROUND = True             # (the stair down to The Works: make_park.py lamplight)
+
 TRACKS = []
 
 

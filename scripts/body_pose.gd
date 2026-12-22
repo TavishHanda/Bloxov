@@ -308,7 +308,7 @@ func update(delta: float) -> void:
 	_show_prop()
 
 
-# --- Falling down dead (0.40.92, owner: players fell "stiff like a plank"; art_source/scripts/make_falls.py) ---
+# --- Falling down dead (0.40.93, owner: players fell "stiff like a plank"; art_source/scripts/make_falls.py) ---
 
 const FALL_CLIPS := "res://assets/models/characters/falls.glb"
 ## The falls one after the other in its one animation, and how many frames each has (as in the script).
@@ -475,7 +475,7 @@ func _off_ground(pose: Dictionary, w: float) -> void:
 	var v := vault * w
 	_vault_time = _vault_time + _frame if vault > 0.05 else 0.0
 	if v > 0.0:
-		# (0.40.92) One hand down on it, the body tips over that arm and the legs swing through together to the other side,
+		# (0.40.93) One hand down on it, the body tips over that arm and the legs swing through together to the other side,
 		# then reach for the ground.
 		var through := smoothstep(0.05, 0.4, _vault_time)
 		_add(pose, "hips_rot", Vector3(8.0 - 14.0 * through, 0, 26) * v)
@@ -521,7 +521,7 @@ func _act_body(pose: Dictionary) -> void:
 			_add(pose, "Spine", Vector3(-16, 0, 0) * w * stand)
 			_add(pose, "Neck", Vector3(-8, 0, 0) * w * stand)
 		"revive":
-			# (0.40.92) Bent over them, a foot forward and both knees giving with each push. No lower than this standing: the
+			# (0.40.93) Bent over them, a foot forward and both knees giving with each push. No lower than this standing: the
 			# head and chest stay in their hitboxes. Crouched they kneel, as always.
 			var push := 0.5 + 0.5 * sin(_time * 8.0)
 			var up := w * stand * (1.0 - crouch)
@@ -589,7 +589,7 @@ func _act_targets(gun: Node3D) -> Dictionary:
 		"vault":
 			return {"L": n + Vector3(-0.42, -0.68, -0.22)}
 		"revive":
-			# (0.40.92: arms straight down, one hand on the other, pressing)
+			# (0.40.93: arms straight down, one hand on the other, pressing)
 			var press := 0.07 * sin(_time * 8.0)
 			return {"L": n + Vector3(-0.03, -0.72 - press, -0.3), "R": n + Vector3(0.05, -0.66 - press, -0.32)}
 		"search":

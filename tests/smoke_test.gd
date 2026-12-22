@@ -309,7 +309,7 @@ func _section_reload() -> void:
 	GunViewModels.reload_pose(pistol, "pistol", 0.15, true)
 	_check(pistol_mag.position.y < (pistol_mag.get_meta("rest") as Vector3).y - 0.1, "the Stinger's mag drops out of the grip")
 	GunViewModels.reload_pose(pistol, "pistol", -1.0, false)
-	# The reloads made in Blender (0.40.92): a clip for each gun, the new mag in the hand on its way, everything back
+	# The reloads made in Blender (0.40.93): a clip for each gun, the new mag in the hand on its way, everything back
 	# where it was by the end, and the Mauler's shell in the fingers.
 	for key: String in ["rifle", "reaper", "talon", "mutt", "smg", "hornet", "pistol", "viper"]:
 		var model := gun._models[key] as Node3D
@@ -9190,7 +9190,49 @@ func _section_park() -> void:
 		if covered < 36:
 			open_extracts.append("%s %d%%" % [extract.name, covered * 100 / 72])
 	_check(open_extracts.is_empty(), "every park extract has cover within 15 m on half its sides or more (%s)" % [open_extracts])
-	map.free()
+	# The Works and the Drop Tower's open decks (owner, 2026-12-22: "dont make it just one big ass long hallway", "the
+	# stairway loops are bad game design"): the saved walking routes go in three ways, out two ways, and up every deck.
+	var nav_holder := SubViewport.new()                 # (its own raid: no other map's walls get in the paths)
+	root.add_child(nav_holder)
+	nav_holder.add_child(map)
+	blocks.add_to_group(NavBaker.SOURCE_GROUP)
+	var baker := NavBaker.new()
+	nav_holder.add_child(baker)
+	if not baker.is_baked:
+		await baker.baked
+	var nav_map := NavigationServer3D.map_create()
+	NavigationServer3D.map_set_active(nav_map, true)
+	NavigationServer3D.map_set_cell_size(nav_map, baker.navigation_mesh.cell_size)
+	NavigationServer3D.map_set_cell_height(nav_map, baker.navigation_mesh.cell_height)
+	var nav_region := NavigationServer3D.region_create()
+	NavigationServer3D.region_set_map(nav_region, nav_map)
+	NavigationServer3D.region_set_navigation_mesh(nav_region, baker.navigation_mesh)
+	for i in 3:
+		await physics_frame
+	var hall := Vector3(-33, -8, -75.4)
+	var cut_off := []
+	for leg: Array in [["the Hub's stairs", Vector3(-24, 0, -32.5), hall], ["the coaster station", Vector3(-79, 0, -48.5), hall],
+			["the Drop Tower's stairs", Vector3(2, 0, -92.5), hall], ["the lower way out", hall, Vector3(-50, -4, -150)],
+			["the upper way out", Vector3(-25, -4, -98.5), Vector3(-50, -4, -150)],
+			["the ground to the winch deck", Vector3(2, 0, -92.5), Vector3(0, 10.5, -106.5)],
+			["the winch deck to the balcony", Vector3(0, 10.5, -106.5), Vector3(6.2, 21, -102.5)],
+			["the balcony to the ride controls", Vector3(6.2, 21, -102.5), Vector3(0, 31.5, -106.5)],
+			["the ride controls to the top", Vector3(0, 31.5, -106.5), Vector3(0, 42, -88.4)]]:
+		var query := NavigationPathQueryParameters3D.new()
+		query.map = nav_map
+		query.start_position = leg[1]
+		query.target_position = leg[2]
+		query.path_search_max_polygons = 0
+		var found := NavigationPathQueryResult3D.new()
+		NavigationServer3D.query_path(query, found)
+		if found.path.is_empty() or found.path[-1].distance_to(leg[2]) > 1.2:
+			cut_off.append(leg[0])
+	_check(cut_off.is_empty(), "The Works has three ways in and two out, and the Drop Tower's stairs reach every deck (cut off: %s)" % [cut_off])
+	NavigationServer3D.free_rid(nav_region)
+	NavigationServer3D.free_rid(nav_map)
+	var tower_ladders := map.find_children("*", "Ladder", true, false).filter(func(l: Node) -> bool: return l.get_meta("place", "") == "DropTower")
+	_check(tower_ladders.size() == 4, "a ladder goes up outside every stage of the Drop Tower")
+	nav_holder.free()
 
 
 func _section_old_bloxov() -> void:
@@ -12312,7 +12354,7 @@ func _section_leaves() -> void:
 		built.free()
 	await _frames(3)
 	var bag_look := gear_pile.get_node("Look") as GearPile
-	# Dying (0.40.92): an enemy's body falls down, lies on the ground, and is gone once what it left takes its place.
+	# Dying (0.40.93): an enemy's body falls down, lies on the ground, and is gone once what it left takes its place.
 	var falling := (load("res://scenes/scav.tscn") as PackedScene).instantiate() as Scav
 	main.add_child(falling)
 	falling.global_position = player.global_position + Vector3(3, 0, 0)

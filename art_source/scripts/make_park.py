@@ -238,7 +238,7 @@ class ParkModel:
         """style(n, mid, corners) -> None (left out), a kit name, (name, uv), or a list of rectangles on the face
         [(along0, along1, up0, up1, name)] in metres from its bottom-left corner as seen from outside."""
         def st(n, mid, corners):
-            if ground and n[1] < -0.7 and -0.5 <= mid[1] <= 0.021:
+            if ground and n[1] < -0.7 and -0.5 <= mid[1] <= 0.021 and not UNDERGROUND[0]:
                 return None                           # (standing on the ground)
             if self.outside and n[1] < 0.7 and max(q[1] for q in corners) <= 0.011:
                 return None                           # (the sides of the land and roads outside: under the ground)
@@ -872,7 +872,31 @@ def fast_sky(points, normals, lo, hi):
             out[ids] = 1.0
             continue
         out[ids] = bake_light.__dict__["_sky_orig"]([points[k] for k in ids], [normals[k] for k in ids], l, h)
+    if LAMPS or UNDERGROUND[0]:
+        lamplight(points, normals, out)
     return out
+
+
+LAMPS = bake_light.LAMPS    # (0.40.82) a zone's lamps: (its room's x0, y0, z0, x1, y1, z1, where it hangs, how strong)
+UNDERGROUND = [False]   # this model reaches down into The Works: what's under the ground sees no sky
+
+
+def lamplight(points, normals, out):
+    """Adds the lamps' light to the sky each point sees (rooms with no windows: brightest under a lamp, dim between)."""
+    import numpy as np
+    p, n = np.array(points), np.array(normals)
+    if UNDERGROUND[0]:
+        deep = p[:, 1] < -0.9
+        out[deep] = np.minimum(out[deep], 0.05)
+    full = 1.0 / bake_light.GAIN
+    for x0, y0, z0, x1, y1, z1, at, k in LAMPS:
+        i = np.nonzero((p[:, 0] > x0 - 0.3) & (p[:, 0] < x1 + 0.3) & (p[:, 1] > y0 - 0.3) & (p[:, 1] < y1 + 0.3)
+                       & (p[:, 2] > z0 - 0.3) & (p[:, 2] < z1 + 0.3))[0]
+        if len(i):
+            d = np.array(at) - p[i]
+            r = np.linalg.norm(d, axis=1) + 1e-6
+            facing = np.clip((d * n[i]).sum(1) / r, 0.0, 1.0)
+            out[i] += full * k * (0.3 + 0.7 * facing) / (1.0 + (r / 4.5) ** 2)
 
 
 def bake(m, builder=None):
@@ -922,6 +946,8 @@ def build(name):
     zone = zone_module(name)
     if zone is not None:
         STYLES.update(getattr(zone, "STYLES", {}))
+    LAMPS.clear()
+    UNDERGROUND[0] = getattr(zone, "UNDERGROUND", False)
     m = ParkModel(name, data)
     # (park round 2, interiors) the furniture (fu_* kinds) goes in its own meshes, one per 20 m square
     # ("Interior_<x>_<z>"): tools/building_import.gd gives them no sun shadow and draws them only near the camera
