@@ -1,6 +1,6 @@
 class_name HavenPeople
 extends HideoutCrew
-## Everyone in the expedition's ending (0.40.72, owner 2026-12-22: "show a bunch of NPCs there... like a market"): the
+## Everyone in the expedition's ending (0.40.73, owner 2026-12-22: "show a bunch of NPCs there... like a market"): the
 ## hideout's crew waving you off at the shore, and the haven's people: stall keepers and their customers, dockers,
 ## the gate's watch, friends eating in the square, people walking through. They're HideoutCrew's people (the same
 ## models, hands and poses) each set to one thing for good, plus waving, serving and looking over a stall.
