@@ -75,7 +75,7 @@ tie back to what's written here.
   **skill point** to **prestige**, spent on upgrading its traits (see `docs/ROADMAP.md` "Character prestige").
 - **2026-11-07 (owner):** this becomes the **expedition** (Arc Raiders style): leaving wipes your progress in
   return for the character's upgrade points. Plan and the merged open questions: `docs/RELEASE_PLAN.md`.
-- **2026-12-22:** the ending shows the haven for the first time (0.40.74): a harbour town behind a wall across the
+- **2026-12-22:** the ending shows the haven for the first time (0.40.75): a harbour town behind a wall across the
   sea, with a market, a square and a lighthouse. Claude's pick, not lore yet: the owner can change any of it.
 - **TBD (owner):**
   1. What the vehicle is (a truck, a boat, a helicopter, a plane...) and what it's built from.
