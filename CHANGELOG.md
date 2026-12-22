@@ -7,6 +7,26 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.66 (Volt's troops, and a smarter park)
+The owner (2026-12-22): "volt needs guards as well, and also like volts troops which are a bit weaker than raiders";
+"that map is a sniper haven so make sure most ai stay inside", and Volt shouldn't be "standing still on the edge getting
+sniped". The new enemies' numbers were picked from a table ("Yes, build both as shown"). Net version 46.
+- **Volt's Guards:** two, always up on his tower: one at the top of the stairs with a Mauler, one on the middle balcony
+  with a Wasp. 150 health, Light Armor, Combat Helmet, one heal, a Raider's aim; they always drop their gun.
+- **Volt's Troops:** 8 a raid (4 at the start, 2 at 3:20, 2 at 6:40) at the bottom of the Drop Tower, the coaster station
+  and the lift hill. 80 health, Light Armor, Old Helmet, one heal, 16 damage (Mauler 44), 3-shot bursts, 70% aim up close
+  and 38% far; 1-3 Raider items, their gun 1 time in 5. The park has 23 scavs a raid instead of 31 (8 at the start, was 12).
+- Both wear Volt's charcoal, yellow and cyan. They count as Raiders for XP and bounties.
+- **Park enemies stay inside:** 9 in 10 start in one of the park's buildings and patrol its rooms; now and then they run
+  over to another one. With no roof over them they run. They don't walk out to trouble more than 30 m away, and seen or
+  shot from farther than that in the open they run for cover or the nearest building, shooting on the way as before.
+  Test raids: 11% of their time out in the open (was 70%). Volt's two spotters still watch from the ground.
+- **Volt** stands back from the rail, where you can't see him from below. Calm, he sometimes looks over it for 2-3 seconds.
+  In a fight he steps up only when his next shot is ready, keeps moving, fires, and runs (faster: 5.2 m/s, was 3.8) to
+  another lookout. Test fights: 1.2 s on one spot in your sight at most (was 4.7), and he shoots back more often.
+  His health, damage, aim time and time between shots are the same.
+- Other maps' enemies are unchanged (`tests/ai_same_check.gd`: the same, line for line).
+
 ## 0.40.64 (Frontlines fog)
 The owner (2026-12-22): "On frontlines I want to add fog to it so you can't just kill ppl from anywhere."
 - Frontlines has thick fog: clear up close, thickening from 35 m, and nothing at all can be seen past 100 m, scopes

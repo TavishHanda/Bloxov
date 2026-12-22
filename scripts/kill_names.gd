@@ -6,7 +6,8 @@ extends RefCounted
 const LIST := {"scav": "Scav", "sniper": "Sniper", "raider": "Raider", "boss": "Bon", "player": "PMC", "pmc_ai": "PMC", "bloxov_ai": "Bloxov",
 	# (Riptide, 0.35.34)
 	"deckhand": "Deckhand", "trooper": "Exion Trooper", "guard_riptide": "Guard", "boss_raijin": "Raijin", "boss_ace": "Ace",
-	"boss_orbit": "Orbit", "boss_volt": "Volt", "spotter_volt": "Spotter"}
+	"boss_orbit": "Orbit", "boss_volt": "Volt", "spotter_volt": "Spotter",
+	"troop_volt": "Volt's Trooper", "guard_volt": "Volt's Guard"}
 
 
 ## The name for a kind ("scav" -> "Scav").

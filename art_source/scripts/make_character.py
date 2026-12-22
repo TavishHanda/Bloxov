@@ -1858,8 +1858,53 @@ def build_volt(b):
         b.finish(p, "Mark__volt__Leg%s" % side, "Leg" + side)
 
 
+def build_volt_crew(b):
+    """Volt's own people (0.40.66, owner 2026-12-22): his troops ("troop": his charcoal suit, a yellow hard hat and
+    glowing cyan goggles, a light rig) and his two tower guards ("guard": the closed helmet with a cyan visor, a heavy
+    vest with his bolt on the plate). One model, one option of each slot per kind (ScavBase.fixed_outfit)."""
+    d = TORSO_D / 2
+    h = HEAD / 2
+    c_legs(b, {"troop": ("vt_suit", "vt_suit_dk", ("belt", "pads")), "guard": ("vt_suit_dk", "t_black_dk", ("belt", "pads"))},
+           {"black": ("t_boot_black", "t_sole", "t_black_dk")})
+    c_tops(b, {"troop": ("vt_suit", "vt_suit_dk", ("zip", "cuffs")), "guard": ("vt_suit_dk", "t_black_dk", ("collar", "zip", "cuffs"))})
+    c_gloves(b, {"troop": ("t_black", "t_black_dk"), "guard": ("vt_bolt", "vt_bolt_dk")})
+    c_heads(b, {"mask": ("balaclava", "c_knit_black", "t_skin_pale")})
+    # The troops' hard hat, a dark stripe over it, and the goggles.
+    p = b.part().box((-h - 0.03, -h - 0.03, HEAD_Z + HEAD * 0.76), (h + 0.03, h + 0.03, HEAD_Z + HEAD + 0.04), "vt_bolt")
+    p.box((-h + 0.04, -h + 0.04, HEAD_Z + HEAD + 0.04), (h - 0.04, h - 0.04, HEAD_Z + HEAD + 0.08), "vt_bolt")
+    p.box((-0.05, -h - 0.035, HEAD_Z + HEAD * 0.8), (0.05, h + 0.035, HEAD_Z + HEAD + 0.09), "vt_suit_dk")
+    p.box((-h - 0.03, h + 0.03, HEAD_Z + HEAD * 0.74), (h + 0.03, h + 0.1, HEAD_Z + HEAD * 0.79), "vt_bolt_dk")   # peak
+    p.box((-h - 0.015, -h - 0.015, HEAD_Z + HEAD * 0.52), (h + 0.015, h + 0.01, HEAD_Z + HEAD * 0.6), "t_black")   # strap
+    p.box((-0.21, h, HEAD_Z + HEAD * 0.44), (0.21, h + 0.05, HEAD_Z + HEAD * 0.68), "t_black")
+    for sx in (-1, 1):
+        p.box((sx * 0.025, h + 0.05, HEAD_Z + HEAD * 0.48), (sx * 0.185, h + 0.055, HEAD_Z + HEAD * 0.64), "vt_cell")
+    b.finish(p, "Hat__troop", "Neck")
+    # The guards' closed helmet: a cyan slit, his bolts down the sides.
+    p = b.part().box((-h - 0.04, -h - 0.04, HEAD_Z + HEAD * 0.2), (h + 0.04, h + 0.03, HEAD_Z + HEAD + 0.07), "vt_suit")
+    p.box((-h, -h, HEAD_Z + HEAD + 0.07), (h, h - 0.02, HEAD_Z + HEAD + 0.1), "vt_suit_dk")
+    p.box((-0.2, h + 0.03, HEAD_Z + HEAD * 0.22), (0.2, h + 0.06, HEAD_Z + HEAD * 0.46), "vt_suit_dk")           # jaw
+    p.box((-0.23, h + 0.03, HEAD_Z + HEAD * 0.5), (0.23, h + 0.055, HEAD_Z + HEAD * 0.76), "t_black")
+    p.box((-0.2, h + 0.055, HEAD_Z + HEAD * 0.57), (0.2, h + 0.06, HEAD_Z + HEAD * 0.69), "vt_cell")
+    for sx in (-1, 1):
+        _bolt(p, sx * (h + 0.04), 0.0, HEAD_Z + HEAD - 0.02, 0.05, 5, "vt_bolt", sx, face="x")
+    b.finish(p, "Hat__guard", "Neck")
+    c_rig(b, "troop", "c_canvas_black", "c_canvas_black_dk")
+    raider_vests(b, (("guard", "vt_suit", "vt_bolt_dk"),))
+    # His bolt: small on a troop's sleeves, big on a guard's plate, arms and legs.
+    p = b.part()
+    _bolt(p, 0.0, d + 0.05, SHOULDER_Z - 0.09, 0.045, 5, "vt_bolt")
+    b.finish(p, "Mark__guard__Spine", "Spine")
+    for side, sx in (("L", -1), ("R", 1)):
+        p = b.part()
+        _bolt(p, sx * (ARM_X + ARM_W / 2 + 0.012), 0.0, ARM_Z + 0.0, 0.04, 4, "vt_bolt", sx, face="x")
+        b.finish(p, "Mark__troop__Arm%s" % side, "Arm" + side)
+        p = b.part()
+        _bolt(p, sx * (LEG_X + LEG_W / 2), 0.0, HIP_Z - 0.02, 0.05, 5, "vt_bolt", sx, face="x")
+        b.finish(p, "Mark__guard__Leg%s" % side, "Leg" + side)
+
+
 BUILDERS = {"scav": build_scav, "pmc": build_pmc, "raider": build_raider, "trader": build_trader,
-            "deckhand": build_deckhand, "trooper": build_trooper, "volt": build_volt,
+            "deckhand": build_deckhand, "trooper": build_trooper, "volt": build_volt, "volt_crew": build_volt_crew,
             "vega": build_vega, "voss": build_voss, "sable": build_sable, "patch": build_patch, "nine": build_nine,
             "korr": build_korr}
 

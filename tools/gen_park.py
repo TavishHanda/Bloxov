@@ -3072,13 +3072,13 @@ def dress():
 
 # Zones: (name, u, v, y, radius, scavs, raiders, trickle). Volt and his spotters come in the next step.
 AI_ZONES = [
-    ("Hub", 180, 180, 0.0, 40, 2, 0, 1.0),
+    ("Hub", 180, 180, 0.0, 40, 1, 0, 1.0),
     ("Frontier", 130, 255, 0.0, 40, 1, 0, 1.0),
     ("Midway", 238, 255, 0.0, 40, 1, 0, 1.0),
-    ("Coaster", 105, 95, 0.0, 50, 2, 0, 1.0),
+    ("Volt", 125, 95, 0.0, 85, 0, 0, 0.0),   # (his troops, TROOP_POSTS; was the coaster's scavs)
     ("Haunted", 56, 226, 0.0, 26, 1, 0, 0.8),
     ("Splash", 293, 262, 0.0, 35, 1, 0, 0.8),
-    ("Hotel", 15, 175, 0.0, 90, 2, 0, 0.8),
+    ("Hotel", 15, 175, 0.0, 90, 1, 0, 0.8),
     ("Backlot", 286, 68, 0.0, 44, 0, 2, 1.5),
     ("Gate", 180, 300, 0.0, 26, 0, 0, 0.6),
 ]
@@ -3086,6 +3086,7 @@ ZONE_SPOTS = {
     "Hub": [(180, 160), (200, 180), (160, 180), (180, 212), (150, 170)],
     "Frontier": [(125, 256), (150, 285), (112, 232), (134, 240)],
     "Midway": [(215, 282), (245, 262), (252, 232), (230, 240)],
+    # (no AI starts at the coaster's any more, but the cover on the map was placed round them)
     "Coaster": [(80, 115), (110, 60), (150, 112), (100, 150), (150, 60)],
     "Haunted": [(41, 211), (71, 243.5), (51, 238.5)],
     "Splash": [(275, 245), (318, 240), (296, 275), (318, 210)],
@@ -3093,9 +3094,44 @@ ZONE_SPOTS = {
     "Backlot": [(260, 67), (308, 66), (282, 90), (264, 80), (305, 49.5)],
     "Gate": [(165, 292), (195, 292), (180, 318)],
 }
+# Inside the buildings (0.40.66, owner: "that map is a sniper haven so make sure most ai stay inside"): the AI start and
+# patrol here. building: (zone, [(u, v, floor)]); zone "" = only the roamers go there. Found by
+# tools/park_indoor_spots.gd (walkable, roofed, spread out): run that again when a building moves or changes inside.
+INDOOR_SPOTS = {
+    "Food Court West": ("Hub", [(164.6, 200.7, 0.0), (158.1, 204.6, 0.0), (169.8, 204.6, 0.0)]),
+    "Food Court East": ("Hub", [(196.6, 200.7, 0.0), (190.1, 204.6, 0.0), (201.8, 204.6, 0.0)]),
+    "Theater": ("Hub", [(179.8, 235.9, 0.0), (192.8, 246.3, 0.0), (168.1, 246.3, 0.0), (192.8, 228.1, 0.0), (168.1, 228.1, 0.0)]),
+    "Saloon": ("Frontier", [(142.6, 259.3, 0.0), (150.4, 254.1, 0.0), (150.4, 264.5, 0.0), (136.1, 254.1, 0.0)]),
+    "Sheriff": ("Frontier", [(105.3, 254.0, 0.0), (100.1, 250.1, 0.0), (100.1, 257.9, 0.0)]),
+    "Arcade": ("Frontier", [(89.3, 242.7, 0.0), (94.3, 246.6, 0.0), (94.5, 240.1, 0.0)]),
+    "Photo Studio": ("Frontier", [(148.6, 224.0, 0.0), (156.4, 227.9, 0.0), (156.3, 220.1, 0.0), (142.1, 220.1, 0.0)]),
+    "Candy Shop": ("Frontier", [(158.3, 244.7, 0.0), (163.5, 248.6, 0.0), (153.1, 248.6, 0.0)]),
+    "Prize Shop": ("Midway", [(264.6, 200.0, 0.0), (272.3, 196.1, 0.0), (257.2, 201.2, 0.0), (271.1, 202.6, 0.0)]),
+    "Gift Shop": ("Gate", [(164.6, 304.7, 0.0), (172.4, 308.6, 0.0), (158.1, 308.6, 0.0), (171.1, 302.1, 0.0)]),
+    "Ticket Office": ("Gate", [(198.7, 306.0, 0.0), (202.6, 302.1, 0.0), (202.6, 308.6, 0.0)]),
+    "Coaster Station": ("Volt", [(110.5, 134.3, 0.0), (100.1, 140.8, 0.0), (100.1, 129.1, 0.0), (119.6, 140.8, 0.0), (119.6, 129.1, 0.0)]),
+    "Haunted House": ("Haunted", [(57.6, 226.3, 0.0), (38.1, 244.5, 0.0), (38.1, 208.1, 0.0), (74.5, 244.5, 0.0), (74.5, 208.1, 0.0), (56.3, 244.4, 0.0), (40.7, 227.6, 0.0), (74.5, 227.6, 0.0)]),
+    "First Aid": ("Splash", [(277.2, 296.7, 0.0), (267.1, 295.4, 0.0), (286.3, 299.3, 0.0), (283.7, 294.1, 0.0)]),
+    "Changing Rooms": ("Splash", [(305.9, 293.3, 0.0), (297.2, 297.1, 0.0), (298.1, 288.1, 0.0), (309.8, 288.1, 0.0)]),
+    "Hotel": ("Hotel", [(17.8, 175.3, 0.0), (12.7, 91.2, 0.0), (6.1, 258.5, 4.0), (24.3, 218.2, 0.0), (6.1, 133.7, 4.0), (6.1, 198.7, 0.0), (24.3, 114.2, 4.0), (24.3, 150.6, 0.0), (24.3, 242.9, 0.0), (6.1, 229.9, 4.0), (6.1, 158.4, 4.0), (6.1, 109.0, 0.0), (24.3, 196.1, 4.0), (24.3, 132.4, 4.0)]),
+    "Workshop": ("Backlot", [(263.8, 88.4, 0.0), (276.8, 74.1, 0.0), (276.8, 102.7, 0.0), (252.1, 74.1, 0.0), (252.1, 102.7, 0.0)]),
+    "Control Room": ("Backlot", [(268.4, 47.9, 0.0), (254.1, 59.6, 0.0), (282.7, 59.6, 0.0), (254.1, 40.1, 0.0), (282.7, 41.4, 0.0), (269.7, 60.9, 0.0)]),
+    "Warehouse": ("Backlot", [(306.4, 48.5, 0.0), (322.0, 60.2, 0.0), (322.0, 38.1, 0.0), (292.1, 60.2, 0.0), (292.1, 38.1, 0.0)]),
+    "Staff Offices": ("Backlot", [(309.1, 86.5, 0.0), (296.1, 98.2, 4.0), (322.1, 98.2, 4.0), (296.1, 76.1, 4.0), (322.1, 76.1, 4.0), (309.1, 98.2, 4.0)]),
+    "Wheel Hut": ("", [(295.2, 187.4, 0.0), (304.3, 190.0, 0.0), (286.1, 190.0, 0.0)]),
+    "Shooting Gallery": ("", [(304.6, 139.3, 0.0), (312.4, 135.4, 0.0), (298.1, 134.1, 0.0), (305.9, 134.1, 0.0)]),
+}
+# Volt's own people (0.40.66, owner approved 2026-12-22): 8 troops round his tower, by when they come (s) and where, and
+# his two guards on the tower: the top of the stairs (0), the middle balcony and the landing behind it (1).
+INDOOR_SPOTS["Drop Tower"] = ("Volt", [(178, 76.5, 0.0), (182, 76.5, 0.0), (178, 87.5, 0.0), (182, 87.5, 0.0)])
+INDOOR_SPOTS["Lift Hill"] = ("Volt", [(50, 48, 0.0), (54, 48, 0.0), (50, 58, 0.0)])
+TROOP_POSTS = [(0, "Drop Tower"), (0, "Drop Tower"), (0, "Coaster Station"), (0, "Lift Hill"),
+               (200, "Coaster Station"), (200, "Drop Tower"), (400, "Lift Hill"), (400, "Drop Tower")]
+TOWER_GUARDS = [(178, 76.6, 42.0, 0), (182, 76.6, 42.0, 0), (178, 78.6, 42.0, 0),
+                (182, 76.8, 21.0, 1), (178, 76.8, 21.0, 1), (186.5, 77.5, 21.0, 1)]
 ROAMER_SPOTS = [(45, 160), (318, 150), (200, 42), (240, 300)]
 AI_ROAMERS = 2
-AI_SCAV_TOTAL = 31     # whole raid, start + later (the same total as before 0.40.26)
+AI_SCAV_TOTAL = 23     # whole raid, start + later (0.40.66: 8 fewer, Volt's 8 troops came in for them)
 AI_RAIDER_TOTAL = 7
 AI_SNIPERS = 0   # (0.40.21: the perches are Volt's now)
 AI_LOOKS = {}
@@ -3103,12 +3139,16 @@ AI_LOOKS = {}
 
 def ai():
     for name, *_ in AI_ZONES:
-        for u, v in ZONE_SPOTS[name]:
+        for u, v in ZONE_SPOTS.get(name, []):
             x, z = G(u, v)
-            enemy_spawns.append((x, 0.0, z, name))
+            enemy_spawns.append((x, 0.0, z, name, ""))
+    for building, (zone, spots) in INDOOR_SPOTS.items():
+        for u, v, y in spots:
+            x, z = G(u, v)
+            enemy_spawns.append((x, y, z, zone, building))
     for u, v in ROAMER_SPOTS:
         x, z = G(u, v)
-        enemy_spawns.append((x, 0.0, z, ""))
+        enemy_spawns.append((x, 0.0, z, "", ""))
 
 
 def spawner_meta():
@@ -3119,17 +3159,20 @@ def spawner_meta():
     # (0.40.26, owner picked "Riptide-like start, trickle in" 2026-12-18: 27 AI at 0:00 jumped him at his spawn) the
     # zones start 10 scavs + the roamers + 2 Raiders; the rest of the same totals come in over the raid
     # (0.40.56, owner: 2 Raiders each at 3:20 and 6:40 and 1 at 9:00; one each time only made 5 of the 7)
+    posts = ", ".join(f'[{when}, "{where}"]' for when, where in TROOP_POSTS)
     scavs = AI_SCAV_TOTAL
     raiders = AI_RAIDER_TOTAL
     return (f'metadata/spawner = {{"zones": [{zones}], "roamers": {AI_ROAMERS}, "snipers": {AI_SNIPERS}, '
-            f'"initial_count": 0, "bosses": [{VOLT}], "max_alive": 32, "scav_budget": {scavs}, '
+            f'"initial_count": 0, "bosses": [{VOLT}], "max_alive": 32, "shelter": true, '
+            f'"troops": [{{"scene": "res://scenes/troop_volt.tscn", "zone": "Volt", "posts": [{posts}]}}], "indoor_chance": 0.9, "scav_budget": {scavs}, '
             f'"raider_budget": {raiders}, "scav_interval_min": 25.0, "scav_interval_max": 40.0, '
             f'"raider_times": PackedFloat32Array(200, 200, 400, 400, 540), "min_distance_from_player": 40.0}}')
 
 
 # Volt (0.40.21, owner OK'd 2026-12-12): the sniper boss on the four perches, his two spotters on the ground below him.
 VOLT = ('{"perches": true, "guards": 2, "chance": 1.0, "scene": "res://scenes/boss_volt.tscn", '
-        '"guard_scene": "res://scenes/spotter_volt.tscn", "guard_names": ["Volt\'s Spotter", "Volt\'s Spotter"]}')
+        '"guard_scene": "res://scenes/spotter_volt.tscn", "guard_names": ["Volt\'s Spotter", "Volt\'s Spotter"], '
+        '"tower_guards": ["shotgun", "smg"], "tower_guard_scene": "res://scenes/guard_volt.tscn"}')
 
 # The minimap shows only these labels (the rest are notes for the pictures).
 MAP_LABELS = {"THE HUB", "MAIN GATE", "FRONTIER STREET", "THE MIDWAY", "COASTER", "DROP TOWER", "SKY WHEEL",
@@ -3546,9 +3589,10 @@ def write_scene():
     for i, (x, y, z) in enumerate(player_spawns):
         out += [f'[node name="Spawn{i + 1}" type="Marker3D" parent="PlayerSpawns"]', f"transform = {xform(x, y + 0.1, z)}", ""]
     out += ['[node name="EnemySpawns" type="Node3D" parent="."]', ""]
-    for i, (x, y, z, zone) in enumerate(enemy_spawns):
+    for i, (x, y, z, zone, building) in enumerate(enemy_spawns):
         out += [f'[node name="EnemySpawn{i + 1}" type="Marker3D" parent="EnemySpawns"]', f"transform = {xform(x, y + 0.1, z)}"]
-        out += ([f'metadata/zone = "{zone}"'] if zone else []) + [""]
+        out += [f'metadata/zone = "{zone}"'] if zone else []
+        out += ([f'metadata/building = "{building}"', "metadata/indoor = true"] if building else []) + [""]
     for i, (x, y, z, fx, fz, (gx, gz)) in enumerate(perches):
         # (0.40.21: "ground" is where Volt's spotters keep watch while he is up there)
         out += [f'[node name="Perch{i + 1}" type="Marker3D" parent="EnemySpawns"]', f"transform = {xform(x, y + 0.3, z)}",
@@ -3557,6 +3601,10 @@ def write_scene():
     for i, (x, z, y, fx, fz, kind) in enumerate(volt_spots):
         out += [f'[node name="VoltSpot{i + 1}" type="Marker3D" parent="EnemySpawns"]', f"transform = {xform(x, y + 0.3, z)}",
                 f'metadata/volt_spot = "{kind}"', f"metadata/face = Vector3({fx}, 0, {fz})", ""]
+    for i, (u, v, y, post) in enumerate(TOWER_GUARDS):
+        x, z = G(u, v)
+        out += [f'[node name="VoltGuardSpot{i + 1}" type="Marker3D" parent="EnemySpawns"]', f"transform = {xform(x, y + 0.3, z)}",
+                f"metadata/volt_guard = {post}", ""]
     with open(OUT, "w") as f:
         f.write("\n".join(out))
 

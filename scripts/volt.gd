@@ -9,37 +9,56 @@ extends Scav
 ## see, he fires back first, then moves to another lookout that can still see them; hit by someone he can't, he goes to
 ## one that can. He keeps after them for fight_memory seconds, and only ducks inside when badly hurt, briefly.
 ## What his spotters see, he goes to the side facing it.
+## 0.40.66 (owner: "make sure volt doesn't patrol too close to the edge ... if he does make sure he can shoot and snipe the
+## player and repositions fast, don't want him standing still on the edge getting sniped"): at a lookout he stands back by
+## the stair core, where the deck hides him from below. Calm, he steps up to the rail only now and then for a short look;
+## in a fight only when his next shot is ready, never still, and after each shot he runs to another lookout.
 ## Fair warning: his scope glints the whole time he aims and he holds aim a second before firing (aim_time); losing
 ## sight of you starts that second again. Someone close (sidearm_range): he draws his pistol and backs off to the far
 ## side, firing. Head hits do head_mult (75 x 2). Online the server runs him; puppets are this scene too (net_kind 7)
 ## and get his pistol from NET_SIDEARM. Without spots (no tower on the map) he just holds the perch he starts on.
 
-## How long he looks out from one lookout (seconds), hides inside, or stays on the balcony.
-@export var look_time_min := 15.0
-@export var look_time_max := 30.0
+## How long he stays at one lookout, back from the rail (seconds), hides inside, or stays on the balcony.
+@export var look_time_min := 6.0
+@export var look_time_max := 12.0
+@export var low_time_min := 5.0
+@export var low_time_max := 8.0
 @export var hide_time_min := 8.0
 @export var hide_time_max := 15.0
 ## Chances, when he moves on from a lookout, to hide inside or go down to the balcony instead of another lookout.
 @export var hide_chance := 0.2
-@export var low_chance := 0.15
+@export var low_chance := 0.1
+## Calm, leaving a lookout: the chance he first steps up to the rail for a look, and for how long. (Someone he's just
+## noticing keeps him there up to notice_time longer.)
+@export var edge_chance := 0.4
+@export var edge_time_min := 2.0
+@export var edge_time_max := 3.5
+@export var notice_time := 2.0
+## In a fight: the longest he's up at the rail at once, and how soon after a shot he runs.
+@export var edge_fight := 3.5
+@export var move_after_shot := 0.3
+## Up at the rail he never stands still: this far to each side, there and back in about pace_time seconds.
+@export var pace := 0.8
+@export var pace_time := 2.4
+## His running speed between lookouts in a fight (move_speed when calm).
+@export var fight_speed := 5.2
 ## Hit by someone he can't see, he moves this soon. Hit by someone he can see, he moves once he has fired back, or
 ## after fire_back_limit seconds at most.
 @export var move_after_hit := 0.5
 @export var fire_back_limit := 2.5
 ## Badly hurt (hurt_fraction), he ducks out of sight for hit_hide_min-max seconds, at most once per hide_again seconds:
-## inside if the stair core is within hide_near meters, otherwise back_step meters back from the rail (from the ground
-## the deck hides him there).
+## inside if the stair core is within hide_near meters, otherwise back from the rail (from the ground the deck hides
+## him there).
 @export var hit_hide_min := 2.0
 @export var hit_hide_max := 3.0
 @export var hide_again := 15.0
 @export var hide_near := 7.0
-@export var back_step := 1.3
-## In a fight he stands this much closer to the rail than his lookout spot, to see down over it.
+## Up at the rail he stands this much closer to it than his lookout spot, to see down over it; otherwise this much
+## farther back.
 @export var rail_step := 0.65
-## Out of sight of who he's fighting, he keeps looking for them from his lookouts this long, trying another one every
-## peek_again seconds.
+@export var stand_back := 1.8
+## Out of sight of who he's fighting, he keeps looking for them from one lookout after another this long.
 @export var fight_memory := 25.0
-@export var peek_again := 7.0
 ## Anyone he sees this close: out comes the pistol and he backs off.
 @export var sidearm_range := 15.0
 ## His sidearm and its numbers (a Stinger, as a pistol scav's).
@@ -61,7 +80,7 @@ var perch: Marker3D = null
 var tower_spots: Array[Marker3D] = []
 var at_spot: Marker3D = null
 var going_to: Marker3D = null
-var spotters: Array[Scav] = []
+var spotters: Array[Scav] = []   # (and his tower guards)
 var _spot_left := 0.0
 var _move_in := -1.0
 var _move_hide := false
@@ -69,11 +88,15 @@ var _hide_cooldown := 0.0
 var _fight_left := 0.0
 ## Holding his lookout until he has fired back.
 var _shoot_first := false
-## Backed off from the rail for this much longer (badly hurt).
+## Backed off from the rail for this much longer (badly hurt, or nowhere better to go).
 var _back_left := 0.0
+## Up at the rail for this much longer (0: back by the stair core), how long he's been up, and whether he has had his
+## look from this lookout.
+var _edge_left := 0.0
+var _edge_time := 0.0
+var _looked := false
 ## Lookouts he's watched from in vain since he last saw who he's fighting: he tries the others first.
 var _blind: Array[Marker3D] = []
-var _peek_wait := 0.0
 var _trip_time := 0.0
 var _spot_check_left := 0.0
 var _trip_sight_left := 0.0
@@ -108,6 +131,15 @@ func take_perches(all: Array[Marker3D], start: Marker3D, guards: Array[Scav], to
 			_settle_on(near[0])
 
 
+## His guards up here (0.40.66): they and he walk through each other (the deck and the stairs are narrow), and he turns
+## to whoever they see, as with his spotters.
+func take_tower_guards(guards: Array[Scav]) -> void:
+	for guard in guards:
+		add_collision_exception_with(guard)
+		guard.add_collision_exception_with(self)
+		spotters.append(guard)
+
+
 ## Where his spotters stand guard for perch `marker` (its "ground" spot; under the perch if it has none).
 func _ground_of(marker: Marker3D) -> Vector3:
 	var p := marker.global_position
@@ -125,16 +157,19 @@ func _settle_on(marker: Marker3D) -> void:
 	going_to = null
 	holds_position = true
 	home_center = marker.global_position
-	home_radius = 1.5
+	home_radius = 3.5   # (room to step up to the rail and back)
 	home_height = 0.0
 	_move_in = -1.0
 	match kind_of(marker):
 		"hide":
 			_spot_left = randf_range(hit_hide_min, hit_hide_max) if _move_hide else randf_range(hide_time_min, hide_time_max)
+		"low":
+			_spot_left = randf_range(low_time_min, low_time_max)
 		_:
 			_spot_left = randf_range(look_time_min, look_time_max)
 	_move_hide = false
-	_peek_wait = peek_again
+	_edge_left = 0.0
+	_looked = false
 	var face: Vector3 = marker.get_meta("face", Vector3.FORWARD)
 	if state == State.IDLE:
 		rotation.y = atan2(-face.x, -face.z)
@@ -153,6 +188,7 @@ func _go_to(marker: Marker3D) -> void:
 	_move_in = -1.0
 	_shoot_first = false
 	_back_left = 0.0
+	_edge_left = 0.0
 	_path = PackedVector3Array()
 
 
@@ -241,13 +277,90 @@ func _fight_spot(point: Vector3, vary := false) -> Marker3D:
 	return seeing[0]
 
 
-## In a fight at a lookout he steps up to the rail (or back from it, catching his breath).
+## Where he stands at lookout `marker` when he isn't looking over the rail.
+func _back_spot(marker: Marker3D) -> Vector3:
+	return _rail_spot(marker, -stand_back) if kind_of(marker) == "look" else marker.global_position
+
+
+## At a lookout: toward where he should be standing now, back by the stair core, or up at the rail, stepping from side
+## to side.
+func _stand(delta: float) -> Vector3:
+	if at_spot == null or going_to != null or tower_spots.is_empty() or kind_of(at_spot) != "look":
+		return Vector3.ZERO
+	var to := _back_spot(at_spot) - global_position
+	if _edge_left > 0.0:
+		var face: Vector3 = at_spot.get_meta("face", Vector3.FORWARD)
+		var corner := absf(face.x) > 0.1 and absf(face.z) > 0.1   # (less room to the side there)
+		var side := _flat(face).normalized().cross(Vector3.UP) * sin(_edge_time * TAU / pace_time) * pace * (0.5 if corner else 1.0)
+		to = _rail_spot(at_spot) + side - global_position
+	to = _flat(to)
+	return to.normalized() * minf(move_speed, to.length() / maxf(delta, 0.001)) if to.length() > 0.05 else Vector3.ZERO
+
+
+## Calm: looks round as any sniper does, from where he should be standing.
+func _scan(delta: float) -> Vector3:
+	super(delta)
+	return _stand(delta)
+
+
+## In a fight at a lookout he steps up to the rail to shoot, and back from it.
 func _fight(delta: float, sees: bool, to_target: Vector3, dist: float) -> Vector3:
 	var move := super(delta, sees, to_target, dist)
 	if at_spot == null or going_to != null or tower_spots.is_empty() or kind_of(at_spot) != "look":
 		return move
-	var to_rail := _flat(_rail_spot(at_spot, rail_step if _back_left <= 0.0 else -back_step) - global_position)
-	return to_rail.normalized() * minf(move_speed * 0.6, to_rail.length() / maxf(delta, 0.001)) if to_rail.length() > 0.05 else Vector3.ZERO
+	return _stand(delta)
+
+
+## Up at the rail for `seconds`.
+func _step_up_to_rail(seconds: float) -> void:
+	if _edge_left <= 0.0:
+		_edge_time = 0.0
+	_edge_left = seconds
+	_looked = true
+
+
+## At a lookout in a fight: waits back from the rail until his next shot is ready, steps up, and is gone to another
+## lookout edge_fight seconds later at most (_fire_at_target: sooner, once he has fired).
+func _fight_from_lookout(delta: float) -> void:
+	if _edge_left > 0.0:
+		_edge_left -= delta
+		_edge_time += delta
+		if _edge_left <= 0.0:
+			if not _can_see and not _blind.has(at_spot):
+				_blind.append(at_spot)
+			_leave_rail()
+		return
+	_fire_timer = maxf(_fire_timer - delta, aim_time)
+	if _back_left <= 0.0 and _fire_timer <= aim_time + 0.1:
+		_step_up_to_rail(edge_fight)
+
+
+## Off to another lookout that can see who he's fighting; with none, back from the rail for a moment.
+func _leave_rail() -> void:
+	_edge_left = 0.0
+	var spot := _fight_spot(_target.global_position if _can_see and _target != null else _last_seen, true)
+	if spot != null:
+		_go_to(spot)
+	else:
+		_back_left = randf_range(1.0, 1.8)
+
+
+## Calm at a lookout (or inside, or on the balcony): his time there, maybe a short look over the rail, then on.
+func _calm_at_spot(delta: float) -> void:
+	if _edge_left > 0.0:
+		_edge_time += delta
+		if _spot <= 0.2 or _edge_time > edge_time_max + notice_time:   # (noticing someone: he keeps looking a bit)
+			_edge_left -= delta
+		if _edge_left > 0.0:
+			return
+		_spot_left = 0.0
+	_spot_left -= delta
+	if _spot_left > 0.0 or _cover_phase == Cover.HEALING:   # (patched up first)
+		return
+	if kind_of(at_spot) == "look" and not _looked and randf() < edge_chance:
+		_step_up_to_rail(randf_range(edge_time_min, edge_time_max))
+		return
+	_go_to(_next_spot())
 
 
 func _physics_process(delta: float) -> void:
@@ -259,7 +372,11 @@ func _physics_process(delta: float) -> void:
 	if _back_left > 0.0:
 		_back_left -= delta
 		if _back_left <= 0.0 and going_to == null:
-			_go_to(_fight_spot(_last_seen, true))   # (back up, from somewhere else)
+			var up := _fight_spot(_last_seen, true)   # (back up, from somewhere else)
+			if up != null:
+				_go_to(up)
+	if state == State.ALERT:
+		_fight_left = maxf(_fight_left, fight_memory * 0.6)   # (onto someone he can't see from here: he goes looking)
 	if state == State.ENGAGE and _can_see:
 		_fight_left = fight_memory
 		_blind.clear()
@@ -273,23 +390,20 @@ func _physics_process(delta: float) -> void:
 		if hunting:
 			# (he doesn't give the fight up while he remembers it: he watches from side to side)
 			_lost_sight_time = minf(_lost_sight_time, give_up_time * 0.9)
-		if fighting:
-			_peek_wait = peek_again
+		if going_to != null:
+			pass
+		elif not fighting and not hunting:
+			if state == State.ALERT and _edge_left > 0.0:
+				_edge_time += delta
+				move_and_collide(_stand(delta) * delta)   # (someone spotted: he keeps moving while he turns to them)
+			elif state != State.ALERT:
+				_calm_at_spot(delta)
+		elif kind_of(at_spot) == "look":
+			_fight_from_lookout(delta)
 		else:
-			_spot_left -= delta
-			_peek_wait -= delta
-		if hunting and going_to == null and _move_in < 0.0 and _back_left <= 0.0 and not fighting \
-				and (_spot_left if kind_of(at_spot) != "look" else _peek_wait) <= 0.0:
-			_peek_wait = peek_again
-			if not _blind.has(at_spot):
-				_blind.append(at_spot)
-			var spot := _fight_spot(_last_seen, true)
-			if kind_of(at_spot) == "look" and _sees_from(at_spot, _last_seen) and randf() < 0.5:
-				spot = null   # (he'd see them come back out from here: he waits for it)
-			if spot != null:
-				_go_to(spot)
-		elif not hunting and _spot_left <= 0.0 and going_to == null and _cover_phase != Cover.HEALING:   # (patched up first)
-			_go_to(_next_spot())
+			_spot_left = minf(_spot_left, low_time_min) - delta
+			if _spot_left <= 0.0 and not fighting and _move_in < 0.0:
+				_leave_rail()   # (from inside or the balcony: back up to a lookout)
 		if going_to == null and _sees_close():
 			_draw_sidearm()
 			_go_to(_lookout_away_from(_target.global_position))   # (someone made it up here: back off, firing)
@@ -300,7 +414,7 @@ func _physics_process(delta: float) -> void:
 		_calm_left -= delta
 		if _calm_left <= 0.0:
 			_holster()
-	elif state == State.ENGAGE and not _can_see:
+	elif state == State.ENGAGE and not _can_see and (tower_spots.is_empty() or _edge_left > 0.0):
 		_fire_timer = maxf(_fire_timer, aim_time)   # (out of sight: the full aim again before the next shot)
 	super(delta)
 
@@ -308,7 +422,10 @@ func _physics_process(delta: float) -> void:
 ## Hit a moment ago: badly hurt, he ducks inside for a breath; otherwise he goes on fighting from another lookout that
 ## can see where the shot came from.
 func _answer_hit() -> void:
-	var from := _last_hit_from if _last_hit_from != Vector3.INF else global_position
+	var from := _last_hit_from if _last_hit_from != Vector3.INF else _last_seen
+	if _can_see and _target != null:
+		from = _target.global_position
+	_edge_left = 0.0
 	if is_hurt() and _hide_cooldown <= 0.0:
 		_hide_cooldown = hide_again
 		var near := _of_kind("hide").filter(func(m: Marker3D) -> bool:
@@ -322,6 +439,8 @@ func _answer_hit() -> void:
 	var spot := _fight_spot(from, true)
 	if spot != null:
 		_go_to(spot)
+	else:
+		_back_left = randf_range(1.0, 1.8)
 
 
 ## Whether he can see someone inside sidearm_range right now.
@@ -346,6 +465,7 @@ func _watch_with_spotters(delta: float) -> void:
 		if seen == null or not is_instance_valid(seen) or seen.out_of_fight():
 			continue
 		_target = seen
+		_fight_left = maxf(_fight_left, 10.0)   # (he looks for them from his lookouts)
 		if state in [State.IDLE, State.INVESTIGATE, State.SEARCH]:
 			_alert(seen.global_position, reaction_time_far)
 			if going_to == null and not tower_spots.is_empty() and _move_in < 0.0:
@@ -383,8 +503,9 @@ func _trip(delta: float) -> void:
 	if _trip_sight_left <= 0.0:
 		_trip_sight_left = 0.1
 		_can_see = dist < sight_range and _has_line_of_sight()
-	var goal := going_to.global_position
-	var desired := _path_velocity(goal, move_speed)
+	_fire_timer = maxf(_fire_timer - delta, 0.0)
+	var goal := _back_spot(going_to)
+	var desired := _path_velocity(goal, fight_speed if state == State.ENGAGE else move_speed)
 	if _can_see and global_position.distance_to(_target.global_position) < sidearm_range * 1.5:   # (not someone on the ground below)
 		if not sidearm_out:
 			_draw_sidearm()
@@ -441,6 +562,8 @@ func _on_damaged(amount: int, source_position: Vector3) -> void:
 		_spot_left = 0.0   # (found him in there: back out to a lookout)
 	elif kind_of(at_spot) == "look" and (_can_see or _sees_from(at_spot, source_position)) and not (is_hurt() and _hide_cooldown <= 0.0):
 		_move_in = fire_back_limit   # (he can see them from here: he fires back first)
+		if _edge_left <= 0.0:
+			_step_up_to_rail(edge_fight)
 		_shoot_first = true
 	else:
 		_move_in = move_after_hit
@@ -490,12 +613,13 @@ func glint_strength(eye: Vector3) -> float:
 	return 0.0 if sidearm_out else super(eye)
 
 
-## Fired back: now he moves (a moment later, so you see where the shot came from).
+## Fired: now he moves (a moment later, so you see where the shot came from).
 func _fire_at_target(dist: float) -> void:
 	super(dist)
-	if _shoot_first and not sidearm_out:
-		_shoot_first = false
-		_move_in = minf(_move_in, 0.35)
+	if sidearm_out or tower_spots.is_empty() or at_spot == null or going_to != null:
+		return
+	_shoot_first = false
+	_move_in = move_after_shot if _move_in < 0.0 else minf(_move_in, move_after_shot)
 
 
 ## His rifle's head hits do head_mult (the pistol's are a scav's).
