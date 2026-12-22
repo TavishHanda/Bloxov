@@ -185,6 +185,7 @@
 {"pos": [-27.5, 6.875, -3.0], "size": [9.0, 0.25, 16.0], "yaw": 0.0, "pitch": 0.0, "colour": "concrete", "solid": true, "kind": "cannery"},
 {"pos": [-26.0, 6.875, 10.0], "size": [12.0, 0.25, 10.0], "yaw": 0.0, "pitch": 0.0, "colour": "concrete", "solid": true, "kind": "cannery"},
 {"pos": [-21.5, 4.63, -1.034], "size": [2.6, 0.25, 16.621], "yaw": 180.0, "pitch": -15.708637829015748, "colour": "concrete", "solid": true, "kind": "cannery"},
+{"pos": [-21.5, 6.875, -10.0], "size": [3.0, 0.25, 2.0], "yaw": 0.0, "pitch": 0.0, "colour": "concrete", "solid": true, "kind": "cannery"},
 {"pos": [-20.0, 7.55, -16.0], "size": [0.3, 1.1, 10.0], "yaw": 0.0, "pitch": 0.0, "colour": "wall", "solid": true, "kind": "cannery"},
 {"pos": [-20.0, 7.55, 10.0], "size": [0.3, 1.1, 10.0], "yaw": 0.0, "pitch": 0.0, "colour": "wall", "solid": true, "kind": "cannery"},
 {"pos": [-30.55, 4.625, -17.0], "size": [2.9, 4.25, 0.3], "yaw": 0.0, "pitch": 0.0, "colour": "wall", "solid": true, "kind": "cannery"},

@@ -38,8 +38,9 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
   `tools/perf_view.gd -- map=riptide web` measures draw calls. Models a person can stand in far from their middle
   (the 214 m hull) are in `FarView.NO_FAR` instead of getting a far mesh.
 - Riptide's stairs (0.40.55) are smooth ramps in the gray box, drawn as steps by `stair_flight()` in `make_riptide.py`.
-  Rails: `_ship_rails()` and the landings' `edges` in `ship_rails()` (generator), drawn by `ramp_rail()` in
+  Rails: `_ship_rails()`, `_open_stair_rails()` and the landings' `edges` in `ship_rails()` (generator), drawn by `ramp_rail()` in
   `make_riptide_south.py`. A new ramp needs its rail to run from its foot to the landing's own rail.
+  A rail narrows the way for the AI (0.75 m clear each side): leave 2.5 m free on the steps and round the foot.
 - The bridge tower (0.36.18): `bridge_tower` (origin 48, 0, 90) is drawn by `make_riptide.py bridge_tower`
   (`build_tower`). Its furniture is `TOWER_PROPS` in the generator (boxes with a `kind`, drawn as the real thing);
   the generator's `wall()` writes each modeled wall's doors and windows to the model's json (`openings`), which the

@@ -706,6 +706,26 @@ def _ship_rails():
     return rails
 
 
+def _open_stair_rails():
+    """(0.40.58, owner: yes to rails on the last open stairs) The gangway, the customs hall's stair and the cannery's
+    office stair, with the floor edges beside them: (from, to), each (x, y of the floor, z). The indoor stairs are only
+    2.6 m wide: their rails stand just outside the steps, or the AI can't use the stairs (they keep 0.75 m clear)."""
+    up = SHORE + 4.5            # the customs hall's upper floor and the cannery's office deck
+    rails = []
+    for s in (-1, 1):           # the gangway, then across to the gap in the ship's own rail
+        rails += [((20.0, PIER, 1.69 * s), (SX0, DECK, 1.69 * s)), ((SX0, DECK, 1.69 * s), (SX0, DECK, 2.0 * s))]
+    # the customs hall: the stair's open side (the hall's wall is on the other), and the edges of the hole over it
+    rails += [((-73.0, SHORE, -10.44), (-57.0, up, -10.44)), ((-66.56, up, -10.44), (-57.0, up, -10.44)),
+              ((-66.56, up, -13.85), (-66.56, up, -10.44))]
+    # the cannery: both sides of the stair, its top landing, and the hole's edges. The west side stops half a metre
+    # short of the top: that's the way off the landing.
+    west = up - 4.5 * 0.5 / 16.0
+    rails += [((-130.13, SHORE, -138.0), (-130.13, up, -154.0)), ((-130.13, up, -154.0), (-130.13, up, -156.0)),
+              ((-132.87, SHORE, -138.0), (-132.87, west, -153.5)), ((-133.06, up, -153.5), (-132.87, up, -153.5)),
+              ((-133.06, up, -139.94), (-133.06, up, -153.5)), ((-133.06, up, -139.94), (-130.13, up, -139.94))]
+    return rails
+
+
 def ship_rails():
     with modeled("south_port", -90.0, 110.0), kinded("ramp_rail"):
         for x, ya, za, yb, zb in _ship_rails():
@@ -717,6 +737,8 @@ def ship_rails():
             edges += [(63.13, SX1 - 0.25, BOAT, z + 2.5 * dz), (60.25, SX1 - 0.25, BOAT, z - 2.5 * dz)]
         for x0, x1, y, z in edges:
             ramp((x0, y + 1.0, z), (x1, y + 1.0, z), 0.12, "rust", t=1.0)
+        for (ax, ay, az), (bx, by, bz) in _open_stair_rails():
+            ramp((ax, ay + 1.0, az), (bx, by + 1.0, bz), 0.12, "rust", t=1.0)
 
 
 def south_props():
@@ -840,6 +862,8 @@ def _north_point():
              w=[door(-150.0), window(-135.0, 3.0, 5.6, 7.0)], e=[gate(-140.0), door(-156.0), window(-148.0, 3.0, 5.6, 7.0)])
         slab(cx0, cx0 + 12.0, cz0, cz1, deck, "concrete", holes=[(cx0 + 12.0 - 3.0, cx0 + 12.0, cz0 + 10.0, cz0 + 26.0)])
         ramp((cx0 + 10.5, SHORE, cz0 + 28.0), (cx0 + 10.5, deck, cz0 + 12.0), 2.6, "concrete")
+        # (0.40.58) its top landing: the stair stopped 2 m short of the deck, you had to step off it sideways
+        slab(cx0 + 9.0, cx0 + 12.0, cz0 + 10.0, cz0 + 12.0, deck, "concrete")
         wall("z", cx0 + 12.0, cz0, cz0 + 10.0, deck, 1.1, "wall")
         wall("z", cx0 + 12.0, cz0 + 26.0, cz1, deck, 1.1, "wall")
         for z in (-162.0, -146.0):               # rooms under the office deck
@@ -1097,8 +1121,9 @@ def plaza():
                  s=[door(-66.0), window(-56.0, 2.0, 5.4, 6.8)], w=[gate(10.0), window(-6.0, 2.0, 5.4, 6.8)],
                  e=[gate(2.6, 5.0), window(-8.0, 2.0, 5.4, 6.8), window(12.0, 2.0, 5.4, 6.8)], floor="concrete")
             ladder(-51.0, SHORE, hz1 + 0.4, 0, 9.0 + SLAB_T, "CustomsRoof")   # (owner 2026-11-20: roof access) up the south wall
-            slab(hx0, hx1, hz0, hz1, SHORE + 4.5, "concrete", holes=[(-67.5, -58.0, -13.6, -10.5)])
-            ramp((-74.0, SHORE, -12.0), (-58.0, SHORE + 4.5, -12.0), 2.6, "concrete")
+            slab(hx0, hx1, hz0, hz1, SHORE + 4.5, "concrete", holes=[(-66.5, -57.0, -13.6, -10.5)])
+            # (0.40.58) 1 m further from the west wall, so there is room to come round the foot of its rail, and 0.2 m wider
+            ramp((-73.0, SHORE, -11.9), (-57.0, SHORE + 4.5, -11.9), 2.8, "concrete")
             for x0, x1, z in [(-70.0, -58.0, -4.0), (-66.0, -54.0, 8.0)]:   # the counters
                 box(x0, SHORE, z - 0.5, x1, SHORE + 1.1, z + 0.5, "wood")
             wall("x", 4.0, hx0, -62.0, SHORE + 4.5, 4.25, "wall", [door(-70.0)])
