@@ -12,6 +12,7 @@ extends TextureRect
 const DRAG_TURN := 0.012       # radians per pixel dragged
 
 var view: SubViewport
+var camera: Camera3D
 var turn := 0.0
 ## The character standing there, or null.
 var model: Node3D
@@ -61,7 +62,7 @@ func show_character(id: String, skin: String) -> void:
 
 
 func _build_scene() -> void:
-	var camera := Camera3D.new()
+	camera = Camera3D.new()
 	camera.fov = 30.0
 	var eye := Vector3(0, 1.15, _distance)
 	camera.transform = Transform3D(Basis.looking_at(Vector3(0, 0.93, 0) - eye), eye)
