@@ -24,6 +24,15 @@ the stair itself, make it connect all the way to the top".
 - `stair_flight()` in `art_source/scripts/make_riptide.py` draws them all. Navigation re-baked. **Net version 41** (rails
   are solid, so the server has to have the same map).
 
+## 0.40.54 (Bosses shoot back from afar)
+The owner (2026-12-22): "Raijin was just literally standing still outside, taking all the shots, not doing anything ...
+Maybe it's only from far away."
+- Bosses (Raijin, Bon, Ace, Orbit) spot people from 60 m but can shoot to 80 m. Shot from in between, they never saw who
+  it was and mostly stood there. Now, once in a fight, they see as far as they can shoot and fire back. Unaware ones
+  still only notice you from 60 m. Other enemies already saw farther than they shoot: unchanged.
+- Farther than 80 m they still can't answer; what they should do there is the owner's call.
+- A smoke check that failed on luck now and then (a scav against an AI PMC) no longer does.
+
 ## 0.40.53 (Blocky backpacks and armor)
 The owner (2026-12-22): "the large backpack and armour look so bad", then of the first new models "way too realistic for
 bloxov" and "more blocky pls", then picked the army camo look. Pictures only: no numbers changed.
