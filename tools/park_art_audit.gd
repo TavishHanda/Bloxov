@@ -806,7 +806,7 @@ func _depth() -> void:
 	drawn.collision_mask = DRAWN_LAYER
 	drawn.hit_back_faces = true
 	var solid := PhysicsRayQueryParameters3D.new()
-	solid.collision_mask = PLAYER_MASK
+	solid.collision_mask = PLAYER_MASK & ~128   # (see-through things: shots meet the drawing, the box only stops people)
 	var ball := SphereShape3D.new()
 	var near := PhysicsShapeQueryParameters3D.new()
 	near.shape = ball

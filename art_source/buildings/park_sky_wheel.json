@@ -120,6 +120,7 @@
 {"pos": [12.9, 5.888, -4.056], "size": [3.8, 0.25, 8.944], "yaw": 0.0, "pitch": 26.565, "colour": "concrete", "solid": true, "kind": "ramp", "group": "stairwell", "gid": 175},
 {"pos": [15.0, 3.875, 1.5], "size": [8.0, 0.25, 3.0], "yaw": 0.0, "pitch": 0.0, "colour": "concrete", "solid": true, "kind": "landing", "group": "stairwell", "gid": 175},
 {"pos": [17.1, 1.888, -3.944], "size": [3.8, 0.25, 8.944], "yaw": 180.0, "pitch": 26.565, "colour": "concrete", "solid": true, "kind": "ramp", "group": "stairwell", "gid": 175},
+{"pos": [17.025, 24.55, -8.1], "size": [3.65, 1.1, 0.2], "yaw": 0.0, "pitch": 0.0, "colour": "metal", "solid": true, "kind": "stair_rail", "group": "stairwell", "gid": 175},
 {"pos": [15.0, 13.475, -4.0], "size": [0.4, 27.45, 8.0], "yaw": 0.0, "pitch": 0.0, "colour": "steel", "solid": true, "kind": "stair_core", "group": "stairwell", "gid": 175},
 {"pos": [11.45, 13.475, -11.0], "size": [0.9, 27.45, 0.3], "yaw": 0.0, "pitch": 0.0, "colour": "steel", "solid": true, "kind": "wall", "group": "stairwell", "gid": 175},
 {"pos": [13.0, 11.865, -11.0], "size": [2.2, 24.23, 0.3], "yaw": 0.0, "pitch": 0.0, "colour": "steel", "solid": true, "kind": "wall", "group": "stairwell", "gid": 175},

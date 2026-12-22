@@ -1709,7 +1709,8 @@ def rejudge():
 if __name__ == "__main__":
     if O.get("stage") == "depth":
         depth_report()
-    elif O.get("stage") == "judge":
+        sys.exit(0)
+    if O.get("stage") == "judge":
         rejudge()
         sys.exit(0)
     s = int(O.get("stage", "1"))

@@ -62,3 +62,14 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
   2.8 m stem, the stern's corners round off at r 5). The plate there is yawed boxes (kind `hull_curve`), the decks
   `hull_slab` strips (kind `deck_curve`); `make_riptide.py` draws both smooth along the line. The sea's surface in the
   corners is `SeaFill` (`scripts/sea_fill.gd`, polygons), the water you swim in there is extra `SwimC*` strips.
+- The park (map 3) is built in this order after any change: `python3 tools/gen_park.py`, `art_source/scripts/make_park.py
+  <model>` for each model that changed, `gen_park.py` again, `godot --headless --import`, `tools/nav_bake.gd`. The first
+  run writes what each model has to draw; the second picks up the shapes the models were drawn with.
+- The park's hitboxes are its models' own triangles (2026-12-22): `art_source/scripts/park_shapes.py` turns every drawn piece
+  into `art_source/park_shapes.json` while make_park.py runs. SOLID pieces stop everything; OPEN ones (railings, tables,
+  frames) stop people with their box and shots with their drawing; OVERHEAD ones only stop what reaches them. A piece
+  its box already fills to 6 cm keeps the box (cheaper). Furniture (map flag 5) still lets shots through, as on every map.
+  Check: `tools/park_art_audit.gd -- only=depth` compares what is drawn first with what is solid first along random lines.
+- The park's stairs are smooth ramps drawn as steps by `stairs()` in `park_props.py`: everything steeper than 1 in 3. Gentler
+  slopes (Sky Wheel deck, stunt jump, pool beach) are drawn as ramps.
+- Cover round the park's extracts is `EXTRACT_COVER` in `gen_park.py`; measure with `tools/extract_camps.gd -- map=park`.
