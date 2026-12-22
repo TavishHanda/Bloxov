@@ -22,6 +22,17 @@ have rooms, multiple routes", and "the stairway loops are bad game design". Pick
 - Boards over every door say where it goes; the rooms have their own lamps.
 - Net version 56 (the map's shape, loot and routes).
 
+## 0.40.89 (Gear piles)
+The owner (2026-12-22): "we need to give dead ppl other than scavs proper dead body bags, right now it looks so ass". They
+picked a pile of gear and a packed rucksack together out of six looks, "but make them more on the ground".
+- Dead PMCs (players and AI), raiders, guards, troopers and bosses leave their gear lying low on the ground instead of a
+  plain green box: a full rucksack on its back, with a vest, helmet, gun, boots and magazines round it. Green and grey
+  for PMCs, tan for raiders, guards and troopers, black and purple with a gold bar for bosses. Scavs and snipers keep
+  their backpack. Modelled in Blender (`art_source/scripts/make_gear_pile.py`). The pile is always the same few things.
+- Searching one works as before, with the same layout; the rucksack's lid is thrown open.
+- It lies along slopes and stairs and turns so its ends aren't in a wall (`scripts/gear_pile.gd`; looks only).
+- A dead player falls first, then the pile takes the place of their body.
+
 ## 0.40.88 (The Jolt)
 The owner (2026-12-22): "how does he shoot so fast at close range?" about Volt, and asked for a really good new pistol for
 him. Picked the heavy revolver from three looks.

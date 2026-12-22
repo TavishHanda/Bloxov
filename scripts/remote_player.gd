@@ -87,6 +87,7 @@ var _stride_left := 0.0
 var _crouch := 0.0
 var _lean := 0.0
 var _down := 0.0
+var _cleared := false
 ## 0..1: how far they're lying prone, and downed.
 var _prone := 0.0
 ## On a ladder (0.32.1): how far to turn the body to face it, the last height (for the climbing rhythm), and how far to
@@ -455,6 +456,21 @@ func _pose(pitch: float, flags: int, speed: float, delta: float) -> void:
 		shape.disabled = flags & FLAG_DEAD != 0
 
 
+## Dead (whether or not they've finished falling), and lying still.
+func is_dying() -> bool:
+	return _down > 0.0
+
+
+func has_fallen() -> bool:
+	return _down >= 1.0
+
+
+## Their gear pile (scripts/gear_pile.gd) takes the place of their body.
+func clear_away() -> void:
+	_cleared = true
+	model.visible = false
+
+
 ## How far ahead the nearest wall is at gun height (0.25.19): two rays, down the middle and down the gun's side, so a
 ## thin pillar is seen too. GUN_REACH when nothing is that close.
 ## They fired: a muzzle flash of size `size` (the gun's "flash", as Gun shows ours) at their held gun's muzzle.
@@ -488,7 +504,7 @@ func flashing() -> bool:
 
 ## Hides their body and name tag from the camera looking out of their eyes (Spectator); hitboxes stay.
 func hide_body(hide: bool) -> void:
-	model.visible = not hide
+	model.visible = not hide and not _cleared
 	if _tag != null:
 		_tag.visible = not hide
 
