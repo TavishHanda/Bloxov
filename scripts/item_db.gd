@@ -15,6 +15,8 @@ const RARITY_COLORS := {
 	"legendary": Color(1.0, 0.72, 0.15),
 }
 
+## The tags that go in the TAG slot of a PMC's body: a PMC's own, and Bloxov's (0.40.59).
+const PMC_TAGS: Array[String] = ["player_tag", "bloxov_tag"]
 ## kind: "valuable" (worth money), "heal" (press H or Use), "ammo" (loaded into guns when you reload),
 ##       "weapon" (Primary/Secondary slot), "armor" (Armor slot), "backpack" (Backpack slot; "grid" = its inventory size),
 ##       "throwable" (a grenade: bound to key 4 when picked up, thrown with it), "drink" (Use: an energy drink's
@@ -176,6 +178,7 @@ const ITEMS := {
 	"dog_tag": {"name": "Raider Dog Tag", "short": "Tag", "desc": "Taken off a Raider. Proof of a kill, and traders pay for it.", "kind": "valuable", "rarity": "uncommon", "w": 1, "h": 1, "stack": 1, "value": 900, "special": true},
 	"player_tag": {"name": "PMC Dog Tag", "short": "PMC Tag", "desc": "Taken off a PMC you killed online. Traders pay well for these.", "kind": "valuable", "rarity": "rare", "w": 1, "h": 1, "stack": 1, "value": 2500, "special": true},
 	"bon_tag": {"name": "Bon's Dog Tag", "short": "Bon Tag", "desc": "Bon's own tag. Everyone in Bloxov will want to see this.", "kind": "valuable", "rarity": "epic", "w": 1, "h": 1, "stack": 1, "value": 9000, "special": true},
+	"bloxov_tag": {"name": "Bloxov's Dog Tag", "short": "Bloxov Tag", "desc": "Black and gold. He wasn't supposed to lose it.", "kind": "valuable", "rarity": "epic", "w": 1, "h": 1, "stack": 1, "value": 12000, "special": true},
 	"intel_novarra": {"name": "Novarra Field Report", "short": "Report", "desc": "Novarran army papers: patrols, supply runs, names. Someone will pay to read them.", "kind": "valuable", "rarity": "rare", "w": 1, "h": 1, "stack": 1, "value": 3000},
 	"intel_exion": {"name": "Exion Orders", "short": "Orders", "desc": "Sealed orders with the Brotherhood's X1 mark. Dangerous to carry, worth a fortune.", "kind": "valuable", "rarity": "epic", "w": 1, "h": 1, "stack": 1, "value": 8500},
 	"mil_chip": {"name": "Military Chip", "desc": "Exion military hardware. Very wanted.", "short": "Chip", "kind": "valuable", "rarity": "epic", "w": 1, "h": 1, "stack": 1, "value": 7500},

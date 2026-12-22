@@ -29,6 +29,8 @@ func _initialize() -> void:
 	if OS.get_environment("BOT_DMG") != "":
 		PmcAI.ai_damage_to_bot = float(OS.get_environment("BOT_DMG"))
 		print("AI damage to bots x%.2f" % PmcAI.ai_damage_to_bot)
+	# BLOXOV=1: Bloxov is in every raid (0.40.59); a line per raid says how he did.
+	BotNames.bloxov_one_in = 1 if OS.get_environment("BLOXOV") == "1" else 0
 	if OS.get_environment("BOT_LEAVE") != "":
 		var w := OS.get_environment("BOT_LEAVE").split(",")
 		PmcAI.leave_window = Vector2(float(w[0]), float(w[1]))
@@ -60,6 +62,8 @@ func _run() -> void:
 		var probe := (load(String(entry[1])) as PackedScene).instantiate()
 		var raid_time := float((probe.get_meta("raid", {}) as Dictionary).get("raid_time", 600.0))
 		probe.free()
+		if OS.get_environment("RAID_TIME") != "":   # (a shorter look: RAID_TIME=240)
+			raid_time = float(OS.get_environment("RAID_TIME"))
 		var st := {"bots": 0, "mid": 0, "end": 0, "left": 0, "dead": 0, "killed_by": _zero_kinds(), "ai_killed": _zero_kinds(),
 			"ai_end": 0, "places": 0, "searched": 0, "taken": 0, "fight": 0.0, "breaks": 0, "drops": 0, "bodies": 0, "body_value": 0,
 			"us_all": 0, "frames_all": 0, "us_early": 0, "frames_early": 0}
@@ -182,6 +186,8 @@ func _run_batch(path: String, raid_time: float, count: int, first: int, st: Dict
 				for stack: ItemStack in bot.carried_loot:
 					worth += ItemDB.value(stack.id) * stack.count
 				var note: Dictionary = notes[i].get(bot.get_instance_id(), {"fight": 0.0})
+				note["bloxov"] = bot is BloxovAI
+				note["alive"] = t
 				note["places"] = bot.visited.size()
 				note["searched"] = bot._searched.size()
 				note["taken"] = bot._taken
@@ -204,6 +210,16 @@ func _run_batch(path: String, raid_time: float, count: int, first: int, st: Dict
 	st["us_early"] += us_early
 	st["frames_early"] += int(EARLY) * 60
 	for i in count:
+		if BotNames.bloxov_one_in == 1:
+			var his: int = bots[i][0].get_instance_id() if is_instance_valid(bots[i][0]) else notes[i].keys().filter(
+				func(id: int) -> bool: return notes[i][id].get("bloxov", false))[0]
+			var how := "alive at the end"
+			for death: Array in killed_by[i]:
+				if death[0] == his:
+					how = "killed by a %s after %d s" % [kinds[i].get(death[2], "?"), int(notes[i][his]["alive"])]
+			var mine: Array = killed_by[i].filter(func(d: Array) -> bool: return d[2] == his).map(func(d: Array) -> String: return d[1])
+			print("  Bloxov, raid %d: %s; killed %d %s; searched %d; fighting %.0f s" % [first + i, how, mine.size(), mine,
+				int(notes[i][his]["searched"]), notes[i][his]["fight"]])
 		var dead_bot_ids := {}
 		for entry in bots[i]:
 			st["bots"] += 1

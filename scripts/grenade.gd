@@ -77,6 +77,8 @@ func _flash(world: Node, at: Vector3) -> void:
 var on_kill := Callable()
 ## Called with each player or AI just before this grenade hurts it (the server: who to credit if it dies of it).
 var on_hurt := Callable()
+## The AI that threw it (Bloxov, 0.40.59): an AI it hurts knows who to blame. null = a player's.
+var thrower: Node3D = null
 
 
 ## Throws a grenade into `world` from `from` at `vel`.
@@ -182,7 +184,10 @@ func _hurt_around(at: Vector3) -> void:
 		var is_enemy := target.is_in_group(&"enemies")
 		if on_hurt.is_valid():
 			on_hurt.call(target)
-		health.take_damage(amount, at)
+		if is_enemy and is_instance_valid(thrower) and target != thrower and target.has_method(&"take_hit_from"):
+			target.call(&"take_hit_from", thrower, amount, false)
+		else:
+			health.take_damage(amount, at)
 		# (an AI it killed counts for the thrower's grenade quests, 0.31.15)
 		if health.is_dead and on_kill.is_valid() and is_enemy and target.scene_file_path != "":
 			on_kill.call(target.scene_file_path.get_file().get_basename(), target)

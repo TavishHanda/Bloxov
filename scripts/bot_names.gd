@@ -28,9 +28,28 @@ const LIST: PackedStringArray = [
 ]
 
 
+## Bloxov, the super AI PMC (0.40.59, scripts/bloxov_ai.gd): his name, how often he turns up (1 raid in this many) and
+## the odds in use (tests set them: 1 = every raid, 0 = never). Here because the server's code (Network) reads them, and
+## it must not reference an AI's script.
+const BLOXOV := "Bloxov"
+const BLOXOV_ONE_IN := 5
+static var bloxov_one_in := BLOXOV_ONE_IN
+
+
+## Is Bloxov in the raid with this seed?
+static func bloxov_in_raid(seed_value: int) -> bool:
+	if bloxov_one_in <= 0:
+		return false
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("bloxov%d" % seed_value)
+	return rng.randi() % bloxov_one_in == 0
+
+
 ## True if `text` is one of the bot names (any case): sign-up refuses these as usernames.
 static func is_bot_name(text: String) -> bool:
 	var lower := text.strip_edges().to_lower()
+	if lower == BLOXOV.to_lower():
+		return true   # (0.40.59: his, so a gold "Bloxov" in the kill feed is always him)
 	for bot_name in LIST:
 		if bot_name.to_lower() == lower:
 			return true

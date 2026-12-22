@@ -17,6 +17,7 @@ const KEEP := ["Level", "Loot", "Navigation", "EnemySpawner", "KeyDoors", "Doors
 const PLAYER_SCENE := "res://scenes/player.tscn"
 ## The AI PMC (0.36.2) and the raid script whose spawn_position the players' games use (loaded by path, see the top).
 const BOT_SCENE := "res://scenes/pmc_ai.tscn"
+const BLOXOV_SCENE := "res://scenes/bloxov_ai.tscn"
 const RAID_SCRIPT := "res://scripts/raid.gd"
 ## Seconds of position history kept per player, and the furthest back a shot is checked.
 const HISTORY := 1.0
@@ -34,6 +35,8 @@ var raid: Node
 
 ## A scav hurt or bashed a player: Network passes it on to their game.
 signal player_hit(peer: int, amount: int, from: Vector3, head: bool, burst: int)
+## An AI threw a grenade (Bloxov, 0.40.59): the players' games show it.
+signal ai_grenade(from: Vector3, vel: Vector3)
 signal player_bashed(peer: int, amount: int, from: Vector3, shove: float, aim_block: float)
 ## Something a scav did that everyone in the raid should see/hear: kind is "fired" (pos = where the shot ended),
 ## "bark:<callout>", "bash" or "died" (pos = where).
@@ -69,6 +72,8 @@ const BOT_LID := &"bot_lid"
 ## peer -> [the name of the AI that last hurt them, server seconds]: who the kill feed names if they die. An AI PMC has
 ## its own name, any other AI its kind's (KillNames, 0.40.51: the feed used to say "Bloxov" for all of those).
 var _bot_hits := {}
+## The AI whose grenade is hurting a player right now (`_note_ai_hit`), "" = nobody's.
+var _grenade_by := ""
 ## AI PMC instance id -> [the real player who last hurt it, server seconds] (0.36.10): finished off by an AI within
 ## BOT_CREDIT_WINDOW s, that player gets the kill, as for a player another player hurt (Network's 10 s).
 var _bot_player_hits := {}
@@ -345,6 +350,17 @@ func throw_grenade(from: Vector3, vel: Vector3, on_kill := Callable(), on_hurt :
 			on_hurt.call(int(peer) if peer != null else 0, target if peer == null else null))
 
 
+## An AI threw a grenade (0.40.59): this copy does the damage, the players see it, and the kill feed names the thrower.
+func ai_throws_grenade(thrower: Node3D, from: Vector3, vel: Vector3) -> void:
+	var who := _ai_name(thrower)
+	var grenade: Node = (load("res://scripts/grenade.gd") as GDScript).call("spawn", raid, from, vel, true)
+	grenade.set("thrower", thrower)
+	grenade.set("on_hurt", func(target: Node) -> void:
+		if proxies.find_key(target) != null:
+			_grenade_by = who)
+	ai_grenade.emit(from, vel)
+
+
 ## A bag of items (a dead player's body, things a player dropped) at `pos`. A body gets gear slots.
 ## `pack`: a body's backpack contents (stack data, 0.38.9).
 func drop_bag(pos: Vector3, title: String, data: Array, body := false, pack := []) -> void:
@@ -422,6 +438,7 @@ func spawn_bots(count: int, seed_value: int, real_slots: Array, taken: Array, ra
 				if marker is Marker3D and (marker as Marker3D).global_position.distance_to(spot) < BOT_CALM_RANGE:
 					n += 1
 		busy[slot] = n
+	var bloxov := BotNames.bloxov_in_raid(seed_value)   # (0.40.59: he takes the first bot's place, the farthest from the players)
 	for i in count:
 		# The free point farthest from the nearest real squad (with nobody real: any free one, by the seed).
 		var best := -1
@@ -451,8 +468,9 @@ func spawn_bots(count: int, seed_value: int, real_slots: Array, taken: Array, ra
 		else:
 			used[best] = true
 			pos = at.call(best)
-		var bot := scene.instantiate()
-		bot.set("bot_name", names[i] if i < names.size() else "PMC")
+		var is_bloxov := bloxov and i == 0
+		var bot := (load(BLOXOV_SCENE) as PackedScene).instantiate() if is_bloxov else scene.instantiate()
+		bot.set("bot_name", BotNames.BLOXOV if is_bloxov else (names[i] if i < names.size() else "PMC"))
 		bot.set("raid_length", raid_length)
 		bot.set("leave_seed", seed_value * 31 + i + 1)   # (its own roll of when it leaves, seeded by the raid)
 		raid.add_child(bot)
@@ -500,6 +518,10 @@ func _ai_name(ai: Node) -> String:
 
 ## An AI hurt or bashed `peer` from `from` (where it stood): remembers its name, or forgets the last one if no AI is there.
 func _note_ai_hit(peer: int, from: Vector3) -> void:
+	if _grenade_by != "":
+		_bot_hits[peer] = [_grenade_by, Time.get_ticks_msec() / 1000.0]
+		_grenade_by = ""
+		return
 	var closest: Node3D = null
 	var best := 0.5
 	for node in RaidScope.nodes(raid, &"enemies"):
