@@ -630,6 +630,8 @@ func _drive_off() -> void:
 	ExpeditionCutscene.trips = Profile.expeditions
 	ExpeditionCutscene.points = Characters.points_earned(Characters.clean(Profile.characters)) - _points_before
 	ExpeditionCutscene.who = str(Characters.LIST[_who]["name"]) if Characters.LIST.has(_who) else ""
+	ExpeditionCutscene.who_id = _who
+	ExpeditionCutscene.who_skin = Characters.skin_of(Characters.clean(Profile.characters), _who)
 	get_tree().change_scene_to_file(ExpeditionCutscene.SCENE)
 ## The characters (0.37.0): pick who you play, unlock more, spend points.
 func open_characters() -> void:

@@ -6,6 +6,7 @@
   audio/music/sting_raid.ogg     a raid starting: short and tense.
   audio/music/sting_extract.ogg  you made it out.
   audio/music/sting_death.ogg    killed or missing in action.
+  audio/music/expedition.ogg     the expedition's ending, written to its shots (scripts/expedition_cutscene.gd SHOTS).
 
 Loops are rendered round a circle (notes and the reverb's tail that run past the end come back in at the start), so
 the last sample leads straight into the first. Instruments are wavetable strings and horn (band-limited, brightness
@@ -427,9 +428,73 @@ def sting_death():
     finish(tr, "sting_death.ogg", 2, 1.5)
 
 
+# --- The expedition's ending -------------------------------------------------------------------------------------
+
+def expedition():
+    """43 s to the picture: leaving in D minor (0), the splash (8.35), the horn over open water (10.5), the harbour
+    opening into D major (16.5), an easy walk through the market (22), the strings lifting off over the lights
+    (28.8), and home under the end card (35)."""
+    rng = np.random.default_rng(5500)
+    tr = Track(43.0, loop=False)
+    # (start, seconds, bass, pad, how loud, how bright)
+    for at, sec, bass, pad, loud, bright in (
+            (0.0, 3.2, 38, (50, 57, 65), 0.10, 900), (3.0, 3.2, 34, (50, 58, 65), 0.12, 1000),
+            (6.0, 2.5, 31, (50, 58, 67), 0.14, 1400), (8.35, 2.3, 33, (52, 57, 61), 0.16, 1800),
+            (10.5, 3.0, 34, (53, 58, 62, 65), 0.16, 2000), (13.5, 3.0, 36, (52, 55, 60, 67), 0.17, 2200),
+            (16.5, 2.8, 38, (54, 57, 62, 69), 0.18, 2500), (19.3, 2.8, 31, (55, 59, 62, 67), 0.16, 2200),
+            (22.0, 3.4, 38, (54, 57, 62), 0.07, 1000), (25.4, 3.4, 35, (54, 59, 62), 0.08, 1100),
+            (28.8, 3.1, 31, (55, 59, 62, 67, 71), 0.14, 1900), (31.9, 3.2, 33, (55, 57, 61, 64, 69), 0.17, 2300),
+            (35.0, 6.0, 38, (54, 57, 62, 66, 69), 0.12, 1300)):
+        for j, m in enumerate(pad):
+            tr.add(strings(m, sec, rng, attack=0.8, release=1.5, dark=500, bright=bright), at, loud, (j - len(pad) / 2) * 0.32, 0.5)
+        tr.add(strings(bass, sec, rng, attack=0.5, release=1.3, dark=200, bright=500, cents=5), at, loud * 1.5, 0.0)
+        tr.add(strings(bass + 12, sec, rng, attack=0.5, release=1.3, dark=300, bright=900), at, loud, -0.1, 0.3)
+    # leaving: a few low piano notes and a drum far off, a roll into the water
+    for at, m in ((0.8, 74), (1.6, 69), (2.4, 65), (3.8, 74), (4.6, 70), (5.4, 65), (6.4, 79), (7.0, 74), (7.6, 70)):
+        tr.add(piano(m, rng, 3.0), at, 0.14, rng.uniform(-0.3, 0.3), 0.3)
+    for at in (0.0, 3.0, 6.0):
+        tr.add(timpani(38, rng, 2.8, 0.4), at, 0.22, -0.2)
+    roll(tr, rng, 7.1, 1.2, 14, 0.1, 0.6, gain=0.1)
+    tr.add(boom(rng, 3.2), 8.35, 0.45)
+    tr.add(timpani(33, rng, 3.0, 0.9), 8.35, 0.38, -0.2)
+    # open water: the horn's call, a march under it, climbing to the harbour
+    for at, m, length in ((10.5, 65, 0.7), (11.25, 70, 0.7), (12.0, 74, 1.4), (13.5, 72, 0.7), (14.25, 67, 0.7), (15.0, 76, 1.4),
+                          (16.5, 78, 1.9), (18.5, 76, 0.7), (19.3, 74, 1.3), (20.7, 71, 1.1)):
+        tr.add(horn(m, length, rng), at, 0.2, -0.12, 0.2)
+        tr.add(horn(m - 12, length, rng), at, 0.1, 0.15)
+    for k in range(8):
+        tr.add(timpani((34, 36, 38, 31)[k // 2], rng, 1.8, 0.5), 10.5 + k * 1.5 if k < 4 else 16.5 + (k - 4) * 1.4, 0.24, -0.2)
+        for off, v in ((0.0, 0.45), (0.56, 0.2), (0.75, 0.55), (1.12, 0.25)):
+            if k < 4:
+                tr.add(snare(rng, v), 10.5 + k * 1.5 + off, 0.11, 0.2)
+    roll(tr, rng, 15.5, 1.0, 16, 0.15, 0.7, gain=0.12)
+    tr.add(boom(rng, 3.0), 16.5, 0.35)
+    # the market: a light turning figure on the piano, a tune over it
+    beat = 3.4 / 8
+    for bar, chord in enumerate(((50, 57, 62, 66), (47, 54, 59, 62))):
+        for k in range(8):
+            tr.add(piano(chord[(0, 2, 3, 2, 1, 3, 2, 3)[k]] + 12, rng, 1.8, 0.55), 22.0 + bar * 3.4 + k * beat + rng.uniform(0, 0.012),
+                   0.13, 0.3 - 0.08 * k, 0.3)
+    for at, m in ((22.0, 78), (22.85, 81), (23.7, 83), (24.55, 81), (25.4, 78), (26.25, 76), (27.1, 74), (27.95, 76)):
+        tr.add(piano(m, rng, 2.6, 0.5), at, 0.12, -0.25, 0.3)
+    # up over the lights: the tune again, everyone on it
+    for at, m, length in ((28.8, 74, 0.7), (29.6, 79, 0.7), (30.4, 83, 1.4), (31.9, 81, 1.0), (33.0, 76, 0.8), (33.9, 81, 1.0), (35.0, 78, 3.0)):
+        tr.add(horn(m - 12, length, rng), at, 0.15, -0.12, 0.2)
+        tr.add(strings(m, length, rng, attack=0.35, release=0.9, dark=900, bright=3000), at, 0.13, 0.15, 0.5)
+    for at, m in ((28.8, 43), (31.9, 45), (35.0, 38)):
+        tr.add(timpani(m, rng, 3.0, 0.4), at, 0.28, -0.2)
+    # home
+    for at, m in ((35.0, 74), (35.9, 78), (36.8, 81), (37.7, 86), (39.4, 81), (40.3, 78)):
+        tr.add(piano(m, rng, 3.5), at, 0.12, rng.uniform(-0.3, 0.3), 0.3)
+    reverb(tr, rng, wet=0.45, seconds=4.5)
+    master(tr, rng, -20.0, grit=0.003, cut=9000)
+    finish(tr, "expedition.ogg", 1, 2.0)
+
+
 if __name__ == "__main__":
     title()
     hideout()
     sting_raid()
     sting_extract()
     sting_death()
+    expedition()
