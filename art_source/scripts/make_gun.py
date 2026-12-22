@@ -39,7 +39,8 @@ mb.PALETTE.update({"tan": "9a855c", "tan_dark": "7c6a48", "tan_light": "ad9a70",
 PICKED = {"hound": "a", "stinger": "c", "wasp": "a", "mauler": "a", "lancer": "c", "reaper": "k",   # owner, 2026-10-23 (Reaper k: 2026-11-16)
           "viper": "a", "hornet": "a", "brawler": "a", "talon": "a",   # (0.36.42: one look each)
           "arclight": "a",   # (0.40.21, Volt's rifle: one look)
-          "mutt": "a"}       # (0.40.78, the starter rifle: one look)
+          "mutt": "a",       # (0.40.78, the starter rifle: one look)
+          "jolt": "a"}       # (0.40.81, Volt's revolver: one look)
 TILE = 0.5                              # 32 px textures over 0.5 m = 64 px per meter
 OUT = os.path.join(mb.ROOT, "assets", "models", "guns")
 
@@ -925,9 +926,38 @@ def mutt(m, look):
     m.mark("Sight", (0, 0.106, 0))
 
 
+def jolt(m, look):
+    """The Jolt (0.40.81), Volt's heavy revolver (the owner picked it from three looks, 2026-12-22): the barrel sits low,
+    under a tall slotted rib with his yellow in the slots. "Bolt" is the cylinder (it swings out on a reload)."""
+    m.box((0, 0.01, 0.035), (0.03, 0.075, 0.11), "black")
+    m.prism([(0.085, 0.047), (0.115, 0.015), (0.115, -0.03), (0.085, -0.03)], 0.015, "black")
+    m.part("Bolt", (0, 0.006, 0.02))
+    m.tube(0, 0.006, -0.012, 0.055, 0.033, "steel", part="Bolt")
+    for x, y in ((0.03, 0.02), (-0.03, 0.02), (0.03, -0.012), (-0.03, -0.012)):
+        m.box((x, y, 0.012), (0.008, 0.009, 0.045), "black", part="Bolt")
+    m.box((0, 0.042, -0.06), (0.022, 0.02, 0.24), "black")
+    m.box((0, 0.018, -0.12), (0.012, 0.032, 0.12), "park")
+    for z in (-0.08, -0.11, -0.14):
+        m.box((0, 0.027, z), (0.014, 0.012, 0.016), "volt")
+    m.tube(0, -0.012, -0.185, -0.012, 0.018, "park")
+    m.box((0, -0.012, -0.186), (0.014, 0.014, 0.004), "black")
+    m.notch(0.06, 0.052, 0.06, "black", width=0.028, gap=0.009, dots=True)
+    m.post(-0.165, 0.05, 0.06, "black", guard=None, width=0.006, base_w=0.009)
+    m.box((0, 0.04, 0.115), (0.012, 0.026, 0.012), "steel", pitch=-30)
+    m.box((0, -0.082, 0.095), (0.034, 0.115, 0.048), "stipple", pitch=-20)
+    m.box((0, -0.05, 0.02), (0.011, 0.006, 0.07), "black")
+    m.box((0, -0.036, -0.014), (0.011, 0.03, 0.006), "black")
+    m.box((0, -0.036, 0.026), (0.006, 0.02, 0.006), "steel")
+    m.box((0, -0.137, 0.115), (0.036, 0.01, 0.05), "volt", pitch=-20)
+    m.mark("Muzzle", (0, -0.012, -0.19))
+    m.mark("Grip", (0, -0.065, 0.089))
+    m.mark("Sight", (0, 0.06, 0))
+    m.mark("Optic", (0, 0.052, 0.0))
+
+
 GUNS = {"hound": hound, "stinger": stinger, "wasp": wasp, "mauler": mauler, "lancer": lancer, "reaper": reaper,
         "viper": viper, "hornet": hornet, "brawler": brawler, "talon": talon, "arclight": arclight,
-        "mutt": mutt}
+        "mutt": mutt, "jolt": jolt}
 
 
 # ------------------------------------------------------------------------------------------------ attachments
