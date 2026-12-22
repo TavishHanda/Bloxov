@@ -43,7 +43,7 @@
 {"pos": [4.925, 1.5, 0.0], "size": [1.85, 3.0, 0.2], "yaw": 0.0, "pitch": 0.0, "colour": "wall", "solid": true, "kind": null},
 {"pos": [0.0, 2.875, 0.0], "size": [12, 0.25, 10], "yaw": 0.0, "pitch": 0.0, "colour": "roof", "solid": true, "kind": null},
 {"pos": [-5.55, 0.45, -2.5], "size": [0.6, 0.9, 4.2], "yaw": 0.0, "pitch": 0.0, "colour": "wood", "solid": true, "kind": "kitchen_run"},
-{"pos": [-1.15, 0.425, -4.05], "size": [1.5, 0.85, 1.1], "yaw": 0.0, "pitch": 0.0, "colour": "wood", "solid": true, "kind": "kitchen_table"},
+{"pos": [-2.1, 0.425, -4.05], "size": [1.5, 0.85, 1.1], "yaw": 0.0, "pitch": 0.0, "colour": "wood", "solid": true, "kind": "kitchen_table"},
 {"pos": [-5.0, 0.25, 4.625], "size": [1.2, 0.5, 0.45], "yaw": 0.0, "pitch": 0.0, "colour": "wood", "solid": true, "kind": "shoe_bench"},
 {"pos": [-1.05, 0.45, 0.575], "size": [1.7, 0.9, 0.85], "yaw": 0.0, "pitch": 0.0, "colour": "wood", "solid": true, "kind": "house_sofa"},
 {"pos": [-0.75, 0.475, 4.3], "size": [0.9, 0.95, 0.8], "yaw": 0.0, "pitch": 0.0, "colour": "wood", "solid": true, "kind": "armchair"},
