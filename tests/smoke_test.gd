@@ -8603,7 +8603,8 @@ func _section_riptide() -> void:
 	for i in 5: await physics_frame
 	var cut_off := []
 	for stair: Array in [["gangway", Vector3(17, 1.5, 0), Vector3(35, 4, 0)], ["customs hall", Vector3(-72, 2.5, -4), Vector3(-54, 7, 0)],
-			["cannery", Vector3(-128, 2.5, -135), Vector3(-137, 7, -148)], ["boat door", Vector3(62, -4, -60), Vector3(62, 1, -84)]]:
+			["cannery", Vector3(-128, 2.5, -135), Vector3(-137, 7, -148)], ["boat door", Vector3(62, -4, -60), Vector3(62, 1, -84)],
+			["pilot boat", Vector3(50, 2.5, -121), Vector3(64, 2.5, -120)], ["pier", Vector3(-27, 2.5, 3), Vector3(0, 1.5, 1.6)]]:   # (0.40.76)
 		var way_up := NavigationServer3D.map_get_path(stair_nav.get_navigation_map(), stair[1], stair[2], true) if stair_nav != null else PackedVector3Array()
 		if way_up.is_empty() or way_up[-1].distance_to(stair[2]) > 1.5:
 			cut_off.append(stair[0])
@@ -9353,6 +9354,16 @@ func _section_old_bloxov() -> void:
 		if hit.is_empty() or absf(hit.position.y - spot.y) > 0.3:
 			off_ground.append(spot)
 	_check(off_ground.is_empty(), "spawns and extracts stand on the ground (%s)" % [off_ground])
+	# (0.40.76, owner: hitboxes "as pixel perfect as possible") you stand on the road that's drawn, not inside it
+	var road_sunk := 0
+	var road_tried := 0
+	for i in range(0, blocks.road_points.size() - 1, 6):   # (left, right edge of every third section: its middle)
+		var road_at: Vector3 = blocks.global_transform * blocks.road_points[i].lerp(blocks.road_points[i + 1], 0.4)
+		var on_road: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(road_at + Vector3.UP * 0.3, road_at + Vector3.DOWN, 1))
+		road_tried += 1
+		if not on_road.is_empty() and road_at.y - on_road.position.y > 0.03:
+			road_sunk += 1
+	_check(road_tried > 100 and road_sunk == 0, "Frontlines' roads are solid where they're drawn (%d of %d spots sink in)" % [road_sunk, road_tried])
 	# Scavs 2.0 zones: the raid starts with each zone's AI in it, they patrol only their zone, roamers anywhere.
 	var ai := RaidScope.nodes(world.raid, &"enemies")
 	var snipers := ai.filter(func(e: Node) -> bool: return (e as Scav).holds_position)
