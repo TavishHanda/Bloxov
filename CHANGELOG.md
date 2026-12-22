@@ -7,10 +7,22 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.40.69 (Park gift stalls)
+## 0.40.70 (Park gift stalls)
 
 - The park: the little gift stalls no longer have a see-through strip in their walls.
 - The park: stalls and food carts that stood on the paths now stand beside them.
+
+## 0.40.69 (Backpack loot no longer vanishes)
+The owner (2026-12-22): a playtester online put an AI PMC's loot in a medium backpack, dropped it for a small one, and
+when they put the medium one back on "all the stuff in the medium backpack that he looted was gone".
+- **Pressing the open key again while a slow server is still answering can't lose loot any more.** The server answered
+  each press, and the second answer put the body on screen back as it was before the backpack swap just made: the
+  backpack and its loot were on neither side, and the next thing taken made that final on the server. Now a body or crate
+  is asked for once, and only the answer to the last one asked for opens anything (`NetRaid._asks`). Every kind of
+  container had this, not only bodies with backpacks.
+- A body you asked for just before one someone else had open is let go, so others can loot it.
+- Test: online backpack swaps with late answers, there and back, counting every item on both sides. No net version change.
+- Test: the scav patrol and bot-against-scav checks no longer fail now and then on bad luck.
 
 ## 0.40.68 (Assault gear only off Raijin)
 The owner (2026-12-22): "Volt can't drop the assault armor or assault helmet because that's only from Raijin."
