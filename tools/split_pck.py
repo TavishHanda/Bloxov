@@ -30,12 +30,14 @@ GROUPS = [
     # (0.40.22, owner: a new player waits 30-40 s: raid-only things the title and hideout never load)
     ("assets/models/props/cars/", "raid", 1),
     ("assets/textures/trees/", "raid", 1),
+    # (0.40.80) The expedition's ending: its two sets, only seen when you leave; the film waits for them.
+    ("assets/models/props/haven/", "haven", 1),
 ]
 OTHER = ("art", 1)   # every other imported file
 # (0.36.30, faster first load) Packs only raids need: the page starts the game without them and downloads them in the
 # background while you're on the title and in the hideout (cache_bust.py, scripts/web_packs.gd). Nothing the title or
 # the hideout loads may come from these; tests check that (smoke test "web_packs" section).
-LATE = ("buildings", "outdoor", "far", "raid", "maps")
+LATE = ("buildings", "outdoor", "far", "raid", "maps", "haven")
 # (0.40.22) The maps themselves (scenes/maps/: Frontlines alone is 1.7 MB) and the raid's navigation (assets/nav/) were
 # in the main pack, downloaded before the game could start and again after every update. Now they're a late pack too.
 # The maps are exported scenes (a .remap at the scene's path points at the exported file), so they're found that way.
