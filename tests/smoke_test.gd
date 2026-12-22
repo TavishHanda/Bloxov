@@ -7372,7 +7372,7 @@ func _section_online_ai() -> void:
 	_check(all_on > helmet_only and helmet_only >= 1 and worn_on.call() == 0, "another player's gear is on their body and comes off with it (%d, %d, %d pieces)" % [all_on, helmet_only, worn_on.call()])
 	Network.main.remote_gear.erase(77)
 	WornGear.dress_headless = false
-	# Their gun tilts with where they look (0.40.79), and their body's hitbox stays put.
+	# Their gun tilts with where they look (0.40.80), and their body's hitbox stays put.
 	var gun_up := []
 	for look: float in [-0.8, 0.0, 0.8]:
 		other_body._buffer.clear()

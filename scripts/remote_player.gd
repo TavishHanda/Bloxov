@@ -426,7 +426,7 @@ func _pose(pitch: float, flags: int, speed: float, delta: float) -> void:
 	pose.prone = _prone
 	pose.downed = _downed
 	pose.dead = _down
-	# Looking up and down tilts the head and the gun (0.40.79, owner; it was only the head).
+	# Looking up and down tilts the head and the gun (0.40.80, owner; it was only the head).
 	pose.pitch = pitch
 	pose.gun_pitch = pitch
 	pose.slope = asin(clampf(-_tilt.z.y, -1.0, 1.0))
