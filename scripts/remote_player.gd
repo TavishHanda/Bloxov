@@ -53,6 +53,13 @@ var quiet := false
 var step_mult := 1.0
 ## The state being shown right now.
 var shown: Array = []
+## Their gun skins, weapon -> skin (0.40.63, GunSkins, from their look text). Loaded as they join, so the first time they
+## draw a gun doesn't wait for its model.
+var gun_skins := {}:
+	set(value):
+		gun_skins = value
+		for weapon: String in value:
+			HeldGun.scene(weapon, value[weapon])
 ## The gun they hold and its fitted parts, as the server last relayed them (Network.remote_parts: [weapon id,
 ## {slot: part id}], or [] for none yet): shown on their held gun when it's that gun. Looks only.
 var gun_parts: Array = []
@@ -294,7 +301,7 @@ func _pose(pitch: float, flags: int, speed: float, delta: float) -> void:
 	# They hold the model of the gun they have out (0.18.1), and none while unarmed.
 	var gun := flags >> Hitbox.GUN_SHIFT
 	if gun > 0 and gun < AILoadouts.NET_GUNS.size():
-		gun_model = HeldGun.show(model, AILoadouts.NET_GUNS[gun])
+		gun_model = HeldGun.show(model, AILoadouts.NET_GUNS[gun], str(gun_skins.get(AILoadouts.NET_GUNS[gun], "")))
 	if gun_parts.size() == 2 and gun_model.get_meta("gun", "") == gun_parts[0]:
 		HeldGun.dress(gun_model, gun_parts[0], gun_parts[1])   # (GunViewModels.dress does nothing when they're on already)
 	gun_model.visible = flags & FLAG_ARMED != 0 and _downed < 0.5 and _down < 0.5 and pose.climb < 0.5

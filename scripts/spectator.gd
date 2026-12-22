@@ -343,7 +343,7 @@ func _make_gun(id: String, parts: Dictionary) -> void:
 	var key := str(ItemDB.item(id).get("model", id))
 	view_gun = Node3D.new()
 	view_gun.name = "ViewGun"
-	var art := HeldGun.instance(id)
+	var art := HeldGun.instance(id, str(watching.gun_skins.get(id, "")))
 	art.name = "Art"
 	view_gun.add_child(art)
 	var muzzle := Marker3D.new()

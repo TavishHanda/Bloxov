@@ -1,10 +1,12 @@
-"""Bloxov gun skins: SAMPLES for the owner to pick from (2026-12-22), nothing here is in the game yet.
+"""Bloxov gun skins (0.40.63; the owner OK'd all 12 on 2026-12-22): assets/models/guns/skins/<gun>_<skin>.glb.
 
 A skin takes the gun's real model from make_gun.py, repaints its materials and, from epic up, adds a few looks-only
 parts. The iron sights keep their own look, and nothing may reach the sight line or stick out enough to change the
-gun's outline much. Materials whose name starts with "glow" light up (the sheet tool, tools/gun_skin_sheet.gd).
+gun's outline much. Materials whose name starts with "glow" light up. Every node stays where the plain gun has it.
 
-Run: python3 art_source/scripts/make_gun_skins.py <out folder>     (writes <gun>_<skin>.glb and the painted textures)
+A new skin: here, then GunSkins.SKINS (on the END of the gun's list), WalletRules.SHOP, and its picture
+(tools/gen_gun_skin_pictures.gd). Textures: art_source/textures/guns/skins/.
+Run: python3 art_source/scripts/make_gun_skins.py
 """
 import math
 import os
@@ -296,11 +298,11 @@ SKINS = {
 
 
 def main():
-    out = sys.argv[1]
-    mb.TEX_DIR = os.path.join(out, "tex")
-    os.makedirs(mb.TEX_DIR, exist_ok=True)
-    textures = {name: Texture("gun_" + name, name + ".png", painter, random.Random("gun_" + name))
-                for name, painter in {**mg.MATS, **PAINT}.items()}
+    out = os.path.join(mg.OUT, "skins")
+    os.makedirs(os.path.join(mb.ROOT, "art_source", "textures", "guns", "skins"), exist_ok=True)
+    textures = {name: Texture("gun_" + name, os.path.join("art_source", "textures", "guns", sub, name + ".png"), painter,
+                              random.Random("gun_" + name))
+                for sub, paints in (("", mg.MATS), ("skins", PAINT)) for name, painter in paints.items()}
     for gun, skins in SKINS.items():
         for skin, (swap, extra) in skins.items():
             m = mg.Model(gun)

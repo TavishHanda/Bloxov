@@ -999,6 +999,9 @@ def write_model(path, model, textures):
         images.append({"bufferView": add_view(textures[name].png), "mimeType": "image/png", "name": "gun_" + name})
         materials.append({"name": "gun_" + name, "pbrMetallicRoughness": {
             "baseColorTexture": {"index": len(images) - 1}, "metallicFactor": 0.0, "roughnessFactor": 1.0}})
+        if name.startswith("glow"):             # (gun skins, make_gun_skins.py: lit parts)
+            materials[-1]["emissiveTexture"] = {"index": len(images) - 1}
+            materials[-1]["emissiveFactor"] = [1.0, 1.0, 1.0]
         if name in SEE_THROUGH:
             materials[-1]["alphaMode"] = "BLEND"
             materials[-1]["pbrMetallicRoughness"]["baseColorFactor"] = [1.0, 1.0, 1.0, SEE_THROUGH[name]]

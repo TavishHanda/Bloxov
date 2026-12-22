@@ -1785,12 +1785,12 @@ func set_look(text: String) -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _look(text: String) -> void:
 	var peer := _sender("lobby")
-	if peer != 0 and text.length() <= 16:
+	if peer != 0 and text.length() <= 40:
 		_set_look(peer, text)
 
 
 ## Server: a player's look text, checked: real parts, a possible character tag, and a shop skin only if their account
-## owns it (0.40.14; else that character's first skin). The text as sent is kept, to check again once the wallet loads.
+## owns it (0.40.14; else that character's first skin; a gun skin they don't own comes off, 0.40.63). The text as sent is kept, to check again once the wallet loads.
 func _set_look(peer: int, text: String) -> void:
 	var tag := Characters.clean_tag(text.substr(Operators.SLOTS.size()))
 	if tag.length() == 4:
@@ -1799,6 +1799,7 @@ func _set_look(peer: int, text: String) -> void:
 		var owned: Array = accounts.owned_skins(peer) if accounts != null else []
 		if WalletRules.skin_locked(id, skin, owned):
 			tag = tag.left(3) + "0"
+		tag += GunSkins.to_tag(GunSkins.worn({"gun_skins": GunSkins.of_look(text, Operators.SLOTS.size())}, owned))
 	matchmaker.players[peer]["look_sent"] = text
 	matchmaker.players[peer]["look"] = Operators.to_text(Operators.from_text(text)) + tag
 

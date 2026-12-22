@@ -10,7 +10,7 @@ const CONFIRM_TIME := 4.0
 ## Real-money gem packs are shown on GET GEMS but can't be bought until purchases exist (store rules: docs/STORE_RULES.md
 ## §5; Steam / Xsolla / phone stores, docs/context/WALLET.md). Flip when they go on sale (and wire the purchase).
 const GEM_PACKS_ON := false
-const TABS := ["pass", "skins", "gems", "stash"]
+const TABS := ["pass", "skins", "guns", "gems", "stash"]
 ## Tiers shown at once on the pass (the arrows page through the rest).
 const PAGE := 10
 const PURPLE_DEEP := Color("1d1430")
@@ -38,6 +38,7 @@ var _next: Button
 var _page := 0
 var _page_picked := false
 var _shop: VBoxContainer
+var _gun_shop: VBoxContainer
 var _stash: Button
 var _stash_rows: Label
 var _cover: Control
@@ -72,7 +73,7 @@ func _init(menu: Node) -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 6)
 	column.add_child(tabs)
-	for t: Array in [["pass", "BATTLE PASS", "star"], ["skins", "SKINS", "shirt"], ["gems", "GET GEMS", "gem"], ["stash", "STASH SPACE", "crate"]]:
+	for t: Array in [["pass", "BATTLE PASS", "star"], ["skins", "SKINS", "shirt"], ["guns", "GUN SKINS", "gun"], ["gems", "GET GEMS", "gem"], ["stash", "STASH SPACE", "crate"]]:
 		var b := UiKit.icon_button(t[1], t[2], UiKit.PANEL_DARK, 30, 2)
 		b.name = "Tab_" + t[0]
 		b.custom_minimum_size.y = 44
@@ -100,6 +101,7 @@ func _init(menu: Node) -> void:
 	body.add_child(inner)
 	_pages["pass"] = _build_pass()
 	_pages["skins"] = _build_skins()
+	_pages["guns"] = _build_guns()
 	_pages["gems"] = _build_gems()
 	_pages["stash"] = _build_stash()
 	for id: String in TABS:
@@ -250,6 +252,24 @@ func _build_skins() -> Control:
 	_shop.add_theme_constant_override("separation", 6)
 	_shop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_shop)
+	return page
+
+
+## Gun skins (0.40.63): bought here and put on here.
+func _build_guns() -> Control:
+	var page := VBoxContainer.new()
+	page.name = "GunsPage"
+	page.add_theme_constant_override("separation", 6)
+	page.add_child(UiKit.note("YOURS FOR GOOD, EVEN IF YOU LOSE THE GUN. A SKIN SHOWS ON EVERY GUN OF ITS KIND YOU HOLD.", HudStyle.INK_DIM, true))
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	page.add_child(scroll)
+	_gun_shop = VBoxContainer.new()
+	_gun_shop.name = "GunSkins"
+	_gun_shop.add_theme_constant_override("separation", 6)
+	_gun_shop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_gun_shop)
 	return page
 
 
@@ -485,7 +505,7 @@ static func _error_text(code: String) -> String:
 # --- Filling it in --------------------------------------------------------------------------------------------------
 
 func refresh() -> void:
-	if _armed != null and (not is_instance_valid(_armed) or _shop.is_ancestor_of(_armed)):
+	if _armed != null and (not is_instance_valid(_armed) or _shop.is_ancestor_of(_armed) or _gun_shop.is_ancestor_of(_armed)):
 		_armed = null   # (the shop's cards are made again below)
 	var signed := Network.main.signed_in()
 	_cover.visible = not signed or Network.main.wallet.is_empty()
@@ -525,7 +545,8 @@ func refresh() -> void:
 	_strip.set_meta("tier", tier)
 	_strip.set_meta("into", into)
 	_strip.queue_redraw()
-	_fill_shop(wallet)
+	_fill_shop(_shop, wallet, false)
+	_fill_shop(_gun_shop, wallet, true)
 	var rows := int(Network.main.online_profile.get("stash_size", [8, OnlineProfile.STASH_ROWS[0]])[1])
 	var price := WalletRules.stash_gems(rows)
 	_stash.set_meta("price", "%d GEMS" % price)
@@ -635,24 +656,26 @@ func _draw_strip() -> void:
 			_strip.draw_rect(Rect2(inside.position, Vector2(inside.size.x * fill, 2)), HudStyle.BRASS_HI)
 
 
-func _fill_shop(wallet: Dictionary) -> void:
-	for child in _shop.get_children():
+## Puts the cards for sale into `shop`: the characters' skins, or the `guns`'.
+func _fill_shop(shop: Control, wallet: Dictionary, guns: bool) -> void:
+	for child in shop.get_children():
 		child.free()
 	for rarity: String in RARITY_ORDER:
 		var info: Dictionary = WalletRules.RARITY[rarity]
 		var grid := GridContainer.new()
-		grid.columns = 6
+		grid.columns = 3 if guns else 6
 		grid.add_theme_constant_override("h_separation", 8)
 		grid.add_theme_constant_override("v_separation", 8)
-		for id: String in WalletRules.SHOP:
-			if WalletRules.SHOP[id]["rarity"] == rarity:
-				grid.add_child(_skin_card(id, info, wallet["owned"].has(id)))
+		var ids := WalletRules.SHOP.keys().filter(func(k: String) -> bool:
+			return WalletRules.SHOP[k]["rarity"] == rarity and WalletRules.SHOP[k].has("gun") == guns)
+		for id: String in ids:
+			grid.add_child(_skin_card(id, info, wallet["owned"].has(id)))
 		if grid.get_child_count() == 0:
 			grid.free()
 			continue
-		var price := WalletRules.price_of(WalletRules.SHOP.keys().filter(func(k: String) -> bool: return WalletRules.SHOP[k]["rarity"] == rarity)[0])
-		_shop.add_child(UiKit.heading("%s  ·  %s" % [info["name"], _price_words(price)], 30, info["color"]))
-		_shop.add_child(grid)
+		var price := WalletRules.price_of(ids[0])
+		shop.add_child(UiKit.heading("%s  ·  %s" % [info["name"], _price_words(price)], 30, info["color"]))
+		shop.add_child(grid)
 
 
 func _skin_card(id: String, info: Dictionary, owned: bool) -> Control:
@@ -661,7 +684,7 @@ func _skin_card(id: String, info: Dictionary, owned: bool) -> Control:
 	var card := PanelContainer.new()
 	card.name = "Card_" + id.replace(":", "_").replace("/", "_")
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.custom_minimum_size = Vector2(0, 215)
+	card.custom_minimum_size = Vector2(0, 190 if item.has("gun") else 215)
 	card.add_theme_stylebox_override("panel", UiKit.box(Color("16181b"), color, 2, 2))
 	card.add_child(UiKit.glow(color, 0.45, Vector2(0.5, 0.6)))
 	var lines := VBoxContainer.new()
@@ -686,7 +709,12 @@ func _skin_card(id: String, info: Dictionary, owned: bool) -> Control:
 	button.name = "Buy_" + id.replace(":", "_").replace("/", "_")
 	button.set_meta("price", cost)
 	button.tooltip_text = "%s: %s" % [item["name"], "you have it" if owned else cost]
-	if owned:
+	if owned and item.has("gun"):   # (a gun skin is put on right here)
+		var worn: bool = GunSkins.worn(Profile.characters, Characters.owned_skins()).get(item["gun"], "") == item["skin"]
+		UiKit.set_text(button, "IN USE" if worn else "USE")
+		button.tooltip_text = "Back to the plain gun" if worn else "Put it on"
+		button.pressed.connect(func() -> void: wear_gun_skin(item["gun"], "" if worn else str(item["skin"])))
+	elif owned:
 		button.disabled = true
 	else:
 		button.pressed.connect(func() -> void: _spend(button, "shop_buy", {"id": id}))
@@ -697,6 +725,15 @@ func _skin_card(id: String, info: Dictionary, owned: bool) -> Control:
 	holder.add_child(button)
 	lines.add_child(holder)
 	return card
+
+
+## Puts a gun skin on ("" = the plain gun), saves it, and tells the server (others see it from the next raid).
+func wear_gun_skin(weapon: String, skin: String) -> void:
+	GunSkins.wear(Profile.characters, weapon, skin)
+	Network.main.set_look(Operators.to_text(Profile.look) + Characters.net_tag(Profile.characters))
+	if hideout.has_method("save_now"):
+		hideout.save_now()
+	refresh()
 
 
 static func reward_text(reward: Dictionary) -> String:
@@ -780,7 +817,7 @@ func _pill(parent: Control, icon: String, color: Color) -> Label:
 ## A shop skin's picture.
 func _portrait(id: String) -> TextureRect:
 	var item: Dictionary = WalletRules.SHOP.get(id, {})
-	return UiKit.portrait(str(item.get("char", "")), str(item.get("skin", "")))
+	return UiKit.portrait(str(item.get("char", item.get("gun", ""))), str(item.get("skin", "")))
 
 
 

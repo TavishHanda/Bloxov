@@ -39,3 +39,14 @@ or `server/migrations/0003_wallet.sql`. The owner's plan: project file `money/pl
   when the wallet loads or changes). The client keeps owned ids in `Characters.owned` (+ `user://owned_skins.json`);
   `Characters.skin_of` falls back for unowned ones. AI PMCs pick from `Characters.free_skins`.
 - Each season: add skins to SHOP and a new `SEASON` id. Skins never leave the shop (owner).
+
+## Gun skins (0.40.63)
+- Owner's rules (2026-12-22): a skin is for one kind of gun, belongs to the account for good and shows on every gun of
+  that kind you hold; a looted gun shows its new holder's own skin. Prices in `WalletRules.GUN_PRICES` (about a third
+  under character skins). The iron sights are never repainted.
+- `scripts/gun_skins.gd` has the list and rules; shop ids are `gun:<weapon>/<skin>`. The skin worn is `gun_skins` in the
+  characters' state. Others hear of it in the look text, a digit per gun after the character's tag; `Net._set_look`
+  takes off what the account doesn't own. `HeldGun.instance(weapon, skin)` gives the model.
+- A new one: `art_source/scripts/make_gun_skins.py`, the END of its gun's list in `GunSkins.SKINS`, `WalletRules.SHOP`,
+  then `tools/gen_gun_skin_pictures.gd`. New guns go on the end of `GunSkins.ORDER`. All of these need a net version raise.
+- Not done: inventory pictures still show the plain gun. Next guns (owner): Stinger, then Mauler.

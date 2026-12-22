@@ -38,6 +38,8 @@ const RARITY := {
 	"epic": {"name": "EPIC", "color": Color(0.74, 0.45, 0.92), "gems": 900},
 	"legendary": {"name": "LEGENDARY", "color": Color(0.95, 0.75, 0.3), "gems": 1500},
 }
+## A gun skin costs about a third less than a character skin of its rarity (owner OK, 2026-12-22).
+const GUN_PRICES := {"uncommon": {"tokens": 200}, "rare": {"tokens": 400}, "epic": {"gems": 600}, "legendary": {"gems": 1000}}
 ## The shop: skin id -> {name, char, skin, rarity}. The launch skins (0.40.14); every season adds some. Skins stay for
 ## good. The first three skins of each character are free for everyone (Characters.SKINS).
 const SHOP := {
@@ -58,6 +60,19 @@ const SHOP := {
 	"skin:nine/starfall": {"name": "NINE STARFALL", "char": "nine", "skin": "starfall", "rarity": "legendary"},
 	"skin:korr/navy": {"name": "KORR NAVY", "char": "korr", "skin": "navy", "rarity": "uncommon"},
 	"skin:korr/plum": {"name": "KORR PLUM", "char": "korr", "skin": "plum", "rarity": "rare"},
+	# Gun skins (0.40.63, GunSkins): one kind of gun each, priced by GUN_PRICES.
+	"gun:ak/winter": {"name": "HOUND WINTER", "gun": "ak", "skin": "winter", "rarity": "uncommon"},
+	"gun:ak/tiger": {"name": "HOUND TIGER", "gun": "ak", "skin": "tiger", "rarity": "rare"},
+	"gun:ak/commander": {"name": "HOUND COMMANDER", "gun": "ak", "skin": "commander", "rarity": "epic"},
+	"gun:ak/wildwood": {"name": "HOUND WILDWOOD", "gun": "ak", "skin": "wildwood", "rarity": "legendary"},
+	"gun:smg/dust": {"name": "WASP DUST", "gun": "smg", "skin": "dust", "rarity": "uncommon"},
+	"gun:smg/toxic": {"name": "WASP TOXIC", "gun": "smg", "skin": "toxic", "rarity": "rare"},
+	"gun:smg/hazmat": {"name": "WASP HAZMAT", "gun": "smg", "skin": "hazmat", "rarity": "epic"},
+	"gun:smg/starfall": {"name": "WASP STARFALL", "gun": "smg", "skin": "starfall", "rarity": "legendary"},
+	"gun:sniper/night": {"name": "LANCER NIGHT", "gun": "sniper", "skin": "night", "rarity": "uncommon"},
+	"gun:sniper/autumn": {"name": "LANCER AUTUMN", "gun": "sniper", "skin": "autumn", "rarity": "rare"},
+	"gun:sniper/polar": {"name": "LANCER POLAR", "gun": "sniper", "skin": "polar", "rarity": "epic"},
+	"gun:sniper/dragon": {"name": "LANCER DRAGON", "gun": "sniper", "skin": "dragon", "rarity": "legendary"},
 }
 ## The paid pass's last tier also gives this legendary (owner: one legendary is the top pass reward).
 const PASS_TOP_SKIN := "skin:nine/starfall"
@@ -66,7 +81,7 @@ const PASS_TOP_SKIN := "skin:nine/starfall"
 ## A shop item's price: {"tokens": n} or {"gems": n}.
 static func price_of(id: String) -> Dictionary:
 	var item: Dictionary = SHOP.get(id, {})
-	var rarity: Dictionary = RARITY.get(item.get("rarity", ""), {})
+	var rarity: Dictionary = (GUN_PRICES if item.has("gun") else RARITY).get(item.get("rarity", ""), {})
 	return {"tokens": int(rarity["tokens"])} if rarity.has("tokens") else {"gems": int(rarity.get("gems", 0))}
 ## Gem packs: [gems, price in US cents]. Shown, not sold yet. Same price on every platform (owner).
 const GEM_PACKS := [[500, 499], [1100, 999], [2400, 1999], [6500, 4999]]
