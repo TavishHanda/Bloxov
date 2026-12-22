@@ -8736,6 +8736,32 @@ func _section_old_bloxov() -> void:
 		and (tree_list.get_meta(&"data", PackedFloat32Array()) as PackedFloat32Array).size() > 7 * 1000
 		and tree_list.get_meta(&"look", -1) == map_trees.get(&"look"),
 		"the map's trees come from their own list file, which the hideout builds them from")
+	# Fog (0.40.63, owner: "so you can't just kill ppl from anywhere"): nobody sees past FOG_END, the AI included.
+	var was_path := RaidMap.scene_path
+	RaidMap.scene_path = MAP
+	var foggy: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	RaidMap.scene_path = was_path
+	var fog_end: float = RaidMap.FOG_END[MAP]
+	var env := (foggy.get_node("WorldEnvironment") as WorldEnvironment).environment
+	_check(foggy.get_meta(&"sight_fog", 0.0) == fog_end and env.fog_mode == Environment.FOG_MODE_DEPTH
+		and env.fog_depth_end == fog_end and env.fog_density == 1.0 and env.fog_sky_affect == 1.0
+		and (load(Look.current) as Look).environment.fog_mode != Environment.FOG_MODE_DEPTH,
+		"Frontlines: fog solid at %d m, sky too (the saved look stays clear)" % fog_end)
+	foggy.free()
+	var sniper: Scav = (load(SNIPER_SCENE) as PackedScene).instantiate()
+	var fogged_raid := SubViewport.new()
+	fogged_raid.own_world_3d = true
+	root.add_child(fogged_raid)
+	fogged_raid.add_child(sniper)
+	sniper.set_physics_process(false)
+	var clear_reach: float = sniper._sight_reach()
+	var fog_marker := Node3D.new()
+	fog_marker.set_meta(&"sight_fog", fog_end)
+	fog_marker.add_to_group(&"sight_fog")
+	fogged_raid.add_child(fog_marker)
+	_check(clear_reach > fog_end and sniper._sight_reach() == fog_end,
+		"a sniper sees %d m in clear air, only %d m in the fog" % [clear_reach, fog_end])
+	fogged_raid.free()
 	# 0.35.27 (owner: "the ladder in the barn makes u climb it backwards"): it was turned the wrong way, leaning out
 	# into the barn, so you faced away from the loft. It leans west onto the loft (tools/ladder_audit.gd checks them all).
 	var barn_ladder := map.get_node_or_null("Ladders/Ladder1") as Node3D

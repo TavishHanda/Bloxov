@@ -17,6 +17,9 @@ const FRONTLINES := "res://scenes/maps/old_bloxov.tscn"
 const MAPS := [["FRONTLINES", FRONTLINES], ["RIPTIDE", "res://scenes/maps/riptide.tscn"],
 		["THE PARK", "res://scenes/maps/park.tscn"]]
 
+## Maps with thick fog, and how far anyone can see on them (metres): players, and the AI with them (Look.add_fog).
+const FOG_END := {FRONTLINES: 100.0}
+
 ## Nodes of the raid scene whose contents come from the map.
 const SLOTS := ["Level", "Loot", "Extracts", "PlayerSpawns"]
 ## The map's enemy spawn markers (they become the EnemySpawner's children).
@@ -68,6 +71,8 @@ static func load_map(raid: Node, path: String) -> void:
 	# A map can have its own look and weather (Riptide: the storm, owner 2026-11-09). Looks only.
 	if map.has_meta("look"):
 		Look.apply(raid, String(map.get_meta("look")))
+	if FOG_END.has(path):   # (after the look: the fog goes on top of whichever one the map has)
+		Look.add_fog(raid, FOG_END[path])
 	if map.get_meta("rain", false) and DisplayServer.get_name() != "headless":
 		var rain := Rain.new()
 		rain.name = "Rain"
