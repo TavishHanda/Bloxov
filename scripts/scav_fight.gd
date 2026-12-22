@@ -167,6 +167,7 @@ func _try_corner_flank() -> bool:
 
 func _fight(delta: float, sees: bool, to_target: Vector3, dist: float) -> Vector3:
 	_tactic_time += delta
+	_no_rush_left -= delta
 	_dodge_left -= delta
 	_prep_left = maxf(_prep_left - delta, 0.0)
 	if (not sees and _lost_sight_time < track_time and _target != null and is_instance_valid(_target)
@@ -262,6 +263,8 @@ func _fight(delta: float, sees: bool, to_target: Vector3, dist: float) -> Vector
 			_update_shooting(delta, global_position.distance_to(_suppress_at), true)
 			return Vector3.ZERO
 		Tactic.PURSUE:
+			if _rush_to != Vector3.INF:
+				return _rush_sniper(delta, sees, to_target, dist)
 			# Ran off from a sniper it can't fight: stays hidden, watching that way, until FLEE_TIME is up.
 			if _fled_left > 0.0:
 				_fled_left -= delta
@@ -304,7 +307,10 @@ func _should_rethink(sees: bool, dist: float) -> bool:
 		Tactic.SUPPRESS:
 			return sees or _suppress_left <= 0.0
 		Tactic.PURSUE:
-			return sees
+			if _rush_to != Vector3.INF:
+				return sees and dist <= shoot_range - RUSH_MARGIN   # (well into range first: a hit would knock it back out)
+			# (A boss sniped again while it goes about its business: it answers that, 0.40.57.)
+			return sees or (_hit_since_decide and _tactic_time > 1.0 and _sniped_boss(dist))
 	return true
 
 
@@ -312,12 +318,75 @@ func _should_rethink(sees: bool, dist: float) -> bool:
 const FLEE_TIME := 20.0
 var _fled_left := 0.0
 
+## A never_cover boss sniped from beyond its range (0.40.57, owner: Raijin "was just literally standing still outside,
+## taking all the shots", then picked "come at you, or get out of sight"): it runs to the nearest spot on the way to you
+## it can shoot from; with none it can walk to (or you still out of its range or view there), it gets out of your sight
+## and lies low, as other AI do. RUSH_WALK: the longest run it makes (meters); RUSH_MARGIN: how far inside its range it goes.
+const RUSH_WALK := 60.0
+const RUSH_MARGIN := 12.0
+## With nowhere to hide close by, it looks this far.
+const BOSS_HIDE_RADIUS := 40.0
+var _rush_to := Vector3.INF
+var _rush_left := 0.0
+## Rushed and it didn't work: hides instead of rushing until this runs out.
+var _no_rush_left := 0.0
+
+
+func _sniped_boss(dist: float) -> bool:
+	return never_cover and not holds_position and _target != null and is_instance_valid(_target) and dist > shoot_range
+
+
+## Where on its way to you it comes inside its range, INF if it can't get there (no way, too far a run, out of its area).
+func _rush_spot() -> Vector3:
+	var goal: Vector3 = _target.global_position
+	var points := AINav.path(self, global_position, goal)
+	var walked := 0.0
+	for i in range(1, points.size()):
+		walked += points[i].distance_to(points[i - 1])
+		var reach := shoot_range - RUSH_MARGIN
+		if _flat(goal - points[i]).length() <= reach:
+			# (Paths have long straight legs: the spot is where this leg crosses into range.)
+			var spot := points[i]
+			for step in range(1, 11):
+				var at := points[i - 1].lerp(points[i], step / 10.0)
+				if _flat(goal - at).length() <= reach:
+					spot = at
+					break
+			walked -= spot.distance_to(points[i])
+			if walked > RUSH_WALK or _strays_from_guards(spot) or (stays_home and not _near_home(spot)):
+				return Vector3.INF
+			return spot
+		if walked > RUSH_WALK:
+			return Vector3.INF
+	return Vector3.INF
+
+
+## Running at whoever sniped it, firing as soon as it can. Seeing you well in range ends it (_should_rethink).
+func _rush_sniper(delta: float, sees: bool, to_target: Vector3, dist: float) -> Vector3:
+	_rush_left -= delta
+	_lost_sight_time = 0.0
+	if _arrived(_rush_to) or _rush_left <= 0.0:
+		_rush_to = Vector3.INF
+		_no_rush_left = FLEE_TIME
+		_hold_fire()
+		return Vector3.ZERO
+	var move := _path_velocity(_rush_to, move_speed * push_speed)
+	if sees and dist <= shoot_range and _flat(move).normalized().dot(_flat(to_target).normalized()) >= 0.5:
+		_face(to_target, delta)
+		_update_shooting(delta, dist)
+	else:
+		_face(move, delta)
+		_hold_fire()
+	return move
+
+
 ## Picks the plan, in order: lost you: pin you down (if a friend can flank) or go after you; too far: move up;
 ## you're reloading or healing: push; otherwise get to cover (sometimes flank in a lull), and only with no cover
 ## anywhere near, trade shots in the open. Badly hurt it never pushes or flanks, and it never runs away: it
 ## repositions to cover and keeps fighting (0.12.32, owner), patching up once the fight goes quiet.
 func _decide(sees: bool, to_target: Vector3, dist: float) -> void:
 	_tactic_time = 0.0
+	_rush_to = Vector3.INF
 	var was_hit := _hit_since_decide
 	_hit_since_decide = false
 	_pausing = false
@@ -326,8 +395,20 @@ func _decide(sees: bool, to_target: Vector3, dist: float) -> void:
 		_chase_break = false
 		# Sniped from beyond its own range, with no way to shoot back (0.15.26, owner): it runs off somewhere farther
 		# away that the shooter can't see, then lies low for a while (FLEE_TIME) before it goes looking.
-		if was_hit and _target != null and dist > shoot_range and not holds_position and not never_cover:
-			var away := _find_cover(cover_search_radius * 2.0, 8.0)
+		# (A boss runs at you instead if it can get in range, and hides anywhere you can't see, 0.40.57.)
+		var boss := _sniped_boss(dist)
+		if was_hit and boss and _no_rush_left <= 0.0:
+			_rush_to = _rush_spot()
+			if _rush_to != Vector3.INF:
+				_last_seen = _target.global_position
+				_rush_left = AINav.path_length(AINav.path(self, global_position, _rush_to)) / maxf(move_speed * push_speed, 0.5) * 1.5 + 2.0
+				tactic = Tactic.PURSUE
+				_bark("push")
+				return
+		if was_hit and _target != null and dist > shoot_range and not holds_position:
+			var away := _find_cover(cover_search_radius * 2.0, 0.0 if boss else 8.0)
+			if away == Vector3.INF and boss:
+				away = _find_cover(BOSS_HIDE_RADIUS)
 			if away != Vector3.INF:
 				_cover_point = away
 				_cover_low = _found_low
@@ -699,7 +780,10 @@ func _find_cover(radius := -1.0, farther := 0.0) -> Vector3:
 		# (Low cover, where it has to crouch, counts as a few meters farther: it prefers a spot it can stand at.)
 		if _flat(spot - global_position).length() + (3.0 if hides == 1 else 0.0) >= best_walk:
 			continue   # (can't beat the best so far even in a straight line: no path worked out, 0.40.28)
-		var walk := AINav.path_length(AINav.path(self, global_position, spot))
+		var way := AINav.path(self, global_position, spot)
+		var walk := AINav.path_length(way)
+		if never_cover and not _gets_to(way, spot):
+			continue
 		if walk <= radius * 1.6 and walk + (3.0 if hides == 1 else 0.0) < best_walk:
 			best = spot
 			best_walk = walk + (3.0 if hides == 1 else 0.0)
@@ -717,13 +801,21 @@ func _find_cover(radius := -1.0, farther := 0.0) -> Vector3:
 			# Judge by walking distance: a spot inside a building may be close in a straight line but far around.
 			if _flat(spot - global_position).length() >= best_walk:
 				continue
-			var walk := AINav.path_length(AINav.path(self, global_position, spot))
+			var way := AINav.path(self, global_position, spot)
+			var walk := AINav.path_length(way)
+			if never_cover and not _gets_to(way, spot):
+				continue
 			if walk <= ring * 1.6 and walk < best_walk:
 				best = spot
 				best_walk = walk
 		if best != Vector3.INF:
 			break
 	return best
+
+
+## Whether the path `way` really ends at `spot` (one to the top of a crate stops beside it, in plain view).
+func _gets_to(way: PackedVector3Array, spot: Vector3) -> bool:
+	return not way.is_empty() and way[-1].distance_to(spot) < 0.5
 
 
 ## Lost sight of you and won't come after you (holds its spot, badly hurt, or Bon at his guard leash): it waits
@@ -759,7 +851,14 @@ func _hides_at(space: PhysicsDirectSpaceState3D, eyes: Vector3, spot: Vector3) -
 	# heads showing over the top while it thought it was hidden.)
 	if (not space.intersect_ray(PhysicsRayQueryParameters3D.create(eyes, spot + Vector3(0, 1.3, 0), 1)).is_empty()
 			and not space.intersect_ray(PhysicsRayQueryParameters3D.create(eyes, spot + Vector3(0, 1.75, 0), 1)).is_empty()):
+		if never_cover:
+			# (A boss hiding from a sniper, 0.40.57: a railing's bars don't count, the rest of it must be hidden too.)
+			for up: float in [0.6, 1.0, 1.55]:
+				if space.intersect_ray(PhysicsRayQueryParameters3D.create(eyes, spot + Vector3(0, up, 0), 1)).is_empty():
+					return 0
 		return 2
+	if never_cover:
+		return 0   # (bosses don't kneel behind low cover)
 	var head := spot + Vector3(0, 1.71 * CROUCH_HEIGHT + 0.2, 0)
 	if (not space.intersect_ray(PhysicsRayQueryParameters3D.create(eyes, head, 1)).is_empty()
 			and not space.intersect_ray(PhysicsRayQueryParameters3D.create(eyes, spot + Vector3(0, 0.5, 0), 1)).is_empty()):

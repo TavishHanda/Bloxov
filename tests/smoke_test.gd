@@ -9230,6 +9230,38 @@ func _section_ai_cleanup() -> void:
 	_check(back_shots[0] > 0, "a boss shot from 70 m fires back (%d shots)" % back_shots[0])
 	sniped.queue_free()
 	floor_far.queue_free()
+	# 0.40.57 (owner picked it): shot from beyond his gun's range he runs at you and fires; if he can't get closer (here:
+	# it's out of his area) he gets out of your sight. (Short ranges, so it fits in the yard.)
+	for can_come: bool in [true, false]:
+		var boss := _spawn("res://scenes/boss.tscn", player.global_position + Vector3(0, 0, 25)) as Scav
+		_face_player(boss)
+		boss.shot_damage = 0
+		boss.sight_range = 16.0
+		boss.shoot_range = 20.0
+		boss.guard_leash = 0.0
+		boss._wander_time = 99.0
+		if not can_come:
+			boss.home_center = boss.global_position + Vector3(0, 0, 3)
+			boss.home_radius = 2.0
+			boss.leash = 4.0
+			boss.stays_home = true
+		var hide_wall := _block(boss.global_position + Vector3(4, 1.5, -0.6), Vector3(5, 3, 0.6))
+		var fired_back := [0]
+		boss.fired.connect(func(_end: Vector3) -> void: fired_back[0] += 1)
+		await _frames(12)
+		for i in 8:
+			boss.health.take_damage(1, player.global_position)
+			await _frames(30)
+		if can_come:
+			_check(fired_back[0] > 0 and boss.global_position.distance_to(player.global_position) < 20.0,
+				"a boss sniped from out of his range runs at you and fires (%d shots, %.0f m off)" % [fired_back[0], boss.global_position.distance_to(player.global_position)])
+		else:
+			var hidden := boss.get_world_3d().direct_space_state.intersect_ray(
+				PhysicsRayQueryParameters3D.create(player.eye_position(), boss.eye_position(), 1))
+			_check(not hidden.is_empty(), "...and one that can't get closer gets out of your sight")
+		boss.queue_free()
+		hide_wall.queue_free()
+		await physics_frame
 	# 0.40.50 (owner): on the runs `run_fire` picks it fires short bursts, running properly in between, short runs too.
 	player.teleport_to(player.global_position + Vector3(0, 0, -4))
 	var burster := _spawn(SCAV_SCENE, player.global_position + Vector3(0, 0, 22)) as Scav
