@@ -10270,6 +10270,22 @@ func _section_pmc_routes() -> void:
 		"AI PMCs stay out of every boss's place (%s)" % [areas])
 	spawner.free()
 	PmcRoutes.test_routes = []
+	# 0.40.96 (owner: starts "too close"): the Park's starts are 100 m apart or more, and each has routes of its own to
+	# an extract the AI can walk to (the flume is a swim).
+	var park := (load(String(RaidMap.MAPS[2][1])) as PackedScene).instantiate()
+	var park_starts: Array = park.get_node("PlayerSpawns").get_children()
+	var closest_pair := INF
+	var fewest := 99
+	for one: Node3D in park_starts:
+		for other: Node3D in park_starts:
+			if other != one:
+				closest_pair = minf(closest_pair, Vector2(one.position.x - other.position.x, one.position.z - other.position.z).length())
+		fewest = mini(fewest, PmcRoutes.for_map("The Park").filter(func(r: Dictionary) -> bool:
+			return Vector2(r["points"][0][0], r["points"][0][1]).distance_to(Vector2(one.position.x, one.position.z)) < 5.0).size())
+	_check(closest_pair >= 100.0 and fewest >= 2, "the Park's starts: closest two %.0f m apart, at least %d routes from each" % [closest_pair, fewest])
+	_check(PmcRoutes.for_map("The Park").all(func(r: Dictionary) -> bool:
+		return r["extract"] != "FlumeOut" and park.has_node("Extracts/" + String(r["extract"]))), "the Park's routes end at extracts the AI can walk to")
+	park.free()
 	bot.free()
 	scav.free()
 	for b in boxes:

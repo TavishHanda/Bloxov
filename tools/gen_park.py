@@ -81,7 +81,10 @@ loot = []           # (name, kind, x, y, z, yaw, table, place, look)
 prop_boxes = []     # (park round 2) furniture that stops players only: Godot x, y, z, size x, y, z, yaw (BoxMap prop_boxes)
 ladders = []        # (x, y, z, yaw, height, place)
 extracts = []       # (name, label, x, y, z[, power switch id])
-player_spawns = []  # (x, y, z)
+# Where the starts were until 0.40.96: the scatter still keeps clear of these, so moving a start doesn't reshuffle every
+# bush and crate (and need all the models redrawn). A new start goes where nothing stands already.
+SCATTER_STARTS = [(15, 297), (70, 340), (150, 345), (285, 345), (230, 26), (80, 26), (345, 170), (353, 318)]
+player_spawns = []  # (x, y, z): every two at least 100 m apart (0.40.96, owner 2026-12-22)
 enemy_spawns = []
 perches = []
 volt_spots = []   # (x, z, y, face x, face z, kind): Volt's patrol on the Drop Tower (0.40.21)
@@ -1489,7 +1492,7 @@ def gate():
     extracts.append(("MainGate", "MAIN GATE", x, 0.0, z))
     x, z = G(42, 346)
     extracts.append(("BusLot", "BUS LOT", x, 0.0, z))
-    for u, v in ((70, 340), (150, 345), (285, 345)):
+    for u, v in ((150, 345), (260, 345)):
         spawn(u, v)
     paint(140, 296, 220, 330, "path")
     for u0 in (150, 200):
@@ -2782,7 +2785,8 @@ def backlot():
         with grouped("shed"):
             box(334, 0, v, 344, 2.0, v + 3.0, "wood", kind="shed")
     spawn(230, 26)
-    spawn(80, 26)
+    spawn(106, 22)
+    spawn(6, 27)
 
 
 def _staff_offices():
@@ -3004,8 +3008,8 @@ def splash_zone():
         sunk_pool(279, 264, 289, 272, 2.2, ladders=(("S", 281.5), ("W", 267.5), ("E", 269.5)))
     with grouped("splash_pool"):
         sunk_pool(288.5, 275.5, 296, 284, 2.2, ladders=(("S", 291), ("E", 281), ("W", 279)))
-    spawn(345, 170, KERB)
-    spawn(353, 318)
+    spawn(346, 105)
+    spawn(330, 270, KERB)
 
 
 # ---------------------------------------------------------------- dressing: shop rows and rockwork (sightlines)
@@ -3055,8 +3059,8 @@ def _keep_clear_points():
             pts.append((x + HALF, z + HALF, 3.5))
     for e in extracts:
         pts.append((e[2] + HALF, e[4] + HALF, 10.0))
-    for x, y, z in player_spawns:
-        pts.append((x + HALF, z + HALF, 5.0))
+    for u, v in SCATTER_STARTS:
+        pts.append((u, v, 5.0))
     for s in switches:
         pts.append((s[3] + HALF, s[5] + HALF, 3.5))
     for spots in list(ZONE_SPOTS.values()) + [ROAMER_SPOTS]:

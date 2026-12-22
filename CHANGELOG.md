@@ -7,6 +7,14 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.96 (Room to breathe)
+The owner (2026-12-22): are the "spawns ... too close"? Measured: on the Park the nearest other PMC started under 100 m away in
+45% of raids. The owner picked starts at least 100 m apart and planned AI PMC routes for Riptide and the Park; this is the Park.
+- **The Park's 8 starts** go round the whole edge, every two at least 100 m apart (the closest were 70). In 300 drawn raids
+  the nearest other PMC was never under 100 m. New: the north-west corner, the lake side by the studios, the Splash Zone.
+- **16 planned routes** for the Park's AI PMCs, two from each start, through 3-5 places to an extract they can walk to.
+- `gen_park.py` keeps the old starts for its scatter (`SCATTER_STARTS`), so moving a start doesn't reshuffle the bushes.
+
 ## 0.40.95 (AI PMCs hit back)
 The owner (2026-12-22): "AI PMC too stupid still?" Measured: in 96 test fights each, an AI PMC landed 3.8 hits a fight and
 won 5, a Raider 11.2 and 20. It aimed worse than a Raider and hid for 3 s from every shot. The owner picked all three changes;

@@ -1173,25 +1173,25 @@ extract_name = "SERVICE GATE"
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -165, 0.1, 117)
 
 [node name="Spawn2" type="Marker3D" parent="PlayerSpawns"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -110, 0.1, 160)
-
-[node name="Spawn3" type="Marker3D" parent="PlayerSpawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 0.1, 165)
 
-[node name="Spawn4" type="Marker3D" parent="PlayerSpawns"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 105, 0.1, 165)
+[node name="Spawn3" type="Marker3D" parent="PlayerSpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 80, 0.1, 165)
 
-[node name="Spawn5" type="Marker3D" parent="PlayerSpawns"]
+[node name="Spawn4" type="Marker3D" parent="PlayerSpawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 50, 0.1, -154)
 
+[node name="Spawn5" type="Marker3D" parent="PlayerSpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -74, 0.1, -158)
+
 [node name="Spawn6" type="Marker3D" parent="PlayerSpawns"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -100, 0.1, -154)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -174, 0.1, -153)
 
 [node name="Spawn7" type="Marker3D" parent="PlayerSpawns"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 165, 0.4, -10)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 166, 0.1, -75)
 
 [node name="Spawn8" type="Marker3D" parent="PlayerSpawns"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 173, 0.1, 138)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 150, 0.4, 90)
 
 [node name="EnemySpawns" type="Node3D" parent="."]
 
