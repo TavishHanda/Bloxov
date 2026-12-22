@@ -111,6 +111,12 @@ func _ready() -> void:
 	tips_toggle.button_pressed = RaidTips.on()
 	tips_toggle.toggled.connect(Tutorial.set_tips)
 	lean_toggle.add_sibling(tips_toggle)
+	var bob_toggle := lean_toggle.duplicate() as CheckBox
+	bob_toggle.name = "ArmBobToggle"
+	bob_toggle.text = "Arm bob"
+	bob_toggle.button_pressed = GameSettings.arm_bob
+	bob_toggle.toggled.connect(GameSettings.set_arm_bob)
+	damage_numbers_toggle.add_sibling(bob_toggle)
 	_build_graphics_row()
 	_build_mix_rows()
 	# On press, not release: resumes the moment you click.

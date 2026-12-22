@@ -20,6 +20,8 @@ const MIX_NAMES := {"effects": "Effects", "voices": "Voices", "ambience": "Ambie
 static var sensitivity := 1.0
 ## Floating damage numbers on hits (off by default: Bloxov keeps hit feedback subtle).
 static var damage_numbers := false
+## First-person arms and gun swing as you walk and sprint (ArmBob); off keeps them nearly still.
+static var arm_bob := true
 ## Lean: hold Q/E (false) or tap to toggle (true; planned default for touch screens).
 static var lean_toggle := false
 ## Graphics (Look update 0.19, for phones and weak laptops): LOW, MEDIUM or HIGH. Changes how things are drawn
@@ -66,6 +68,7 @@ static func load_settings() -> void:
 			mix[key] = clampf(float(cfg.get_value("audio", key, mix[key])), 0.0, 1.0)
 		sensitivity = cfg.get_value("controls", "sensitivity", sensitivity)
 		damage_numbers = cfg.get_value("gameplay", "damage_numbers", damage_numbers)
+		arm_bob = cfg.get_value("gameplay", "arm_bob", arm_bob)
 		lean_toggle = cfg.get_value("controls", "lean_toggle", lean_toggle)
 		# Touch controls (0.29.9).
 		TouchInput.auto_ads = cfg.get_value("touch", "auto_ads", TouchInput.auto_ads)
@@ -96,6 +99,7 @@ static func reset_defaults() -> void:
 	mix = DEFAULT_MIX.duplicate()
 	sensitivity = 1.0
 	damage_numbers = false
+	arm_bob = true
 	lean_toggle = false
 	graphics = LOW if is_phone() else HIGH
 	apply()
@@ -135,6 +139,11 @@ static func set_lean_toggle(on: bool) -> void:
 
 static func set_damage_numbers(on: bool) -> void:
 	damage_numbers = on
+	save()
+
+
+static func set_arm_bob(on: bool) -> void:
+	arm_bob = on
 	save()
 
 
@@ -267,6 +276,7 @@ static func _current() -> ConfigFile:
 		cfg.set_value("audio", key, mix[key])
 	cfg.set_value("controls", "sensitivity", sensitivity)
 	cfg.set_value("gameplay", "damage_numbers", damage_numbers)
+	cfg.set_value("gameplay", "arm_bob", arm_bob)
 	cfg.set_value("controls", "lean_toggle", lean_toggle)
 	cfg.set_value("touch", "auto_ads", TouchInput.auto_ads)
 	cfg.set_value("touch", "lean", int(TouchInput.lean))

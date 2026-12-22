@@ -669,7 +669,9 @@ func _update_model(delta: float) -> void:
 	var sprinting := player.is_sprinting()
 	_bob_time += delta * speed * (2.0 if sprinting else 2.6)
 	var bob_scale := minf(speed / player.walk_speed, 1.0) * (2.2 if sprinting else 1.0)
-	var bob := Vector3(sin(_bob_time) * 0.012, absf(cos(_bob_time)) * 0.014, 0.0) * bob_scale * (1.0 - 0.85 * aim)
+	# "Arm bob" off: the small old wobble, eased with the rest of the pose. On, the swing goes on top like the kick
+	# (easing it would flatten it).
+	var bob := Vector3.ZERO if GameSettings.arm_bob else ArmBob.flat(_bob_time, bob_scale * (1.0 - 0.85 * aim))
 
 	var ads: Vector3 = _ads_positions[_model_key] - Vector3(0, _optic_raise, 0)
 	var rest: Vector3 = (_model_rests[_model_key] as Vector3).lerp(ads, aim)
@@ -715,8 +717,14 @@ func _update_model(delta: float) -> void:
 	_base_pos = _base_pos.lerp(target_pos, weight)
 	_base_rot = _base_rot.lerp(target_rot, weight)
 	var kick := GunViewModels.kick_offset(_kick, _kick_side, aim)
-	model.position = _base_pos + kick[0]
-	model.rotation = _base_rot + kick[1]
+	var swing: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+	if GameSettings.arm_bob:
+		var strength := player.arm_swing * (0.4 if is_reloading else 1.0)
+		swing = ArmBob.offset(player.step_phase(), strength, player.arm_sprint)
+		swing[0] *= 1.0 - 0.9 * aim   # (nearly still through the sights)
+		swing[1] *= 1.0 - aim
+	model.position = _base_pos + kick[0] + swing[0]
+	model.rotation = _base_rot + kick[1] + swing[1]
 	# Reload animation (0.20.24; each gun its own since 0.25.29): the hands swap the mag, work the bolt or load shells.
 	var reload_t := 1.0 - _reload_left / maxf(reload_time, 0.01) if is_reloading and not player.hands_busy() else -1.0
 	GunViewModels.reload_pose(model, _model_key, reload_t, _reload_empty)

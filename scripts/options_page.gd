@@ -37,6 +37,7 @@ static func build(body: VBoxContainer, on_replay := Callable()) -> void:
 					(other as Button).button_pressed = other == button)
 		row.add_child(button)
 	_toggle(body, "Damage numbers", GameSettings.damage_numbers, func(on: bool) -> void: GameSettings.set_damage_numbers(on))
+	_toggle(body, "Arm bob", GameSettings.arm_bob, func(on: bool) -> void: GameSettings.set_arm_bob(on))
 	_toggle(body, "Lean: tap to toggle (off: hold)", GameSettings.lean_toggle, func(on: bool) -> void: GameSettings.set_lean_toggle(on))
 	if not GameSettings.is_phone():
 		_key_rows(body)

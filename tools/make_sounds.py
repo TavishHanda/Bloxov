@@ -1473,7 +1473,7 @@ def _resonate(xs, freq, q):
 
 
 def raid_air():
-    """(0.40.74) The raid's background noise: open air over a dead town. A soft band of wind that breathes slowly and a
+    """(0.40.75) The raid's background noise: open air over a dead town. A soft band of wind that breathes slowly and a
     little hiss on top, kept where laptop and phone speakers can play it (the old wind is mostly too deep to hear)."""
     random.seed(4000)
     n = length(16.5)
