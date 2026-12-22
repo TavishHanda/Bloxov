@@ -21,6 +21,40 @@ The owner (2026-12-22) picked "Build items 1 to 11" from the big sweep's list of
   there up to a minute (players: as before). They stay away from Riptide's three bosses and Volt's tower too.
 - **The Park:** all 7 Raiders come: 2 at the start, 2 at 3:20, 2 at 6:40, 1 at 9:00 (only 5 came before).
 
+## 0.40.55 (Riptide: real stairs, railings that meet)
+The owner: on Riptide "there's a railing on the actual floor and the second floor going out and not actually connecting
+to the ramp"; "a lot more of the ramps to be textured as stairs ... but keep them as a smooth movement"; "the railing on
+the stair itself, make it connect all the way to the top".
+- **Stairs:** every steel and concrete ramp on Riptide is drawn as a flight of stairs with yellow step edges: the
+  ship's decks, drill floor, forecastle, stern and gangway, the moon pool, Site Zero, and every stairwell ashore and
+  aboard. You still walk the same smooth slope (as on Frontlines). Only the wooden boards (the pier's, the barge's, the
+  scaffold) stay ramps.
+- **Railings:** the two boat door stairs had a level guard sticking out over the first 5.5 m; now one rail follows the
+  stair from its foot to the landing and joins the landing's own rail. The stern stair's rails reach the barge plate's.
+  Rails end straight above the top and bottom step instead of leaning past them.
+- **New rail pieces where an edge stopped short of a stair's rail:** the pier door's platform, the landing at the top
+  of Site Zero's inner stair, and hand rails joining the posts down the moon pool (you can see and shoot through those,
+  and vault them).
+- `stair_flight()` in `art_source/scripts/make_riptide.py` draws them all. Navigation re-baked. **Net version 41** (rails
+  are solid, so the server has to have the same map).
+
+## 0.40.54 (Bosses shoot back from afar)
+The owner (2026-12-22): "Raijin was just literally standing still outside, taking all the shots, not doing anything ...
+Maybe it's only from far away."
+- Bosses (Raijin, Bon, Ace, Orbit) spot people from 60 m but can shoot to 80 m. Shot from in between, they never saw who
+  it was and mostly stood there. Now, once in a fight, they see as far as they can shoot and fire back. Unaware ones
+  still only notice you from 60 m. Other enemies already saw farther than they shoot: unchanged.
+- Farther than 80 m they still can't answer; what they should do there is the owner's call.
+- A smoke check that failed on luck now and then (a scav against an AI PMC) no longer does.
+
+## 0.40.53 (Blocky backpacks and armor)
+The owner (2026-12-22): "the large backpack and armour look so bad", then of the first new models "way too realistic for
+bloxov" and "more blocky pls", then picked the army camo look. Pictures only: no numbers changed.
+- New inventory pictures for the Large Backpack, Light Armor and Heavy Armor: plain square blocks in big-pixel camo
+  (green, and grey for the heavy one), with straps, buckles, pouches, a square bedroll and a neck you can see into.
+- Assault Armor and Raid Pack get the same shapes in black and purple.
+- The models are made in Blender (`art_source/scripts/make_gear.py`, files in `art_source/items/`); only the pictures ship.
+
 ## 0.40.52 (Inventory character)
 The owner (2026-12-21): "make the character on this page look similar to how it does on the characters page? and same
 thing in game when your in inventory". Looks only.

@@ -77,10 +77,9 @@ func _initialize() -> void:
 		var hi := -lo
 		for mi in holder.find_children("*", "MeshInstance3D", true, false):
 			var mesh_instance := mi as MeshInstance3D
-			var box := mesh_instance.get_aabb()
 			var xf := mesh_instance.global_transform
-			for i in 8:
-				var p := xf * box.get_endpoint(i)
+			for v in mesh_instance.mesh.get_faces():   # (the real points: a turned model's box is bigger than it)
+				var p := xf * v
 				lo = lo.min(p)
 				hi = hi.max(p)
 		var centre := (lo + hi) * 0.5

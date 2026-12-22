@@ -8124,6 +8124,21 @@ func _section_riptide() -> void:
 	_check(rain.get_child_count() == 2 and (rain.get_child(1) as AudioStreamPlayer).playing, "the rain falls and is heard")
 	rain.free()
 	_check((load(Look.current) as Look).title != "Storm", "Frontlines keeps its own look")
+	# (0.40.55, owner: "a railing on the actual floor ... not connecting to the ramp") the boat doors' stairs: the rail
+	# follows the stair all the way up, and nothing sticks out level with the landing above it
+	await physics_frame
+	var ship_space := (world.raid as Node3D).get_world_3d().direct_space_state
+	var rail_gaps := []
+	for door_z: float in [-84.0, 44.0]:
+		var way := 1.0 if door_z < 0.0 else -1.0
+		for along: float in [0.5, 3.0, 5.0, 8.0, 14.0]:
+			var stair_y := 1.0 - 5.0 * along / 15.0
+			var at_z := door_z + (2.5 + along) * way
+			for up: float in [0.5, 1.4]:   # (at the rail, and over it: solid there and clear here)
+				var over := PhysicsRayQueryParameters3D.create(Vector3(62.6, stair_y + up, at_z), Vector3(63.6, stair_y + up, at_z), 1)
+				if ship_space.intersect_ray(over).is_empty() == (up < 1.0):
+					rail_gaps.append([at_z, up])
+	_check(rail_gaps.is_empty(), "the boat doors' stairs have one rail from foot to landing (%s)" % [rail_gaps])
 	# Swimming (0.33.6): the sea is deep water with ladders down into it (tools/riptide_swim.gd swims to each one)
 	var swim_zones := world.raid.find_children("Swim*", "Area3D", true, false).filter(func(n: Node) -> bool: return n is SwimZone)
 	var water_ladders := world.raid.find_children("Ladder*", "Area3D", true, false).filter(func(n: Node) -> bool:
@@ -9199,6 +9214,22 @@ func _section_ai_cleanup() -> void:
 	await _frames(12)
 	_check(runner._cover_phase != Scav.Cover.HOLDING, "holding in cover, it fights when you walk up close")
 	runner.queue_free()
+	# 0.40.54 (owner: Raijin stood there taking shots from high up): a boss shot from farther than he spots people
+	# (60 m) but inside his gun's range (80 m) sees the shooter and fires back. Unaware, he still doesn't notice you there.
+	var floor_far := _block(player.global_position + Vector3(0, 11.5, 70), Vector3(8, 1, 8))   # (up over the yard's wall)
+	var sniped := _spawn("res://scenes/boss.tscn", player.global_position + Vector3(0, 12.1, 70)) as Scav
+	_face_player(sniped)
+	sniped.shot_damage = 0
+	var back_shots := [0]
+	sniped.fired.connect(func(_end: Vector3) -> void: back_shots[0] += 1)
+	sniped._wander_time = 99.0
+	await _frames(20)
+	_check(not sniped._can_see and sniped.state == Scav.State.IDLE, "an unaware boss doesn't notice you 70 m off")
+	sniped.health.take_damage(1, player.global_position)
+	await _frames(60 * 3)
+	_check(back_shots[0] > 0, "a boss shot from 70 m fires back (%d shots)" % back_shots[0])
+	sniped.queue_free()
+	floor_far.queue_free()
 	# 0.40.50 (owner): on the runs `run_fire` picks it fires short bursts, running properly in between, short runs too.
 	player.teleport_to(player.global_position + Vector3(0, 0, -4))
 	var burster := _spawn(SCAV_SCENE, player.global_position + Vector3(0, 0, 22)) as Scav
@@ -9817,6 +9848,10 @@ func _section_pmc_fights_ai() -> void:
 	bot.sight_range = 0.5   # (it can't see the scav: the scav has to see it first)
 	_face_off(scav, bot, center, 20.0)
 	scav._wander_time = 99.0   # (stands looking that way instead of setting off on patrol)
+	# (its shots land: missing its first ones, it could go round the side, lose the bot and give up, 1 run in 20)
+	scav.accuracy_near = 1.0
+	scav.accuracy_far = 1.0
+	scav.opening_shot_accuracy = PackedFloat32Array()
 	scav._lod_check_left = 0.0   # (no player anywhere: it thinks on slow ticks, and must still spot the bot)
 	var bot_hp := bot.health.current
 	await _ticks_until(func() -> bool: return scav.state in [Scav.State.ALERT, Scav.State.ENGAGE], 240)
