@@ -34,6 +34,14 @@ prices, quests or layouts changed. Most fixes have a smoke check.
   gone no longer freezes them, AI PMCs skip an extract they'd have to swim to, and Volt no longer snaps back to his
   first lookout after a walk or backs off without firing.
 
+## 0.40.48 (Top guns toned down)
+The owner: with the best guns "you just like stomp everything". He saw the numbers and picked guns only.
+- **Damage a hit:** Hound 28 -> 25, Hornet 24 -> 22, Reaper 30 -> 28. The full-auto rifles and the Hornet were far
+  ahead of every other gun. One enemy at a time is as easy as before; taking on a group is riskier.
+- The Hound still kills an unarmored target in 4 body shots or 3 to the head; the Reaper is still the best rifle.
+- **Unchanged:** the Wasp, pistols, shotguns, snipers, attachments and armor (Heavy Armor still stops 40%).
+- Net version 40 (gun damage, which the server decides).
+
 ## 0.40.47 (Smarter bosses)
 The owner (2026-12-21): "the bosses are kind of stupid, especially when they get shot, like the new boss on the park map,
 when he gets shot, he just runs away, he doesn't even shoot back"; Riptide's boss must stay the hardest.
