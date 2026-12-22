@@ -22,6 +22,9 @@ var _fall_speed := 0.0
 ## sometimes flings a body that's wedged between two solids at a huge speed for a frame; that isn't a fall.
 var _last_floor_y := 0.0
 var _bob_time := 0.0
+## How much the arms swing with your steps (0 standing to 1 moving) and how far into a sprint's swing (ArmBob).
+var arm_swing := 0.0
+var arm_sprint := 0.0
 var _landing_dip := 0.0
 var _move_input := Vector2.ZERO
 var _roll := 0.0
@@ -618,11 +621,18 @@ func _target_velocity(input_dir: Vector2) -> Vector3:
 	return transform.basis * local
 
 
+## Where you are in your stride: one step per PI (the camera dips and the arms swing to it).
+func step_phase() -> float:
+	return _bob_time * 0.5
+
+
 ## Head bob, strafe lean, landing dip and sprint FOV.
 func _update_camera_motion(delta: float, shake: float) -> void:
 	var speed := horizontal_speed() if is_on_floor() else 0.0
 	_bob_time += delta * speed * (1.9 if _sprinting else 2.2)
 	var bob_amount := (sprint_bob if _sprinting else walk_bob) * minf(speed / walk_speed, 1.0) * (1.0 - 0.7 * gun.aim)
+	arm_swing = lerpf(arm_swing, minf(speed / walk_speed, 1.0), minf(delta * 8.0, 1.0))
+	arm_sprint = move_toward(arm_sprint, 1.0 if _sprinting else 0.0, delta * 5.0)
 	_landing_dip = lerpf(_landing_dip, 0.0, minf(delta * 8.0, 1.0))
 	var bob := Vector3(cos(_bob_time * 0.5) * bob_amount * 0.6, -absf(sin(_bob_time * 0.5)) * bob_amount - _landing_dip, 0.0)
 	if _climbing != null:

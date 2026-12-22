@@ -211,6 +211,10 @@ func _follow_joints() -> void:
 		_skeleton.set_bone_pose_rotation(i, _bones[i].quaternion)
 
 
+func is_merged() -> bool:
+	return not _merged.is_empty()
+
+
 func unmerge_parts() -> void:
 	set_process(false)
 	if _skeleton != null:

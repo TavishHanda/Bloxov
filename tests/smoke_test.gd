@@ -17,7 +17,7 @@ extends SceneTree
 
 ## Every section, in the order they run.
 const SECTIONS: Array[String] = [
-	"shoot", "reload", "ads", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam",
+	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam",
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "ladder", "prone", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
@@ -360,6 +360,43 @@ func _section_ads() -> void:
 	_check(ak_data["hip_spread"] >= ak_data["spread"] * 4.0, "hip fire is much looser than aimed fire")
 	player.teleport_to(START_SPOT)
 	await create_timer(0.5).timeout
+
+
+func _section_arms() -> void:
+	# Arm bob and bare fists (0.40.74): fists only with no gun; the arms swing when walking; OPTIONS turns it off.
+	var fists := player.camera.get_node("FistHands") as FistHands
+	await create_timer(0.3).timeout
+	_check(not fists.wanted() and not fists.visible, "no fists while you hold a gun")
+	var kept: Dictionary = player.inventory.equipment.duplicate()
+	player.inventory.equipment["primary"] = null
+	player.inventory.equipment["secondary"] = null
+	player.inventory.equipment_changed.emit()
+	await create_timer(0.4).timeout
+	var right := fists.find_child("bare_R", true, false) as Node3D
+	var left := fists.find_child("bare_L", true, false) as Node3D
+	_check(fists.visible and right != null and left != null and right.visible and left.visible, "with no gun both fists are up")
+	var still := right.position
+	var moved := 0.0
+	player.rotation.y = PI
+	Input.action_press("move_forward")
+	for i in 40:
+		await process_frame
+		moved = maxf(moved, right.position.distance_to(still))
+	_check(player.arm_swing > 0.8 and moved > 0.022, "the fists bob as you walk (%.3f m)" % moved)
+	GameSettings.arm_bob = false
+	moved = 0.0
+	for i in 40:
+		await process_frame
+		moved = maxf(moved, right.position.distance_to(still))
+	_check(moved < 0.02, "with Arm bob off they barely move (%.3f m)" % moved)
+	GameSettings.arm_bob = true
+	Input.action_release("move_forward")
+	player.inventory.equipment.merge(kept, true)
+	player.inventory.equipment_changed.emit()
+	await create_timer(0.6).timeout
+	_check(not fists.visible, "the fists go once a gun is back in hand")
+	player.global_position = START_SPOT
+	player.rotation.y = 0.0
 
 
 func _section_accuracy() -> void:
@@ -4082,6 +4119,14 @@ func _section_hideout() -> void:
 	_check(hideout_inv.equipped("primary") != null and hideout.screen.visible, "hideout shows your loadout and stash")
 	var version: String = ProjectSettings.get_setting("application/config/version")
 	_check(hideout._version_label.text == "v" + version, "hideout shows the version (%s)" % hideout._version_label.text)
+	# 0.40.72 (owner: the SHOP apart from the game buttons): money and SHOP, the gap, then everything about playing.
+	var top: Node = hideout._traders_button.get_parent()
+	var gap_at := 0
+	for item: Node in top.get_children():
+		if item is Control and (item as Control).size_flags_horizontal == Control.SIZE_EXPAND_FILL:
+			gap_at = item.get_index()
+	_check(hideout._shop_button.get_index() < gap_at and hideout._traders_button.get_index() > gap_at
+		and hideout._raid_button.get_index() > gap_at, "SHOP sits with the money, the game buttons across the gap")
 	# 0.19.6 (Glow look, bigger cells): the inventory screen with the trader column still fits the 1280 px wide screen,
 	# and a long name on a 1-cell tile ("Bandage") fits its tile instead of being cut off.
 	var columns_width: float = hideout.screen._columns.get_combined_minimum_size().x
@@ -4932,6 +4977,10 @@ func _section_keybinds() -> void:
 	_check(Keybinds.refusal(ctrl, true) != "" and Keybinds.refusal(ctrl, false) == "" and Keybinds.refusal(esc, false) != ""
 		and Keybinds.refusal(wheel, false) != "" and Keybinds.refusal(mouse4, true) == "",
 		"Ctrl is refused in the browser only; Escape and the wheel never; mouse 4 is fine")
+	wheel.pressed = true
+	mouse4.pressed = true
+	_check(not Keybinds.is_click(wheel) and Keybinds.is_click(mouse4), "scrolling a menu isn't a click to get back in (0.40.72)")
+	mouse4.pressed = false
 	_check(Keybinds.bind("crouch", mouse4)["ok"] and Keybinds.cap("crouch") == "M4", "crouch on mouse 4 (key cap M4)")
 	# Saved with the settings, and a hand-made file can't double keys up or sneak in refused ones.
 	var text := GameSettings.save_text()
@@ -5505,11 +5554,12 @@ func _section_net() -> void:
 	body.push_state([Vector3(2, 0.1, -12), 0.0, 0.0, 0.0, RemotePlayer.FLAG_PRONE | RemotePlayer.FLAG_CROUCH | RemotePlayer.FLAG_ARMED], 10.3)
 	body.update_view(10.3, 0.016)
 	# Turning on the spot moves the knees (a crawl step), not a frozen body.
-	var knee_before := body.pose.joint("LegL").rotation
+	var knees := func() -> Vector3: return body.pose.joint("LegL").rotation - body.pose.joint("LegR").rotation
+	var knees_before: Vector3 = knees.call()
 	for k in 20:
 		body.push_state([Vector3(2, 0.1, -12), 0.15 * (k + 1), 0.0, 0.0, RemotePlayer.FLAG_PRONE | RemotePlayer.FLAG_CROUCH | RemotePlayer.FLAG_ARMED], 10.3 + 0.016 * (k + 1))
 		body.update_view(10.3 + 0.016 * (k + 1), 0.016)
-	_check(not body.pose.joint("LegL").rotation.is_equal_approx(knee_before), "turning while prone shuffles the legs")
+	_check(not (knees.call() as Vector3).is_equal_approx(knees_before), "turning while prone shuffles the legs")
 	_check(not body.can_be_revived(), "only teammates can revive")
 	var lying := [Vector3(0, 0, 0), 0.0, 0.0, 0.0, Hitbox.FLAG_DOWNED]
 	_check(Hitbox.trace(lying, Vector3(-3, 1.5, -0.5), Vector3(3, 1.5, -0.5)).is_empty()
@@ -7153,6 +7203,13 @@ func _section_pvp() -> void:
 	_check(c1._sent_parts == said_parts, "the same parts aren't sent again")
 	c1_carried.erase("heavy_suppressor")
 	c1.send_gun_parts("", {})
+	# What a player wears (0.40.73): the others hear it, only real gear in its own place.
+	c1.send_gear(["armor_heavy", "helmet_good", "backpack_large"])
+	await _until(func() -> bool: return c2.remote_gear.has(c1_id))
+	_check(c2.remote_gear.get(c1_id) == ["armor_heavy", "helmet_good", "backpack_large"], "a player's armor, helmet and backpack reach the others (%s)" % [c2.remote_gear.get(c1_id)])
+	c1.send_gear(["helmet_good", "not_a_helmet", ""])
+	await _until(func() -> bool: return c2.remote_gear.get(c1_id) == ["", "", ""])
+	_check(c2.remote_gear.get(c1_id) == ["", "", ""], "gear in the wrong place, or that isn't gear, isn't passed on (%s)" % [c2.remote_gear.get(c1_id)])
 	c2.send_state([Vector3(0, 0.1, -10), 0.0, 0.0, 0.0, RemotePlayer.FLAG_DEAD])
 	await _until(func() -> bool: return got["kills"] == 1)
 	_check(got["kills"] == 1 and got.get("target") == "player", "the killer is told about the kill (and that it was a player)")
@@ -7295,6 +7352,31 @@ func _section_online_ai() -> void:
 		"their shot flashes at their gun's muzzle, sized like our own")
 	other_body._process(0.1)
 	_check(not their_flash.visible, "and the flash is gone a moment later")
+	# Their armor, helmet and backpack are on their body, over the outfit (0.40.73).
+	WornGear.dress_headless = true
+	var worn_on := func() -> int: return other_body.model.find_children("Worn*", "MeshInstance3D", true, false).size()
+	Network.main.remote_gear[77] = ["armor_heavy", "helmet_good", "backpack_large"]
+	var there := near_you + Vector3(0, 0.1, 6)
+	net_raid.sync_remotes({77: [there, 0.0, 0.0, 0.0, armed_ak]})
+	var all_on: int = worn_on.call()
+	Network.main.remote_gear[77] = ["", "helmet_good", ""]
+	net_raid.sync_remotes({77: [there, 0.0, 0.0, 0.0, armed_ak]})
+	var helmet_only: int = worn_on.call()
+	Network.main.remote_gear[77] = ["", "", ""]
+	net_raid.sync_remotes({77: [there, 0.0, 0.0, 0.0, armed_ak]})
+	_check(all_on > helmet_only and helmet_only >= 1 and worn_on.call() == 0, "another player's gear is on their body and comes off with it (%d, %d, %d pieces)" % [all_on, helmet_only, worn_on.call()])
+	Network.main.remote_gear.erase(77)
+	WornGear.dress_headless = false
+	# What their hands do and the way they move (0.40.73): reloading, off the ground, sideways and backward steps.
+	var pose := other_body.pose
+	var at := 500.0
+	for i in 40:
+		other_body.push_state([there + Vector3(3.0 * i / 60.0, 0, 0), 0.0, 0.0, 0.0, armed_ak | Hitbox.ACT_RELOAD << Hitbox.ACT_SHIFT | Hitbox.FLAG_AIR], at)
+		other_body.update_view(at, 1.0 / 60.0)
+		at += 1.0 / 60.0
+	_check(pose.act == "reload" and pose.act_t > 0.0 and pose.air == 1.0 and pose.move.x > 1.0 and absf(pose.move.y) < 0.5,
+		"other players reload, jump and step sideways on screen (%s %.2f, air %.1f, %s)" % [pose.act, pose.act_t, pose.air, pose.move])
+	_check(Hitbox.gun_of(armed_ak | Hitbox.ACT_RELOAD << Hitbox.ACT_SHIFT | Hitbox.FLAG_AIR) == AILoadouts.NET_GUNS.find("ak"), "and it's still the gun they hold")
 	net_raid.sync_remotes({})
 	Network.main.remote_parts.erase(77)
 	net_raid.sync_enemies(c1.enemies)
@@ -10767,6 +10849,20 @@ func _section_pmc_leave() -> void:
 	_check(absf(tiers.light / 4000.0 - 0.5) < 0.03 and absf(tiers.kitted / 4000.0 - 0.35) < 0.03 and absf(tiers.geared / 4000.0 - 0.15) < 0.02
 		and helmet_ok and absf(helmeted / 4000.0 - 0.545) < 0.04,
 		"kit levels by id %s; the same id always gets the same helmet, Geared the Combat Helmet, Light never; %d%% in a helmet" % [tiers, roundi(helmeted / 40.0)])
+	# Its armor and backpack too (0.40.73), so what it wears on every screen is what's on its body.
+	var bot_gear_ok := true
+	for i in 200:
+		var ai := Scav.new()
+		ai.loadout = ""
+		AILoadouts.roll_pmc_kit(ai, i)
+		bot_gear_ok = bot_gear_ok and ai.armor == AILoadouts.pmc_armor(i) and ai.helmet == AILoadouts.pmc_helmet(i) and ai.pack == AILoadouts.pmc_pack(i)
+		ai.free()
+	_check(bot_gear_ok, "an AI PMC carries the armor, helmet and backpack its id shows")
+	for id: String in ["armor_light", "armor_heavy", "armor_assault", "helmet_basic", "helmet_good", "helmet_assault"]:
+		_check(WornGear.shows(id), "%s has a model to wear" % id)
+	for id: String in ItemDB.ITEMS:
+		if ItemDB.ITEMS[id].get("slot", "") in ["armor", "helmet", "backpack"]:
+			_check(WornGear.shows(id), "%s shows on a body" % id)
 	var parts_ok := true
 	var best_seen := 0
 	for i in 400:

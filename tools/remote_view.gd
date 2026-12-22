@@ -1,7 +1,7 @@
 extends SceneTree
 # Frames of another player (a real RemotePlayer fed network states) in motion: walking, sprinting, crouch-walking,
 # going prone, crawling, turning while prone, getting hit. For checking the third-person animation (0.25.22).
-# xvfb-run -a godot --rendering-driver opengl3 -s tools/remote_view.gd -- out=/tmp/rv [only=walk,spin] [boxes]
+# xvfb-run -a godot --rendering-driver opengl3 -s tools/remote_view.gd -- out=/tmp/rv [only=walk,spin] [boxes] [as=vega] [gear=armor_heavy,helmet_good,backpack_large]
 # Writes <out>-<scenario>.png: a strip of frames (320 px each), the camera fixed so movement shows.
 
 const W := 320
@@ -18,18 +18,50 @@ const SCENES := {
 	"stand_up": [Vector3(-3.0, 1.2, -3.0), 6, 0.12, "ak"],
 	"turn": [Vector3(-2.6, 1.6, -3.4), 6, 0.1, "ak"],
 	"climb": [Vector3(-2.6, 0.4, 1.6), 4, 0.15, "ak"],
+	# (0.40.73: the way they move, off the ground, and what their hands do)
+	"strafe_right": [Vector3(0.01, 1.2, -4.6), 6, 0.1, "ak"],
+	"strafe_left": [Vector3(0.01, 1.2, -4.6), 6, 0.1, "ak"],
+	"diagonal": [Vector3(-3.0, 1.4, -3.4), 6, 0.1, "ak"],
+	"backpedal": [Vector3(-4.2, 1.4, -2.0), 6, 0.1, "ak"],
+	"aim_walk": [Vector3(-4.2, 1.4, -2.0), 6, 0.14, "ak"],
+	"jump": [Vector3(-4.2, 1.2, -2.0), 8, 0.12, "ak"],
+	"vault": [Vector3(-4.2, 1.2, -2.0), 6, 0.1, "ak"],
+	"swim": [Vector3(-2.8, 1.4, -3.4), 5, 0.2, "ak"],
+	"reload": [Vector3(-2.4, 1.2, -3.0), 8, 0.3, "ak"],
+	"shells": [Vector3(-2.4, 1.2, -3.0), 5, 0.12, "shotgun"],
+	"bandage": [Vector3(-2.0, 1.2, -3.2), 4, 0.3, "ak"],
+	"kit": [Vector3(-2.0, 1.2, -3.2), 4, 0.4, "ak"],
+	"drink": [Vector3(2.0, 1.2, -3.2), 6, 0.4, "ak"],
+	"pills": [Vector3(2.0, 1.2, -3.2), 5, 0.25, "ak"],
+	"throw": [Vector3(2.6, 1.2, -3.0), 8, 0.12, "ak"],
+	"knife": [Vector3(2.6, 1.2, -3.0), 6, 0.09, "ak"],
+	"revive": [Vector3(-2.6, 1.0, -3.0), 4, 0.2, "ak"],
+	"fire": [Vector3(-3.4, 1.0, -1.6), 6, 0.03, "ak"],
+	"swap": [Vector3(-2.4, 1.2, -3.0), 6, 0.07, "ak"],
+	"die": [Vector3(-4.4, 1.6, -2.0), 6, 0.1, "ak"],
+	"die_forward": [Vector3(-4.4, 1.6, -2.0), 6, 0.1, "ak"],
 }
+## What the hands do in these (from the start of the frames).
+const ACTS := {"reload": Hitbox.ACT_RELOAD, "shells": Hitbox.ACT_RELOAD, "bandage": Hitbox.ACT_BANDAGE, "kit": Hitbox.ACT_KIT,
+	"drink": Hitbox.ACT_DRINK, "pills": Hitbox.ACT_PILLS, "knife": Hitbox.ACT_KNIFE, "swim": Hitbox.ACT_SWIM,
+	"revive": Hitbox.ACT_REVIVE, "vault": Hitbox.ACT_VAULT}
 
 
 func _initialize() -> void:
 	var out := "/tmp/rv"
 	var only: Array = []
 	var boxes := false
+	var who := ""
+	var gear: Array = []
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("out="):
 			out = a.substr(4)
 		elif a.begins_with("only="):
 			only = Array(a.substr(5).split(","))
+		elif a.begins_with("as="):
+			who = a.substr(3)
+		elif a.begins_with("gear="):
+			gear = Array(a.substr(5).split(","))
 		elif a == "boxes":
 			boxes = true
 	var vp := SubViewport.new()
@@ -86,10 +118,15 @@ func _initialize() -> void:
 			world.add_child(ladder)
 			ladder.position = Vector3(0, 0, -0.44)
 		var body: RemotePlayer = (load("res://scenes/remote_player.tscn") as PackedScene).instantiate()
-		body.set_process(false)
+		if who != "":
+			PlayableModels.replace(body, who, "")
+		if not gear.is_empty():
+			body.gear = gear
 		world.add_child(body)
-		(body.model as PixelModel).pick_outfit_seeded(3)
-		(body.model as PixelModel).merge_parts()
+		body.set_process(false)   # (after it's in the tree: getting ready turns it back on)
+		if who == "":
+			(body.model as PixelModel).pick_outfit_seeded(3)
+			(body.model as PixelModel).merge_parts()
 		var gun_flags := Hitbox.FLAG_ARMED | AILoadouts.NET_GUNS.find(spec[3]) << Hitbox.GUN_SHIFT
 		var frames: Array[Image] = []
 		var clock := 10.0
@@ -113,11 +150,16 @@ func _initialize() -> void:
 				if body.has_method("flinch"):
 					body.call("flinch", Vector3(0, 0, 1))
 				shot_at = 1
+			if scene_name == "die_forward" and t >= warm - 0.1 and shot_at < 0:
+				body.flinch(Vector3(0, 0, -1))
+				shot_at = 1
+			if scene_name == "fire" and t >= warm and fmod(t - warm, 0.1) < step:
+				body.flash(1.0)
 			clock += step
 			t += step
 			if t >= next_shot - 0.0001:
 				next_shot += every
-				var at: Vector3 = (body.global_position if scene_name in ["walk", "sprint", "crouch_walk", "crawl"] else Vector3.ZERO)
+				var at: Vector3 = (body.global_position if scene_name in ["walk", "sprint", "crouch_walk", "crawl", "strafe_right", "strafe_left", "diagonal", "backpedal", "aim_walk", "jump", "swim"] else Vector3.ZERO)
 				var look := Vector3(at.x, 0, at.z) + target
 				if scene_name == "climb":
 					look = body.global_position + target
@@ -171,9 +213,37 @@ func _state(scene_name: String, t: float, warm: float, gun: int) -> Array:
 				f |= Hitbox.FLAG_CROUCH
 		"turn":
 			yaw = maxf(t - warm, 0.0) * 3.0
+		"strafe_right":
+			pos = Vector3(3.6 * t, 0, 0)
+		"strafe_left":
+			pos = Vector3(-3.6 * t, 0, 0)
+		"diagonal":
+			pos = Vector3(2.5 * t, 0, -2.5 * t)
+		"backpedal":
+			pos = Vector3(0, 0, 3.0 * t)
+		"aim_walk":
+			pos = Vector3(0, 0, -2.0 * t)
+			f |= Hitbox.FLAG_AIM
+		"jump":
+			var up := t - warm - 0.1
+			pos = Vector3(0, maxf(4.4 * up - 7.0 * up * up, 0.0) if up > 0.0 else 0.0, -4.0 * t)
+			if pos.y > 0.0:
+				f |= Hitbox.FLAG_AIR
+		"swim":
+			pos = Vector3(0, 0, -1.2 * t)
+		"throw":
+			f |= (0 if t < warm else (Hitbox.ACT_NADE if t < warm + 0.25 else (Hitbox.ACT_WINDUP if t < warm + 0.5 else Hitbox.ACT_THROW))) << Hitbox.ACT_SHIFT
+		"swap":
+			if t < warm:
+				f = Hitbox.FLAG_ARMED | AILoadouts.NET_GUNS.find("smg") << Hitbox.GUN_SHIFT
+		"die", "die_forward":
+			if t > warm:
+				f |= Hitbox.FLAG_DEAD
 		"climb":
 			pos = Vector3(0, 0.3 + 2.4 * t, 0)
 			yaw = 0.9   # (looking off to the side: the body still faces the ladder)
+	if ACTS.has(scene_name) and t >= warm:
+		f |= int(ACTS[scene_name]) << Hitbox.ACT_SHIFT
 	return [pos, yaw, 0.0, 0.0, f]
 
 

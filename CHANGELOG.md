@@ -20,6 +20,41 @@ and hitboxes "as pixel perfect as possible".
   you can see through. Spots where the two disagreed are down by about 90%.
 - Net version up: the park's collision changed.
 
+## 0.40.74 (Arm bob and fists)
+The owner (2026-12-22): walking and sprinting "just looks so flat right now"; bob the arms, not the head, and "when you
+have nothing out ... you should have your fists out in front of you as well". With an option to turn it off.
+- Your gun, hands and held items now swing with each step, more when you sprint, and barely at all while aiming.
+- With no gun you hold both fists up, and they pump as you sprint. Looks only: there's no punching.
+- **Arm bob** in OPTIONS and the pause menu (on by default) turns the swing off, back to the small old wobble.
+
+## 0.40.73 (See what they wear)
+The owner (2026-12-22): make other players' animations "look like proper and natural ... go crazy with that", and make it
+"visible what equipment each person online" has: "what backpack, what armor, what gun they're holding, all that stuff
+needs to match".
+- **Gear shows on the body.** Every armor, helmet and backpack has a model that fits all six characters and every skin
+  (`assets/models/characters/gear.glb`, `scripts/worn_gear.gd`). Other players, AI PMCs and your character in the inventory
+  wear what they really have on. The outfit's hat comes off under a helmet and its vest under an armor.
+- KORR's frame backpack was only decoration: it's left off in raids, so a pack on a back is always a real one.
+- An AI PMC's armor and backpack now come from its id, as its helmet did (same odds), so every screen shows the real ones.
+  Bloxov's kit is dyed black.
+- **Legs:** they step the way someone moves (sideways, diagonally, backward) instead of always running forward, the knee
+  bends on the leg coming through (it used to bend the standing one), and the steps match the speed so feet don't skate.
+- **New to see on others:** jumping, falling and landing, vaulting, swimming, reloading (the magazine comes out), loading
+  shells, bandages and kits, drinks, pills, grenades, knife swings, reviving, the gun's kick, and bringing up another gun.
+- At ease a gun points a little down; it comes level when they aim or shoot. A body tips over when it dies, forward if
+  the last shot came from behind.
+- **Scavs, raiders, bosses and AI PMCs** move the same way, and show patching up and searching with their hands. How they
+  think and fight didn't change.
+- Hitboxes didn't change. The net version is 50.
+
+## 0.40.72 (Menu fixes)
+Three menu things the owner reported (2026-12-22):
+- Scrolling the mouse wheel in the pause menu no longer jumps you back into the game (the wheel counted as a "click to
+  keep playing"). The same in the walkable hideout.
+- Back in the hideout after a raid, the text and HUD are full size again. They stayed tiny until you opened and closed
+  the menu: the hidden stash screen was measuring itself and shrinking everything to fit.
+- SHOP sits on the left with your money, and TRADERS moved over with the other game buttons.
+
 ## 0.40.71 (Frontlines swept again)
 The owner (2026-12-22): "can we do one more sweep of frontlines to make sure its all nice, swarm, use subagents".
 Every building, floor, street and field was looked at from eye height, plus checks for invisible walls, doors and holes.
