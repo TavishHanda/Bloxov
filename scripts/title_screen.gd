@@ -4,7 +4,7 @@ extends Node3D
 ## press PLAY you go to the hideout"): the game's name over a slow look round the hideout, and PLAY, OPTIONS,
 ## PRIVACY, CREDITS (QUIT on a computer build). 0.21.15 (owner picked look A, "Front line"): the town at dusk behind it,
 ## drifting slowly side to side (a still picture, tools/render_title_bg.gd, so phones don't draw a 3D scene here), with a
-## military red PLAY. Red is for this screen only: in the game yellow stays the "active" colour and red means danger. Room is left under PLAY for signing in later (guest, email, Steam).
+## military red PLAY. Red is for this screen only: in the game yellow stays the "active" colour and red means danger. Under PLAY (which needs no account): SIGN IN FOR PvP, and in the Steam version SIGN IN WITH STEAM (0.40.62).
 ## The hideout loads in the background while you're here, so PLAY is quick.
 ## 0.30.8 (owner: "people keep lagging when entering the game, in the hideout, and in raid... I want a way more clean
 ## experience loading on to the site, getting in to the hideout without any lag"): the screen opens with a loading bar
@@ -74,13 +74,18 @@ Steam version: GodotSteam (godotsteam.com), MIT licence,
 Copyright (c) the GodotSteam authors and contributors.
 Steam and the Steam logo are trademarks of Valve Corporation."""
 
+## A sign-in button was pressed here: the hideout opens its sign-in for PvP ("account" or "steam"; "" = plain PLAY).
+static var account_wish := ""
+
 var _time := 0.0
 var _background: TextureRect
 ## Where the picture's window is now (UV, for the test).
 var drift_offset := Vector2.ZERO
 var _ui: CanvasLayer
 var _main_box: VBoxContainer
-## The OPTIONS / PRIVACY / CREDITS (/ QUIT) row under PLAY.
+## The sign-in row under PLAY (PLAY itself is playing as a guest: no account needed).
+var _account_row: HBoxContainer
+## The OPTIONS / PRIVACY / CREDITS (/ QUIT) row under that.
 var _row: HBoxContainer
 var _poster: CenterContainer
 var _page: PanelContainer
@@ -134,9 +139,10 @@ func _show_ready(fade: bool) -> void:
 	# (0.39.32) The raid's trees start building behind the buttons too, a few ms a frame (the hideout carries on).
 	add_child(preload("res://scripts/tree_prebuild.gd").new())
 	_play_button.visible = true
+	_account_row.visible = GameSettings.pvp_stash_on()
 	_row.visible = true
 	if fade:
-		for node: CanvasItem in [_play_button, _row]:
+		for node: CanvasItem in [_play_button, _account_row, _row]:
 			node.modulate.a = 0.0
 			create_tween().tween_property(node, "modulate:a", 1.0, 0.4)
 
@@ -160,6 +166,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and _page.visible:
 		_show_page("")
 		get_viewport().set_input_as_handled()
+
+
+## Into the hideout and on to PvP's sign-in (a remembered account signs in by itself).
+func sign_in(how := "account") -> void:
+	account_wish = how
+	play()
 
 
 ## Into the hideout.
@@ -228,7 +240,19 @@ func _build_ui() -> void:
 	_play_button = _button("PLAY", play, 46, ACCENT)
 	_play_button.custom_minimum_size = Vector2(340, 76)
 	_play_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	# (Signing in, later: guest / email / Steam buttons go here, under PLAY.)
+	# Signing in is for PvP only: a remembered account shows its name, else SIGN IN (and Steam's own button).
+	_account_row = HBoxContainer.new()
+	_account_row.name = "Account"
+	_account_row.add_theme_constant_override("separation", 12)
+	_account_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_main_box.add_child(_account_row)
+	var remembered := str(SessionStore.read().get("username", ""))
+	if remembered != "":
+		_button("PvP: %s" % remembered, sign_in, 24, BUTTON_FACE, _account_row).name = "SignIn"
+	else:
+		_button("SIGN IN FOR PvP", sign_in, 24, BUTTON_FACE, _account_row).name = "SignIn"
+		if SteamBuild.running():
+			_button("SIGN IN WITH STEAM", sign_in.bind("steam"), 24, BUTTON_FACE, _account_row).name = "Steam"
 	_row = HBoxContainer.new()
 	_row.add_theme_constant_override("separation", 12)
 	_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -289,7 +313,7 @@ func _build_ui() -> void:
 	scroll.add_child(_page_body)
 
 
-func _button(text: String, on_press: Callable, size := 26, color := BUTTON_FACE) -> Button:
+func _button(text: String, on_press: Callable, size := 26, color := BUTTON_FACE, into: Container = null) -> Button:
 	var button := Button.new()
 	button.name = text.capitalize().replace(" ", "")
 	button.text = text
@@ -297,7 +321,9 @@ func _button(text: String, on_press: Callable, size := 26, color := BUTTON_FACE)
 	button.custom_minimum_size = Vector2(190, 56)   # (big enough to tap)
 	LootUI.style_button(button, size, color)
 	button.pressed.connect(on_press)
-	(_main_box if _row == null else _row).add_child(button)
+	if into == null:
+		into = _main_box if _row == null else _row
+	into.add_child(button)
 	return button
 
 
