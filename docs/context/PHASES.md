@@ -33,7 +33,7 @@ Phases so far: 0.5 guns, 0.6 scavs, 0.7 multiplayer (to 0.7.11), 0.8 HUD & inven
   `_hideout_look` (leader only, 4 KB cap), `_hideout_act` ("shot"/"punch") relayed by the server to party members not
   in a raid; looks only, nothing saved or judged, the hideout still never runs on the server. Stations always open your
   own stash/traders/bench; your corner can't be decorated while visiting. No chat, no player-written text (store rules).
-  **The ending** (0.40.70, owner 2026-12-22): `scripts/expedition_cutscene.gd` (shots at `SHOTS`; the music,
+  **The ending** (0.40.71, owner 2026-12-22): `scripts/expedition_cutscene.gd` (shots at `SHOTS`; the music,
   `tools/make_music.py` `expedition()`, is written to them), sets from `art_source/scripts/make_haven.py`, people in
   `scripts/haven_people.gd` (positions follow make_haven.py's layout), a late web pack ("haven"; the film waits for it).
 0.40 **The wallet** (owner 2026-12-08: tokens free, gems bought, a battle pass; no paid boxes): `docs/context/WALLET.md`.

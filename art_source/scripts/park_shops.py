@@ -1000,7 +1000,7 @@ def kiosk(m, row):
             return None
         if dot(n, front_n) > 0.9:
             return None
-        return [(0.0, 1e9, 0.0, 0.2, "pk_plinth"), (0.0, 1e9, 0.2, 0.95, lower), (0.95, 1e9, 0.95, 1.0, "pk_iron"),
+        return [(0.0, 1e9, 0.0, 0.2, "pk_plinth"), (0.0, 1e9, 0.2, 0.95, lower), (0.0, 1e9, 0.95, 1.0, "pk_iron"),
                 (0.0, 1e9, 1.0, H, upper)]
     m.box(row["pos"], row["size"], st, yaw=row["yaw"])
     f = row_face(m, row, d)

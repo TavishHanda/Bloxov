@@ -6739,7 +6739,7 @@ func _section_expedition() -> void:
 	await process_frame
 	_check(scene.find_child("Truck", true, false) != null, "the leaving cutscene shows the truck")
 	scene.set_process(false)
-	# The film (0.40.70): every shot plays through, the haven has its people, and a key skips to the end card.
+	# The film (0.40.71): every shot plays through, the haven has its people, and a key skips to the end card.
 	_check(scene._sets.size() == 2 and scene._halos.multimesh.instance_count > 20, "the ending has its shore and its lit-up haven")
 	for t in range(0, int(ExpeditionCutscene.LENGTH), 2):
 		scene._time = float(t)
@@ -14134,7 +14134,7 @@ func _section_lost_close() -> void:
 	var wall := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	shape.shape = BoxShape3D.new()
-	# (0.40.70: 200 m wide: a hunter could walk round the end of a 30 m one in the 12 s, rightly see you and engage)
+	# (0.40.71: 200 m wide: a hunter could walk round the end of a 30 m one in the 12 s, rightly see you and engage)
 	(shape.shape as BoxShape3D).size = Vector3(200, 4, 0.5)
 	wall.add_child(shape)
 	main.add_child(wall)
