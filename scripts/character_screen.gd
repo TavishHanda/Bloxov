@@ -26,7 +26,7 @@ var _xp_bar: Control
 var _spend: VBoxContainer
 var _reset: Button
 var _banner: Label
-var _view: SubViewport
+var preview: CharacterPreview
 var _skins: HFlowContainer
 var _skins_title: Label
 ## A shop skin being tried on (not owned), or "".
@@ -105,7 +105,9 @@ func _init(menu: Node) -> void:
 	stage.add_theme_stylebox_override("panel", UiKit.box(Color("15171a"), Color.BLACK, 3, 3))
 	stage.add_child(UiKit.glow(HudStyle.BRASS, 0.3, Vector2(0.5, 0.6)))
 	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	stage.add_child(_build_preview())
+	preview = CharacterPreview.new()
+	preview.custom_minimum_size = Vector2(240, 280)
+	stage.add_child(preview)
 	# (0.40.33) the left column: the character big, then their skins (or what unlocking them needs) under it.
 	var showroom := VBoxContainer.new()
 	showroom.custom_minimum_size = Vector2(270, 0)
@@ -206,129 +208,6 @@ func _init(menu: Node) -> void:
 	add_child(tree)
 
 
-## The character, drawn by its own little camera in its own world (like the stash screen's). (0.40.33, owner: the
-## model "seems like a placeholder") lit like a showroom: a warm key light with shadows, a cool rim light from behind
-## to pick the outline out of the dark, a soft spot on the floor, smoothed edges, and the character breathes.
-## (0.40.36, owner: the arms were "the wrong way", they faced sideways, and "people want to see one spot") they face
-## the front, arms hanging as in a raid, and stay put; drag to turn them all the way round, and they stay where left.
-const DRAG_TURN := 0.012       # radians per pixel dragged
-var _stance: BodyPose
-var _time := 0.0
-var _turn := 0.0
-
-
-func _build_preview() -> TextureRect:
-	# A picture of the little world rather than a SubViewportContainer, whose size would follow the world's and
-	# push the column wider each time a character's words are longer.
-	var holder := TextureRect.new()
-	holder.custom_minimum_size = Vector2(240, 280)
-	holder.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	holder.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	holder.mouse_filter = Control.MOUSE_FILTER_STOP
-	holder.mouse_default_cursor_shape = Control.CURSOR_DRAG
-	holder.tooltip_text = "Drag to turn"
-	holder.gui_input.connect(_drag_model)
-	_view = SubViewport.new()
-	_view.own_world_3d = true
-	_view.transparent_bg = true
-	_view.msaa_3d = Viewport.MSAA_4X
-	_view.size = Vector2i(300, 400)
-	_view.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE
-	holder.add_child(_view)
-	holder.texture = _view.get_texture()
-	holder.resized.connect(func() -> void: _view.size = Vector2i(maxi(int(holder.size.x), 8), maxi(int(holder.size.y), 8)))
-	var camera := Camera3D.new()
-	camera.fov = 30.0
-	var eye := Vector3(0, 1.15, 5.6)
-	camera.transform = Transform3D(Basis.looking_at(Vector3(0, 0.93, 0) - eye), eye)
-	_view.add_child(camera)
-	var key := DirectionalLight3D.new()
-	key.rotation = Vector3(deg_to_rad(-35), deg_to_rad(-50), 0)
-	key.light_color = Color(1.0, 0.94, 0.84)
-	key.light_energy = 0.95
-	key.shadow_enabled = true
-	key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	key.directional_shadow_max_distance = 8.0
-	_view.add_child(key)
-	var rim := DirectionalLight3D.new()
-	rim.rotation = Vector3(deg_to_rad(-15), deg_to_rad(135), 0)
-	rim.light_color = Color(0.62, 0.74, 1.0)
-	rim.light_energy = 1.6
-	_view.add_child(rim)
-	var environment := WorldEnvironment.new()
-	environment.environment = Environment.new()
-	environment.environment.background_mode = Environment.BG_CLEAR_COLOR
-	environment.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.environment.ambient_light_color = Color(0.55, 0.57, 0.66)
-	environment.environment.ambient_light_energy = 0.6
-	_view.add_child(environment)
-	# The floor: a round dark spot that fades out, and a plain floor that only takes the shadow.
-	var spot := MeshInstance3D.new()
-	var quad := QuadMesh.new()
-	quad.size = Vector2(2.2, 2.2)
-	quad.orientation = PlaneMesh.FACE_Y
-	spot.mesh = quad
-	var g := Gradient.new()
-	g.set_color(0, Color(0, 0, 0, 0.75))
-	g.set_color(1, Color(0, 0, 0, 0))
-	var tex := GradientTexture2D.new()
-	tex.gradient = g
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(1.0, 0.5)
-	var spot_look := StandardMaterial3D.new()
-	spot_look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	spot_look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	spot_look.albedo_texture = tex
-	spot.material_override = spot_look
-	spot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	spot.position.y = 0.005
-	_view.add_child(spot)
-	var floor := MeshInstance3D.new()
-	var plane := QuadMesh.new()
-	plane.size = Vector2(6, 6)
-	plane.orientation = PlaneMesh.FACE_Y
-	floor.mesh = plane
-	var floor_look := StandardMaterial3D.new()
-	floor_look.shadow_to_opacity = true   # see-through, except where the character's shadow falls
-	floor_look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	floor_look.albedo_color = Color(0, 0, 0, 1)
-	floor.material_override = floor_look
-	floor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_view.add_child(floor)
-	return holder
-
-
-func _drag_model(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and (event as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT:
-		_turn = wrapf(_turn + (event as InputEventMouseMotion).relative.x * DRAG_TURN, -PI, PI)
-	elif event is InputEventScreenDrag:
-		_turn = wrapf(_turn + (event as InputEventScreenDrag).relative.x * DRAG_TURN, -PI, PI)
-
-
-func _process(delta: float) -> void:
-	if not is_visible_in_tree() or _view == null:
-		return
-	var model := _view.get_node_or_null("Character") as Node3D
-	if model == null:
-		return
-	_time += delta
-	model.rotation.y = PI + _turn
-	if _stance != null:
-		_stance.update(delta)
-		_relax(model)
-
-
-## Breathing on top of the plain stand (the arms stay as BodyPose hangs them).
-func _relax(model: Node3D) -> void:
-	var breath := sin(_time * 1.7)
-	var nudge := {"Spine": Vector3(1.5 * breath, 0, 0), "Neck": Vector3(-1.5 * breath, 0, 0)}
-	for joint: String in nudge:
-		var node := model.find_child(joint, true, false) as Node3D
-		if node != null:
-			node.rotation += (nudge[joint] as Vector3) * (PI / 180.0)
-
-
 ## (0.40.37, owner: the unlock list was "a red blob") one dark card per thing needed: an icon for what kind of thing
 ## it is, the thing in plain words, what you have under it in grey, a bar for money and trader levels, and a green
 ## tick and edge once it's done (a lock until then).
@@ -374,26 +253,6 @@ func _need_card(text: String, done: bool) -> PanelContainer:
 	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(mark)
 	return card
-
-
-func _show_model(id: String, skin: String) -> void:
-	var old := _view.get_node_or_null("Character")
-	if old != null and old.get_meta("who", "") == id + "/" + skin:
-		return
-	if old != null:
-		_view.remove_child(old)
-		old.queue_free()
-	var model := PlayableModels.make(id, skin)
-	model.name = "Character"
-	model.set_meta("who", id + "/" + skin)
-	model.rotation.y = PI + _turn
-	_view.add_child(model)
-	for m: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false):
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	_stance = BodyPose.new(model)
-	_stance.armed = false
-	_stance.update(0.0)
-	_relax(model)
 
 
 func _panel(parent: Control, width: float) -> VBoxContainer:
@@ -464,7 +323,7 @@ func refresh() -> void:
 	var picked: bool = state.get("picked", true)
 	_banner.visible = not picked
 	var skin := Characters.skin_of(state, showing)
-	_show_model(showing, _preview_skin if _preview_skin != "" else skin)
+	preview.show_character(showing, _preview_skin if _preview_skin != "" else skin)
 	for child in _skins.get_children():
 		child.queue_free()
 	for option: String in Characters.SKINS[showing]:
