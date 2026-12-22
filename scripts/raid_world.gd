@@ -49,7 +49,7 @@ signal bag_removed(id: String)
 signal door_opened(id: String)
 ## A map switch was thrown (0.33.8, Riptide's sub bay power): its switch_id.
 signal switch_thrown(id: String)
-## A player broke a window pane (0.18.8): its number in the map's BoxMap `window_panes`.
+## A window pane broke (0.18.8; a player's or an AI's shot, or someone pushing through): its number in the map's BoxMap `window_panes`.
 signal window_broken(pane: int)
 ## A door swung open (1, -1) or shut (0) (0.17): a player asked, or the AI walked up to it. Network tells the raid.
 signal door_changed(id: String, state: int)
@@ -97,6 +97,11 @@ func _ready() -> void:
 		for zone in zones.get_children():
 			if String(zone.get("needs_power")) != "":
 				zone.call("set_open", false)
+	# Every pane broken here goes to the raid: a player's, and the AI's shots' (those broke only on the server, so the
+	# players' games kept the glass whole, and a player breaking it later was never passed on to the others).
+	var blocks := raid.get_node_or_null("Level/Blocks")   # untyped: no BoxMap type here (see the top)
+	if blocks != null and blocks.has_signal("window_broken"):
+		blocks.connect("window_broken", func(pane: int) -> void: window_broken.emit(pane))
 	var doors := raid.get_node_or_null("Doors")
 	if doors != null:
 		for door in doors.get_children():
@@ -135,6 +140,61 @@ func _announce_bag(bag: LootContainer) -> void:
 	bag.name = "Bag%d" % _next_bag
 	_next_bag += 1
 	bag_spawned.emit(String(bag.name), bag.global_position, bag.rotation.y, bag.display_name, bag.search_time)
+
+
+# What a player who was still loading, or away, missed (Network._catch_up).
+
+## Every bag lying about in the raid (the ones already announced: they have their "Bag12" name).
+func bags() -> Array[LootContainer]:
+	var list: Array[LootContainer] = []
+	for i in range(1, _next_bag):
+		var bag := raid.get_node_or_null("Bag%d" % i) as LootContainer
+		if bag != null and not bag.is_queued_for_deletion():
+			list.append(bag)
+	return list
+
+
+## The ids of the bags that have been emptied.
+func gone_bags() -> Array[String]:
+	var list: Array[String] = []
+	for i in range(1, _next_bag):
+		var bag := raid.get_node_or_null("Bag%d" % i)
+		if bag == null or bag.is_queued_for_deletion():
+			list.append("Bag%d" % i)
+	return list
+
+
+## The key doors that have been unlocked (their node names).
+func open_key_doors() -> Array[String]:
+	var list: Array[String] = []
+	var doors := raid.get_node_or_null("KeyDoors")
+	if doors != null:
+		for door in doors.get_children():
+			if door.get("is_open"):
+				list.append(String(door.name))
+	return list
+
+
+## Every door's state (node name -> 1, -1 or 0).
+func door_states() -> Dictionary:
+	var states := {}
+	var doors := raid.get_node_or_null("Doors")
+	if doors != null:
+		for door in doors.get_children():
+			if door.has_signal("changed"):
+				states[String(door.name)] = int(door.get("state"))
+	return states
+
+
+## The window panes that have been broken (numbers, as `window_broken`).
+func broken_windows() -> Array[int]:
+	var list: Array[int] = []
+	var blocks := raid.get_node_or_null("Level/Blocks")   # untyped: no BoxMap type here (see the top)
+	if blocks != null and blocks.has_method("pane_whole"):
+		for i: int in blocks.call("panes"):
+			if not blocks.call("pane_whole", i):
+				list.append(i)
+	return list
 
 
 ## A shared container by id, or null.
@@ -251,9 +311,8 @@ func door_key(id: String) -> String:
 ## A player broke window pane `pane` (0.18.8): break it in this raid's map too, and tell the raid.
 func break_window(pane: int) -> void:
 	var blocks := raid.get_node_or_null("Level/Blocks")   # untyped: no BoxMap type here (see the top)
-	if blocks == null or not blocks.has_method("break_pane") or not blocks.call("break_pane", pane, true):
-		return
-	window_broken.emit(pane)
+	if blocks != null and blocks.has_method("break_pane"):
+		blocks.call("break_pane", pane, true)   # (its signal tells the raid)
 
 
 ## A player opened or shut door `id` (a node under Doors). Untyped: no Door type here (see the top).
@@ -276,9 +335,14 @@ func quiet_noise(pos: Vector3, reach: float) -> void:
 ## A player threw a grenade: this raid's copy flies and does the damage (to the AI, and to players through their
 ## proxies). Loaded by path: no Grenade type here (see the top).
 ## `on_kill(target, ai)`: an AI it killed (by its scene name, and the AI), for the thrower's quests and the kill feed.
-func throw_grenade(from: Vector3, vel: Vector3, on_kill := Callable()) -> void:
+## `on_hurt(peer, ai)`: a player (else 0) or an AI (else null) it's about to hurt.
+func throw_grenade(from: Vector3, vel: Vector3, on_kill := Callable(), on_hurt := Callable()) -> void:
 	var grenade: Node = (load("res://scripts/grenade.gd") as GDScript).call("spawn", raid, from, vel, true)
 	grenade.set("on_kill", on_kill)
+	if on_hurt.is_valid():
+		grenade.set("on_hurt", func(target: Node) -> void:
+			var peer: Variant = proxies.find_key(target)
+			on_hurt.call(int(peer) if peer != null else 0, target if peer == null else null))
 
 
 ## A bag of items (a dead player's body, things a player dropped) at `pos`. A body gets gear slots.

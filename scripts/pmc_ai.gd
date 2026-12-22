@@ -1678,7 +1678,7 @@ func _go_extract(others: Array) -> bool:
 		if spot == Vector3.ZERO:
 			continue
 		var route := AINav.path(self, global_position, spot)
-		if route.size() < 2 or _route_score(route, others) < 0.0:
+		if route.size() < 2 or _route_score(route, others) < 0.0 or not _reaches(route, spot):
 			continue
 		if clear:
 			_go_exit(zone, spot)
@@ -1689,6 +1689,13 @@ func _go_extract(others: Array) -> bool:
 		_go_exit(fallback[0], fallback[1])
 		return true
 	return false
+
+
+## The way gets all the way to `spot`. (One it can't walk to, over water or up a ladder, gives a way that stops short:
+## the park's Flume Outflow had it walk at the lake's edge for the rest of the raid.)
+func _reaches(route: PackedVector3Array, spot: Vector3) -> bool:
+	var end := route[route.size() - 1]
+	return _flat(end - spot).length() < 1.5 and absf(end.y - spot.y) < ARRIVE_HEIGHT
 
 
 func _go_exit(zone: Node3D, spot: Vector3) -> void:

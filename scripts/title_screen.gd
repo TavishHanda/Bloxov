@@ -307,6 +307,7 @@ func _show_page(id: String) -> void:
 	_poster.visible = id == ""   # (the page sits where the name and buttons were)
 	for child in _page_body.get_children():
 		child.queue_free()
+	(_page_body.get_parent() as ScrollContainer).scroll_vertical = 0   # (not where the last page was left)
 	match id:
 		"options":
 			_page_title.text = "OPTIONS"

@@ -7,6 +7,33 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.49 (The big sweep)
+The owner (2026-12-21): "do another sweep of frontlines, riptide and the park and the hideout, as well as all the
+mechanics in the game and the HUDS and check for bugs as well as improving things". Bugs and looks only: no numbers,
+prices, quests or layouts changed. Most fixes have a smoke check.
+- **Items:** a full backpack on a body can be taken with no backpack on (nothing happened before). A med you cancel, or
+  have in hand as you go out, comes back to you instead of vanishing or going back in the crate. The right-click menu
+  closes with the loot screen (online it could copy an item). Emptied bags go.
+- **Raids:** going down, dying or extracting stops a reload; nothing hurts you once you're out; solo grenade kills
+  count; no lying down on a ladder; letting go of 3 in the pause menu no longer leaves the med slot switching.
+- **HUD and menus:** the pause menu fits a 720 px screen (it scrolls if taller), the raid timer stays in view with the
+  inventory open, alerts sit under tips instead of on them, hints show your own keys, windows open on top and Esc
+  closes them, sign-in says why it failed instead of "Connecting...", START RAID fits on phones, upgrade point text is
+  right, the end screen's squad line stays current.
+- **Maps:** windows an AI shoots out break for everyone online; a shot through two windows breaks both; Riptide's
+  boat waits while a solo raid is paused; no creek sound where there's no creek; crows and leaves don't jump.
+- **Hideout:** a full PvP stash no longer grows a row the server refuses (that stopped saving); unloading the free
+  kit's gun in PvP works and its rounds stay free kit; a reward waiting for room arrives once you make some; dying at
+  the range brings you back to the gun bench; party mates see range shots; trophy stars sit on their shelf.
+- **Online:** grenade kills count for the thrower, every death is in the kill feed, slow loaders and players who
+  reconnect get the bags, doors and windows from before they were in, a dropped player's crate is free at once, and a
+  party can't queue while someone is still on the last raid's end screen.
+- **Anti-cheat:** refuses broken positions and shots, crates opened from afar, shooting while down, dog tag farming, and
+  two ways to copy items while extracting.
+- **Enemies:** they no longer get stuck on doors (Bon pushed one for 50 seconds) or at kerbs, a bash whose target is
+  gone no longer freezes them, AI PMCs skip an extract they'd have to swim to, and Volt no longer snaps back to his
+  first lookout after a walk or backs off without firing.
+
 ## 0.40.48 (Top guns toned down)
 The owner: with the best guns "you just like stomp everything". He saw the numbers and picked guns only.
 - **Damage a hit:** Hound 28 -> 25, Hornet 24 -> 22, Reaper 30 -> 28. The full-auto rifles and the Hornet were far

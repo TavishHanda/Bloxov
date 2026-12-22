@@ -59,9 +59,12 @@ var _picker: CanvasLayer
 var _range_hud: CanvasLayer
 ## The range's borrowable guns: [button, item id, Ponta level needed].
 var _range_guns: Array = []
+## The range's labels that name keys: [label or button, text with the key's name to fill in, action].
+var _range_keys: Array = []
 var _ammo_hud: AmmoHUD
 var _crosshair_hud: CrosshairHUD
 var _last_hit: Label
+var _range_info: Label
 var _hit_damage := 0
 var _hit_distance := 0.0
 var _hit_head := false
@@ -432,8 +435,7 @@ func close_menu() -> void:
 	_menu_layer.visible = false
 	_hud.visible = true
 	walker.locked = false
-	menu.close_gear_warning()
-	menu.close_options()
+	menu.close_windows()   # (or they'd be over the next station's screen)
 	menu.save_now()
 	fill_boards()
 	garage.refresh()
@@ -578,14 +580,15 @@ func _build_range(level: Node3D) -> void:
 			continue
 		_range_guns.append([_range_button(box, "", id, false), id, int(entry[2])])
 	_refresh_range_guns()
-	var leave := _range_button(box, "LEAVE THE RANGE  (%s)" % menu_key(), "", true)
+	var leave := _range_button(box, "LEAVE THE RANGE", "", true)
+	_range_keys.append([leave, "LEAVE THE RANGE  (%s)", "inventory"])
 	leave.name = "LeaveRange"
 	_range_hud = CanvasLayer.new()
 	_range_hud.layer = 3
 	_range_hud.visible = false
 	add_child(_range_hud)
 	var info := Label.new()
-	info.text = "SHOOTING RANGE    %s: change gun    %s: leave" % [use_key(), menu_key()]
+	_range_info = info
 	info.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	info.position = Vector2(-300, 14)
@@ -601,9 +604,9 @@ func _build_range(level: Node3D) -> void:
 	HudStyle.style_label(_last_hit, 20)
 	_range_hud.add_child(_last_hit)
 	# Big buttons for touch screens: change gun, leave.
-	for spec: Array in [["GUNS  (%s)" % use_key(), Vector2(-194, 12), _show_picker], ["LEAVE  (%s)" % menu_key(), Vector2(-194, 80), leave_range]]:
+	for spec: Array in [["GUNS  (%s)", Vector2(-194, 12), _show_picker, "interact"], ["LEAVE  (%s)", Vector2(-194, 80), leave_range, "inventory"]]:
 		var button := Button.new()
-		button.text = spec[0]
+		_range_keys.append([button, spec[0], spec[3]])
 		button.focus_mode = Control.FOCUS_NONE
 		button.custom_minimum_size = Vector2(170, 56)
 		button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -611,6 +614,13 @@ func _build_range(level: Node3D) -> void:
 		LootUI.style_button(button)
 		button.pressed.connect(spec[2])
 		_range_hud.add_child(button)
+
+
+## The range's key names as they are now (they can be changed in OPTIONS; with touch the buttons need none).
+func _show_range_keys() -> void:
+	for entry: Array in _range_keys:
+		(entry[0] as Button).text = String(entry[1]).get_slice("  (", 0) if TouchInput.active else String(entry[1]) % Keybinds.name_of(entry[2])
+	_range_info.text = "SHOOTING RANGE" if TouchInput.active else "SHOOTING RANGE    %s: change gun    %s: leave" % [use_key(), menu_key()]
 
 
 ## Opens the guns Ponta's level allows. Checked each time the picker comes up (0.25.22): the list used to be made
@@ -650,6 +660,7 @@ func enter_range() -> void:
 
 func _show_picker() -> void:
 	_refresh_range_guns()
+	_show_range_keys()
 	_picker.visible = true
 	_range_hud.visible = false
 	if shooter != null:
@@ -673,10 +684,12 @@ func pick_gun(gun: String) -> void:
 		_range_hud.add_child(_ammo_hud)
 		_crosshair_hud = CrosshairHUD.new()
 		_range_hud.add_child(_crosshair_hud)
+		_crosshair_hud.gun = shooter.gun   # (the ticks open with its spread, as in a raid)
 		_range_touch = TouchControls.new(shooter, null)
 		_range_touch.on_pause = _show_picker
 		_range_hud.add_child(_range_touch)
 		shooter.gun.hit_confirmed.connect(_on_hit_confirmed)
+		shooter.health.died.connect(_on_shooter_died, CONNECT_DEFERRED)
 	shooter.process_mode = Node.PROCESS_MODE_INHERIT
 	shooter.camera.current = true
 	var inv := shooter.inventory
@@ -690,9 +703,20 @@ func pick_gun(gun: String) -> void:
 	_top_up_ammo()
 	_picker.visible = false
 	_range_hud.visible = true
+	_show_range_keys()
 	_last_hit.text = ""
 	if not GameSettings.is_phone() and not TouchInput.active:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Your own grenade (or a fall) got you: you drop, then you're back at the bench picking a gun, good as new.
+func _on_shooter_died() -> void:
+	var dead := shooter
+	await get_tree().create_timer(1.5).timeout
+	if is_instance_valid(dead) and shooter == dead:   # (or you left meanwhile)
+		leave_range()
+		if not menu_open():
+			enter_range()
 
 
 ## Back to walking round, from where the range's bench is.

@@ -58,6 +58,7 @@ var _stamp_scale := 1.0
 var _stamp_landed := false
 var _value_shown := -1
 var _next_tick := 0.0
+var _squad_check := 0.0
 
 
 func _init(owner_raid: Raid) -> void:
@@ -70,9 +71,10 @@ func _init(owner_raid: Raid) -> void:
 
 func show_result(kills: int) -> void:
 	_extracted = raid.result == "extracted"
-	UISounds.play(self, UISounds.EXTRACTED if _extracted else UISounds.DIED, -6.0)
-	if raid.result != "left":
-		Music.sting(&"extract" if _extracted else &"death")
+	if not _played:   # (not again when you come back from spectating)
+		UISounds.play(self, UISounds.EXTRACTED if _extracted else UISounds.DIED, -6.0)
+		if raid.result != "left":
+			Music.sting(&"extract" if _extracted else &"death")
 	match raid.result:
 		"extracted":
 			_stamp_text = "EXTRACTED"
@@ -98,17 +100,12 @@ func show_result(kills: int) -> void:
 	_kept.text = "Your gear is waiting in the hideout." if _extracted else "Only your secure pocket made it back."
 	var outcome: Dictionary = Characters.last_raid
 	_fill_hero(outcome)
-	_squad.text = squad_line()
-	_squad.visible = _squad.text != ""
 	for chip in _chips.get_children():
 		chip.queue_free()
 	for entry in [["KILLS", str(kills)], ["MONEY", ItemDB.money(Profile.money)], ["RAIDS", str(int(Profile.stats["raids"]))],
 			["EXTRACTS", str(int(Profile.stats["extracts"]))], ["DEATHS", str(int(Profile.stats["deaths"]))]]:
 		_chips.add_child(_chip(entry[0], entry[1]))
-	# Extracted or dead, you can watch a teammate who's still in (extracted too since 0.16.11, owner asked).
-	_spectate_peer = Spectator.watchable_teammate()
-	_spectate.visible = _spectate_peer != 0
-	_spectate.text = "SPECTATE %s" % String(Network.main.names.get(_spectate_peer, "")).to_upper()
+	_show_squad()
 	_stamp.queue_redraw()
 	_tag.queue_redraw()
 	visible = true
@@ -119,6 +116,16 @@ func show_result(kills: int) -> void:
 	else:
 		_played = true
 		_start_moment()
+
+
+## The squad line and the SPECTATE button, as the squad is now. Extracted or dead, you can watch a teammate who's still
+## in (extracted too since 0.16.11, owner asked).
+func _show_squad() -> void:
+	_squad.text = squad_line()
+	_squad.visible = _squad.text != ""
+	_spectate_peer = Spectator.watchable_teammate()
+	_spectate.visible = _spectate_peer != 0
+	_spectate.text = "SPECTATE %s" % NameFilter.clean(String(Network.main.names.get(_spectate_peer, "")), "Teammate").to_upper()
 
 
 ## How each teammate is doing, online ("BRAVO: EXTRACTED · CHARLIE: KILLED"); "" offline or alone.
@@ -216,6 +223,11 @@ func _dim_color() -> Color:
 
 
 func _process(delta: float) -> void:
+	# The rest of the squad plays on while this is up: keep how they're doing, and who you can watch, right.
+	_squad_check -= delta
+	if visible and _squad_check <= 0.0 and Network.main.in_online_raid():
+		_squad_check = 0.5
+		_show_squad()
 	if _anim_t < 0.0:
 		return
 	_anim_t += delta

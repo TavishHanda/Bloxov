@@ -86,6 +86,11 @@ func showing() -> String:
 	return _showing
 
 
+## Where the card ends down the screen (0 = no card up), for what else goes under the timer.
+func card_bottom() -> float:
+	return _card.position.y + _card.size.y if visible and _card.visible else 0.0
+
+
 func _process(delta: float) -> void:
 	if not on():
 		_queue.clear()

@@ -8,6 +8,8 @@ extends Control
 const SHOW_TIME := 4.0
 const TOP := 64.0
 const SIZE := 22
+## Further down while a tip or the SPECTATING plate and its buttons are where it goes (set by the HUD).
+var top := TOP
 const ALERT := preload("res://audio/alert.wav")
 
 ## Each teammate's last downed flag, by peer.
@@ -49,6 +51,6 @@ func _draw() -> void:
 	var alpha := clampf(_left / 0.5, 0.0, 1.0)
 	var pulse := 0.75 + 0.25 * sin(_left * 10.0)
 	var width := HudStyle.text_width(text, SIZE) + 40.0
-	var rect := Rect2(Vector2(roundf((size.x - width) * 0.5), TOP), Vector2(width, 36))
+	var rect := Rect2(Vector2(roundf((size.x - width) * 0.5), top), Vector2(width, 36))
 	HudStyle.draw_plate(self, rect, Color(HudStyle.BLOOD, alpha), Color(HudStyle.FACE, HudStyle.FACE.a * alpha))
 	HudStyle.draw_centered(self, text, rect, SIZE, Color(HudStyle.BLOOD.lightened(0.25 * pulse), alpha))

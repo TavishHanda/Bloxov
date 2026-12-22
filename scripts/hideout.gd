@@ -361,6 +361,7 @@ func open_hand_in(quest: String) -> void:
 			_after_hand_in(hand_in_window.quest, given, int(hand_in_window.get_meta("level_before", 1))))
 	hand_in_window.set_meta("level_before", Profile.trader_level(Quests.LIST[quest]["trader"]))
 	hand_in_window.open(quest, _hand_in_grids())
+	hand_in_window.move_to_front()
 
 
 func _hand_in_grids() -> Array:
@@ -985,7 +986,7 @@ func start_with_free_kit() -> void:
 	if GameSettings.pvp_stash_on() and Profile.mode == Profile.ONLINE:
 		if raid_allowed(true):   # (PvP: sign in first; the kit goes on, then the queue)
 			take_free_kit()
-			_online_panel.visible = true
+			show_online()
 		return
 	if not raid_allowed(false):
 		return
@@ -1002,6 +1003,7 @@ func start_with_free_kit() -> void:
 func start_raid() -> void:
 	if _loading != null:   # (already on its way in: the web build can wait here for the map download, 0.36.30)
 		return
+	var online := Network.main.in_online_raid()
 	save_now()
 	# PvP (0.31): the raid takes the kit the server issued from the stash it keeps.
 	if Profile.mode == Profile.ONLINE or Network.main.is_client():
@@ -1021,9 +1023,29 @@ func start_raid() -> void:
 	if RaidPrep.wanted():   # (0.36.35: the big pieces a step at a time, with the loading screen counting up)
 		await RaidPrep.prepare(get_tree(), RaidMap.scene_path, (_loading as LoadingScreen).show_progress)
 		await (_loading as LoadingScreen).entering_now()
-		get_tree().change_scene_to_packed(RaidPrep.raid_scene())
+		if await _raid_still_on(online):
+			get_tree().change_scene_to_packed(RaidPrep.raid_scene())
 		return
-	get_tree().change_scene_to_file(RAID_SCENE)
+	if await _raid_still_on(online):
+		get_tree().change_scene_to_file(RAID_SCENE)
+
+
+## The connection dropped while an online raid was loading: waits until we're back in it (going in without it would
+## start an offline raid with the online kit). False = it's lost: back to the hideout.
+func _raid_still_on(online: bool) -> bool:
+	while online and Network.main.rejoining():
+		await get_tree().process_frame
+	if not online or Network.main.in_online_raid():
+		return true
+	_loading.queue_free()
+	_loading = null
+	Music.play(&"hideout")
+	if not Network.main.is_client():
+		_on_connection_lost()
+	else:   # (back online, but the raid ended meanwhile)
+		_show_online_profile()
+		_message("You lost the connection, and the raid ended without you.")
+	return false
 
 
 ## The loading screen (LoadingScreen, 0.19.3) over everything while the raid loads.
@@ -1079,6 +1101,7 @@ func _ask_before(go: Callable, title: String, text: String, go_text: String, fre
 	(column.get_node("Buttons/Go") as Button).text = go_text
 	column.get_node("Buttons/FreeKit").visible = free_kit
 	gear_warning.visible = true
+	gear_warning.move_to_front()   # (OPTIONS or LOADOUTS left open would hide it: START RAID looked dead)
 
 
 func _build_gear_warning() -> void:
@@ -1173,6 +1196,11 @@ func save_now() -> void:
 	_save_queued = false
 	if _leaving:
 		return
+	# (a job's reward that had no room goes in as soon as you've made some, not only after the next raid)
+	if not Quests.rewards_waiting().is_empty():
+		var given: Array = Quests.give_rewards(Profile.stash)[0]
+		if not given.is_empty():
+			_message("%s's reward is in your stash: %s" % [Quests.LIST[given[0]]["name"], Quests.reward_text(given[0])])
 	Profile.loadout = Profile.capture_inventory(inventory)
 	Profile.save_profile()
 	_refresh()
@@ -1396,8 +1424,10 @@ func _build_top_bar() -> void:
 	_online_button.focus_mode = Control.FOCUS_NONE
 	LootUI.style_button(_online_button)
 	_online_button.pressed.connect(func() -> void:
-		if _online_panel.visible or raid_allowed(true):
-			_online_panel.visible = not _online_panel.visible)
+		if _online_panel.visible:
+			_online_panel.visible = false
+		elif raid_allowed(true):
+			show_online())
 	_online_button.visible = not GameSettings.pvp_stash_on()   # (the PvE/PvP switch and START RAID do its job)
 	row.add_child(_online_button)
 	var loadouts_button := Button.new()
@@ -1506,6 +1536,7 @@ func _build_menu_dropdown() -> void:
 func open_menu_dropdown() -> void:
 	_refresh()
 	_menu_layer.visible = true
+	_menu_layer.move_to_front()   # (over any window that's open)
 	_menu_panel.reset_size()
 	var x := minf(_menu_button.global_position.x, get_viewport_rect().size.x - _menu_panel.size.x - 4.0)
 	_menu_panel.position = Vector2(maxf(x, 4.0), _menu_button.global_position.y + _menu_button.size.y + 6.0)
@@ -1536,7 +1567,7 @@ func press_start_raid() -> void:
 		if _online_panel.visible:
 			_online_panel.visible = false
 		elif raid_allowed(true):
-			_online_panel.visible = true
+			show_online()
 		return
 	if not raid_allowed(false):
 		return
@@ -1666,6 +1697,25 @@ func open_options() -> void:
 
 func close_options() -> void:
 	options_window.visible = false
+
+
+## Closes the small windows over the menu: OPTIONS, LOADOUTS, the ask before a raid, the hand-in, the war table's map
+## and the MENU list (sign-in and the party panel stay: one can be showing a recovery code, the other your queue).
+## False if none was open.
+func close_windows() -> bool:
+	var closed := false
+	for window: Control in [options_window, _loadouts_panel, gear_warning, hand_in_window, map_select, _menu_layer]:
+		if window != null and window.visible:
+			window.visible = false
+			closed = true
+	_gear_warning_go = Callable()
+	return closed
+
+
+## Escape closes whatever window is open, as on the main screen.
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel") and is_visible_in_tree() and close_windows():
+		get_viewport().set_input_as_handled()
 
 
 # --- PvE / PvP (Stash update, 0.31) --------------------------------------------------
@@ -1807,6 +1857,7 @@ func open_signin() -> void:
 	_signin_note.text = ""
 	_show_signin_page("account" if Network.main.signed_in() else "sign_in")
 	signin_panel.visible = true
+	signin_panel.move_to_front()
 
 
 ## Sends a sign-in action, connecting first if need be (the name in the ONLINE panel is the name others see).
@@ -1822,7 +1873,7 @@ func _account_action(action: String, fields: Dictionary) -> void:
 
 
 func _on_account(action: String, ok: bool, data: Dictionary) -> void:
-	if signin_panel == null:
+	if signin_panel == null or data.get("rejoin") == true:   # (back in the raid we're loading: the kit we have stays)
 		return
 	_update_raid_button.call_deferred()   # (ACCOUNT / SIGN IN by the switch)
 	if action in ["wallet", "pass_buy", "pass_claim", "shop_buy", "stash_gems", "test_gems"]:
@@ -1851,7 +1902,7 @@ func _on_account(action: String, ok: bool, data: Dictionary) -> void:
 			signin_panel.visible = false
 			_message("Signed in as %s" % data.get("username", ""))
 			if _open_online_after_signin:
-				_online_panel.visible = true
+				show_online()
 		_open_online_after_signin = false
 		_refresh_online()
 		return
@@ -2031,7 +2082,7 @@ func _show_signin_page(page: String) -> void:
 			_signin_box.add_child(saved)
 			var done: Button = button.call("Done", "DONE", true, func() -> void:
 				signin_panel.visible = false
-				_online_panel.visible = true   # (a new account: straight on to the queue)
+				show_online()   # (a new account: straight on to the queue)
 				_message("Signed in as %s" % Network.main.account_name))
 			done.disabled = true
 			saved.toggled.connect(func(on: bool) -> void: done.disabled = not on)
@@ -2196,14 +2247,28 @@ func go_online(address: String, player_name: String) -> void:
 	Network.main.go_online(address, player_name)
 
 
+## Opens the party and queue panel, over any other window.
+func show_online() -> void:
+	_online_panel.visible = true
+	_online_panel.move_to_front()
+
+
 func _on_connect_failed(reason: String) -> void:
 	_online_status.text = reason
+	# Signing in: that panel would sit on "Connecting..." for good (its own note is the only thing you see there).
+	if signin_panel != null and signin_panel.visible:
+		_signin_note.text = reason
+	elif Profile.mode == Profile.ONLINE and not _online_panel.visible:
+		_message(reason)
 	_refresh_online()
 
 
 func _on_connection_lost() -> void:
 	_online_status.text = "Lost the connection to the server."
+	_leaving = false   # (an expedition the server never answered: without this nothing would save any more)
 	_refresh_online()
+	if _loading != null and Network.main.rejoining():
+		return   # (on the way into a raid: Network gets us back into it by itself, start_raid waits for that)
 	if Profile.mode == Profile.ONLINE and signin_panel != null:
 		var session := SessionStore.read()
 		if not session.is_empty():
@@ -2233,7 +2298,7 @@ func _refresh_online() -> void:
 	_online_button.text = online_status()
 	_send_map()
 	_update_raid_button()
-	if map_select != null and map_select.visible and net.is_client():
+	if map_select != null and map_select.visible:   # (offline too: dropped from a party, the map is yours again)
 		map_select.open(map_index(), _map_note() == "", _map_note())
 	_refresh()   # (the free kit button reads TAKE FREE KIT while online)
 	_offline_box.visible = not online
@@ -2262,7 +2327,7 @@ func _refresh_online() -> void:
 		var waited := int((Time.get_ticks_msec() - _queue_since_msec) / 1000.0)
 		_queue_info.text = "Finding a raid... %d:%02d" % [waited / 60, waited % 60]
 	else:
-		_queue_info.text = "%d players in the queue right now" % net.queue_waiting
+		_queue_info.text = "%d player%s in the queue right now" % [net.queue_waiting, "" if net.queue_waiting == 1 else "s"]
 
 
 func _build_online_panel() -> void:
@@ -2703,7 +2768,6 @@ func _build_phone_nav() -> void:
 	phone_nav = HBoxContainer.new()
 	phone_nav.name = "PhoneNav"
 	phone_nav.add_theme_constant_override("separation", 4)
-	phone_nav.visible = GameSettings.is_phone()
 	for spec: Array in [["gear", "GEAR"], ["traders", "TRADERS"], ["characters", "CHARS"], ["craft", "CRAFT"], ["shop", "SHOP"], ["record", "RECORD"]]:
 		var id: String = spec[0]
 		var button := Button.new()
@@ -2718,6 +2782,17 @@ func _build_phone_nav() -> void:
 		_nav_buttons[id] = button
 	_top_row.add_child(phone_nav)
 	_top_row.move_child(phone_nav, _money_label.get_index() + 1)
+	_show_phone_nav(GameSettings.is_phone())
+
+
+## With the tabs on it the bar has no room to spare (START RAID ran off the screen): the CHARS and SHOP tabs stand in
+## for those two buttons, and everything sits closer together.
+func _show_phone_nav(on: bool) -> void:
+	phone_nav.visible = on
+	character_button.visible = not on
+	_shop_button.visible = not on
+	_traders_button.visible = not on
+	_top_row.add_theme_constant_override("separation", 8 if on else 14)
 
 
 func show_screen(id: String) -> void:

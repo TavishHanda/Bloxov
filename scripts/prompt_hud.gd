@@ -82,9 +82,28 @@ func _draw() -> void:
 			_draw_cancel_hint(Vector2(rect.get_center().x, bar.end.y + 10))
 
 
-## A mouse with its right button lit, and "TO CANCEL" (0.14.18, owner).
+## What cancels a heal, as its hint shows it: "mouse" (the right button, drawn), a key's cap if Aim is on another one,
+## or "" with touch controls (their AIM button says CANCEL).
+static func cancel_key() -> String:
+	if TouchInput.active:
+		return ""
+	return "mouse" if Keybinds.code("aim") == "mouse:%d" % MOUSE_BUTTON_RIGHT else Keybinds.cap("aim")
+
+
+## A mouse with its right button lit (or Aim's key), and "TO CANCEL" (0.14.18, owner).
 func _draw_cancel_hint(top_center: Vector2) -> void:
 	var label := "TO CANCEL"
+	var key := cancel_key()
+	if key == "":
+		return
+	if key != "mouse":
+		var cap_w := HudStyle.keycap_width(key, 22.0)
+		var plate_w := cap_w + 8.0 + HudStyle.text_width(label, 20) + 18.0
+		var plate := Rect2(Vector2(roundf(top_center.x - plate_w * 0.5), top_center.y), Vector2(plate_w, 30))
+		HudStyle.draw_plate(self, plate)
+		HudStyle.draw_keycap(self, Rect2(plate.position + Vector2(8, 4), Vector2(cap_w, 22)), key)
+		HudStyle.draw_text(self, label, Vector2(plate.position.x + cap_w + 16, HudStyle.centered_baseline(plate.get_center().y, 20)), 20, HudStyle.INK)
+		return
 	var mouse_size := Vector2(14, 20)
 	var width := mouse_size.x + 8.0 + HudStyle.text_width(label, 20)
 	var mouse := Rect2(Vector2(roundf(top_center.x - width * 0.5), top_center.y + 5), mouse_size)

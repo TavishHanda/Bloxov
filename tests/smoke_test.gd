@@ -978,11 +978,15 @@ func _section_ladder() -> void:
 	var climbed := false
 	var climb_hands := player.camera.find_children("*", "ClimbHands", true, false)[0] as ClimbHands
 	var hand_back := false
+	var lay_down := false
 	var hand_top := 0
 	for i in 60 * 4:
 		await physics_frame
 		climbed = climbed or player.is_climbing()
 		if player.is_climbing():
+			player.set_prone(true)
+			lay_down = lay_down or player.is_prone
+			player.set_prone(false)
 			# (0.35.13) going up, neither hand ever goes back down a rung
 			for side: String in ["R", "L"]:
 				if climb_hands._rung[side] < hand_top - 2:
@@ -992,6 +996,7 @@ func _section_ladder() -> void:
 			break
 	Input.action_release("move_forward")
 	await create_timer(0.3).timeout
+	_check(climbed and not lay_down, "Z on a ladder doesn't lie you down")
 	_check(climbed and not hand_back, "climbing up, the hands only ever reach up (top rung %d)" % hand_top)
 	var top := player.global_position
 	_check(climbed and top.y > 3.9 and top.y < 4.2 and top.z < spot.z and not player.is_climbing(),
@@ -1433,6 +1438,19 @@ func _section_items() -> void:
 	await create_timer(0.2).timeout
 	_check(far_scav.health.current == hp_before, "a wall between it and the blast keeps it safe")
 	wall.queue_free()
+	# Yours that kills counts on the end screen and in the kill feed, like the gun's and the knife's.
+	var kills_before := player.kills
+	var fed: Array[String] = []
+	var on_fed := func(what: String) -> void: fed.append(what)
+	player.killed.connect(on_fed)
+	far_scav.health.current = 1
+	blast = Grenade.spawn(main, far_scav.global_position + Vector3(0, 0.2, 1.0), Vector3.ZERO)
+	blast.on_kill = player._on_grenade_kill
+	blast.fuse = 0.05
+	await create_timer(0.2).timeout
+	player.killed.disconnect(on_fed)
+	_check(player.kills == kills_before + 1 and fed == ["scav"], "a grenade kill counts and shows in the kill feed (%s)" % str(fed))
+	player.kills = kills_before
 	for s2 in [near_scav, far_scav]:
 		if is_instance_valid(s2):
 			s2.queue_free()
@@ -1688,6 +1706,34 @@ func _section_doors() -> void:
 		await physics_frame
 	_check(door.state == -1, "a scav walking up to a shut door opens it (away from them)")
 	scav.queue_free()
+	# Shut in its face while it stands there, it opens it again; and it doesn't get stuck pushing on a leaf standing open.
+	var here := Vector3(30, 0, 30)   # (on the AI's walkable ground)
+	door.global_position = here
+	door.set_state(0)
+	for i in 40:
+		await physics_frame
+	var walker := _spawn(SCAV_SCENE, here + Vector3(-0.5, 0.1, -1.0)) as Scav
+	walker.sight_range = 0.0
+	walker._wander_time = 99.0   # (stands there)
+	for i in 40:
+		await physics_frame
+	door.set_state(0)
+	for i in 30:
+		await physics_frame
+	var walk_to := func(goal: Vector3, frames: int) -> void:
+		for i in frames:
+			walker._wander_dir = Vector3.BACK
+			walker._wander_point = goal
+			walker._patrol_time = 0.0
+			await physics_frame
+	await walk_to.call(here + Vector3(-0.5, 0, 6), 150)
+	_check(door.is_open() and walker.global_position.z > here.z + 0.3, "a door shut in its face: it opens it and walks on")
+	walker.global_position = here + Vector3(-1.9, 0.1, 0.6 * -door.state)
+	walker._path = PackedVector3Array()
+	await walk_to.call(Vector3(here.x + 6.0, 0.0, walker.global_position.z), 180)
+	_check(walker.global_position.x > here.x + 1.5,
+		"a leaf standing open across its way doesn't hold it up (%.1f m)" % (walker.global_position.x - here.x))
+	walker.queue_free()
 	door.queue_free()
 	# Wrecked doors (World art round 3): only a picture, nothing to bump into or press F on.
 	var wreck: Door = (load("res://scenes/door.tscn") as PackedScene).instantiate()
@@ -2015,6 +2061,23 @@ func _section_loot_ui() -> void:
 	corpse.queue_free()
 	await _check_backpack_swap(main, player, loot_ui, inv)
 	expected_value = inv.total_value()
+	# The right-click menu goes with the screen: left up, Equip or Use could still take from a crate you'd left (online, a copy).
+	var left_bag := LootContainer.spawn_bag(main, player.global_position + Vector3(0, 0, 1), "Dropped Items", [["bandage", 1]])
+	loot_ui.open_for(left_bag)
+	loot_ui.open_menu(left_bag.grid, left_bag.grid.stacks[0])
+	loot_ui.close()
+	player.health.current -= 20
+	loot_ui._on_menu(LootUI.MenuAction.USE)
+	_check(not player.is_healing() and left_bag.grid.count_of("bandage") == 1, "closing the loot screen closes its right-click menu")
+	# Using the last thing in a bag: the bag goes, as when you take it.
+	loot_ui.open_for(left_bag)
+	loot_ui.open_menu(left_bag.grid, left_bag.grid.stacks[0])
+	loot_ui._on_menu(LootUI.MenuAction.USE)
+	_check(player.is_healing() and left_bag.is_queued_for_deletion() and loot_ui.container == null, "using the last thing in a bag: the bag goes")
+	player.heal_time_left = 0.0
+	player.health.current += 20
+	loot_ui.close()
+	await physics_frame
 	# Pressing F to close the loot screen doesn't reopen it (F has to be let go first).
 	var it := player.interactor
 	loot_ui.open_for(null)
@@ -2448,13 +2511,40 @@ func _section_meds() -> void:
 		"holding 3 again switches to the medkit, and the slot shows it")
 	# A touch on the meds slot is a tap of key 3: it uses the picked medkit even for a scratch.
 	var at := meds_bar.get_global_transform_with_canvas() * meds_bar.slot_rect(2).get_center()
-	for down in [true, false]:
-		var touch := InputEventScreenTouch.new()
-		touch.position = at
-		touch.pressed = down
-		meds_bar._input(touch)
+	var touch_was := [TouchInput.active, TouchInput.paused, TouchInput.screen_free]
+	TouchInput.active = true
+	TouchInput.screen_free = true
+	for paused in [true, false]:   # (a tap through the pause menu does nothing)
+		TouchInput.paused = paused
+		for down in [true, false]:
+			var touch := InputEventScreenTouch.new()
+			touch.position = at
+			touch.pressed = down
+			meds_bar._input(touch)
+		if paused:
+			_check(not player.is_healing(), "the meds slot ignores taps while the pause menu is open")
+	TouchInput.active = touch_was[0]
+	TouchInput.paused = touch_was[1]
+	TouchInput.screen_free = touch_was[2]
 	_check(player.is_healing() and inv.count_of("medkit") == 0 and inv.count_of("bandage") == 1, "tapping the meds slot uses the picked medkit")
 	player.heal_time_left = 0.0
+	# Key 3 let go while the raid is paused (or the free camera has the view): the player never hears the release, and
+	# the med used to keep switching for good after.
+	inv.meds_choice = ""
+	Input.action_press("hotbar_3")
+	player.meds_press()
+	Input.action_release("hotbar_3")
+	await create_timer(hold + Player.MEDS_REPEAT_TIME).timeout
+	_check(player._meds_held < 0.0 and inv.meds_choice == "", "key 3 let go unheard (paused): the med stops switching")
+	# A med used out of a crate and cancelled comes to you: the crate may be shut (or, online, someone else's) by then.
+	var med_box := GridInventory.new("Crate", 4, 3)
+	med_box.add("medkit", 1)
+	player.use_item(med_box, med_box.stacks[0])
+	await create_timer(Player.HEAL_CANCEL_AFTER + 0.1).timeout
+	player.cancel_heal()
+	_check(not player.is_healing() and med_box.is_empty() and inv.count_of("medkit") == 1,
+		"cancelling a med used out of a crate: you keep it, it doesn't go back in the crate")
+	inv.take("medkit", 1)
 	_check(inv.find_meds(10)[1].id == "bandage" and meds_bar.slot_info(2)["auto"], "out of the picked med: back to Auto (bandage)")
 	# 0.38.7 (owner): painkillers (a quick small heal) and the trauma kit (heals everything, slowly)
 	var pills := ItemDB.item("painkillers")
@@ -2509,6 +2599,12 @@ func _section_downed() -> void:
 	# The player, with a stand-in teammate: down, crawling, hands off everything, scavs leave you alone, revive.
 	player.squad_check = func() -> bool: return true
 	var heals := inv.count_of("bandage")
+	var mag_full := gun.in_mag
+	var mag_was := maxi(gun.mag_size - 5, 0)
+	gun.in_mag = mag_was
+	inv.add(gun.ammo_id, 5)
+	gun.start_reload()
+	gun._reload_left = 0.3
 	player.health.take_damage(9999)
 	await physics_frame
 	_check(player.downed and not player.is_dead and not player.controls_locked() and player.out_of_fight(), "the player is downed, not dead")
@@ -2527,6 +2623,9 @@ func _section_downed() -> void:
 	_check(absf(crawl - player.walk_speed * 0.25) < 0.15, "downed players crawl at 1/4 walk speed (%.2f)" % crawl)
 	await create_timer(0.5).timeout
 	_check(player.head.position.y < 0.6, "the view drops to the ground (eyes at %.2f)" % player.head.position.y)
+	_check(not gun.is_reloading and gun.in_mag == mag_was, "going down stops a reload (%d rounds in)" % gun.in_mag)
+	gun.in_mag = mag_full
+	inv.take(gun.ammo_id, 5)
 	var hud: Node = main.get_node("HUD")
 	_check(hud.downed_hud.revive_fraction() < 0.0 and hud.prompt_hud.current().is_empty(), "the downed bar shows; no revive bar until someone revives you")
 	player.set_being_revived(true)
@@ -2557,11 +2656,23 @@ func _section_extract() -> void:
 	# (what you carry is worth what it is now: the hits earlier wore the armor down, 0.14.0)
 	expected_value = player.inventory.total_value()
 	player.teleport_to(open_zone.global_position + Vector3(0, 0.2, 0))
-	await create_timer(open_zone.extract_time + 1.0).timeout
+	# (halfway through a bandage as the timer runs out: it comes home with you)
+	await create_timer(open_zone.extract_time - 1.0).timeout
+	player.health.current -= 20
+	player.try_heal()
+	player.heal_time_left = 60.0
+	_check(player.is_healing() and player.inventory.total_value() < expected_value, "still healing as the extract timer runs out")
+	await create_timer(2.0).timeout
 	_check(raid.result == "extracted" and raid.extract_used == open_zone.extract_name, "standing in an open extract extracts (%s)" % raid.result)
 	_check(raid.loot_value == expected_value, "extracted loot is counted (%s, expected %s)" % [ItemDB.money(raid.loot_value), ItemDB.money(expected_value)])
 	_check(not raid.loot_summary.is_empty(), "end screen lists the loot")
 	_check(player.controls_locked(), "controls lock after extracting")
+	# (out is out: a grenade or the end of a burst can't kill you on the end screen)
+	var hp_out := player.health.current
+	var late := Grenade.spawn(main, player.global_position + Vector3(0.5, 0.3, 0), Vector3.ZERO)
+	late.explode()
+	player.take_ai_hit(500, player.global_position + Vector3(0, 0, 5), false, 0)
+	_check(player.health.current == hp_out and not player.is_dead, "nothing hurts you once you've extracted")
 	var end_screen: RaidEndScreen = main.get_node("HUD").end_screen
 	var shown := end_screen.summary()
 	_check(end_screen.visible and shown["stamp"] == "EXTRACTED" and String(shown["value"]).begins_with("KEPT"),
@@ -2763,6 +2874,37 @@ func _saved_loadouts(hideout: Node) -> void:
 	hideout.equip_loadout(0, false)
 	var ammo := carried.all_stacks().filter(func(st: ItemStack) -> bool: return st.id == "pistol_ammo")
 	_check(not ammo.is_empty() and ammo.all(func(st: ItemStack) -> bool: return st.free), "free kit rounds stay free kit rounds in a loadout")
+	# ...also the ones that were loaded in a free kit gun (they came out as plain rounds you could sell).
+	Loadouts.stow_all(stash, carried)
+	stash.clear()
+	var free_gun := ItemStack.new("pistol")
+	free_gun.free = true
+	free_gun.loaded = 7
+	stash.place(_spot_for(stash, free_gun))
+	var full_mag: int = Profile.loadout_presets[0]["kit"]["equipment"]["secondary"]["loaded"]
+	Profile.loadout_presets[0]["kit"]["equipment"]["secondary"]["loaded"] = 0
+	hideout.equip_loadout(0, false)
+	Profile.loadout_presets[0]["kit"]["equipment"]["secondary"]["loaded"] = full_mag
+	var loose := (stash.stacks + carried.all_stacks()).filter(func(st: ItemStack) -> bool: return st.id == "pistol_ammo" and st.free)
+	_check(not loose.is_empty(), "rounds out of a free kit gun stay free kit rounds in a loadout")
+	# A job's reward that had no room goes into the stash as soon as there's some.
+	Loadouts.stow_all(stash, carried)
+	stash.clear()
+	while not stash.find_spot("bandage").is_empty():
+		stash.place(_spot_for(stash, ItemStack.new("bandage", ItemDB.max_stack("bandage"))))
+	var jobs_done: Array = Profile.quests_done.duplicate()
+	var taken_before: Array = Profile.rewards_taken.duplicate()
+	Profile.quests_done.append("long_shot")
+	hideout.save_now()
+	var waited: bool = Quests.rewards_waiting().has("long_shot") and stash.count_of("scope_4x") == 0
+	stash.clear()
+	hideout.save_now()
+	_check(waited and stash.count_of("scope_4x") == 1 and not Quests.rewards_waiting().has("long_shot"),
+		"a reward that had no room arrives once you make some")
+	Profile.quests_done.assign(jobs_done)
+	Profile.rewards_taken.assign(taken_before)
+	stash.clear()
+	hideout.equip_loadout(0, true)
 	# Loot-only items you don't have are left out, the rest is equipped.
 	carried.add("gold_watch", 1)
 	hideout.save_loadout("Watch")
@@ -3105,6 +3247,10 @@ func _section_hideout_world() -> void:
 	# Phones (0.21.10): every screen you'd walk to has a tab on the menu.
 	var menu_node = world.menu
 	_check(menu_node.phone_nav != null and menu_node.phone_nav.get_child_count() == 6, "the menu has phone tabs: gear, traders, characters, craft, shop, record")
+	menu_node._show_phone_nav(true)
+	var tabs_need: float = menu_node._top_row.get_combined_minimum_size().x + 32.0
+	menu_node._show_phone_nav(false)
+	_check(tabs_need <= 1280.0 and menu_node.character_button.visible, "the top bar fits with the phone tabs on it (%d px)" % tabs_need)
 	menu_node.show_screen("wardrobe")
 	_check(menu_node.current_screen() == "characters", "the wardrobe is the CHARACTERS screen (0.39)")
 	menu_node.show_screen("record")
@@ -3371,12 +3517,31 @@ func _section_hideout_world() -> void:
 	_check((picker_guns.get_node("ak") as Button).disabled and (picker_guns.get_node("sniper") as Button).disabled, "at Ponta level 1 the Hound and Lancer are locked at the range")
 	world.leave_range()
 	Profile.trader_levels["guns"] = Traders.max_level("guns")
+	var use_g := InputEventKey.new()
+	use_g.physical_keycode = KEY_G
+	Keybinds.bind("interact", use_g)
+	world.enter_range()
+	_check(world._range_info.text.contains("G: change gun"), "the range names the use key you've set (%s)" % world._range_info.text)
+	Keybinds.reset_all()
+	# The war table's map left open doesn't wait over the next station's screen.
+	world.open_menu()
+	world.menu.open_map_select()
+	world.close_menu()
+	_check(not world.menu.map_select.visible, "leaving the hideout menu closes the war table's map")
 	world.enter_range()
 	_check(not (picker_guns.get_node("ak") as Button).disabled and not (picker_guns.get_node("sniper") as Button).disabled, "levelling Ponta up opens the Hound and Lancer at the range")
 	world.pick_gun("sniper")
 	await physics_frame
 	var lancer: ItemStack = (world.shooter as Player).inventory.equipped("primary")
 	_check(lancer != null and lancer.id == "sniper", "a borrowed Lancer in your hands")
+	# Blown up by your own grenade at the range: back at the bench picking a gun, not left lying there dead.
+	world.shooter.health.take_damage(5000)
+	for i in 150:
+		await process_frame
+	var picking: bool = world.in_range() and world._picker.visible and world.shooter == null
+	world.pick_gun("pistol")
+	await physics_frame
+	_check(picking and world.shooter != null and not world.shooter.is_dead, "dying at the range takes you back to its bench for a new gun")
 	world.leave_range()
 	await process_frame
 	Profile.trader_levels = levels_before
@@ -3955,6 +4120,22 @@ func _section_hideout() -> void:
 		and not ask.get_node("Buttons/FreeKit").visible, "START RAID asks first")
 	(ask.get_node("Buttons/Back") as Button).pressed.emit()
 	_check(not hideout.gear_warning.visible and started[0] == 11, "BACK on the START RAID ask starts nothing")
+	# With OPTIONS left open the ask comes up over it, and Escape closes what's open (starting nothing).
+	hideout.open_options()
+	hideout.confirm_raid(func() -> void: started[0] += 100)
+	_check(hideout.gear_warning.get_index() > hideout.options_window.get_index(), "the START RAID ask comes up over an open OPTIONS window")
+	var esc := InputEventAction.new()
+	esc.action = "ui_cancel"
+	esc.pressed = true
+	hideout._unhandled_input(esc)
+	_check(not hideout.gear_warning.visible and not hideout.options_window.visible and started[0] == 11 and not hideout.close_windows(),
+		"Escape closes the hideout menu's open windows")
+	# A button styled again draws one label, not the old one under the new.
+	var styled := Button.new()
+	for face: Color in [HudStyle.FACE, HudStyle.HAZARD, HudStyle.FACE]:
+		LootUI.style_button(styled, 20, face)
+	_check(styled.draw.get_connections().size() == 1, "a button styled three times draws its label once")
+	styled.free()
 	hideout.confirm_raid(func() -> void: started[0] += 100)
 	(ask.get_node("Buttons/Go") as Button).pressed.emit()
 	_check(not hideout.gear_warning.visible and started[0] == 111, "pressing START RAID on the ask starts it")
@@ -4486,6 +4667,9 @@ func _section_stash_modes() -> void:
 		"picking Riptide on it sets the raid's map, and START RAID shows it (%s)" % hideout._raid_button.text)
 	(hideout.map_select.get_node("Map0") as Button).pressed.emit()
 	_check(hideout._raid_button.text.ends_with(": FRONTLINES"), "and back to Frontlines")
+	hideout._signin_note.text = "Connecting..."
+	hideout._on_connect_failed("Couldn't reach the server.")
+	_check(hideout._signin_note.text == "Couldn't reach the server.", "signing in with the server away says so on the sign-in panel")
 	hideout.map_select.close()
 	RaidMap.scene_path = ""
 	hideout._update_raid_button()
@@ -4595,6 +4779,16 @@ func _section_keybinds() -> void:
 	_check(press.is_action_pressed("interact"), "G works as use, even with Shift held (sprinting)")
 	_check("G search/loot" in (load("res://scripts/hud.gd") as Script).call("controls_text"),
 		"the pause menu's controls list shows the rebound key (G search/loot, 0.40.4)")
+	_check(LootUI.raid_hint().contains("Tab/G close"), "so does the inventory's hint line (%s)" % LootUI.raid_hint())
+	var up_key := InputEventKey.new()
+	up_key.physical_keycode = KEY_UP
+	Keybinds.bind("move_forward", up_key)
+	_check("Up/A/S/D move" in (load("res://scripts/hud.gd") as Script).call("controls_text"), "arrow keys aren't run together in that list")
+	var aim_was := PromptHUD.cancel_key()
+	var x_key := InputEventKey.new()
+	x_key.physical_keycode = KEY_X
+	Keybinds.bind("aim", x_key)
+	_check(aim_was == "mouse" and PromptHUD.cancel_key() == "X", "the TO CANCEL hint shows the right mouse button, or Aim's key once it's moved")
 	var r := InputEventKey.new()
 	r.physical_keycode = KEY_R
 	var swap := Keybinds.bind("interact", r)
@@ -4951,6 +5145,8 @@ func _section_net() -> void:
 		"same raid: same extract seed, a fresh clock, 3 players")
 	var c1_id: int = c1.multiplayer.get_unique_id()
 	var c2_id: int = c2.multiplayer.get_unique_id()
+	_check(server._party_not_back(c1_id) != "" and server._not_back.size() == 3,
+		"nobody's party can start another raid until everyone's game says they're back (even after the server closes the raid)")
 	_check(c1.teammates == [c2_id] and c3.teammates.is_empty() and c3.names.get(c1_id) == "Alpha", "Alpha and Bravo are teammates; Charlie knows their names")
 	_check(c3.looks.get(c1_id) == ghost_text and c3.looks.has(c2_id), "everyone in the raid gets Alpha's look from the wardrobe")
 	_check(c1.raid_spawn.size() == 2 and c1.raid_spawn[0] == c2.raid_spawn[0] and c1.raid_spawn[1] != c2.raid_spawn[1]
@@ -5272,6 +5468,11 @@ func _section_net() -> void:
 	hud.teammate_alert._process(0.016)
 	_check(hud.teammate_alert.text.ends_with("IS DOWN") and RaidEndScreen.squad_line().contains(": DOWN"),
 		"a teammate going down: alert '%s', squad line '%s'" % [hud.teammate_alert.text, RaidEndScreen.squad_line()])
+	# The end screen left open keeps up: the last teammate dies, so the line says so and there's nobody to SPECTATE.
+	Network.main.states[78] = [mate.global_position, 0.0, 0.0, 0.0, Hitbox.FLAG_DEAD]
+	hud.end_screen._process(1.0)
+	_check(hud.end_screen._squad.text.contains("KILLED") and hud.end_screen.summary()["spectate"] == "",
+		"the end screen follows a teammate dying while it's up ('%s', button '%s')" % [hud.end_screen._squad.text, hud.end_screen.summary()["spectate"]])
 	if not had_mate:
 		Network.main.teammates.erase(78)
 	hud.end_screen.visible = false
@@ -5481,8 +5682,16 @@ func _section_pvp_accounts() -> void:
 	# A dropped connection mid-raid (owner, 2026-11-04: 2 minutes to come back): the server keeps the place, the game
 	# reconnects by itself and carries on, with what the server counted it carrying.
 	var b_carried: Dictionary = server._carried[b_id].duplicate()
+	var b_world: RaidWorld = server._worlds.values()[0]
+	b_world.locks["Crate0"] = b_id   # (looting as it happens)
+	server._hits_out[b_id] = [[0, false, Vector3.ZERO]]
+	var offline_then := []
+	b.connection_lost.connect(func() -> void: offline_then.append(not b.is_online()), CONNECT_ONE_SHOT)
 	server.multiplayer.multiplayer_peer.disconnect_peer(b_id)
 	await _until(func() -> bool: return server._away.has(b_id) and b.rejoining())
+	_check(not b_world.locks.has("Crate0"), "someone who drops out lets go of what they were looting")
+	await _until(func() -> bool: return not offline_then.is_empty())
+	_check(offline_then == [true], "the game is offline by the time it hears the connection is lost (so the hideout can sign back in from it)")
 	b._rejoin_next = 0.0   # (try straight away: the game waits a second, which is a lot of frames here)
 	_check(server._away.has(b_id) and server.matchmaker.players.has(b_id) and server.accounts.in_raid(b_id) and b.rejoining(),
 		"a PvP player who drops out of a raid keeps their place, and their game tries to get back in")
@@ -5494,6 +5703,7 @@ func _section_pvp_accounts() -> void:
 		and not server.matchmaker.players.has(b_old),
 		"coming back on a new connection carries on in the same raid, with the same kit counted")
 	await _until(func() -> bool: return a.names.has(b_id))
+	_check(not server._hits_out.has(b_id), "hits sent to the old connection don't wait for a report that never comes")
 	_check(a.names.get(b_id) == "Bravo" and not a.names.has(b_old), "the others see them under their new connection")
 	b.send_kit([GridInventory.stack_data(ItemStack.new("gold_watch", 9))])
 	await _frames(5)
@@ -5504,8 +5714,18 @@ func _section_pvp_accounts() -> void:
 	var strikes_before: float = server.guard.strike_points(b_id, server._now())
 	server.accounts.raid_kill(b_id, "scav", "ak")   # (as net.gd's _damage reports a kill)
 	server.accounts.raid_kill(b_id, "scav", "")
+	var flushed := [0]
+	b.items_leaving.connect(func() -> void: flushed[0] += 1)
 	b.send_final_kit(out)
+	_check(flushed[0] == 1, "a loot move made as you extract goes to the server before what you came out with")
 	await _until(func() -> bool: return server.accounts.by_peer[b_id]["final"] != null)
+	server._player_states[b_id] = [Vector3(0, 0.1, -10), 0.0, 0.0, 0.0, 0]
+	server._carried[b_id]["bandage"] = 1
+	var settled_bags := b_world.bags().size()
+	b.drop_items([GridInventory.stack_data(ItemStack.new("bandage"))])
+	await _frames(5)
+	_check(server._settled.has(b_id) and b_world.bags().size() == settled_bags,
+		"once their game has said what they came out with, it can't also be dropped for a friend")
 	server.accounts.extracted(b_id)
 	await _until(func() -> bool: return b.online_profile.get("stats", {}).get("extracts", 0) == 1)
 	_check(int(b.online_profile["stats"]["extracts"]) == 1 and fake.profiles[server.accounts.by_peer[b_id]["account_id"]]["raid"]["state"] == "idle"
@@ -6260,6 +6480,34 @@ func _section_pvp_hideout() -> void:
 	raid_gain.call(func() -> void:   # (dying in a raid: the server keeps only the secure pocket)
 		Profile.apply_inventory(hideout.inventory, Profile.death_loadout(Profile.capture_inventory(hideout.inventory))))
 	step.call("taking the free kit with nothing on", func() -> void: hideout.take_free_kit())
+	step.call("unloading the free kit's gun", func() -> void:
+		var free_gun: ItemStack = hideout.inventory.equipped("secondary")
+		_check(free_gun != null and free_gun.free and free_gun.loaded > 0, "(the test has the free kit's loaded gun)")
+		hideout.screen.unload_gun(free_gun, null))
+	# A full PvP stash never grows by itself: the server only keeps the sizes you can buy, so it refused every save after.
+	var rows: int = Profile.stash.height
+	var full_before: Array = Profile.stash.stacks.duplicate()
+	for grid: GridInventory in hideout.inventory.grids() + [Profile.stash]:
+		while not grid.find_spot("bandage").is_empty():
+			grid.place(_spot_for(grid, ItemStack.new("bandage", ItemDB.max_stack("bandage"))))
+	hideout.screen.unequip_to_inventory("secondary")
+	var full_gun: ItemStack = hideout.inventory.equipped("secondary")
+	full_gun.attachments = {"scope": "red_dot"}
+	hideout.screen.detach(full_gun, "scope", null)
+	_check(hideout.inventory.equipped("secondary") == full_gun and full_gun.attachments.has("scope") and Profile.stash.height == rows
+		and not OnlineProfile.clean(snap.call()).is_empty(), "a full PvP stash refuses what has no room instead of growing (%d rows)" % Profile.stash.height)
+	full_gun.attachments = {}
+	for grid: GridInventory in hideout.inventory.grids():
+		for st: ItemStack in grid.stacks.filter(func(b: ItemStack) -> bool: return b.id == "bandage" and not b.free):
+			grid.remove(st)
+	Profile.stash.stacks.assign(full_before)
+	# SORT without growing puts everything back if it can't fit (here: more than the grid holds).
+	var tight := GridInventory.new("Tight", 2, 2)
+	for i in 4:
+		tight.place(ItemStack.new("bandage", ItemDB.max_stack("bandage"), i % 2, i / 2))
+	tight.stacks.append(ItemStack.new("bandage", ItemDB.max_stack("bandage"), 1, 1))
+	_check(not tight.sort(false) and tight.height == 2 and tight.stacks.size() == 5 and tight.sort() and tight.height > 2,
+		"SORT leaves things alone when they don't fit and it can't add rows")
 	hideout.save_now()
 	# Made-up changes are refused.
 	var base := OnlineProfile.clean(snap.call())
@@ -6541,7 +6789,52 @@ func _section_pvp() -> void:
 	_check(feed_lines.size() == 2 and feed_lines[0][0] == "Shooter>Target" and feed_lines[0][1] != feed_lines[1][1]
 		and feed_lines[0][2] != feed_lines[1][2],
 		"the kill feed goes to the whole raid, marked for the killer and the one who died (%s)" % [feed_lines])
+	# Grenades online: a kill counts for the thrower, player or AI, and their game knows it was the grenade.
+	server._player_states[c2_id][4] = 0   # (back up, for this)
+	for table: Dictionary in [server._last_attacker, server._player_kills]:
+		table.clear()
+	got["feed"].clear()
+	var events := []
+	c1.enemy_event.connect(func(_id: int, kind: String, _pos: Vector3) -> void: events.append(kind))
+	c1.kill_confirmed.connect(func(target: String) -> void: events.append("kill " + target))
+	await stand.call(c2, Vector3(0, 0.1, -10))
+	await stand.call(c1, Vector3(0, 0.1, -4))
+	var prey := (load(SCAV_SCENE) as PackedScene).instantiate() as Scav
+	prey.process_mode = Node.PROCESS_MODE_DISABLED
+	world.raid.add_child(prey)
+	prey.global_position = Vector3(1.5, 0.1, -7)
+	prey.health.current = 1
+	c1.send_grenade(Vector3(0, 1.5, -4), Vector3.ZERO)
+	var nades: Array = []
+	await _until(func() -> bool:
+		nades.assign(world.raid.get_children().filter(func(n: Node) -> bool: return n is Grenade))
+		return not nades.is_empty())
+	(nades[0] as Grenade).global_position = Vector3(0, 0.4, -8.5)
+	(nades[0] as Grenade).explode()
+	await _until(func() -> bool: return events.has("kill scav"))
+	_check(events.find(Network.GRENADE_KILL) >= 0 and events.find("kill scav") > events.find(Network.GRENADE_KILL),
+		"an AI your grenade kills online is confirmed to you, as the grenade's (%s)" % [events])
+	_check(server._last_attacker.get(c2_id, [0])[0] == c1_id and not server._last_attacker.has(c1_id),
+		"a player your grenade hurts is your kill if they die of it (you're never your own)")
+	c2.send_state([Vector3(0, 0.1, -10), 0.0, 0.0, 0.0, RemotePlayer.FLAG_DEAD])
+	await _until(func() -> bool: return got["feed"].size() >= 2)
+	_check(got["feed"].has(["Shooter>Target", true, false]), "and the feed says so (%s)" % [got["feed"]])
+	# Nobody to credit (a scav, a fall): the raid still hears of the death.
+	server._player_states[c2_id][4] = 0
+	got["feed"].clear()
+	await stand.call(c2, Vector3(0, 0.1, -10))
+	c2.send_state([Vector3(0, 0.1, -10), 0.0, 0.0, 0.0, RemotePlayer.FLAG_DEAD])
+	await _until(func() -> bool: return got["feed"].size() >= 2)
+	_check(got["feed"].size() == 2 and got["feed"][0][0] == ">Target", "a death nobody gets the credit for is in the feed too (%s)" % [got["feed"]])
 	var net_raid := main.get_node("NetRaid") as NetRaid
+	var raid_kills_were: Array = Quests.raid_kills.duplicate()
+	var kills_were := player.kills
+	net_raid.on_enemy_event(1, Network.GRENADE_KILL, Vector3.ZERO)
+	net_raid._on_kill_confirmed("scav")
+	_check(player.kills == kills_were + 1 and Quests.raid_kills[-1] == ["scav", "grenade", ["grenade"]] and not net_raid._grenade_kill,
+		"online, your grenade's kill counts as the grenade's, not the gun's in your hand")
+	Quests.raid_kills = raid_kills_were
+	player.kills = kills_were
 	var before := player.health.current
 	net_raid.apply_hit(28, Vector3(0, 0, -20), false)
 	# (In a full run the player died in an earlier section, and a dead player takes no more hits.)
@@ -6919,6 +7212,15 @@ func _section_anticheat() -> void:
 		"a gun they don't carry, and a third shot from two rounds, are refused")
 	var crate := world.container("Crate0")
 	var crate_before := crate.net_data()
+	var refused := []
+	c1.container_busy.connect(func(box: String) -> void: refused.append(box))
+	c1.open_container("Crate0")
+	await _until(func() -> bool: return not refused.is_empty())
+	_check(refused == ["Crate0"] and not c1_got["opened"].has("Crate0"), "a crate on the other side of the map doesn't open")
+	server.guard.reset_moves(id)
+	await _until(func() -> bool:
+		c1.send_state([crate.global_position + Vector3(0, 0, 1.5), 0.0, 0.0, 0.0, 0])
+		return server._near(id, crate))
 	c1.open_container("Crate0")
 	await _until(func() -> bool: return c1_got["opened"].has("Crate0"), 10.0)   # (real time: slow Windows CI)
 	var stuffed: Array = c1_got["opened"]["Crate0"].duplicate(true)
@@ -6935,6 +7237,10 @@ func _section_anticheat() -> void:
 	await _frames(4)
 	_check(int(server._carried[id].get(took[0], 0)) >= int(took[1]), "what a player takes from a crate counts as theirs (%s)" % took[0])
 	c1.close_container()
+	server.guard.reset_moves(id)
+	await _until(func() -> bool:
+		c1.send_state([Vector3(0, 0.1, -10), 0.0, 0.0, 0.0, 0])
+		return (server._player_states[id][0] as Vector3).is_equal_approx(Vector3(0, 0.1, -10)))
 	var bags_before := world.raid.get_children().filter(func(n: Node) -> bool: return n is LootContainer).size()
 	var bandages_before := int(server._carried[id].get("bandage", 0))   # (the crate may have had one too)
 	c1.drop_items([["sniper", 1, 0, 0, false, 5], ["bandage", 1, 0, 0, false, 0]])
@@ -6948,6 +7254,18 @@ func _section_anticheat() -> void:
 	c1.send_grenade(Vector3(0, 1.5, -10), Vector3(0, 2, -5))
 	await _until(func() -> bool: return server.guard.strike_points(id, server._now()) > strikes_before + 2.5)
 	_check(server.guard.strike_points(id, server._now()) > strikes_before + 2.5, "a grenade they don't have is refused")
+	# Broken numbers in what they send (a changed game) go no further: not a position, a shot or a throw.
+	_check(not Network.is_valid_state([Vector3(NAN, 0, 0), 0.0, 0.0, 0.0, 0]) and not Network.is_valid_state([Vector3.ZERO, INF, 0.0, 0.0, 0]),
+		"a position or a turn that isn't a number isn't a state")
+	var leaning: Array = server._checked_state(id, [server._player_states[id][0], 0.0, 9.0, 50.0, 0], 0, world)
+	_check(leaning[3] == 1.0 and leaning[2] < 1.6, "a lean and a look only go as far as a body does (%s)" % [leaning])
+	server._carried[id]["grenade"] = 1
+	server._carried[id]["pistol_ammo"] = 1
+	OS.delay_msec(300)
+	c1.send_grenade(Vector3(0, 1.5, -10), Vector3(NAN, 0, 0))
+	c1.send_shot(muzzle, PackedVector3Array([Vector3(NAN, 0, 0)]), "pistol")
+	await _frames(6)
+	_check(server._carried[id]["grenade"] == 1 and server._carried[id]["pistol_ammo"] == 1, "nor a throw or a shot")
 	# Health (0.25.2): the server counts other players' hits (through the best armor carried) and finished heals; a
 	# game that stays up at 0 is dead on the server.
 	_check(Network.MAX_HEALTH == player.health.max_health and Network.REVIVE_HEALTH == player.revive_health,
@@ -7013,6 +7331,13 @@ func _section_anticheat() -> void:
 	await _frames(6)
 	_check(server._player_states[id][4] & Hitbox.FLAG_DEAD and (server._player_states[id][0] as Vector3).is_equal_approx(Vector3(0, 0.1, -10)),
 		"a dead player stays dead, and their body stays put")
+	var bags_then := world.bags().size()
+	server._carried[id]["bandage"] = 1
+	server._player_states[id][4] = Hitbox.FLAG_EXTRACTED
+	c1.drop_items([["bandage", 1, 0, 0, false, 0]])
+	c1.drop_items([["bandage", 1, 0, 0, false, 0]], true)
+	await _frames(6)
+	_check(world.bags().size() == bags_then and server._carried[id]["bandage"] == 1, "once out, nothing they took out can be dropped back into the raid")
 	server.kick_cheaters = true
 	server.guard.forget(id)   # (the item strikes above were on purpose; this kick is for movement alone)
 	for i in 5:
@@ -7407,6 +7732,29 @@ func _section_online_loot() -> void:
 	var tag_stack: ItemStack = tagged.gear[LootContainer.TAG_SLOT].stacks[0] if tagged != null and tagged.gear.has(LootContainer.TAG_SLOT) and not tagged.gear[LootContainer.TAG_SLOT].is_empty() else null
 	_check(tag_stack != null and tag_stack.id == "player_tag" and tag_stack.title() == "Rival's Dog Tag",
 		"killed by another player: \"Rival's Dog Tag\" in the body's own Dog Tag slot")
+	server._last_attacker[c2_peer] = [c1_peer, server._now()]
+	bodies_before = got[c1]["bags"].size()
+	c2.drop_items([["bandage", 1, 0, 0, false, 0]], true)
+	await _until(func() -> bool: return got[c1]["bags"].size() > bodies_before)
+	_check(not world.container(got[c1]["bags"].keys()[-1]).gear.has(LootContainer.TAG_SLOT), "one dog tag a player a raid")
+	# Someone still loading (their first state hasn't come) hears what the raid has been through so far.
+	var missed := {"bags": [], "doors": []}
+	c2.bag_spawned.connect(func(id: String, _p: Vector3, _y: float, _t: String, _s: float) -> void: missed["bags"].append(id))
+	c2.door_state.connect(func(id: String, state: int) -> void: missed["doors"].append([id, state]))
+	# (the test map has no doors: one made for this)
+	var doors := Node3D.new()
+	doors.name = "Doors"
+	world.raid.add_child(doors)
+	var a_door := Door.new()
+	a_door.name = "TestDoor"
+	doors.add_child(a_door)
+	a_door.set_state(-1)
+	server._player_states.erase(c2_peer)
+	c2.send_state([Vector3(2, 0.1, -10), 0.0, 0.0, 0.0, 0])
+	await _until(func() -> bool: return missed["bags"].size() >= world.bags().size())
+	_check(not world.bags().is_empty() and missed["bags"] == world.bags().map(func(b: LootContainer) -> String: return String(b.name))
+		and missed["doors"] == [["TestDoor", -1]],
+		"a player who loads in late gets the bags and open doors already there (%s)" % [missed])
 	var copy := LootContainer.new()
 	copy.grid = GridInventory.new("Pockets", 4, 3)
 	copy.load_net_data(tagged.net_data())
@@ -7488,6 +7836,13 @@ func _section_online_loot() -> void:
 	loot_ui.close()
 	net_raid._update_open_container()
 	_check(net_raid._open == null and not net_raid._dirty, "closing the screen lets the container go")
+	# A late answer about a container we've already left for another isn't opened (letting it go again dropped the new one).
+	var other_box := LootContainer.spawn_bag(main, player.global_position, "Test Bag", [])
+	net_raid._asked = other_box
+	net_raid.on_container_opened("Crate0", [4, 3, []])
+	_check(net_raid._open == null and net_raid._asked == other_box and not loot_ui.visible, "a late answer about another container is left alone")
+	net_raid._asked = null
+	other_box.queue_free()
 
 	# Take something out and drop it at once (0.38.13: a gold watch vanished while swapping backpacks): the game sends
 	# the loot move before the drop, so the server knows it's carried and the drop isn't refused.
@@ -7648,6 +8003,11 @@ func _section_riptide() -> void:
 			winch.use(Vector3.ZERO)
 			await physics_frame
 			_check(winch.used and not boat.is_open and winch.prompt().begins_with("Wait"), "%s: not ready at once" % zone_name)
+			var was_paused := paused
+			paused = true
+			await create_timer(0.45).timeout
+			_check(not boat.is_open, "%s: its wait stops while a solo raid is paused" % zone_name)
+			paused = was_paused
 			await create_timer(0.45).timeout
 			_check(boat.is_open and winch.prompt() == "Ready", "%s: ready once its time is up" % zone_name)
 	_check(world.raid.find_child("SternLadder", true, false) == null, "the stern ladder is no longer an extract (the lifeboat is)")
@@ -8162,6 +8522,20 @@ func _section_old_bloxov() -> void:
 	world.break_window(1)
 	world.break_window(1)
 	_check(broken_sent == [1] and not glass.pane_whole(1), "the server breaks a pane once and tells the raid (%s)" % [broken_sent])
+	# An AI's shot breaks glass on the server only: the raid is told of that one too.
+	var third := glass._pane_transform(2)
+	var hit_panes := BoxMap.break_window_along(glass, third.origin + third.basis.z * 0.3, third.origin - third.basis.z * 0.3, false)
+	_check(hit_panes == 2 and broken_sent == [1, 2], "a pane an AI's shot breaks is sent to the raid (%s)" % [broken_sent])
+	# A shot in one window and out of another breaks both.
+	var two := BoxMap.new()
+	two.window_panes = PackedFloat32Array([0, 1, 0, 1, 1, 0, 0, 1, -4, 1, 1, 0])
+	world.raid.add_child(two)
+	two.global_position = Vector3(0, 300, 0)
+	await physics_frame
+	await physics_frame
+	BoxMap.break_window_along(two, Vector3(0, 301, 3), Vector3(0, 301, -8), false)
+	_check(not two.pane_whole(0) and not two.pane_whole(1), "a shot through two windows breaks both")
+	two.free()
 	# The ghost cloth over the bunker ramp (0.18.6, owner): it fades once someone goes through it.
 	var cloth := world.raid.find_child("GhostCloth", true, false) as GhostCloth
 	var walker := CharacterBody3D.new()
@@ -8650,6 +9024,10 @@ func _section_ai_cleanup() -> void:
 	scav._windup_left = scav.melee_windup * 0.5
 	scav._fight(0.016, false, player.global_position - scav.global_position, 25.0)
 	_check(scav._windup_left <= 0.0, "a bash cut off by losing sight is dropped, not frozen (%.2f left)" % scav._windup_left)
+	scav._windup_left = scav.melee_windup * 0.5
+	scav._set_state(Scav.State.IDLE)
+	_check(scav._windup_left <= 0.0, "...and when whoever it was bashing is gone")
+	scav._set_state(Scav.State.ENGAGE)
 	# A heal throws away pinning-down time left over, so it doesn't fire at an old spot afterwards.
 	scav._suppress_left = 2.0
 	scav._start_heal()
@@ -9880,6 +10258,9 @@ func _section_pmc_leave() -> void:
 	var walker := _blind_bot(Vector3(0, 0.1, 30))
 	walker.leave_at = 0.0
 	walker._plan_wait = 0.0
+	var way := PackedVector3Array([Vector3(0, 0.5, 30), Vector3(12, 0.5, 30)])
+	_check(walker._reaches(way, Vector3(12.5, 0, 30)) and not walker._reaches(way, Vector3(26, 0, 30)),
+		"an extract whose way stops short (across water) isn't one it can take")
 	var died := [false]
 	walker.health.died.connect(func() -> void: died[0] = true)
 	var bags_before := RaidScope.nodes(main, &"loot_containers").size()
@@ -9996,6 +10377,15 @@ func _section_hud() -> void:
 	raid.time_left = 75.2
 	_check(hud_node.timer_hud.text() == "01:16", "the raid timer shows 01:16 (%s)" % hud_node.timer_hud.text())
 	raid.time_left = old_time
+	# The pause menu never gets taller than the screen: with MIX open its rows scroll, every slider in the same look.
+	var pause: PanelContainer = hud_node.menu
+	var mix_button: Button = pause.get_node("Margin/VBox/VolumeRow/MixButton")
+	mix_button.pressed.emit()
+	PauseMenuStyle.fit(pause)
+	_check(pause.get_combined_minimum_size().y <= pause.get_viewport_rect().size.y, "the pause menu fits the screen with MIX open (%d px)" % pause.get_combined_minimum_size().y)
+	_check(GameSettings.mix.keys().all(func(key: String) -> bool:
+		return pause.get_node("Margin/VBox/Mix_%s/Slider" % key).has_theme_stylebox_override("slider")), "every MIX slider has the menu's look")
+	mix_button.pressed.emit()
 	# The kill feed (0.18.9, owner): your kills show up in it, the oldest lines drop off, and they fade away.
 	var feed: KillFeedHUD = hud_node.kill_feed
 	feed._lines.clear()   # (earlier sections shot a scav or two)
@@ -10018,6 +10408,11 @@ func _section_hud() -> void:
 	_check(map_hud.visible, "M opens the map (loot screen open: %s)" % hud_node.loot_ui.visible)
 	_check(map_hud.open_extracts().size() == raid.open_extract_count, "the map shows the open extracts (%d)" % map_hud.open_extracts().size())
 	_check(map_hud.get_viewport_rect().encloses(map_hud.map_rect()), "the map fits on screen")
+	_check(map_hud.map_rect().end.y + 10.0 <= hud_node.hotbar.get_global_rect().end.y - HotbarHUD.SLOT_SIZE.y - HotbarHUD.RISE,
+		"...and its frame stays clear of the hotbar's slots")
+	hud_node.timer_hud.set_aside(true)
+	_check(hud_node.timer_hud.get_global_rect().end.x > map_hud.get_viewport_rect().size.x - 20.0, "the timer moves to the corner beside the open inventory")
+	hud_node.timer_hud.set_aside(false)
 	# Polish: the crosshair's gap follows the gun's spread; a worn gun's stat bars show its wear.
 	var xh: CrosshairHUD = hud_node.crosshair
 	xh.gun = player.gun
@@ -10070,7 +10465,9 @@ func _section_hud() -> void:
 	escape.physical_keycode = KEY_ESCAPE
 	escape.pressed = true
 	loot_ui.open_for(null)
+	loot_ui._menu.popup()
 	hud._input(escape)
+	_check(not loot_ui._menu.visible, "closing the inventory takes its right-click menu with it")
 	hud._process(0.0)
 	_check(not loot_ui.visible and not hud.menu.visible and hud.resume_pending, "Escape closes the inventory, back to playing (no pause menu)")
 	hud._input(escape)
@@ -11248,6 +11645,17 @@ func _section_volt() -> void:
 			if volt.at_spot != spots[0]:
 				break
 	_check(visited.size() >= 2 and volt.at_spot != spots[0], "calm, he moves on to another spot on his tower after a while")
+	# (Setting off in the middle of a far AI's slow step doesn't put him back where he was once he's there.)
+	volt._lod_glide_start(volt.global_position + Vector3(0.1, 0, 0), volt.rotation.y)
+	var left_at := volt.global_position
+	volt._go_to(spots[0] if volt.at_spot != spots[0] else spots[1])
+	for i in 600:
+		await physics_frame
+		if volt.going_to == null:
+			break
+	await _frames(10)
+	_check(volt.going_to == null and volt._glide_frame == 0 and volt._flat(volt.global_position - left_at).length() > 2.0,
+		"at his new lookout he stays there")
 	volt.sight_range = eyes
 	volt._settle_on(spots[0])
 	volt.global_position = spots[0].global_position
@@ -11299,8 +11707,14 @@ func _section_volt() -> void:
 	volt._settle_on(spots[0])
 	volt.global_position = player.global_position + Vector3(0, 0.1, 8)
 	_face_player(volt)
-	for i in 30:
+	volt._prep_left = 0.5   # (a fresh sighting: he lines the shot up first)
+	var pistol_shots := [0]
+	var count_shot := func(_end: Vector3) -> void: pistol_shots[0] += 1
+	volt.fired.connect(count_shot)
+	for i in 60:
 		await physics_frame
+	volt.fired.disconnect(count_shot)
+	_check(pistol_shots[0] > 0, "backing off, he fires his pistol")
 	_check(volt.sidearm_out and volt.carried_gun == "pistol" and volt.going_to != null
 		and volt.glint_strength(player.camera.global_position) == 0.0,
 		"someone close: out comes his pistol (no glint) and he backs off to the far side")
@@ -11815,6 +12229,33 @@ func _section_ai_vault() -> void:
 		"a scav's path goes round low cover, not over it (%s)" % [path])
 	scav.queue_free()
 	wall.queue_free()
+	# A low platform its path goes over (a carousel's floor): it steps up onto it instead of pushing against the edge.
+	var platform := StaticBody3D.new()
+	platform.add_to_group(NavBaker.SOURCE_GROUP)
+	var slab := CollisionShape3D.new()
+	slab.shape = BoxShape3D.new()
+	(slab.shape as BoxShape3D).size = Vector3(8, 0.35, 8)
+	platform.add_child(slab)
+	main.add_child(platform)
+	platform.global_position = Vector3(-20, 0.175, 28)
+	await physics_frame
+	nav._bake()
+	await nav.baked
+	for i in 3:
+		await physics_frame
+	var stepper := _spawn(SCAV_SCENE, Vector3(-20, 0.1, 21.5)) as Scav
+	stepper.sight_range = 0.0
+	for i in 300:
+		stepper._wander_dir = Vector3.BACK
+		stepper._wander_point = Vector3(-20, 0.35, 29)
+		stepper._patrol_time = 0.0
+		await physics_frame
+		if stepper.global_position.y > 0.3 and stepper.global_position.z > 26.0:
+			break
+	_check(stepper.global_position.y > 0.3 and stepper.global_position.z > 26.0,
+		"a scav steps up onto a low platform its path goes over (%.1v)" % stepper.global_position)
+	stepper.queue_free()
+	platform.queue_free()
 	await physics_frame
 	nav._bake()
 	await nav.baked
@@ -12731,6 +13172,7 @@ func _section_sound() -> void:
 	var ambience := player.get_node_or_null("Ambience") as Ambience
 	_check(ambience != null and ambience._wind.playing and ambience._wind.bus == Ambience.BUS
 		and (ambience._wind.stream as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD, "the raid has ambience: wind, looping")
+	_check(not ambience._creek.playing, "a map with no creek has no creek sound")
 	# 0.30.3: a fight you can hear ducks the ambience for a few seconds; a far shot or step does not.
 	var ear_duck := Hearing.listener(main).global_position
 	Hearing.reset_duck()
@@ -13234,6 +13676,13 @@ func _section_touch() -> void:
 	await _frames(3)
 	_check(not TouchInput.active and Input.emulate_mouse_from_touch, "a mouse click turns the touch controls off")
 	_check(hud_bar.slot_at(Vector2(-100, -100)) == -1, "no hotbar slot off screen")
+	# The meds slot only takes a finger while you're playing (not through the pause menu over it).
+	var on_meds := InputEventScreenTouch.new()
+	on_meds.pressed = true
+	on_meds.position = hud_bar.get_global_transform_with_canvas() * hud_bar.slot_rect(2 + Inventory.MEDS_KEY).get_center()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	hud_bar._input(on_meds)
+	_check(hud_bar.slot_at(on_meds.position) == 2 + Inventory.MEDS_KEY and hud_bar._meds_touch == -1, "a tap on the pause menu doesn't use the meds slot under it")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	touch.process_mode = Node.PROCESS_MODE_INHERIT
 
@@ -13474,6 +13923,15 @@ func _check_backpack_swap(main: Node, player: Node, loot_ui: LootUI, inv: Invent
 	loot_ui.quick_move(corpse.gear["backpack"], my_bag)
 	_check(inv.equipped("backpack") == my_bag and inv.backpack.stacks.has(my_stuff) and inv.backpack.stacks.size() == my_count and corpse.gear["backpack"].stacks == [their_bag]
 		and corpse.pack.stacks == [gold], "shift+click it back: they swap again")
+	# With no backpack of your own on: a straight move, contents and all (it used to do nothing).
+	var my_pack := inv.backpack
+	inv.equipment["backpack"] = null
+	inv.backpack = null
+	loot_ui.quick_move(corpse.gear["backpack"], their_bag)
+	_check(inv.equipped("backpack") == their_bag and inv.backpack.stacks == [gold] and corpse.gear["backpack"].is_empty() and corpse.pack.is_empty(),
+		"shift+click a body's full backpack with none on: you wear it, with what's in it")
+	inv.equipment["backpack"] = my_bag
+	inv.backpack = my_pack
 	loot_ui.close()
 	corpse.queue_free()
 	inv.backpack.remove(my_stuff)   # (the rest of the test expects the kit as it was)

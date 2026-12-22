@@ -103,11 +103,13 @@ func place(stack: ItemStack) -> void:
 
 
 ## Auto sort (0.15.16, owner, the stash's SORT button): tops up part stacks, then lays everything out again by
-## kind (guns, gear, ammo, meds... valuables last), big items first. Adds rows if something no longer fits.
+## kind (guns, gear, ammo, meds... valuables last), big items first. If something no longer fits it
+## adds rows, or, without `can_grow` (the PvP stash: the server only keeps the sizes you can buy), leaves everything
+## where it was and returns false.
 const SORT_ORDER: Array[String] = ["weapon", "armor", "helmet", "backpack", "attachment", "ammo", "throwable", "heal",
 	"drink", "key", "valuable"]
 
-func sort() -> void:
+func sort(can_grow := true) -> bool:
 	var list: Array[ItemStack] = []
 	for stack in stacks:
 		var merged := false
@@ -135,15 +137,23 @@ func sort() -> void:
 		if a.id != b.id:
 			return a.id < b.id
 		return a.count > b.count)
+	var before := list.map(func(stack: ItemStack) -> Array: return [Vector2i(stack.x, stack.y), stack.rotated])
 	stacks.clear()
 	for stack in list:
 		var spot := find_spot(stack.id)
+		if spot.is_empty() and not can_grow:
+			for i in list.size():
+				list[i].set_spot(before[i][0], before[i][1])
+			stacks = list
+			changed.emit()
+			return false
 		while spot.is_empty():
 			height += 1
 			spot = find_spot(stack.id)
 		stack.set_spot(Vector2i(spot[0], spot[1]), spot[2])
 		stacks.append(stack)
 	changed.emit()
+	return true
 
 
 func remove(stack: ItemStack) -> void:

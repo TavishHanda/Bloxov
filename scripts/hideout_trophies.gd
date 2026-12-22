@@ -97,8 +97,8 @@ func _top_shelf() -> void:
 			continue
 		var at := Vector3(-0.2 + i * 0.22, y, 0.02)
 		var token := _token(id, at)
-		for s in level - 2:
-			_box(token, Vector3(0.035, 0.035, 0.01), Vector3(-0.04 + s * 0.045, -0.035, -0.06), GOLD)
+		for s in level - 2:   # (in a row on the shelf's steel lip, under the token)
+			_box(token, Vector3(0.026, 0.026, 0.01), Vector3((s - (level - 3) * 0.5) * 0.045, -0.0167, -0.181), GOLD)
 		_add(token, "%s's token: level %d" % [Traders.title(id), level])
 
 
@@ -156,7 +156,7 @@ func _bottom_shelf() -> void:
 		for k in mini(folders, 12):
 			_box(stack, Vector3(0.26, 0.022, 0.2), Vector3(0.0, 0.011 + k * 0.023, 0.0),
 				[MANILA, OLIVE, MANILA, MAROON][k % 4], "", (k % 3 - 1) * 0.06)
-		_add(stack, "Job folders: %d job%s done" % [done, "" if done == 1 else "s"])
+		_add(stack, "Job folders: %d jobs and quests done" % done)
 
 
 # --- The pieces ----------------------------------------------------------------------------------------------------

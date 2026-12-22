@@ -122,6 +122,12 @@ const NOISE_RELOAD := 0
 const NOISE_HEAL := 1
 const NOISE_DOOR := 2
 const QUIET_NOISES: Array[float] = [10.0, 6.0, 15.0]
+## A player with any of these flags can't shoot, stab or throw.
+const OUT_OF_FIGHT := Hitbox.FLAG_DEAD | Hitbox.FLAG_EXTRACTED | Hitbox.FLAG_DOWNED
+## An `_enemy_event` kind only the thrower gets: the kill confirmed next was their grenade's (an older game ignores it).
+const GRENADE_KILL := "grenade_kill"
+## The furthest the server has a player from a container they open (reach is 2.6 m; the rest is for lag).
+const LOOT_REACH := 10.0
 
 var mode := Mode.OFFLINE
 
@@ -214,6 +220,14 @@ var _last_attacker := {}
 var _hits_out := {}
 ## Players killed by another player (0.15.28): their body gets their PMC dog tag.
 var _player_kills := {}
+## Players whose body has had its dog tag this raid (one each, however many bodies their game says they left).
+var _tagged := {}
+## Signed-in players whose game has sent its last word on what they came out with (`_final_kit`): what they carry is
+## settled, so nothing goes in or out of it any more (or the same items could be kept and handed to a friend).
+var _settled := {}
+## Players who haven't said they're back from the raid they were last put in: a raid the server closed on its own
+## (Matchmaker.RAID_GRACE) can still have them on its end screen, and their party can't start another until they are.
+var _not_back := {}
 ## peer -> server time of their last shot (to ignore impossible fire rates).
 var _last_shot := {}
 ## Server: when each peer last reported a reload or heal noise (0.39.21, `_made_noise`).
@@ -382,7 +396,8 @@ func use_stash(api: StashClient) -> void:
 ## depend on the player scripts, or a fresh project import fails (they preload sounds not imported yet).
 static func is_valid_state(state: Array) -> bool:
 	return (state.size() == 5 and state[0] is Vector3 and state[1] is float and state[2] is float
-		and state[3] is float and state[4] is int)
+		and state[3] is float and state[4] is int and (state[0] as Vector3).is_finite() and is_finite(state[1])
+		and is_finite(state[2]) and is_finite(state[3]))
 
 
 ## Reserved `_rejected` reasons the client turns into text (it knows if it's the web page or a desktop game).
@@ -445,7 +460,17 @@ func _leave_party() -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _set_queued(on: bool) -> void:
-	_server_call(func(peer: int) -> String: return matchmaker.set_queued(peer, on))
+	_server_call(func(peer: int) -> String:
+		var problem := _party_not_back(peer) if on else ""
+		return problem if problem != "" else matchmaker.set_queued(peer, on))
+
+
+## Why `peer`'s party can't raid yet ("" = it can): someone is still on the end screen of a raid the server has closed.
+func _party_not_back(peer: int) -> String:
+	for member: int in matchmaker.party_of(peer).get("members", []):
+		if _not_back.has(member):
+			return "Wait until everyone in your party is back from their raid."
+	return ""
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -459,6 +484,9 @@ func _start_now() -> void:
 		# PvP is played against other players: no raids alone (owner, 2026-11-06).
 		if accounts != null and accounts.signed_in(peer):
 			return "PvP raids start from the queue, with other players."
+		var problem := _party_not_back(peer)
+		if problem != "":
+			return problem
 		var why := []
 		var id := matchmaker.start_now(peer, why)
 		if id != 0:
@@ -478,6 +506,8 @@ func _leave_raid() -> void:
 		_health.erase(peer)
 		guard.reset_moves(peer)
 		_reviving.erase(peer)
+		_forget_raid(peer)
+		_not_back.erase(peer)
 		matchmaker.leave_raid(peer)
 		return "")
 
@@ -494,6 +524,8 @@ func _state(state: Array) -> void:
 	var was_dead := old_flags & Hitbox.FLAG_DEAD != 0
 	var world: RaidWorld = _worlds.get(matchmaker.players[peer]["raid"])
 	state = _checked_state(peer, state, old_flags, world)
+	if not _player_states.has(peer):
+		_catch_up(peer, world)
 	_player_states[peer] = state
 	if not state[4] & Hitbox.FLAG_DEAD:
 		_player_kills.erase(peer)
@@ -505,23 +537,27 @@ func _state(state: Array) -> void:
 	if world != null:
 		world.record(peer, state, _now())
 		world.update_proxy(peer, state)
-	# Just died: credit whoever hit them last (within 10 s, or 40 s if they bled out downed: down for up to 30 s).
-	var window := 40.0 if old_flags & Hitbox.FLAG_DOWNED else 10.0
-	if state[4] & Hitbox.FLAG_DEAD and not was_dead and _last_attacker.has(peer):
-		var attacker: Array = _last_attacker[peer]
-		var killer := 0
-		if _now() - attacker[1] < window:
-			_player_kills[peer] = true
-			killer = attacker[0]
+	if state[4] & Hitbox.FLAG_DEAD and not was_dead:
+		# (downed first: they bleed out for up to 30 s)
+		_player_died(peer, 40.0 if old_flags & Hitbox.FLAG_DOWNED else 10.0)
+
+
+## Server: `peer` just died in their raid: credit whoever hit them within `window` seconds, and tell the kill feed. An
+## AI PMC that got them (0.36.2) is named as a player is; a scav, a fall or leaving names nobody.
+func _player_died(peer: int, window: float) -> void:
+	var raid: int = matchmaker.players[peer]["raid"]
+	var world: RaidWorld = _worlds.get(raid)
+	var killer := 0
+	if _last_attacker.has(peer) and _now() - float(_last_attacker[peer][1]) < window:
+		_player_kills[peer] = true
+		killer = _last_attacker[peer][0]
+		if matchmaker.players.has(killer) and int(matchmaker.players[killer]["raid"]) == raid:   # (not in their next raid)
 			if _peer_open(killer):
 				_kill_confirmed.rpc_id(killer, "player")
 			if accounts != null:
 				accounts.raid_kill(killer, "player", "")   # (0.36.2: counted the same as a bot kill)
-		_last_attacker.erase(peer)
-		_tell_kill_feed(matchmaker.players[peer]["raid"], killer, peer, world.bot_killer(peer, window) if killer == 0 and world != null else "")
-	elif state[4] & Hitbox.FLAG_DEAD and not was_dead and world != null and world.bot_killer(peer, window) != "":
-		# (an AI PMC got them, 0.36.2: the feed names it as it names a player)
-		_tell_kill_feed(matchmaker.players[peer]["raid"], 0, peer, world.bot_killer(peer, window))
+	_last_attacker.erase(peer)
+	_tell_kill_feed(raid, killer, peer, world.bot_killer(peer, window) if killer == 0 and world != null else "")
 
 
 ## Server: a state that passed the anti-cheat checks. Dead and extracted stay that way (until the next raid);
@@ -529,6 +565,9 @@ func _state(state: Array) -> void:
 ## put them back (NetGuard.check_move).
 func _checked_state(peer: int, state: Array, old_flags: int, world: RaidWorld) -> Array:
 	state = state.duplicate()
+	# (as far as a head and a lean really go: the hitboxes follow them)
+	state[2] = clampf(state[2], -PI / 2.0, PI / 2.0)
+	state[3] = clampf(state[3], -1.0, 1.0)
 	if state[4] & Hitbox.FLAG_EXTRACTED and not old_flags & Hitbox.FLAG_EXTRACTED and not _extract_ok(peer, world):
 		state[4] = int(state[4]) & ~Hitbox.FLAG_EXTRACTED
 	state[4] = int(state[4]) | (old_flags & (Hitbox.FLAG_DEAD | Hitbox.FLAG_EXTRACTED))
@@ -659,7 +698,10 @@ func _shot(from: Vector3, dirs: PackedVector3Array, weapon: String, view_time: f
 	var world: RaidWorld = _worlds.get(matchmaker.players[peer]["raid"])
 	var me: Array = _player_states[peer]
 	var stats := ItemDB.item(weapon)
-	if (world == null or me[4] & (Hitbox.FLAG_DEAD | Hitbox.FLAG_EXTRACTED) or stats.get("kind") != "weapon"
+	if not from.is_finite() or not is_finite(view_time) or not Array(dirs).all(func(d: Vector3) -> bool: return d.is_finite()):
+		_caught(peer, "bad_data", "shot")
+		return
+	if (world == null or me[4] & OUT_OF_FIGHT or stats.get("kind") != "weapon"
 			or from.distance_to(me[0] + Vector3(0, 1.4, 0)) > 2.5 or dirs.is_empty() or dirs.size() > int(stats.get("pellets", 1))
 			or not _spend_shot(peer, float(stats.get("rpm", 600)))):
 		return
@@ -788,7 +830,7 @@ func _knife(from: Vector3, dir: Vector3) -> void:
 		return
 	var world: RaidWorld = _worlds.get(matchmaker.players[peer]["raid"])
 	var me: Array = _player_states[peer]
-	if (world == null or me[4] & (Hitbox.FLAG_DEAD | Hitbox.FLAG_EXTRACTED)
+	if (world == null or me[4] & OUT_OF_FIGHT or not from.is_finite() or not dir.is_finite()
 			or from.distance_to(me[0] + Vector3(0, 1.4, 0)) > 2.5 or _now() - _last_shot.get(peer, -1.0) < 0.3):
 		return
 	_last_shot[peer] = _now()
@@ -825,7 +867,8 @@ func _open_container(id: String) -> void:
 	var world := _world_of(peer)
 	if world == null or not _up(peer):
 		return
-	var data: Variant = world.open_container(peer, id)
+	var box := world.container(id)
+	var data: Variant = world.open_container(peer, id) if box != null and _near(peer, box) else null
 	if data == null:
 		_container_busy.rpc_id(peer, id)
 	else:
@@ -839,7 +882,7 @@ func _container_update(id: String, data: Array) -> void:
 	var peer := _sender("loot")
 	var world := _world_of(peer)
 	var box := world.container(id) if world != null and _up(peer) else null
-	if box == null or world.locks.get(id) != peer:
+	if box == null or world.locks.get(id) != peer or _settled.has(peer):
 		return
 	# What they took is theirs now; what they put in has to be something they carry (0.25.1).
 	var old_data := box.net_data()
@@ -866,7 +909,7 @@ func _close_container() -> void:
 func _open_door(id: String) -> void:
 	var peer := _sender("world")
 	var world := _world_of(peer)
-	if world == null:
+	if world == null or not _up(peer):
 		return
 	var key := world.door_key(id)
 	if key != "" and int(_carried.get(peer, {}).get(key, 0)) < 1:
@@ -878,16 +921,18 @@ func _open_door(id: String) -> void:
 ## A player broke a window pane (0.18.8): break it here, and for everyone else in the raid.
 @rpc("any_peer", "call_remote", "reliable")
 func _break_window(pane: int) -> void:
-	var world := _world_of(_sender("world"))
-	if world != null:
+	var peer := _sender("world")
+	var world := _world_of(peer)
+	if world != null and _up(peer):
 		world.break_window(pane)
 
 
 ## A player opened or shut a door (0.17): swing it here, and for everyone else in the raid.
 @rpc("any_peer", "call_remote", "reliable")
 func _use_door(id: String, state: int) -> void:
-	var world := _world_of(_sender("world"))
-	if world != null:
+	var peer := _sender("world")
+	var world := _world_of(peer)
+	if world != null and _up(peer):
 		world.set_door(id, state)
 
 
@@ -917,18 +962,35 @@ func use_switch(id: String) -> void:
 func _grenade(from: Vector3, vel: Vector3) -> void:
 	var peer := _sender("grenade")
 	var world := _world_of(peer)
-	if world == null or not _player_states.has(peer) or vel.length() > 30.0:
+	if world == null or not _player_states.has(peer) or not from.is_finite() or not vel.is_finite() or vel.length() > 30.0:
 		return
 	var me: Array = _player_states[peer]
+	if me[4] & OUT_OF_FIGHT:
+		return
 	if (me[0] as Vector3).distance_to(from) > 4.0:
 		return   # (not from where they are)
 	if not NetGuard.use_item(_carried.get(peer, {}), "grenade"):
 		_caught(peer, "item", "threw a grenade they don't have")
 		return
 	world.throw_grenade(from, vel, func(target: String, ai: Node) -> void:
+		if not matchmaker.players.has(peer) or _world_of(peer) != world:
+			return   # (they left before it went off)
 		_ai_killed(peer, world, ai)
+		target = _kill_target(world, ai, target)
+		if _peer_open(peer):
+			# (their game is told it was the grenade first, or it would count the kill for the gun in their hand)
+			_enemy_event.rpc_id(peer, ai.get_instance_id(), GRENADE_KILL, (ai as Node3D).global_position)
+			_kill_confirmed.rpc_id(peer, target)
 		if accounts != null:
-			accounts.raid_kill(peer, _kill_target(world, ai, target), "grenade", ["grenade"]))
+			accounts.raid_kill(peer, target, "grenade", ["grenade"]),
+		func(victim: int, ai: Node) -> void:
+			# (what it hurt: whoever it leaves dying is the thrower's kill, as with a shot)
+			if not matchmaker.players.has(peer) or _world_of(peer) != world:
+				return
+			if ai != null:
+				world.note_player_hit(ai, peer)
+			elif victim != peer:
+				_last_attacker[victim] = [peer, _now()])
 	for other in _raid_peers(matchmaker.players[peer]["raid"]):
 		if other != peer:
 			_grenade_seen.rpc_id(other, from, vel)
@@ -939,9 +1001,11 @@ func _grenade(from: Vector3, vel: Vector3) -> void:
 func _drop_items(data: Array, is_body: bool, pack: Array) -> void:
 	var peer := _sender("drop")
 	var world := _world_of(peer)
-	if world == null or not _player_states.has(peer) or data.size() + pack.size() > 200:
+	if world == null or not _player_states.has(peer) or data.size() + pack.size() > 200 or _settled.has(peer):
 		return
 	var me: Array = _player_states[peer]
+	if me[4] & Hitbox.FLAG_EXTRACTED or (me[4] & Hitbox.FLAG_DEAD and not is_body):
+		return   # (out, or dead: nothing more to drop but the body)
 	# Only what they carry (0.25.1): anything else is left out.
 	var taken := NetGuard.take_entries(_carried.get_or_add(peer, {}), data)
 	data = taken[0]
@@ -950,8 +1014,13 @@ func _drop_items(data: Array, is_body: bool, pack: Array) -> void:
 	pack = pack_taken[0]
 	if taken[1] + pack_taken[1] > 0:
 		_caught(peer, "item", "dropped %d things they don't carry" % (taken[1] + pack_taken[1]))
+	# (dying: what's on the body isn't in the secure pocket their account keeps, NetAccounts.final_kit)
+	var record: Dictionary = accounts.by_peer.get(peer, {}) if accounts != null else {}
+	if record.get("carried") is Dictionary:
+		record["carried"] = _carried[peer].duplicate()
 	var title: String = ("%s's Body" % matchmaker.players[peer]["name"]) if is_body else "Dropped Items"
-	if is_body and _killed_by_player(peer):
+	if is_body and _killed_by_player(peer) and not _tagged.has(peer):
+		_tagged[peer] = true
 		# Killed by another player (0.15.28, owner): "Name's Dog Tag" on the body, in its own slot.
 		var tag := ItemStack.new("player_tag")
 		tag.label = String(matchmaker.players[peer]["name"]).left(ItemStack.LABEL_MAX)
@@ -1061,6 +1130,11 @@ func _up(peer: int) -> bool:
 	return _player_states.has(peer) and not _player_states[peer][4] & (Hitbox.FLAG_DEAD | Hitbox.FLAG_EXTRACTED)
 
 
+## True if the server has `peer` close enough to `thing` to have opened it (LOOT_REACH).
+func _near(peer: int, thing: Node3D) -> bool:
+	return not guard.check_moves or (_player_states[peer][0] as Vector3).distance_to(thing.global_position) < LOOT_REACH
+
+
 ## The raid world a player is in (null if they aren't in a raid).
 func _world_of(peer: int) -> RaidWorld:
 	if mode != Mode.SERVER or not matchmaker.players.has(peer):
@@ -1145,11 +1219,17 @@ func _server_call(action: Callable) -> void:
 
 
 func _on_peer_left(peer: int) -> void:
-	if not matchmaker.players.has(peer) or _away.has(peer):
+	if not matchmaker.players.has(peer):
+		guard.forget(peer)   # (turned away, or never said hello: its rate limits are all there is of it)
+		return
+	if _away.has(peer):
 		return
 	_log("%s (peer %d) went offline" % [matchmaker.players[peer]["name"], peer])
 	if _can_come_back(peer):
 		_away[peer] = _now() + RECONNECT_TIME
+		var world := _world_of(peer)
+		if world != null:
+			world.close_containers(peer)   # (or nobody else could loot it until they're back)
 		_log("%s: keeping their place in the raid for %d s" % [matchmaker.players[peer]["name"], int(RECONNECT_TIME)])
 		return
 	_drop(peer)
@@ -1176,7 +1256,7 @@ func _check_away() -> void:
 		if matchmaker.players.has(peer):
 			_log("%s didn't come back: %s" % [matchmaker.players[peer]["name"], "killed" if dead else "gear lost"])
 			if dead and raid != 0:
-				_tell_kill_feed(raid, _last_attacker.get(peer, [0])[0], peer)
+				_player_died(peer, 10.0)
 		_drop(peer)
 
 
@@ -1186,8 +1266,11 @@ func rejoin(old: int, new: int) -> void:
 	_away.erase(old)
 	var raid := int(matchmaker.players[old]["raid"])
 	matchmaker.rebind(old, new)
-	for table: Dictionary in [_player_states, _hits_out, _reviving, _fix_sent, _carried, _in_extract, _health,
-			_player_kills, _last_shot, _shot_budget, _last_attacker, _fitted]:
+	# (not _hits_out: hits sent to the old connection never get their report, so every later one would be matched to
+	# the wrong hit)
+	_hits_out.erase(old)
+	for table: Dictionary in [_player_states, _reviving, _fix_sent, _carried, _in_extract, _health,
+			_player_kills, _last_shot, _shot_budget, _last_attacker, _fitted, _tagged, _settled, _not_back]:
 		if table.has(old):
 			table[new] = table[old]
 			table.erase(old)
@@ -1218,12 +1301,7 @@ func _send_roster(id: int, back: int) -> void:
 				team.append(other)
 		if peer == back:
 			_raid_rejoined.rpc_id(peer, matchmaker.raid_time_left(id), raid_names, team, raid_looks)
-			# (0.33.8) switches thrown while they were away
-			var back_world: RaidWorld = _worlds.get(id)
-			if back_world != null:
-				for node in back_world.switches():
-					if node.get("used"):
-						_switch_on.rpc_id(peer, String(node.get("switch_id")))
+			_catch_up(peer, _worlds.get(id), true)   # (0.33.8 only the switches: also bags, doors and windows)
 		else:
 			_raid_roster.rpc_id(peer, raid_names, team, raid_looks)
 		# Everyone's gun parts again (the one who came back has none of them, the others know them by the old id).
@@ -1232,13 +1310,37 @@ func _send_roster(id: int, back: int) -> void:
 				_player_parts.rpc_id(peer, other, _fitted[other][0], _fitted[other][1])
 
 
+## Server: what has changed in `peer`'s raid so far, for a game that wasn't listening: it was still loading the raid (so
+## its first state just came), or its connection had dropped (`rejoined`: bags may have gone meanwhile too).
+func _catch_up(peer: int, world: RaidWorld, rejoined := false) -> void:
+	if world == null or not _peer_open(peer):
+		return
+	if rejoined:
+		for id: String in world.gone_bags():
+			_bag_gone.rpc_id(peer, id)
+	for bag: LootContainer in world.bags():
+		_bag.rpc_id(peer, String(bag.name), bag.global_position, bag.rotation.y, bag.display_name, bag.search_time)
+	for id: String in world.open_key_doors():
+		_door_open.rpc_id(peer, id)
+	var doors := world.door_states()
+	for id: String in doors:
+		if rejoined or doors[id] != 0:
+			_door_state.rpc_id(peer, id, doors[id])
+	for pane: int in world.broken_windows():
+		_window_broke.rpc_id(peer, pane)
+	for node in world.switches():
+		if node.get("used"):
+			_switch_on.rpc_id(peer, String(node.get("switch_id")))
+
+
 ## Gone for good: everything about them goes.
 func _drop(peer: int) -> void:
 	_away.erase(peer)
 	if accounts != null:
 		accounts.sign_out(peer)
 	_player_states.erase(peer)
-	_hits_out.erase(peer)
+	_forget_raid(peer)
+	_not_back.erase(peer)
 	_reviving.erase(peer)
 	_kicked.erase(peer)
 	_fix_sent.erase(peer)
@@ -1249,6 +1351,12 @@ func _drop(peer: int) -> void:
 	guard.forget(peer)
 	matchmaker.remove_player(peer)
 	_flush()
+
+
+## What the server remembers of a player only for the raid they were in: a new raid (or going) starts it over.
+func _forget_raid(peer: int) -> void:
+	for table: Dictionary in [_last_attacker, _player_kills, _tagged, _settled, _hits_out, _last_shot, _last_noise, _shot_budget]:
+		table.erase(peer)
 
 
 ## Sends a fresh party update to everyone whose party changed.
@@ -1336,7 +1444,9 @@ func _send_raid_start(id: int) -> void:
 	for peer in raid["players"]:
 		raid_names[peer] = matchmaker.players[peer]["name"]
 		raid_looks[peer] = matchmaker.players[peer].get("look", "")
-		_hits_out.erase(peer)
+		_not_back[peer] = true
+		_player_states.erase(peer)
+		_forget_raid(peer)
 		_carried.erase(peer)
 		_fitted.erase(peer)
 		_in_extract.erase(peer)
@@ -1359,6 +1469,9 @@ func _send_raid_start(id: int) -> void:
 		var kit: Dictionary = accounts.raid_starting(peer, id) if accounts != null else {}
 		if not kit.is_empty():
 			_carried[peer] = OnlineProfile.count(kit)
+		if not _peer_open(peer):
+			continue   # (closing as it starts)
+		if not kit.is_empty():
 			_kit_issued.rpc_id(peer, kit)
 		_raid_start.rpc_id(peer, raid["seed"], matchmaker.raid_time_left(id), raid_names, team, raid["spawns"].get(peer, []), raid_looks, int(raid.get("map", 0)))
 
@@ -1707,7 +1820,7 @@ func _on_server_disconnected() -> void:
 		_rejoin_next = _now() + 1.0
 	go_offline.call_deferred()
 	if was_online:
-		connection_lost.emit()
+		connection_lost.emit.call_deferred()   # (once we're offline: the hideout signs back in from it straight away)
 	else:
 		connect_failed.emit("The server closed the connection.")
 
@@ -1758,6 +1871,7 @@ func save_online(data: Dictionary) -> void:
 ## Client: what we came out of the raid with (extracted). The server checks it against what it counted.
 func send_final_kit(loadout: Dictionary) -> void:
 	if signed_in():
+		items_leaving.emit()   # (something taken out of a crate a moment ago has to be counted as ours first)
 		_final_kit.rpc_id(1, loadout)
 
 
@@ -1855,8 +1969,12 @@ func _kit_issued(loadout: Dictionary) -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _final_kit(loadout: Dictionary) -> void:
 	var peer := _sender("kit")
-	if peer != 0 and accounts != null and not accounts.final_kit(peer, loadout, _carried.get(peer, {})):
+	if peer == 0 or accounts == null:
+		return
+	if not accounts.final_kit(peer, loadout, _carried.get(peer, {})):
 		_caught(peer, "bad_data", "final kit")
+	elif accounts.signed_in(peer) and int(matchmaker.players[peer]["raid"]) != 0:
+		_settled[peer] = true
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -1866,7 +1984,7 @@ func _rejected(reason: String) -> void:
 	update_needed = reason == REASON_UPDATE
 	connect_failed.emit(reason_text(reason))
 	if was_in_raid:
-		connection_lost.emit()
+		connection_lost.emit.call_deferred()
 
 
 ## The server counted our health at 0 and we didn't go down (0.25.2): we're dead.
@@ -2012,6 +2130,7 @@ func _raid_start(seed_value: int, time_left: float, raid_names: Dictionary, team
 	names = raid_names
 	teammates = team
 	states.clear()
+	enemies = []   # (the last raid's)
 	remote_parts.clear()
 	_sent_parts = ""
 	raid_started.emit()

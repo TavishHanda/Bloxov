@@ -75,11 +75,11 @@ func _flash(world: Node, at: Vector3) -> void:
 
 ## Called with an AI's scene name and the AI itself when this grenade kills it (quests, the kill feed for AI PMCs).
 var on_kill := Callable()
+## Called with each player or AI just before this grenade hurts it (the server: who to credit if it dies of it).
+var on_hurt := Callable()
 
 
 ## Throws a grenade into `world` from `from` at `vel`.
-
-
 static func spawn(world: Node, from: Vector3, vel: Vector3, real := true) -> Grenade:
 	var grenade := Grenade.new()
 	grenade.velocity = vel
@@ -168,8 +168,8 @@ func _hurt_around(at: Vector3) -> void:
 	for node in targets:
 		var target := node as Node3D
 		var health := Health.of(target)
-		if target == null or health == null or health.is_dead:
-			continue
+		if target == null or health == null or health.is_dead or target.get(&"extracted") == true:
+			continue   # (nor someone who's already out: they died on their own end screen)
 		var middle := target.global_position + Vector3(0, 0.9, 0)
 		var amount := damage_at(middle.distance_to(at))
 		if amount <= 0:
@@ -180,6 +180,8 @@ func _hurt_around(at: Vector3) -> void:
 			continue
 		# (asked before the hit: a dying AI leaves the group at once, 0.36.2, so the check after it never passed)
 		var is_enemy := target.is_in_group(&"enemies")
+		if on_hurt.is_valid():
+			on_hurt.call(target)
 		health.take_damage(amount, at)
 		# (an AI it killed counts for the thrower's grenade quests, 0.31.15)
 		if health.is_dead and on_kill.is_valid() and is_enemy and target.scene_file_path != "":

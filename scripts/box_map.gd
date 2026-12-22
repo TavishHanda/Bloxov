@@ -777,6 +777,8 @@ func _add_props() -> void:
 
 ## Glazed windows (0.18.8): one body with a thin box per pane, and one mesh with all the panes still whole.
 const WINDOW_T := 0.04
+## The most panes one shot goes through (in one window of a house, out of another, and across the street).
+const MOST_PANES := 8
 const WINDOW_MATERIAL := "res://assets/materials/glass.tres"
 const GLASS_SOUND := "res://audio/glass.wav"
 ## A pane broke (its number in `window_panes`): the raid sends it to the other players.
@@ -865,14 +867,23 @@ func _redraw_windows() -> void:
 	_window_mesh.mesh = st.commit() if any else null
 
 
-## Breaks any pane on the way from `from` to `to` (a shot, or a vault): shots pass through, leaving it broken.
-## Returns the pane's number, or -1. `report`: tell the raid, so the other players' games break it too.
+## Breaks every pane on the way from `from` to `to` (a shot, or a vault): shots pass through, leaving them broken.
+## Returns the first pane's number, or -1. `report`: tell the raid, so the other players' games break it too.
 static func break_window_along(node: Node3D, from: Vector3, to: Vector3, report := true) -> int:
-	var query := PhysicsRayQueryParameters3D.create(from, to, WINDOW_LAYER)
-	var hit := node.get_world_3d().direct_space_state.intersect_ray(query)
-	if hit.is_empty():
-		return -1
-	return break_window_at(hit["collider"], hit["shape"], report)
+	var space := node.get_world_3d().direct_space_state
+	var step := (to - from).normalized() * (WINDOW_T + 0.02)
+	var first := -1
+	for _k in MOST_PANES:
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, WINDOW_LAYER))
+		if hit.is_empty():
+			break
+		var pane := break_window_at(hit["collider"], hit["shape"], report)
+		if first < 0:
+			first = pane
+		from = (hit["position"] as Vector3) + step
+		if (to - from).dot(step) <= 0.0:
+			break
+	return first
 
 
 ## Breaks the pane shape `shape_index` of a "Windows" body (from a ray or a slide collision).

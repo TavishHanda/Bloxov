@@ -125,11 +125,21 @@ func open_for(target: LootContainer) -> void:
 	container = target
 	visible = true
 	_tabs.visible = player != null
+	if player != null:
+		_footer_hint.text = raid_hint()   # (each time: the keys can be changed mid-raid)
 	show_quests(false)
 	if player != null:
 		player.interactor.blocked = true
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_rebuild_layout()
+
+
+## The raid's hint line, with the keys (or touch buttons) as they are now.
+static func raid_hint() -> String:
+	if TouchInput.active:
+		return "Drag to move or equip · Let go outside the panels to drop · The raid doesn't pause!"
+	return "Drag to move/equip · R rotate · Shift+click quick-move · Right-click for options · %s/%s close · the raid doesn't pause!" % [
+		Keybinds.name_of("inventory"), Keybinds.name_of("interact")]
 
 
 ## Hideout: show the stash opposite your loadout, always open, no dimmed backdrop.
@@ -199,6 +209,7 @@ func close(recapture := true) -> void:
 	if not visible:
 		return
 	_cancel_drag()
+	_close_menu()
 	visible = false
 	container = null
 	_clear_views()
@@ -218,6 +229,7 @@ func _process(_delta: float) -> void:
 	# Walked away (or the bag was emptied): keep your inventory open, drop the container.
 	if container != null and (not is_instance_valid(container) or container.global_position.distance_to(player.global_position) > 3.5):
 		_cancel_drag()
+		_close_menu()
 		container = null
 		_rebuild_layout()
 
@@ -469,6 +481,9 @@ func equip_from_grid(grid: GridInventory, stack: ItemStack, slot: String) -> boo
 	if old != null and not inventory.can_unequip(slot):
 		_say("Empty your backpack first")
 		return false
+	if old != null and not _room_for([old], stack, slot == "backpack"):
+		_no_room(false)
+		return false
 	var old_cell := Vector2i(stack.x, stack.y)
 	grid.remove(stack)
 	if old != null:
@@ -518,7 +533,9 @@ func swap_backpacks() -> bool:
 	var mine := inventory.equipped("backpack")
 	if theirs == null and mine == null:
 		return false
-	var my_items: Array[ItemStack] = inventory.backpack.stacks.duplicate() if inventory.backpack != null else []
+	var my_items: Array[ItemStack] = []   # (typed by itself: the bare [] of a one-line if stopped the swap with no backpack on)
+	if inventory.backpack != null:
+		my_items.assign(inventory.backpack.stacks)
 	var their_items: Array[ItemStack] = container.pack.stacks.duplicate()
 	for stack in my_items:
 		inventory.backpack.remove(stack)
@@ -576,6 +593,9 @@ func unequip_to_inventory(slot: String) -> void:
 	if not inventory.can_unequip(slot):
 		_say("Empty your backpack first")
 		return
+	if not _room_for([inventory.equipped(slot)], null, slot == "backpack"):
+		_no_room(false)
+		return
 	var stack := inventory.unequip(slot)
 	_stow(stack, null, Vector2i.ZERO)
 	_after_move(stack.id)
@@ -596,20 +616,28 @@ func _stow(stack: ItemStack, preferred: GridInventory, cell: Vector2i) -> void:
 		_drop_or_overflow(stack)
 
 
-## Nowhere to put it: in a raid it drops on the ground; in the hideout the stash grows to fit it.
+## The PvP stash never grows by itself: the server keeps only the sizes you can buy, and refuses (and counts against
+## you) a save with any other. So there, taking something off a full loadout needs room first. False = no room for
+## `loose` with `leaving` gone from its grid (`packs`: it's a backpack going on or off, so nothing goes in yours).
+func _room_for(loose: Array[ItemStack], leaving: ItemStack = null, packs := false) -> bool:
+	if player != null or stash == null or Profile.mode != Profile.ONLINE:
+		return true
+	var trials: Array[GridInventory] = []
+	for grid: GridInventory in inventory.grids() + other_grids():
+		if packs and grid == inventory.backpack:
+			continue
+		var trial := GridInventory.new("Trial", grid.width, grid.height)
+		trial.refuses_quest = grid.refuses_quest
+		trial.stacks = grid.stacks.filter(func(s: ItemStack) -> bool: return s != leaving)
+		trials.append(trial)
+	return loose.all(func(s: ItemStack) -> bool: return _place_in_first(ItemStack.new(s.id, s.count), trials))
+
+
+## Nowhere to put it: in a raid it drops on the ground; in the hideout the (PvE) stash grows to fit it.
 func _drop_or_overflow(stack: ItemStack) -> void:
 	if player != null:
 		_dropped = true   # (_after_move plays the drop sound)
-	if player != null and Network.main.in_online_raid():
-		# Online, the server makes the bag (so everyone sees the same one).
-		Network.main.drop_items([GridInventory.stack_data(stack)])
-	elif player != null:
-		var drop_pos := player.global_position - player.global_basis.z * 0.8
-		var pile := LootContainer.pile_near(player, drop_pos)
-		if pile != null:
-			pile.add_to_pile([stack])
-		else:
-			LootContainer.spawn_bag(get_tree().current_scene, drop_pos, "Dropped Items", [stack])
+		player.drop_on_ground(stack)
 	elif stash != null:
 		stack.set_spot(Vector2i(0, stash.height), false)
 		stash.height += ItemDB.size(stack.id).y
@@ -645,11 +673,16 @@ func _after_move(id := "") -> void:
 		container.fit_pack()
 		if size != Vector2i(container.pack.width, container.pack.height):
 			_rebuild_layout.call_deferred()
+	_remove_if_emptied()
+	_update_labels()
+
+
+## A bag goes once there's nothing left in it.
+func _remove_if_emptied() -> void:
 	if _has_container() and container.remove_when_empty and container.is_empty():
 		container.queue_free()
 		container = null
 		_rebuild_layout.call_deferred()
-	_update_labels()
 
 
 # --- Dragging ------------------------------------------------------------------
@@ -848,6 +881,9 @@ func _fits_gun(gun: ItemStack, part: ItemStack) -> bool:
 ## Takes attachment `part` out of `from` and puts it on `gun` (in `gun_grid`, or equipped when null). Whatever it
 ## replaces, and rounds a smaller mag can't hold, go back near where they came from.
 func attach_from_grid(from: GridInventory, part: ItemStack, gun: ItemStack, gun_grid: GridInventory) -> void:
+	if not _room_for(_loosened(gun, ItemDB.attachment_slot_for(gun.id, part.id), part.id), part):
+		_no_room(false)
+		return
 	var spot := Vector2i(part.x, part.y)
 	from.remove(part)
 	var result := inventory.attach(gun, part.id, part.found)
@@ -859,6 +895,9 @@ func attach_from_grid(from: GridInventory, part: ItemStack, gun: ItemStack, gun_
 
 ## Takes the attachment in `slot` off `gun` (in `gun_grid`, or equipped when null).
 func detach(gun: ItemStack, slot: String, gun_grid: GridInventory) -> void:
+	if not _room_for(_loosened(gun, slot)):
+		_no_room(false)
+		return
 	var result := inventory.detach(gun, slot)
 	if result[0] == "":
 		return
@@ -866,6 +905,23 @@ func detach(gun: ItemStack, slot: String, gun_grid: GridInventory) -> void:
 	if gun_grid != null:
 		gun_grid.changed.emit()
 	_after_move(gun.id)
+
+
+## What comes off `gun` when `slot` changes to `part_id` ("" = nothing): the old attachment and the rounds that no
+## longer fit in the mag.
+func _loosened(gun: ItemStack, slot: String, part_id := "") -> Array[ItemStack]:
+	var loose: Array[ItemStack] = []
+	if gun.attachments.has(slot):
+		loose.append(ItemStack.new(gun.attachments[slot]))
+	var after := ItemStack.new(gun.id)
+	after.attachments = gun.attachments.duplicate()
+	after.attachments.erase(slot)
+	if part_id != "":
+		after.attachments[slot] = part_id
+	var spare := gun.loaded - int(ItemDB.weapon_stats(after)["mag"])
+	if spare > 0:
+		loose.append(ItemStack.new(ItemDB.item(gun.id)["ammo"], spare))
+	return loose
 
 
 ## [attachment id or "", spare rounds, found] from Inventory.attach/detach: puts them in `grid` (at `cell` if it
@@ -1065,6 +1121,15 @@ func _add_drop_entry(in_other_grid: bool) -> void:
 		_menu.add_item("Drop", MenuAction.DROP)
 
 
+## The right-click menu goes with the screen or container it was about: left up, its Equip or Use could still take
+## something out of a crate you'd walked away from (online, a copy: the server had let it go).
+func _close_menu() -> void:
+	_menu.hide()
+	_menu_grid = null
+	_menu_stack = null
+	_menu_slot = ""
+
+
 func _popup_menu() -> void:
 	_menu.position = Vector2i(get_global_mouse_position())
 	_menu.reset_size()
@@ -1102,6 +1167,7 @@ func _on_menu(action: int) -> void:
 		MenuAction.USE:
 			if player != null:
 				player.use_item(grid, stack)
+				_remove_if_emptied()   # (that was the last thing in the bag)
 		MenuAction.SPLIT:
 			split_stack(grid, stack)
 		MenuAction.DROP:
@@ -1280,6 +1346,7 @@ func _update_labels() -> void:
 
 func _clear_views() -> void:
 	_views.clear()
+	hover_view = null
 	for box in [_other_box, _player_box, _carried_box]:
 		for child in box.get_children():
 			box.remove_child(child)
@@ -1355,7 +1422,8 @@ func _build_other_column() -> void:
 				return
 			sort_button.text = "SORT"
 			style_button(sort_button)
-			stash.sort())
+			if not stash.sort(Profile.mode != Profile.ONLINE):   # (the PvP stash only has the rows you've bought)
+				_say("Too full to sort: make some room first"))
 		header.add_child(sort_button)
 		_other_box.add_child(header)
 	else:
@@ -1531,7 +1599,7 @@ func _build() -> void:
 	footer.add_child(_tabs)
 	_inventory_tab = _tab_button("INVENTORY", false)
 	_quests_tab = _tab_button("QUESTS", true)
-	_footer_hint = _small("Drag to move/equip · R rotate · Shift+click quick-move · Right-click for options · %s/%s close · the raid doesn't pause!" % [Keybinds.name_of("inventory"), Keybinds.name_of("interact")])
+	_footer_hint = _small("")
 	footer.add_child(_footer_hint)
 	_close_button = Button.new()
 	_close_button.text = "CLOSE"
@@ -1568,7 +1636,7 @@ func show_quests(quests: bool) -> void:
 	_mark_tab(_quests_tab, quests)
 
 
-## The open tab: lighter, with a brass edge. (Restyling the stylebox only: style_button again would draw the text twice.)
+## The open tab: lighter, with a brass edge.
 func _mark_tab(button: Button, active: bool) -> void:
 	for state in ["normal", "hover"]:
 		var box := button.get_theme_stylebox(state) as StyleBoxFlat
@@ -1705,7 +1773,7 @@ static func value_tag(label: Label) -> void:
 ## Gives a Button the gunmetal look (lighter when hovered, darker when pressed) with the pixel font.
 ## `face` paints it another color (START RAID is hazard yellow, with dark text).
 ## The label is drawn by us, centered on its pixels in the face (the engine centers on font metrics, which left
-## the pixel font off-center), in the letter-spaced font.
+## the pixel font off-center), in the letter-spaced font. Styling a button again replaces its look and its label.
 static func style_button(button: Button, font_size := 20, face := HudStyle.FACE) -> void:
 	var dark_text := face.get_luminance() > 0.5
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
@@ -1725,12 +1793,16 @@ static func style_button(button: Button, font_size := 20, face := HudStyle.FACE)
 	button.add_theme_font_size_override("font_size", font_size)
 	for color_name in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color", "font_hover_pressed_color"]:
 		button.add_theme_color_override(color_name, Color(0, 0, 0, 0))
-	button.draw.connect(func() -> void:
+	if button.has_meta("draw_label"):   # (or the old label would be drawn under the new one, in its old colour)
+		button.draw.disconnect(button.get_meta("draw_label"))
+	var draw_label := func() -> void:
 		var pressed := button.get_draw_mode() == BaseButton.DRAW_PRESSED or button.get_draw_mode() == BaseButton.DRAW_HOVER_PRESSED
 		var bottom := 2.0 if pressed else 4.0
 		var face_rect := Rect2(2, 2, button.size.x - 4, button.size.y - 2 - bottom)
 		var color := (HudStyle.DEEP if dark_text else HudStyle.INK) if not button.disabled else HudStyle.INK_DIM
-		HudStyle.draw_centered(button, button.text, face_rect, font_size, color, HudStyle.spaced_font(font_size), not dark_text))
+		HudStyle.draw_centered(button, button.text, face_rect, font_size, color, HudStyle.spaced_font(font_size), not dark_text)
+	button.draw.connect(draw_label)
+	button.set_meta("draw_label", draw_label)
 
 
 func _small(text: String) -> Label:

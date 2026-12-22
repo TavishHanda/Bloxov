@@ -78,6 +78,8 @@ var _heal_marks := 0
 var _meds_held := -1.0
 var _meds_next_switch := 0.0
 var _meds_switched := false
+## Held with the key (not a touch), so a release we never hear about (let go in the pause menu) still counts.
+var _meds_by_key := false
 var _ground_check_left := 0.0
 ## How many ground checks in a row found the player inside something solid (0.19.4).
 var _stuck_checks := 0
@@ -159,7 +161,10 @@ func revive() -> void:
 ## Called by the Raid when you make it out.
 func extract() -> void:
 	extracted = true
+	if is_healing():
+		_give_back_heal()   # (not used up yet: it comes home with you)
 	heal_time_left = 0.0
+	gun.is_reloading = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
@@ -184,6 +189,7 @@ func meds_press() -> void:
 	_meds_held = 0.0
 	_meds_next_switch = MEDS_HOLD_TIME
 	_meds_switched = false
+	_meds_by_key = Input.is_action_pressed("hotbar_3")
 
 
 func meds_release() -> void:
@@ -412,7 +418,7 @@ func _process(delta: float) -> void:
 		head.position.z = lerpf(head.position.z, prone_eye_z() if is_prone else 0.0, minf(delta * 10.0, 1.0))
 	_update_lean(delta)
 	if _meds_held >= 0.0:
-		if out_of_fight():
+		if out_of_fight() or (_meds_by_key and not Input.is_action_pressed("hotbar_3")):
 			_meds_held = -1.0
 		else:
 			_meds_held += delta
@@ -663,13 +669,39 @@ func cancel_heal() -> bool:
 	if not can_cancel_heal():
 		return false
 	heal_time_left = 0.0
+	if _give_back_heal() > 0:
+		# No room left for it (something else took its spot): at your feet, like anything else that doesn't fit.
+		var stack := ItemStack.new(_heal_item)
+		stack.set_marks(_heal_marks)
+		drop_on_ground(stack)
+	return true
+
+
+## Puts the heal or drink in your hand back where it came from, else anywhere on you. Returns 1 if there was no room.
+## Only into a grid you're wearing: one used out of a crate or a body, or out of a backpack you've since swapped, used
+## to go back in there, which online (someone else's crate again by then) or in the old backpack lost it.
+func _give_back_heal() -> int:
 	var left := 1
-	if _heal_grid != null:
+	if inventory.grids().has(_heal_grid):
 		left = _heal_grid.add(_heal_item, 1, _heal_marks)
 	for grid in inventory.grids():
 		if left > 0:
 			left = grid.add(_heal_item, left, _heal_marks)
-	return true
+	return left
+
+
+## Drops a loose stack just in front of you: on the pile that's there, or in a new bag.
+func drop_on_ground(stack: ItemStack) -> void:
+	if Network.main.in_online_raid():
+		# Online, the server makes the bag (so everyone sees the same one).
+		Network.main.drop_items([GridInventory.stack_data(stack)])
+		return
+	var at := global_position - global_basis.z * 0.8
+	var pile := LootContainer.pile_near(self, at)
+	if pile != null:
+		pile.add_to_pile([stack])
+	else:
+		LootContainer.spawn_bag(get_tree().current_scene, at, "Dropped Items", [stack])
 
 
 ## Key 4 with a grenade bound: pull one out (then click to throw), or put it away if it's already out.
@@ -743,10 +775,17 @@ func throw_grenade(grid: GridInventory, stack: ItemStack) -> void:
 	var online := Network.main.in_online_raid()
 	var grenade := Grenade.spawn(get_tree().current_scene, from, vel, not online)
 	if not online:
-		grenade.on_kill = func(target: String, _ai: Node) -> void: Quests.record_kill(target, "grenade", ["grenade"])
+		grenade.on_kill = _on_grenade_kill
 	if online:
 		Network.main.send_grenade(from, vel)
 	Effects.sound(get_tree().current_scene, THROW_SOUND, -4.0)
+
+
+## Offline: our grenade killed `target`. It counts like a gun's or the knife's (on_hit_landed).
+func _on_grenade_kill(target: String, _ai: Node) -> void:
+	kills += 1
+	Quests.record_kill(target, "grenade", ["grenade"])
+	killed.emit(target)
 
 
 func _on_damaged(amount: int, source_position: Vector3) -> void:
@@ -768,6 +807,8 @@ func _on_damaged(amount: int, source_position: Vector3) -> void:
 func take_bash(amount: int, from: Vector3, shove: float, aim_block: float) -> void:
 	if proxy:
 		bashed.emit(amount, from, shove, aim_block)
+		return
+	if extracted:
 		return
 	health.take_damage(amount, from)
 	var push := global_position - from
@@ -800,7 +841,7 @@ func take_ai_hit(amount: int, from: Vector3, head: bool, burst: int) -> void:
 		health.take_damage(amount, from, false, head)   # (passed on to the player's game, which decides)
 		last_hit_burst = -1
 		return
-	if not spares_hit(amount, head, burst):
+	if not extracted and not spares_hit(amount, head, burst):   # (out: the end of a burst can't hurt you any more)
 		health.take_damage(amount, from, false, head)
 
 
@@ -921,6 +962,7 @@ func _on_downed() -> void:
 		WorldSounds.own_soft(self, WorldSounds.DOWNED, WorldSounds.DOWNED_DB, 0.03)
 	downed = true
 	heal_time_left = 0.0
+	gun.is_reloading = false   # (it used to carry on while you were down, sounds and all)
 	being_revived = false
 	_sprinting = false
 	_lean_toggled = 0
@@ -948,6 +990,7 @@ func _on_died() -> void:
 	downed = false
 	being_revived = false
 	heal_time_left = 0.0
+	gun.is_reloading = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	# (0.40.7) The fall: the knees go first (a short sag), then you drop to the ground, rolling onto your side and
 	# looking a little down; the end screen's dark red fade plays over it.

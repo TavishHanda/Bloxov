@@ -88,7 +88,7 @@ func _column(parent: Control, heading: String) -> Array:
 	parent.add_child(column)
 	var label := Label.new()
 	label.text = heading
-	HudStyle.style_label(label, 16, HudStyle.BRASS)
+	HudStyle.style_label(label, 20, HudStyle.BRASS)   # (16 is a blur in the pixel font)
 	column.add_child(label)
 	var well := PanelContainer.new()
 	var style := StyleBoxFlat.new()

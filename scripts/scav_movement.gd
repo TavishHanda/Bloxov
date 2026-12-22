@@ -83,6 +83,10 @@ func _check_stuck(delta: float, desired: Vector3) -> void:
 		_stuck_time += delta
 	else:
 		_stuck_time = maxf(_stuck_time - delta * 2.0, 0.0)
+	if _stuck_time > HELD_UP_TIME:
+		_pass_door()
+		if is_on_floor() and _step_up(want.normalized()):
+			_stuck_time = 0.0
 	if _stuck_time < 1.5:
 		return
 	_stuck_time = 0.0
@@ -106,6 +110,52 @@ func _check_stuck(delta: float, desired: Vector3) -> void:
 		# (0.15.28, owner: lost you up close and got stuck on the way: it still hunts for you, not a quick look)
 		_set_state(State.SEARCH)
 		_start_hunt()
+
+
+## Getting nowhere this long (seconds): it deals with a door (_pass_door) or a kerb (_step_up) in its way.
+const HELD_UP_TIME := 0.4
+## The highest kerb or platform edge it steps onto: what the walkable area's paths go over (NavBaker's 0.25 m climb,
+## measured in 0.25 m layers).
+const STEP_HEIGHT := 0.45
+
+
+## Up a kerb or a low platform's edge its path goes over (a carousel's floor, a kerb by the lake): it used to push
+## against it, give up and wander off. True if it did.
+func _step_up(dir: Vector3) -> bool:
+	_lod_glide_finish()   # (from where its slow step took it, not halfway along the glide)
+	var up := Vector3(0, STEP_HEIGHT + 0.05, 0)
+	if _path.size() < 2 or not test_move(global_transform, dir * 0.15) or test_move(global_transform, up):
+		return false
+	var raised := global_transform.translated(up)
+	if test_move(raised, dir * 0.2):
+		return false   # (a wall, not a step)
+	var down := KinematicCollision3D.new()
+	if not test_move(raised.translated(dir * 0.2), -up, down) or down.get_normal().y < 0.9:
+		return false
+	var spot := raised.translated(dir * 0.2).origin + down.get_travel()
+	# (onto the walkable area only, not up on a table or a crate)
+	var walkable := AINav.closest(self, spot)
+	if spot.y - global_position.y < 0.05 or _flat(walkable - spot).length() > 0.5 or absf(walkable.y - spot.y) > 0.6:
+		return false
+	global_position = spot
+	return true
+
+
+## Walking into a door and getting nowhere. Its paths ignore doors, so along a wall they can run into a leaf standing
+## open (Bon once pushed against one for a minute): it goes through that one for a moment. One you shut in its face
+## while it stood at it: it opens it again, as when it walks up to one.
+func _pass_door() -> void:
+	for i in get_slide_collision_count():
+		var door := get_slide_collision(i).get_collider() as Door
+		if door == null or get_collision_exceptions().has(door):
+			continue
+		if not door.is_open():
+			door.ai_near(self)
+			continue
+		add_collision_exception_with(door)
+		get_tree().create_timer(2.0, false, true).timeout.connect(func() -> void:
+			if is_instance_valid(door) and is_inside_tree():
+				remove_collision_exception_with(door))
 
 
 ## Scav footsteps, so you can hear them coming.

@@ -44,6 +44,10 @@ var _send_left := 0.0
 var _last_states_msec := -1
 var _label: Label
 var _lost := false
+## Seconds left in which panes break without a sound: just in (or back in), the server sends all that are broken already.
+var _quiet_left := 1.0
+## The next confirmed kill is our grenade's (Network.GRENADE_KILL).
+var _grenade_kill := false
 
 
 func _ready() -> void:
@@ -65,7 +69,10 @@ func _ready() -> void:
 	Network.main.enemy_event.connect(on_enemy_event)
 	Network.main.container_opened.connect(on_container_opened)
 	Network.main.items_leaving.connect(_send_container_change)
-	Network.main.container_busy.connect(func(_id: String) -> void: _show_message("Someone else is looting that."))
+	Network.main.container_busy.connect(func(id: String) -> void:
+		if _asked != null and String(_asked.name) == id:
+			_asked = null
+		_show_message("Someone else is looting that."))
 	Network.main.bag_spawned.connect(on_bag_spawned)
 	Network.main.bag_removed.connect(on_bag_removed)
 	Network.main.door_opened.connect(on_door_opened)
@@ -102,6 +109,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _label == null:
 		return
+	_quiet_left -= minf(delta, 0.05)   # (the first frame after loading can be seconds long)
 	if Network.main.in_online_raid():
 		_send_left -= delta
 		if _send_left <= 0.0:
@@ -171,7 +179,7 @@ func on_door_opened(id: String) -> void:
 func on_window_broken(pane: int) -> void:
 	var blocks := get_parent().get_node_or_null("Level/Blocks") as BoxMap
 	if blocks != null:
-		blocks.break_pane(pane)
+		blocks.break_pane(pane, _quiet_left > 0.0)
 
 
 ## A door in the raid swung open or shut (someone else, the AI, or the server agreeing with us).
@@ -192,6 +200,9 @@ func on_lid_moved(id: String, open: bool) -> void:
 
 ## Asks the server to open a container (it's shared: only one player at a time has it open).
 func request_open(box: LootContainer) -> void:
+	if not Network.main.in_online_raid():
+		_show_message("Reconnecting: you can loot again in a moment.")
+		return
 	_asked = box
 	Network.main.open_container(String(box.name))
 
@@ -206,6 +217,8 @@ func find_container(id: String) -> LootContainer:
 
 func on_container_opened(id: String, data: Array) -> void:
 	var box := find_container(id)
+	if _asked != null and _asked != box:
+		return   # (a late answer about one we've left for another: closing it would let go of the new one)
 	if box == null:
 		Network.main.close_container()
 		return
@@ -330,6 +343,9 @@ func sync_enemies(list: Array) -> void:
 
 ## Something a server scav did: show it on its puppet.
 func on_enemy_event(id: int, kind: String, pos: Vector3) -> void:
+	if kind == Network.GRENADE_KILL:
+		_grenade_kill = true
+		return
 	var puppet: Scav = enemy_puppets.get(id)
 	if puppet == null or not is_instance_valid(puppet):
 		return
@@ -389,8 +405,13 @@ func _on_shot_confirmed(headshot: bool, amount: int, pos: Vector3) -> void:
 
 func _on_kill_confirmed(target: String) -> void:
 	player.kills += 1
+	var by_grenade := _grenade_kill
+	_grenade_kill = false
 	if target != "player":   # (a player kill is in the feed already: the server tells the whole raid)
 		player.killed.emit(target)
+	if by_grenade:   # (as offline, Player._on_grenade_kill: no hit marker, and not the gun in our hand)
+		Quests.record_kill(target, "grenade", ["grenade"])
+		return
 	# (for the quest tracker only: the server counts the kills, and their tags, itself)
 	# (the hit that killed it came just before: its point on the victim gives the distance, 0.35.5, so the tracker
 	# shows far kills too)
@@ -403,11 +424,19 @@ func _on_kill_confirmed(target: String) -> void:
 
 func _on_connection_lost() -> void:
 	_lost = true
+	# The server has let go of what we had open: anything taken out of it from here on it would never count as ours.
+	_asked = null
+	if _open != null:
+		var hud := get_parent().get_node_or_null("HUD")
+		if hud != null and hud.loot_ui.visible and hud.loot_ui.container == _open:
+			hud.loot_ui.close()
+		_update_open_container()
 
 
 ## Back in after a dropped connection (PvP: the server kept our place for 2 minutes).
 func _on_rejoined() -> void:
 	_lost = false
+	_quiet_left = 1.0
 	_show_message("Reconnected: back in the raid.")
 
 

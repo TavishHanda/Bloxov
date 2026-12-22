@@ -134,9 +134,12 @@ func _draw_hint(at: Vector2, hint: int, colour: Color) -> void:
 
 ## Where the map is drawn on screen (a square, as big as fits).
 func map_rect() -> Rect2:
-	# (clear of the raid timer at the top and the hotbar at the bottom)
-	var side := floorf(minf(size.x - 80.0, size.y - 180.0))
-	return Rect2(((size - Vector2(side, side)) * 0.5 + Vector2(0, 14)).round(), Vector2(side, side))
+	# (its frame clear of the raid timer at the top and the hotbar at the bottom, the held gun's raised slot too; the
+	# hotbar is bigger on phones)
+	var top := 60.0
+	var bottom := size.y - 18.0 - (HotbarHUD.SLOT_SIZE.y + HotbarHUD.RISE) * TouchControls.size_boost() - 6.0
+	var side := floorf(minf(size.x - 80.0, bottom - top - 48.0))
+	return Rect2(Vector2((size.x - side) * 0.5, top + 38.0).round(), Vector2(side, side))
 
 
 func _draw() -> void:

@@ -162,7 +162,7 @@ static func _gear(entry: Dictionary, source: Dictionary) -> ItemStack:
 	var ammo := str(ItemDB.item(id).get("ammo", ""))
 	# Start from an empty gun: its rounds and the parts the loadout doesn't want go back to the stash.
 	if stack.loaded > 0 and ammo != "":
-		if stash.add(ammo, stack.loaded) > 0:
+		if stash.add(ammo, stack.loaded, ItemStack.FREE if stack.free else 0) > 0:   # (a free kit gun's rounds stay free kit)
 			source["result"]["error"] = "stash_full"
 		stack.loaded = 0
 	for slot: String in stack.attachments.keys():
