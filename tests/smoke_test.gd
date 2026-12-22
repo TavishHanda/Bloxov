@@ -14115,7 +14115,8 @@ func _section_lost_close() -> void:
 	var wall := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	shape.shape = BoxShape3D.new()
-	(shape.shape as BoxShape3D).size = Vector3(30, 4, 0.5)
+	# (0.40.68: 200 m wide: a hunter could walk round the end of a 30 m one in the 12 s, rightly see you and engage)
+	(shape.shape as BoxShape3D).size = Vector3(200, 4, 0.5)
 	wall.add_child(shape)
 	main.add_child(wall)
 	# Put it between where the player and the scav are NOW: the scav closes in during the 1 s above, and a wall
