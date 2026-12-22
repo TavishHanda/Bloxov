@@ -7,6 +7,20 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.97 (Shellfire)
+The owner (2026-12-22): "make ... the shore of riptide look more war torn. I think war torn shore for riptide makes sense a lot",
+and picked all of the plan's pieces:
+- **A quay crane is down** across the water, its boom's tip on the ship's rail: a fifth way onto the Leviathan, out in the
+  open, with bent plates to stop behind. The stumps of its legs and its machinery house lie on the quay.
+- **Harbor Tower's corner is shot away** on the top two floors. The roof and floor 5 hang down into the floor below each, so
+  the roof, floor 5 and floor 4 have a way between them that isn't a stairwell, with a view over the port.
+- **Shed 1 took a shell**: half its roof and a piece of both long walls are gone, so you can cut straight through it.
+- Four shell craters with broken paving thrown up round them, two burnt-out lorries, six sandbag walls and heaps of rubble on
+  the port's open ground: cover where there was none.
+- The kiosk in front of Harbor Tower's front door moved over: the AI couldn't get in that way (it went 100 m round).
+- Burn marks no longer draw as long stripes on the ship's rail and decks.
+- Net version 60 (the map's shape and routes).
+
 ## 0.40.96 (Blast Radius)
 The owner (2026-12-22): "maybe even a blasted part of the boat because of the failed science experiment lore", and picked "all
 eight bad ones" for the stairs and "hotel and ship" for the long halls. The ship's half:

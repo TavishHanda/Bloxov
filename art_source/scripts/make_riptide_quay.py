@@ -23,6 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_riptide as R      # noqa: E402
 import make_building as mb    # noqa: E402
 import bake_light             # noqa: E402
+import riptide_war as W           # noqa: E402
 from make_building import Canvas, Texture, uv_world   # noqa: E402
 from make_riptide import Model, mat, flat, cyl, KIT   # noqa: E402
 
@@ -419,7 +420,10 @@ def build_quay(name="quay_front"):
     textures, mat_info = {}, {}
     for kit, painter in KIT.items():
         textures["kit_" + kit] = Texture("kit_" + kit, os.path.join(R.KIT_DIR, kit + ".png"), painter, random.Random(kit))
-    atlas = R.leviathan_decals(random.Random(name))       # (container doors and names)
+    atlas = R.leviathan_decals(random.Random(name))       # (container doors and names, soot)
+    decal_png = os.path.join(ROOT, "art_source", "textures", name + "_decals.png")
+    if os.path.exists(decal_png):
+        os.remove(decal_png)
     textures[name + "_decals"] = Texture(name + "_decals", os.path.join("art_source", "textures", name + "_decals.png"),
                                          lambda r: atlas.c, random.Random(name))
     mat_info["decals"] = (name + "_decals", False, False)
@@ -430,8 +434,10 @@ def build_quay(name="quay_front"):
     conts = 0
     for row in data["boxes"]:
         kind = row.get("kind")
-        if kind in ("crane_leg", "crane_head", "crane_boom"):
-            z = min((-96.0, -56.0, -16.0, 84.0, 140.0), key=lambda cz: abs(cz - row["pos"][2]))   # (its crane)
+        if W.draw(m, row):                        # (0.40.97: the fallen crane)
+            pass
+        elif kind in ("crane_leg", "crane_head", "crane_boom"):
+            z = min((-96.0, -16.0, 84.0, 140.0), key=lambda cz: abs(cz - row["pos"][2]))   # (its crane)
             cranes.setdefault(z, {"legs": []})
             if kind == "crane_leg":
                 cranes[z]["legs"].append(row)

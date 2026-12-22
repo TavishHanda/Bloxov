@@ -8916,6 +8916,21 @@ func _section_riptide() -> void:
 		if walk.is_empty() or walk[-1].distance_to(way[2]) > 1.5:
 			cut_off.append(way[0])
 	_check(cut_off.is_empty(), "the ship's blast and its new ways through can all be walked (cut off: %s)" % [cut_off])
+	# The war on the shore (0.40.97, owner: "war torn shore for riptide makes sense a lot"): its ways through
+	cut_off.clear()
+	for way: Array in [["the fallen crane, quay to ship", Vector3(-40, 2.5, -46), Vector3(34, 4, -73), 110.0],
+			["Harbor Tower's roof to floor 5", Vector3(-100, 23.5, -14), Vector3(-113.5, 20, -12), 25.0],
+			["Harbor Tower's floor 5 to floor 4", Vector3(-110, 20, -12), Vector3(-122, 16.5, -14.3), 25.0],
+			["Harbor Tower's front door", Vector3(-119, 2.5, -2), Vector3(-119, 2.5, -12), 20.0],
+			["through the shelled shed", Vector3(-38, 2.5, -84), Vector3(-65, 2.5, -77), 40.0],
+			["along the quay past the fallen crane", Vector3(-39.5, 2.5, -44), Vector3(-39.5, 2.5, -72), 40.0]]:
+		var walk := NavigationServer3D.map_get_path(stair_nav.get_navigation_map(), way[1], way[2], true) if stair_nav != null else PackedVector3Array()
+		var far := 0.0
+		for i in range(1, walk.size()):
+			far += walk[i].distance_to(walk[i - 1])
+		if walk.is_empty() or walk[-1].distance_to(way[2]) > 1.5 or far > way[3]:
+			cut_off.append("%s, %.0f m" % [way[0], far])
+	_check(cut_off.is_empty(), "the shelled shore's ways through are open and short (cut off or a long way round: %s)" % [cut_off])
 	# ... you drop into Raijin's hall through the last hole and there's no walking back up it, and it doesn't hurt
 	var fall := ship_space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(48, -12.0, 48.8), Vector3(48, -20, 48.8), 1))
 	_check(not fall.is_empty() and fall.position.y > -13.7 - 3.5 and fall.position.y < -13.7 - 2.0,

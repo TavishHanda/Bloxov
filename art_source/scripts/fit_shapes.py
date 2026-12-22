@@ -34,7 +34,7 @@ FRONTLINES_PATH = os.path.join(ROOT, "art_source", "frontlines_overhead.json")
 MODELS = ("south_port", "quay_front", "north_point", "harbor_plaza", "leviathan_hull", "below_decks", "site_zero", "bridge_tower")
 # Walls, floors, roofs and the ground's own pieces: the gray box is the shape.
 STRUCTURE = {
-    "scaffold", "fire_stair", "bent_deck", "wreckage",
+    "scaffold", "fire_stair", "bent_deck", "wreckage", "war_boom", "war_slab", "war_beam",
     "seawall", "fabshed", "workshop", "boathouse", "tshed", "weighbridge", "railshed", "signalbox", "laneshed", "sgarage",
     "sshed", "bargeoffice", "bosun", "headhouse", "grainstore", "slip_deck", "plate", "mole", "signalhut", "quay_wall",
     "gallery", "cannery", "nshed", "lh", "lh_ledge", "lh_gallery", "lh_watch", "lh_roof", "bund", "tower", "customs", "canteen",

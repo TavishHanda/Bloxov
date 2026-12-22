@@ -48,13 +48,15 @@ def _soot_quad(m, pts, fars, n):
     """One square of soot: how black each corner is goes by how far it is from the hole."""
     u0, v0, u1, v1 = m.decals.regions["soot"]
     k = random.Random("%.2f%.2f%.2f" % pts[0]).random() * 0.6
+    # (the picture's other way runs across the fade, or the grain draws as long stripes)
+    across = (2, 3) if abs(fars[1] - fars[0]) + abs(fars[2] - fars[3]) > abs(fars[3] - fars[0]) + abs(fars[2] - fars[1]) else (1, 2)
     flip = {tuple(round(v, 4) for v in p): (d, i) for i, (p, d) in enumerate(zip(pts, fars))}
 
     def uv(q, _n):
         out = []
         for p in q:
             d, i = flip[tuple(round(v, 4) for v in p)]
-            out.append((u0 + (u1 - u0) * (k + (0.4 if i in (1, 2) else 0.0)), v0 + (v1 - v0) * min(1.0, d / SOOT)))
+            out.append((u0 + (u1 - u0) * (k + (0.4 if i in across else 0.0)), v0 + (v1 - v0) * min(1.0, d / SOOT)))
         return out
     m.b.poly(pts, n, "graffiti", uv)
 
@@ -69,23 +71,24 @@ def _tooth(m, a, b, out, up, rng):
     m.b.poly([a, b, tip], tuple(-v for v in n), "rip_steel_in", uv_world(1.0))
 
 
-def torn_holes(m, holes, y, floor_at, ramps=(), under=None, thick=0.25):
+def torn_holes(m, holes, y, floor_at, ramps=(), under=None, thick=0.25, at=(OX, 0.0), teeth=True):
     """Round the holes (world x0, x1, z0, z1) in the deck whose top is at y. floor_at(x, z): is there deck there (model
-    x)? ramps: the bent plates' heads (x0, x1, z), where the deck folds down instead of tearing."""
-    holes = [(a - OX, b - OX, c, d) for a, b, c, d in holes]
-    ramps = [(a - OX, b - OX, z) for a, b, z in ramps]
+    x)? ramps: the bent plates' heads (x0, x1, z), where the deck folds down instead of tearing. at: the model's origin.
+    teeth False: only the soot (concrete doesn't curl up, riptide_war.py)."""
+    holes = [(a - at[0], b - at[0], c - at[1], d - at[1]) for a, b, c, d in holes]
+    ramps = [(a - at[0], b - at[0], z - at[1]) for a, b, z in ramps]
     rng = random.Random("torn%.1f" % y)
     t_item(m)
-    for x0, x1, z0, z1 in holes:
-        for ax, at, lo, hi, sg in (("z", x0, z0, z1, -1), ("z", x1, z0, z1, 1), ("x", z0, x0, x1, -1), ("x", z1, x0, x1, 1)):
+    for x0, x1, z0, z1 in holes if teeth else ():
+        for ax, edge, lo, hi, sg in (("z", x0, z0, z1, -1), ("z", x1, z0, z1, 1), ("x", z0, x0, x1, -1), ("x", z1, x0, x1, 1)):
             t = lo
             while t < hi - 0.05:
                 e = min(hi, t + rng.uniform(0.35, 0.7))
                 mid = (t + e) / 2
-                px, pz = (at + sg * 0.1, mid) if ax == "z" else (mid, at + sg * 0.1)
+                px, pz = (edge + sg * 0.1, mid) if ax == "z" else (mid, edge + sg * 0.1)
                 fold = any(a - 0.3 < px < b + 0.3 and abs(pz - z) < 0.5 for a, b, z in ramps)
                 if not _inside(holes, px, pz) and floor_at(px, pz) and not fold:
-                    p, q = ((at, y, t), (at, y, e)) if ax == "z" else ((t, y, at), (e, y, at))
+                    p, q = ((edge, y, t), (edge, y, e)) if ax == "z" else ((t, y, edge), (e, y, edge))
                     out = (-sg, 0, 0) if ax == "z" else (0, 0, -sg)
                     if rng.random() < 0.8:
                         _tooth(m, p, q, out, (0, 1, 0) if rng.random() < 0.7 else (0, -1, 0), rng)
@@ -156,7 +159,7 @@ def torn_side(m, x, half, z0, z1, y0, y1, seed):
                 _soot_quad(m, [(xf, yy, zz) for zz, yy in sq], far, (face, 0, 0))
 
 
-def bent_deck(m, row, top="rip_deck"):
+def bent_deck(m, row, top="rip_deck", edge="rip_iron", beams="rip_steel_in"):
     """A deck plate folded down out of its deck (the box is a smooth ramp, walked as one): sheets a metre and a half
     long, each a finger out of line with the next, torn along both sides, its beams bent under it."""
     c, s, yaw, pitch = row["pos"], row["size"], row["yaw"], row["pitch"]
@@ -190,17 +193,19 @@ def bent_deck(m, row, top="rip_deck"):
                    tuple(-v * rng.uniform(0.2, 1.0) for v in nrm), rng)
             z = e
     m.b.group = None
-    m.box(c, s, lambda nn, mid, q: None if nn[1] > 0.5 else ("rip_iron", uv_world(1.0)), yaw=yaw, pitch=pitch)
+    m.box(c, s, lambda nn, mid, q: None if nn[1] > 0.5 else (edge, uv_world(1.0)), yaw=yaw, pitch=pitch)
     for x in (-w + 0.35, 0.0, w - 0.35):                           # the beams under it
-        m.box(mb.v_add(c, mb.rot((x, -s[1] / 2 - 0.13, 0.0), yaw, pitch)), (0.16, 0.26, L - 0.5), mat("rip_steel_in"),
+        m.box(mb.v_add(c, mb.rot((x, -s[1] / 2 - 0.13, 0.0), yaw, pitch)), (0.16, 0.26, L - 0.5), mat(beams),
               yaw=yaw, pitch=pitch, cull=False)
-    k = -L / 2 + 0.5                                              # burnt from end to end
+    k = -L / 2 + 0.5                                              # burnt from end to end (darker and lighter by turns:
+    dark = 0                                                      # level soot has no grain, it drew as long stripes)
     while k < L / 2 - 0.5:
         for i in range(3):
             xa, xb = -w + 2 * w * i / 3, -w + 2 * w * (i + 1) / 3
             pts = [at(xa, 0.03, k), at(xb, 0.03, k), at(xb, 0.03, k + 1.0), at(xa, 0.03, k + 1.0)]
-            _soot_quad(m, pts, [rng.uniform(0.8, 2.6) for _ in pts], nrm)
+            _soot_quad(m, pts, [rng.uniform(0.6, 1.2) + (1.5 if dark ^ (j > 1) else 0.0) for j in range(4)], nrm)
         k += 1.0
+        dark ^= 1
 
 
 def wreckage(m, row):
