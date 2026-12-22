@@ -17,11 +17,6 @@ const LIFE := 7.0
 const FADE := 1.0
 ## Never more than this many at once (the oldest goes).
 const MOST := 5
-## What the AI is called in the feed, by its scene's name.
-const AI_NAMES := {"scav": "Scav", "sniper": "Sniper", "raider": "Raider", "boss": "Bon", "player": "PMC", "pmc_ai": "PMC",
-	# (Riptide, 0.35.34)
-	"deckhand": "Deckhand", "trooper": "Exion Trooper", "guard_riptide": "Guard", "boss_raijin": "Raijin", "boss_ace": "Ace",
-	"boss_orbit": "Orbit", "boss_volt": "Volt", "spotter_volt": "Spotter"}
 
 ## [killer, victim, colour, seconds left]
 var _lines: Array = []
@@ -39,7 +34,7 @@ func _ready() -> void:
 	offset_bottom = TOP + ROW_H * MOST
 
 
-## Adds a line. `mine`: our kill. `ours`: it was us who died.
+## Adds a line. `mine`: our kill. `ours`: it was us who died. No `killer` (a fall): just that they died.
 func add_kill(killer: String, victim: String, mine := false, ours := false) -> void:
 	var color := HudStyle.BRASS if mine else (HudStyle.BLOOD if ours else HudStyle.INK)
 	_lines.append([killer, victim, color, LIFE])
@@ -52,7 +47,7 @@ func add_kill(killer: String, victim: String, mine := false, ours := false) -> v
 func lines() -> PackedStringArray:
 	var out: PackedStringArray = []
 	for line: Array in _lines:
-		out.append("%s killed %s" % [line[0], line[1]])
+		out.append("%s killed %s" % [line[0], line[1]] if line[0] != "" else "%s died" % line[1])
 	return out
 
 
@@ -60,7 +55,7 @@ func lines() -> PackedStringArray:
 static func display_name(who: String, player := false) -> String:
 	if player:
 		return NameFilter.clean(who, "Player")
-	return AI_NAMES.get(who, who.capitalize())
+	return KillNames.of_kind(who)
 
 
 func _process(delta: float) -> void:
@@ -79,7 +74,7 @@ func _draw() -> void:
 		var killer: String = line[0]
 		var victim: String = line[1]
 		var color: Color = line[2]
-		var text := "%s  >  %s" % [killer, victim]
+		var text := "%s  >  %s" % [killer, victim] if killer != "" else "%s died" % victim
 		var width := HudStyle.font(SIZE).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x + 16.0
 		var rect := Rect2(Vector2(0, y), Vector2(width, ROW_H - 3.0))
 		HudStyle.draw_plate(self, rect, Color(HudStyle.OUTLINE, HudStyle.OUTLINE.a * alpha),

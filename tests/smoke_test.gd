@@ -3410,11 +3410,12 @@ func _section_hideout_world() -> void:
 	char_screen.look_at_character(playing)
 	var second_skin: String = Characters.SKINS[playing][1]
 	char_screen.pick_skin(second_skin)
-	var doll: Node = world.menu.screen._doll.find_child("Character", true, false)
-	var preview: Node = char_screen._view.get_node_or_null("Character")
+	var doll: Node = world.menu.screen._doll_view.model
+	var preview: Node = char_screen.preview.model
 	_check(world.menu.current_screen() == "characters" and Characters.skin_of(Profile.characters, playing) == second_skin
-		and doll != null and doll.get_meta("who", "") == "" and (doll as PixelModel).outfit.values().all(func(v) -> bool: return v == second_skin)
-		and preview != null and preview.get_meta("who", "") == playing + "/" + second_skin,
+		and doll != null and doll.get_meta("who", "") == playing + "/" + second_skin and (doll as PixelModel).outfit.values().all(func(v) -> bool: return v == second_skin)
+		and preview != null and preview.get_meta("who", "") == playing + "/" + second_skin
+		and is_equal_approx((doll as Node3D).rotation.y, PI),
 		"the wardrobe opens your character: a skin is worn, shown on the stash screen and in the preview")
 	# (0.40.33) the showroom: the picture is the little world's, it idles (turns and breathes), and every character's
 	# page fits the screen (the words beside the picture don't push the columns wider or the button off the bottom).
@@ -3425,12 +3426,12 @@ func _section_hideout_world() -> void:
 	var still := absf((preview as Node3D).rotation.y - turned_from) < 0.0001 and is_equal_approx(turned_from, PI)
 	var drag := InputEventMouseMotion.new()
 	drag.button_mask = MOUSE_BUTTON_MASK_LEFT
-	drag.relative = Vector2(PI / char_screen.DRAG_TURN, 0)
-	char_screen._drag_model(drag)
+	drag.relative = Vector2(PI / CharacterPreview.DRAG_TURN, 0)
+	char_screen.preview._gui_input(drag)
 	await process_frame
 	var round := absf(angle_difference((preview as Node3D).rotation.y, 0.0)) < 0.01
-	char_screen._turn = 0.0
-	_check(char_screen._view.get_parent() is TextureRect and still and round,
+	char_screen.preview.turn = 0.0
+	_check(char_screen.preview.view.get_parent() == char_screen.preview and still and round,
 		"the character's showroom faces the front, stays put, and turns when dragged")
 	var too_big := []
 	for id: String in Characters.LIST:
@@ -7641,7 +7642,7 @@ func _section_online_bots() -> void:
 		"a bot that leaves is told to the raid as \"left\" (no pop), forgotten by the server, and leaves no body or kill feed line")
 
 	# AI against AI (0.36.10): the feed says what it would for a player killed that way. A bot kills a bot: named as a
-	# player killing a player; a scav kills a bot: "Bloxov" (as for a player); a bot kills a scav: nothing (as a
+	# player killing a player; a scav kills a bot: "Scav" (0.40.51, as for a player); a bot kills a scav: nothing (as a
 	# player's scav kill is only on their own screen); a player who hurt the bot in the last 10 s gets the kill.
 	var fighters: Array[Node] = world.spawn_bots(3, 4242, [], ["Koda_77"])
 	for f: Node in fighters:
@@ -7650,6 +7651,15 @@ func _section_online_bots() -> void:
 	scav.process_mode = Node.PROCESS_MODE_DISABLED
 	world.raid.add_child(scav)
 	scav.global_position = Vector3(0, 0.1, 40)
+	proxy.health.take_damage(15, scav.global_position)
+	_check(world.bot_killer(id, 10.0) == "Scav", "a scav that kills a player is named by its kind (%s)" % world.bot_killer(id, 10.0))
+	var unnamed := NetRaid.ENEMY_SCENES.values().filter(func(s: PackedScene) -> bool:
+		return not KillNames.LIST.has(s.resource_path.get_file().get_basename()))
+	_check(unnamed.is_empty(), "every AI has a kill feed name")
+	var feed_hud := KillFeedHUD.new()
+	feed_hud.add_kill("", "Brisket")
+	_check(feed_hud.lines() == PackedStringArray(["Brisket died"]), "no killer (a fall): the feed just says they died")
+	feed_hud.free()
 	var a := fighters[0] as Scav
 	var b := fighters[1] as Scav
 	var c := fighters[2] as Scav
@@ -7664,7 +7674,7 @@ func _section_online_bots() -> void:
 	a.health.current = 1
 	a.take_hit_from(scav, 30, false)
 	await _until(func() -> bool: return not got["feed"].is_empty())
-	_check(got["feed"] == [[">%s" % names_abc[0], false, false]], "a scav kills a bot: nobody named, as when a scav kills a player (%s)" % str(got["feed"]))
+	_check(got["feed"] == [["Scav>%s" % names_abc[0], false, false]], "a scav kills a bot: the feed says Scav (%s)" % str(got["feed"]))
 	got["feed"].clear()
 	server._damage(id, {"enemy": c, "headshot": false, "end": c.global_position}, 10, c.global_position + Vector3(0, 0, 5), "ak")
 	await _frames(3)

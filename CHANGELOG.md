@@ -21,6 +21,20 @@ The owner (2026-12-22) picked "Build items 1 to 11" from the big sweep's list of
   there up to a minute (players: as before). They stay away from Riptide's three bosses and Volt's tower too.
 - **The Park:** all 7 Raiders come: 2 at the start, 2 at 3:20, 2 at 6:40, 1 at 9:00 (only 5 came before).
 
+## 0.40.52 (Inventory character)
+The owner (2026-12-21): "make the character on this page look similar to how it does on the characters page? and same
+thing in game when your in inventory". Looks only.
+- The character in the equipment column (stash and in-raid inventory) is drawn like the CHARACTERS screen's: faces the
+  front on a dark box with a brass glow, showroom lighting with a shadow, breathes, and drag turns it. It fills the
+  column's spare height; the screen is the same size as before.
+- Code: both screens share `scripts/character_preview.gd`.
+
+## 0.40.51 (The kill feed names the real killer)
+The owner thought one AI PMC called "Bloxov" was winning every fight: the feed wrote that for every kill no PMC made.
+- **Kill feed:** a PMC killed by an enemy now shows which kind did it ("Scav", "Raider", "Sniper", "Bon", "Raijin"...).
+  With no killer (a fall, leaving) it says "Brisket died". Nothing about how the AI plays changed.
+- Names moved to `scripts/kill_names.gd`, so the server can use them. Net version stays 40: same messages.
+
 ## 0.40.50 (Shooting on the run)
 The owner (2026-12-22): "I feel like they can shoot when running away if we can pull it off without ruining AI
 behaviour", then picked "tougher enemies more often".

@@ -39,7 +39,7 @@ signal player_bashed(peer: int, amount: int, from: Vector3, shove: float, aim_bl
 ## "bark:<callout>", "bash" or "died" (pos = where).
 signal enemy_event(id: int, kind: String, pos: Vector3)
 ## An AI PMC was killed by another AI's hit (0.36.10, AI against AI): `bot` its name, `killer` the AI PMC that killed
-## it ("" for a scav, Raider, sniper or Bon), `player` the real player who hurt it in the last BOT_CREDIT_WINDOW s
+## it, or what kind of AI did (KillNames, 0.40.51; "" if it is gone), `player` the real player who hurt it in the last BOT_CREDIT_WINDOW s
 ## (0 = none). Network gives the kill feed line and credit a player killed that way would give.
 signal bot_killed_by_ai(bot: String, killer: String, player: int)
 ## Loot (0.7.9): a bag appeared (a body, dropped items) or went (emptied). Network tells everyone in the raid.
@@ -66,8 +66,8 @@ var bots := {}
 const BOT_LEFT := &"left_raid"
 ## Set on a container an AI PMC opened (0.36.7): its lid stays open until a player opens and shuts it.
 const BOT_LID := &"bot_lid"
-## peer -> [the name of the AI PMC that last hurt them, server seconds]: who gets the kill if they die. Any other
-## AI's hit clears it (a scav finishing them off isn't the bot's kill).
+## peer -> [the name of the AI that last hurt them, server seconds]: who the kill feed names if they die. An AI PMC has
+## its own name, any other AI its kind's (KillNames, 0.40.51: the feed used to say "Bloxov" for all of those).
 var _bot_hits := {}
 ## AI PMC instance id -> [the real player who last hurt it, server seconds] (0.36.10): finished off by an AI within
 ## BOT_CREDIT_WINDOW s, that player gets the kill, as for a player another player hurt (Network's 10 s).
@@ -130,7 +130,7 @@ func _on_raid_child(node: Node) -> void:
 			enemy_event.emit(id, "died", node.global_position)
 			var killer := int(node.get("killer_ai_id"))
 			if killer != 0 and bots.has(id):
-				bot_killed_by_ai.emit(String(bots[id]), String(bots.get(killer, "")), _bot_credit(id))
+				bot_killed_by_ai.emit(String(bots[id]), _ai_name(instance_from_id(killer) as Node), _bot_credit(id))
 		_bot_player_hits.erase(id))
 
 
@@ -469,7 +469,7 @@ func bot_name_of(node: Object) -> String:
 	return String(bots.get(node.get_instance_id(), "")) if node != null else ""
 
 
-## The AI PMC that last hurt `peer`, if that was within `window` seconds (and no other AI hurt them since): its name.
+## The AI that last hurt `peer`, if that was within `window` seconds: its name in the kill feed ("" = none).
 func bot_killer(peer: int, window: float) -> String:
 	var hit: Array = _bot_hits.get(peer, [])
 	if hit.is_empty() or Time.get_ticks_msec() / 1000.0 - float(hit[1]) > window:
@@ -491,14 +491,26 @@ func _bot_credit(id: int) -> int:
 	return int(hit[0])
 
 
-## An AI hurt or bashed `peer` from `from` (where it stood): remembers it if it was an AI PMC, forgets it if not.
+## An AI's name in the kill feed: an AI PMC's own, or its kind ("Scav", "Raijin").
+func _ai_name(ai: Node) -> String:
+	if ai == null or not is_instance_valid(ai):
+		return ""
+	return String(bots[ai.get_instance_id()]) if bots.has(ai.get_instance_id()) else KillNames.of_ai(ai)
+
+
+## An AI hurt or bashed `peer` from `from` (where it stood): remembers its name, or forgets the last one if no AI is there.
 func _note_ai_hit(peer: int, from: Vector3) -> void:
-	for id: int in bots:
-		var bot := instance_from_id(id) as Node3D
-		if is_instance_valid(bot) and bot.is_inside_tree() and bot.global_position.distance_to(from) < 0.5:
-			_bot_hits[peer] = [bots[id], Time.get_ticks_msec() / 1000.0]
-			return
-	_bot_hits.erase(peer)
+	var closest: Node3D = null
+	var best := 0.5
+	for node in RaidScope.nodes(raid, &"enemies"):
+		var ai := node as Node3D
+		if ai != null and ai.global_position.distance_to(from) < best:
+			best = ai.global_position.distance_to(from)
+			closest = ai
+	if closest != null:
+		_bot_hits[peer] = [_ai_name(closest), Time.get_ticks_msec() / 1000.0]
+	else:
+		_bot_hits.erase(peer)
 
 
 ## Every living scav/Raider/sniper/bot: [id, kind (Scav.net_kind, NetRaid.ENEMY_SCENES), net_capture(), gun (AILoadouts.NET_GUNS)].
