@@ -587,7 +587,7 @@ def shot_reaper():
 
 
 def market():
-    """The safe haven's market (0.40.77, the expedition's ending): a crowd murmuring, no words to make out: twenty
+    """The safe haven's market (0.40.78, the expedition's ending): a crowd murmuring, no words to make out: twenty
     voices each humming syllables through a mouth's shapes, far off and soft, a clink of crockery here and there.
     A seamless 9 s loop (everything is laid round a circle)."""
     rng = np.random.default_rng(6500)
