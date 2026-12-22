@@ -1,6 +1,6 @@
-39
+40
 rpc 6a6211de9f9a
-scripts/item_db.gd 48765e835a94
+scripts/item_db.gd 87269fd732cd
 scripts/online_profile.gd 7e7a10f9a16c
 scripts/net_guard.gd b558156e834a
 scripts/net_accounts.gd bc6ba2271d52

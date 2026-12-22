@@ -21,7 +21,7 @@ const MAG_IN_SOUND := preload("res://audio/mag_in.wav")
 const ADS_POSITIONS := {"rifle": Vector3(0, -0.092, -0.36), "pistol": Vector3(0, -0.036, -0.28)}
 
 @export_group("Damage")
-@export var damage := 28
+@export var damage := 25
 ## Headshot damage multiplier (per gun: AK 2x, pistol 2.5x).
 @export var headshot_multiplier := 2.0
 @export var max_range := ItemDB.SHOT_RANGE
