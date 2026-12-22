@@ -87,6 +87,10 @@ var _info_desc: Label
 ## A gun's stat bars under its details (0.15.12).
 var _stat_bars: GunStatBars
 var _doll: PanelContainer
+const FIGURE_SIZE := Vector2(220, 452)
+const STAGE_SIZE := Vector2(220, 254)
+const FIGURE_SLOTS := {"helmet": Rect2(6, 6, 62, 62), "armor": Rect2(6, 90, 62, 80), "backpack": Rect2(152, 66, 62, 96),
+	"primary": Rect2(14, 258, 192, 96), "secondary": Rect2(14, 356, 192, 96)}
 var _doll_view: CharacterPreview
 var _carried_panel: Control
 var _carried_box: VBoxContainer
@@ -1398,6 +1402,8 @@ func _clear_views() -> void:
 	for box in [_other_box, _player_box, _carried_box]:
 		for child in box.get_children():
 			box.remove_child(child)
+			if _doll.get_parent() == child:
+				child.remove_child(_doll)   # (kept for the next layout)
 			if child != _doll:
 				child.queue_free()
 
@@ -1525,12 +1531,30 @@ func _build_equipment_column() -> void:
 	value_tag(_value_label)
 	_value_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_player_box.add_child(_value_label)
-	_player_box.add_child(_doll)
-	_add_slot_rows(_player_box, _add_slot)
+	_player_box.add_child(_build_figure())
 
 
-## The equipment slots, laid out the same for you and for a body (owner, 0.14.7): primary on top, secondary under
-## it (with the backpack), then armor and helmet together.
+## Your gear round your character (owner picked "Around the body", 2026-12-22): helmet and armor on one side and the
+## backpack on the other, each beside where it's worn, with both guns across the width underneath.
+func _build_figure() -> Control:
+	var figure := Control.new()
+	figure.name = "Figure"
+	figure.custom_minimum_size = FIGURE_SIZE
+	figure.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	figure.add_child(_doll)
+	_doll.position = Vector2.ZERO
+	_doll.size = STAGE_SIZE
+	for slot: String in FIGURE_SLOTS:
+		var rect: Rect2 = FIGURE_SLOTS[slot]
+		var view := EquipSlotView.new(slot, inventory, self, Vector2i.ZERO, rect.size)
+		view.position = rect.position
+		figure.add_child(view)
+		_views.append(view)
+	return figure
+
+
+## A body's equipment slots (owner, 0.14.7): primary on top, secondary under it (with the backpack), then armor and
+## helmet together.
 func _add_slot_rows(box: Container, add: Callable) -> void:
 	add.call(box, "primary", Vector2i(4, 2))
 	for pair in [["secondary", "backpack"], ["armor", "helmet"]]:
@@ -1714,14 +1738,12 @@ func show_look(_look := {}) -> void:
 
 
 ## Your character on the CHARACTERS screen's stage (0.40.52): the same picture, on the same dark box and brass glow.
-## It only takes room the column has spare, so the screen is the same size. Kept across rebuilds (only moved).
+## Your gear slots sit over its sides. Kept across rebuilds (only moved).
 func _build_doll() -> PanelContainer:
 	var stage := PanelContainer.new()
 	stage.add_theme_stylebox_override("panel", UiKit.box(Color("15171a"), Color.BLACK, 3, 3))
 	stage.add_child(UiKit.glow(HudStyle.BRASS, 0.3, Vector2(0.5, 0.6)))
-	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_doll_view = CharacterPreview.new(4.4)
-	_doll_view.custom_minimum_size = Vector2(176, 144)   # (150 with the box's edges, as before)
+	_doll_view = CharacterPreview.new(5.4)   # (far enough that the slots beside them don't cover them)
 	stage.add_child(_doll_view)
 	return stage
 

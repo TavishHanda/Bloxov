@@ -21,11 +21,12 @@ var _detail: Label
 var _hover_part := ""
 
 
-func _init(slot_name: String, owner_inventory: Inventory, owner_ui: LootUI, cells: Vector2i) -> void:
+## `pixels`: an exact size instead of `cells` (the slots round your character).
+func _init(slot_name: String, owner_inventory: Inventory, owner_ui: LootUI, cells: Vector2i, pixels := Vector2.ZERO) -> void:
 	slot = slot_name
 	inventory = owner_inventory
 	ui = owner_ui
-	custom_minimum_size = Vector2(cells) * GridView.CELL
+	custom_minimum_size = pixels if pixels != Vector2.ZERO else Vector2(cells) * GridView.CELL
 	size = custom_minimum_size
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_label = Label.new()

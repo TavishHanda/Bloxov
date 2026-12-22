@@ -1850,6 +1850,23 @@ var _last_account := []
 var _steam_linked := false
 
 
+## SIGN IN on the main screen: over to PvP, which signs a remembered account in by itself and otherwise shows the
+## sign-in panel ("steam": asks Steam straight away).
+func sign_in_from_title(how: String) -> void:
+	if not GameSettings.pvp_stash_on():
+		return
+	var session := SessionStore.read()
+	if Profile.mode != Profile.ONLINE:
+		switch_mode(Profile.ONLINE)
+	elif not Network.main.signed_in():
+		if not session.is_empty():
+			_account_action("resume", {"token": session["token"]})
+		else:
+			open_signin()
+	if how == "steam" and session.is_empty() and not Network.main.signed_in():
+		_press_steam("steam_sign_in")
+
+
 ## The sign-in panel: signed in, it's the account page (sign out, delete).
 func open_signin() -> void:
 	if signin_panel == null:
