@@ -16,6 +16,7 @@ import json
 import math
 import os
 import pickle
+import re
 import sys
 import time
 
@@ -1303,6 +1304,36 @@ def _park_rows():
     return rows
 
 
+def _map_rows(name):
+    """The gray-box rows of the other maps (only=depth): every model's, placed as the map scene places it, and Frontlines'
+    outdoor pieces. Their kind is "<model>: <kind, or the box's colour>"."""
+    base = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+    rows = {}
+    if name == "old_bloxov":
+        out = os.path.join(base, "art_source", "outdoor")
+        for f in sorted(os.listdir(out)):
+            if not re.fullmatch(r"outdoor_\d\d\.json", f):
+                continue
+            d = json.load(open(os.path.join(out, f)))
+            ox, oz = d["origin"]
+            rows[f[:-5]] = [(dict(b, kind="outdoor: " + p["kind"]), (b["pos"][0] + ox, b["pos"][1], b["pos"][2] + oz))
+                            for p in d["pieces"] for b in p["boxes"]]
+    scene = open(os.path.join(base, "scenes", "maps", name + ".tscn")).read()
+    for node, model, xf in re.findall(r'\[node name="(\w+)"[^\]]*instance=ExtResource\("m_(\w+)"\)\]\ntransform = Transform3D\(([^)]*)\)', scene):
+        path = os.path.join(base, "art_source", "buildings", model + ".json")
+        if not os.path.exists(path):
+            continue
+        v = [float(q) for q in xf.split(",")]
+        turn = math.degrees(math.atan2(v[2], v[0]))
+        got = []
+        for b in json.load(open(path))["boxes"]:
+            x, y, z = b["pos"]
+            got.append((dict(b, yaw=b["yaw"] + turn, kind="%s: %s" % (model, b.get("kind") or b["colour"])),
+                        (v[0] * x + v[2] * z + v[9], y + v[10], v[6] * x + v[8] * z + v[11])))
+        rows[node] = got
+    return rows
+
+
 def _row_at(rows, pos, tol=0.4):
     """The gray-box row a point lies in (or the nearest within tol m): its kind, or ""."""
     best = (tol, "")
@@ -1657,7 +1688,7 @@ def write_report(G, st):
 def depth_report():
     """stage=depth: the misses of only=depth, grouped by gray-box kind (park) and drawn material, then by place."""
     D = rd("depth.f32", np.float32, 10)
-    rows = _park_rows() if O.get("map", "park") == "park" else {}
+    rows = _park_rows() if O.get("map", "park") == "park" else _map_rows(O["map"])
     flat = [r for rs in rows.values() for r in rs]
     grid = {}
     for r in flat:
@@ -1678,7 +1709,7 @@ def depth_report():
         what = ""
         if d[8] >= 0:
             s = int(np.searchsorted(ends, int(d[8]), side="right"))
-            what = mats[meta[s, 1]]["name"].split("[")[0].strip() + " / " + srcs[meta[s, 0]]["name"].split("/")[-1]
+            what = mats[meta[s, 1]]["name"].split("[")[0].strip() + " / " + "/".join(srcs[meta[s, 0]]["name"].split("/")[-2:])
         name = {0: "ghost", 1: "wall", 2: "back"}[int(d[0])]
         g = groups.setdefault((name, kind, what if name != "wall" else "layer %d" % d[9]), {})
         spot = (round(p[0] / 2) * 2, round(p[1] / 2) * 2, round(p[2] / 2) * 2)

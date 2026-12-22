@@ -7,7 +7,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.40.76 (The way out)
+## 0.40.77 (The way out)
 The owner (2026-12-22): the ending of an expedition was "super bare bones"; make beating the game a proper cutscene,
 with "a little bit of that safe haven... a bunch of NPCs there, like a nice little market". Looks and sound only:
 the parts, the price, the wipe and the points are as they were. Nothing changes for the server.
@@ -19,6 +19,18 @@ the parts, the price, the wipe and the points are as they were. Nothing changes 
   strings of flags and lights, and about 40 people serving, shopping, eating, talking and walking through.
 - Its own music, written to the shots, and the sound of the crowd. Any key or a tap skips to the end card.
 - In the browser the haven downloads in the background, so the game still starts as fast.
+
+## 0.40.76 (True hitboxes)
+The owner (2026-12-22): "change the ramps to stairs where they make sense", on Riptide too, and hitboxes on "every model and
+material on all the maps ... actually matching as it visually shows ... as pixel perfect as possible". The park had its turn in 0.40.75.
+- **Riptide hitboxes:** tanks, reels, drums, shelves, railings, cranes and pipes collide with the shape you see, and shots go
+  through the gaps you can see through. Beams and pipes overhead stop shots now. Mismatches are down by about 75%.
+- **Riptide stairs:** the footway to the pier, the way onto the first barge and the slipway's scaffold are steps. They still walk
+  smoothly. The cart ramp to the pier stays a ramp.
+- **Frontlines hitboxes:** you stand on the roads, pavements, car parks and track beds instead of 5 to 40 cm inside them. Kerbs,
+  train cars, hay, barriers, canopies, awnings and roof edges are solid where they are drawn. Mismatches are down by about 60%.
+- **Enemies** step up kerbs without stopping at them.
+- Net version up: both maps' collision changed.
 
 ## 0.40.75 (Park sweep)
 The owner (2026-12-22): "in the staff tunnel here, there's just like a little area with like no textured place ... you can

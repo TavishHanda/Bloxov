@@ -335,6 +335,8 @@ def build_south(name="south_port"):
             m.box(row["pos"], row["size"], lambda n, mid, q: None if n[1] < -0.7 else "rip_steel_in")
         elif kind == "slip_deck":
             m.box(row["pos"], row["size"], lambda n, mid, q: "rip_deck" if n[1] > 0.7 else "rip_steel_in")
+        elif kind == "scaffold" and row["pitch"]:  # (2026-12-22, owner: stairs where stairs make sense) the climb to the half deck
+            R.stair_flight(m, row, "rq_plank", "rq_crate")
         elif kind == "scaffold":
             m.box(row["pos"], row["size"], Q.plank_style, yaw=row["yaw"], pitch=row["pitch"])
         elif kind == "post":

@@ -83,10 +83,12 @@ func _check_stuck(delta: float, desired: Vector3) -> void:
 		_stuck_time += delta
 	else:
 		_stuck_time = maxf(_stuck_time - delta * 2.0, 0.0)
+	var stepping := _stuck_time > KERB_TIME and _stuck_time - delta * _lod_scale <= KERB_TIME   # (one early try, once)
 	if _stuck_time > HELD_UP_TIME:
 		_pass_door()
-		if is_on_floor() and _step_up(want.normalized()):
-			_stuck_time = 0.0
+		stepping = true
+	if stepping and is_on_floor() and _step_up(want.normalized()):
+		_stuck_time = 0.0
 	if _stuck_time < 1.5:
 		return
 	_stuck_time = 0.0
@@ -114,6 +116,8 @@ func _check_stuck(delta: float, desired: Vector3) -> void:
 
 ## Getting nowhere this long (seconds): it deals with a door (_pass_door) or a kerb (_step_up) in its way.
 const HELD_UP_TIME := 0.4
+## ...but it tries a kerb almost at once (0.40.76: kerbs and road edges are solid now, and it stopped at each of them).
+const KERB_TIME := 0.04
 ## The highest kerb or platform edge it steps onto: what the walkable area's paths go over (NavBaker's 0.25 m climb,
 ## measured in 0.25 m layers).
 const STEP_HEIGHT := 0.45
@@ -123,22 +127,27 @@ const STEP_HEIGHT := 0.45
 ## against it, give up and wander off. True if it did.
 func _step_up(dir: Vector3) -> bool:
 	_lod_glide_finish()   # (from where its slow step took it, not halfway along the glide)
-	var up := Vector3(0, STEP_HEIGHT + 0.05, 0)
-	if _path.size() < 2 or not test_move(global_transform, dir * 0.15) or test_move(global_transform, up):
+	if _path.size() < 2 or not test_move(global_transform, dir * 0.15):
 		return false
-	var raised := global_transform.translated(up)
-	if test_move(raised, dir * 0.2):
-		return false   # (a wall, not a step)
-	var down := KinematicCollision3D.new()
-	if not test_move(raised.translated(dir * 0.2), -up, down) or down.get_normal().y < 0.9:
-		return false
-	var spot := raised.translated(dir * 0.2).origin + down.get_travel()
-	# (onto the walkable area only, not up on a table or a crate)
-	var walkable := AINav.closest(self, spot)
-	if spot.y - global_position.y < 0.05 or _flat(walkable - spot).length() > 0.5 or absf(walkable.y - spot.y) > 0.6:
-		return false
-	global_position = spot
-	return true
+	for height: float in [0.2, STEP_HEIGHT + 0.05]:   # (a low try first: a doorway has no room over its head for more)
+		var up := Vector3(0, height, 0)
+		var raised := global_transform.translated(up)
+		if test_move(global_transform, up):
+			return false
+		for reach: float in [0.2, 0.4]:   # (further in when it meets the edge at a slant and would land on its corner)
+			if test_move(raised, dir * reach):
+				break   # (a wall, not a step, at this height)
+			var down := KinematicCollision3D.new()
+			if not test_move(raised.translated(dir * reach), -up, down) or down.get_normal().y < 0.9:
+				continue
+			var spot := raised.translated(dir * reach).origin + down.get_travel()
+			# (onto the walkable area only, not up on a table or a crate)
+			var walkable := AINav.closest(self, spot)
+			if spot.y - global_position.y < 0.015 or _flat(walkable - spot).length() > 0.5 or absf(walkable.y - spot.y) > 0.6:
+				return false
+			global_position = spot
+			return true
+	return false
 
 
 ## Walking into a door and getting nowhere. Its paths ignore doors, so along a wall they can run into a leaf standing

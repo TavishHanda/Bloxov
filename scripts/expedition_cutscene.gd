@@ -1,6 +1,6 @@
 class_name ExpeditionCutscene
 extends Node3D
-## The expedition's ending (0.38.0, owner 2026-11-20: "some cool animation/cutscene of u leaving"; remade 0.40.76, owner
+## The expedition's ending (0.38.0, owner 2026-11-20: "some cool animation/cutscene of u leaving"; remade 0.40.77, owner
 ## 2026-12-22: beating the game deserves a proper one, with "a little bit of that safe haven... a bunch of NPCs...
 ## a market"). About 40 seconds in five shots, then the end card:
 ##   1 the truck rolls out of the garage at dawn, the crew waving it off   2 down the ramp into the sea
