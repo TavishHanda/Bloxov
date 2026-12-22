@@ -17,6 +17,18 @@ this is the first (planned routes and starts farther apart on Riptide and the Pa
 - Now about 11 hits a fight and 13 wins in 96.
 - Bloxov has the same aim as any AI PMC, so he gets it too; how he fights is unchanged.
 
+## 0.40.93 (Room service)
+The owner (2026-12-22) picked "all eight bad ones" for the stairs and "hotel and ship" for the long halls. The park's half:
+- **Three more stairs with a way out halfway**: the Lift Hill (a catwalk under the climbing track), the Sky Wheel's tower and
+  the clock tower (a landing outside). Each has a ladder to the ground.
+- **The hotel's lobby is open through every floor**, with a grand stair up the middle: over the fountain to the first floor, on
+  to the second, back to the third, and a gallery round it on each.
+- **The hotel's corridors bend**: upstairs they step sideways four times, on the ground floor once in each wing. The longest
+  corridor view was 170 m on every floor; now 36 m upstairs and 57 m on the ground floor.
+- Eight deep suites, a linen store and an ice room on each floor. As many loot spots as before. Lamps in the
+  corridors, rooms and galleries: it was dark in there.
+- Net version 58 (the map's shape and routes).
+
 ## 0.40.92 (The Works)
 The owner (2026-12-22): "The tunnel in the park is so bad, dont make it just one big ass long hallway give it some depth to it,
 have rooms, multiple routes", and "the stairway loops are bad game design". Picked The Works and the open decks from pictures.

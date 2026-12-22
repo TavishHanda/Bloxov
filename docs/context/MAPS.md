@@ -91,5 +91,9 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
   reaches underground sets `UNDERGROUND = True`. Things built later take a fixed `grouped(name, gid)` and signs go in
   `LATE_SIGNS`: a shifted group number renames booths and shops, a shifted sign sheet breaks every model not redrawn.
   `OLD_CLEAR` keeps the lawns' dressing where it was.
+- The hotel (0.40.93): `_hotel_floor()` lays out each upper floor (corridor cells `C`, the lobby's galleries `H`, a letter of its
+  own per room), `_atrium()` the open lobby and its stair, `ceiling_lamps()` in `make_park_hotel.py` its lamps. A half wall that
+  leaves under about 2 m of a corridor cuts the AI off: bend the corridor instead.
+- `way_down()` is a stair's halfway door: a railed landing and a ladder to the ground.
 - The Drop Tower's stages (`_tower_core`): the AI needs each deck's doorway about as wide as the core (narrower ones fell out of the
   navigation bake), and old hitboxes stay in `park_shapes.json` until the model is redrawn: redraw before judging a route.
