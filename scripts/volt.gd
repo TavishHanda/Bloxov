@@ -13,7 +13,7 @@ extends Scav
 ## player and repositions fast, don't want him standing still on the edge getting sniped"): at a lookout he stands back by
 ## the stair core, where the deck hides him from below. Calm, he steps up to the rail only now and then for a short look;
 ## in a fight only when his next shot is ready, never still, and after each shot he runs to another lookout.
-## Fair warning: his scope glints the whole time he aims and he holds aim a second before firing (aim_time); losing
+## Fair warning: he holds aim a second before firing (aim_time). No scope glint (0.40.82, owner: harder to spot); losing
 ## sight of you starts that second again. Someone close (sidearm_range): he draws his pistol and backs off to the far
 ## side, firing. Head hits do head_mult (75 x 2). Online the server runs him; puppets are this scene too (net_kind 7)
 ## and get his pistol from NET_SIDEARM. Without spots (no tower on the map) he just holds the perch he starts on.

@@ -32,7 +32,7 @@ var revive_target: RemotePlayer = null
 var revive_progress := 0.0
 ## Who we told the server we're reviving (0 = nobody).
 var _reviving_peer := 0
-## Tapping F by a downed teammate (0.40.82): a moment before it can start again, so it can't flood the server.
+## Tapping F by a downed teammate (0.40.84): a moment before it can start again, so it can't flood the server.
 const REVIVE_REST := 0.5
 var _revive_rest := 0.0
 ## After a revive, F has to be let go before the next one starts.

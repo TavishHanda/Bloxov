@@ -75,6 +75,8 @@ func _small_name(text: String) -> void:
 	if _name_label.autowrap_mode == TextServer.AUTOWRAP_OFF:
 		while font_size > 8 and f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > _name_label.size.x:
 			font_size -= 1
+		if f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > _name_label.size.x:
+			_name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_name_label.add_theme_font_override("font", f)
 	_name_label.add_theme_font_size_override("font_size", font_size)
 	_name_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.8))
@@ -105,13 +107,14 @@ func _draw_wear(inner: Rect2) -> void:
 		draw_rect(Rect2(bar.position, Vector2(roundf(bar.size.x * left), bar.size.y)), Color(1.0, 0.3, 0.2).lerp(Color(0.45, 0.9, 0.35), left))
 
 
-## The picture fills the tile; a rotated item's picture turns with it (a quarter turn clockwise).
+## The picture is as big as fits without stretching (a body's gun slot is 4×2 whatever the gun: a 4×1 Mauler was
+## drawn twice as tall, 0.40.82); a rotated item's picture turns with it (a quarter turn clockwise).
 func _draw_icon(room: Rect2) -> void:
 	if not stack.rotated:
-		draw_texture_rect(_icon, room, false)
+		draw_texture_rect(_icon, ItemIcons.fit(_icon, room), false)
 		return
 	draw_set_transform(Vector2(room.end.x, room.position.y), PI * 0.5)
-	draw_texture_rect(_icon, Rect2(Vector2.ZERO, Vector2(room.size.y, room.size.x)), false)
+	draw_texture_rect(_icon, ItemIcons.fit(_icon, Rect2(Vector2.ZERO, Vector2(room.size.y, room.size.x))), false)
 	draw_set_transform(Vector2.ZERO)
 
 

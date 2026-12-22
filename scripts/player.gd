@@ -44,6 +44,8 @@ const JUMP_BUFFER := 0.2
 const COYOTE_TIME := 0.12
 const STEP_HEIGHT := 0.6
 const STEP_HOLD := 0.15
+## Walking off something no taller than this (a kerb, a stair, rubble) isn't a landing: no camera dip, no thud.
+const STEP_DOWN := 0.45
 const SLOW_LANDING_SPEED := 5.0
 ## On the game server, each player in a raid is a proxy: a body the AI can see, hear, shoot and bash, moved by the
 ## states their game sends (apply_net_state). No input, camera, profile or physics of its own. Set before adding.
@@ -554,7 +556,9 @@ func _physics_process(delta: float) -> void:
 	_step_up(horizontal, delta)
 
 	# Landing (0.18.3: an ordinary jump doesn't slow you down after; a drop from higher still does).
-	if is_on_floor() and not _was_on_floor and _fall_speed > 2.0:
+	# (0.40.82, playtest: the camera jumped on every slight height change) a jump counts its cooldown down from 10.
+	var small_drop := _jump_cooldown_left <= jump_cooldown and _last_floor_y - global_position.y <= STEP_DOWN
+	if is_on_floor() and not _was_on_floor and _fall_speed > 2.0 and not small_drop:
 		if _fall_speed > SLOW_LANDING_SPEED:
 			_landing_left = landing_slowdown_time
 		_landing_dip = clampf(_fall_speed * 0.02, 0.03, 0.15)
@@ -658,6 +662,9 @@ func _step_up(horizontal: Vector3, delta: float) -> void:
 	if rise > 0.3 and test_move(global_transform.translated(Vector3.UP * (rise + 0.04)), horizontal.normalized() * 0.2):
 		return
 	global_position.y += rise
+	# (0.40.82: the view is drawn between the last two physics steps, so the step's start moves up too. Without this the
+	# rise was taken off twice and the camera dropped under you for a frame at every kerb and stair.)
+	_tick_from.y += rise
 	_step_ease += rise   # (the eyes follow over a moment: walking up over rubble, not popping up onto it)
 	velocity = Vector3(horizontal.x, 0.0, horizontal.z)
 	_step_hold_left = STEP_HOLD   # (walk on over the edge at that height, as if on the floor)

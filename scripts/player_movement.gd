@@ -38,7 +38,7 @@ var _vault_tilt := 0.0
 var is_crouching := false
 ## Lying prone (is_crouching stays true too, so everything quiet/steady about crouching applies).
 var is_prone := false
-## Switching stance takes a moment, longer the more you spam it (0.40.82, owner picked it). Only what you press is
+## Switching stance takes a moment, longer the more you spam it (0.40.84, owner picked it). Only what you press is
 ## held back: going down, a ladder, a vault or the water change your stance at once.
 enum { STAND, CROUCH, PRONE }
 ## Seconds until you can switch again: crouching or standing up from it, going prone, getting up from prone.
@@ -726,8 +726,8 @@ func _update_camera_motion(delta: float, shake: float) -> void:
 	_vault_tilt = lerpf(_vault_tilt, vault_target, minf(delta * 14.0, 1.0))
 	bob.y -= _vault_tilt * 0.08
 	_cam_bob = _cam_bob.lerp(bob, minf(delta * 12.0, 1.0))
-	_step_ease = minf(_step_ease, 0.7)
-	_step_ease = move_toward(_step_ease, 0.0, delta * maxf(_step_ease * 9.0, 0.6))
+	_step_ease = clampf(_step_ease, -0.7, 0.7)
+	_step_ease = move_toward(_step_ease, 0.0, delta * maxf(absf(_step_ease) * 9.0, 0.6))
 	camera.position = _cam_bob - Vector3(0.0, _step_ease, 0.0)
 
 	var tilt := deg_to_rad(-_move_input.x * strafe_tilt) + deg_to_rad(4.0) * _vault_tilt

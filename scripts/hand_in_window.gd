@@ -193,6 +193,7 @@ func _tile(stack: ItemStack, count: int, action: Callable, enabled: bool) -> But
 	var tile := Button.new()
 	tile.text = ItemDB.display_name(stack.id) + ("\nx%d" % count if count > 1 else "")
 	tile.custom_minimum_size = TILE
+	tile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tile.clip_text = true
 	tile.focus_mode = Control.FOCUS_NONE
 	tile.disabled = not enabled

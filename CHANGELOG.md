@@ -7,7 +7,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.40.82 (No more spam)
+## 0.40.84 (No more spam)
 The owner (2026-12-22): "make sure there's a system to prevent glitches from spamming any button too much". Nothing
 plays differently at normal speed (apart from stances), and nothing changes for the server.
 - **Crouch and prone get slower the more you spam** (owner picked it over a stamina cost): you can switch again after
@@ -23,6 +23,17 @@ plays differently at normal speed (apart from stances), and nothing changes for 
   server. The extra reports are no longer sent.
 - **Reviving:** tapping F by a downed teammate could make the server miss the revive. Starting again now waits half a
   second.
+
+## 0.40.82 (Playtest fixes)
+From the owner's playtest list (2026-12-22).
+- A gun on a body's loot screen keeps its shape: the Mauler and other one-row guns were drawn twice as tall.
+- Descriptions that didn't match: the Brawler no longer says it fires as fast as you click; Sniper Rounds list the
+  Arclight; the Holy Grail and Graphics Card no longer claim to beat things they don't; Med Parts sell to Supreme.
+- Names too long for their space (the stash upgrade at The Big Don, rows in crafting, the locker and quests) wrap onto
+  a second line instead of being cut off.
+- Volt's scope no longer glints. Ordinary snipers' still do.
+- The camera no longer drops for a moment each time you step up a kerb, stair or lump of rubble, and stepping down one
+  no longer dips the view or thuds like a landing.
 
 ## 0.40.81 (Guns follow the aim)
 The owner (2026-12-22): "the guns can tilt up and down, but like make sure it works properly".

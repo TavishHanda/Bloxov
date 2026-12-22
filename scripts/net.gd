@@ -169,7 +169,7 @@ var wallet := {}
 var wallet_tester := false
 var issued_kit := {}
 var _pending_account: Array = []
-## Client, against button spam (0.40.82, owner): the server drops requests over its rate limit (NetGuard.RATES), so a
+## Client, against button spam (0.40.84, owner): the server drops requests over its rate limit (NetGuard.RATES), so a
 ## PvP stash change could be lost for good by clicking fast. Changes go at once until SAVE_BURST in a row, then
 ## SAVE_RATE a second, the newest standing for all that waited ("save" allows 3 a second, 10 in a row).
 const SAVE_BURST := 8.0
