@@ -8283,7 +8283,7 @@ func _section_online_loot() -> void:
 	_check(not is_instance_valid(shown), "and goes when the server's does")
 	# Opening: the screen shows the server's contents; closing it lets the container go.
 	var local_crate := net_raid.find_container("Crate0")
-	net_raid._asked = local_crate
+	net_raid._asks = [["Crate0", Time.get_ticks_msec()]]
 	net_raid.on_container_opened("Crate0", [4, 3, [["gold_watch", 1, 0, 0, false, 0]]])
 	_check(loot_ui.visible and loot_ui.container == local_crate and local_crate.grid.count_of("gold_watch") == 1,
 		"the loot screen opens with the server's contents")
@@ -8297,11 +8297,12 @@ func _section_online_loot() -> void:
 	_check(net_raid._open == null and not net_raid._dirty, "closing the screen lets the container go")
 	# A late answer about a container we've already left for another isn't opened (letting it go again dropped the new one).
 	var other_box := LootContainer.spawn_bag(main, player.global_position, "Test Bag", [])
-	net_raid._asked = other_box
+	net_raid._asks = [["Crate0", Time.get_ticks_msec()], [String(other_box.name), Time.get_ticks_msec()]]
 	net_raid.on_container_opened("Crate0", [4, 3, []])
-	_check(net_raid._open == null and net_raid._asked == other_box and not loot_ui.visible, "a late answer about another container is left alone")
-	net_raid._asked = null
+	_check(net_raid._open == null and net_raid._asks.size() == 1 and net_raid._asks[0][0] == String(other_box.name) and not loot_ui.visible, "a late answer about another container is left alone")
+	net_raid._asks.clear()
 	other_box.queue_free()
+	await _check_late_answer(net_raid, server, world, c1, got[c1]["opened"])
 
 	# Take something out and drop it at once (0.38.13: a gold watch vanished while swapping backpacks): the game sends
 	# the loot move before the drop, so the server knows it's carried and the drop isn't refused.
@@ -14625,6 +14626,76 @@ func _section_raid_prep() -> void:
 	RaidPrep.release()
 	_check(not RaidPrep.ready_for(MAP), "and lets go when told")
 	RaidPrep.always = false
+
+
+## 0.40.69 (a playtester's medium backpack and all its loot vanished): the open key pressed twice on a slow connection.
+## The body is really on the server, and what the raid's screen does to it goes there through `c`. The server's second
+## answer must never undo a backpack swap made since the first, and nothing may be lost or doubled.
+func _check_late_answer(net_raid: NetRaid, server: Network, world: RaidWorld, c: Network, answers: Dictionary) -> void:
+	var real := LootContainer.spawn_bag(world.raid, server._player_states[c.multiplayer.get_unique_id()][0], "Rival's Body",
+		[ItemStack.new("backpack_small"), ItemStack.new("bandage")], 0.0, true)
+	await _frames(4)
+	var id := String(real.name)
+	net_raid.on_bag_spawned(id, player.global_position, 0.0, "Rival's Body", 0.0)
+	var shown := net_raid.find_container(id)
+	var worn := inv.equipment.duplicate()
+	var worn_pack := inv.backpack
+	inv.equipment["backpack"] = null
+	inv.backpack = null
+	inv.equip("backpack", ItemStack.new("backpack_medium"))
+	inv.backpack.add("phone")
+	inv.backpack.add("gold_watch")
+	var peer: int = c.multiplayer.get_unique_id()
+	for item: String in ["backpack_medium", "phone", "gold_watch"]:   # (the server counts them as ours)
+		server._carried[peer][item] = int(server._carried[peer].get(item, 0)) + 1
+	# Every backpack, phone and watch on us and on the server's body.
+	var tally := func() -> Array:
+		return ["backpack_medium", "backpack_small", "phone", "gold_watch"].map(func(item: String) -> int:
+			var n := real.all_grids().reduce(func(sum: int, g: GridInventory) -> int: return sum + g.count_of(item), 0) as int
+			for stack: ItemStack in [inv.equipped("backpack")] + inv.backpack.stacks:
+				n += stack.count if stack.id == item else 0
+			return n)
+	var before: Array = tally.call()
+	answers.erase(id)
+	c.open_container(id)
+	await _until(func() -> bool: return answers.has(id))
+	var first: Array = answers[id]
+	# Pressed twice: asked once.
+	net_raid._asks = [[id, Time.get_ticks_msec()]]
+	_check(net_raid._answered(id) and not net_raid._answered(id), "one answer for each time we ask")
+	# (a body, asked for, left for a crate, then asked for again: its first answer opens nothing)
+	net_raid._asks = [[id, Time.get_ticks_msec()], ["Crate0", Time.get_ticks_msec()], [id, Time.get_ticks_msec()]]
+	net_raid.on_container_opened(id, first)
+	_check(not loot_ui.visible and net_raid._open == null, "an answer we've asked again since opens nothing")
+	net_raid.on_container_opened("Crate0", [4, 3, []])
+	_check(not loot_ui.visible, "nor does the crate's in between")
+	net_raid.on_container_opened(id, first)
+	_check(loot_ui.visible and loot_ui.container == shown and net_raid._asks.is_empty(), "the last answer opens the body")
+	loot_ui.swap_backpacks()
+	c.update_container(id, LootContainer.grids_data(net_raid._open_grids))
+	await _frames(6)
+	_check(real.worn_pack().id == "backpack_medium" and real.pack.count_of("gold_watch") == 1 and inv.equipped("backpack").id == "backpack_small"
+		and tally.call() == before, "online, the medium backpack goes on the body with its loot, the small one on us (%s)" % [tally.call()])
+	# Somebody else takes a look: it's all there for them too (it's the server's body).
+	loot_ui.close()
+	net_raid._update_open_container()
+	net_raid._asks = [[id, Time.get_ticks_msec()]]
+	net_raid.on_container_opened(id, real.net_data())
+	loot_ui.swap_backpacks()
+	c.update_container(id, LootContainer.grids_data(net_raid._open_grids))
+	await _frames(6)
+	_check(inv.equipped("backpack").id == "backpack_medium" and inv.backpack.count_of("phone") == 1 and inv.backpack.count_of("gold_watch") == 1
+		and real.worn_pack().id == "backpack_small" and tally.call() == before, "put back on, it still has everything in it (%s)" % [tally.call()])
+	loot_ui.close()
+	net_raid._update_open_container()
+	c.close_container()
+	inv.equipment["backpack"] = null
+	inv.backpack = null
+	inv.equipment = worn
+	inv.backpack = worn_pack
+	shown.free()
+	world.raid.remove_child(real)
+	real.queue_free()
 
 
 ## Swapping backpacks with a body (0.38.9, owner): you see what's in a body's backpack, and dragging its backpack onto
