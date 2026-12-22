@@ -48,6 +48,8 @@ signal bot_killed_by_ai(bot: String, killer: String, player: int)
 ## Loot (0.7.9): a bag appeared (a body, dropped items) or went (emptied). Network tells everyone in the raid.
 signal bag_spawned(id: String, pos: Vector3, yaw: float, title: String, search: float)
 signal bag_removed(id: String)
+## A dropped item (GroundItem) appeared, or someone took some of it (then `peer` is who, and knows): `data` is its stack.
+signal ground_item(id: String, pos: Vector3, yaw: float, data: Array, peer: int)
 ## A key door was unlocked (0.14.0): Network tells everyone in the raid.
 signal door_opened(id: String)
 ## A map switch was thrown (0.33.8, Riptide's sub bay power): its switch_id.
@@ -144,6 +146,9 @@ func _announce_bag(bag: LootContainer) -> void:
 		return
 	bag.name = "Bag%d" % _next_bag
 	_next_bag += 1
+	if bag is GroundItem:
+		ground_item.emit(String(bag.name), bag.global_position, bag.rotation.y, (bag as GroundItem).synced, 0)
+		return
 	bag_spawned.emit(String(bag.name), bag.global_position, bag.rotation.y, bag.display_name, bag.search_time)
 
 
@@ -209,7 +214,51 @@ func container(id: String) -> LootContainer:
 	var node := raid.get_node_or_null("Loot/" + id)
 	if node == null:
 		node = raid.get_node_or_null(id)
-	return node as LootContainer
+	return node as LootContainer if not node is GroundItem else null   # (those aren't opened: change_ground)
+
+
+## A dropped item by id, or null.
+func item_on_ground(id: String) -> GroundItem:
+	if id.is_empty() or id.contains("/") or id.contains(".."):
+		return null
+	var item := raid.get_node_or_null(id) as GroundItem
+	return item if item != null and not item.is_queued_for_deletion() else null
+
+
+## Things a player dropped (stack data): each lies on the ground in front of them as itself (0.40.91).
+func drop_items(feet: Vector3, forward: Vector3, data: Array) -> void:
+	for entry in data:
+		var stack := GridInventory.data_stack(entry)
+		if stack != null:
+			GroundItem.lay(raid, GroundItem.spot_for(raid, feet, forward, stack.id), stack)
+
+
+## A player took some or all of dropped item `item`, or changed it: from `before` to `after` (GroundItem.data_of; [] =
+## all taken). `carried`: what they carry, updated. Returns "" if it's done, "late" if it isn't as they saw it any more
+## (someone was quicker), or the id of a thing they put on it without having it.
+func change_ground(peer: int, item: GroundItem, before: Array, after: Array, carried: Dictionary) -> String:
+	if before != item.synced:
+		return "late"
+	var now := GridInventory.data_stack(after) if not after.is_empty() else null
+	if not after.is_empty() and (now == null or now.id != item.stack.id):
+		return "late"
+	var next := GridInventory.data_stack(item.synced)
+	if now != null:
+		next.count = now.count
+		GroundItem.copy_changes(now, next)
+		next.found = next.found and now.found
+	var next_data := GroundItem.data_of(next) if now != null else []
+	var made_up := NetGuard.move_items(carried, NetGuard.count_stacks([item.synced], {}), NetGuard.count_stacks([next_data], {}))
+	if made_up != "":
+		return made_up
+	var id := String(item.name)
+	if now == null:
+		item.queue_free()
+		bag_removed.emit(id)
+	else:
+		item.update(next_data)
+		ground_item.emit(id, item.global_position, item.rotation.y, item.synced, peer)
+	return ""
 
 
 ## A player opens a container: its contents if they get it, or null if someone else has it open.
@@ -361,9 +410,9 @@ func ai_throws_grenade(thrower: Node3D, from: Vector3, vel: Vector3) -> void:
 	ai_grenade.emit(from, vel)
 
 
-## A bag of items (a dead player's body, things a player dropped) at `pos`. A body gets gear slots.
-## `pack`: a body's backpack contents (stack data, 0.38.9).
-func drop_bag(pos: Vector3, title: String, data: Array, body := false, pack := []) -> void:
+## A dead player's body at `pos`, with its gear slots.
+## `pack`: the body's backpack contents (stack data, 0.38.9).
+func drop_body(pos: Vector3, title: String, data: Array, pack := []) -> void:
 	var contents := []
 	for entry in data:
 		var stack := GridInventory.data_stack(entry)
@@ -376,12 +425,7 @@ func drop_bag(pos: Vector3, title: String, data: Array, body := false, pack := [
 			pack_contents.append(stack)
 	if contents.is_empty() and pack_contents.is_empty():
 		return
-	# (onto the pile already there, unless someone has it open: 0.15.16)
-	var pile := LootContainer.pile_near(raid, pos) if not body else null
-	if pile != null and not locks.has(String(pile.name)):
-		pile.add_to_pile(contents)
-	else:
-		LootContainer.spawn_bag(raid, pos, title, contents, 0.0, body, pack_contents)
+	LootContainer.spawn_bag(raid, pos, title, contents, 0.0, true, pack_contents)
 
 
 ## A bot's start point counts the AI spawn spots this close to it (0.36.5), and only points at most BOT_CALM_SLACK

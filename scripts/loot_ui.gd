@@ -23,7 +23,7 @@ const PICKUP_SOUND := preload("res://audio/mag_in.wav")   # (loading and unloadi
 ## The PMC body every playable character is built on (the tests measure it).
 const CHARACTER_MODEL := preload("res://assets/models/characters/pmc.glb")
 const PIXEL_MODEL_SCRIPT := preload("res://scripts/pixel_model.gd")
-enum MenuAction { USE, SPLIT, DROP, EQUIP, UNEQUIP, BIND, UNBIND, SELL, GROUND, LOAD, UNLOAD, REPAIR }
+enum MenuAction { USE, SPLIT, DROP, EQUIP, UNEQUIP, BIND, UNBIND, SELL, GROUND, LOAD, UNLOAD, REPAIR, TAKE }
 ## Menu ids past the actions: take attachment slot i off the gun (DETACH + i), put the attachment on your primary
 ## (ATTACH) or secondary (ATTACH + 1).
 const DETACH := 100
@@ -43,6 +43,11 @@ var container: LootContainer = null:
 			if is_instance_valid(value):
 				value.set_open(true)
 		container = value
+## Raid: the dropped items near you (0.40.91), shown opposite your inventory, or under what you're looting.
+var ground: GroundList = null
+var _ground_wait := 0.0
+var _ground_shown := false
+const GROUND_EVERY := 0.15
 ## Hideout: the stash shown opposite your inventory (when there's no container).
 var stash: GridInventory = null
 ## Hideout: if set, right-click offers "Sell"; called with (grid, stack).
@@ -110,6 +115,9 @@ var _info_box: Control
 func _init(owner_player: Player, owner_inventory: Inventory = null) -> void:
 	player = owner_player
 	inventory = owner_inventory if owner_inventory != null else owner_player.inventory
+	if player != null:
+		ground = GroundList.new(player)
+		ground.resized.connect(func() -> void: _rebuild_layout.call_deferred())
 	visible = false
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -137,6 +145,7 @@ func open_for(target: LootContainer) -> void:
 	if player != null:
 		player.interactor.blocked = true
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		ground.refresh()
 	_rebuild_layout()
 
 
@@ -224,6 +233,7 @@ func close(recapture := true) -> void:
 	container = null
 	_clear_views()
 	if player != null:
+		ground.clear()
 		player.interactor.blocked = false
 		if recapture and not player.controls_locked() and not TouchInput.active:   # (touch: no mouse to take)
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -243,6 +253,33 @@ func _process(delta: float) -> void:
 		_close_menu()
 		container = null
 		_rebuild_layout()
+	# What lies near you as you walk (0.40.91).
+	_ground_wait -= delta
+	if _ground_wait <= 0.0:
+		_ground_wait = GROUND_EVERY
+		_look_at_ground()
+
+
+func _look_at_ground() -> void:
+	ground.refresh()
+	if _has_container() and _ground_shown == ground.grid.is_empty():
+		_rebuild_layout()   # (under a container the list is only there when something is)
+
+
+## True for the list of dropped items near you.
+func _is_ground(grid: GridInventory) -> bool:
+	return ground != null and grid == ground.grid
+
+
+## Everything on the list that you have room for (0.40.91, owner: "loot it all together").
+func take_all_from_ground() -> void:
+	_cancel_drag()
+	var full := false
+	for stack: ItemStack in ground.grid.stacks.duplicate():
+		quick_move(ground.grid, stack)
+		full = full or ground.grid.stacks.has(stack)
+	if full:
+		_no_room(true)
 
 
 ## True while a container is open (and still exists).
@@ -422,14 +459,14 @@ func _merge_target(stack: ItemStack, grid: GridInventory, cell: Vector2i) -> Ite
 ## Shift+click: send a stack straight to the other side (container or stash <-> your inventory).
 func quick_move(grid: GridInventory, stack: ItemStack) -> void:
 	var others := other_grids()
-	if others.is_empty():
+	if others.is_empty() and not _is_ground(grid):
 		return
 	if _body_pack_full(grid):
 		# (a body's full backpack: it comes to you contents and all, swapping with yours, 0.38.9)
 		equip_from_grid(grid, stack, "backpack")
 		return
 	# Shift+clicking something in the container/stash sends it to you, and vice versa.
-	var to_player := others.has(grid)
+	var to_player := others.has(grid) or _is_ground(grid)
 	var destinations: Array[GridInventory] = inventory.grids() if to_player else others
 	# Gear goes straight into an empty equipment slot.
 	var slot := ItemDB.equip_slot(stack.id)
@@ -684,6 +721,8 @@ func _after_move(id := "") -> void:
 		container.fit_pack()
 		if size != Vector2i(container.pack.width, container.pack.height):
 			_rebuild_layout.call_deferred()
+	if ground != null:
+		ground.sync()
 	_remove_if_emptied()
 	_update_labels()
 
@@ -1136,7 +1175,10 @@ func open_menu(grid: GridInventory, stack: ItemStack) -> void:
 				_menu.add_item("Attach to " + ItemDB.display_name(gun.id), ATTACH + i)
 	if stack.count > 1:
 		_menu.add_item("Split", MenuAction.SPLIT)
-	_add_drop_entry(other_grids().has(grid))
+	if _is_ground(grid):
+		_menu.add_item("Take", MenuAction.TAKE)
+	else:
+		_add_drop_entry(other_grids().has(grid))
 	_add_repair_entry(stack)
 	if sell_handler.is_valid():
 		_menu.add_item("Sell for %s" % ItemDB.money(price_handler.call(stack)), MenuAction.SELL)
@@ -1225,6 +1267,8 @@ func _on_menu(action: int) -> void:
 				_remove_if_emptied()   # (that was the last thing in the bag)
 		MenuAction.SPLIT:
 			split_stack(grid, stack)
+		MenuAction.TAKE:
+			quick_move(grid, stack)
 		MenuAction.DROP:
 			drop_stack(grid, stack)
 		MenuAction.GROUND:
@@ -1437,8 +1481,11 @@ func _restore_scroll(scroll: ScrollContainer, value: int) -> void:
 ## Right column: the open container, or the stash in the hideout (hidden if neither).
 func _build_other_column() -> void:
 	var other := other_grid()
-	_other_panel.visible = other != null
+	_ground_shown = false
+	_other_panel.visible = other != null or ground != null
 	if other == null:
+		if ground != null:
+			_build_ground(_other_box, true)
 		return
 	if other == stash:
 		# Title, and a SORT button (0.15.16, owner: auto sort), big enough to tap.
@@ -1507,6 +1554,7 @@ func _build_other_column() -> void:
 		scroll.add_child(list)
 		if container.gear.is_empty():
 			_add_view(list, other)
+			_build_ground(list, false)
 			return
 		# A body: its loadout, then its pockets (owner, 0.11.13). A player's body killed by another player: their
 		# dog tag in its own slot on top (0.15.28, owner).
@@ -1519,6 +1567,37 @@ func _build_other_column() -> void:
 			_add_view(list, container.pack, _pack_cell(container.pack))
 		list.add_child(_section("Pockets"))
 		_add_view(list, other)
+		_build_ground(list, false)
+
+
+## The dropped items near you: the whole column (`alone`), or a part under what you're looting when there are any.
+func _build_ground(box: Container, alone: bool) -> void:
+	if ground == null or (not alone and ground.grid.is_empty()):
+		return
+	_ground_shown = true
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 12)
+	var title := _title("ON THE GROUND") if alone else _section("On the ground")
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+	var take := Button.new()
+	take.name = "TakeAll"
+	take.text = "TAKE ALL"
+	take.focus_mode = Control.FOCUS_NONE
+	take.custom_minimum_size = Vector2(110, 44)
+	style_button(take)
+	take.pressed.connect(take_all_from_ground)
+	header.add_child(take)
+	box.add_child(header)
+	if not alone:
+		_add_view(box, ground.grid)
+		return
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size = Vector2(ground.grid.width * CELL + 14, OTHER_HEIGHT)
+	box.add_child(scroll)
+	_add_view(scroll, ground.grid)
+	_stash_scroll = scroll
 
 
 func _add_slot_view(box: Container, slot: String, cells: Vector2i) -> void:

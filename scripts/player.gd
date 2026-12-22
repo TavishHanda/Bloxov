@@ -718,18 +718,13 @@ func _give_back_heal() -> int:
 	return left
 
 
-## Drops a loose stack just in front of you: on the pile that's there, or in a new bag.
+## Drops a loose stack: it lies on the ground in front of you as itself (GroundItem, 0.40.91).
 func drop_on_ground(stack: ItemStack) -> void:
 	if Network.main.in_online_raid():
-		# Online, the server makes the bag (so everyone sees the same one).
+		# Online, the server puts it there (so everyone sees the same one).
 		Network.main.drop_items([GridInventory.stack_data(stack)])
 		return
-	var at := global_position - global_basis.z * 0.8
-	var pile := LootContainer.pile_near(self, at)
-	if pile != null:
-		pile.add_to_pile([stack])
-	else:
-		LootContainer.spawn_bag(get_tree().current_scene, at, "Dropped Items", [stack])
+	GroundItem.lay(get_tree().current_scene, GroundItem.spot_for(self, global_position, -global_basis.z, stack.id), stack)
 
 
 ## Key 4 with a grenade bound: pull one out (then click to throw), or put it away if it's already out.
