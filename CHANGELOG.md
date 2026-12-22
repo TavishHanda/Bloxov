@@ -16,7 +16,32 @@ him. Picked the heavy revolver from three looks.
 - Its own reload: the cylinder swings out, rounds go in from behind, it snaps shut.
 - **Volt** draws it instead of a Stinger. He used to fire bursts of 2-4, faster than a player can click that gun. Now it is one
   30-damage shot every 0.65 s, about the same danger. His body has the Jolt half the time, and always the Arclight.
+- Its inventory picture is in the new gun picture style (0.40.85).
 - Net version 55 (new item, trader stock, Volt's sidearm).
+
+## 0.40.87 (Open the box)
+The owner (2026-12-22): the workbench and truck screens "still look super outdated", and Ming's boxes need "an animation
+of a box opening ... to prevent spam and make it more natural". Prices, recipes, odds and the server are unchanged.
+- **The truck:** the truck itself, lit and turnable, with the parts still missing as a faint outline; a card per part with its
+  picture, what it takes as little pictures that fill up, its price and BUILD; the haven's price as a bar; what starts over and
+  what you keep side by side. (`truck_preview.gd`, pictures by `tools/gen_truck_part_icons.gd`)
+- **Workbench:** a tile per recipe that says how many you can make, and the picked one big on the right with its parts, how
+  many to make, and CRAFT. All twelve recipes fit on one screen.
+- **Materials locker:** the same look: a tile per material with how full it is.
+- **Ming's boxes open:** the box rattles, the lid flies back and the item rises out in its rarity's colour, then TAKE IT: about
+  two and a half seconds a box, and no other box can be bought until it's taken. The item is in your stash before the lid moves,
+  so nothing is lost by closing the game. In PvP the box rattles until the server answers. Three boxes, modelled and animated in
+  Blender (`art_source/scripts/make_ming_boxes.py`, `box_opening.gd`).
+- **Fixed:** a built part's "On the truck." was written one letter per line, which pushed the other parts off the screen.
+- `tools/bench_view.gd` takes pictures of all of it.
+
+## 0.40.85 (Gun pictures)
+The owner (2026-12-22) wanted guns in the inventory to match the other items, and picked "A Finished" out of five looks.
+- All 12 guns and 12 attachments have new inventory pictures: the same shapes and colours, with round barrels, screws,
+  ribs, grooves and wood grain. Each attachment tier is its own drawing now, not a recoloured copy. The red dot and holo
+  sight are turned so you see their window.
+- Only the pictures changed. The guns you hold, and everything they do, are the same.
+- Made by `art_source/scripts/make_item_guns.py` (Blender), next to `make_items.py`; `tools/item_models.gd` reads them.
 
 ## 0.40.84 (No more spam)
 The owner (2026-12-22): "make sure there's a system to prevent glitches from spamming any button too much". Nothing
