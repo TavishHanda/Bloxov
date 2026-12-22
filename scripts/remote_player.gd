@@ -426,14 +426,16 @@ func _pose(pitch: float, flags: int, speed: float, delta: float) -> void:
 	pose.prone = _prone
 	pose.downed = _downed
 	pose.dead = _down
-	# Looking up and down tilts the head (owner: the head, not the gun).
+	# Looking up and down tilts the head and the gun (0.40.81, owner; it was only the head).
 	pose.pitch = pitch
+	pose.gun_pitch = pitch
+	pose.slope = asin(clampf(-_tilt.z.y, -1.0, 1.0))
 	pose.aim = move_toward(pose.aim, 1.0 if flags & FLAG_AIM else 0.0, delta * 8.0)
 	pose.sprint = move_toward(pose.sprint, 1.0 if flags & FLAG_SPRINT else 0.0, delta * 6.0)
 	pose.armed = flags & FLAG_ARMED != 0 and pose.climb < 0.5
 	var tuck := 0.0
 	if pose.armed and _prone < 0.5 and _downed < 0.5 and _down < 0.5:
-		tuck = clampf((GUN_REACH - _room_ahead()) / TUCK_SPAN, 0.0, 1.0)
+		tuck = clampf((GUN_REACH * cos(clampf(pitch, -BodyPose.GUN_TILT, BodyPose.GUN_TILT)) - _room_ahead()) / TUCK_SPAN, 0.0, 1.0)
 	pose.tuck = move_toward(pose.tuck, tuck, delta * 6.0)
 	pose.speed = speed if _down < 0.5 else 0.0
 	pose.update(delta)

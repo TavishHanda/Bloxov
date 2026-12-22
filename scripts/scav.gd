@@ -290,6 +290,8 @@ func _process(delta: float) -> void:
 	var in_air := _net_flags & NET_AIR != 0 if puppet else _off_floor()
 	body_pose.air = move_toward(body_pose.air, 1.0 if in_air else 0.0, delta * 8.0)
 	body_pose.thrust = move_toward(body_pose.thrust, -1.0 if _windup_left > 0.0 else (1.0 if _lunge_left > 0.0 else 0.0), delta * 12.0)
+	_gun_slope_left -= delta
+	body_pose.gun_pitch = move_toward(body_pose.gun_pitch, _gun_slope if _gun_slope_left > 0.0 and _gun_up() else 0.0, delta * 6.0)
 	body_pose.crouch = _crouch_amount
 	body_pose.update(delta)
 	var flashing := _hit_flash_time > 0.0
