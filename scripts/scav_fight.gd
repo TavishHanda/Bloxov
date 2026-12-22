@@ -519,6 +519,9 @@ func _try_take_cover(radius := -1.0) -> void:
 	_strafe_to_cover = false
 	_run_and_gun = false
 	_run_check_left = RUN_CHECK
+	_runs_shooting = run_fire > 0.0 and randf() < run_fire
+	_run_burst_left = 0.0
+	_run_quiet_left = randf_range(0.2, 0.5) if _runs_shooting else 0.0
 	_cover_cooldown_left = cover_cooldown
 	if never_cover:
 		return
@@ -628,6 +631,41 @@ const HURT_RUN_SPEED := 1.2
 const HIT_COVER_RADIUS := 4.0
 var _run_check_left := 0.0
 var _run_and_gun := false
+## Bursts on the run (0.40.50, owner: "they can shoot when running away"): on the runs `run_fire` picks, it turns to
+## you for one quick burst (given up after RUN_BURST_TIME s), then turns away and runs for RUN_QUIET s before the next.
+## Not over the last RUN_BURST_MIN meters: it gets in.
+const RUN_BURST_TIME := 1.6
+const RUN_QUIET := Vector2(0.7, 1.2)
+const RUN_BURST_MIN := 2.0
+var _runs_shooting := false
+var _run_burst_left := 0.0
+var _run_quiet_left := 0.0
+
+
+## Whether this is a moment to be turned to you for a burst on its run to cover.
+func _update_run_burst(delta: float, sees: bool, dist: float) -> bool:
+	if not _runs_shooting or _strafe_to_cover:
+		return false
+	if _run_burst_left > 0.0:
+		_run_burst_left -= delta
+		if _run_burst_left > 0.0 and sees and dist <= shoot_range:
+			return true
+		_end_run_burst()
+		return false
+	_run_quiet_left -= delta
+	if (_run_quiet_left > 0.0 or not sees or dist > shoot_range
+			or _flat(_cover_point - global_position).length() <= RUN_BURST_MIN):
+		return false
+	_run_burst_left = RUN_BURST_TIME
+	_run_and_gun = true
+	_fire_timer = aim_time   # (running held it back: the pause since its last burst is long over)
+	return true
+
+
+func _end_run_burst() -> void:
+	_run_burst_left = 0.0
+	_run_quiet_left = randf_range(RUN_QUIET.x, RUN_QUIET.y)
+	_run_and_gun = false
 
 
 ## The closest walkable spot within `radius` (by walking distance) the target can't see; INF if none. Retreating
@@ -761,18 +799,26 @@ func _update_cover(delta: float, sees: bool, to_target: Vector3, dist: float) ->
 		_run_check_left -= delta
 		if _run_check_left <= 0.0:
 			_run_check_left = RUN_CHECK
-			if (not _strafe_to_cover and sees and dist <= shoot_range
+			if (not _strafe_to_cover and not _runs_shooting and sees and dist <= shoot_range
 					and _flat(_cover_point - global_position).length() > run_speed * RUN_FAR_TIME):
 				_strafe_to_cover = true
 				_run_and_gun = true
-		if (_strafe_to_cover or _fires_on_cover_runs()) and sees and dist <= shoot_range:
+		# Or, on the runs it shoots on (0.40.50, owner), a burst at a time, running properly in between.
+		var bursting := _update_run_burst(delta, sees, dist)
+		if (bursting or _strafe_to_cover or _fires_on_cover_runs()) and sees and dist <= shoot_range:
 			if _run_and_gun and _fight_instead(sees, dist) and _flat(_cover_point - global_position).length() > 2.0:
 				_cover_phase = Cover.NONE   # (you came at it: it stops and fights, as on any cover run, 0.14.11)
 				_cover_cooldown_left = cover_cooldown
 				return Vector3.ZERO
 			var strafe := _path_velocity(_cover_point, run_speed * 0.85)
 			_face(to_target, delta)
-			_update_shooting(delta, dist)
+			if bursting and (-global_basis.z).dot(_flat(to_target).normalized()) < 0.85:
+				_hold_fire()   # (still turning round to you)
+			else:
+				var timer := _fire_timer
+				_update_shooting(delta, dist)
+				if bursting and _shots_left <= 0 and _fire_timer > timer:
+					_end_run_burst()   # (burst done: turns and runs)
 			if _flat(_cover_point - global_position).length() < 0.4 or _cover_stuck(strafe):
 				_cover_phase = Cover.HOLDING
 				_cover_hold_left = cover_hold_time
