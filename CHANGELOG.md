@@ -7,6 +7,23 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.52 (Riptide: real stairs, railings that meet)
+The owner: on Riptide "there's a railing on the actual floor and the second floor going out and not actually connecting
+to the ramp"; "a lot more of the ramps to be textured as stairs ... but keep them as a smooth movement"; "the railing on
+the stair itself, make it connect all the way to the top".
+- **Stairs:** every steel and concrete ramp on Riptide is drawn as a flight of stairs with yellow step edges: the
+  ship's decks, drill floor, forecastle, stern and gangway, the moon pool, Site Zero, and every stairwell ashore and
+  aboard. You still walk the same smooth slope (as on Frontlines). Only the wooden boards (the pier's, the barge's, the
+  scaffold) stay ramps.
+- **Railings:** the two boat door stairs had a level guard sticking out over the first 5.5 m; now one rail follows the
+  stair from its foot to the landing and joins the landing's own rail. The stern stair's rails reach the barge plate's.
+  Rails end straight above the top and bottom step instead of leaning past them.
+- **New rail pieces where an edge stopped short of a stair's rail:** the pier door's platform, the landing at the top
+  of Site Zero's inner stair, and hand rails joining the posts down the moon pool (you can see and shoot through those,
+  and vault them).
+- `stair_flight()` in `art_source/scripts/make_riptide.py` draws them all. Navigation re-baked. **Net version 41** (rails
+  are solid, so the server has to have the same map).
+
 ## 0.40.51 (The kill feed names the real killer)
 The owner thought one AI PMC called "Bloxov" was winning every fight: the feed wrote that for every kill no PMC made.
 - **Kill feed:** a PMC killed by an enemy now shows which kind did it ("Scav", "Raider", "Sniper", "Bon", "Raijin"...).

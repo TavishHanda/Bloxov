@@ -8045,6 +8045,21 @@ func _section_riptide() -> void:
 	_check(rain.get_child_count() == 2 and (rain.get_child(1) as AudioStreamPlayer).playing, "the rain falls and is heard")
 	rain.free()
 	_check((load(Look.current) as Look).title != "Storm", "Frontlines keeps its own look")
+	# (0.40.52, owner: "a railing on the actual floor ... not connecting to the ramp") the boat doors' stairs: the rail
+	# follows the stair all the way up, and nothing sticks out level with the landing above it
+	await physics_frame
+	var ship_space := (world.raid as Node3D).get_world_3d().direct_space_state
+	var rail_gaps := []
+	for door_z: float in [-84.0, 44.0]:
+		var way := 1.0 if door_z < 0.0 else -1.0
+		for along: float in [0.5, 3.0, 5.0, 8.0, 14.0]:
+			var stair_y := 1.0 - 5.0 * along / 15.0
+			var at_z := door_z + (2.5 + along) * way
+			for up: float in [0.5, 1.4]:   # (at the rail, and over it: solid there and clear here)
+				var over := PhysicsRayQueryParameters3D.create(Vector3(62.6, stair_y + up, at_z), Vector3(63.6, stair_y + up, at_z), 1)
+				if ship_space.intersect_ray(over).is_empty() == (up < 1.0):
+					rail_gaps.append([at_z, up])
+	_check(rail_gaps.is_empty(), "the boat doors' stairs have one rail from foot to landing (%s)" % [rail_gaps])
 	# Swimming (0.33.6): the sea is deep water with ladders down into it (tools/riptide_swim.gd swims to each one)
 	var swim_zones := world.raid.find_children("Swim*", "Area3D", true, false).filter(func(n: Node) -> bool: return n is SwimZone)
 	var water_ladders := world.raid.find_children("Ladder*", "Area3D", true, false).filter(func(n: Node) -> bool:

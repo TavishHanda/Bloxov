@@ -963,7 +963,7 @@ def build_below(name="below_decks"):
         elif k == "tower_prop":
             R.t_prop(m, row)
         elif k == "ramp":
-            m.box(row["pos"], row["size"], R.ramp_style, yaw=row["yaw"], pitch=row["pitch"])
+            R.stair_flight(m, row, stringers=row["colour"] != "concrete")
         elif k == "cargo":
             cargo(m, row, conts)
             conts += 1
