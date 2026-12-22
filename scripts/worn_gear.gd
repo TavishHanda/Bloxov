@@ -30,7 +30,7 @@ static func pieces() -> Dictionary:
 	PixelModel.make_crisp(root)
 	for node: MeshInstance3D in root.find_children("Gear__*", "MeshInstance3D", true, false):
 		var id := String(node.name).split("__")[1]
-		(_pieces.get_or_add(id, []) as Array).append([String(node.get_parent().name), node.mesh, node.transform])
+		(_pieces.get_or_add(id, []) as Array).append([String(node.get_parent().name), node.mesh, node.position])
 	root.free()
 	return _pieces
 
@@ -70,7 +70,7 @@ static func wear(model: PixelModel, armor: String, helmet: String, pack: String,
 			part.name = "%s%d" % [PREFIX, count]
 			count += 1
 			part.mesh = piece[1] if dyed == Color.WHITE else _dye(piece[1], dyed)
-			part.transform = piece[2]
+			part.position = piece[2]
 			if id == helmet:
 				part.scale = _helmet_scale(model)
 			elif id == pack:

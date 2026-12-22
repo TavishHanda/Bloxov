@@ -136,7 +136,8 @@ var _ease := 0.0
 var _doing := ""
 var _act_w := 0.0
 var _hands := {}
-var _stowed := Transform3D.IDENTITY
+var _stowed_at := Vector3.ZERO
+var _stowed_turn := Quaternion.IDENTITY
 var _prop: MeshInstance3D
 var _mag_rest := Vector3.INF
 
@@ -676,8 +677,10 @@ func _hold(gun: Node3D, lying: float, crawl: float, step := 0.0) -> Dictionary:
 		var by := Transform3D(Basis.from_euler(Vector3(deg_to_rad(turn.x), deg_to_rad(turn.y), deg_to_rad(turn.z))), neck + (stow[0] as Vector3))
 		if lying > 0.5:   # (prone: the gun lies on the ground beside the hands)
 			by = Transform3D(Basis(Vector3.UP, 0.5), Vector3(0.3, 0.08, neck.z - 0.25))
-		_stowed = by if _hands.is_empty() else _stowed.interpolate_with(by, 1.0 - exp(-_frame * 14.0))
-		place = place.interpolate_with(_stowed, smoothstep(0.0, 1.0, _act_w))
+		var soon := 1.0 if _hands.is_empty() else 1.0 - exp(-_frame * 14.0)
+		_stowed_at = _stowed_at.lerp(by.origin, soon)
+		_stowed_turn = _stowed_turn.slerp(by.basis.get_rotation_quaternion(), soon)
+		place = place.interpolate_with(Transform3D(Basis(_stowed_turn), _stowed_at), smoothstep(0.0, 1.0, _act_w))
 	gun.transform = place
 	var side := model.global_basis.x
 	var below := -model.global_basis.y
