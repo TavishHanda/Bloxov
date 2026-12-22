@@ -9094,6 +9094,7 @@ func _section_ai_cleanup() -> void:
 	runner._target = player
 	runner._set_state(Scav.State.ENGAGE)
 	runner._opening = false
+	runner.run_fire = 0.0   # (one of the runs it doesn't pick for bursts)
 	runner._try_take_cover()   # (resets the run's checks)
 	runner.tactic = Scav.Tactic.COVER
 	runner._cover_point = runner.global_position + Vector3(25, 0, 10)
@@ -9109,6 +9110,37 @@ func _section_ai_cleanup() -> void:
 	await _frames(12)
 	_check(runner._cover_phase != Scav.Cover.HOLDING, "holding in cover, it fights when you walk up close")
 	runner.queue_free()
+	# 0.40.50 (owner): on the runs `run_fire` picks it fires short bursts, running properly in between, short runs too.
+	player.teleport_to(player.global_position + Vector3(0, 0, -4))
+	var burster := _spawn(SCAV_SCENE, player.global_position + Vector3(0, 0, 22)) as Scav
+	_face_player(burster)
+	burster.shot_damage = 0
+	burster.run_fire = 1.0
+	var burst_shots := [0]
+	burster.fired.connect(func(_end: Vector3) -> void:
+		if burster._cover_phase == Scav.Cover.MOVING:
+			burst_shots[0] += 1)
+	await physics_frame
+	burster._target = player
+	burster._set_state(Scav.State.ENGAGE)
+	burster._opening = false
+	await _frames(12)   # (it has seen you: a run that starts unseen stops to fight instead)
+	burster._try_take_cover()
+	burster.tactic = Scav.Tactic.COVER
+	burster._cover_point = burster.global_position + Vector3(5.5, 0, 2)
+	burster._cover_phase = Scav.Cover.MOVING
+	burster._note_move_start()
+	var ran_facing_away := 0
+	for i in 60 * 3:
+		await physics_frame
+		if burster._cover_phase != Scav.Cover.MOVING:
+			break
+		if not burster._run_and_gun and burster.velocity.length() > 1.0 \
+				and (-burster.global_basis.z).dot(burster.velocity.normalized()) > 0.8:
+			ran_facing_away += 1
+	_check(burst_shots[0] > 0 and burst_shots[0] <= 10, "a short cover run fires quick bursts too (%d shots)" % burst_shots[0])
+	_check(ran_facing_away > 10, "...and faces where it runs in between (%d frames)" % ran_facing_away)
+	burster.queue_free()
 	player.teleport_to(START_SPOT)
 	# Looking round a spot: a sweep either side with pauses, never a full spin.
 	var looker := _spawn(SCAV_SCENE, START_SPOT + Vector3(0, 0, 60)) as Scav

@@ -1666,7 +1666,7 @@ func show_look(_look := {}) -> void:
 	_doll_view.show_character(id, Characters.skin_of(Profile.characters, id))
 
 
-## Your character on the CHARACTERS screen's stage (0.40.50): the same picture, on the same dark box and brass glow.
+## Your character on the CHARACTERS screen's stage (0.40.51): the same picture, on the same dark box and brass glow.
 ## It only takes room the column has spare, so the screen is the same size. Kept across rebuilds (only moved).
 func _build_doll() -> PanelContainer:
 	var stage := PanelContainer.new()

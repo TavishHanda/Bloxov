@@ -30,6 +30,7 @@ give_up_time = 15.0
 search_time = 10.0
 hearing_mult = 1.5
 flank_chance = 0.5
+run_fire = 0.8
 sneak_range = 15.0
 lull_time = 1.5
 cover_cooldown = 2.0

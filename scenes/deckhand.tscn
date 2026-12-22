@@ -29,6 +29,7 @@ loadout = "deckhand"
 body_name = "Deckhand Body"
 net_kind = 4
 flank_chance = 0.3
+run_fire = 0.33
 opening_shot_accuracy = PackedFloat32Array(0.4, 0.7)
 
 [node name="BodyShape" type="CollisionShape3D" parent="."]

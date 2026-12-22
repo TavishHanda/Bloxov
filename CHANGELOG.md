@@ -7,13 +7,24 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.40.50 (Inventory character)
+## 0.40.51 (Inventory character)
 The owner (2026-12-21): "make the character on this page look similar to how it does on the characters page? and same
 thing in game when your in inventory". Looks only.
 - The character in the equipment column (stash and in-raid inventory) is drawn like the CHARACTERS screen's: faces the
   front on a dark box with a brass glow, showroom lighting with a shadow, breathes, and drag turns it. It fills the
   column's spare height; the screen is the same size as before.
 - Code: both screens share `scripts/character_preview.gd`.
+
+## 0.40.50 (Shooting on the run)
+The owner (2026-12-22): "I feel like they can shoot when running away if we can pull it off without ruining AI
+behaviour", then picked "tougher enemies more often".
+- Enemies shoot on their way to cover: they turn to you for one quick burst at half accuracy, then turn back and run
+  properly before the next. Raiders, Troopers and guards on 80% of cover runs, scavs and Deckhands on a third
+  (`run_fire`). On those runs this replaces the long backwards walk while shooting (0.40.35).
+- Unchanged: enemies sneaking round your side stay quiet, bosses and snipers, and AI PMCs (they already did it).
+- Test fights (360 scav and Raider ones before and after): Raiders fire about 2 shots per fight on the run instead of
+  almost none, and win about as often as before.
+- `tests/boss_duel.gd` can put any enemy in the boss's place (`foe=raider run_fire=0.8`).
 
 ## 0.40.49 (The big sweep)
 The owner (2026-12-21): "do another sweep of frontlines, riptide and the park and the hideout, as well as all the

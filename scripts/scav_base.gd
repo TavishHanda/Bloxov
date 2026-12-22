@@ -151,6 +151,10 @@ enum State { IDLE, ALERT, ENGAGE, DEAD, INVESTIGATE, SEARCH }
 ## At most one new cover spot per this many seconds. (0.12.10: 5 s before; owner: they kept running sideways in
 ## the open instead of hiding.)
 @export var cover_cooldown := 2.5
+## Chance that it shoots on a run to cover (0.40.50, owner: "they can shoot when running away"): quick bursts at half
+## accuracy, turning back to run in between. Raiders, Troopers and guards on most runs, scavs on about a third.
+## 0 = only on long runs, as before (bosses, snipers); AI PMCs always shoot on theirs.
+@export_range(0.0, 1.0) var run_fire := 0.0
 ## Each peek lasts this long (seconds, random), then it ducks back in; after this many peeks it re-thinks
 ## (a new spot, or chasing you if you've gone).
 @export var peek_time_min := 1.5
