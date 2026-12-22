@@ -32,6 +32,9 @@ var revive_target: RemotePlayer = null
 var revive_progress := 0.0
 ## Who we told the server we're reviving (0 = nobody).
 var _reviving_peer := 0
+## Tapping F by a downed teammate (0.40.82): a moment before it can start again, so it can't flood the server.
+const REVIVE_REST := 0.5
+var _revive_rest := 0.0
 ## After a revive, F has to be let go before the next one starts.
 var _needs_release := false
 ## After a loot screen closes, F has to be let go before it can open one again
@@ -116,10 +119,13 @@ func find_revive_target() -> RemotePlayer:
 ## Holding F on `revive_target` fills the revive bar (Network.REVIVE_TIME); letting go or moving off starts over.
 ## The server is told when we start and stop (their screen shows it) and when we finish.
 func update_revive(delta: float, holding: bool) -> void:
+	_revive_rest -= delta
 	if not holding:
 		_needs_release = false
 	if revive_target == null or not holding or _needs_release:
 		_stop_revive()
+		return
+	if _revive_rest > 0.0 and revive_target.peer_id != _reviving_peer:
 		return
 	if revive_target.peer_id != _reviving_peer:
 		_stop_revive()
@@ -139,6 +145,7 @@ func update_revive(delta: float, holding: bool) -> void:
 func _stop_revive() -> void:
 	if _reviving_peer != 0:
 		Network.main.send_reviving(_reviving_peer, false)
+		_revive_rest = REVIVE_REST
 	_reviving_peer = 0
 	revive_progress = 0.0
 

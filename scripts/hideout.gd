@@ -28,6 +28,10 @@ var expedition_screen: ExpeditionScreen
 var locker_screen: LockerScreen
 ## Set while leaving on an expedition: the old stash must not be saved over the new one.
 var _leaving := false
+## PvP: one box at a time (0.40.82, owner: button spam): no new one until this (msec), pushed back while one is out.
+const BOX_GAP := 600
+const BOX_WAIT := 5000   # (never answered: the button works again)
+var _box_free_at := 0
 ## The shared pool's expedition points and who went, as we left (the cutscene says what was earned).
 var _points_before := 0
 var _who := ""
@@ -426,6 +430,9 @@ func open_box(box: String) -> String:
 		return ""
 	if Profile.mode == Profile.ONLINE and Network.main.signed_in():
 		# PvP (0.31.3): the server rolls it (_on_box_opened shows it; the stash comes back from the server).
+		if Time.get_ticks_msec() < _box_free_at:
+			return ""
+		_box_free_at = Time.get_ticks_msec() + BOX_WAIT
 		save_now()
 		Network.main.open_box(box)
 		return ""
@@ -444,6 +451,7 @@ func open_box(box: String) -> String:
 
 ## PvP: the server opened a box for us.
 func _on_box_opened(box: String, id: String) -> void:
+	_box_free_at = Time.get_ticks_msec() + BOX_GAP
 	if id == "":
 		_message("No room in your stash" if Profile.money >= int(Traders.BOXES[box]["price"]) else "Not enough money")
 		return

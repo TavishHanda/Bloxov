@@ -6055,6 +6055,17 @@ func _section_pvp_accounts() -> void:
 	_check(opened.size() == 1 and opened[0] != "" and int(server.accounts.by_peer[b_id]["profile"]["money"]) == 12345 - 3500
 		and server.accounts.by_peer[b_id]["profile"]["stash"].any(func(e: Dictionary) -> bool: return e["id"] == opened[0]),
 		"a PvP Ming box is paid and rolled on the server (%s)" % [opened])
+	# Button spam (0.40.82): many changes in a row still end up on the server, without tripping its flood limit.
+	server.guard.forget(b_id)
+	var spam: Dictionary = b.online_profile.duplicate(true)
+	spam["money"] = int(server.accounts.by_peer[b_id]["profile"]["money"])
+	for i in 40:
+		spam["money"] = int(spam["money"]) - 1
+		b.save_online(spam)
+	var spam_money := int(spam["money"])
+	await _until(func() -> bool: return int(server.accounts.by_peer[b_id]["profile"]["money"]) == spam_money, 3.0)
+	_check(int(server.accounts.by_peer[b_id]["profile"]["money"]) == spam_money and server.guard.strike_points(b_id, server._now()) == 0.0,
+		"40 fast stash changes all arrive as the last one, with no flood strikes")
 	# No raids alone in PvP (owner): START NOW is refused.
 	b.start_now()
 	await _until(func() -> bool: return str(last.call(b)[2].get("text", "")).contains("queue"))
