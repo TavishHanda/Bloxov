@@ -1,6 +1,6 @@
 54
 rpc 4a8ab7bea88f
-scripts/item_db.gd c65dbfaa4c8e
+scripts/item_db.gd 448229b50a90
 scripts/online_profile.gd 654a7354e2fc
 scripts/net_guard.gd df0e51cb9b2b
 scripts/net_accounts.gd e4bdd2925542

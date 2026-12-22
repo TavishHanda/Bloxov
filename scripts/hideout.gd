@@ -873,7 +873,7 @@ func _fill_loadouts() -> void:
 		name_label.text = preset["name"]
 		HudStyle.style_label(name_label, 20)
 		name_label.add_theme_font_override("font", HudStyle.spaced_font(20))
-		name_label.clip_text = true
+		UiKit.two_lines(name_label)
 		text.add_child(name_label)
 		var about := Label.new()
 		var parts: Array[String] = ["%d items" % Loadouts.item_count(preset["kit"])]
@@ -2708,7 +2708,7 @@ func _fill_quests(trader: String, lv: int, into: VBoxContainer = null) -> void:
 		level_button.name = "LevelUp"
 		level_button.focus_mode = Control.FOCUS_NONE
 		level_button.custom_minimum_size = Vector2(0, 48)
-		level_button.clip_text = true   # (never widens the column)
+		level_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # (never widens the column, never cut off)
 		var missing := Traders.next_level_cost(trader, lv, int(Profile.trader_spent.get(trader, 0)))
 		level_button.text = "LEVEL UP TO %d" % (lv + 1) if missing <= 0 else "SPEND %s MORE TO LEVEL UP" % ItemDB.money(missing)
 		level_button.disabled = not Profile.can_level_up(trader)

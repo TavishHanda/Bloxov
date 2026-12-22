@@ -49,8 +49,7 @@ func refresh(menu: Control) -> void:
 		entry.add_child(row)
 		var title := _label(quest["name"].to_upper(), 20, HudStyle.BRASS, true)
 		title.custom_minimum_size.x = 0
-		title.autowrap_mode = TextServer.AUTOWRAP_OFF
-		title.clip_text = true
+		UiKit.two_lines(title)
 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(title)
 		row.add_child(_label("%d/%d" % [Quests.progress(id), int(quest["count"])], 20, HudStyle.INK, true))
