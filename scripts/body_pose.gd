@@ -18,6 +18,19 @@ const ACTS := {"reload": ["up", "", ""], "shells": ["up", "", ""], "bandage": ["
 ## Where the put-by gun is: from the neck joint, turned (degrees).
 const STOWS := {"aside": [Vector3(0.13, -0.5, -0.36), Vector3(-62, 28, 0)], "left": [Vector3(-0.2, -0.42, -0.36), Vector3(38, 12, 0)],
 	"up": [Vector3(0.14, -0.3, -0.3), Vector3(20, 14, 16)], "right": [Vector3(0.3, -0.42, -0.24), Vector3(30, 0, 0)]}
+## The gun and both arms turn about the shoulder (from the neck joint) for the look up or down, at most this far (radians),
+## and are held this much further out at the steepest, clear of the face and the chest. Prone: only so far down and up.
+const SHOULDER := Vector3(0.15, -0.14, 0.0)
+const GUN_TILT := 1.2
+const TILT_OUT := 0.3
+## Crouched, only this far down (the barrel would go in the ground).
+const CROUCH_DOWN := 0.8
+## A gun shorter than this (grip to muzzle, m) is held out in front by the difference, at most SHORT_OUT, so a pistol or SMG
+## isn't lost against the armor.
+const LONG_GUN := 0.6
+const SHORT_OUT := 0.18
+const PRONE_DOWN := -0.1
+const PRONE_UP := 0.6
 ## Things in the hand are drawn this much bigger than life, to suit the blocky hands and be made out at a distance.
 const PROP_SCALE := 1.7
 ## A grenade even more so, and further out of the fist: worth seeing coming.
@@ -72,6 +85,10 @@ var downed := 0.0
 var dead := 0.0
 ## Looking up (+) or down (-), radians: nods the head.
 var pitch := 0.0
+## Where the gun points up (+) or down (-), radians (0.40.78, owner: other players' guns tilt with where they look), and how
+## steep the ground they lie on is (the body lies along it; the gun shouldn't add it twice).
+var gun_pitch := 0.0
+var slope := 0.0
 var aim := 0.0
 var sprint := 0.0
 ## 0..1: a wall right in front, so the gun is pulled in and raised to the chest instead of poking through it (0.25.19,
@@ -652,6 +669,9 @@ func _hold(gun: Node3D, lying: float, crawl: float, step := 0.0) -> Dictionary:
 	var neck := model.to_local((_joints["Neck"] as Node3D).global_position)
 	var up := neck + Vector3(0.17, -0.24, -0.26).lerp(Vector3(0.13, -0.15, -0.2), aim)
 	up += Vector3(-0.02, -0.12, 0.08) * sprint * (1.0 - aim)
+	var tip := gun.get_node_or_null("Muzzle") as Node3D
+	if tip != null:
+		up.z -= clampf(LONG_GUN + tip.position.z, 0.0, SHORT_OUT) * (1.0 - 0.5 * sprint * (1.0 - aim))
 	# The gun sways a little with each step (less aiming).
 	up += Vector3(step * 0.025, absf(step) * 0.015, 0) * (1.0 - aim * 0.7)
 	# Prone (0.25.22: it lay hidden under the chin): out ahead by the head, the stock at the shoulder, both elbows down.
@@ -664,13 +684,20 @@ func _hold(gun: Node3D, lying: float, crawl: float, step := 0.0) -> Dictionary:
 		raise = lerpf(raise, TUCK_RAISE, tucked)
 	# (0.40.73) At ease it points a little down, it kicks when fired, comes up from below when just taken out, dips on landing,
 	# and an AI's bash pulls it back and drives it forward.
+	var level_look := (1.0 - sprint * (1.0 - aim)) * (1.0 - tucked) * (1.0 - lying)
 	var level := (1.0 - sprint) * (1.0 - tucked) * (1.0 - lying)
-	raise -= 0.24 * _ease * level
-	grip += Vector3(0, -0.05, 0.02) * _ease * level
+	var tilt := clampf(gun_pitch, -lerpf(GUN_TILT, CROUCH_DOWN, crouch), GUN_TILT) * level_look
+	var easy := _ease * level * (1.0 - smoothstep(0.1, 0.4, absf(tilt)))   # (looking up or down they point it there)
+	raise -= 0.24 * easy
+	grip += Vector3(0, -0.05, 0.02) * easy
 	raise += 0.09 * _kick - 0.7 * sin(PI * 0.5 * _swap) + 0.25 * air * level - 0.15 * _land * level
 	grip += Vector3(0, -0.24 * _swap, 0.065 * _kick)
 	grip += Vector3(0, 0.02, -0.2 if thrust > 0.0 else -0.1) * absf(thrust) * signf(thrust)
-	var place := Transform3D(Basis(Vector3.RIGHT, raise * (1.0 - lying)), grip)
+	if tilt != 0.0:
+		var hinge := neck + SHOULDER
+		grip = hinge + Basis(Vector3.RIGHT, tilt) * (grip - hinge) + Vector3(0, 0, -TILT_OUT * (1.0 - cos(tilt)))
+	var place := Transform3D(Basis(Vector3.RIGHT, raise * (1.0 - lying) + tilt
+		+ clampf(gun_pitch - slope, PRONE_DOWN, PRONE_UP) * lying), grip)
 	if _act_w > 0.0 and ACTS.has(_doing):
 		var stow: Array = STOWS[ACTS[_doing][0]]
 		var turn: Vector3 = stow[1]

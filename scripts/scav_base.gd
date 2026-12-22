@@ -406,6 +406,10 @@ func _notification(what: int) -> void:
 @onready var muzzle_flash: Node3D = $MuzzleFlash
 ## Poses the jointed model (0.23): walking, kneeling behind low cover, both hands on the gun.
 var body_pose: BodyPose
+## Up or down to where its last shot went (radians): the gun points there for a while after (0.40.78). Looks only.
+const GUN_SLOPE_TIME := 2.5
+var _gun_slope := 0.0
+var _gun_slope_left := 0.0
 
 var state := State.IDLE
 var _state_time := 0.0
