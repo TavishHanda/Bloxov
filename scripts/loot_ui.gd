@@ -122,6 +122,7 @@ func _ready() -> void:
 
 
 func _on_equipment_changed() -> void:
+	_dress_doll()
 	if visible:
 		_rebuild_layout.call_deferred()
 
@@ -1737,6 +1738,17 @@ func show_look(_look := {}) -> void:
 		return
 	var id := str(Profile.characters.get("selected", "vega"))
 	_doll_view.show_character(id, Characters.skin_of(Profile.characters, id))
+	_dress_doll()
+
+
+## The armor, helmet and backpack you have on, on your character (0.40.73): what the others see in a raid.
+func _dress_doll() -> void:
+	if _doll_view == null or _doll_view.model == null or inventory == null:
+		return
+	var on := ["armor", "helmet", "backpack"].map(func(slot: String) -> String:
+		var stack := inventory.equipped(slot)
+		return stack.id if stack != null else "")
+	WornGear.wear(_doll_view.model as PixelModel, on[0], on[1], on[2])
 
 
 ## Your character on the CHARACTERS screen's stage (0.40.52): the same picture, on the same dark box and brass glow.

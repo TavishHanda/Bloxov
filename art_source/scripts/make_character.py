@@ -1049,7 +1049,7 @@ def build_pmc(b):
         for cx in (-0.16, 0.0, 0.16):                                                                   # mag pouches
             p.box((cx - 0.06, d + 0.035, CHEST_Z + 0.08), (cx + 0.06, d + 0.095, CHEST_Z + 0.21), skin)
             p.box((cx - 0.065, d + 0.035, CHEST_Z + 0.21), (cx + 0.065, d + 0.1, CHEST_Z + 0.25), dark)
-        p.box((-0.1, d + 0.035, CHEST_Z + 0.27), (0.1, d + 0.075, CHEST_Z + 0.41), skin)                 # admin pouch
+        p.box((-0.1, d + 0.035, CHEST_Z + 0.27), (0.1, d + 0.075, CHEST_Z + 0.40.73), skin)                 # admin pouch
         p.box((-0.06, d + 0.075, CHEST_Z + 0.31), (0.06, d + 0.08, CHEST_Z + 0.39), dark)                 # its patch
         p.box((-0.17, -d - 0.085, CHEST_Z + 0.1), (0.17, -d - 0.04, CHEST_Z + 0.37), skin)                # back pouch
         p.box((-0.17, -d - 0.09, CHEST_Z + 0.37), (0.17, -d - 0.04, CHEST_Z + 0.42), dark)
@@ -1755,7 +1755,10 @@ def build_korr(b):
             for cx in (-0.2, -0.07, 0.07, 0.2):
                 p.box((cx - 0.055, D - 0.01, z), (cx + 0.055, D + 0.05, z + 0.14), d)
                 p.box((cx - 0.015, D + 0.05, z + 0.09), (cx + 0.015, D + 0.055, z + 0.12), "t_brass")
-        # The huge frame backpack, taller than his head, with a pot and a lantern.
+        b.finish(p, "Vest__" + k, "Spine")
+        # The huge frame backpack, taller than his head, with a pot and a lantern. A slot of its own (0.40.73): in a raid it's
+        # left off (scripts/worn_gear.gd), so a pack on his back is always a pack he really has.
+        p = b.part()
         p.box((-0.3, -D - 0.36, CHEST_Z - 0.1), (0.3, -D - 0.02, SHOULDER_Z + 0.55), "k_pack")
         p.box((-0.32, -D - 0.38, SHOULDER_Z + 0.2), (0.32, -D - 0.0, SHOULDER_Z + 0.26), "k_pack_dk")      # straps round it
         p.box((-0.32, -D - 0.38, CHEST_Z + 0.2), (0.32, -D - 0.0, CHEST_Z + 0.26), "k_pack_dk")
@@ -1770,7 +1773,7 @@ def build_korr(b):
         p.box((-0.42, -D - 0.26, CHEST_Z + 0.2), (-0.34, -D - 0.16, CHEST_Z + 0.36), "k_lamp")             # the lantern
         p.box((-0.43, -D - 0.27, CHEST_Z + 0.36), (-0.33, -D - 0.15, CHEST_Z + 0.39), "t_black")
         p.box((-0.43, -D - 0.27, CHEST_Z + 0.17), (-0.33, -D - 0.15, CHEST_Z + 0.2), "t_black")
-        b.finish(p, "Vest__" + k, "Spine")
+        b.finish(p, "Pack__" + k, "Spine")
         p = b.part().box((-TORSO_W / 2 - 0.01, -D - 0.01, KNEE_Z + 0.12), (TORSO_W / 2 + 0.01, D + 0.005, WAIST_Z + 0.04), s)
         for cx in (-0.22, 0.22):
             p.box((cx - 0.06, D + 0.005, KNEE_Z + 0.2), (cx + 0.06, D + 0.05, KNEE_Z + 0.36), d)
@@ -1903,10 +1906,216 @@ def build_volt_crew(b):
         b.finish(p, "Mark__guard__Leg%s" % side, "Leg" + side)
 
 
+# ---------------------------------------------------------------- worn gear (0.40.73, owner 2026-12-22: "make it visible what
+# equipment each person" has). The armor, helmets and backpacks of ItemDB as they look on a body, in the colours of their
+# inventory pictures (make_items.py). One model, gear.glb, with every piece on the characters' own joints:
+# "Gear__<item id>" (or "Gear__<item id>__<joint>"). scripts/worn_gear.gd copies the worn pieces onto a character.
+GEAR_SKINS = {
+    "g_olive": ("5d6638", [("566034", 0.05)]), "g_olive_dk": ("3d4527", []), "g_olive_lt": ("7d8650", []),
+    "g_brown": ("735d3c", []), "g_grey": ("666d75", [("5f666d", 0.06)]), "g_grey_dk": ("4b5158", [("454b51", 0.05)]),
+    "g_iron": ("3b4147", []), "g_steel": ("868d93", []), "g_steel_lt": ("bcc2c7", []), "g_black": ("24272a", []),
+    "g_inside": ("17191a", []), "g_glass": ("b7dcee", [("d6ecf6", 0.12)]), "g_dark": ("34373e", [("2d3036", 0.08)]),
+    "g_purple": ("7d47b4", [("7441a8", 0.05)]), "g_purple_dk": ("4f2d78", []), "g_purple_lt": ("a878dc", []),
+    "g_blue": ("2f62a0", [("2b5a94", 0.05)]), "g_blue_lt": ("6aa0d0", []), "g_navy": ("2a3547", []),
+    "g_yellow": ("d9b83a", []), "g_paper": ("d9d0b4", []), "g_tan": ("a38c62", [("998359", 0.06)]),
+    "g_green_lt": ("a9c08a", []),
+}
+for _name, (_base, _noise) in GEAR_SKINS.items():
+    PALETTE[_name] = _base
+    for _i, (_c, _ch) in enumerate(_noise):
+        PALETTE["%s_n%d" % (_name, _i)] = _c
+    SKINS[_name] = {"base": _name, "noise": [("%s_n%d" % (_name, _i), _ch) for _i, (_c, _ch) in enumerate(_noise)]}
+PALETTE.update({"g_wood_a": "4a5a31", "g_wood_b": "93a067", "g_wood_c": "39402a", "g_wood": "6b7a45",
+                "g_urban_a": "444a50", "g_urban_b": "7b838a", "g_urban_c": "30353a", "g_urban": "5d646b",
+                "g_hike_a": "5b7a45", "g_hike_b": "2f3a26", "g_hike_c": "c3d6a4", "g_hike": "a9c08a"})
+SKINS["g_wood"] = {"base": "g_wood", "noise": [], "pattern": "camo", "blobs": ["g_wood_a", "g_wood_b", "g_wood_c"]}
+SKINS["g_urban"] = {"base": "g_urban", "noise": [], "pattern": "camo", "blobs": ["g_urban_a", "g_urban_b", "g_urban_c"]}
+SKINS["g_hike"] = {"base": "g_hike", "noise": [], "pattern": "camo", "blobs": ["g_hike_a", "g_hike_b", "g_hike_c"]}
+
+
+def _gear_straps(p, skin, out, buckles="g_steel"):
+    """Two straps over the shoulders, `out` thick."""
+    for sx in (-1, 1):
+        x0, x1 = sx * 0.13, sx * 0.26
+        p.box((x0, D, SHOULDER_Z - 0.16), (x1, D + out, SHOULDER_Z + 0.03), skin)
+        p.box((x0, -D - out, SHOULDER_Z - 0.02), (x1, D + out, SHOULDER_Z + 0.045), skin)
+        p.box((x0, -D - out, SHOULDER_Z - 0.16), (x1, -D, SHOULDER_Z + 0.03), skin)
+        p.box((sx * 0.155, D + out, SHOULDER_Z - 0.13), (sx * 0.235, D + out + 0.012, SHOULDER_Z - 0.08), buckles)
+
+
+def _gear_pouch(p, x, y, z, w, h, d, skin, flap, tab="g_steel"):
+    """A pouch on the front (y is the surface it sits on, z its bottom)."""
+    p.box((x - w / 2, y, z), (x + w / 2, y + d, z + h), skin)
+    p.box((x - w / 2 - 0.008, y, z + h * 0.62), (x + w / 2 + 0.008, y + d + 0.01, z + h + 0.01), flap)
+    if tab:
+        p.box((x - 0.02, y + d + 0.01, z + h * 0.5), (x + 0.02, y + d + 0.018, z + h * 0.74), tab)
+
+
+def _gear_light(b):
+    w = TORSO_W / 2 + 0.012
+    p = b.part().box((-w, -D - 0.035, WAIST_Z + 0.1), (w, D + 0.035, SHOULDER_Z - 0.17), "g_wood")
+    p.box((-w + 0.1, -D - 0.034, SHOULDER_Z - 0.17), (w - 0.1, D + 0.034, SHOULDER_Z - 0.09), "g_wood")
+    p.box((-w - 0.005, -D - 0.04, WAIST_Z + 0.07), (w + 0.005, D + 0.04, WAIST_Z + 0.115), "g_olive_dk")       # hem
+    _gear_straps(p, "g_olive_dk", 0.04)
+    p.box((-0.025, D + 0.035, WAIST_Z + 0.115), (0.025, D + 0.045, SHOULDER_Z - 0.09), "g_black")                # zip
+    p.box((-0.015, D + 0.045, SHOULDER_Z - 0.17), (0.015, D + 0.055, SHOULDER_Z - 0.11), "g_steel_lt")
+    for sx in (-1, 1):
+        _gear_pouch(p, sx * 0.19, D + 0.035, WAIST_Z + 0.14, 0.24, 0.2, 0.05, "g_wood", "g_olive_dk")
+        _gear_pouch(p, sx * 0.17, D + 0.035, WAIST_Z + 0.4, 0.17, 0.12, 0.03, "g_wood", "g_olive_dk", None)
+        for z in (WAIST_Z + 0.2, WAIST_Z + 0.36):                                                             # side straps
+            p.box((sx * w, -0.1, z), (sx * (w + 0.008), 0.1, z + 0.04), "g_black")
+    b.finish(p, "Gear__armor_light", "Spine")
+
+
+def _gear_plates(b, name, main, trim, plate, slot, flap, pad, edge):
+    w = TORSO_W / 2 + 0.018
+    p = b.part().box((-w, -D - 0.055, WAIST_Z + 0.06), (w, D + 0.05, SHOULDER_Z - 0.17), main)
+    p.box((-w + 0.08, -D - 0.054, SHOULDER_Z - 0.17), (w - 0.08, D + 0.049, SHOULDER_Z - 0.06), main)
+    p.box((-w - 0.005, -D - 0.06, WAIST_Z + 0.05), (w + 0.005, D + 0.055, WAIST_Z + 0.09), trim)
+    _gear_straps(p, trim, 0.06, "g_steel")
+    p.box((-0.24, D + 0.05, SHOULDER_Z - 0.4), (0.24, D + 0.085, SHOULDER_Z - 0.1), edge)                      # chest plate
+    p.box((-0.22, D + 0.085, SHOULDER_Z - 0.38), (0.22, D + 0.095, SHOULDER_Z - 0.12), plate)
+    for z in (SHOULDER_Z - 0.33, SHOULDER_Z - 0.23):
+        p.box((-0.16, D + 0.095, z), (0.16, D + 0.103, z + 0.055), slot)
+        for k in range(4):
+            p.box((-0.12 + k * 0.073, D + 0.103, z), (-0.105 + k * 0.073, D + 0.106, z + 0.055), "g_inside")
+    for sx in (-1, 1):
+        for z in (SHOULDER_Z - 0.375, SHOULDER_Z - 0.15):                                                    # bolts
+            p.box((sx * 0.185, D + 0.095, z), (sx * 0.212, D + 0.108, z + 0.027), "g_steel_lt")
+        p.box((sx * w, -0.14, WAIST_Z + 0.12), (sx * (w + 0.025), 0.14, WAIST_Z + 0.4), pad)                    # side plates
+    for x in (-0.23, 0.0, 0.23):
+        _gear_pouch(p, x, D + 0.05, WAIST_Z + 0.1, 0.19, 0.17, 0.06, main, flap)
+    p.box((-0.24, -D - 0.085, WAIST_Z + 0.2), (0.24, -D - 0.055, SHOULDER_Z - 0.1), plate)                      # back plate
+    p.box((-0.19, -D - 0.13, SHOULDER_Z - 0.0), (0.19, -D + 0.05, SHOULDER_Z + 0.075), trim)                   # collar
+    b.finish(p, "Gear__" + name, "Spine")
+    a = ARM_W / 2 + 0.035
+    for side, sx in (("L", -1), ("R", 1)):                                                                   # shoulder plates
+        cx = sx * ARM_X
+        p = b.part().box((cx - a, -a - 0.02, ARM_Z - 0.09), (cx + a, a + 0.02, ARM_Z + ARM_W / 2 + 0.035), pad)
+        p.box((cx - a - 0.006, -a - 0.026, ARM_Z - 0.115), (cx + a + 0.006, a + 0.026, ARM_Z - 0.085), edge)
+        p.box((cx - 0.02, a + 0.02, ARM_Z + 0.03), (cx + 0.02, a + 0.03, ARM_Z + 0.07), "g_steel_lt")
+        b.finish(p, "Gear__%s__Arm%s" % (name, side), "Arm" + side)
+    p = b.part().box((-0.17, D - 0.01, HIP_Z - 0.17), (0.17, D + 0.045, WAIST_Z + 0.03), trim)                 # groin flap
+    p.box((-0.13, D + 0.045, HIP_Z - 0.14), (0.13, D + 0.049, HIP_Z - 0.125), edge)
+    b.finish(p, "Gear__%s__Hips" % name, "Hips")
+
+
+def _gear_helmets(b):
+    h = HEAD / 2
+    top = HEAD_Z + HEAD
+    # Old Helmet: a steel pot with a brim all round and a leather band.
+    p = b.part().box((-h - 0.03, -h - 0.03, HEAD_Z + HEAD * 0.74), (h + 0.03, h + 0.03, top + 0.045), "g_olive")
+    p.box((-h + 0.02, -h + 0.02, top + 0.045), (h - 0.02, h - 0.02, top + 0.09), "g_olive")
+    p.box((-h - 0.036, -h - 0.036, HEAD_Z + HEAD * 0.78), (h + 0.036, h + 0.036, HEAD_Z + HEAD * 0.86), "g_brown")
+    p.box((-h - 0.095, -h - 0.095, HEAD_Z + HEAD * 0.71), (h + 0.095, h + 0.095, HEAD_Z + HEAD * 0.765), "g_olive_dk")
+    p.box((0.14, h + 0.036, HEAD_Z + HEAD * 0.77), (0.2, h + 0.044, HEAD_Z + HEAD * 0.87), "g_steel")
+    for x, z in ((-0.16, 0.94), (-0.13, 0.99), (-0.13, 0.94)):                                               # a dent
+        p.box((x, h + 0.03, HEAD_Z + HEAD * z), (x + 0.03, h + 0.034, HEAD_Z + HEAD * (z + 0.05)), "g_olive_dk")
+    for sx in (-1, 1):                                                                                       # chin strap
+        p.box((sx * (h + 0.002), -0.02, HEAD_Z), (sx * (h + 0.014), 0.02, HEAD_Z + HEAD * 0.71), "g_brown")
+    b.finish(p, "Gear__helmet_basic", "Neck")
+    # Combat Helmet: camouflage, goggles pushed up on the front, covered ears.
+    p = b.part().box((-h - 0.04, -h - 0.04, HEAD_Z + HEAD * 0.76), (h + 0.04, h + 0.04, top + 0.05), "g_wood")
+    p.box((-h + 0.005, -h + 0.005, top + 0.05), (h - 0.005, h - 0.005, top + 0.095), "g_wood")
+    p.box((-h - 0.045, -h - 0.045, HEAD_Z + HEAD * 0.71), (h + 0.045, h + 0.045, HEAD_Z + HEAD * 0.77), "g_olive_dk")
+    p.box((-h - 0.05, -h - 0.05, HEAD_Z + HEAD * 0.83), (h + 0.05, h + 0.05, HEAD_Z + HEAD * 0.93), "g_black")   # goggle band
+    p.box((-0.05, h + 0.04, HEAD_Z + HEAD * 1.0), (0.05, h + 0.065, top + 0.06), "g_black")                     # mount
+    for sx in (-1, 1):
+        p.box((sx * 0.02, h + 0.05, HEAD_Z + HEAD * 0.78), (sx * 0.22, h + 0.085, HEAD_Z + HEAD * 0.99), "g_black")
+        p.box((sx * 0.045, h + 0.085, HEAD_Z + HEAD * 0.82), (sx * 0.195, h + 0.092, HEAD_Z + HEAD * 0.95), "g_glass")
+        p.box((sx * (h + 0.002), -0.13, HEAD_Z + HEAD * 0.3), (sx * (h + 0.045), 0.09, HEAD_Z + HEAD * 0.71), "g_olive_dk")
+        p.box((sx * (h + 0.002), 0.0, HEAD_Z), (sx * (h + 0.014), 0.04, HEAD_Z + HEAD * 0.3), "g_black")
+    b.finish(p, "Gear__helmet_good", "Neck")
+    # Assault Helmet: dark, a glowing-purple visor over the eyes and a face plate.
+    p = b.part().box((-h - 0.04, -h - 0.04, HEAD_Z + HEAD * 0.72), (h + 0.04, h + 0.04, top + 0.05), "g_dark")
+    p.box((-h + 0.005, -h + 0.005, top + 0.05), (h - 0.005, h - 0.005, top + 0.095), "g_dark")
+    p.box((-h - 0.045, -h - 0.045, HEAD_Z + HEAD * 0.68), (h + 0.045, h + 0.045, HEAD_Z + HEAD * 0.74), "g_purple")
+    p.box((-h - 0.03, -h - 0.04, HEAD_Z + HEAD * 0.12), (h + 0.03, -0.1, HEAD_Z + HEAD * 0.68), "g_dark")         # neck guard
+    p.box((-0.045, -h * 0.7, top + 0.095), (0.045, h * 0.7, top + 0.11), "g_purple")                             # crest
+    p.box((-h - 0.02, h, HEAD_Z + HEAD * 0.42), (h + 0.02, h + 0.055, HEAD_Z + HEAD * 0.72), "g_black")          # visor
+    p.box((-h + 0.03, h + 0.055, HEAD_Z + HEAD * 0.48), (h - 0.03, h + 0.065, HEAD_Z + HEAD * 0.67), "g_purple_lt")
+    p.box((-h + 0.05, h + 0.065, HEAD_Z + HEAD * 0.61), (-0.06, h + 0.068, HEAD_Z + HEAD * 0.64), "g_paper")
+    p.box((-0.2, h, HEAD_Z + 0.01), (0.2, h + 0.06, HEAD_Z + HEAD * 0.42), "g_dark")                              # face plate
+    for z in (0.1, 0.2, 0.3):
+        p.box((-0.11, h + 0.06, HEAD_Z + HEAD * z), (0.11, h + 0.066, HEAD_Z + HEAD * (z + 0.045)), "g_purple")
+    for sx in (-1, 1):
+        p.box((sx * (h + 0.002), -0.16, HEAD_Z + HEAD * 0.12), (sx * (h + 0.05), h, HEAD_Z + HEAD * 0.68), "g_black")
+        p.box((sx * (h + 0.05), -0.08, HEAD_Z + HEAD * 0.28), (sx * (h + 0.056), 0.1, HEAD_Z + HEAD * 0.55), "g_purple")
+    b.finish(p, "Gear__helmet_assault", "Neck")
+
+
+def _gear_pack_straps(p, skin):
+    """A backpack's shoulder straps, seen from the front."""
+    for sx in (-1, 1):
+        p.box((sx * 0.27, D - 0.005, CHEST_Z + 0.12), (sx * 0.34, D + 0.028, SHOULDER_Z + 0.01), skin)
+        p.box((sx * 0.27, -D - 0.02, SHOULDER_Z - 0.01), (sx * 0.34, D + 0.028, SHOULDER_Z + 0.03), skin)
+
+
+def _gear_packs(b):
+    # (the back of the pack is at y = -D: worn_gear.gd moves it out past an armor's back plate)
+    y = -D
+    # Small Backpack: the blue school bag.
+    p = b.part().box((-0.21, y - 0.2, CHEST_Z + 0.02), (0.21, y, SHOULDER_Z - 0.1), "g_blue")
+    p.box((-0.2, y - 0.21, SHOULDER_Z - 0.17), (0.2, y, SHOULDER_Z - 0.03), "g_navy")
+    p.box((-0.16, y - 0.27, CHEST_Z + 0.04), (0.16, y - 0.2, CHEST_Z + 0.25), "g_blue")
+    p.box((-0.15, y - 0.275, CHEST_Z + 0.2), (0.15, y - 0.27, CHEST_Z + 0.215), "g_steel")
+    p.box((0.09, y - 0.282, CHEST_Z + 0.15), (0.115, y - 0.27, CHEST_Z + 0.21), "g_yellow")
+    p.box((-0.09, y - 0.275, CHEST_Z + 0.07), (0.09, y - 0.27, CHEST_Z + 0.16), "g_navy")
+    p.box((-0.07, y - 0.206, CHEST_Z + 0.29), (0.07, y - 0.2, CHEST_Z + 0.36), "g_paper")
+    p.box((-0.06, y - 0.12, SHOULDER_Z - 0.03), (0.06, y - 0.08, SHOULDER_Z + 0.02), "g_black")
+    for sx in (-1, 1):
+        p.box((sx * 0.21, y - 0.16, CHEST_Z + 0.03), (sx * 0.25, y - 0.03, CHEST_Z + 0.2), "g_navy")
+    _gear_pack_straps(p, "g_navy")
+    b.finish(p, "Gear__backpack_small", "Spine")
+    # Medium Backpack: the hiking pack scavs wear, in its light camouflage.
+    p = b.part().box((-0.23, y - 0.24, CHEST_Z - 0.06), (0.23, y, SHOULDER_Z + 0.0), "g_hike")
+    p.box((-0.21, y - 0.255, SHOULDER_Z - 0.14), (0.21, y - 0.02, SHOULDER_Z + 0.03), "g_hike")
+    p.box((-0.19, y - 0.265, SHOULDER_Z - 0.17), (0.19, y - 0.255, SHOULDER_Z - 0.01), "g_olive_dk")
+    p.box((-0.04, y - 0.275, SHOULDER_Z - 0.19), (0.04, y - 0.265, SHOULDER_Z - 0.14), "g_steel_lt")
+    p.box((-0.21, y - 0.31, CHEST_Z - 0.04), (0.21, y - 0.24, CHEST_Z + 0.24), "g_hike")
+    for z in (CHEST_Z - 0.01, CHEST_Z + 0.05):
+        for x in (-0.13, 0.0, 0.13):
+            p.box((x - 0.05, y - 0.318, z), (x + 0.05, y - 0.31, z + 0.03), "g_olive_lt")
+    p.box((-0.03, y - 0.32, CHEST_Z + 0.13), (0.03, y - 0.31, CHEST_Z + 0.27), "g_olive_dk")
+    p.box((-0.07, y - 0.12, SHOULDER_Z + 0.03), (0.07, y - 0.08, SHOULDER_Z + 0.08), "g_olive_dk")
+    for sx in (-1, 1):
+        p.box((sx * 0.23, y - 0.19, CHEST_Z - 0.04), (sx * 0.29, y - 0.04, CHEST_Z + 0.22), "g_olive_dk")
+        p.box((sx * 0.235, y - 0.195, CHEST_Z + 0.13), (sx * 0.295, y - 0.035, CHEST_Z + 0.16), "g_steel")
+    _gear_pack_straps(p, "g_olive_dk")
+    b.finish(p, "Gear__backpack_medium", "Spine")
+    # Large Backpack and Raid Pack: the big rucksack with a bedroll under it, over the shoulders and past the hips.
+    for name, main, dark, roll, wing in (("backpack_large", "g_wood", "g_olive_dk", "g_tan", "g_olive_dk"),
+                                         ("backpack_raid", "g_dark", "g_purple_dk", "g_purple", "g_purple")):
+        p = b.part().box((-0.26, y - 0.3, CHEST_Z - 0.08), (0.26, y, SHOULDER_Z + 0.04), main)
+        p.box((-0.27, y - 0.33, SHOULDER_Z - 0.03), (0.27, y - 0.01, SHOULDER_Z + 0.13), dark)                # lid
+        for sx in (-1, 1):
+            p.box((sx * 0.1, y - 0.345, CHEST_Z + 0.19), (sx * 0.16, y - 0.3, SHOULDER_Z + 0.0), "g_black")
+            p.box((sx * 0.1, y - 0.345, SHOULDER_Z - 0.03), (sx * 0.16, y - 0.33, SHOULDER_Z + 0.12), "g_black")
+            p.box((sx * 0.09, y - 0.355, SHOULDER_Z - 0.09), (sx * 0.17, y - 0.345, SHOULDER_Z - 0.03), "g_steel")
+            p.box((sx * 0.02, y - 0.38, CHEST_Z - 0.06), (sx * 0.24, y - 0.3, CHEST_Z + 0.18), main)               # pockets
+            p.box((sx * 0.012, y - 0.39, CHEST_Z + 0.11), (sx * 0.248, y - 0.3, CHEST_Z + 0.2), wing)
+            p.box((sx * 0.11, y - 0.4, CHEST_Z + 0.09), (sx * 0.15, y - 0.39, CHEST_Z + 0.14), "g_steel")
+            p.box((sx * 0.26, y - 0.24, CHEST_Z - 0.04), (sx * 0.36, y - 0.06, CHEST_Z + 0.26), main)              # side pockets
+            p.box((sx * 0.26, y - 0.25, CHEST_Z + 0.18), (sx * 0.37, y - 0.05, CHEST_Z + 0.28), wing)
+            p.box((sx * 0.15, y - 0.265, CHEST_Z - 0.255), (sx * 0.2, y - 0.045, CHEST_Z - 0.075), "g_black")
+        p.box((-0.32, y - 0.25, CHEST_Z - 0.24), (0.32, y - 0.06, CHEST_Z - 0.09), roll)                       # bedroll
+        p.box((-0.08, y - 0.15, SHOULDER_Z + 0.13), (0.08, y - 0.1, SHOULDER_Z + 0.18), "g_black")
+        _gear_pack_straps(p, dark)
+        b.finish(p, "Gear__" + name, "Spine")
+
+
+def build_gear(b):
+    _gear_light(b)
+    _gear_plates(b, "armor_heavy", "g_urban", "g_grey_dk", "g_grey", "g_iron", "g_iron", "g_grey", "g_steel")
+    _gear_plates(b, "armor_assault", "g_dark", "g_black", "g_purple_dk", "g_purple", "g_purple_dk", "g_purple", "g_purple_lt")
+    _gear_helmets(b)
+    _gear_packs(b)
+
+
 BUILDERS = {"scav": build_scav, "pmc": build_pmc, "raider": build_raider, "trader": build_trader,
             "deckhand": build_deckhand, "trooper": build_trooper, "volt": build_volt, "volt_crew": build_volt_crew,
             "vega": build_vega, "voss": build_voss, "sable": build_sable, "patch": build_patch, "nine": build_nine,
-            "korr": build_korr}
+            "korr": build_korr, "gear": build_gear}
 
 
 # ---------------------------------------------------------------- writing

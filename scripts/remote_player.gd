@@ -17,6 +17,12 @@ const FLAG_PRONE := Hitbox.FLAG_PRONE
 ## How far in the past other players are drawn (two updates' worth, so there's always one to move toward).
 const INTERP_DELAY := 0.1
 const GROUP := &"remote_players"
+## How long a body takes to drop when they die (s; 0.40.73, was there in an instant).
+const FALL_TIME := 0.5
+## BodyPose's action for each Hitbox.ACT_* the hands do (vaulting's also moves the legs; swimming is its own pose).
+const ACT_POSES := {Hitbox.ACT_RELOAD: "reload", Hitbox.ACT_BANDAGE: "bandage", Hitbox.ACT_KIT: "kit", Hitbox.ACT_DRINK: "drink",
+	Hitbox.ACT_PILLS: "pills", Hitbox.ACT_NADE: "nade", Hitbox.ACT_WINDUP: "windup", Hitbox.ACT_THROW: "throw",
+	Hitbox.ACT_KNIFE: "knife", Hitbox.ACT_VAULT: "vault", Hitbox.ACT_REVIVE: "revive"}
 ## Their footsteps (0.12.35, owner: teammates were silent online): every stride, louder and heard farther when
 ## they sprint, barely when they crouch. Max hearing distance per pace, meters. 0.22.3 (owner: louder, like the AI's
 ## in 0.22.2): walking and sprinting 6 dB louder, fading more slowly (STEP_UNIT_SIZE, was 3) and heard 10 m farther
@@ -63,6 +69,15 @@ var gun_skins := {}:
 ## The gun they hold and its fitted parts, as the server last relayed them (Network.remote_parts: [weapon id,
 ## {slot: part id}], or [] for none yet): shown on their held gun when it's that gun. Looks only.
 var gun_parts: Array = []
+## What they have on, as the server last relayed it (Network.remote_gear: [armor, helmet, backpack] item ids, "" = none;
+## [] = nothing heard, shown as their outfit alone), on their body (WornGear, 0.40.73). Looks only.
+var gear: Array = []:
+	set(value):
+		if value == gear:
+			return
+		gear = value
+		if is_node_ready():
+			_wear()
 ## The muzzle flash on their held gun (made on their first shot, `flash`) and how long it stays.
 var _flash: MeshInstance3D
 var _flash_left := 0.0
@@ -88,6 +103,12 @@ var pose: BodyPose
 ## The neck joint: looking up and down tilts the head.
 var head_pivot: Node3D
 var _was_hit := false
+## What their hands are doing (Hitbox.ACT_*), for how long now, and how long it takes (0.40.73).
+var _act := 0
+var _act_time := 0.0
+var _act_length := 1.0
+## How fast they're moving over the ground, smoothed (m/s): which way the legs step.
+var _going := Vector3.ZERO
 ## How the lying body is tilted to the ground right now (eased in as they lie down).
 var _tilt := Basis.IDENTITY
 ## When they last flinched (seconds), so one hit doesn't show twice (our confirmed shot, then their state saying so).
@@ -117,16 +138,60 @@ static func capture(player: Player) -> Array:
 		flags |= Hitbox.FLAG_LOW
 	if player.hurt_flash():
 		flags |= Hitbox.FLAG_HIT
+	flags |= act_of_player(player) << Hitbox.ACT_SHIFT
+	if (not player.is_on_floor() and absf(player.velocity.y) > 1.0 and not player.is_climbing() and not player.is_vaulting()
+			and not player.is_swimming() and not player.is_prone):
+		flags |= Hitbox.FLAG_AIR
 	# The lean as far as it really went (0.25.19): next to a wall the head only moves as far as there's room
 	# (_update_lean), so the body others see, and its hitboxes, tip only that far, never into the wall.
 	var lean := clampf(player.head.position.x / player.lean_distance, -1.0, 1.0) if player.lean_distance > 0.0 else 0.0
 	return [player.global_position, player.rotation.y, player.head.rotation.x, lean, flags]
 
 
+## What `player`'s hands are doing, for the others to see (Hitbox.ACT_*, 0.40.73).
+static func act_of_player(player: Player) -> int:
+	if player.is_dead or player.downed or player.is_climbing():
+		return 0
+	if player.is_vaulting():
+		return Hitbox.ACT_VAULT
+	if player.is_swimming():
+		return Hitbox.ACT_SWIM
+	if player.knife.is_swinging():
+		return Hitbox.ACT_KNIFE
+	if player.is_throwing():
+		return {0: Hitbox.ACT_THROW, 3: Hitbox.ACT_WINDUP}.get(player._nade_phase, Hitbox.ACT_NADE)
+	if player.is_healing():
+		match player._heal_item:
+			"energy_drink":
+				return Hitbox.ACT_DRINK
+			"painkillers":
+				return Hitbox.ACT_PILLS
+			"medkit", "trauma_kit":
+				return Hitbox.ACT_KIT
+		return Hitbox.ACT_BANDAGE
+	if player.interactor.is_reviving():
+		return Hitbox.ACT_REVIVE
+	return Hitbox.ACT_RELOAD if player.gun.is_reloading else 0
+
+
+## The gear `player` has on: [armor, helmet, backpack] item ids, "" = none.
+static func gear_of(player: Player) -> Array:
+	return ["armor", "helmet", "backpack"].map(func(slot: String) -> String:
+		var stack := player.inventory.equipped(slot)
+		return stack.id if stack != null else "")
+
+
+func _wear() -> void:
+	var on := gear if gear.size() == 3 else ["", "", ""]
+	WornGear.wear(model as PixelModel, on[0], on[1], on[2])
+
+
 func _ready() -> void:
 	add_to_group(GROUP)
 	pose = BodyPose.new(model)
 	head_pivot = pose.joint("Neck")
+	if not gear.is_empty():
+		_wear()
 	if DisplayServer.get_name() != "headless":
 		(model as PixelModel).merge_parts.call_deferred()   # one draw call for the body (0.23)
 	# Each body gets its own shapes so crouching one doesn't shrink the others.
@@ -206,7 +271,7 @@ func update_view(time: float, delta: float) -> void:
 	var step := minf(delta * 10.0, 1.0)
 	_crouch = lerpf(_crouch, 1.0 if flags & FLAG_CROUCH else 0.0, step)
 	_lean = lerpf(from[3], to[3], t)
-	_down = lerpf(_down, 1.0 if flags & FLAG_DEAD else 0.0, step)
+	_down = move_toward(_down, 1.0, delta / FALL_TIME) if flags & FLAG_DEAD else lerpf(_down, 0.0, step)
 	_prone = lerpf(_prone, 1.0 if flags & FLAG_PRONE and not flags & (FLAG_DEAD | FLAG_DOWNED) else 0.0, step)
 	_downed = lerpf(_downed, 1.0 if flags & FLAG_DOWNED and not flags & FLAG_DEAD else 0.0, step)
 	if _tag != null:
@@ -216,6 +281,7 @@ func update_view(time: float, delta: float) -> void:
 	if flags & Hitbox.FLAG_HIT and not _was_hit:
 		flinch(Vector3.ZERO)
 	_was_hit = flags & Hitbox.FLAG_HIT != 0
+	_follow_act(flags, delta)
 	# Going down and getting back up (0.31.14): heard where they are, so you know a teammate needs you.
 	var is_down := flags & FLAG_DOWNED != 0 and not flags & FLAG_DEAD
 	if is_down != _was_downed and not flags & FLAG_DEAD:
@@ -224,13 +290,19 @@ func update_view(time: float, delta: float) -> void:
 		else:
 			WorldSounds.at_soft(get_parent(), WorldSounds.GET_UP, global_position, WorldSounds.GET_UP_DB, WorldSounds.TEAMMATE_RANGE)
 	_was_downed = is_down
-	_pose(pitch, flags, (global_position - old_position).length() / maxf(delta, 0.001), delta)
+	# (0.40.73: over the ground only, so a jump or a fall doesn't make the legs run; and which way, so they step that way)
+	var going := (global_position - old_position) / maxf(delta, 0.001)
+	going.y = 0.0
+	_going = _going.lerp(going, 1.0 - exp(-delta * 14.0)) if going.length() < 15.0 else Vector3.ZERO
+	var local := global_basis.inverse() * _going
+	pose.move = Vector2(local.x, -local.z)
+	_pose(pitch, flags, going.length() if going.length() < 15.0 else 0.0, delta)
 	var flat_speed := Vector2(global_position.x - old_position.x, global_position.z - old_position.z).length() / maxf(delta, 0.001)
 	_footsteps(flags, flat_speed, delta)
 
 
 func _footsteps(flags: int, speed: float, delta: float) -> void:
-	if quiet or not visible or flags & (FLAG_DEAD | FLAG_DOWNED) or speed < 0.5 or speed > 15.0:   # (a jump in position: no steps)
+	if quiet or not visible or flags & (FLAG_DEAD | FLAG_DOWNED | Hitbox.FLAG_AIR) or speed < 0.5 or speed > 15.0:   # (a jump in position: no steps)
 		_stride_left = minf(_stride_left, 0.3)
 		return
 	_stride_left -= speed * delta
@@ -250,6 +322,48 @@ func _footsteps(flags: int, speed: float, delta: float) -> void:
 		reach = STEP_RANGE_SPRINT
 		_stride_left = 1.9
 	Surfaces.step(self, volume, true, 1.0, unit_size, reach * step_mult)
+
+
+## What their hands do (0.40.73): the same thing their own game shows them, started when their state first says so.
+func _follow_act(flags: int, delta: float) -> void:
+	var act := Hitbox.act_of(flags)
+	if act != _act:
+		_act = act
+		_act_time = 0.0
+		_act_length = _length_of(act, flags)
+	else:
+		_act_time += delta
+	var weapon: String = AILoadouts.NET_GUNS[Hitbox.gun_of(flags)] if Hitbox.gun_of(flags) < AILoadouts.NET_GUNS.size() else ""
+	var doing: String = ACT_POSES.get(act, "")
+	if act == Hitbox.ACT_RELOAD and ItemDB.ITEMS.get(weapon, {}).get("load_one", false):
+		doing = "shells"
+		_act_time = fposmod(_act_time, _act_length)   # (one after another)
+	pose.act = doing
+	pose.act_t = clampf(_act_time / _act_length, 0.0, 1.0)
+	pose.air = move_toward(pose.air, 1.0 if flags & Hitbox.FLAG_AIR else 0.0, delta * 8.0)
+	pose.vault = move_toward(pose.vault, 1.0 if act == Hitbox.ACT_VAULT else 0.0, delta * 8.0)
+	pose.swim = move_toward(pose.swim, 1.0 if act == Hitbox.ACT_SWIM else 0.0, delta * 5.0)
+
+
+## How long the action takes (s): the reload of the gun they hold with its parts, the med's use time...
+func _length_of(act: int, flags: int) -> float:
+	match act:
+		Hitbox.ACT_RELOAD:
+			var index := Hitbox.gun_of(flags)
+			if index < AILoadouts.NET_GUNS.size() and ItemDB.ITEMS.has(AILoadouts.NET_GUNS[index]):
+				var gun := ItemStack.new(AILoadouts.NET_GUNS[index])
+				if gun_parts.size() == 2 and gun_parts[0] == gun.id:
+					gun.attachments = (gun_parts[1] as Dictionary).duplicate()
+				return maxf(float(ItemDB.weapon_stats(gun)["reload"]), 0.2)
+		Hitbox.ACT_DRINK:
+			return float(ItemDB.item("energy_drink")["use_time"])
+		Hitbox.ACT_PILLS:
+			return float(ItemDB.item("painkillers")["use_time"])
+		Hitbox.ACT_THROW:
+			return HandItem.THROW_TIME
+		Hitbox.ACT_KNIFE:
+			return 0.55   # (Knife.swing_time)
+	return 1.0
 
 
 ## The ladder they're on, if any: up off its foot, on its climbing side, in the middle (null = none).
@@ -299,12 +413,15 @@ func _pose(pitch: float, flags: int, speed: float, delta: float) -> void:
 	if pose.climb > 0.0:
 		model.basis = Basis(Vector3.UP, _climb_yaw * pose.climb) * model.basis
 	# They hold the model of the gun they have out (0.18.1), and none while unarmed.
-	var gun := flags >> Hitbox.GUN_SHIFT
+	var gun := Hitbox.gun_of(flags)
 	if gun > 0 and gun < AILoadouts.NET_GUNS.size():
-		gun_model = HeldGun.show(model, AILoadouts.NET_GUNS[gun], str(gun_skins.get(AILoadouts.NET_GUNS[gun], "")))
+		var held := HeldGun.show(model, AILoadouts.NET_GUNS[gun], str(gun_skins.get(AILoadouts.NET_GUNS[gun], "")))
+		if held != gun_model:
+			gun_model = held
+			pose.swap()   # (0.40.73: they bring it up)
 	if gun_parts.size() == 2 and gun_model.get_meta("gun", "") == gun_parts[0]:
 		HeldGun.dress(gun_model, gun_parts[0], gun_parts[1])   # (GunViewModels.dress does nothing when they're on already)
-	gun_model.visible = flags & FLAG_ARMED != 0 and _downed < 0.5 and _down < 0.5 and pose.climb < 0.5
+	gun_model.visible = flags & FLAG_ARMED != 0 and _downed < 0.5 and _down < 0.5 and pose.climb < 0.5 and pose.swim < 0.5
 	pose.crouch = _crouch
 	pose.prone = _prone
 	pose.downed = _downed
@@ -333,13 +450,14 @@ func _pose(pitch: float, flags: int, speed: float, delta: float) -> void:
 		var part: Array = parts[i]
 		shape.transform = Transform3D(box_tilt, Vector3.ZERO) * Transform3D(part[3], part[0])
 		(shape.shape as BoxShape3D).size = part[1]
-		shape.disabled = _down > 0.5
+		shape.disabled = flags & FLAG_DEAD != 0
 
 
 ## How far ahead the nearest wall is at gun height (0.25.19): two rays, down the middle and down the gun's side, so a
 ## thin pillar is seen too. GUN_REACH when nothing is that close.
 ## They fired: a muzzle flash of size `size` (the gun's "flash", as Gun shows ours) at their held gun's muzzle.
 func flash(size: float) -> void:
+	pose.kick()
 	var muzzle := gun_model.get_node_or_null("Muzzle") as Node3D if is_instance_valid(gun_model) else null
 	if muzzle == null:
 		return
