@@ -111,7 +111,7 @@ def tex(name):
         amp = 0.07
     else:
         rows = [[rgb(C[name])] * n for _ in range(n)]
-        amp = {"steel": 0.12, "steel_dk": 0.1, "rust": 0.2, "inside": 0.02}.get(name, 0.11)
+        amp = {"steel": 0.12, "steel_dk": 0.1, "rust": 0.2, "inside": 0.02, "speckle": 0.24}.get(name, 0.11)
     for row in rows:
         for c in row:
             v = 1 - r.random() * amp

@@ -39,6 +39,7 @@ SOLID = {
     "gravestone", "crate", "cable_drum", "castle", "windmill", "tyre_wall", "slide", "fountain_tier", "fountain_rim",
     "seats", "barrier", "workbench", "cabinet", "desk", "counter", "stage_prop", "band_post", "sign_leg", "map_board", "pillar",
     "swing_base", "swing_mast", "swing_hat", "para_base", "para_mast", "spinner_base", "spinner_hub",
+    "works_flywheel", "works_drum", "works_engine", "works_generator", "works_boiler", "works_pump",
     "fu_gondola", "fu_column", "fu_counter", "fu_kitchen_line", "fu_low_table", "fu_display", "fu_bar",
     "fu_fountain_rim", "fu_fountain_stem", "fu_fountain_bowl", "fu_fountain_top",
     # over your head, only drawn before: shots went through them

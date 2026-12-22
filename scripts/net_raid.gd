@@ -93,6 +93,8 @@ func _ready() -> void:
 		_show_message("Someone else is looting that."))
 	Network.main.bag_spawned.connect(on_bag_spawned)
 	Network.main.bag_removed.connect(on_bag_removed)
+	Network.main.ground_item_seen.connect(on_ground_item)
+	Network.main.ground_refused.connect(on_ground_refused)
 	Network.main.door_opened.connect(on_door_opened)
 	Network.main.switch_thrown.connect(on_switch_thrown)
 	Network.main.window_broken.connect(on_window_broken)
@@ -343,6 +345,31 @@ func on_bag_removed(id: String) -> void:
 	var bag := find_container(id)
 	if bag != null:
 		bag.queue_free()
+
+
+## A dropped item lies there now (0.40.91), or there's less of it than there was.
+func on_ground_item(id: String, pos: Vector3, yaw: float, data: Array) -> void:
+	var item := get_parent().get_node_or_null(id) as GroundItem
+	if item != null and not item.is_queued_for_deletion():
+		item.update(data)
+		var hud := get_parent().get_node_or_null("HUD")
+		if hud != null:
+			hud.loot_ui.ground.redraw()
+		return
+	var stack := GridInventory.data_stack(data)
+	if stack == null:
+		return
+	if item != null:
+		item.name = id + "Gone"
+	GroundItem.lay(get_parent(), pos, stack, yaw).name = id
+
+
+## Someone else was quicker: what we thought we took wasn't there any more.
+func on_ground_refused(id: String, before: Array, after: Array) -> void:
+	var hud := get_parent().get_node_or_null("HUD")
+	if hud != null and not before.is_empty():
+		hud.loot_ui.ground.undo(id, before, after)
+		_show_message("Someone else got there first.")
 
 
 ## Tells the server everything we carry as the raid starts (it counts what's ours from there, 0.25.1).

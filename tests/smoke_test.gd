@@ -182,6 +182,8 @@ func _reset() -> void:
 		player.health.heal(player.health.max_health)
 		gun._bloom = 0.0
 		gun._flinch_spread = 0.0
+	for item in get_nodes_in_group(GroundItem.GROUP):   # (what the last section dropped)
+		item.queue_free()
 	await physics_frame
 	await physics_frame
 
@@ -2685,14 +2687,85 @@ func _section_dropped_gun() -> void:
 	var in_bag := _find_stack(bag.grid.stacks, "pistol")
 	_check(in_bag != null and in_bag.loaded == 12, "a gun dropped in a bag keeps its 12 loaded rounds (%s)" % (str(in_bag.loaded) if in_bag != null else "missing"))
 	bag.queue_free()
-	# 0.15.16 (owner: "really cluttered"): things you drop one after another go on one pile.
-	loot_ui._drop_or_overflow(ItemStack.new("phone"))
-	loot_ui._drop_or_overflow(ItemStack.new("golden_toilet"))
-	loot_ui._drop_or_overflow(ItemStack.new("battery"))
-	var piles := RaidScope.nodes(main, &"loot_containers").filter(func(c: Node) -> bool: return (c as LootContainer).display_name == "Dropped Items")
-	_check(piles.size() == 1 and (piles[0] as LootContainer).grid.stacks.size() == 3, "items you drop go on one pile (%d piles)" % piles.size())
-	for pile in piles:
-		pile.queue_free()
+	await _check_ground_items()
+
+
+## Dropped items lie there as themselves, and the inventory lists the ones near you (0.40.91, owner).
+func _check_ground_items() -> void:
+	for id: String in ItemDB.ITEMS:
+		if not GroundItemLook.has_model(id):
+			_check(false, "%s has a model for lying on the ground (art_source/scripts/make_ground_items.py)" % id)
+	var lying := func() -> Array: return RaidScope.nodes(main, GroundItem.GROUP).filter(func(n: Node) -> bool: return not n.is_queued_for_deletion())
+	for old: Node in lying.call():
+		old.queue_free()
+	await physics_frame
+	loot_ui.open_for(null)
+	_check(loot_ui._other_panel.visible and loot_ui.ground.grid.is_empty(), "in a raid the inventory has an empty list of what's on the ground")
+	var watch := ItemStack.new("gold_watch")
+	watch.found = true
+	for stack: ItemStack in [ItemStack.new("phone"), ItemStack.new("golden_toilet"), ItemStack.new("bandage", 3), watch]:
+		loot_ui._drop_or_overflow(stack)
+	var items: Array = lying.call()
+	_check(items.size() == 4 and (items[0] as GroundItem).stack.id == "phone", "each thing you drop lies there as itself (%d)" % items.size())
+	var apart := true
+	for a: GroundItem in items:
+		for b: GroundItem in items:
+			apart = apart and (a == b or a.global_position.distance_to(b.global_position) > 0.3)
+		apart = apart and a.global_position.distance_to(player.global_position) < GroundList.REACH
+	_check(apart, "dropped things lie beside each other, all in reach (%s)" % [items.map(func(i: GroundItem) -> Vector3: return i.global_position - player.global_position)])
+	loot_ui._look_at_ground()
+	var list := loot_ui.ground.grid
+	_check(list.stacks.size() == 4, "the inventory lists everything lying near you together (%d)" % list.stacks.size())
+	# Taking some of a stack, then the rest; taking things into slots of your choice.
+	var bandages := _find_stack(list.stacks, "bandage")
+	var on_ground := loot_ui.ground.item_of(bandages)
+	bandages.count -= 1
+	list.changed.emit()
+	_check(is_instance_valid(on_ground) and int(on_ground.synced[1]) == 2 and not on_ground.is_queued_for_deletion(), "taking one of a stack leaves the rest lying there")
+	var had := inv.count_of("gold_watch")
+	loot_ui.quick_move(list, watch)
+	_check(inv.count_of("gold_watch") == had + 1 and watch.found and lying.call().size() == 3, "shift+click takes it off the ground, still found in raid")
+	# Dragged from the inventory onto the list: it's dropped, and shows in the cell you let go on.
+	var watch_grid: GridInventory = inv.grids().filter(func(g: GridInventory) -> bool: return g.stacks.has(watch))[0]
+	loot_ui.move_stack(watch, watch_grid, list, Vector2i(5, 5), false)
+	await process_frame
+	_check(lying.call().size() == 4 and inv.count_of("gold_watch") == had and list.stacks.has(watch) and watch.x == 5 and watch.y == 5,
+		"dragged onto the list, it's on the ground (%d, %d)" % [watch.x, watch.y])
+	# Walking off and back.
+	var home := player.global_position
+	player.global_position += Vector3(0, 0, 8)
+	loot_ui._look_at_ground()
+	var away := list.stacks.size()
+	player.global_position = home
+	loot_ui._look_at_ground()
+	_check(away == 0 and list.stacks.size() == 4 and lying.call().size() == 4, "walk away and the list empties, come back and it fills (%d, %d)" % [away, list.stacks.size()])
+	# Under a container, and never mixed up with it.
+	var crate := LootContainer.spawn_bag(main, player.global_position, "Test Bag", [["cpu", 1]])
+	loot_ui.open_for(crate)
+	_check(loot_ui._views.any(func(v: Control) -> bool: return v is GridView and (v as GridView).grid == list), "while you loot something, the ground is listed under it")
+	loot_ui.open_for(null)
+	crate.queue_free()
+	var before := {}
+	for stack in list.stacks:
+		before[stack.id] = inv.count_of(stack.id) + stack.count
+	loot_ui.take_all_from_ground()
+	var got_all := true
+	for stack_id: String in before:
+		var left := list.stacks.reduce(func(n: int, s: ItemStack) -> int: return n + (s.count if s.id == stack_id else 0), 0) as int
+		got_all = got_all and inv.count_of(stack_id) + left == before[stack_id]
+	_check(got_all and list.stacks.size() < 4 and lying.call().size() == list.stacks.size(), "TAKE ALL takes what you have room for (%d left)" % list.stacks.size())
+	# Someone else was quicker (online): what you took goes away again.
+	for stack_id: String in ["phone", "gold_watch", "bandage"]:
+		var extra: int = before.get(stack_id, 0) - (had if stack_id == "gold_watch" else 0)
+		if stack_id != "gold_watch" and inv.count_of(stack_id) > 0:
+			extra = mini(inv.count_of(stack_id), {"phone": 1, "bandage": 2}[stack_id])
+		var now := inv.count_of(stack_id)
+		loot_ui.ground.undo("Bag0", GroundItem.data_of(ItemStack.new(stack_id, extra)), [])
+		_check(inv.count_of(stack_id) == now - extra, "a refused %s isn't kept" % stack_id)
+	loot_ui.close()
+	for item: Node in lying.call():
+		item.queue_free()
+	await physics_frame
 
 
 func _section_heal() -> void:
@@ -6024,7 +6097,8 @@ func _section_solo_rejoin() -> void:
 	crate.grid.clear()
 	crate.grid.add("medkit", 1)
 	crate.searched = true
-	LootContainer.spawn_bag(one, Vector3(1, 0, -8), "Dropped Items", [["bandage", 2]])
+	LootContainer.spawn_bag(one, Vector3(1, 0, -8), "Raider Body", [["bandage", 2]], 0.0, true)
+	GroundItem.lay(one, Vector3(2, 0, -8), ItemStack.new("energy_drink", 1), 0.5)
 	r1.save_solo()
 	var open := r1.open_names()
 	var saved := SoloRaid.read()
@@ -6051,7 +6125,10 @@ func _section_solo_rejoin() -> void:
 	var again := two.get_node(crate_path) as LootContainer
 	_check(again.searched and again.grid.stacks.size() == 1 and again.grid.stacks[0].id == "medkit", "a searched crate stays searched, with what you left in it")
 	var dropped := RaidScope.nodes(r2, &"loot_containers").filter(func(n: Node) -> bool: return two.is_ancestor_of(n) and (n as Node3D).global_position.distance_to(Vector3(1, 0, -8)) < 0.1)
-	_check(dropped.size() == 1 and (dropped[0] as LootContainer).grid.stacks.size() == 1, "what you dropped is still there")
+	_check(dropped.size() == 1 and (dropped[0] as LootContainer).grid.stacks.size() == 1, "a body you left is still there")
+	var on_ground := RaidScope.nodes(r2, GroundItem.GROUP).filter(func(n: Node) -> bool: return two.is_ancestor_of(n))
+	_check(on_ground.size() == 1 and (on_ground[0] as GroundItem).stack.id == "energy_drink" and (on_ground[0] as Node3D).global_position.distance_to(Vector3(2, 0, -8)) < 0.1,
+		"and so is a thing you dropped (%s)" % [on_ground.map(func(n: GroundItem) -> Array: return n.synced)])
 	_check((two.get_node("EnemySpawner") as EnemySpawner).bosses_spawned.is_empty(), "a boss you killed stays dead")
 	var open_now := r2.open_names()
 	open.sort()
@@ -7856,12 +7933,13 @@ func _section_anticheat() -> void:
 	var bags_before := world.raid.get_children().filter(func(n: Node) -> bool: return n is LootContainer).size()
 	var bandages_before := int(server._carried[id].get("bandage", 0))   # (the crate may have had one too)
 	c1.drop_items([["sniper", 1, 0, 0, false, 5], ["bandage", 1, 0, 0, false, 0]])
-	await _until(func() -> bool: return LootContainer.pile_near(world.raid, server._player_states[id][0]) != null)
+	await _until(func() -> bool: return not world.raid.get_children().filter(func(n: Node) -> bool: return n is GroundItem).is_empty())
 	await _frames(2)
-	var dropped := LootContainer.pile_near(world.raid, server._player_states[id][0])
-	_check(dropped != null and dropped.grid.count_of("bandage") == 1 and dropped.grid.count_of("sniper") == 0
+	var all_dropped := world.raid.get_children().filter(func(n: Node) -> bool: return n is GroundItem)
+	var dropped: GroundItem = all_dropped[0] if all_dropped.size() == 1 else null
+	_check(dropped != null and dropped.stack.id == "bandage" and dropped.stack.count == 1
 		and not server._carried[id].has("sniper") and server._carried[id]["bandage"] == bandages_before - 1,
-		"a drop only holds what they carry: the made-up rifle is left out (%s, %s)" % [dropped.net_data() if dropped != null else null, server._carried[id]])
+		"a drop only holds what they carry: the made-up rifle is left out (%s, %s)" % [dropped.synced if dropped != null else null, server._carried[id]])
 	strikes_before = server.guard.strike_points(id, server._now())
 	c1.send_grenade(Vector3(0, 1.5, -10), Vector3(0, 2, -5))
 	await _until(func() -> bool: return server.guard.strike_points(id, server._now()) > strikes_before + 2.5)
@@ -8336,12 +8414,14 @@ func _section_online_loot() -> void:
 	server.matchmaker.queue_countdown = 0.2
 	var got := {}
 	for c in [c1, c2]:
-		got[c] = {"opened": {}, "busy": [], "bags": {}, "gone": [], "lids": []}
+		got[c] = {"opened": {}, "busy": [], "bags": {}, "gone": [], "lids": [], "ground": {}, "refused": []}
 		c.lid_moved.connect(func(id: String, open: bool) -> void: got[c]["lids"].append([id, open]))
 		c.container_opened.connect(func(id: String, data: Array) -> void: got[c]["opened"][id] = data)
 		c.container_busy.connect(func(id: String) -> void: got[c]["busy"].append(id))
 		c.bag_spawned.connect(func(id: String, _p: Vector3, _y: float, title: String, _s: float) -> void: got[c]["bags"][id] = title)
 		c.bag_removed.connect(func(id: String) -> void: got[c]["gone"].append(id))
+		c.ground_item_seen.connect(func(id: String, _p: Vector3, _y: float, data: Array) -> void: got[c]["ground"][id] = data)
+		c.ground_refused.connect(func(id: String, before: Array, after: Array) -> void: got[c]["refused"].append([id, before, after]))
 	c1.go_online("localhost:19084", "Looter")
 	c2.go_online("localhost:19084", "Rival")
 	await _until(func() -> bool: return c1.is_client() and c2.is_client() and c1.party_code != "" and c2.party_code != "")
@@ -8378,21 +8458,44 @@ func _section_online_loot() -> void:
 	_check(crate.grid.to_data() == taken, "only the player who has a container open can change it")
 	c2.close_container()
 
-	# Dropped items, and bodies: bags everyone sees.
+	# Dropped items (0.40.91): each lies there as itself for both players, and either can take it.
 	c1.drop_items([["bandage", 2, 0, 0, false, 0]])
-	await _until(func() -> bool: return got[c2]["bags"].size() >= 1)
-	var drop_id: String = got[c2]["bags"].keys()[0]
-	_check(got[c1]["bags"].get(drop_id) == "Dropped Items" and got[c2]["bags"].get(drop_id) == "Dropped Items", "dropped items become a bag both players see")
+	await _until(func() -> bool: return got[c1]["ground"].size() >= 1 and got[c2]["ground"].size() >= 1)
+	var drop_id: String = got[c2]["ground"].keys()[0]
+	var drop_data: Array = got[c2]["ground"][drop_id]
+	_check(got[c1]["ground"].get(drop_id) == drop_data and drop_data[0] == "bandage" and drop_data[1] == 2, "a dropped item is seen by both players as what it is")
 	c1.drop_items([["phone", 1, 0, 0, false, 0]])
-	await _frames(6)
-	_check(got[c2]["bags"].size() == 1, "a second drop goes on the same pile online")
-	c2.open_container(drop_id)
-	await _until(func() -> bool: return got[c2]["opened"].has(drop_id))
-	_check(got[c2]["opened"][drop_id][2].size() == 2 and got[c2]["opened"][drop_id][2][0][0] == "bandage", "the other player can loot it")
-	c2.update_container(drop_id, [4, 4, []])
-	await _until(func() -> bool: return got[c1]["gone"].has(drop_id))
+	await _until(func() -> bool: return got[c2]["ground"].size() >= 2)
+	var phone_id: String = got[c2]["ground"].keys()[1]
+	var first_item := world.item_on_ground(drop_id)
+	var second_item := world.item_on_ground(phone_id)
+	_check(first_item != null and second_item != null and first_item.global_position.distance_to(second_item.global_position) > 0.3,
+		"a second drop lies beside it, not on it")
+	_check(world.container(drop_id) == null and world.open_container(0, drop_id) == null, "a dropped item can't be opened like a crate")
+	var one_left: Array = drop_data.duplicate(true)
+	one_left[1] = 1
+	var c2_id: int = c2.multiplayer.get_unique_id()
+	var c2_had := int(server._carried.get(c2_id, {}).get("bandage", 0))
+	c2.change_ground(drop_id, drop_data, one_left)
+	await _until(func() -> bool: return got[c1]["ground"][drop_id][1] == 1)
+	_check(got[c1]["ground"][drop_id][1] == 1 and int(server._carried[c2_id].get("bandage", 0)) == c2_had + 1, "taking one of two leaves one, for everyone")
+	# Both reach for it: the second one's too late, and is told.
+	c1.change_ground(drop_id, drop_data, [])
+	await _until(func() -> bool: return not got[c1]["refused"].is_empty())
+	_check(got[c1]["refused"] == [[drop_id, drop_data, []]] and world.item_on_ground(drop_id) != null, "taking what isn't there any more is refused (%s)" % [got[c1]["refused"]])
+	var stuffed: Array = one_left.duplicate(true)
+	stuffed[1] = 5
+	server._carried[c2_id]["bandage"] = 1
+	c2.change_ground(drop_id, one_left, stuffed)
+	await _until(func() -> bool: return not got[c2]["refused"].is_empty())
+	_check(world.item_on_ground(drop_id).stack.count == 1, "nobody can add things they don't carry to it")
 	await _frames(2)
-	_check(got[c1]["gone"] == [drop_id] and world.container(drop_id) == null, "an emptied bag disappears for everyone (%s)" % str(got[c1]["gone"]))
+	c2.change_ground(drop_id, one_left, [])
+	c2.change_ground(phone_id, got[c2]["ground"][phone_id], [])
+	await _until(func() -> bool: return got[c1]["gone"].size() >= 2)
+	await _frames(2)
+	_check(got[c1]["gone"] == [drop_id, phone_id] and world.item_on_ground(drop_id) == null and int(server._carried[c2_id].get("bandage", 0)) == 2,
+		"a taken item disappears for everyone (%s)" % str(got[c1]["gone"]))
 	c2.drop_items([["ak", 1, 0, 0, false, 30], ["gold_watch", 1, 0, 0, false, 0], ["not_an_item", 1, 0, 0, false, 0]], true)
 	await _until(func() -> bool: return got[c1]["bags"].values().has("Rival's Body"))
 	_check(got[c1]["bags"].values().has("Rival's Body"), "a dead player's gear becomes a body others can loot")
@@ -8515,6 +8618,7 @@ func _section_online_loot() -> void:
 		_check(pack_id != null and scav_body in LootContainer.BACKPACK_BODIES and got[c2]["bags"].values().count(scav_body) == bags_before + 1,
 			"a scav killed on the server leaves one body, shown as its backpack (%d new bags)" % (got[c2]["bags"].values().count(scav_body) - bags_before))
 		if pack_id != null:
+			got[c2]["lids"].clear()   # (the gear piles opened above have lids of their own)
 			c1.open_container(pack_id)
 			await _until(func() -> bool: return got[c2]["lids"].has([pack_id, true]))
 			c1.close_container()
@@ -8560,13 +8664,13 @@ func _section_online_loot() -> void:
 	got[c1]["opened"].erase("Crate0")
 	c1.open_container("Crate0")
 	await _until(func() -> bool: return got[c1]["opened"].has("Crate0"))
-	var bags_seen: Array = got[c1]["bags"].keys()
+	var bags_seen: Array = got[c1]["ground"].keys()
 	c1.update_container("Crate0", [4, 3, []])
 	c1.drop_items([["cpu", 1, 0, 0, false, 0]])
-	await _until(func() -> bool: return got[c1]["bags"].size() > bags_seen.size())
-	var cpu_bag: Variant = got[c1]["bags"].keys().filter(func(id: String) -> bool: return not bags_seen.has(id)).front()
-	var cpu_box := world.container(str(cpu_bag)) if cpu_bag != null else null
-	_check(leaving[0] == 1 and cpu_box != null and cpu_box.grid.count_of("cpu") == 1,
+	await _until(func() -> bool: return got[c1]["ground"].size() > bags_seen.size())
+	var cpu_bag: Variant = got[c1]["ground"].keys().filter(func(id: String) -> bool: return not bags_seen.has(id)).front()
+	var cpu_box := world.item_on_ground(str(cpu_bag)) if cpu_bag != null else null
+	_check(leaving[0] == 1 and cpu_box != null and cpu_box.stack.id == "cpu",
 		"taken out of a crate and dropped at once: it lands on the ground (%d, %s)" % [leaving[0], cpu_bag])
 	c1.close_container()
 	await _frames(2)
@@ -9063,7 +9167,49 @@ func _section_park() -> void:
 		if covered < 36:
 			open_extracts.append("%s %d%%" % [extract.name, covered * 100 / 72])
 	_check(open_extracts.is_empty(), "every park extract has cover within 15 m on half its sides or more (%s)" % [open_extracts])
-	map.free()
+	# The Works and the Drop Tower's open decks (owner, 2026-12-22: "dont make it just one big ass long hallway", "the
+	# stairway loops are bad game design"): the saved walking routes go in three ways, out two ways, and up every deck.
+	var nav_holder := SubViewport.new()                 # (its own raid: no other map's walls get in the paths)
+	root.add_child(nav_holder)
+	nav_holder.add_child(map)
+	blocks.add_to_group(NavBaker.SOURCE_GROUP)
+	var baker := NavBaker.new()
+	nav_holder.add_child(baker)
+	if not baker.is_baked:
+		await baker.baked
+	var nav_map := NavigationServer3D.map_create()
+	NavigationServer3D.map_set_active(nav_map, true)
+	NavigationServer3D.map_set_cell_size(nav_map, baker.navigation_mesh.cell_size)
+	NavigationServer3D.map_set_cell_height(nav_map, baker.navigation_mesh.cell_height)
+	var nav_region := NavigationServer3D.region_create()
+	NavigationServer3D.region_set_map(nav_region, nav_map)
+	NavigationServer3D.region_set_navigation_mesh(nav_region, baker.navigation_mesh)
+	for i in 3:
+		await physics_frame
+	var hall := Vector3(-33, -8, -75.4)
+	var cut_off := []
+	for leg: Array in [["the Hub's stairs", Vector3(-24, 0, -32.5), hall], ["the coaster station", Vector3(-79, 0, -48.5), hall],
+			["the Drop Tower's stairs", Vector3(2, 0, -92.5), hall], ["the lower way out", hall, Vector3(-50, -4, -150)],
+			["the upper way out", Vector3(-25, -4, -98.5), Vector3(-50, -4, -150)],
+			["the ground to the winch deck", Vector3(2, 0, -92.5), Vector3(0, 10.5, -106.5)],
+			["the winch deck to the balcony", Vector3(0, 10.5, -106.5), Vector3(6.2, 21, -102.5)],
+			["the balcony to the ride controls", Vector3(6.2, 21, -102.5), Vector3(0, 31.5, -106.5)],
+			["the ride controls to the top", Vector3(0, 31.5, -106.5), Vector3(0, 42, -88.4)]]:
+		var query := NavigationPathQueryParameters3D.new()
+		query.map = nav_map
+		query.start_position = leg[1]
+		query.target_position = leg[2]
+		query.path_search_max_polygons = 0
+		var found := NavigationPathQueryResult3D.new()
+		NavigationServer3D.query_path(query, found)
+		if found.path.is_empty() or found.path[-1].distance_to(leg[2]) > 1.2:
+			cut_off.append(leg[0])
+	_check(cut_off.is_empty(), "The Works has three ways in and two out, and the Drop Tower's stairs reach every deck (cut off: %s)" % [cut_off])
+	NavigationServer3D.free_rid(nav_region)
+	NavigationServer3D.free_rid(nav_map)
+	var tower_ladders := map.find_children("*", "Ladder", true, false).filter(func(l: Node) -> bool: return l.get_meta("place", "") == "DropTower")
+	_check(tower_ladders.size() == 4, "a ladder goes up outside every stage of the Drop Tower")
+	nav_holder.free()
 
 
 func _section_old_bloxov() -> void:
@@ -12176,6 +12322,23 @@ func _section_leaves() -> void:
 	scav.queue_free()
 	player.health.heal(player.health.max_health)
 	# A dead scav's backpack: its loot hitbox is on the model (0.17.13, owner: it was off to one side).
+	# Everyone else's body is a gear pile: whose it is by its colour, a scav's still a backpack, dropped items a bag.
+	for title: String in {"Raider Body": "gear_pile_olive", "Guard": "gear_pile_olive", "Raijin": "gear_pile_boss", "Volt's Body": "gear_pile",
+			"PMC Body": "gear_pile", "Scav Body": "", "Sniper Body": "", "Dropped Items": ""}:
+		var expected: String = {"Raider Body": "gear_pile_olive", "Guard": "gear_pile_olive", "Raijin": "gear_pile_boss", "Volt's Body": "gear_pile",
+			"PMC Body": "gear_pile"}.get(title, "")
+		_check(LootContainer.gear_pile_look(title) == expected, "%s is shown as '%s'" % [title, expected])
+	var gear_pile := LootContainer.spawn_bag(main, player.global_position + Vector3(1, 0, 0), "Raider Body", [["bandage", 1]], 0.0, true)
+	_check(gear_pile.has_lid() and gear_pile.get_node("Look") is GearPile, "a dead raider is a gear pile that opens")
+	for look: String in ["gear_pile", "gear_pile_olive", "gear_pile_boss"]:
+		var built := GearPile.build(look)
+		_check(built.find_children("Lid*", "Node3D", true, false).size() == 1, "%s has its rucksack's lid" % look)
+		built.free()
+	await _frames(3)
+	var bag_look := gear_pile.get_node("Look") as GearPile
+	_check(bag_look.global_basis.y.y > 0.99 and absf(bag_look.global_position.y - player.global_position.y) < 0.1,
+		"on flat ground the gear pile lies flat on it (%s, tilt %.3f)" % [bag_look.global_position - player.global_position, bag_look.global_basis.y.y])
+	gear_pile.queue_free()
 	var pack := (load("res://scenes/backpack_bag.tscn") as PackedScene).instantiate() as Node3D
 	main.add_child(pack)
 	var box := AABB()
@@ -15004,6 +15167,24 @@ func _check_late_answer(net_raid: NetRaid, server: Network, world: RaidWorld, c:
 	shown.free()
 	world.raid.remove_child(real)
 	real.queue_free()
+	# Dropped items (0.40.91) as the raid shows them: one the server put near us is on the list; less of it, less there; one
+	# somebody was quicker to isn't kept; one that's gone is off the list.
+	net_raid.on_ground_item("Bag900", player.global_position + Vector3(0.5, 0, 0.5), 0.0, GroundItem.data_of(ItemStack.new("mil_chip", 1)))
+	net_raid.on_ground_item("Bag901", player.global_position + Vector3(-0.5, 0, 0.5), 0.0, GroundItem.data_of(ItemStack.new("bandage", 3)))
+	loot_ui.open_for(null)
+	var ground := loot_ui.ground.grid
+	_check(ground.count_of("mil_chip") == 1 and ground.count_of("bandage") == 3, "what the server puts near us is on the list")
+	net_raid.on_ground_item("Bag901", player.global_position, 0.0, GroundItem.data_of(ItemStack.new("bandage", 1)))
+	_check(ground.count_of("bandage") == 1, "somebody took two of them: one's left")
+	var chips := inv.count_of("mil_chip")
+	loot_ui.quick_move(ground, _find_stack(ground.stacks, "mil_chip"))
+	var held := inv.count_of("mil_chip")
+	net_raid.on_ground_refused("Bag900", GroundItem.data_of(ItemStack.new("mil_chip", 1)), [])
+	_check(held == chips + 1 and inv.count_of("mil_chip") == chips, "taken a moment too late: it isn't ours (%d, %d, %d)" % [chips, held, inv.count_of("mil_chip")])
+	net_raid.on_bag_removed("Bag901")
+	loot_ui._look_at_ground()
+	_check(ground.is_empty(), "taken by somebody else: off the list (%s)" % [ground.to_data()])
+	loot_ui.close()
 
 
 ## Swapping backpacks with a body (0.38.9, owner): you see what's in a body's backpack, and dragging its backpack onto

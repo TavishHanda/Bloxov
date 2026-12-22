@@ -52,6 +52,10 @@ signal container_opened(id: String, data: Array)
 signal container_busy(id: String)
 signal bag_spawned(id: String, pos: Vector3, yaw: float, title: String, search: float)
 signal bag_removed(id: String)
+## A dropped item (0.40.91) appeared, or there's less of it now (`data`: its stack, GroundItem.data_of); and the server
+## refused our change to one: `before` and `after` as we sent them.
+signal ground_item_seen(id: String, pos: Vector3, yaw: float, data: Array)
+signal ground_refused(id: String, before: Array, after: Array)
 ## Key doors (0.14.0): someone in the raid unlocked one (its node name).
 signal door_opened(id: String)
 ## A map switch came on in our raid (0.33.8): its switch_id.
@@ -1097,16 +1101,39 @@ func _drop_from(peer: int, world: RaidWorld, data: Array, is_body: bool, pack: A
 	var record: Dictionary = accounts.by_peer.get(peer, {}) if accounts != null else {}
 	if record.get("carried") is Dictionary:
 		record["carried"] = _carried[peer].duplicate()
-	var title: String = ("%s's Body" % matchmaker.players[peer]["name"]) if is_body else "Dropped Items"
-	if is_body and _killed_by_player(peer) and not _tagged.has(peer):
+	if not is_body:
+		world.drop_items(me[0], Vector3(-sin(me[1]), 0, -cos(me[1])), data)
+		return
+	var title: String = "%s's Body" % matchmaker.players[peer]["name"]
+	if _killed_by_player(peer) and not _tagged.has(peer):
 		_tagged[peer] = true
 		# Killed by another player (0.15.28, owner): "Name's Dog Tag" on the body, in its own slot.
 		var tag := ItemStack.new("player_tag")
 		tag.label = String(matchmaker.players[peer]["name"]).left(ItemStack.LABEL_MAX)
 		tag.found = true
 		data.append(GridInventory.stack_data(tag))
-	var forward := Vector3(-sin(me[1]), 0, -cos(me[1]))
-	world.drop_bag(me[0] + (Vector3.ZERO if is_body else forward * 0.8), title, data, is_body, pack)
+	world.drop_body(me[0], title, data, pack)
+
+
+## A player took (some of) a dropped item, or put more on it: `before` and `after` are its stack as they saw it and as it
+## should be now ([] = all taken). Refused if it isn't as they saw it: someone else was quicker.
+@rpc("any_peer", "call_remote", "reliable")
+func _change_ground(id: String, before: Array, after: Array) -> void:
+	var peer := _sender("loot")
+	var world := _world_of(peer)
+	if world == null:
+		return
+	var item := world.item_on_ground(id)
+	var why := "late"
+	if item != null and _up(peer) and _near(peer, item) and not _settled.has(peer):
+		why = world.change_ground(peer, item, before, after, _carried.get_or_add(peer, {}))
+	if why == "":
+		return
+	if item != null:
+		_ground_item.rpc_id(peer, id, item.global_position, item.rotation.y, item.synced)
+	_ground_no.rpc_id(peer, id, before, after)
+	if why != "late":
+		_caught(peer, "item", "put %s they don't carry on %s" % [why, id])
 
 
 ## A player's kit as their raid starts (every stack they carry, GridInventory.stack_data): what the server counts as
@@ -1482,6 +1509,9 @@ func _catch_up(peer: int, world: RaidWorld, rejoined := false) -> void:
 		for id: String in world.gone_bags():
 			_bag_gone.rpc_id(peer, id)
 	for bag: LootContainer in world.bags():
+		if bag is GroundItem:
+			_ground_item.rpc_id(peer, String(bag.name), bag.global_position, bag.rotation.y, (bag as GroundItem).synced)
+			continue
 		_bag.rpc_id(peer, String(bag.name), bag.global_position, bag.rotation.y, bag.display_name, bag.search_time)
 	for id: String in world.open_key_doors():
 		_door_open.rpc_id(peer, id)
@@ -1594,6 +1624,10 @@ func _send_raid_start(id: int) -> void:
 	world.bag_spawned.connect(func(bag: String, pos: Vector3, yaw: float, title: String, search: float) -> void:
 		for peer in _raid_peers(id):
 			_bag.rpc_id(peer, bag, pos, yaw, title, search))
+	world.ground_item.connect(func(item: String, pos: Vector3, yaw: float, data: Array, by: int) -> void:
+		for peer in _raid_peers(id):
+			if peer != by:   # (they did it: their game shows it already)
+				_ground_item.rpc_id(peer, item, pos, yaw, data))
 	world.bag_removed.connect(func(bag: String) -> void:
 		for peer in _raid_peers(id):
 			_bag_gone.rpc_id(peer, bag))
@@ -1873,6 +1907,13 @@ func open_container(id: String) -> void:
 func update_container(id: String, data: Array) -> void:
 	if in_online_raid():
 		_container_update.rpc_id(1, id, data)
+
+
+## We took some of dropped item `id`, or put something on it (GroundList.sync).
+func change_ground(id: String, before: Array, after: Array) -> void:
+	if in_online_raid():
+		items_leaving.emit()
+		_change_ground.rpc_id(1, id, before, after)
 
 
 func close_container() -> void:
@@ -2488,6 +2529,18 @@ func _container_busy(id: String) -> void:
 func _bag(id: String, pos: Vector3, yaw: float, title: String, search: float) -> void:
 	if in_online_raid():
 		bag_spawned.emit(id, pos, yaw, title, search)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _ground_item(id: String, pos: Vector3, yaw: float, data: Array) -> void:
+	if in_online_raid():
+		ground_item_seen.emit(id, pos, yaw, data)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _ground_no(id: String, before: Array, after: Array) -> void:
+	if in_online_raid():
+		ground_refused.emit(id, before, after)
 
 
 @rpc("authority", "call_remote", "reliable")

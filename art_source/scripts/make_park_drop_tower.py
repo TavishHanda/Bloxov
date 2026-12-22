@@ -1,29 +1,34 @@
 """The Drop Tower (map 3 art step 2, set-piece): the park's tallest ride and Volt's lookout, seen from everywhere.
 
-A panelled steel column (faded white panels on a concrete plinth, red corner posts, red ring girders every 7 m, two
-carriage rails up each face with copper brake fins at the foot), the seat carriage parked at 29 m (a yellow frame
-with shoulder-harness seats all round its outside, footrests under them), the deck at 42 m on brackets with real
-rails (panel, posts, kick plate, round top rail), the hat at 46 m (a red crown with a hipped top, a beacon mast,
+A panelled steel column (faded white panels on a concrete plinth, red corner posts, a red ring girder in every stage),
+open decks at 10.5, 21, 31.5 and 42 m on brackets with real rails (0.40.82: the stairs stop at each), four guide rails
+outside the decks and the seat carriage parked on them at 26 m (a yellow frame with shoulder-harness seats all round
+its outside, footrests under them, rollers on the rails), the hat at 46 m (a red crown with a hipped top, a beacon mast,
 a row of bulbs round its fascia and a bulb ceiling over the deck, held by four struts from the core's top), and the
-name: a tall DROP ZONE sign up the south and north faces and one over the ground door.
+name: a tall DROP ZONE sign on the south and north faces between the decks, boards on the decks' rails and one over the
+ground door.
 
 Gray box (tools/gen_park.py drop_tower()) unchanged: everything here is drawn on or over its boxes; parts proud of a
-box in reach of the ground, the balcony (21 m) or the deck (42 m) stay within 0.15 m of it.
+box in reach of the ground or a deck stay within 0.15 m of it.
 """
 import math
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bake_light                        # noqa: E402
 import park_kit as K                     # noqa: E402
 import park_rides as R                   # noqa: E402
+import park_works                        # noqa: E402
 from park_rides import rod, tube, mat, sign, railing, blob   # noqa: E402
 
 K.KIT["pk_drop_core"] = K.steel("8a8577", panel=16)
 
 CORE = (4.15, 7.15)          # the core's outside half sizes (x, z): walls centred on +-4.0 / +-7.0, 0.3 thick
 TOP = 45.45
+UNDERGROUND = True             # (its stairs go on down to The Works: make_park.py lamplight)
 DECK = 42.0
+DECKS = (10.5, 21.0, 31.5, 42.0)
 
 
 def _mp():
@@ -76,7 +81,19 @@ def drop_base(m, row):
     return True
 
 
-STYLES = {"deck": deck_row, "rail": rail_row, "seat_ring": seat_ring, "drop_hat": hat, "drop_base": drop_base}
+def guide_rail(m, row):
+    """A guide rail outside the decks: an I section the carriage's rollers run on."""
+    c, s = row["pos"], row["size"]
+    x = abs(c[0]) > abs(c[2])                    # (east / west: the flanges face along x)
+    for e in (-1, 1):
+        m.box((c[0] + (e * (s[0] / 2 - 0.05) if x else 0), c[1], c[2] + (0 if x else e * (s[2] / 2 - 0.05))),
+              (0.1, s[1], s[2]) if x else (s[0], s[1], 0.1), mat("pk_ride_red"))
+    m.box(c, (s[0] - 0.2, s[1], 0.14) if x else (0.14, s[1], s[2] - 0.2), mat("pk_steel_grey"))
+    return True
+
+
+STYLES = dict(park_works.STYLES)
+STYLES |= {"guide_rail": guide_rail, "deck": deck_row, "rail": rail_row, "seat_ring": seat_ring, "drop_hat": hat, "drop_base": drop_base}
 
 
 def _wall_hook(m, row):
@@ -107,69 +124,53 @@ def faces():
             ((0, 0, 1), (0, 0, cz), (1, 0, 0), cx), ((0, 0, -1), (0, 0, -cz), (1, 0, 0), cx)]
 
 
-def girders_and_rails(m):
+def girders(m):
+    """A ring girder (0.12 proud) round the core in each stage, between the look-outs."""
     for n, c, a, hw in faces():
-        # ring girders (0.12 proud) every 7 m from 7 m up, skipping the deck and the core's top
-        for y in (7.0, 14.0, 28.0, 35.0):
-            if y == 28.0:
-                y = 27.6
-            p = (c[0] + n[0] * 0.06, y, c[2] + n[2] * 0.06)
-            size = (0.12, 0.5, 2 * hw - 0.5) if n[0] else (2 * hw - 0.5, 0.5, 0.12)
-            m.box(p, size, mat("pk_ride_red"))
-        # the carriage rails: two a face, from 3 m to just under the hat
-        offs = (-3.6, 3.6) if hw > 5 else (-2.4, 2.4)
-        for o in offs:
-            for y0, y1 in ((2.6, 41.6), (44.5, TOP)):
-                if n[0] > 0 and o < 0 and y0 < 23.6 < y1:   # (the balcony's door: the rail stops under it)
-                    segs = ((y0, 20.6), (23.8, y1))
-                else:
-                    segs = ((y0, y1),)
-                for a0, a1 in segs:
-                    q = (c[0] + n[0] * 0.07 + a[0] * o, (a0 + a1) / 2, c[2] + n[2] * 0.07 + a[2] * o)
-                    m.box(q, (0.14, a1 - a0, 0.34) if n[0] else (0.34, a1 - a0, 0.14), mat("pk_steel_grey"))
+        for y in (6.6, 17.1, 27.6, 38.1):
+            m.box((c[0] + n[0] * 0.06, y, c[2] + n[2] * 0.06),
+                  (0.12, 0.4, 2 * hw - 0.5) if n[0] else (2 * hw - 0.5, 0.4, 0.12), mat("pk_ride_red"))
 
 
 def carriage(m):
-    """Seats all round the parked carriage (the seat ring, 29 - 30.2 m): back, pan, shoulder harness, footrest."""
-    y0, y1 = 29.0, 30.2
-    ox, oz = 5.2, 8.2          # the ring's outside
+    """Seats all round the parked carriage (the seat ring, 26 - 27.2 m): back, pan, shoulder harness, footrest."""
+    y0 = 26.0
+    ox, oz = 9.3, 12.0         # the ring's outside
     sides = [((1, 0, 0), ox, (0, 0, 1), oz), ((-1, 0, 0), ox, (0, 0, 1), oz),
              ((0, 0, 1), oz, (1, 0, 0), ox), ((0, 0, -1), oz, (1, 0, 0), ox)]
     for n, at, a, hw in sides:
-        count = int((2 * hw - 0.6) / 0.86)
+        count = int((2 * hw - 0.6) / 1.3)
         for k in range(count):
-            o = -hw + 0.3 + 0.43 + k * (2 * hw - 0.6) / count
+            o = -hw + 0.3 + (k + 0.5) * (2 * hw - 0.6) / count
 
             def P(out, y, al=0.0):
-                return (n[0] * (at + out) + a[0] * (o + al), y, n[2] * (at + out) + a[2] * (o + al))
+                return (n[0] * (at + out) + a[0] * (o + al), y0 + y, n[2] * (at + out) + a[2] * (o + al))
             # the seat back on the ring's face, the pan out from it, the harness over the pan, a footrest below
-            m.box(P(0.06, 29.75), (0.12, 1.1, 0.56) if n[0] else (0.56, 1.1, 0.12), mat("pk_rubber"))
-            m.box(P(0.3, 29.12), (0.44, 0.1, 0.52) if n[0] else (0.52, 0.1, 0.44), mat("pk_rubber"))
-            m.box(P(0.25, 29.45), (0.14, 0.62, 0.46) if n[0] else (0.46, 0.62, 0.14), mat("pk_ride_yellow"))
-            tube(m, P(0.12, 30.25), P(0.25, 29.8), 0.05, "pk_ride_yellow", sides=6)
-            rod(m, P(-0.05, 29.1), P(0.48, 28.55), 0.06, 0.06, "pk_steel_grey")
-            m.box(P(0.52, 28.55), (0.12, 0.05, 0.5) if n[0] else (0.5, 0.05, 0.12), mat("pk_steel_grey"))
-    # the carriage's top frame: a yellow cap on the ring with a light row
-    for n, at, a, hw in sides:
-        q = (n[0] * (at + 0.02), 30.32, n[2] * (at + 0.02))
+            m.box(P(0.06, 0.75), (0.12, 1.1, 0.56) if n[0] else (0.56, 1.1, 0.12), mat("pk_rubber"))
+            m.box(P(0.3, 0.12), (0.44, 0.1, 0.52) if n[0] else (0.52, 0.1, 0.44), mat("pk_rubber"))
+            m.box(P(0.25, 0.45), (0.14, 0.62, 0.46) if n[0] else (0.46, 0.62, 0.14), mat("pk_ride_yellow"))
+            tube(m, P(0.12, 1.25), P(0.25, 0.8), 0.05, "pk_ride_yellow", sides=6)
+            rod(m, P(-0.05, 0.1), P(0.48, -0.45), 0.06, 0.06, "pk_steel_grey")
+            m.box(P(0.52, -0.45), (0.12, 0.05, 0.5) if n[0] else (0.5, 0.05, 0.12), mat("pk_steel_grey"))
+        # the carriage's top frame: a yellow cap on the ring with a light row; its rollers either side of the rail
+        q = (n[0] * (at + 0.02), y0 + 1.32, n[2] * (at + 0.02))
         m.box(q, (0.06, 0.24, 2 * hw) if n[0] else (2 * hw, 0.24, 0.06), mat("pk_bulbs"))
+        inner = at - (1.2 if n[0] else 1.1)
+        for e in (-0.32, 0.32):
+            for y in (0.25, 0.95):
+                m.box((n[0] * (inner - 0.1) + a[0] * e, y0 + y, n[2] * (inner - 0.1) + a[2] * e), (0.24, 0.3, 0.24), mat("pk_iron"))
 
 
 def deck_brackets(m):
-    """Bearers under the deck (from the core out to its edge, against the slab) and under the mid balcony."""
-    cx, cz = CORE
-    for n, c, a, hw in faces():
-        out = 4.0 - 0.15
-        span = 2 * hw
-        nb = 3 if hw > 5 else 2
-        for k in range(nb + 1):
-            o = -hw + 0.4 + (span - 0.8) * k / nb
-            p0 = (c[0] + a[0] * o, DECK - 1.0, c[2] + a[2] * o)
-            p1 = (c[0] + n[0] * out + a[0] * o, DECK - 0.3, c[2] + n[2] * out + a[2] * o)
-            rod(m, (c[0] + a[0] * o, DECK - 0.4, c[2] + a[2] * o), (p1[0], DECK - 0.4, p1[2]), 0.2, 0.3, "pk_ride_red")
-    for z in (-7.6, -1.4):          # the balcony (x 4 .. 10, z -8 .. -1, top 21)
-        rod(m, (cx, 18.0, z), (9.8, 20.55, z), 0.2, 0.2, "pk_ride_red")
-        rod(m, (cx, 20.6, z), (9.8, 20.6, z), 0.2, 0.25, "pk_ride_red")
+    """Bearers under each deck (from the core out to its edge, against the slab) and its ties to the guide rails."""
+    for y in DECKS:
+        for n, c, a, hw in faces():
+            out = 3.85 if y == DECK else (3.45 if n[0] else 3.35)
+            nb = 3 if hw > 5 else 2
+            for k in range(nb + 1):
+                o = -hw + 0.4 + (2 * hw - 0.8) * k / nb
+                p0 = (c[0] + a[0] * o, y - 0.4, c[2] + a[2] * o)
+                rod(m, p0, (c[0] + n[0] * out + a[0] * o, y - 0.4, c[2] + n[2] * out + a[2] * o), 0.2, 0.3, "pk_ride_red")
 
 
 def the_hat(m):
@@ -216,19 +217,25 @@ def the_hat(m):
 
 
 def signs(m):
-    # the tall DROP ZONE up the narrow faces (south looks over the park, north over the backlot)
+    # the tall DROP ZONE up the narrow faces, a board a stage (south looks over the park, north over the backlot)
+    cell, rect, (pw, ph) = R.SIGN_RECTS["drop_tall"]
     for sz in (1, -1):
-        cell, rect, (pw, ph) = R.SIGN_RECTS["drop_tall"]
-        w = 1.7
-        h = w * ph / pw
-        sign(m, "drop_tall", (0.0, 8.0 + h / 2, sz * (CORE[1] + 0.06)), (0, 0, sz), w, depth=0.12, back="pk_ride_red")
+        for y in (13.6, 24.1):
+            w = 1.1
+            h = w * ph / pw
+            sign(m, "drop_tall", (0.0, y + h / 2, sz * (CORE[1] + 0.13)), (0, 0, sz), w, depth=0.12, back="pk_ride_red")
+        for y in (21.0, 31.5):                      # and across the decks' own rails
+            sign(m, "drop", (4.0, y + 0.55, sz * 10.53), (0, 0, sz), 4.4, depth=0.06, back="pk_ride_red")
     # over the ground door (west face, z -6.6 .. -4.4, 2.4 m high)
     sign(m, "drop", (-(CORE[0] + 0.05), 2.82, -4.9), (-1, 0, 0), 4.4, depth=0.1, back="pk_ride_red")
 
 
 def details(m):
+    bake_light.LAMPS.extend(((-4.2, -4.2, -7.2, 4.2, 0.2, 7.2, (2.0, -0.6, 0.0), 1.0),      # the bottom landing's lamp
+                        (-20.0, -4.2, -20.0, 20.0, -0.9, 20.0, (-7.5, -1.4, 0.0), 1.2),  # the winch room's own (from outside)
+                        (-20.0, -4.2, -20.0, 20.0, -0.9, 20.0, (7.5, -1.4, 0.0), 1.2)))
     columns(m)
-    girders_and_rails(m)
+    girders(m)
     carriage(m)
     deck_brackets(m)
     the_hat(m)

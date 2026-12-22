@@ -51,3 +51,8 @@ Phases so far: 0.5 guns, 0.6 scavs, 0.7 multiplayer (to 0.7.11), 0.8 HUD & inven
   time and building; a perch boss's `tower_guards` stand at `volt_guard` markers. `scenes/troop_volt.tscn` (kind 8),
   `guard_volt.tscn` (kind 9), one model `volt_crew.glb` with a fixed outfit each. Checks: `tests/park_shelter_report.gd`
   (time in the open; `sniper=16`), `tests/boss_duel.gd -- boss=volt`, smoke sections `volt`, `shelter`, `park`.
+  **Dropped items** (0.40.91, owner 2026-12-22; not a phase): each is a `GroundItem` (`scripts/ground_item.gd`, one stack; the server
+  makes them online, named "Bag12" like bodies), drawn by `ground_item_look.gd` (never on the server). `ground_list.gd`: the
+  ones near you as one grid in `LootUI`; it holds the items' own stacks, and `sync` compares each with what the server last
+  said (`GroundItem.synced`) and sends the change (`Network.change_ground`, refused if someone was quicker, then `undo`).
+  A new item (not a gun) needs a line in `REST` in `art_source/scripts/make_ground_items.py`; the smoke test says so.
