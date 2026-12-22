@@ -124,6 +124,7 @@ func _ready() -> void:
 	Profile.load_profile()
 	Characters.begin(Profile.characters)
 	_apply_character()
+	Look.limit_camera(camera)
 	Effects.warm_up(camera)
 	hand = HandItem.new()
 	camera.add_child(hand)

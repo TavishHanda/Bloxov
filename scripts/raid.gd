@@ -29,6 +29,9 @@ var _kit_worth := 0
 var loot_summary: PackedStringArray = []
 ## The same loot for the end screen's pictures (0.40.7): [[item id, count, title], ...].
 var loot_items: Array = []
+## A solo raid from the PvE stash: saved every few seconds, so it can be gone back to if the game closes (SoloRaid).
+var _solo := false
+var _save_left := 0.0
 
 
 func _ready() -> void:
@@ -38,6 +41,8 @@ func _ready() -> void:
 	_set_leave_warning(true)
 	Quests.raid_started()
 	_kit_worth = OnlineProfile.worth(Profile.capture_inventory(player.inventory))
+	_solo = not Network.main.in_online_raid() and Profile.mode == Profile.SOLO
+	var back: Dictionary = Network.main.raid_return if Network.main.in_online_raid() else SoloRaid.returning
 	Music.sting(&"raid")
 
 	# Where your extracts are picked from: your squad's spawn marker online (0.17.13, owner: a duo got different
@@ -69,8 +74,42 @@ func _ready() -> void:
 		extracts.shuffle()
 	var open := pick_open(extracts, extract_anchor, open_extract_count)
 	for zone in extracts:
-		zone.set_open(open.has(zone))
+		zone.set_open(open.has(zone) if not back.has("extracts") else back["extracts"].has(String(zone.name)))
 		zone.extracted.connect(_on_extracted)
+	if not back.is_empty():
+		_come_back(back)
+		if _solo:
+			SoloRaid.restore_map.call_deferred(self, back)
+	Network.main.raid_return = {}
+	(func() -> void: SoloRaid.returning = {}).call_deferred()   # (the spawner reads it too)
+
+
+## Back in a raid the game closed in the middle of (0.40.63): where we were, as we were. `back`: SoloRaid.capture, or
+## what the server kept (Network.raid_return; its loadout came as the raid's kit).
+func _come_back(back: Dictionary) -> void:
+	_kit_worth = int(back.get("worth", _kit_worth))
+	Quests.raid_kills = back.get("kills", [])
+	Quests.raid_marks = back.get("marks", [])
+	player.health.current = clampi(int(back.get("health", player.health.max_health)), 1, player.health.max_health)
+	if back.has("time_left"):
+		time_left = back["time_left"]
+	if back.get("pos") is Vector3:
+		player.teleport_to(back["pos"])
+		player.rotation.y = float(back["yaw"])
+		player.head.rotation.x = float(back["pitch"])
+		if back.get("crouch") == true:
+			player.set_crouching(true)
+
+
+## What the kit we came in with was worth.
+func kit_worth() -> int:
+	return _kit_worth
+
+
+## The extracts open for us (not those waiting on a switch).
+func open_names() -> Array:
+	return get_extracts().filter(func(z: ExtractZone) -> bool: return z.needs_power == "" and z.is_open) \
+		.map(func(z: ExtractZone) -> String: return String(z.name))
 
 
 ## The extracts open for someone who spawned at `spawn` (owner, 0.10.3): the first `count` of `shuffled` that
@@ -112,7 +151,7 @@ static func spawn_position(points: Array, slot: int, place: int, seed_value := 0
 
 ## Shuffles the extracts the same way on every machine that uses the same seed.
 static func shuffle_seeded(extracts: Array[ExtractZone], seed_value: int) -> void:
-	extracts.sort_custom(func(a: ExtractZone, b: ExtractZone) -> bool: return a.name < b.name)
+	extracts.sort_custom(func(a: ExtractZone, b: ExtractZone) -> bool: return String(a.name) < String(b.name))   # (0.40.63: names themselves sort by where they sit in memory, different on every machine)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	for i in range(extracts.size() - 1, 0, -1):
@@ -134,11 +173,27 @@ func _process(delta: float) -> void:
 	time_left = maxf(time_left - delta, 0.0)
 	if result != "":
 		return
+	if _solo:
+		_save_left -= delta
+		if _save_left <= 0.0:
+			_save_left = SoloRaid.EVERY
+			save_solo()
 	if time_left <= 0.0:
 		time_left = 0.0
 		result = "mia"
 		player.health.kill()
 		_finish()
+
+
+## Writes the raid down as it is (SoloRaid). Not once it's over, nor with no health left.
+func save_solo() -> void:
+	if _solo and result == "" and not player.health.is_dead and time_left > 0.0:
+		SoloRaid.save(SoloRaid.capture(self))
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and _solo and is_node_ready() and SoloRaid.returning.is_empty():
+		save_solo()
 
 
 ## LEAVE RAID (pause menu, 0.14.24, owner): counts as dying. You drop dead where you stand (online, others see the
@@ -184,6 +239,8 @@ func gained() -> int:
 
 
 func _finish() -> void:
+	if _solo:
+		SoloRaid.clear()   # (before the profile is saved: what we carry must never be in both)
 	_set_leave_warning(false)
 	_tally_loot()
 	_character_ended()

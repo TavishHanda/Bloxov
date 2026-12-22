@@ -49,6 +49,12 @@ var _lost := false
 var _quiet_left := 1.0
 ## The next confirmed kill is our grenade's (Network.GRENADE_KILL).
 var _grenade_kill := false
+## What the server last heard of our health and loadout (_send_carrying).
+var _carrying_left := 0.0
+var _carrying_check := 0.0
+var _carrying_dirty := true
+var _carrying_sent := {}
+var _carrying_health := -1
 
 
 func _ready() -> void:
@@ -58,6 +64,10 @@ func _ready() -> void:
 		enemy_spawner.queue_free()
 	Network.main.connection_lost.connect(_on_connection_lost)
 	Network.main.rejoined.connect(_on_rejoined)
+	Network.main.health_left.connect(func(hp: int) -> void:   # (hit while we were away)
+		if not player.health.is_dead and not player.downed:
+			player.health.current = mini(player.health.current, hp))
+	player.inventory.changed.connect(func() -> void: _carrying_dirty = true)
 	Network.main.got_hit.connect(apply_hit)
 	Network.main.shot_confirmed.connect(_on_shot_confirmed)
 	Network.main.kill_confirmed.connect(_on_kill_confirmed)
@@ -117,6 +127,7 @@ func _process(delta: float) -> void:
 			_send_left = 1.0 / Network.SEND_RATE
 			Network.main.send_state(RemotePlayer.capture(player))
 			send_gun_parts()
+		_send_carrying(delta)
 	if Network.main.states_msec != _last_states_msec:
 		_last_states_msec = Network.main.states_msec
 		sync_remotes(Network.main.states)
@@ -128,12 +139,35 @@ func _process(delta: float) -> void:
 	if _message_left > 0.0:
 		pass
 	elif _lost and Network.main.rejoining():
-		_label.text = "Connection lost: reconnecting... (your place in the raid is kept for 2 minutes)"
+		_label.text = "Connection lost: reconnecting... (your place in the raid is kept for 3 minutes)"
 	elif _lost:
 		_label.text = "Disconnected from the server: you're on your own now."
 	else:
 		var count := Network.main.player_count()
 		_label.text = "Online · %d %s in this raid" % [count, "player" if count == 1 else "players"]
+
+
+## PvP (0.40.63): tells the server our health and what we carry, so we get it back if our game closes. What we carry only
+## when it changed: right after a change in the inventory, and looked at every 2 s for the rest (rounds fired, wear).
+func _send_carrying(delta: float) -> void:
+	_carrying_left -= delta
+	_carrying_check -= delta
+	if _carrying_left > 0.0 or player.controls_locked() or player.extracted or not Network.main.signed_in():
+		return
+	_carrying_left = 0.25
+	var loadout := {}
+	if _carrying_dirty or _carrying_check <= 0.0:
+		_carrying_dirty = false
+		_carrying_check = 2.0
+		_send_container_change()   # (what we just took out of a crate counts as ours first)
+		loadout = Profile.capture_inventory(player.inventory)
+		if loadout == _carrying_sent:
+			loadout = {}
+		else:
+			_carrying_sent = loadout
+	if not loadout.is_empty() or player.health.current != _carrying_health:
+		_carrying_health = player.health.current
+		Network.main.send_carrying(_carrying_health, loadout)
 
 
 ## Adds and removes RemotePlayer bodies to match `states` (peer id -> RemotePlayer state) and hands each its
@@ -434,7 +468,7 @@ func _on_connection_lost() -> void:
 		_update_open_container()
 
 
-## Back in after a dropped connection (PvP: the server kept our place for 2 minutes).
+## Back in after a dropped connection (PvP: the server kept our place for 3 minutes).
 func _on_rejoined() -> void:
 	_lost = false
 	_quiet_left = 1.0

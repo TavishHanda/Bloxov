@@ -20,7 +20,7 @@ const SECTIONS: Array[String] = [
 	"shoot", "reload", "ads", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam",
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "ladder", "prone", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
-	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
+	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
 	"sound", "sound_polish", "netlock", "web_packs", "web_engine", "raid_prep",
 ]
 ## Sections that build on what an earlier one left behind. Running one also runs these (recursively).
@@ -66,6 +66,7 @@ var expected_value := 0
 
 func _initialize() -> void:
 	_backup_profile()
+	SoloRaid.on = false   # (0.40.63: these raids leave no save behind; "solo_rejoin" turns it on)
 	BotNames.bloxov_one_in = 0   # (0.40.60: his own section brings him in; elsewhere every bot is an ordinary one)
 	# PvP is on for everyone since 0.31.4; the sections test the one-stash online flow unless they force it on.
 	_pvp_default_was = GameSettings.pvp_stash_default
@@ -425,7 +426,26 @@ func _section_ttk() -> void:
 		and ceili(100.0 / (lancer["damage"] * ItemDB.falloff_mult(lancer["falloff"], 600.0))) == 2,
 		"Lancer: one to the head or two to the body at any range")
 	var talon := ItemDB.item("talon")
-	_check(ceili(100.0 / (talon["damage"] * ItemDB.falloff_mult(talon["falloff"], 600.0))) == 3, "Talon: three to the body at any range")
+	_check(ceili(100.0 / (talon["damage"] * ItemDB.falloff_mult(talon["falloff"], 600.0))) == 2, "Talon: two to the body at any range")
+	# Sniper heads (0.40.66, owner): damage through a new helmet, near and at the far end of the map.
+	var head_hit := func(gun_id: String, helmet_id: String, metres: float) -> int:
+		var g := ItemDB.item(gun_id)
+		var keeps: float = 1.0 - (float(ItemDB.item(helmet_id)["reduction"]) if helmet_id != "" else 0.0)
+		return roundi(roundi(g["damage"] * ItemDB.falloff_mult(g["falloff"], metres) * g["head"]) * keeps)
+	_check(head_hit.call("sniper", "helmet_good", 10.0) == 60 and head_hit.call("talon", "helmet_good", 10.0) == 95,
+		"through a Combat Helmet: Lancer head 60, Talon 95")
+	for metres: float in [10.0, 600.0]:
+		_check(head_hit.call("sniper", "", metres) >= 100 and head_hit.call("sniper", "helmet_basic", metres) < 100
+			and head_hit.call("talon", "helmet_basic", metres) >= 100 and head_hit.call("talon", "helmet_good", metres) < 100
+			and head_hit.call("arclight", "helmet_good", metres) >= 100 and head_hit.call("arclight", "helmet_assault", metres) < 100,
+			"one-shot heads at %d m: Lancer no helmet, Talon Old Helmet, Arclight Combat Helmet" % int(metres))
+	_check(int(ItemDB.item("arclight")["damage"]) < 100, "no sniper kills a full-health player in one body shot")
+	# SMGs (0.40.66, owner: their drop-off starts closer): faster than the Hound to 10 m, slower from 20 m.
+	var kill_time := func(gun_id: String, metres: float) -> float:
+		var g := ItemDB.item(gun_id)
+		return (hits_to_kill.call(100, roundi(g["damage"] * ItemDB.falloff_mult(g["falloff"], metres))) - 1) * 60.0 / float(g["rpm"])
+	_check(kill_time.call("smg", 10.0) < kill_time.call("ak", 10.0) and kill_time.call("smg", 20.0) > kill_time.call("ak", 20.0)
+		and kill_time.call("hornet", 20.0) > kill_time.call("ak", 20.0), "the Wasp wins indoors, the Hound from 20 m")
 	_check(raider_probe.armor == "armor_light" and raider_probe.helmet == "helmet_basic"
 		and hits_to_kill.call(raider_health.max_health, ak_damage * (1.0 - ItemDB.item(raider_probe.armor)["reduction"])) == 5,
 		"Raiders wear light armor and an old helmet: 5 AK body shots")
@@ -2318,7 +2338,7 @@ func _section_new_guns() -> void:
 	_check(ceili(100.0 / ItemDB.item("sniper")["damage"]) == 2 and ItemDB.item("sniper")["damage"] * ItemDB.item("sniper")["head"] >= 100,
 		"sniper: 2 body shots or 1 headshot")
 	_check(is_equal_approx(ItemDB.falloff_mult(ItemDB.item("smg")["falloff"], 10.0), 1.0)
-		and is_equal_approx(ItemDB.falloff_mult(ItemDB.item("smg")["falloff"], 60.0), 0.55), "SMG damage drops off past 15 m")
+		and is_equal_approx(ItemDB.falloff_mult(ItemDB.item("smg")["falloff"], 60.0), 0.5), "SMG damage drops off past 10 m")
 	_check(ItemDB.attachment_slot_for("sniper", "scope_8x") == "scope" and ItemDB.attachment_slot_for("shotgun", "choke") == "barrel"
 		and ItemDB.attachment_slot_for("shotgun", "scope_4x") == "", "the 8x scope and choke go on their guns")
 	# The second gun of each type (0.36.42, owner): Viper, Hornet, Brawler, Talon. Each takes its type's ammo, is sold by
@@ -2332,10 +2352,10 @@ func _section_new_guns() -> void:
 			and GunSounds.base_key(id) == GunSounds.base_key(pair[1]) and GunSounds.shot(id) == GunSounds.shot(pair[1]),
 			"%s: a %s with its ammo, sold by Ponta, its own model and its type's sounds" % [data["name"], base["name"]])
 	_check(not ItemDB.item("brawler").has("cycle") and ItemDB.item("brawler")["rpm"] > ItemDB.item("shotgun")["rpm"] * 1.5
-		and not ItemDB.item("talon").has("cycle") and ItemDB.item("talon")["mag"] == 10, "the Brawler and Talon are semi-auto: no pump or bolt")
-	_check(ItemDB.attachment_slot_for("brawler", "choke") == "barrel" and ItemDB.attachment_slot_for("talon", "scope_8x") == ""
+		and ItemDB.item("talon")["cycle"] == "bolt" and ItemDB.item("talon")["damage"] > ItemDB.item("sniper")["damage"], "the Brawler is semi-auto; the Talon is a bolt-action that hits harder than the Lancer")
+	_check(ItemDB.attachment_slot_for("brawler", "choke") == "barrel" and ItemDB.attachment_slot_for("talon", "scope_8x") == "scope"
 		and ItemDB.attachment_slot_for("talon", "suppressor") == "barrel" and ItemDB.attachment_slot_for("viper", "red_dot") == "sight",
-		"the new guns take their type's attachments (no 8x on the Talon)")
+		"the new guns take their type's attachments (the 8x on the Talon too)")
 	# Hold the shotgun (the AK goes back after).
 	var rifle := inv.unequip("primary")
 	var shotgun := ItemStack.new("shotgun")
@@ -5704,6 +5724,191 @@ func _section_steam() -> void:
 		n.get_parent().queue_free()
 
 
+func _section_rejoin() -> void:
+	# Back into a PvP raid after the game closed (0.40.63): a new game signs in, is asked, and gets everything back from
+	# the server; hits taken meanwhile count, dying or giving up drops the body and loses the gear.
+	var server := _net_peer("BackServer")
+	var fake := FakeStash.new()
+	server.start_server(19097)
+	server.use_stash(fake)
+	server.guard.check_moves = false
+	server.matchmaker.queue_countdown = 0.3
+	server.matchmaker.bot_maps = []
+	var peers := [server]
+	var said := []
+	var join := func(who: String, action: String) -> Network:
+		var c: Network = _net_peer(who + str(peers.size()))
+		peers.append(c)
+		c.account_result.connect(func(act: String, ok: bool, data: Dictionary) -> void: said.append([c, act, ok, data]))
+		c.go_online("localhost:19097", who)
+		c.account(action, {"username": who.to_lower() + "_back", "password": "long password 1"})
+		var before := said.size()
+		await _until(func() -> bool: return said.size() > before)
+		return c
+	var closes := func(c: Network) -> void:   # (the game's gone: nothing in it tries to reconnect)
+		c._token = ""
+		var id := c.multiplayer.get_unique_id()
+		c.go_offline()
+		await _until(func() -> bool: return server._away.has(id) or not server.matchmaker.players.has(id))
+	var a: Network = await join.call("Anna", "sign_up")
+	var b: Network = await join.call("Bert", "sign_up")
+	a.set_queued(true)
+	b.set_queued(true)
+	await _until(func() -> bool: return a.in_raid and b.in_raid)
+	var b_id: int = b.multiplayer.get_unique_id()
+	var world: RaidWorld = server._worlds.values()[0]
+	b.send_state([Vector3(3, 0.1, -10), 1.0, 0.2, 0.0, Hitbox.FLAG_SPRINT])
+	server._carried[b_id]["gold_watch"] = 1
+	var kit: Dictionary = b.issued_kit.duplicate(true)
+	kit["pockets"].append({"id": "gold_watch", "count": 1, "x": 3, "y": 0, "found": true})
+	kit["pockets"].append({"id": "medkit", "count": 1, "x": 0, "y": 1})   # (never carried: it must not come back)
+	b.send_carrying(70, kit)
+	await _until(func() -> bool: return server._live.has(b_id) and server._player_states.has(b_id))
+	server.accounts.raid_kill(b_id, "scav", "ak")
+	await closes.call(b)
+	_check(server._away.has(b_id) and server._absent[b_id]["hp"] == 70.0 and int(server._player_states[b_id][4]) & Hitbox.FLAG_SPRINT == 0
+		and absf(server.rejoin_left(b_id) - 180.0) < 2.0, "a closed game leaves the character standing in the raid for 3 minutes, with the health it had")
+	world.player_hit.emit(b_id, 10, Vector3.ZERO, false, -1)
+	_check(server._absent[b_id]["hp"] < 70.0 and server._absent[b_id]["hp"] >= 60.0, "enemies hurt someone who is away (%s)" % server._absent[b_id]["hp"])
+	var hp: float = server._absent[b_id]["hp"]
+	var b2: Network = await join.call("Bert", "sign_in")
+	_check(said[-1][3].get("error") == "raid_waiting" and float(said[-1][3]["left"]) > 100.0 and not b2.signed_in() and server._away.has(b_id),
+		"signing in again says the raid is waiting, and changes nothing yet")
+	b2.account("resume", {"token": said[-1][3]["token"], "rejoin": true, "fresh": true, "take_over": true})
+	await _until(func() -> bool: return b2.in_raid and b2.signed_in())
+	var b2_id: int = b2.multiplayer.get_unique_id()
+	var back: Dictionary = b2.raid_return
+	_check(b2.in_raid and (back.get("pos") as Vector3).is_equal_approx(Vector3(3, 0.1, -10)) and int(back["health"]) == roundi(hp)
+		and back["kills"].size() == 1, "REJOIN RAID gives back the spot, the health and the kills (%s)" % back)
+	_check(OnlineProfile.count(b2.issued_kit).get("gold_watch", 0) == 1 and OnlineProfile.count(b2.issued_kit).get("medkit", 0) == 0
+		and b2.issued_kit["equipment"].size() == kit["equipment"].size(), "and everything they carried, loot too, but nothing the server never counted")
+	_check(server.matchmaker.raids.values()[0]["players"].has(b2_id) and server._absent.has(b2_id) and world.proxies.has(b2_id),
+		"their character still stands there while the raid loads")
+	world.player_hit.emit(b2_id, 10, Vector3.ZERO, false, -1)
+	var left := []
+	b2.health_left.connect(func(n: int) -> void: left.append(n))
+	b2.send_state([Vector3(3, 0.1, -10), 1.0, 0.2, 0.0, 0])
+	await _until(func() -> bool: return not left.is_empty())
+	_check(not server._absent.has(b2_id) and left.size() == 1 and left[0] < roundi(hp), "a hit while loading counts too (%s)" % [left])
+	# Killed while away: the body holds their gear, and signing in afterwards finds the raid lost.
+	b2.send_carrying(40, kit)
+	await _frames(10)
+	await closes.call(b2)
+	var bags := world.bags().size()
+	world.player_hit.emit(b2_id, 500, Vector3.ZERO, false, -1)
+	await _until(func() -> bool: return not server.matchmaker.players.has(b2_id))
+	var body: LootContainer = world.bags()[-1] if world.bags().size() > bags else null
+	_check(body != null and body.display_name == "Bert's Body" and NetGuard.count_container(body.net_data()).get("gold_watch", 0) == 1
+		and fake.results[-1]["result"] == "killed", "killed while away: the raid is lost and the body can be looted")
+	var b3: Network = await join.call("Bert", "sign_in")
+	_check(b3.signed_in() and not b3.in_raid and int(b3.online_profile["stats"]["deaths"]) == 1
+		and b3.online_profile["loadout"]["equipment"].is_empty(), "signing in after that finds the gear lost")
+	# Giving up: lost at once, once, and the account carries on in the new game.
+	var a_id: int = a.multiplayer.get_unique_id()
+	a.send_state([Vector3(-3, 0.1, -10), 0.0, 0.0, 0.0, 0])
+	a.send_carrying(100, a.issued_kit)
+	await _until(func() -> bool: return server._live.has(a_id) and server._player_states.has(a_id))
+	await closes.call(a)
+	var a2: Network = await join.call("Anna", "sign_in")
+	bags = world.bags().size()
+	a2.account("resume", {"token": said[-1][3]["token"], "take_over": true})
+	await _until(func() -> bool: return a2.signed_in())
+	await _frames(10)
+	_check(a2.signed_in() and not a2.in_raid and int(a2.online_profile["stats"]["deaths"]) == 1 and int(a2.online_profile["stats"]["raids"]) == 1
+		and a2.online_profile["loadout"]["equipment"].is_empty() and not server.matchmaker.players.has(a_id)
+		and fake.results.filter(func(r: Dictionary) -> bool: return r["result"] == "left").size() == 1,
+		"giving up loses the gear once, as leaving does, and signs in (%s)" % a2.online_profile["stats"])
+	# The kit cut down to what the server counted.
+	var cut := OnlineProfile.trim({"equipment": {"primary": {"id": "ak", "count": 1, "loaded": 30}}, "pockets": [{"id": "rifle_ammo", "count": 60}],
+		"backpack": [{"id": "bandage", "count": 2}], "secure": []}, {"ak": 1, "rifle_ammo": 70, "bandage": 1})
+	_check(cut["equipment"]["primary"]["loaded"] == 10 and cut["pockets"][0]["count"] == 60 and cut["backpack"][0]["count"] == 1,
+		"a gun keeps the rounds the server counted, never more")
+	server.multiplayer.multiplayer_peer.close()
+	for n in peers:
+		n.get_parent().queue_free()
+
+
+func _section_solo_rejoin() -> void:
+	# Back into a solo raid after the game closed (0.40.63): saved as it goes, put back as it was, gone once it's over.
+	SoloRaid.on = true
+	SoloRaid.clear()
+	Profile.reset()
+	# The test map's own extracts sit this one out: they have the same names as this raid's, and a tie between two
+	# extracts of one name could fall either way (it failed now and then, 0.40.66).
+	var others := get_nodes_in_group("extracts")
+	for zone in others:
+		zone.remove_from_group("extracts")
+	var make := func() -> Node:
+		var scene := (load("res://scenes/main.tscn") as PackedScene).instantiate()
+		scene.get_node("HUD").process_mode = Node.PROCESS_MODE_DISABLED
+		var sp := scene.get_node("EnemySpawner") as EnemySpawner
+		sp.zones = [{"name": "Home", "center": Vector3.ZERO, "radius": 30.0}]
+		sp.boss = {"zone": "Home", "guards": 0}
+		for marker in sp.get_children():
+			marker.set_meta("zone", "Home")
+		root.add_child(scene)
+		await _frames(5)
+		return scene
+	var one: Node = await make.call()
+	var r1: Raid = one.get_node("Raid")
+	var p1: Player = r1.player
+	_check((one.get_node("EnemySpawner") as EnemySpawner).bosses_spawned.size() == 1, "the test raid has a boss")
+	(one.get_node("EnemySpawner") as EnemySpawner).boss_spawned.health.kill()
+	p1.teleport_to(Vector3(2, 0.1, -9))
+	p1.rotation.y = 1.25
+	p1.health.current = 37
+	r1.time_left = 321.0
+	p1.inventory.pockets.add("gold_watch", 1)
+	Quests.raid_kills = [["boss", "ak", []]]
+	var crates := RaidScope.nodes(r1, &"loot_containers").filter(func(n: Node) -> bool: return not (n as LootContainer).remove_when_empty)
+	var crate := crates[0] as LootContainer
+	var crate_path := one.get_path_to(crate)
+	crate.grid.clear()
+	crate.grid.add("medkit", 1)
+	crate.searched = true
+	LootContainer.spawn_bag(one, Vector3(1, 0, -8), "Dropped Items", [["bandage", 2]])
+	r1.save_solo()
+	var open := r1.open_names()
+	var saved := SoloRaid.read()
+	_check(not saved.is_empty() and saved["health"] == 37 and saved["bosses_gone"] == [0], "a solo raid is saved as it goes (%s)" % saved.get("bosses_gone"))
+	one.free()   # (the game's gone, with no end to the raid)
+	_check(Profile.loadout["equipment"].is_empty(), "the profile itself counts the gear as lost until then")
+	# The hideout asks, over everything.
+	var hideout = (load("res://scenes/hideout.tscn") as PackedScene).instantiate()
+	root.add_child(hideout)
+	await _frames(5)
+	_check(hideout.rejoin_panel.visible, "the hideout asks about the raid the game closed in")
+	hideout.rejoin_panel.press_give_up()
+	_check(hideout.rejoin_panel.visible and not SoloRaid.read().is_empty(), "GIVE UP asks once more")
+	hideout.queue_free()
+	SoloRaid.returning = saved
+	Profile.loadout = saved["loadout"]
+	var two: Node = await make.call()
+	var r2: Raid = two.get_node("Raid")
+	var p2: Player = r2.player
+	_check(p2.global_position.distance_to(Vector3(2, 0.1, -9)) < 0.5 and absf(p2.rotation.y - 1.25) < 0.01 and p2.health.current == 37
+		and absf(r2.time_left - 321.0) < 1.0, "back where you were, with the health and time you had (%s, %d HP, %.0f s)" % [p2.global_position, p2.health.current, r2.time_left])
+	_check(p2.inventory.all_stacks().any(func(st: ItemStack) -> bool: return st.id == "gold_watch") and p2.inventory.equipped("primary") != null and Quests.raid_kills.size() == 1
+		and r2.kit_worth() == saved["worth"], "with everything you carried, and the raid's kills")
+	var again := two.get_node(crate_path) as LootContainer
+	_check(again.searched and again.grid.stacks.size() == 1 and again.grid.stacks[0].id == "medkit", "a searched crate stays searched, with what you left in it")
+	var dropped := RaidScope.nodes(r2, &"loot_containers").filter(func(n: Node) -> bool: return two.is_ancestor_of(n) and (n as Node3D).global_position.distance_to(Vector3(1, 0, -8)) < 0.1)
+	_check(dropped.size() == 1 and (dropped[0] as LootContainer).grid.stacks.size() == 1, "what you dropped is still there")
+	_check((two.get_node("EnemySpawner") as EnemySpawner).bosses_spawned.is_empty(), "a boss you killed stays dead")
+	var open_now := r2.open_names()
+	open.sort()
+	open_now.sort()
+	_check(open == open_now and SoloRaid.returning.is_empty(), "the same extracts are open (%s)" % [open_now])
+	r2.leave()
+	_check(SoloRaid.read().is_empty(), "once the raid is over there's nothing to go back to")
+	two.free()
+	for zone in others:
+		zone.add_to_group("extracts")
+	SoloRaid.on = false
+	Profile.reset()
+	Profile.save_profile()
+
+
 func _section_pvp_accounts() -> void:
 	# PvP accounts and the online stash (Stash update, 0.31): a server with the Stash API in memory (FakeStash), two
 	# players. Sign up, sign in, one session per account, the stash saved on the server, the kit issued by the server,
@@ -6872,8 +7077,8 @@ func _section_pvp() -> void:
 		var n: int = got["hits"].size()
 		c1.send_shot(Vector3(0, 1.5, -4), PackedVector3Array([shot[1]]), shot[0])
 		await _until(func() -> bool: return got["hits"].size() > n)
-	_check(got["hits"].slice(3, 6) == [[20, false], [90, false], [180, true]],
-		"online: Wasp body 20, Lancer body 90, Lancer headshot 180 (%s)" % str(got["hits"].slice(3, 6)))
+	_check(got["hits"].slice(3, 6) == [[20, false], [70, false], [109, true]],
+		"online: Wasp body 20, Lancer body 70, Lancer headshot 109 (%s)" % str(got["hits"].slice(3, 6)))
 	# A shotgun's pellets (0.15.2): all of them that hit add up into one hit; more pellets than it fires don't count.
 	var chest := (Vector3(0, 0.8, -10) - Vector3(0, 1.5, -4)).normalized()
 	var too_many := PackedVector3Array()
@@ -8586,6 +8791,32 @@ func _section_old_bloxov() -> void:
 		and (tree_list.get_meta(&"data", PackedFloat32Array()) as PackedFloat32Array).size() > 7 * 1000
 		and tree_list.get_meta(&"look", -1) == map_trees.get(&"look"),
 		"the map's trees come from their own list file, which the hideout builds them from")
+	# Fog (0.40.63, owner: "so you can't just kill ppl from anywhere"): nobody sees past FOG_END, the AI included.
+	var was_path := RaidMap.scene_path
+	RaidMap.scene_path = MAP
+	var foggy: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	RaidMap.scene_path = was_path
+	var fog_end: float = RaidMap.FOG_END[MAP]
+	var env := (foggy.get_node("WorldEnvironment") as WorldEnvironment).environment
+	_check(foggy.get_meta(&"sight_fog", 0.0) == fog_end and env.fog_mode == Environment.FOG_MODE_DEPTH
+		and env.fog_depth_end == fog_end and env.fog_density == 1.0 and env.fog_sky_affect == 1.0
+		and (load(Look.current) as Look).environment.fog_mode != Environment.FOG_MODE_DEPTH,
+		"Frontlines: fog solid at %d m, sky too (the saved look stays clear)" % fog_end)
+	foggy.free()
+	var sniper: Scav = (load(SNIPER_SCENE) as PackedScene).instantiate()
+	var fogged_raid := SubViewport.new()
+	fogged_raid.own_world_3d = true
+	root.add_child(fogged_raid)
+	fogged_raid.add_child(sniper)
+	sniper.set_physics_process(false)
+	var clear_reach: float = sniper._sight_reach()
+	var fog_marker := Node3D.new()
+	fog_marker.set_meta(&"sight_fog", fog_end)
+	fog_marker.add_to_group(&"sight_fog")
+	fogged_raid.add_child(fog_marker)
+	_check(clear_reach > fog_end and sniper._sight_reach() == fog_end,
+		"a sniper sees %d m in clear air, only %d m in the fog" % [clear_reach, fog_end])
+	fogged_raid.free()
 	# 0.35.27 (owner: "the ladder in the barn makes u climb it backwards"): it was turned the wrong way, leaning out
 	# into the barn, so you faced away from the loft. It leans west onto the loft (tools/ladder_audit.gd checks them all).
 	var barn_ladder := map.get_node_or_null("Ladders/Ladder1") as Node3D
@@ -11953,7 +12184,7 @@ func _section_volt() -> void:
 	var sold := false
 	for trader: Variant in Traders.LIST.values():
 		sold = sold or JSON.stringify(trader).contains("arclight")
-	_check(arc["rarity"] == "epic" and arc["value"] == 30000 and arc["damage"] == 100 and arc["mag"] == 6
+	_check(arc["rarity"] == "epic" and arc["value"] == 30000 and arc["damage"] == 95 and arc["mag"] == 6
 		and arc["damage"] > lancer["damage"] and arc["mag"] > lancer["mag"] and arc["ads_time"] < lancer["ads_time"]
 		and arc["rpm"] > lancer["rpm"] and arc.get("special", false) and not sold and HeldGun.MODELS.has("arclight")
 		and AILoadouts.NET_GUNS.has("arclight") and ItemDB.attachment_slot_for("arclight", "scope_8x") == "scope",

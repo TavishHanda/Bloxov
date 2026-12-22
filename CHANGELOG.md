@@ -7,16 +7,45 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.40.63 (Gun tiers)
-The owner (2026-12-22): "We need a proper gun system/structure I think it's missing". Picked "Tiers plus both fixes".
+## 0.40.66 (Gun tiers)
+The owner (2026-12-22): "We need a proper gun system/structure I think it's missing". Picked "Tiers plus both fixes", then
+asked for the sniper and SMG changes and left the exact numbers to us.
 - **Four gun tiers**, and a gun's colour is its tier: Starter (grey, Ponta level 1), Standard (green, level 2), Advanced
-  (blue, level 3), Boss (purple, never sold). The Wasp and the Mauler turn from green to grey; the rest already fit.
-  Ponta's cards and a gun's details say the tier. No price changed.
-- **Hound:** 600 -> 550 rounds a minute, damage stays 25. It tied or beat both SMGs on body shots even up close; now the
-  SMGs are a little faster indoors and the Hound still wins from about 30 m. Enemies with a Hound are unchanged.
+  (blue, level 3), Boss (purple, never sold). The Wasp and the Mauler turn from green to grey. Ponta's cards and a gun's
+  details say the tier.
+- **Lancer**, now the Standard sniper: Ponta level 2, value 22,500 -> 18,000 (Sniper Rounds and the 4x Scope move to
+  level 2 with it). Damage 90 -> 70, heads 180 -> 109 (60 through a new Combat Helmet). One headshot still kills with no
+  helmet at any range; any helmet takes two. Three body shots through Heavy Armor.
+- **Talon**, now the Advanced sniper and a bolt-action (was semi-auto): damage 45 -> 90, heads 173 (95 through a Combat
+  Helmet), 5 rounds, 44 a minute, takes the 8x. One headshot kills through an Old Helmet at any range.
+- **Arclight:** body 100 -> 95, so it no longer kills in one body shot; heads 200 -> 218, one headshot through a Combat
+  Helmet at any range.
+- **SMGs fade sooner:** the Wasp from 15-40 m to 10-30 m (down to 50%), the Hornet from 20-50 m to 10-30 m (55%). They
+  win indoors and lose to the Hound from about 15 m.
+- **Hound:** 600 -> 550 rounds a minute, damage stays 25. It tied or beat both SMGs on body shots even up close.
 - **Shotguns:** a blast that hits the head and the body counts each part on its own, head pellets against the helmet and
   body pellets against the armor. One pellet in the head used to take the whole blast past body armor.
-- Net version 44 (fire rate, and the hit message says how much hit the head).
+- Shotguns' RANGE bar is shorter, so it still reads below the SMGs'.
+- Enemies' own damage is unchanged. Net version 46 (gun numbers, and the hit message says how much hit the head).
+
+## 0.40.64 (Frontlines fog)
+The owner (2026-12-22): "On frontlines I want to add fog to it so you can't just kill ppl from anywhere."
+- Frontlines has thick fog: clear up close, thickening from 35 m, and nothing at all can be seen past 100 m, scopes
+  included. It's the same on every graphics setting. The sky is the same haze, so nothing stands out against it.
+- The AI can't see through it either (only the two snipers could see further: 120 m before).
+- Nothing past the fog is drawn, so Frontlines runs a little lighter.
+- Net version 45: a game from before this would see through the fog.
+
+## 0.40.63 (Rejoin a raid)
+The owner (2026-12-22): get back into a raid after the game closes or crashes (rules picked from a plan). Net version 44.
+- **PvP:** the server keeps your place for 3 minutes (was 2). Open the game again and sign in: "You're still in a raid"
+  asks REJOIN RAID or GIVE UP. You come back to the same spot, health, gear, loot and kills. While you're gone your
+  character stands there: enemies can hurt it now (before, dropping out made you safe from them). If it dies, or you
+  don't come back or give up, your gear is lost and is on the body for others to loot (before, there was no body).
+- **Solo:** the raid is saved every few seconds and waits, clock stopped, with no time limit. Same question, same spot,
+  health, gear, time and extracts. Searched containers and dropped bags stay as they were, opened key doors stay open,
+  killed bosses stay dead; ordinary enemies come in fresh. Giving up loses the gear, as closing the game did before.
+- Fixed: online, squadmates could get different open extracts (they were put in order differently on each computer).
 
 ## 0.40.62 (Sign in, spectate, gear on your character)
 The owner (2026-12-22) said yes to the three finishing touches, and picked "Around the body" for the gear slots.
