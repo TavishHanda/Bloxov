@@ -456,7 +456,7 @@ func _section_ttk() -> void:
 	var ak := ItemDB.item("ak")
 	_check(ItemDB.falloff_mult(ak["falloff"], 20.0) == 1.0 and is_equal_approx(ItemDB.falloff_mult(ak["falloff"], 200.0), 0.65)
 		and is_equal_approx(float(ak["head"]), 1.6), "Hound: full damage to 30 m, 65% from 80 m, heads 1.6x")
-	for id: String in ["ak", "reaper", "smg", "hornet", "pistol", "viper", "talon", "sniper", "shotgun", "brawler"]:
+	for id: String in ["ak", "mutt", "reaper", "smg", "hornet", "pistol", "viper", "talon", "sniper", "shotgun", "brawler"]:
 		_check(ItemDB.item(id).get("falloff", []).size() == 3, "%s loses damage with distance" % id)
 	var lancer := ItemDB.item("sniper")
 	_check(lancer["damage"] * ItemDB.falloff_mult(lancer["falloff"], 600.0) * lancer["head"] >= 100.0
@@ -483,6 +483,11 @@ func _section_ttk() -> void:
 		return (hits_to_kill.call(100, roundi(g["damage"] * ItemDB.falloff_mult(g["falloff"], metres))) - 1) * 60.0 / float(g["rpm"])
 	_check(kill_time.call("smg", 10.0) < kill_time.call("ak", 10.0) and kill_time.call("smg", 20.0) > kill_time.call("ak", 20.0)
 		and kill_time.call("hornet", 20.0) > kill_time.call("ak", 20.0), "the Wasp wins indoors, the Hound from 20 m")
+	# The Mutt (0.40.78, owner): the cheap starter rifle. Loses to the Wasp in a room, beats it from about 30 m, never beats the Hound.
+	_check(kill_time.call("mutt", 10.0) > kill_time.call("smg", 10.0) and kill_time.call("mutt", 30.0) < kill_time.call("smg", 30.0)
+		and kill_time.call("mutt", 10.0) > kill_time.call("ak", 10.0) and kill_time.call("mutt", 30.0) > kill_time.call("ak", 30.0)
+		and not ItemDB.item("mutt")["auto"] and roundi(ItemDB.item("mutt")["damage"] * ItemDB.item("mutt")["head"]) == 60,
+		"the Mutt: one shot per click, 60 to the head, behind the Wasp indoors and ahead of it at 30 m")
 	_check(raider_probe.armor == "armor_light" and raider_probe.helmet == "helmet_basic"
 		and hits_to_kill.call(raider_health.max_health, ak_damage * (1.0 - ItemDB.item(raider_probe.armor)["reduction"])) == 5,
 		"Raiders wear light armor and an old helmet: 5 AK body shots")
@@ -2380,7 +2385,7 @@ func _section_new_guns() -> void:
 		and ItemDB.attachment_slot_for("shotgun", "scope_4x") == "", "the 8x scope and choke go on their guns")
 	# The second gun of each type (0.36.42, owner): Viper, Hornet, Brawler, Talon. Each takes its type's ammo, is sold by
 	# Ponta, has its own model (held and first person, with hands) and its type's sounds.
-	for pair: Array in [["viper", "pistol"], ["hornet", "smg"], ["brawler", "shotgun"], ["talon", "sniper"]]:
+	for pair: Array in [["viper", "pistol"], ["hornet", "smg"], ["brawler", "shotgun"], ["talon", "sniper"], ["mutt", "ak"]]:
 		var id: String = pair[0]
 		var data := ItemDB.item(id)
 		var base := ItemDB.item(pair[1])
@@ -2442,7 +2447,7 @@ func _section_new_guns() -> void:
 	dummy_health.current = 100000
 	player.teleport_to(dummy.global_position + Vector3(0, 0, 8))
 	await _frames(3)
-	for id: String in ["pistol", "ak", "smg", "shotgun", "sniper", "viper", "hornet", "brawler", "talon"]:
+	for id: String in ["pistol", "ak", "smg", "shotgun", "sniper", "viper", "hornet", "brawler", "talon", "mutt"]:
 		var test_gun := ItemStack.new(id)
 		test_gun.loaded = 5
 		var slot := ItemDB.equip_slot(id)
@@ -6789,7 +6794,7 @@ func _section_expedition() -> void:
 	await process_frame
 	_check(scene.find_child("Truck", true, false) != null, "the leaving cutscene shows the truck")
 	scene.set_process(false)
-	# The film (0.40.78): every shot plays through, the haven has its people, and a key skips to the end card.
+	# The film (0.40.79): every shot plays through, the haven has its people, and a key skips to the end card.
 	_check(scene._sets.size() == 2 and scene._halos.multimesh.instance_count > 20, "the ending has its shore and its lit-up haven")
 	for t in range(0, int(ExpeditionCutscene.LENGTH), 2):
 		scene._time = float(t)
@@ -7935,6 +7940,14 @@ func _section_online_bots() -> void:
 		var marker := Marker3D.new()
 		marker.position = player.global_position + Vector3(70, 0, 0).rotated(Vector3.UP, i * TAU / 4.0)
 		spawner.add_child(marker)
+	# (a wall in front of the point farthest from the bot, so neither he nor the player can see it wherever this runs)
+	var screen := StaticBody3D.new()
+	var screen_shape := CollisionShape3D.new()
+	screen_shape.shape = BoxShape3D.new()
+	(screen_shape.shape as BoxShape3D).size = Vector3(20, 12, 1)
+	screen.add_child(screen_shape)
+	screen.position = player.global_position + Vector3(0, 0, -65)
+	spawner.add_child(screen)
 	main.add_child(spawner)
 	var lone_bot := _spawn(PMC_AI_SCENE, player.global_position + Vector3(0, 0, 60)) as Scav
 	await physics_frame
@@ -14265,7 +14278,7 @@ func _section_lost_close() -> void:
 	var wall := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	shape.shape = BoxShape3D.new()
-	# (0.40.78: 200 m wide: a hunter could walk round the end of a 30 m one in the 12 s, rightly see you and engage)
+	# (0.40.79: 200 m wide: a hunter could walk round the end of a 30 m one in the 12 s, rightly see you and engage)
 	(shape.shape as BoxShape3D).size = Vector3(200, 4, 0.5)
 	wall.add_child(shape)
 	main.add_child(wall)
