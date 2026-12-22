@@ -1224,9 +1224,10 @@ class Building:
         return (cx0 + cx1) / 2 + offset, y, cz0 + 0.6, 180.0
 
 
-def classroom(x0, z0, y, lab=False):
+def classroom(x0, z0, y, lab=False, west=1.2):
     """A 10 x 8 m school room (World art 0.17): board and teacher's desk at the north wall, desks (or lab benches)
-    in the four corners so the cross between the doorways and the middle (AI spawn spot) stay clear."""
+    in the four corners so the cross between the doorways and the middle (AI spawn spot) stay clear.
+    west: where the west desks start (m from the room's edge)."""
     x1, z1 = x0 + 10, z0 + 8
     mx = x0 + 5
     box(x0 + 0.6, y + 1.0, z0 + 0.15, x0 + 3.6, y + 2.2, z0 + 0.2, "wood", solid=False, kind="chalkboard")
@@ -1237,7 +1238,7 @@ def classroom(x0, z0, y, lab=False):
                 box(xa, y, zz, xa + 2.6, y + 0.95, zz + 0.8, "metal", kind="lab_bench")
         return
     for zz in (z0 + 2.4, z0 + 5.2, z0 + 6.5):
-        for xa in (x0 + 1.2, x0 + 2.7, mx + 1.4, mx + 2.9):
+        for xa in (x0 + west, x0 + west + 1.5, mx + 1.4, mx + 2.9):
             box(xa, y, zz, xa + 0.9, y + 0.75, zz + 0.55, "wood", kind="school_desk")
 
 
@@ -1289,10 +1290,10 @@ def school_furniture():
     box(9.4, F, 56.9, 10.0, F + 1.6, 57.4, "wood", kind="easel")
     classroom(18, 50, F)
     classroom(28, 50, F)
-    classroom(28, 58, F)
+    classroom(28, 58, F, west=1.45)   # (clear of the hall door as it swings, 0.40.79)
     classroom(8, 66, F)
     for za, zb in ((58.15, 58.85), (65.15, 65.85)):
-        for xa, xb in ((9.0, 12.0), (14.0, 17.0)):
+        for xa, xb in ((8.8, 11.8), (14.2, 17.2)):   # (clear of the hall door's leaves, 0.40.79)
             box(xa, F, za, xb, F + 0.75, zb, "wood", kind="computer_desk")
     for za, zb in ((58.1, 58.6), (65.4, 65.9)):
         for xa, xb in ((18.3, 21.8), (24.2, 27.7)):
@@ -1430,7 +1431,8 @@ def rich_house(n, x, y, w, d, who, model=None, place=None, loot=None, colour="wa
         # Upstairs. Landing hall (NW): a bookcase. Bedroom (SW): the bed against the south wall. Main bedroom (NE):
         # the bed against the north wall with its night stands.
         put("wall_books", -wx + 0.2, -0.55, -q - 1.2, -0.1, 1.9, floor=1)
-        put("house_bed", -2.3 if who != "doctor" else -2.4, dz - 2.0, -0.8, dz, 0.9, floor=1)
+        bed = {"doctor": (-2.4, -0.8), "family": (-2.6, -1.1)}.get(who, (-2.3, -0.8))   # (family: clear of the door, 0.40.79)
+        put("house_bed", bed[0], dz - 2.0, bed[1], dz, 0.9, floor=1)
         put("main_bed", wx - 3.1, -dz, wx - 0.5, -dz + 2.1, 1.1, floor=1)
         if who != "doctor":   # (the doctor's safe is on that wall)
             put("vanity", strip + 1.6, -dz, strip + 2.7, -dz + 0.5, 0.8, floor=1)   # (east of the bathroom door)
@@ -1482,7 +1484,7 @@ def rich_house(n, x, y, w, d, who, model=None, place=None, loot=None, colour="wa
             put("crib", wx - 1.45, dz - 0.75, wx - 0.2, dz - 0.1, 1.0, floor=1)
             put("changing_table", wx - 1.1, 0.15, wx - 0.2, 0.75, 0.95, floor=1)
             put("rocking_chair", 0.4, dz - 1.1, 1.15, dz - 0.3, 1.0, floor=1)
-            put("toy_chest", -2.0 - 1.0, dz - 0.6, -2.0 - 0.4, dz - 0.05, 0.55, floor=1)
+            put("toy_chest", -2.0 - 1.3, dz - 0.6, -2.0 - 0.7, dz - 0.05, 0.55, floor=1)
         else:
             # Trophy den (banner, medal case, the map table, his dress uniform), music room, the teenager's room.
             put("medal_case", -wx + 0.3, -0.55, -q - 1.2, -0.1, 1.6)
@@ -2390,7 +2392,7 @@ def police_furniture(ox, oz):
     o(-12.6, 0, 9.9, -12.0, 1.3, 10.6, "metal", "file_cabinet")
     o(-5.2, 0, 10.2, -4.6, 1.3, 10.6, "metal", "file_cabinet")
     # The lobby (south middle, the front door): the front desk behind its screen, waiting seats, a plant.
-    o(1.8, 0, 4.6, 3.6, 1.1, 5.3, "wood", "police_desk")
+    o(1.35, 0, 4.6, 3.15, 1.1, 5.3, "wood", "police_desk")   # (clear of the interview room's door as it swings, 0.40.79)
     o(-4.1, 0, 9.0, -3.55, 0.85, 10.6, "metal", "waiting_seats_east", solid=False)
     o(3.75, 0, 10.2, 4.15, 1.3, 10.6, "wood", "plant", solid=False)
     # Interview room (south-east): the table, a filing cabinet.
@@ -3010,7 +3012,7 @@ def old_house_furniture(n, ox, oz):
         o(4.3, 0, -0.95, 5.85, 0.6, -0.1, "house_bed", y=up)      # upstairs, under the roof that's left
     elif n == 6:
         o(-5.85, 0, -4.6, -5.25, 0.9, -0.4, "kitchen_run")
-        o(-1.9, 0, -4.6, -0.4, 0.85, -3.5, "kitchen_table")
+        o(-2.85, 0, -4.6, -1.35, 0.85, -3.5, "kitchen_table")   # (its chairs too: clear of the door as it swings, 0.40.79)
         o(-5.6, 0, 4.4, -4.4, 0.5, 4.85, "shoe_bench")
         o(-1.9, 0, 0.15, -0.2, 0.9, 1.0, "house_sofa")
         o(-1.2, 0, 3.9, -0.3, 0.95, 4.7, "armchair")
@@ -4314,7 +4316,7 @@ def scatter_trees(spots, spacing=34.0):
 # the look POLE_LOOK ("none": the old gray boxes, for the options sheet).
 POLE_LOOK = os.environ.get("BLOXOV_POLE_LOOK", "c")
 POLE_KINDS = ("pole", "pole_snap", "wire", "wire_down")
-RAIL_KINDS = ("track", "bridge", "boxcar", "loco", "wagon", "tanker", "signal", "points")
+RAIL_KINDS = ("track", "bridge", "boxcar", "loco", "wagon", "tanker", "signal", "points", "buffer")
 SNAPPED_POLES = ((183.0, 98.0), (236.0, 277.0))   # map x, z near the two shelled poles (Main Street, the old road)
 
 
@@ -4423,7 +4425,7 @@ def power_line(curve, side, width, every=34.0, skip_from=0.0):
 
 
 # The railway (World art 0.17, outdoor step 5): same boxes as the gray box (none of them changed: the track is looks
-# only, the bridge deck and the boxcars collide as before), drawn by the outdoor kit.
+# only, the boxcars collide as before), drawn by the outdoor kit.
 @debris_kind("track")
 def track_main(x, z, x0, x1):
     box(x0, 0, z - 1.6, x1, RAIL_TOP, z + 1.6, "rail", solid=False)
@@ -4451,7 +4453,38 @@ def track_siding(x, z, points):
 
 @debris_kind("bridge")
 def rail_bridge(x, z):
+    """Gone from the map (0.40.79, owner's pick: it crossed flat grass, the creek starts south of the line). Still
+    made here so the scatter lands where it always has; `drop_rail_bridge` takes it out."""
     box(x - 6, 0.0, z - 3, x + 6, 0.25, z + 3, "wood")
+
+
+def drop_pieces(gone):
+    """Takes the debris pieces with these tags off the map."""
+    keep = [k for k, b in enumerate(boxes) if not (len(b) > 10 and b[10] in gone)]
+    boxes[:] = [boxes[k] for k in keep]
+    anchors[:] = [anchors[k] for k in keep]
+    for t in gone:
+        debris[t]["dropped"] = True
+
+
+def drop_rail_bridge():
+    drop_pieces({t for t, d in enumerate(debris) if d["kind"] == "bridge"})
+
+
+# The depot sidings' ends (0.40.79, owner's pick: they stopped dead in the grass): a buffer stop on each, low cover.
+# Trains come at them from the west. Drawn by make_outdoor.py draw_buffer.
+SIDING_BUFFERS = ((289.3, 220.0), (289.3, 228.0))
+
+
+@debris_kind("buffer")
+def buffer_stop(x, z):
+    box(x - 0.35, 0.0, z - 1.0, x + 0.35, 1.1, z + 1.0, "metal")
+
+
+def siding_buffers():
+    for x, z in SIDING_BUFFERS:
+        clear_scatter((x - 1.8, z - 1.5, x + 1.0, z + 1.5))
+        buffer_stop(x, z)
 
 
 @debris_kind("boxcar")
@@ -4720,11 +4753,7 @@ def clear_siding_bushes():
         return b[8] == C["bush"] and any(_seg_rect_gap(p, q, (b[0] + M / 2 - 0.1, b[2] + M / 2 - 0.1, b[0] + M / 2 + 0.1, b[2] + M / 2 + 0.1))
                                          < 1.5 + max(b[3], b[5]) / 2 for pts in DEPOT_SIDINGS for p, q in zip(pts, pts[1:]))
     gone = {b[10] for b in boxes if len(b) > 10 and on_track(b)}
-    keep = [k for k, b in enumerate(boxes) if not (len(b) > 10 and b[10] in gone)]
-    boxes[:] = [boxes[k] for k in keep]
-    anchors[:] = [anchors[k] for k in keep]
-    for t in gone:
-        debris[t]["dropped"] = True
+    drop_pieces(gone)
 
 
 def derailed_train():
@@ -5754,7 +5783,7 @@ def main():
     # (World art 0.17: it ends at the station square's drop-off now, station_square())
     road([(236, 270), (290, 258), (350, 252)], 6)                                                      # East Lane
     road([(196, 240), (180, 300), (160, 348)], 6)                                                      # South Lane
-    # creek (shallow: walkable) and the rail bridge over it
+    # creek (shallow: walkable)
     creek = bezier((0, 212), (60, 250), (40, 300), (110, 350), n=48)
     creek = CREEK_HEAD + creek[6:-4] + CREEK_MOUTH   # (its last stretch turns to run straight into the culvert at the edge)
     water.append((creek, 5.0))   # (the water itself is a surface `BoxMap` makes from `water_points`)
@@ -5768,7 +5797,7 @@ def main():
     # (owner 2026-10-18: one line off the main line, then splitting to the two depot sidings; curved, not kinked)
     for siding in DEPOT_SIDINGS:
         track_siding(siding[-1][0], siding[-1][1], siding)
-    rail_bridge(42, RY)   # the rail bridge's deck over the creek
+    rail_bridge(42, RY)   # (taken out again later: drop_rail_bridge)
 
     # ===================================================================== TOWN (top left)
     # town square: paving + lots of cover (owner): fountain, planters, stalls, parked cars, statue, kiosk
@@ -6350,7 +6379,9 @@ def main():
     lamp_pass()
     sign_pass()
     bush_pass()
+    siding_buffers()
     clear_siding_bushes()
+    drop_rail_bridge()
     clear_pens()
     street_details()
     field_caches()
@@ -7439,6 +7470,34 @@ def _fit_tilted(b, floor):
     return (b[0] + vm * si, (floor + top) / 2, b[2] + vm * c, b[3], top - floor, v_hi - v_lo, b[6])
 
 
+TILT_STEP = 0.8   # (m along a leaning slab per block)
+
+
+def tilted_steps(b, fitted):
+    """A long leaning slab's block (`_fit_tilted`) cut into steps that follow it down (0.40.79, owner's pick: you bumped
+    into empty air over a fallen roof slab's low end, the block was as tall there as at its high end). A step under
+    half a metre is walked through, like other low things."""
+    if not b[7] or fitted[5] < 1.5 * TILT_STEP:
+        return [fitted]
+    x, y, z, w, h, length, yaw = fitted
+    floor, si, c = y - h / 2, math.sin(math.radians(yaw)), math.cos(math.radians(yaw))
+    cp, sp = math.cos(math.radians(b[7])), math.sin(math.radians(b[7]))
+    side = [(v * sp + u * cp, b[1] + v * cp - u * sp) for v, u in
+            ((-b[4] / 2, -b[5] / 2), (b[4] / 2, -b[5] / 2), (b[4] / 2, b[5] / 2), (-b[4] / 2, b[5] / 2))]
+    mid = (x - b[0]) * si + (z - b[2]) * c   # (the block's middle along the slab, from the slab's own)
+    n = math.ceil(length / TILT_STEP)
+    out = []
+    for k in range(n):
+        v0, v1 = mid - length / 2 + k * length / n, mid - length / 2 + (k + 1) * length / n
+        over = _clip(_clip(side, 0, v0, False), 0, v1, True)
+        top = min(max((p[1] for p in over), default=floor), floor + h)
+        if top - floor >= 0.5:
+            vm = (v0 + v1) / 2
+            out.append((b[0] + vm * si, (floor + top) / 2, b[2] + vm * c, w, top - floor, length / n, yaw))
+    return out
+
+
+PROP_TALLER = 0.5   # (m: a piece this much taller than its group's lowest isn't levelled with it)
 PROP_GAP = 0.9   # (the player is 0.8 m across: a gap narrower than this between furniture, you'd wedge into)
 
 
@@ -7516,6 +7575,7 @@ def close_prop_gaps(props, floors):
             low, top = o[1] - o[4] / 2, o[1] + o[4] / 2
             if abs(low - (p[1] - p[4] / 2)) < 0.3 and 0.5 <= top - low <= 1.6 and max(o[3], o[5]) <= 6.0 and o not in extra:
                 extra.append(o)
+    highs = [p[1] + p[4] / 2 for p in props] + [o[1] + o[4] / 2 for o in extra]
     for o in extra:
         quads.append(_corners(o[0], o[2], o[3], o[5], o[6]))
         lows.append(o[1] - o[4] / 2)
@@ -7546,9 +7606,14 @@ def close_prop_gaps(props, floors):
             out += [props[i] for i in mine]   # (too spread out to be one block: leave them be)
             continue
         low = min(lows[i] for i in mine)
-        top = max(props[i][1] + props[i][4] / 2 for i in mine)
+        # The block is as tall as the group's low pieces; anything much taller (a beam leaning on a heap) stands up out
+        # of it as itself (0.40.79, owner's pick: the whole block was as tall as its tallest piece, so you bumped into
+        # empty air round the big wreck piles).
+        lowest = min(highs[i] for i in members)
+        top = max(highs[i] for i in members if highs[i] <= lowest + PROP_TALLER)
         out.append(((min(xs) + max(xs)) / 2, (low + top) / 2, (min(zs) + max(zs)) / 2, max(xs) - min(xs), top - low,
                     max(zs) - min(zs), 0.0))
+        out += [props[i] for i in mine if highs[i] > top]
     return out
 
 
@@ -7576,7 +7641,7 @@ def write_scene(ter):
         elif b[9] == 5:
             fitted = fit_prop(b, ter, floors)
             if fitted is not None:
-                (window_boxes if _leaf_key(b) in unjoined else prop_boxes).append(fitted)
+                (window_boxes if _leaf_key(b) in unjoined else prop_boxes).extend(tilted_steps(b, fitted))
             boxes[i] = b[:9] + (3,) + b[10:]
         elif b[9] == 0 and b[8] == C["lot"]:   # (car parks: you stand on them, not 6 cm into them; only now, so nothing
             boxes[i] = b[:9] + (1,) + b[10:]   # placed before has to keep clear of them)

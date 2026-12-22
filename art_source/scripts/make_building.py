@@ -9229,11 +9229,11 @@ def crew_life(ctx, pic):
     b.box((-9.0, 4.55, -8.82), (0.35, 0.45, 0.02), style=_solid("glass"))
     b.box((-8.6, 3.45, -8.32), (0.3, 0.3, 0.02), style=_nb("bone"))
     b.box((-9.55, 3.25, -8.4), (0.2, 0.5, 0.3), style=_nb("blue"))
-    # cleaning crate: a stripped rifle on a cloth, oil can, rags
-    b.box((-7.2, 3.25, -1.0), (0.8, 0.5, 0.5), style=_nb("olive"))
-    b.box((-7.2, 3.505, -1.0), (0.7, 0.01, 0.4), style=_nb("bone"))
-    gun_shape(b, "hound", (-7.55, 3.53, -1.0), (1, 0, 0), (0, 0, -1), t=0.04, scale=0.9)
-    b.box((-6.9, 3.56, -0.85), (0.06, 0.1, 0.06), style=_nb("red"))
+    # cleaning crate: a stripped rifle on a cloth, oil can, rags (clear of the door as it swings, 0.40.79)
+    b.box((-7.85, 3.25, -1.0), (0.8, 0.5, 0.5), style=_nb("olive"))
+    b.box((-7.85, 3.505, -1.0), (0.7, 0.01, 0.4), style=_nb("bone"))
+    gun_shape(b, "hound", (-8.2, 3.53, -1.0), (1, 0, 0), (0, 0, -1), t=0.04, scale=0.9)
+    b.box((-7.55, 3.56, -0.85), (0.06, 0.1, 0.06), style=_nb("red"))
     work_lamp(b, -6.3, 3.0, -7.6, 180, cable_to=(-0.3, -7.0))
     litter(b, rng, -11.8, -0.5, -7.4, -1.6, 3.0, 40)
     # The mess (back hall): ration boxes stacked, a heap of empties, the duty roster, the days scratched on the wall,
