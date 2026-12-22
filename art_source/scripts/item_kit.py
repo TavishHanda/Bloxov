@@ -343,8 +343,8 @@ def pipe(path, r, col, name="pipe"):
     return finish(bm, col, name=name)
 
 
-def bake():
-    """soft shading in the corners of every part (the "Col" vertex colours); returns the triangle count"""
+def shade():
+    """darkens the corners (vertex colours) of everything built so far; returns how many triangles there are"""
     V = []
     F = []
     for o in parts:
@@ -383,7 +383,7 @@ def bake():
 
 
 def export(name):
-    tri = bake()
+    tri = shade()
     bpy.ops.object.select_all(action="SELECT")
     bpy.context.view_layer.objects.active = parts[0]
     bpy.ops.object.join()

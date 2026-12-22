@@ -18,6 +18,22 @@ picked a pile of gear and a packed rucksack together out of six looks, "but make
 - It lies along slopes and stairs and turns so its ends aren't in a wall (`scripts/gear_pile.gd`; looks only).
 - A dead player falls first, then the pile takes the place of their body.
 
+## 0.40.87 (Open the box)
+The owner (2026-12-22): the workbench and truck screens "still look super outdated", and Ming's boxes need "an animation
+of a box opening ... to prevent spam and make it more natural". Prices, recipes, odds and the server are unchanged.
+- **The truck:** the truck itself, lit and turnable, with the parts still missing as a faint outline; a card per part with its
+  picture, what it takes as little pictures that fill up, its price and BUILD; the haven's price as a bar; what starts over and
+  what you keep side by side. (`truck_preview.gd`, pictures by `tools/gen_truck_part_icons.gd`)
+- **Workbench:** a tile per recipe that says how many you can make, and the picked one big on the right with its parts, how
+  many to make, and CRAFT. All twelve recipes fit on one screen.
+- **Materials locker:** the same look: a tile per material with how full it is.
+- **Ming's boxes open:** the box rattles, the lid flies back and the item rises out in its rarity's colour, then TAKE IT: about
+  two and a half seconds a box, and no other box can be bought until it's taken. The item is in your stash before the lid moves,
+  so nothing is lost by closing the game. In PvP the box rattles until the server answers. Three boxes, modelled and animated in
+  Blender (`art_source/scripts/make_ming_boxes.py`, `box_opening.gd`).
+- **Fixed:** a built part's "On the truck." was written one letter per line, which pushed the other parts off the screen.
+- `tools/bench_view.gd` takes pictures of all of it.
+
 ## 0.40.85 (Gun pictures)
 The owner (2026-12-22) wanted guns in the inventory to match the other items, and picked "A Finished" out of five looks.
 - All 12 guns and 12 attachments have new inventory pictures: the same shapes and colours, with round barrels, screws,

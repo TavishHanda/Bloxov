@@ -28,10 +28,8 @@ var expedition_screen: ExpeditionScreen
 var locker_screen: LockerScreen
 ## Set while leaving on an expedition: the old stash must not be saved over the new one.
 var _leaving := false
-## PvP: one box at a time (0.40.84, owner: button spam): no new one until this (msec), pushed back while one is out.
-const BOX_GAP := 600
-const BOX_WAIT := 5000   # (never answered: the button works again)
-var _box_free_at := 0
+## Ming's box being opened (0.40.87): over everything, and no other box can be bought until it's taken.
+var box_opening: BoxOpening
 ## The shared pool's expedition points and who went, as we left (the cutscene says what was earned).
 var _points_before := 0
 var _who := ""
@@ -191,6 +189,9 @@ func _ready() -> void:
 	locker_screen = LockerScreen.new(self)
 	locker_screen.visible = false
 	add_child(locker_screen)
+	box_opening = BoxOpening.new()
+	box_opening.gave_up.connect(func() -> void: _message("Ming's not answering. Check your stash before trying again."))
+	add_child(box_opening)
 	character_screen = CharacterScreen.new(self)
 	character_screen.visible = false
 	add_child(character_screen)
@@ -423,42 +424,41 @@ func _unlocked(trader: String, id: String) -> bool:
 ## Opens one of Ming's mystery boxes (0.16.2, owner): pay, and a random item from the box goes to your stash.
 ## Nothing is charged if there's no room for what came out. Returns the item id, or "" if it didn't happen.
 func open_box(box: String) -> String:
+	if box_opening.busy():
+		return ""
 	var info: Dictionary = Traders.BOXES[box]
 	var price := int(info["price"])
 	if Profile.money < price:
 		_message("Not enough money for a %s (%s)" % [info["name"], ItemDB.money(price)])
 		return ""
 	if Profile.mode == Profile.ONLINE and Network.main.signed_in():
-		# PvP (0.31.3): the server rolls it (_on_box_opened shows it; the stash comes back from the server).
-		if Time.get_ticks_msec() < _box_free_at:
-			return ""
-		_box_free_at = Time.get_ticks_msec() + BOX_WAIT
+		# PvP (0.31.3): the server rolls it (_on_box_opened says what was inside, the box rattles until then; the stash comes back from the server).
 		save_now()
 		Network.main.open_box(box)
+		box_opening.start(box)
 		return ""
 	var id := Traders.open_box(box)
 	if Profile.stash.add(id, 1) > 0:
 		_message("No room in your stash")
 		return ""
 	Profile.money -= price
-	_message("Ming: %s! You got %s (worth %s)." % [["Lucky", "Ha", "Ooh", "Not bad"].pick_random(),
-		ItemDB.display_name(id), ItemDB.money(ItemDB.value(id))])
 	Effects.sound(self, SELL_SOUND, -16.0)
-	UISounds.play(self, UISounds.BOX, -8.0)
+	box_opening.start(box, id)
 	_queue_save()
 	return id
 
 
 ## PvP: the server opened a box for us.
 func _on_box_opened(box: String, id: String) -> void:
-	_box_free_at = Time.get_ticks_msec() + BOX_GAP
 	if id == "":
+		box_opening.close()
 		_message("No room in your stash" if Profile.money >= int(Traders.BOXES[box]["price"]) else "Not enough money")
 		return
-	_message("Ming: %s! You got %s (worth %s)." % [["Lucky", "Ha", "Ooh", "Not bad"].pick_random(),
-		ItemDB.display_name(id), ItemDB.money(ItemDB.value(id))])
 	Effects.sound(self, SELL_SOUND, -16.0)
-	UISounds.play(self, UISounds.BOX, -8.0)
+	if box_opening.busy() and box_opening.box == box and box_opening.item == "":
+		box_opening.reveal(id)
+	else:   # (the answer came after we'd stopped waiting for it)
+		box_opening.start(box, id)
 
 
 ## A stash upgrade (0.16.0, owner): more rows, bought with money. Returns true if it worked.

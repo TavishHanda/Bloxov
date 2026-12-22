@@ -186,7 +186,7 @@ def make(look):
     if gold:
         put(items.gold_bar, place((0.33, 0.045, -0.35), (0, 25, 0), 0.24))
     gun(weapon, place((-0.24, 0.045, -0.42), (0, 98, 88)))
-    tris = k.bake()
+    tris = k.shade()
     colour_in()
     lid_parts = set(lid)
     join([o for o in k.parts if o not in lid_parts], "Pile")
