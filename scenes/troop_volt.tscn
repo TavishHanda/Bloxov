@@ -1,0 +1,23 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/raider.tscn" id="1_raider"]
+[ext_resource type="PackedScene" path="res://assets/models/characters/volt_crew.glb" id="2_model"]
+
+[node name="VoltTroop" instance=ExtResource("1_raider")]
+body_model = ExtResource("2_model")
+fixed_outfit = {"Boots": "black", "Gloves": "troop", "Hat": "troop", "Head": "mask", "Mark": "troop", "Pants": "troop", "Top": "troop", "Vest": "troop"}
+net_kind = 8
+body_name = "Volt's Trooper Body"
+heals = 1
+burst_size = 3
+shot_damage = 16
+shotgun_damage = 44
+accuracy_near = 0.7
+accuracy_far = 0.38
+accuracy_long = 0.23
+min_drops = 1
+max_drops = 3
+weapon_drop_chance = 0.2
+
+[node name="Health" parent="." index="2"]
+max_health = 80

@@ -173,7 +173,7 @@ func _physics_process(delta: float) -> void:
 				elif _look_at_sound_left > 0.0:
 					_face(_flat(_heard_at - global_position), delta, 14.0)
 				else:
-					desired = _path_velocity(_goal, move_speed * (jog_speed if _answering_call or _alarmed else investigate_speed))
+					desired = _path_velocity(_goal, move_speed * (1.0 if _runs_in() else jog_speed if _answering_call or _alarmed else investigate_speed))
 					_face(desired, delta)
 			if _spotting(delta, to_target, dist, spot_suspicious_mult):
 				_alert(_target.global_position)
@@ -189,7 +189,7 @@ func _physics_process(delta: float) -> void:
 				_look_around(delta)
 			if _spotting(delta, to_target, dist, spot_suspicious_mult):
 				_alert(_target.global_position)
-			elif _state_time > (hunt_time if _hunting else search_time):
+			elif _state_time > (hunt_time if _hunting else search_time) or (not _hunting and _state_time > 1.5 and _runs_in()):
 				if _hunting:
 					_wary_left = wary_time
 				_set_state(State.IDLE)
@@ -287,7 +287,6 @@ func _process(delta: float) -> void:
 		for mesh in model.find_children("*", "GeometryInstance3D", true, false):
 			(mesh as GeometryInstance3D).material_overlay = overlay
 var _home_return_left := 0.0
-var _wary_left := 0.0
 var _limp := 0.0
 
 
@@ -314,6 +313,10 @@ func _on_damaged(_amount: int, source_position: Vector3) -> void:
 		if _target != null:
 			_call_for_help(_target.global_position)
 		if not holds_position and _cover_phase == Cover.NONE and state == State.ENGAGE:
+			if _run_to_shelter(true, global_position.distance_to(_target.global_position) if _target != null else 0.0):
+				tactic = Tactic.COVER
+				_hit_since_decide = false
+				return
 			# (0.40.35, owner: close cover only, about 6 m of walking at most; none that close: it fights where it is)
 			_try_take_cover(close_cover_radius if _can_see and _target != null and global_position.distance_to(_target.global_position) < close_fight_range else HIT_COVER_RADIUS)
 			_hit_since_decide = false   # (this hit is why it's going: don't count it as being shot on the way)

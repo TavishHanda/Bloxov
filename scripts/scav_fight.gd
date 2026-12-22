@@ -271,6 +271,15 @@ func _fight(delta: float, sees: bool, to_target: Vector3, dist: float) -> Vector
 				_face(_flat(_last_seen - global_position), delta)
 				_lost_sight_time = 0.0
 				return Vector3.ZERO
+			# Keeps in from someone that far off (`shelter`): waits for them to show, then goes back to its building.
+			if shelter and _flat(_last_seen - global_position).length() > SHELTER_RANGE:
+				if _lost_sight_time > give_up_time:
+					_set_state(State.IDLE)
+					_wander_dir = Vector3.ZERO
+					_wander_time = 0.0
+					_wary_left = wary_time
+					return Vector3.ZERO
+				return _wait_for_target(delta)
 			# Lost sight: go to where it last saw you (it doesn't know where you went), then search.
 			if _arrived(_last_seen) or _lost_sight_time > give_up_time:
 				_set_state(State.SEARCH)
@@ -391,6 +400,10 @@ func _decide(sees: bool, to_target: Vector3, dist: float) -> void:
 	_hit_since_decide = false
 	_pausing = false
 	_reposition_to = Vector3.INF
+	if _run_to_shelter(sees or was_hit, dist):
+		_opening = false
+		tactic = Tactic.COVER
+		return
 	if not sees:
 		_chase_break = false
 		# Sniped from beyond its own range, with no way to shoot back (0.15.26, owner): it runs off somewhere farther
@@ -420,7 +433,9 @@ func _decide(sees: bool, to_target: Vector3, dist: float) -> void:
 				_fled_left = FLEE_TIME
 				tactic = Tactic.COVER
 				return
-		if _suppress_left > 0.0 or _try_suppress() or _try_corner_fire():
+		if shelter and dist > SHELTER_RANGE and _in_the_open():
+			tactic = Tactic.PURSUE   # (out of your sight: it doesn't stand out here firing at a corner)
+		elif _suppress_left > 0.0 or _try_suppress() or _try_corner_fire():
 			tactic = Tactic.SUPPRESS
 		elif _try_corner_flank():
 			tactic = Tactic.FLANK
@@ -531,6 +546,12 @@ func _close_in(delta: float, goal: Vector3, to_goal: Vector3) -> Vector3:
 	if _strays_from_guards(goal):
 		_face(to_goal, delta)
 		return Vector3.ZERO   # (Bon: holds at his guard leash, 0.21.18)
+	if shelter:
+		# Someone it can't reach with its gun: out of their sight, not over to them.
+		_face(to_goal, delta)
+		if _can_see and _cover_cooldown_left <= 0.0:
+			_try_take_cover()
+		return Vector3.ZERO
 	_advance_check_left -= delta
 	if _advance_check_left <= 0.0 and not never_cover:
 		_advance_check_left = 0.6
@@ -621,6 +642,73 @@ func _try_take_cover(radius := -1.0) -> void:
 			_peeks_left = mini(_peeks_left, 1)   # in chase range: one peek, then it comes after you
 	else:
 		_cover_cooldown_left = 3.0  # nothing nearby: keep fighting, look again soon
+
+
+## Caught in the open by someone more than SHELTER_RANGE away (`shelter`, 0.40.66): off at a run to whichever is the
+## shorter way, cover or the nearest building, shooting on the way as on any cover run. True if it's going.
+const SHELTER_COVER := 16.0
+const SHELTER_WALK := 60.0
+var _shelter_try_at := 0.0
+var _cover_failed := false
+func _run_to_shelter(noticed: bool, dist: float) -> bool:
+	if (not shelter or not noticed or holds_position or never_cover or dist <= SHELTER_RANGE or _target == null
+			or _alive_time < _shelter_try_at or not _in_the_open()):
+		return false
+	_shelter_try_at = _alive_time + 1.5
+	var cover := _find_cover(SHELTER_COVER, -SHELTER_COVER * 0.6) if not _cover_failed else Vector3.INF
+	var low := _found_low
+	var way := AINav.path(self, global_position, cover) if cover != Vector3.INF else PackedVector3Array()
+	if cover != Vector3.INF and not _gets_to(way, cover):
+		cover = Vector3.INF
+	var way_to_cover := AINav.path_length(way) if cover != Vector3.INF else INF
+	_cover_failed = false
+	var room := _nearest_room(minf(way_to_cover * 1.5, SHELTER_WALK))   # (inside is worth a few more steps)
+	if cover == Vector3.INF and room == Vector3.INF:
+		return false
+	_strafe_to_cover = false
+	_run_and_gun = false
+	_run_check_left = RUN_CHECK
+	_runs_shooting = run_fire > 0.0 and randf() < run_fire
+	_run_burst_left = 0.0
+	_run_quiet_left = randf_range(0.2, 0.5) if _runs_shooting else 0.0
+	_cover_cooldown_left = cover_cooldown
+	_cover_point = room if room != Vector3.INF else cover
+	_cover_low = low and room == Vector3.INF
+	_cover_phase = Cover.MOVING
+	_note_move_start()
+	_bark("cover", 0.35)
+	_peek_point = _peek_by(_cover_point) if room == Vector3.INF and dist <= shoot_range else Vector3.INF
+	_peeks_left = peeks if _peek_point != Vector3.INF else 0
+	return true
+
+
+## The nearest room spot of its area's buildings within `longest` meters' walk, or INF.
+func _nearest_room(longest: float) -> Vector3:
+	var near: Array[Vector3] = []
+	for rooms: Array in shelter_buildings:
+		for room: Vector3 in rooms:
+			if _flat(room - global_position).length() <= longest:
+				near.append(room)
+	near.sort_custom(func(a: Vector3, b: Vector3) -> bool:
+		return a.distance_squared_to(global_position) < b.distance_squared_to(global_position))
+	for room in near.slice(0, 4):
+		var at := AINav.closest(self, room)
+		if at != Vector3.ZERO and not _spot_taken(at) and AINav.path_length(AINav.path(self, global_position, at)) <= longest:
+			return at
+	return Vector3.INF
+
+
+## A step or two out of cover `spot`, where it can see (and shoot) who it's fighting; INF if there's none.
+func _peek_by(spot: Vector3) -> Vector3:
+	var space := get_world_3d().direct_space_state
+	var eyes: Vector3 = _target.eye_position()
+	for reach: float in [1.2, 2.2]:
+		for i in 8:
+			var at := AINav.closest(self, spot + Vector3(reach, 0, 0).rotated(Vector3.UP, i * TAU / 8.0))
+			if at != Vector3.ZERO and _flat(at - spot).length() < 3.0 \
+					and space.intersect_ray(PhysicsRayQueryParameters3D.create(eyes, at + Vector3(0, 1.6, 0), 1)).is_empty():
+				return at
+	return Vector3.INF
 
 
 ## Circle around the target: a reachable spot off to one side at about the same distance (Raiders, scavs since 0.12.3).
@@ -898,7 +986,7 @@ func _update_cover(delta: float, sees: bool, to_target: Vector3, dist: float) ->
 		_run_check_left -= delta
 		if _run_check_left <= 0.0:
 			_run_check_left = RUN_CHECK
-			if (not _strafe_to_cover and not _runs_shooting and sees and dist <= shoot_range
+			if (not _strafe_to_cover and not _runs_shooting and not (shelter and dist > SHELTER_RANGE) and sees and dist <= shoot_range
 					and _flat(_cover_point - global_position).length() > run_speed * RUN_FAR_TIME):
 				_strafe_to_cover = true
 				_run_and_gun = true
@@ -957,6 +1045,13 @@ func _update_cover(delta: float, sees: bool, to_target: Vector3, dist: float) ->
 		_cover_phase = Cover.NONE
 		_cover_cooldown_left = cover_cooldown
 		return Vector3.ZERO
+	if shelter and dist > SHELTER_RANGE and (_hit_since_decide or (sees and not _cover_low)) and _in_the_open():
+		# (That cover doesn't hide it, or it couldn't get all the way in: on to a building.)
+		_cover_phase = Cover.NONE
+		_cover_failed = true
+		_shelter_try_at = 0.0
+		if _run_to_shelter(true, dist):
+			return Vector3.ZERO
 	if _target_busy():
 		_cover_hold_left = 0.0   # you're reloading or healing: come out now
 	_face(_flat(_last_seen - global_position), delta)

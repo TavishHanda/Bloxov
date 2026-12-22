@@ -18,6 +18,8 @@ const ENEMY_SCENES := {
 	5: preload("res://scenes/trooper.tscn"),
 	6: preload("res://scenes/pmc_ai.tscn"),
 	7: preload("res://scenes/boss_volt.tscn"),
+	8: preload("res://scenes/troop_volt.tscn"),
+	9: preload("res://scenes/guard_volt.tscn"),
 	10: preload("res://scenes/boss_raijin.tscn"),
 	11: preload("res://scenes/boss_ace.tscn"),
 	12: preload("res://scenes/boss_orbit.tscn"),

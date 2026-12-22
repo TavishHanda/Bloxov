@@ -230,6 +230,18 @@ enum State { IDLE, ALERT, ENGAGE, DEAD, INVESTIGATE, SEARCH }
 ## toward their max_responders, so a bot never uses up the room another AI would have had to join a fight.
 @export var uses_fight_budget := true
 
+## Keeps under a roof (0.40.66, owner, for the park: "that map is a sniper haven so make sure most ai stay inside", and
+## outside "always running to go indoors or at least go to cover"). The spawner turns it on for a map's AI (its
+## `shelter`) and gives each one the insides of its area's buildings (shelter_buildings: a list of room spots each): it
+## patrols those, runs whenever it has no roof over it, doesn't walk out to trouble farther than SHELTER_RANGE, and in
+## the open with someone farther than that shooting or in sight it makes for cover or the nearest building.
+@export var shelter := false
+var shelter_buildings: Array = []
+const SHELTER_RANGE := 30.0
+## Quicker to spot anyone for this much longer; how long it's been in the raid.
+var _wary_left := 0.0
+var _alive_time := 0.0
+
 @export_group("Voice")
 ## Callouts: how deep its voice is (Raiders and Bon lower) and at most one callout per this many seconds.
 @export var voice_pitch := 1.0

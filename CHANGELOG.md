@@ -26,7 +26,27 @@ asked for the sniper and SMG changes and left the exact numbers to us.
 - **Shotguns:** a blast that hits the head and the body counts each part on its own, head pellets against the helmet and
   body pellets against the armor. One pellet in the head used to take the whole blast past body armor.
 - Shotguns' RANGE bar is shorter, so it still reads below the SMGs'.
-- Enemies' own damage is unchanged. Net version 47 (gun numbers, and the hit message says how much hit the head).
+- Enemies' own damage is unchanged. Net version 48 (gun numbers, and the hit message says how much hit the head).
+
+## 0.40.66 (Volt's troops, and a smarter park)
+The owner (2026-12-22): "volt needs guards as well, and also like volts troops which are a bit weaker than raiders";
+"that map is a sniper haven so make sure most ai stay inside", and Volt shouldn't be "standing still on the edge getting
+sniped". The new enemies' numbers were picked from a table ("Yes, build both as shown"). Net version 47.
+- **Volt's Guards:** two, always up on his tower: one at the top of the stairs with a Mauler, one on the middle balcony
+  with a Wasp. 150 health, Light Armor, Combat Helmet, one heal, a Raider's aim; they always drop their gun.
+- **Volt's Troops:** 8 a raid (4 at the start, 2 at 3:20, 2 at 6:40) at the bottom of the Drop Tower, the coaster station
+  and the lift hill. 80 health, Light Armor, Old Helmet, one heal, 16 damage (Mauler 44), 3-shot bursts, 70% aim up close
+  and 38% far; 1-3 Raider items, their gun 1 time in 5. The park has 23 scavs a raid instead of 31 (8 at the start, was 12).
+- Both wear Volt's charcoal, yellow and cyan. They count as Raiders for XP and bounties.
+- **Park enemies stay inside:** 9 in 10 start in one of the park's buildings and patrol its rooms; now and then they run
+  over to another one. With no roof over them they run. They don't walk out to trouble more than 30 m away, and seen or
+  shot from farther than that in the open they run for cover or the nearest building, shooting on the way as before.
+  Test raids: 11% of their time out in the open (was 70%). Volt's two spotters still watch from the ground.
+- **Volt** stands back from the rail, where you can't see him from below. Calm, he sometimes looks over it for 2-3 seconds.
+  In a fight he steps up only when his next shot is ready, keeps moving, fires, and runs (faster: 5.2 m/s, was 3.8) to
+  another lookout. Test fights: 1.2 s on one spot in your sight at most (was 4.7), and he shoots back more often.
+  His health, damage, aim time and time between shots are the same.
+- Other maps' enemies are unchanged (`tests/ai_same_check.gd`: the same, line for line).
 
 ## 0.40.65 (Gun skins)
 The owner (2026-12-22): "do we have gun skins? Need to work on that", then picked "Yes, build all 12" from the sample
@@ -633,7 +653,6 @@ stuff". Step 1 of the fast-loading plan they OK'd (2026-12-14: lag fix, smaller 
   walking round the hideout (or 20 s), then downloads them at low priority, resting between pieces so it uses about
   half the connection. START RAID switches to full speed if any are still to come. Each file goes straight into one
   buffer of its size (no second copy joined at the end).
-
 
 ## 0.40.21 (Volt, the park's sniper boss)
 The owner OK'd building Volt (2026-12-12) with the plan's numbers and picked his drops; after the first build
@@ -1276,7 +1295,7 @@ attachments.** A fully kitted Hound kicks less than a bare Reaper, but the Reape
   Foregrip): Tactical Grip (kick -25%, aims 5% faster), Heavy Suppressor (60% quieter, kick -12%, aims 5% slower), Full
   Choke (pellets 25% tighter), Drum Mag (double rounds, reload 25% and aim 10% slower). Taped Grip can be crafted at
   bench level 1. Each uses an existing model in its tier's finish (Basic bare steel, Good olive, Best coyote tan).
-- Any suppressor counts for "quiet" kills and quieter shots, online too. Net version 47 (gun numbers and items changed).
+- Any suppressor counts for "quiet" kills and quieter shots, online too. Net version 48 (gun numbers and items changed).
 - Smoke test: tiers get better in order, a kitted Hound vs a bare Reaper, attachments never touch damage or fire rate.
 ## 0.39.14 (AI PMCs fight like players)
 Owner (2026-11-22): AI PMCs are "standing still, not shooting back that much, not taking proper cover (like cover over
