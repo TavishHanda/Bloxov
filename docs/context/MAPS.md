@@ -67,7 +67,8 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
   run writes what each model has to draw; the second picks up the shapes the models were drawn with.
 - The park's hitboxes are its models' own triangles (2026-12-22): `art_source/scripts/park_shapes.py` turns every drawn piece
   into `art_source/park_shapes.json` while make_park.py runs. SOLID pieces stop everything; OPEN ones (railings, tables,
-  frames) stop people with their box and shots with their drawing; OVERHEAD ones only stop what reaches them. A piece
+  frames) stop people with their box and shots with their drawing; OVERHEAD ones are roofs and awnings that used to have no
+  hitbox at all. A piece
   its box already fills to 6 cm keeps the box (cheaper). Furniture (map flag 5) still lets shots through, as on every map.
   Check: `tools/park_art_audit.gd -- only=depth` compares what is drawn first with what is solid first along random lines.
 - The park's stairs are smooth ramps drawn as steps by `stairs()` in `park_props.py`: everything steeper than 1 in 3. Gentler
