@@ -1,9 +1,9 @@
-43
-rpc 6a6211de9f9a
+44
+rpc 456aedcc36cb
 scripts/item_db.gd a388ef460921
-scripts/online_profile.gd 99b8c9690229
-scripts/net_guard.gd b558156e834a
-scripts/net_accounts.gd bc6ba2271d52
+scripts/online_profile.gd 654a7354e2fc
+scripts/net_guard.gd fc00a3c4c9f7
+scripts/net_accounts.gd e4bdd2925542
 scripts/matchmaker.gd 72e91d0f2e32
 scripts/traders.gd e4ee5c1fa651
 scripts/quests.gd 296f19882a3e

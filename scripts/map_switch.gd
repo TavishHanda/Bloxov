@@ -91,6 +91,15 @@ func power_on() -> void:
 			zone.set_open(true)
 
 
+## Already thrown before we came back to this raid (SoloRaid): what it powers is open, with no alarm.
+func restore() -> void:
+	used = true
+	for node in RaidScope.nodes(self, &"extracts"):
+		var zone := node as ExtractZone
+		if zone != null and zone.needs_power == switch_id:
+			zone.set_open(true)
+
+
 func _alarm(at: Array[Vector3], blasts: int) -> void:
 	for blast in blasts:
 		if not is_inside_tree():
