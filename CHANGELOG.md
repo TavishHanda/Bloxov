@@ -16,6 +16,23 @@ The owner (2026-12-22): "we need to give dead ppl other than scavs proper dead b
 - It lies along slopes and stairs and turns so its ends aren't in a wall (`scripts/body_bag.gd`; looks only).
 - A dead player falls first, then the bag takes the place of their body.
 
+## 0.40.84 (No more spam)
+The owner (2026-12-22): "make sure there's a system to prevent glitches from spamming any button too much". Nothing
+plays differently at normal speed (apart from stances), and nothing changes for the server.
+- **Crouch and prone get slower the more you spam** (owner picked it over a stamina cost): you can switch again after
+  0.25 s (crouch or stand), 0.6 s (going prone) or 0.8 s (getting up from prone). The 3rd switch in a row takes 1.5x,
+  the 4th 2x, the 5th and on 2.5x; 1.5 s without switching starts over. A press during the wait happens when it ends.
+  Standing up also rises your view that slowly. Going down your view moves at the plain pace, so it can't hang up high
+  over a body that's already down. Jumping and sprinting up from a crouch wait their turn too.
+- **PvP stash:** buying, selling or moving things very fast could pass the server's limit, which dropped changes for
+  good. Now a burst goes straight through, and past that the newest stash is sent a moment later.
+- **Ming's boxes in PvP:** pressing again before the box answered bought another and could set the stash back. One box
+  at a time now.
+- **Raids:** tapping reload or heal over and over could use up the limit that also reports your finished heals to the
+  server. The extra reports are no longer sent.
+- **Reviving:** tapping F by a downed teammate could make the server miss the revive. Starting again now waits half a
+  second.
+
 ## 0.40.83 (Frontlines, four fixes)
 The owner (2026-12-22) picked "Build all four" from the last sweep's list.
 - **Railway:** the bridge in the west that crossed flat grass is gone; the track runs straight on. Both side tracks at the
