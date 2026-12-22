@@ -29,7 +29,7 @@ func _initialize() -> void:
 	if OS.get_environment("BOT_DMG") != "":
 		PmcAI.ai_damage_to_bot = float(OS.get_environment("BOT_DMG"))
 		print("AI damage to bots x%.2f" % PmcAI.ai_damage_to_bot)
-	# BLOXOV=1: Bloxov is in every raid (0.40.59); a line per raid says how he did.
+	# BLOXOV=1: Bloxov is in every raid (0.40.60); a line per raid says how he did.
 	BotNames.bloxov_one_in = 1 if OS.get_environment("BLOXOV") == "1" else 0
 	if OS.get_environment("BOT_LEAVE") != "":
 		var w := OS.get_environment("BOT_LEAVE").split(",")

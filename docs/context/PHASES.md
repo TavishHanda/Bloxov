@@ -36,7 +36,7 @@ Phases so far: 0.5 guns, 0.6 scavs, 0.7 multiplayer (to 0.7.11), 0.8 HUD & inven
 0.40 **The wallet** (owner 2026-12-08: tokens free, gems bought, a battle pass; no paid boxes): `docs/context/WALLET.md`.
   `scripts/wallet_rules.gd` (numbers, rewards, shared rule file), `scripts/shop_screen.gd` (SHOP), the wallet half of
   `scripts/net_accounts.gd`, `server/migrations/0003_wallet.sql` + `walletApply` in `server/src/api.js`. No real sales yet.
-  **Bloxov** (0.40.59, owner 2026-12-22; not a phase): the super AI PMC, 1 raid with bots in 5 (`BotNames.bloxov_in_raid`, by the
+  **Bloxov** (0.40.60, owner 2026-12-22; not a phase): the super AI PMC, 1 raid with bots in 5 (`BotNames.bloxov_in_raid`, by the
   raid's seed), in the first bot's place. `scenes/bloxov_ai.tscn` (numbers, loot) on `scripts/bloxov_ai.gd` (`BloxovAI extends
   PmcAI`: goes to gunfire, steers round nobody, never extracts, takes no loot; gold trim added on screens only).
   Puppet kind 13. Counts as a PMC everywhere. No message says he's in the raid (owner). Ordinary AI PMC numbers, much smarter (owner): weaves, new cover each peek, corner fire and flanks, ambushes, keeps off shotguns, closes on snipers, retreats to heal, watches others fight first, 2 grenades (`RaidWorld.ai_throws_grenade`).

@@ -66,7 +66,7 @@ var expected_value := 0
 
 func _initialize() -> void:
 	_backup_profile()
-	BotNames.bloxov_one_in = 0   # (0.40.59: his own section brings him in; elsewhere every bot is an ordinary one)
+	BotNames.bloxov_one_in = 0   # (0.40.60: his own section brings him in; elsewhere every bot is an ordinary one)
 	# PvP is on for everyone since 0.31.4; the sections test the one-stash online flow unless they force it on.
 	_pvp_default_was = GameSettings.pvp_stash_default
 	GameSettings.pvp_stash_default = false
@@ -7434,7 +7434,7 @@ func _section_anticheat() -> void:
 
 
 func _section_bloxov() -> void:
-	# Bloxov, the super AI PMC (0.40.59, owner 2026-12-22): about 1 raid in 5 with bots, in one bot's place; tougher than
+	# Bloxov, the super AI PMC (0.40.60, owner 2026-12-22): about 1 raid in 5 with bots, in one bot's place; tougher than
 	# any other AI PMC, his own tag, his own puppet, and a name no player can take. No message says he's there.
 	var hits := 0
 	BotNames.bloxov_one_in = BotNames.BLOXOV_ONE_IN

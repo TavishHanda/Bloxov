@@ -15,7 +15,7 @@ const RARITY_COLORS := {
 	"legendary": Color(1.0, 0.72, 0.15),
 }
 
-## The tags that go in the TAG slot of a PMC's body: a PMC's own, and Bloxov's (0.40.59).
+## The tags that go in the TAG slot of a PMC's body: a PMC's own, and Bloxov's (0.40.60).
 const PMC_TAGS: Array[String] = ["player_tag", "bloxov_tag"]
 ## kind: "valuable" (worth money), "heal" (press H or Use), "ammo" (loaded into guns when you reload),
 ##       "weapon" (Primary/Secondary slot), "armor" (Armor slot), "backpack" (Backpack slot; "grid" = its inventory size),

@@ -1,6 +1,6 @@
 class_name BloxovAI
 extends PmcAI
-## Bloxov, the super AI PMC (0.40.59, owner 2026-12-22): in 1 raid in BotNames.BLOXOV_ONE_IN that has AI PMCs he takes one bot's place
+## Bloxov, the super AI PMC (0.40.60, owner 2026-12-22): in 1 raid in BotNames.BLOXOV_ONE_IN that has AI PMCs he takes one bot's place
 ## (RaidWorld.spawn_bots). No better numbers than any other AI PMC (owner): he's just much smarter. scenes/bloxov_ai.tscn has his
 ## gear and loot. He is an AI PMC in every system (kills, quests, XP). Nobody is told he's in the raid (owner): his
 ## black and gold look and his gold name in the kill feed give him away.

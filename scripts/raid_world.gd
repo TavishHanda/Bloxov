@@ -35,7 +35,7 @@ var raid: Node
 
 ## A scav hurt or bashed a player: Network passes it on to their game.
 signal player_hit(peer: int, amount: int, from: Vector3, head: bool, burst: int)
-## An AI threw a grenade (Bloxov, 0.40.59): the players' games show it.
+## An AI threw a grenade (Bloxov, 0.40.60): the players' games show it.
 signal ai_grenade(from: Vector3, vel: Vector3)
 signal player_bashed(peer: int, amount: int, from: Vector3, shove: float, aim_block: float)
 ## Something a scav did that everyone in the raid should see/hear: kind is "fired" (pos = where the shot ended),
@@ -350,7 +350,7 @@ func throw_grenade(from: Vector3, vel: Vector3, on_kill := Callable(), on_hurt :
 			on_hurt.call(int(peer) if peer != null else 0, target if peer == null else null))
 
 
-## An AI threw a grenade (0.40.59): this copy does the damage, the players see it, and the kill feed names the thrower.
+## An AI threw a grenade (0.40.60): this copy does the damage, the players see it, and the kill feed names the thrower.
 func ai_throws_grenade(thrower: Node3D, from: Vector3, vel: Vector3) -> void:
 	var who := _ai_name(thrower)
 	var grenade: Node = (load("res://scripts/grenade.gd") as GDScript).call("spawn", raid, from, vel, true)
@@ -438,7 +438,7 @@ func spawn_bots(count: int, seed_value: int, real_slots: Array, taken: Array, ra
 				if marker is Marker3D and (marker as Marker3D).global_position.distance_to(spot) < BOT_CALM_RANGE:
 					n += 1
 		busy[slot] = n
-	var bloxov := BotNames.bloxov_in_raid(seed_value)   # (0.40.59: he takes the first bot's place, the farthest from the players)
+	var bloxov := BotNames.bloxov_in_raid(seed_value)   # (0.40.60: he takes the first bot's place, the farthest from the players)
 	for i in count:
 		# The free point farthest from the nearest real squad (with nobody real: any free one, by the seed).
 		var best := -1

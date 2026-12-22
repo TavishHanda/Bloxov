@@ -77,7 +77,7 @@ func _flash(world: Node, at: Vector3) -> void:
 var on_kill := Callable()
 ## Called with each player or AI just before this grenade hurts it (the server: who to credit if it dies of it).
 var on_hurt := Callable()
-## The AI that threw it (Bloxov, 0.40.59): an AI it hurts knows who to blame. null = a player's.
+## The AI that threw it (Bloxov, 0.40.60): an AI it hurts knows who to blame. null = a player's.
 var thrower: Node3D = null
 
 
