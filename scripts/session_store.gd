@@ -48,6 +48,36 @@ static func clear() -> void:
 		JavaScriptBridge.eval("try { localStorage.removeItem('%s') } catch (e) {}" % WEB_KEY, true)
 
 
+## A PvP raid is on (0.40.63): if the game closes, the next launch goes straight to PvP, where the server asks whether to
+## go back in (it keeps the place for 3 minutes; this note is only a hint, so it's ignored once it's too old).
+const RAID_PATH := "user://pvp_raid.txt"
+const RAID_WEB_KEY := "bloxov_pvp_raid"
+const RAID_NOTE_FOR := 1200.0
+
+
+static func note_raid(raiding: bool) -> void:
+	var now := str(int(Time.get_unix_time_from_system()))
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval(("try { localStorage.setItem('%s', '%s') } catch (e) {}" % [RAID_WEB_KEY, now]) if raiding
+			else "try { localStorage.removeItem('%s') } catch (e) {}" % RAID_WEB_KEY, true)
+	elif raiding:
+		var file := FileAccess.open(RAID_PATH, FileAccess.WRITE)
+		if file != null:
+			file.store_string(now)
+	elif FileAccess.file_exists(RAID_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(RAID_PATH))
+
+
+static func raid_noted() -> bool:
+	var text := ""
+	if OS.has_feature("web"):
+		var web = JavaScriptBridge.eval("(function () { try { return localStorage.getItem('%s') || '' } catch (e) { return '' } })()" % RAID_WEB_KEY, true)
+		text = web if web is String else ""
+	elif FileAccess.file_exists(RAID_PATH):
+		text = FileAccess.get_file_as_string(RAID_PATH)
+	return text.is_valid_int() and absf(Time.get_unix_time_from_system() - float(text)) < RAID_NOTE_FOR
+
+
 ## Whether sign-ins are kept (the REMEMBER ME tick). On unless the player turned it off.
 static func wants_remember() -> bool:
 	if not FileAccess.file_exists(PREF_PATH):

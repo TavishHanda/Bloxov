@@ -196,6 +196,68 @@ static func more_than(loadout: Dictionary, carried: Dictionary) -> Dictionary:
 	return extra
 
 
+## `loadout` cut down to what the server counted them carrying (0.40.63, coming back to a raid: their game's last word
+## can be a moment old): items, attachments and loaded rounds past the count are left out. A copy; `carried` stays.
+static func trim(loadout: Dictionary, carried: Dictionary) -> Dictionary:
+	var out := loadout.duplicate(true)
+	var left := carried.duplicate()
+	var take := func(id: String, want: int) -> int:
+		var got := clampi(want, 0, maxi(int(left.get(id, 0)), 0))
+		left[id] = int(left.get(id, 0)) - got
+		return got
+	var keep := func(entry: Variant) -> bool:
+		if not entry is Dictionary or not ItemDB.ITEMS.has(str(entry.get("id", ""))):
+			return false
+		var id := str(entry["id"])
+		var got: int = take.call(id, maxi(int(entry.get("count", 1)), 1))
+		if got == 0:
+			return false
+		entry["count"] = got
+		if entry.get("att") is Dictionary:
+			for slot: Variant in entry["att"].keys():
+				if take.call(str(entry["att"][slot]), 1) == 0:
+					entry["att"].erase(slot)
+		return true
+	# (the rounds in the guns last: a stack of rounds is one the server counted, loaded ones move about)
+	var guns := []
+	var equipment: Dictionary = out.get("equipment", {})
+	for slot: Variant in equipment.keys():
+		if keep.call(equipment[slot]):
+			guns.append(equipment[slot])
+		else:
+			equipment.erase(slot)
+	for grid in ["pockets", "backpack", "secure"]:
+		out[grid] = (out.get(grid, []) as Array).filter(keep)
+		guns.append_array(out[grid])
+	for entry: Dictionary in guns:
+		var ammo := String(ItemDB.item(str(entry["id"])).get("ammo", ""))
+		if int(entry.get("loaded", 0)) > 0 and ammo != "":
+			entry["loaded"] = take.call(ammo, int(entry["loaded"]))
+	return out
+
+
+## What a loadout leaves on the body: [everything worn and in the pockets, what's in the backpack], as
+## GridInventory.stack_data (as NetRaid._drop_body does from the live inventory). The secure pocket never drops.
+static func body_of(loadout: Dictionary) -> Array:
+	var pack := func(entries: Array) -> Array:
+		var out := []
+		for entry: Variant in entries:
+			if not entry is Dictionary or not ItemDB.ITEMS.has(str(entry.get("id", ""))):
+				continue
+			var id := str(entry["id"])
+			var stack := ItemStack.new(id, int(entry.get("count", 1)), int(entry.get("x", 0)), int(entry.get("y", 0)), entry.get("r") == true)
+			stack.loaded = int(entry.get("loaded", 0))
+			stack.durability = clampi(int(entry.get("d", ItemDB.max_durability(id))), 0, ItemDB.max_durability(id))
+			stack.clean_attachments(entry.get("att"))
+			stack.label = str(entry.get("n", "")).left(ItemStack.LABEL_MAX) if id == "player_tag" else ""
+			stack.free = entry.get("free") == true
+			stack.found = entry.get("found") == true
+			stack.clean_found_parts(entry.get("fatt"))
+			out.append(GridInventory.stack_data(stack))
+		return out
+	return [pack.call(loadout.get("equipment", {}).values() + loadout.get("pockets", [])), pack.call(loadout.get("backpack", []))]
+
+
 ## What's left of a loadout after dying: only the secure pocket (and hotbar bindings). Same as Profile.death_loadout.
 static func death_loadout(loadout: Dictionary) -> Dictionary:
 	# (0.39.10: quest items never survive a death, even if a changed game slipped one into the secure pocket)
