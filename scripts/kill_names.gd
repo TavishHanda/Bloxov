@@ -1,6 +1,6 @@
 class_name KillNames
 extends RefCounted
-## What each kind of AI is called in the kill feed, by its scene's name (0.40.50, out of kill_feed_hud.gd so the server
+## What each kind of AI is called in the kill feed, by its scene's name (0.40.51, out of kill_feed_hud.gd so the server
 ## can name them too: it must not load a HUD script).
 
 const LIST := {"scav": "Scav", "sniper": "Sniper", "raider": "Raider", "boss": "Bon", "player": "PMC", "pmc_ai": "PMC",

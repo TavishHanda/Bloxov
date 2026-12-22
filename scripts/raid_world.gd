@@ -39,7 +39,7 @@ signal player_bashed(peer: int, amount: int, from: Vector3, shove: float, aim_bl
 ## "bark:<callout>", "bash" or "died" (pos = where).
 signal enemy_event(id: int, kind: String, pos: Vector3)
 ## An AI PMC was killed by another AI's hit (0.36.10, AI against AI): `bot` its name, `killer` the AI PMC that killed
-## it, or what kind of AI did (KillNames, 0.40.50; "" if it is gone), `player` the real player who hurt it in the last BOT_CREDIT_WINDOW s
+## it, or what kind of AI did (KillNames, 0.40.51; "" if it is gone), `player` the real player who hurt it in the last BOT_CREDIT_WINDOW s
 ## (0 = none). Network gives the kill feed line and credit a player killed that way would give.
 signal bot_killed_by_ai(bot: String, killer: String, player: int)
 ## Loot (0.7.9): a bag appeared (a body, dropped items) or went (emptied). Network tells everyone in the raid.
@@ -67,7 +67,7 @@ const BOT_LEFT := &"left_raid"
 ## Set on a container an AI PMC opened (0.36.7): its lid stays open until a player opens and shuts it.
 const BOT_LID := &"bot_lid"
 ## peer -> [the name of the AI that last hurt them, server seconds]: who the kill feed names if they die. An AI PMC has
-## its own name, any other AI its kind's (KillNames, 0.40.50: the feed used to say "Bloxov" for all of those).
+## its own name, any other AI its kind's (KillNames, 0.40.51: the feed used to say "Bloxov" for all of those).
 var _bot_hits := {}
 ## AI PMC instance id -> [the real player who last hurt it, server seconds] (0.36.10): finished off by an AI within
 ## BOT_CREDIT_WINDOW s, that player gets the kill, as for a player another player hurt (Network's 10 s).
