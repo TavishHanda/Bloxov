@@ -1344,7 +1344,7 @@ static func details(stack: ItemStack, sells_for := -1) -> String:
 	var data := ItemDB.item(stack.id)
 	var rarity: String = data["rarity"]
 	var cells := ItemDB.size(stack.id)
-	var parts: PackedStringArray = [rarity.capitalize(), "%d×%d" % [cells.x, cells.y]]
+	var parts: PackedStringArray = [ItemDB.gun_tier(stack.id) if ItemDB.kind(stack.id) == "weapon" else rarity.capitalize(), "%d×%d" % [cells.x, cells.y]]
 	match ItemDB.kind(stack.id):
 		"heal":
 			parts.append("Heals %d HP" % int(data["heal"]))

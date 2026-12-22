@@ -426,7 +426,26 @@ func _section_ttk() -> void:
 		and ceili(100.0 / (lancer["damage"] * ItemDB.falloff_mult(lancer["falloff"], 600.0))) == 2,
 		"Lancer: one to the head or two to the body at any range")
 	var talon := ItemDB.item("talon")
-	_check(ceili(100.0 / (talon["damage"] * ItemDB.falloff_mult(talon["falloff"], 600.0))) == 3, "Talon: three to the body at any range")
+	_check(ceili(100.0 / (talon["damage"] * ItemDB.falloff_mult(talon["falloff"], 600.0))) == 2, "Talon: two to the body at any range")
+	# Sniper heads (0.40.66, owner): damage through a new helmet, near and at the far end of the map.
+	var head_hit := func(gun_id: String, helmet_id: String, metres: float) -> int:
+		var g := ItemDB.item(gun_id)
+		var keeps: float = 1.0 - (float(ItemDB.item(helmet_id)["reduction"]) if helmet_id != "" else 0.0)
+		return roundi(roundi(g["damage"] * ItemDB.falloff_mult(g["falloff"], metres) * g["head"]) * keeps)
+	_check(head_hit.call("sniper", "helmet_good", 10.0) == 60 and head_hit.call("talon", "helmet_good", 10.0) == 95,
+		"through a Combat Helmet: Lancer head 60, Talon 95")
+	for metres: float in [10.0, 600.0]:
+		_check(head_hit.call("sniper", "", metres) >= 100 and head_hit.call("sniper", "helmet_basic", metres) < 100
+			and head_hit.call("talon", "helmet_basic", metres) >= 100 and head_hit.call("talon", "helmet_good", metres) < 100
+			and head_hit.call("arclight", "helmet_good", metres) >= 100 and head_hit.call("arclight", "helmet_assault", metres) < 100,
+			"one-shot heads at %d m: Lancer no helmet, Talon Old Helmet, Arclight Combat Helmet" % int(metres))
+	_check(int(ItemDB.item("arclight")["damage"]) < 100, "no sniper kills a full-health player in one body shot")
+	# SMGs (0.40.66, owner: their drop-off starts closer): faster than the Hound to 10 m, slower from 20 m.
+	var kill_time := func(gun_id: String, metres: float) -> float:
+		var g := ItemDB.item(gun_id)
+		return (hits_to_kill.call(100, roundi(g["damage"] * ItemDB.falloff_mult(g["falloff"], metres))) - 1) * 60.0 / float(g["rpm"])
+	_check(kill_time.call("smg", 10.0) < kill_time.call("ak", 10.0) and kill_time.call("smg", 20.0) > kill_time.call("ak", 20.0)
+		and kill_time.call("hornet", 20.0) > kill_time.call("ak", 20.0), "the Wasp wins indoors, the Hound from 20 m")
 	_check(raider_probe.armor == "armor_light" and raider_probe.helmet == "helmet_basic"
 		and hits_to_kill.call(raider_health.max_health, ak_damage * (1.0 - ItemDB.item(raider_probe.armor)["reduction"])) == 5,
 		"Raiders wear light armor and an old helmet: 5 AK body shots")
@@ -1420,7 +1439,20 @@ func _section_items() -> void:
 	player.health.take_damage(40, Vector3.ZERO, false, true)
 	_check(player.health.current == hp - 30 and helm.durability == 30 and is_equal_approx(player.health.head_multiplier, 1.0 - 0.25 * 30.0 / 40.0),
 		"the old helmet takes 25%% off head hits and wears from them (%d, %d left)" % [hp - player.health.current, helm.durability])
+	# A shotgun blast on head and body (0.40.63, owner): each part through its own gear, and each piece wears from its own.
+	hp = player.health.current
+	var helm_left := helm.durability
+	var vest_mult := player.health.damage_multiplier
+	var helm_mult := player.health.head_multiplier
+	player.health.take_damage(30, Vector3.ZERO, false, true, 10)
+	_check(player.health.current == hp - roundi(10 * helm_mult + 20 * vest_mult) and helm.durability == helm_left - 3,
+		"a blast on head and body: 10 through the helmet, 20 through the armor (%d)" % (hp - player.health.current))
 	inv.unequip("helmet")
+	hp = player.health.current
+	vest_mult = player.health.damage_multiplier
+	player.health.take_damage(20, Vector3.ZERO, false, true, 5)
+	_check(vest_mult < 1.0 and player.health.current == hp - roundi(5 + 15 * vest_mult),
+		"one pellet in a bare head doesn't take the rest of the blast past the armor")
 	_check(player.health.head_multiplier == 1.0 and Scav.HEAD_HIT_CHANCE > 0.0, "no helmet: head hits get through (AI land some hits on the head)")
 	inv.unequip("armor")
 	if old_helmet != null:
@@ -2164,6 +2196,13 @@ func _section_attachments() -> void:
 	ak.attachments = {"mag": "ext_mag", "grip": "foregrip"}
 	var stats := ItemDB.weapon_stats(ak)
 	_check(int(stats["mag"]) == 45 and is_equal_approx(float(stats["recoil"]), 1.35 * 0.82), "extended mag + foregrip: 45 rounds, 18%% less kick")
+	# Gun tiers (0.40.63, owner): a gun's colour is its tier, and the tier is the Ponta level that sells it.
+	var sold := {}
+	for entry: Array in Traders.stock("guns"):
+		sold[entry[0]] = entry[2]
+	var off_tier: Array = ItemDB.ITEMS.keys().filter(func(id: String) -> bool:
+		return ItemDB.kind(id) == "weapon" and int(ItemDB.GUN_TIERS[ItemDB.item(id)["rarity"]][0]) != int(sold.get(id, 4)))
+	_check(off_tier.is_empty() and ItemDB.gun_tier("smg") == "Tier 1 · Starter", "gun colours match their tiers (off: %s)" % [off_tier])
 	# Attachment tiers (0.40.0): basic < good < best kick on the same gun; attachments never touch damage or fire rate;
 	# a fully kitted Hound kicks less than a bare Reaper, but the Reaper still hits harder and fires faster.
 	var tiered := ItemStack.new("ak")
@@ -2175,7 +2214,7 @@ func _section_attachments() -> void:
 	tiered.attachments = {"grip": "tactical_grip", "barrel": "heavy_suppressor", "mag": "drum_mag", "scope": "holo_sight"}
 	var kitted := ItemDB.weapon_stats(tiered)
 	var reaper := ItemDB.weapon_stats(ItemStack.new("reaper"))
-	_check(int(kitted["damage"]) == 25 and int(kitted["rpm"]) == 600 and int(kitted["mag"]) == 60
+	_check(int(kitted["damage"]) == 25 and int(kitted["rpm"]) == 550 and int(kitted["mag"]) == 60
 		and float(kitted["recoil"]) < float(reaper["recoil"]) and int(reaper["damage"]) == 28 and int(reaper["rpm"]) > 600,
 		"a kitted Hound kicks less than a bare Reaper, the Reaper still hits harder and faster")
 	_check(ItemDB.has_suppressor(tiered) and not ItemDB.has_suppressor(ItemStack.new("ak"))
@@ -2299,7 +2338,7 @@ func _section_new_guns() -> void:
 	_check(ceili(100.0 / ItemDB.item("sniper")["damage"]) == 2 and ItemDB.item("sniper")["damage"] * ItemDB.item("sniper")["head"] >= 100,
 		"sniper: 2 body shots or 1 headshot")
 	_check(is_equal_approx(ItemDB.falloff_mult(ItemDB.item("smg")["falloff"], 10.0), 1.0)
-		and is_equal_approx(ItemDB.falloff_mult(ItemDB.item("smg")["falloff"], 60.0), 0.55), "SMG damage drops off past 15 m")
+		and is_equal_approx(ItemDB.falloff_mult(ItemDB.item("smg")["falloff"], 60.0), 0.5), "SMG damage drops off past 10 m")
 	_check(ItemDB.attachment_slot_for("sniper", "scope_8x") == "scope" and ItemDB.attachment_slot_for("shotgun", "choke") == "barrel"
 		and ItemDB.attachment_slot_for("shotgun", "scope_4x") == "", "the 8x scope and choke go on their guns")
 	# The second gun of each type (0.36.42, owner): Viper, Hornet, Brawler, Talon. Each takes its type's ammo, is sold by
@@ -2313,10 +2352,10 @@ func _section_new_guns() -> void:
 			and GunSounds.base_key(id) == GunSounds.base_key(pair[1]) and GunSounds.shot(id) == GunSounds.shot(pair[1]),
 			"%s: a %s with its ammo, sold by Ponta, its own model and its type's sounds" % [data["name"], base["name"]])
 	_check(not ItemDB.item("brawler").has("cycle") and ItemDB.item("brawler")["rpm"] > ItemDB.item("shotgun")["rpm"] * 1.5
-		and not ItemDB.item("talon").has("cycle") and ItemDB.item("talon")["mag"] == 10, "the Brawler and Talon are semi-auto: no pump or bolt")
-	_check(ItemDB.attachment_slot_for("brawler", "choke") == "barrel" and ItemDB.attachment_slot_for("talon", "scope_8x") == ""
+		and ItemDB.item("talon")["cycle"] == "bolt" and ItemDB.item("talon")["damage"] > ItemDB.item("sniper")["damage"], "the Brawler is semi-auto; the Talon is a bolt-action that hits harder than the Lancer")
+	_check(ItemDB.attachment_slot_for("brawler", "choke") == "barrel" and ItemDB.attachment_slot_for("talon", "scope_8x") == "scope"
 		and ItemDB.attachment_slot_for("talon", "suppressor") == "barrel" and ItemDB.attachment_slot_for("viper", "red_dot") == "sight",
-		"the new guns take their type's attachments (no 8x on the Talon)")
+		"the new guns take their type's attachments (the 8x on the Talon too)")
 	# Hold the shotgun (the AK goes back after).
 	var rifle := inv.unequip("primary")
 	var shotgun := ItemStack.new("shotgun")
@@ -3298,7 +3337,7 @@ func _section_hideout_world() -> void:
 	var money_before := Profile.money
 	Profile.money = 1000000
 	var stash_count: int = Profile.stash.stacks.size()
-	((shop._cards.get_child(0) as Control).get_child(0).get_child(2) as Button).pressed.emit()   # (the Stinger)
+	((shop._cards.get_child(0) as Control).get_child(0).get_child(-1) as Button).pressed.emit()   # (the Stinger)
 	await process_frame
 	var bought := Profile.stash.stacks.size() == stash_count + 1 and shop.sellable().any(func(pair: Array) -> bool: return pair[1].id == "pistol")
 	var sell_button: Button = null
@@ -5794,6 +5833,11 @@ func _section_solo_rejoin() -> void:
 	SoloRaid.on = true
 	SoloRaid.clear()
 	Profile.reset()
+	# The test map's own extracts sit this one out: they have the same names as this raid's, and a tie between two
+	# extracts of one name could fall either way (it failed now and then, 0.40.66).
+	var others := get_nodes_in_group("extracts")
+	for zone in others:
+		zone.remove_from_group("extracts")
 	var make := func() -> Node:
 		var scene := (load("res://scenes/main.tscn") as PackedScene).instantiate()
 		scene.get_node("HUD").process_mode = Node.PROCESS_MODE_DISABLED
@@ -5858,6 +5902,8 @@ func _section_solo_rejoin() -> void:
 	r2.leave()
 	_check(SoloRaid.read().is_empty(), "once the raid is over there's nothing to go back to")
 	two.free()
+	for zone in others:
+		zone.add_to_group("extracts")
 	SoloRaid.on = false
 	Profile.reset()
 	Profile.save_profile()
@@ -6961,7 +7007,8 @@ func _section_pvp() -> void:
 	var got := {"hits": [], "confirmed": [], "kills": 0, "heard": [], "feed": []}
 	c2.player_fired.connect(func(_peer: int, _from: Vector3, _end: Vector3, weapon: String, _quiet: bool) -> void: got["heard"].append(weapon))
 	# (The target's game reports what each hit did after its armor; here, armor that takes 25% off.)
-	c2.got_hit.connect(func(amount: int, _from: Vector3, headshot: bool, _burst: int) -> void:
+	c2.got_hit.connect(func(amount: int, _from: Vector3, headshot: bool, _burst: int, head_part: int) -> void:
+		got["head_part"] = head_part
 		got["hits"].append([amount, headshot])
 		c2.report_damage(roundi(amount * 0.75)))
 	c1.shot_confirmed.connect(func(headshot: bool, amount: int, _pos: Vector3) -> void:
@@ -7059,8 +7106,8 @@ func _section_pvp() -> void:
 		var n: int = got["hits"].size()
 		c1.send_shot(Vector3(0, 1.5, -4), PackedVector3Array([shot[1]]), shot[0])
 		await _until(func() -> bool: return got["hits"].size() > n)
-	_check(got["hits"].slice(3, 6) == [[20, false], [90, false], [180, true]],
-		"online: Wasp body 20, Lancer body 90, Lancer headshot 180 (%s)" % str(got["hits"].slice(3, 6)))
+	_check(got["hits"].slice(3, 6) == [[20, false], [70, false], [109, true]],
+		"online: Wasp body 20, Lancer body 70, Lancer headshot 109 (%s)" % str(got["hits"].slice(3, 6)))
 	# A shotgun's pellets (0.15.2): all of them that hit add up into one hit; more pellets than it fires don't count.
 	var chest := (Vector3(0, 0.8, -10) - Vector3(0, 1.5, -4)).normalized()
 	var too_many := PackedVector3Array()
@@ -7073,6 +7120,14 @@ func _section_pvp() -> void:
 	c1.send_shot(Vector3(0, 1.5, -4), too_many, "shotgun")
 	await _until(func() -> bool: return got["hits"].size() >= 7)
 	_check(got["hits"].size() == 7 and got["hits"][6] == [8 * 14, false], "8 shotgun pellets up close: one hit of 112 (%s)" % str(got["hits"]))
+	# (0.40.63) two of the pellets in the head: still one hit, and it says how much of it the head took.
+	too_many[0] = head_dir
+	too_many[1] = head_dir
+	OS.delay_msec(900)   # (the Mauler's pump: the shots above used up the slack)
+	c1.send_shot(Vector3(0, 1.5, -4), too_many, "shotgun")
+	await _until(func() -> bool: return got["hits"].size() >= 8)
+	_check(got["hits"].size() == 8 and got["hits"][7] == [6 * 14 + 42, true] and got["head_part"] == 42,
+		"6 pellets on the body, 2 on the head: 84 for the armor, 42 for the helmet (%s, %s)" % [str(got["hits"].slice(7)), str(got["head_part"])])
 	# The parts on a player's gun (0.40.x): the server keeps them, tells the rest of the raid, and a shot's noise comes
 	# from them exactly like solo's (a Muzzle Brake is louder; a Heavy Suppressor counts only when it's fitted).
 	var bare_noise := float(ItemDB.weapon_stats(ItemStack.new("ak"))["noise"])
@@ -7179,7 +7234,7 @@ func _section_online_ai() -> void:
 	server.start_server(19083)
 	server.guard.check_moves = false   # (this section puts players wherever it needs them; "anticheat" checks moves)
 	var got := {"hits": [], "bashes": 0, "confirmed": 0, "kills": 0, "events": []}
-	c1.got_hit.connect(func(amount: int, _from: Vector3, _h: bool, _b: int) -> void: got["hits"].append(amount))
+	c1.got_hit.connect(func(amount: int, _from: Vector3, _h: bool, _b: int, _p: int) -> void: got["hits"].append(amount))
 	c1.bashed.connect(func(_a: int, _f: Vector3, _s: float, _b: float) -> void: got["bashes"] += 1)
 	c1.shot_confirmed.connect(func(_h: bool, _amount: int, _pos: Vector3) -> void: got["confirmed"] += 1)
 	c1.kill_confirmed.connect(func(_target: String) -> void: got["kills"] += 1)
@@ -12186,7 +12241,7 @@ func _section_volt() -> void:
 	var sold := false
 	for trader: Variant in Traders.LIST.values():
 		sold = sold or JSON.stringify(trader).contains("arclight")
-	_check(arc["rarity"] == "epic" and arc["value"] == 30000 and arc["damage"] == 100 and arc["mag"] == 6
+	_check(arc["rarity"] == "epic" and arc["value"] == 30000 and arc["damage"] == 95 and arc["mag"] == 6
 		and arc["damage"] > lancer["damage"] and arc["mag"] > lancer["mag"] and arc["ads_time"] < lancer["ads_time"]
 		and arc["rpm"] > lancer["rpm"] and arc.get("special", false) and not sold and HeldGun.MODELS.has("arclight")
 		and AILoadouts.NET_GUNS.has("arclight") and ItemDB.attachment_slot_for("arclight", "scope_8x") == "scope",

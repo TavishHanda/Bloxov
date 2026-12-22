@@ -410,12 +410,12 @@ func on_enemy_event(id: int, kind: String, pos: Vector3) -> void:
 ## What it did goes back to the server for the shooter's damage number (0.17.1).
 ## An AI's shot (`burst` >= 0) that left the server just as you got behind something solid here misses (0.21.18,
 ## playtesters: shot through walls): the server sees you a moment late, so without this you'd be hit round a corner.
-func apply_hit(amount: int, from: Vector3, headshot: bool, burst := -1) -> void:
+func apply_hit(amount: int, from: Vector3, headshot: bool, burst := -1, head_part := -1) -> void:
 	var dealt := 0
 	if burst >= 0 and player.hidden_from(from):
 		pass
 	elif not player.controls_locked() and not player.spares_hit(amount, headshot, burst):
-		dealt = player.health.take_damage(amount, from, false, headshot)
+		dealt = player.health.take_damage(amount, from, false, headshot, head_part)
 	Network.main.report_damage(dealt)
 
 
