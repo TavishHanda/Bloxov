@@ -15,6 +15,17 @@ The owner said yes to railings on the three stairs that still had none ("if you 
 - The customs hall's stair moved 1 m east and is 0.2 m wider, so the AI still gets round the foot of the new rail and up.
 - Navigation re-baked. **Net version 42** (the rails and the landing are solid).
 
+## 0.40.57 (Bosses answer snipers)
+The owner (2026-12-22), about Raijin taking shots from far away without doing anything, picked "Come at you, or get out
+of sight".
+- Raijin, Bon, Ace and Orbit, shot from beyond their guns' range (80 m), run at the shooter, well into range (about
+  68 m), firing as soon as they can.
+- If they can't get closer (no way there, more than 60 m to run, out of their area or too far from their guards), they
+  get fully out of sight and lie low for 20 s, as other enemies do. Only then: up close they still never hide.
+- Test on Riptide, sniped from 82-130 m for 20 s (72 fights each): 1.2 shots back before, 14.9 after; he stood still in
+  view for 3 s or more in 16 fights before, 3 after.
+- Volt and every other enemy: unchanged.
+
 ## 0.40.56 (Hands full)
 The owner (2026-12-22) picked "Build items 1 to 11" from the big sweep's list of gameplay choices.
 - **One thing at a time:** healing or drinking stops a reload. Climbing, vaulting or swimming stops one too, and a ladder
