@@ -9,6 +9,20 @@ extends RefCounted
 ## Hips > Spine > Neck / ArmL > ElbowL / ArmR > ElbowR, Hips > LegL > KneeL / LegR > KneeR, and Gun beside Hips.
 ## Angles below are degrees; a limb hangs down its joint's -Y, so +X swings a leg or arm forward and tips the chest back.
 
+## What the hands can be doing (0.40.69): where the gun goes meanwhile ("aside": lowered across the chest on its sling, "left":
+## in the left hand, "up": tipped up in front to load it) and the thing in the hand (a model in hands.glb) and which hand.
+const ACTS := {"reload": ["up", "", ""], "shells": ["up", "", ""], "bandage": ["aside", "item_bandage", "R"],
+	"kit": ["aside", "item_medkit", "L"], "drink": ["aside", "item_can", "R"], "pills": ["aside", "item_pills", "R"],
+	"nade": ["left", "item_grenade", "R"], "windup": ["left", "item_grenade", "R"], "throw": ["left", "", ""],
+	"knife": ["left", "item_knife", "R"], "vault": ["right", "", ""], "revive": ["aside", "", ""], "search": ["aside", "", ""]}
+## Where the put-by gun is: from the neck joint, turned (degrees).
+const STOWS := {"aside": [Vector3(0.13, -0.5, -0.36), Vector3(-62, 28, 0)], "left": [Vector3(-0.2, -0.42, -0.36), Vector3(38, 12, 0)],
+	"up": [Vector3(0.14, -0.3, -0.3), Vector3(20, 14, 16)], "right": [Vector3(0.3, -0.42, -0.24), Vector3(30, 0, 0)]}
+## Things in the hand are drawn this much bigger than life, to suit the blocky hands and be made out at a distance.
+const PROP_SCALE := 1.7
+## A grenade even more so, and further out of the fist: worth seeing coming.
+const NADE_SCALE := 2.6
+
 const JOINTS := ["Hips", "Spine", "Neck", "ArmL", "ElbowL", "ArmR", "ElbowR", "LegL", "KneeL", "LegR", "KneeR"]
 ## Shoulder to elbow, and elbow to the middle of the hand (make_character.py UPPER, FORE + half a glove).
 const UPPER := 0.30
@@ -72,6 +86,18 @@ var armed := true
 var speed := 0.0
 ## How fast they're turning, radians/s: turning on the spot shuffles the feet (or the knees, lying down).
 var turn := 0.0
+## Which way they're moving, in the body's own frame: x to the right, y ahead (0.40.69: the legs step that way instead of
+## always running forward). Any length.
+var move := Vector2(0, 1)
+## 0..1: off the ground, going over something, afloat (0.40.69).
+var air := 0.0
+var vault := 0.0
+var swim := 0.0
+## What the hands are doing (0.40.69): "" or a key of ACTS, and how far through it is (0..1).
+var act := ""
+var act_t := 0.0
+## -1..1: an AI's bash, wound up (-1) or landing (1).
+var thrust := 0.0
 ## How high the middle of the head is when crouched (players: Hitbox; a kneeling scav keeps its old 1.03 m).
 var crouch_head := Hitbox.CROUCH_HEAD
 
@@ -86,9 +112,33 @@ var _was_dead := false
 var _speed := 0.0
 var _turn := 0.0
 var _time := 0.0
+var _frame := 0.0
 ## The hit flinch (0.25.22): a spring knocked by flinch(), x = pushed back, y = pushed to the right.
 var _flinch := Vector2.ZERO
 var _flinch_vel := Vector2.ZERO
+## Which way the last hit pushed them (as _flinch) and when (_time): a shot from behind drops them on their face.
+var _pushed := Vector2.ZERO
+var _pushed_at := -10.0
+## Where the hips point relative to the chest (radians, + right), whether they're stepping backward, and the way the legs
+## swing in the hips' frame (x right, y ahead).
+var _hip_yaw := 0.0
+var _backing := false
+var _swing_dir := Vector2(0, 1)
+## The landing (1 = just touched down), the gun's kick and a gun just brought up (1 = just now), seconds since the last
+## shot, and how far the gun is lowered at ease.
+var _was_air := false
+var _land := 0.0
+var _kick := 0.0
+var _swap := 0.0
+var _since_kick := 99.0
+var _ease := 0.0
+## The action being eased in or out, by how much, where its hands and the put-by gun are now (smoothed), and the thing held.
+var _doing := ""
+var _act_w := 0.0
+var _hands := {}
+var _stowed := Transform3D.IDENTITY
+var _prop: MeshInstance3D
+var _mag_rest := Vector3.INF
 
 
 func _init(model_node: Node3D) -> void:
@@ -117,9 +167,10 @@ func update(delta: float) -> void:
 	if not ok():
 		return
 	if dead > 0.0 and not _was_dead:
-		_dead_face_down = prone + downed > 0.5
+		_dead_face_down = prone + downed > 0.5 or (_pushed.x < -0.5 and _time - _pushed_at < 1.5)
 	_was_dead = dead > 0.0
 	_time += delta
+	_frame = delta
 	_speed = speed if delta <= 0.0 else move_toward(_speed, speed, delta * 14.0)
 	_turn = turn if delta <= 0.0 else move_toward(_turn, turn, delta * 12.0)
 	_flinch_spring(delta)
@@ -128,38 +179,55 @@ func update(delta: float) -> void:
 	var alive := 1.0 - dead
 	# Turning on the spot steps the feet round too (not while walking: the walk covers it).
 	var pace := maxf(_speed, absf(_turn) * 0.45 * (1.0 - downed))
-	_walk += delta * pace * lerpf(2.5, 4.0, lying)
+	_steps(delta, lying)
+	var backing := -1.0 if _backing else 1.0
+	# Steps per metre (0.40.69): matched to how far the legs swing, so the feet don't skate. Short quick steps crouched.
+	var per_metre := lerpf(lerpf(3.6, 2.8, clampf((_speed - 1.5) / 2.0, 0.0, 1.0)), 2.2, sprint)
+	per_metre = lerpf(per_metre, 4.2, crouch)
+	_walk += delta * pace * lerpf(per_metre, 4.0, lying) * lerpf(backing, 1.0, lying)
+	_timers(delta)
 	var pose := {}
 	var low := crouch * (1.0 - lying)
 	pose = _mix(pose, _crouched(), low)
 	pose = _mix(pose, PRONE, prone)
 	pose = _mix(pose, DOWNED, downed)
-	pose = _mix(pose, DEAD_FACE_DOWN if _dead_face_down else DEAD, dead)
-	var stride := sin(_walk)
+	pose = _mix(pose, DEAD_FACE_DOWN if _dead_face_down else DEAD, dead * dead)   # (tipping over, faster and faster)
+	# The foot on the ground goes back at an even pace, as the ground does (a plain sine slides).
+	var stride := asin(0.92 * sin(_walk)) / asin(0.92)
 	var push := cos(_walk)
 	var up := 1.0 - lying
+	var grounded := 1.0 - maxf(maxf(air, vault), swim)
 	# Walking and running (0.25.22, owner: "super static", "stiff"): the legs swing further and the knees lift higher
 	# the faster they go, the hips dip as the legs spread (so the feet stay on the ground) and sway over the leg
 	# they're on, the hips and shoulders twist against each other, and sprinting leans the body into it.
-	var walk := minf(pace / 2.0, 1.0) * up * alive
+	var walk := minf(pace / 2.0, 1.0) * up * alive * grounded
 	var run := sprint * (1.0 - crouch) * (1.0 - tuck) * walk
-	var swing := stride * lerpf(34.0, 52.0, run) * walk
-	var knee := lerpf(40.0, 85.0, run) * walk
-	_add(pose, "LegL", Vector3(swing, 0, 0))
-	_add(pose, "LegR", Vector3(-swing, 0, 0))
-	_add(pose, "KneeL", Vector3(-maxf(-push, 0.0) * knee, 0, 0))
-	_add(pose, "KneeR", Vector3(-maxf(push, 0.0) * knee, 0, 0))
+	var swing := stride * lerpf(lerpf(32.0, 42.0, clampf((_speed - 1.5) / 2.0, 0.0, 1.0)), 56.0, run) * walk
+	var knee := lerpf(48.0, 88.0, run) * walk
+	# (0.40.69, owner: strafing and backing up looked like running forward: the legs swing the way they're going, the hips
+	# turned part of the way there while the chest keeps facing the aim)
+	_add(pose, "LegL", Vector3(swing * _swing_dir.y, 0, swing * _swing_dir.x))
+	_add(pose, "LegR", Vector3(-swing * _swing_dir.y, 0, -swing * _swing_dir.x))
+	# (0.40.69: the knee bends on the leg coming through, off the ground; it used to bend on the one standing)
+	_add(pose, "KneeL", Vector3(-maxf(push, 0.0) * knee, 0, 0))
+	_add(pose, "KneeR", Vector3(-maxf(-push, 0.0) * knee, 0, 0))
+	_add(pose, "LegL", Vector3(maxf(push, 0.0) * knee * 0.3, 0, 0))
+	_add(pose, "LegR", Vector3(maxf(-push, 0.0) * knee * 0.3, 0, 0))
+	var hip_turn := rad_to_deg(_hip_yaw) * walk * (1.0 - 0.6 * low)
+	_add(pose, "hips_rot", Vector3(0, -hip_turn, 0))
+	_add(pose, "Spine", Vector3(0, hip_turn, 0))
 	var standing := walk * (1.0 - crouch)
-	var dip := (1.0 - cos(deg_to_rad(swing))) * 0.55 * standing
-	_shift(pose, Vector3(stride * 0.03 * standing, -dip + absf(push) * 0.03 * run, 0))
-	_add(pose, "hips_rot", Vector3(0, -stride * 7.0 * walk, 0))
-	_add(pose, "Spine", Vector3(-14.0 * run - 3.0 * walk * (1.0 - run), stride * 11.0 * walk, 0))
-	_add(pose, "Neck", Vector3(14.0 * run, -stride * 4.0 * walk, 0))
+	var dip := (1.0 - cos(deg_to_rad(swing))) * lerpf(0.5, 0.25, run) * standing
+	_shift(pose, Vector3(stride * 0.03 * standing, -dip + absf(push) * 0.02 * run, 0))
+	_add(pose, "hips_rot", Vector3(0, -stride * 7.0 * walk * backing, 0))
+	_add(pose, "Spine", Vector3(-14.0 * run - 3.0 * walk * (1.0 - run) * backing, stride * 11.0 * walk * backing, 0))
+	_add(pose, "Neck", Vector3(14.0 * run, -stride * 4.0 * walk * backing, 0))
 	if low > 0.0:
 		_shift(pose, Vector3(0, -absf(push) * 0.03 * walk * low, 0))
 	# Standing still: breathing, a slow rise and fall of the chest.
 	var still := (1.0 - walk) * up * alive
 	_add(pose, "Spine", Vector3(sin(_time * 1.8) * 1.5 * still, 0, sin(_time * 0.6) * 1.0 * still))
+	_off_ground(pose, up * alive)
 	# Crawling: each knee in turn draws up along the ground (the leg rolls out so the knee bends sideways, not up),
 	# the hips wiggle and the shoulders roll with it; downed, the reaching arm pulls.
 	var crawl := minf(pace / 0.6, 1.0) * lying * alive
@@ -181,7 +249,8 @@ func update(delta: float) -> void:
 	_add(pose, "Spine", Vector3(22.0 * jolt.x, 0, -16.0 * jolt.y))
 	_add(pose, "Neck", Vector3(12.0 * jolt.x, 0, -8.0 * jolt.y))
 	_shift(pose, Vector3(0.04 * jolt.y, 0, 0.05 * jolt.x) * up)
-	var with_gun := armed and downed < 0.5 and dead < 0.5
+	_act_body(pose)
+	var with_gun := armed and downed < 0.5 and dead < 0.5 and swim < 0.5
 	if not with_gun:
 		# Arms hang and swing against the legs (pumping when running).
 		var arm := lerpf(0.6, 1.1, run)
@@ -201,12 +270,20 @@ func update(delta: float) -> void:
 	_apply(pose)
 	if climb > 0.01:
 		_climb_arms()
+	if swim > 0.01:
+		_swim_arms()
 	if low > 0.01:
 		_legs(low, stride * walk)
 	_ground_feet()
 	var gun := model.get_node_or_null("Gun") as Node3D
+	var hands := {}
 	if gun != null and with_gun:
-		_hold(gun, lying, crawl * stride, stride * walk)
+		hands = _hold(gun, lying, crawl * stride, stride * walk)
+	if _act_w > 0.0 and downed < 0.5 and dead < 0.5:
+		_act_hands(gun if with_gun else null, hands)
+	else:
+		_hands.clear()
+	_show_prop()
 
 
 ## Both hands up on the rungs ahead, one above the other, swapping with each pull (the model faces the ladder).
@@ -232,6 +309,282 @@ func flinch(from_dir: Vector3) -> void:
 	if push.length_squared() < 0.01:
 		push = Vector2(1.0, randf_range(-0.6, 0.6))
 	_flinch_vel += push.normalized() * 18.0
+	_pushed = push.normalized()
+	_pushed_at = _time
+
+
+## They fired (0.40.69): the gun jumps back into the shoulder and up.
+func kick() -> void:
+	_kick = 1.0
+	_since_kick = 0.0
+
+
+## They took out another gun (0.40.69): it comes up from below.
+func swap() -> void:
+	_swap = 1.0
+
+
+## Which way the legs step for the way they're moving (0.40.69): the hips turn up to 50 degrees toward it, the legs swing
+## sideways for the rest, and going backward the steps run in reverse.
+func _steps(delta: float, lying: float) -> void:
+	var a := 0.0
+	if _speed > 0.3 and move.length_squared() > 0.0001:
+		a = atan2(move.x, move.y)
+		if _backing and absf(a) < deg_to_rad(80.0):
+			_backing = false
+		elif not _backing and absf(a) > deg_to_rad(100.0):
+			_backing = true
+		if _backing:
+			a = wrapf(a - PI, -PI, PI)
+	else:
+		_backing = false
+	if lying > 0.5:
+		a = 0.0
+	var most := deg_to_rad(50.0)
+	_hip_yaw = move_toward(_hip_yaw, clampf(a, -most, most), delta * 7.0)
+	var rest := a - clampf(a, -most, most)
+	_swing_dir = _swing_dir.move_toward(Vector2(sin(rest), cos(rest)), delta * 8.0)
+
+
+func _timers(delta: float) -> void:
+	var is_air := air > 0.5
+	if _was_air and not is_air:
+		_land = 1.0
+	_was_air = is_air
+	_land = move_toward(_land, 0.0, delta * 3.5)
+	_kick = _kick * exp(-delta * 14.0)
+	_swap = move_toward(_swap, 0.0, delta * 3.0)
+	_since_kick += delta
+	# At ease the gun points a little down; it's level when they aim, have just fired, or lie prone (0.40.69).
+	_ease = move_toward(_ease, 1.0 if aim < 0.1 and _since_kick > 1.5 else 0.0, delta * (2.0 if _since_kick > 1.5 else 10.0))
+	if act != "" and act != _doing:
+		_doing = act
+	_act_w = move_toward(_act_w, 1.0 if act != "" else 0.0, delta * 7.0)
+	if _act_w <= 0.0:
+		_doing = ""
+
+
+## Jumping, falling, landing, going over something and swimming (0.40.69).
+func _off_ground(pose: Dictionary, w: float) -> void:
+	var a := air * w * (1.0 - vault) * (1.0 - swim)
+	if a > 0.0:
+		_add(pose, "LegL", Vector3(58, 0, -4) * a)
+		_add(pose, "KneeL", Vector3(-84, 0, 0) * a)
+		_add(pose, "LegR", Vector3(-14, 0, 5) * a)
+		_add(pose, "KneeR", Vector3(-46, 0, 0) * a)
+		_add(pose, "Spine", Vector3(-6, 0, 0) * a)
+	if _land > 0.0:
+		# The knees take the landing: both bend and the hips sink as far, so the feet stay put.
+		var bend := 36.0 * sin(PI * _land * _land) * w * (1.0 - crouch)
+		_add(pose, "LegL", Vector3(bend, 0, 0))
+		_add(pose, "LegR", Vector3(bend, 0, 0))
+		_add(pose, "KneeL", Vector3(-bend * 2.0, 0, 0))
+		_add(pose, "KneeR", Vector3(-bend * 2.0, 0, 0))
+		_add(pose, "Spine", Vector3(-bend * 0.35, 0, 0))
+		_add(pose, "Neck", Vector3(bend * 0.25, 0, 0))
+		_shift(pose, Vector3(0, -(THIGH + SHIN) * (1.0 - cos(deg_to_rad(bend))), 0))
+	var v := vault * w
+	if v > 0.0:
+		_add(pose, "LegL", Vector3(82, 0, -10) * v)
+		_add(pose, "KneeL", Vector3(-100, 0, 0) * v)
+		_add(pose, "LegR", Vector3(48, 0, 12) * v)
+		_add(pose, "KneeR", Vector3(-88, 0, 0) * v)
+		_add(pose, "Spine", Vector3(-20, 14, 0) * v)
+		_add(pose, "Neck", Vector3(14, -10, 0) * v)
+	var s := swim * w
+	if s > 0.0:
+		var kick_by := 16.0 * sin(_time * 6.0)
+		_add(pose, "LegL", Vector3(kick_by - 14.0, 0, -5) * s)
+		_add(pose, "LegR", Vector3(-kick_by - 14.0, 0, 5) * s)
+		_add(pose, "KneeL", Vector3(-24.0 - kick_by, 0, 0) * s)
+		_add(pose, "KneeR", Vector3(-24.0 + kick_by, 0, 0) * s)
+		_add(pose, "Spine", Vector3(-10, 0, 3.0 * sin(_time * 3.0)) * s)
+		_add(pose, "Neck", Vector3(10, 0, 0) * s)
+
+
+## Treading water: the arms sweep out and back in front of the chest.
+func _swim_arms() -> void:
+	var c := sin(_time * 3.0)
+	for side: String in ["L", "R"]:
+		var x := -1.0 if side == "L" else 1.0
+		var hand := _neck() + Vector3(x * (0.4 + 0.2 * c), -0.16 - 0.05 * cos(_time * 3.0), -0.42 + 0.1 * c)
+		var hanging := (_joints["Elbow" + side] as Node3D).global_transform * Vector3(0, -REACH, 0)
+		_reach(side, hanging.lerp(model.global_transform * hand, swim), model.global_basis * Vector3(x, -0.6, 0.3))
+
+
+## How the body moves with what the hands do (0.40.69).
+func _act_body(pose: Dictionary) -> void:
+	var w := _act_w * (1.0 - dead) * (1.0 - downed)
+	if w <= 0.0:
+		return
+	var stand := 1.0 - prone
+	match _doing:
+		"drink", "pills":
+			_add(pose, "Neck", Vector3(16.0 * _at_mouth() * w * stand, 0, 0))
+		"bandage", "kit", "reload", "shells":
+			_add(pose, "Neck", Vector3(-14, 8 if _doing == "bandage" else 0, 0) * w * stand)
+		"search", "revive":
+			_add(pose, "Spine", Vector3(-16, 0, 0) * w * stand)
+			_add(pose, "Neck", Vector3(-8, 0, 0) * w * stand)
+		"windup":
+			_add(pose, "Spine", Vector3(7, -16, 0) * w * stand)
+		"throw":
+			var follow := sin(PI * clampf(act_t, 0.0, 1.0))
+			_add(pose, "Spine", Vector3(-12.0 * follow, 18.0 * follow, 0) * w * stand)
+		"knife":
+			var cut := _track([[0.0, Vector3(0, -14, 0)], [0.25, Vector3(0, -14, 0)], [0.5, Vector3(-8, 20, 0)], [1.0, Vector3.ZERO]], act_t)
+			_add(pose, "Spine", cut * w * stand)
+
+
+## How much the hand is at the mouth, drinking or taking pills.
+func _at_mouth() -> float:
+	if _doing == "pills":
+		return maxf(sin(act_t * TAU * 1.5), 0.0)
+	return smoothstep(0.1, 0.3, act_t) * (1.0 - smoothstep(0.8, 0.95, act_t))
+
+
+## Where the hands go for the action, in the model's frame: {"R": ..., "L": ...} (a side left out stays on the gun).
+func _act_targets(gun: Node3D) -> Dictionary:
+	var n := _neck()
+	var to_model := model.global_transform.affine_inverse()
+	match _doing:
+		"reload", "shells":
+			if gun == null:
+				return {}
+			var mag := gun.get_node_or_null("Art/Mag") as Node3D
+			var well := Vector3(0, -0.06, -0.16)
+			if mag != null and _doing == "reload":
+				well = gun.global_transform.affine_inverse() * (mag.get_parent() as Node3D).to_global(_mag_rest if _mag_rest != Vector3.INF else mag.position) + Vector3(0, -0.08, 0)
+			var at := to_model * (gun.global_transform * well)
+			var belt := n + Vector3(-0.24, -0.66, -0.27)
+			if _doing == "shells":
+				return {"L": _track([[0.0, at], [0.45, belt], [0.85, at], [1.0, at]], act_t)}
+			var bolt := to_model * (gun.global_transform * Vector3(-0.05, 0.1, -0.05))
+			return {"L": _track([[0.0, at], [0.14, at], [0.36, belt], [0.42, belt], [0.62, at], [0.7, at], [0.82, bolt],
+				[0.9, bolt + Vector3(0, 0, 0.08)], [1.0, at]], act_t)}
+		"bandage":
+			var wrap := _time * 7.0
+			return {"L": n + Vector3(0.06, -0.36, -0.44), "R": n + Vector3(0.0, -0.32 + 0.12 * sin(wrap), -0.42 + 0.12 * cos(wrap))}
+		"kit":
+			var take := 0.5 + 0.5 * sin(_time * 4.0)
+			return {"L": n + Vector3(-0.1, -0.46, -0.42), "R": (n + Vector3(0.0, -0.36, -0.42)).lerp(n + Vector3(0.24, -0.6, -0.28), take)}
+		"drink", "pills":
+			return {"R": (n + Vector3(0.22, -0.34, -0.36)).lerp(n + Vector3(0.05, 0.06, -0.36), _at_mouth())}
+		"nade":
+			return {"R": n + Vector3(0.24, -0.16, -0.34)}
+		"windup":
+			return {"R": n + Vector3(0.42, 0.24, 0.2)}
+		"throw":
+			return {"R": _track([[0.0, n + Vector3(0.4, 0.3, 0.05)], [0.35, n + Vector3(0.22, 0.2, -0.45)],
+				[0.8, n + Vector3(0.02, -0.25, -0.5)], [1.0, n + Vector3(0.1, -0.3, -0.4)]], act_t)}
+		"knife":
+			return {"R": _track([[0.0, n + Vector3(0.44, 0.02, -0.12)], [0.2, n + Vector3(0.46, 0.06, -0.18)],
+				[0.45, n + Vector3(0.0, -0.06, -0.58)], [0.65, n + Vector3(-0.14, -0.18, -0.46)], [1.0, n + Vector3(0.2, -0.3, -0.36)]], act_t)}
+		"vault":
+			return {"L": n + Vector3(-0.32, -0.6, -0.3)}
+		"revive":
+			var press := 0.05 * sin(_time * 8.0)
+			return {"L": n + Vector3(-0.06, -0.52 + press, -0.52), "R": n + Vector3(0.08, -0.5 + press, -0.52)}
+		"search":
+			var dig := sin(_time * 5.0)
+			return {"L": n + Vector3(-0.16, -0.42 + 0.07 * dig, -0.5), "R": n + Vector3(0.16, -0.42 - 0.07 * dig, -0.5)}
+	return {}
+
+
+## Both arms for the action: from where the gun has them (`held`: side -> world position) to where it wants them.
+func _act_hands(gun: Node3D, held: Dictionary) -> void:
+	var targets := _act_targets(gun)
+	var x := model.global_basis.x
+	var below := -model.global_basis.y
+	var step := 1.0 - exp(-_frame * 16.0)
+	for side: String in ["R", "L"]:
+		if not targets.has(side):
+			_hands.erase(side)
+			continue
+		var want: Vector3 = targets[side]
+		# (smoothed, so going from one thing to the next doesn't jump)
+		_hands[side] = want if not _hands.has(side) else (_hands[side] as Vector3).lerp(want, step)
+		var from: Vector3 = held.get(side, (_joints["Elbow" + side] as Node3D).global_transform * Vector3(0, -REACH, 0))
+		_reach(side, from.lerp(model.global_transform * (_hands[side] as Vector3), smoothstep(0.0, 1.0, _act_w)),
+			x * (0.8 if side == "R" else -0.8) + below)
+	_move_mag(gun)
+
+
+## The magazine leaves the gun with the left hand and comes back with it (looks only).
+func _move_mag(gun: Node3D) -> void:
+	var mag := gun.get_node_or_null("Art/Mag") as Node3D if gun != null else null
+	if mag == null:
+		_mag_rest = Vector3.INF
+		return
+	if _doing != "reload" or act_t < 0.16 or act_t > 0.6 or act == "":
+		_put_mag_back(mag)
+		return
+	if _mag_rest == Vector3.INF:
+		_mag_rest = mag.position
+		mag.set_meta(&"rest", _mag_rest)
+	var hand := (_joints["ElbowL"] as Node3D).global_transform * Vector3(0, -REACH, 0)
+	mag.global_position = hand + gun.global_basis.y * 0.08
+	mag.visible = act_t < 0.34 or act_t > 0.42   # (the old one goes away, a full one comes out)
+
+
+func _put_mag_back(mag: Node3D) -> void:
+	if mag.has_meta(&"rest"):
+		mag.position = mag.get_meta(&"rest")
+		mag.remove_meta(&"rest")
+		mag.visible = true
+	_mag_rest = Vector3.INF
+
+
+## The thing in the hand (a model in hands.glb), or none. Not drawn on the server.
+func _show_prop() -> void:
+	var spec: Array = ACTS.get(_doing, ["", "", ""])
+	var wanted: String = spec[1] if _act_w > 0.35 and downed < 0.5 and dead < 0.5 else ""
+	if wanted == "" or DisplayServer.get_name() == "headless":
+		if _prop != null and is_instance_valid(_prop):
+			_prop.visible = false
+		return
+	if _prop == null or not is_instance_valid(_prop):
+		_prop = MeshInstance3D.new()
+		_prop.name = "HandProp"
+		model.add_child(_prop)
+	if _prop.get_meta(&"shows", "") != wanted:
+		_prop.mesh = _prop_mesh(wanted)
+		_prop.set_meta(&"shows", wanted)
+	_prop.visible = true
+	var hand := in_model(_joints["Elbow" + String(spec[2])]) * Vector3(0, -REACH - (0.12 if wanted == "item_grenade" else 0.03), 0)
+	var turn := Vector3.ZERO
+	match _doing:
+		"drink", "pills":
+			turn.x = deg_to_rad(70.0) * _at_mouth()
+		"knife":
+			turn = Vector3(deg_to_rad(-75), deg_to_rad(20), 0)
+	_prop.transform = Transform3D(Basis.from_euler(turn).scaled(Vector3.ONE * (NADE_SCALE if wanted == "item_grenade" else PROP_SCALE)), hand)
+
+
+static var _prop_meshes := {}
+
+static func _prop_mesh(name: String) -> Mesh:
+	if not _prop_meshes.has(name):
+		var root := (load("res://assets/models/hands/hands.glb") as PackedScene).instantiate()
+		PixelModel.make_crisp(root)
+		var node := root.find_child(name, true, false) as MeshInstance3D
+		_prop_meshes[name] = node.mesh if node != null else null
+		root.free()
+	return _prop_meshes[name]
+
+
+## The neck joint in the model's frame: what the hands and the gun are placed from.
+func _neck() -> Vector3:
+	return in_model(_joints["Neck"]).origin
+
+
+## The value at `t` along keys [[t, Vector3], ...], eased between them.
+static func _track(keys: Array, t: float) -> Vector3:
+	for i in range(1, keys.size()):
+		if t <= keys[i][0]:
+			var from: float = keys[i - 1][0]
+			return (keys[i - 1][1] as Vector3).lerp(keys[i][1], smoothstep(0.0, 1.0, (t - from) / maxf(float(keys[i][0]) - from, 0.001)))
+	return keys[-1][1]
 
 
 func _flinch_spring(delta: float) -> void:
@@ -283,7 +636,9 @@ func _legs(amount: float, step: float) -> void:
 		var stand := Vector3(x, at.y - THIGH - SHIN, at.z)
 		var kneel := Vector3(x, 0.0, at.z - 0.38) if side == "L" else Vector3(x, 0.05, at.z + 0.05)
 		var s := step if side == "L" else -step
-		var walk := Vector3(x, maxf(s, 0.0) * 0.11, at.z - 0.22 + s * 0.21)
+		var way := _swing_dir.rotated(-_hip_yaw)   # (the way they're going, or going backward the way they came from)
+		var lift := maxf(cos(_walk) if side == "L" else -cos(_walk), 0.0) * minf(absf(step) * 4.0 + _move, 1.0)
+		var walk := Vector3(x + way.x * s * 0.26, lift * 0.12, at.z - 0.22 - way.y * s * 0.3)
 		var foot := stand.lerp(kneel.lerp(walk, _move), amount)
 		var pole := Vector3(0, 0.6, -1.0)
 		_two_bone(leg, _joints["Knee" + side], THIGH, SHIN, model.global_transform * foot,
@@ -291,8 +646,8 @@ func _legs(amount: float, step: float) -> void:
 
 
 ## Puts the gun in the hands' place for this pose (level, ahead; lowered while sprinting; on the ground ahead when
-## prone) and reaches both arms to it.
-func _hold(gun: Node3D, lying: float, crawl: float, step := 0.0) -> void:
+## prone) and reaches both arms to it. Returns where the hands are ({"R": ..., "L": ...}, world).
+func _hold(gun: Node3D, lying: float, crawl: float, step := 0.0) -> Dictionary:
 	var neck := model.to_local((_joints["Neck"] as Node3D).global_position)
 	var up := neck + Vector3(0.17, -0.24, -0.26).lerp(Vector3(0.13, -0.15, -0.2), aim)
 	up += Vector3(-0.02, -0.12, 0.08) * sprint * (1.0 - aim)
@@ -306,7 +661,24 @@ func _hold(gun: Node3D, lying: float, crawl: float, step := 0.0) -> void:
 	if tucked > 0.0:
 		grip = grip.lerp(neck + TUCK_GRIP, tucked)
 		raise = lerpf(raise, TUCK_RAISE, tucked)
-	gun.transform = Transform3D(Basis(Vector3.RIGHT, raise * (1.0 - lying)), grip)
+	# (0.40.69) At ease it points a little down, it kicks when fired, comes up from below when just taken out, dips on landing,
+	# and an AI's bash pulls it back and drives it forward.
+	var level := (1.0 - sprint) * (1.0 - tucked) * (1.0 - lying)
+	raise -= 0.24 * _ease * level
+	grip += Vector3(0, -0.05, 0.02) * _ease * level
+	raise += 0.09 * _kick - 0.7 * sin(PI * 0.5 * _swap) + 0.25 * air * level - 0.15 * _land * level
+	grip += Vector3(0, -0.24 * _swap, 0.065 * _kick)
+	grip += Vector3(0, 0.02, -0.2 if thrust > 0.0 else -0.1) * absf(thrust) * signf(thrust)
+	var place := Transform3D(Basis(Vector3.RIGHT, raise * (1.0 - lying)), grip)
+	if _act_w > 0.0 and ACTS.has(_doing):
+		var stow: Array = STOWS[ACTS[_doing][0]]
+		var turn: Vector3 = stow[1]
+		var by := Transform3D(Basis.from_euler(Vector3(deg_to_rad(turn.x), deg_to_rad(turn.y), deg_to_rad(turn.z))), neck + (stow[0] as Vector3))
+		if lying > 0.5:   # (prone: the gun lies on the ground beside the hands)
+			by = Transform3D(Basis(Vector3.UP, 0.5), Vector3(0.3, 0.08, neck.z - 0.25))
+		_stowed = by if _hands.is_empty() else _stowed.interpolate_with(by, 1.0 - exp(-_frame * 14.0))
+		place = place.interpolate_with(_stowed, smoothstep(0.0, 1.0, _act_w))
+	gun.transform = place
 	var side := model.global_basis.x
 	var below := -model.global_basis.y
 	var hand := gun.global_transform * Vector3(0, 0.03, 0)
@@ -314,6 +686,7 @@ func _hold(gun: Node3D, lying: float, crawl: float, step := 0.0) -> void:
 	var fore := gun.get_node_or_null("Art/Fore") as Node3D
 	var support := fore.global_position if fore != null else gun.global_transform * Vector3(-0.05, -0.01, 0.02)
 	_reach("L", support, -side * 0.9 + below)
+	return {"R": hand, "L": support}
 
 
 ## The arm of `side` turns at the shoulder and elbow so the hand is at `target` (as near as it gets),
@@ -390,12 +763,17 @@ func _add(pose: Dictionary, key: String, angles: Vector3) -> void:
 ## a box fits any outfit. Leaves the model as it was. Hitbox's numbers come from here (the smoke test checks they
 ## still match); scavs measure themselves.
 func measure(settings: Dictionary) -> Array:
-	var saved := [crouch, prone, downed, dead, speed, pitch, _move, turn, _time, _flinch, _flinch_vel, tuck]
+	var saved := [crouch, prone, downed, dead, speed, pitch, _move, turn, _time, _flinch, _flinch_vel, tuck, air, vault, swim, _land, _act_w, _walk]
 	turn = 0.0
 	_time = 0.0
 	_flinch = Vector2.ZERO
 	_flinch_vel = Vector2.ZERO
 	tuck = 0.0
+	air = 0.0
+	vault = 0.0
+	swim = 0.0
+	_land = 0.0
+	_act_w = 0.0
 	crouch = settings.get("crouch", 0.0)
 	prone = settings.get("prone", 0.0)
 	downed = settings.get("downed", 0.0)
@@ -435,6 +813,12 @@ func measure(settings: Dictionary) -> Array:
 	_flinch = saved[9]
 	_flinch_vel = saved[10]
 	tuck = saved[11]
+	air = saved[12]
+	vault = saved[13]
+	swim = saved[14]
+	_land = saved[15]
+	_act_w = saved[16]
+	_walk = saved[17]
 	update(0.0)
 	return parts
 

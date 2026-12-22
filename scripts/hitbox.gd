@@ -21,6 +21,25 @@ const FLAG_LOW := 256
 const FLAG_HIT := 512
 ## Which gun they hold (0.18.1, AILoadouts.NET_GUNS index), in the bits from here up, so their model shows it.
 const GUN_SHIFT := 10
+const GUN_MASK := 0xFF
+## What their hands are doing (0.40.69, ACT_*), in the 4 bits from here up. Looks only: the others see them reload, heal,
+## drink, throw, stab, vault, swim or revive.
+const ACT_SHIFT := 18
+const ACT_MASK := 0xF
+const ACT_RELOAD := 1
+const ACT_BANDAGE := 2
+const ACT_KIT := 3
+const ACT_DRINK := 4
+const ACT_PILLS := 5
+const ACT_NADE := 6
+const ACT_WINDUP := 7
+const ACT_THROW := 8
+const ACT_KNIFE := 9
+const ACT_VAULT := 10
+const ACT_SWIM := 11
+const ACT_REVIVE := 12
+## Off the ground (jumping or falling; 0.40.69). Looks only.
+const FLAG_AIR := 1 << 22
 
 const BODY_SIZE := Vector3(0.8, 1.35, 0.6)
 ## The head and headgear, standing (0.25.22: smaller with the heads, owner: "heads are kinda too big"; was 0.62 x 0.72
@@ -61,6 +80,15 @@ const DOWNED_PARTS := [
 	[Vector3(-0.026, 0.215, -0.064), Vector3(0.816, 0.630, 0.881), false, 0.000],
 	[Vector3(-0.081, 0.184, 0.633), Vector3(1.066, 0.531, 0.767), false, 0.000]
 ]
+
+
+## Which gun a state's flags say they hold (AILoadouts.NET_GUNS index), and what their hands are doing (ACT_*, 0 = nothing).
+static func gun_of(flags: int) -> int:
+	return flags >> GUN_SHIFT & GUN_MASK
+
+
+static func act_of(flags: int) -> int:
+	return flags >> ACT_SHIFT & ACT_MASK
 
 
 ## How far the head nods for a look `pitch` (BodyPose turns the model's neck by the same): half as far lying prone.

@@ -161,15 +161,31 @@ static func pmc_helmet(seed_value: int) -> String:
 	return roll_weighted(kit["helmets"], rng)
 
 
+## The armor and the backpack an AI PMC with this id wears ("" = none). Like its helmet, only the id decides (0.40.69), so
+## every screen shows what it really has on.
+static func pmc_armor(seed_value: int) -> String:
+	return _kit_roll(seed_value, "armor", 104729)
+
+
+static func pmc_pack(seed_value: int) -> String:
+	return _kit_roll(seed_value, "pack", 15485863)
+
+
+static func _kit_roll(seed_value: int, what: String, salt: int) -> String:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value + salt
+	return roll_weighted(PMC_KITS[pmc_tier(seed_value)][what], rng)
+
+
 ## An AI PMC's own kit for `ai` (a Scav), set before it puts its gear on: armor, helmet (from `seed_value`), backpack
 ## and how many items its body rolls. The gun comes from the "pmc" table through `loadout` (or a new gun, Geared).
 static func roll_pmc_kit(ai: Object, seed_value: int) -> void:
 	var tier := pmc_tier(seed_value)
 	var kit: Dictionary = PMC_KITS[tier]
 	ai.set("pmc_tier", tier)
-	ai.set("armor", roll_weighted(kit["armor"]))
+	ai.set("armor", pmc_armor(seed_value))
 	ai.set("helmet", pmc_helmet(seed_value))
-	ai.set("pack", roll_weighted(kit["pack"]))
+	ai.set("pack", pmc_pack(seed_value))
 	ai.set("min_drops", kit["drops"][0])
 	ai.set("max_drops", kit["drops"][1])
 	if String(ai.get("loadout")) != "" and randf() < float(kit["new_gun_chance"]):

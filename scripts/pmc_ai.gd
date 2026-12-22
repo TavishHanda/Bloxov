@@ -352,9 +352,12 @@ func dress_as_character(seed_value: int) -> void:
 
 
 ## Dressed as its character: that model's skin is its whole look (no operator outfit on top).
+## Its kit is on its body too (0.40.69: the armor, helmet and backpack its id rolled on the server).
 func pick_look(seed_value: int) -> void:
 	if not _dressed:
 		super(seed_value)
+		return
+	WornGear.wear(model as PixelModel, AILoadouts.pmc_armor(seed_value), AILoadouts.pmc_helmet(seed_value), AILoadouts.pmc_pack(seed_value))
 
 
 func _ready() -> void:

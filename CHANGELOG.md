@@ -7,6 +7,26 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.40.69 (See what they wear)
+The owner (2026-12-22): make other players' animations "look like proper and natural ... go crazy with that", and make it
+"visible what equipment each person online" has: "what backpack, what armor, what gun they're holding, all that stuff
+needs to match".
+- **Gear shows on the body.** Every armor, helmet and backpack has a model that fits all six characters and every skin
+  (`assets/models/characters/gear.glb`, `scripts/worn_gear.gd`). Other players, AI PMCs and your character in the inventory
+  wear what they really have on. The outfit's hat comes off under a helmet and its vest under an armor.
+- KORR's frame backpack was only decoration: it's left off in raids, so a pack on a back is always a real one.
+- An AI PMC's armor and backpack now come from its id, as its helmet did (same odds), so every screen shows the real ones.
+  Bloxov's kit is dyed black.
+- **Legs:** they step the way someone moves (sideways, diagonally, backward) instead of always running forward, the knee
+  bends on the leg coming through (it used to bend the standing one), and the steps match the speed so feet don't skate.
+- **New to see on others:** jumping, falling and landing, vaulting, swimming, reloading (the magazine comes out), loading
+  shells, bandages and kits, drinks, pills, grenades, knife swings, reviving, the gun's kick, and bringing up another gun.
+- At ease a gun points a little down; it comes level when they aim or shoot. A body tips over when it dies, forward if
+  the last shot came from behind.
+- **Scavs, raiders, bosses and AI PMCs** move the same way, and show patching up and searching with their hands. How they
+  think and fight didn't change.
+- Hitboxes didn't change. The net version is 49.
+
 ## 0.40.68 (Assault gear only off Raijin)
 The owner (2026-12-22): "Volt can't drop the assault armor or assault helmet because that's only from Raijin."
 - **Volt** wears and drops Heavy Armor and a Combat Helmet now, the same as Bon. He still drops the Arclight and the Storm Cell.

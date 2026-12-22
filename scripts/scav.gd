@@ -22,6 +22,9 @@ static var merge_headless := false
 const NET_LEAN_IN := 1
 const NET_WINDUP := 2
 const NET_LUNGE := 4
+## Patching itself up (0.40.69: apart from searching a container, NET_LEAN_IN), and off the ground. (1 << 10 is Volt's.)
+const NET_HEAL := 128
+const NET_AIR := 256
 ## Times it has been hit (sent to puppets so they flash when it goes up).
 var hits_taken := 0
 ## Puppet only: [arrival seconds, state] buffer, drawn RemotePlayer.INTERP_DELAY in the past like other players.
@@ -264,8 +267,8 @@ func _process(delta: float) -> void:
 	# Visible jolt when hit: the body snaps back and settles. Bash: leans back to wind up, then lunges.
 	# (The model faces -Z, so a positive X rotation tips it backward and a negative one forward.)
 	var tilt := 0.3 * maxf(_flinch_left - (flinch_time - 0.25), 0.0) / 0.25
-	if (_looting_left > 0.0 and state == State.IDLE) or _cover_phase == Cover.HEALING:
-		tilt -= 0.35  # leaning in: searching a container, or patching itself up
+	var healing := _net_flags & NET_HEAL != 0 if puppet else is_healing()
+	var searching := _looting_left > 0.0 and state == State.IDLE
 	if _windup_left > 0.0:
 		tilt += 0.35 * (1.0 - _windup_left / melee_windup)
 		if puppet:
@@ -278,6 +281,15 @@ func _process(delta: float) -> void:
 	model.rotation.z = _limp * maxf(sin(_walk_time), 0.0) * 0.18 * minf(speed / 1.5, 1.0)
 	_update_crouch(delta)
 	body_pose.speed = speed
+	# (0.40.69: the hands do what it's doing, the legs step the way it goes, the gun is up only when it's alert)
+	var going := global_basis.inverse() * velocity
+	body_pose.move = Vector2(going.x, -going.z)
+	body_pose.act = "kit" if healing else ("search" if searching else "")
+	body_pose.aim = move_toward(body_pose.aim, 1.0 if _gun_up() else 0.0, delta * 5.0)
+	body_pose.sprint = move_toward(body_pose.sprint, 1.0 if speed > SPRINT_LOOK and not _gun_up() else 0.0, delta * 4.0)
+	var in_air := _net_flags & NET_AIR != 0 if puppet else _off_floor()
+	body_pose.air = move_toward(body_pose.air, 1.0 if in_air else 0.0, delta * 8.0)
+	body_pose.thrust = move_toward(body_pose.thrust, -1.0 if _windup_left > 0.0 else (1.0 if _lunge_left > 0.0 else 0.0), delta * 12.0)
 	body_pose.crouch = _crouch_amount
 	body_pose.update(delta)
 	var flashing := _hit_flash_time > 0.0
@@ -287,6 +299,17 @@ func _process(delta: float) -> void:
 		for mesh in model.find_children("*", "GeometryInstance3D", true, false):
 			(mesh as GeometryInstance3D).material_overlay = overlay
 var _home_return_left := 0.0
+## From this fast an AI that isn't fighting runs like a sprinting player, gun low (m/s).
+const SPRINT_LOOK := 4.6
+
+
+## Alert or fighting: gun at the shoulder.
+func _gun_up() -> bool:
+	return _net_flags & NET_AIM != 0 if puppet else state in [State.ALERT, State.ENGAGE]
+
+
+func _off_floor() -> bool:
+	return not is_on_floor() and absf(velocity.y) > 1.5
 var _limp := 0.0
 
 
@@ -536,8 +559,12 @@ func _on_died() -> void:
 ## What puppets need to show this scav: [position, yaw, flags, hits_taken].
 func net_capture() -> Array:
 	var flags := 0
-	if (_looting_left > 0.0 and state == State.IDLE) or _cover_phase == Cover.HEALING:
+	if _looting_left > 0.0 and state == State.IDLE:
 		flags |= NET_LEAN_IN
+	if is_healing():
+		flags |= NET_HEAL
+	if _off_floor():
+		flags |= NET_AIR
 	if _windup_left > 0.0:
 		flags |= NET_WINDUP
 	if _lunge_left > 0.0:
