@@ -1,4 +1,4 @@
-// The open sea in the expedition's ending (0.40.71, scripts/expedition_cutscene.gd): one flat sheet, the creek's ripple
+// The open sea in the expedition's ending (0.40.72, scripts/expedition_cutscene.gd): one flat sheet, the creek's ripple
 // texture sliding over it in two layers, the sky's colour at a glancing angle, the low sun's glitter, and the truck's
 // wake (a V of broken foam behind it, a churned strip down the middle). Snapped to pixels like the creek
 // (water.gdshader); no depth texture, so it stays cheap on phones.
