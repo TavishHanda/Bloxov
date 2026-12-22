@@ -2609,7 +2609,9 @@ def draw_junk(b, piece, rng):
             else:
                 f.box((0, 0.08, 0), (1.1, 0.03, 0.8), pitch=rng.uniform(-12, 12), style=flat(rng.choice(("dbr_cont_r", "shed_metal", "dbr_burnt")), 1.0))
             if rng.random() < 0.5:
-                cyl(b, f.p(rng.uniform(-0.6, 0.6), 0.11, rng.uniform(-0.6, 0.6)), 0.33, 0.22, "dbr_tyre", sides=10, cap_mat="black")
+                at = f.p(rng.uniform(-0.6, 0.6), 0.11, rng.uniform(-0.6, 0.6))   # (a ring, open in the middle: the
+                for k in range(8):                                               # solid disc read as a frying pan)
+                    b.box(v_add(at, rot((0.0, 0.0, 0.25), k * 45.0, 0.0)), (0.27, 0.22, 0.15), yaw=k * 45.0, style=no_bottom("dbr_tyre", 1.0))
         else:               # the town's litter: a box, papers, a bottle
             f.box((0, 0.12, 0), (0.5, 0.25, 0.4), yaw=rng.uniform(0, 90), pitch=rng.uniform(-10, 10), style=flat("cardboard", 1.0))
             for _ in range(3):
