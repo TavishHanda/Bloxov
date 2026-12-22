@@ -61,7 +61,7 @@ size = Vector2(7.5, 8.5)
 
 [node name="Park" type="Node3D"]
 metadata/map_name = "The Park"
-metadata/spawner = {"zones": [{"name": "Hub", "center": Vector3(0, 0, 0), "radius": 40, "scavs": 2, "raiders": 0, "trickle": 1}, {"name": "Frontier", "center": Vector3(-50, 0, 75), "radius": 40, "scavs": 1, "raiders": 0, "trickle": 1}, {"name": "Midway", "center": Vector3(58, 0, 75), "radius": 40, "scavs": 1, "raiders": 0, "trickle": 1}, {"name": "Coaster", "center": Vector3(-75, 0, -85), "radius": 50, "scavs": 2, "raiders": 0, "trickle": 1}, {"name": "Haunted", "center": Vector3(-124, 0, 46), "radius": 26, "scavs": 1, "raiders": 0, "trickle": 0.8}, {"name": "Splash", "center": Vector3(113, 0, 82), "radius": 35, "scavs": 1, "raiders": 0, "trickle": 0.8}, {"name": "Hotel", "center": Vector3(-165, 0, -5), "radius": 90, "scavs": 2, "raiders": 0, "trickle": 0.8}, {"name": "Backlot", "center": Vector3(106, 0, -112), "radius": 44, "scavs": 0, "raiders": 2, "trickle": 1.5}, {"name": "Gate", "center": Vector3(0, 0, 120), "radius": 26, "scavs": 0, "raiders": 0, "trickle": 0.6}], "roamers": 2, "snipers": 0, "initial_count": 0, "bosses": [{"perches": true, "guards": 2, "chance": 1.0, "scene": "res://scenes/boss_volt.tscn", "guard_scene": "res://scenes/spotter_volt.tscn", "guard_names": ["Volt's Spotter", "Volt's Spotter"]}], "max_alive": 32, "scav_budget": 31, "raider_budget": 7, "scav_interval_min": 25.0, "scav_interval_max": 40.0, "raider_times": PackedFloat32Array(200, 200, 400, 400, 540), "min_distance_from_player": 40.0}
+metadata/spawner = {"zones": [{"name": "Hub", "center": Vector3(0, 0, 0), "radius": 40, "scavs": 1, "raiders": 0, "trickle": 1}, {"name": "Frontier", "center": Vector3(-50, 0, 75), "radius": 40, "scavs": 1, "raiders": 0, "trickle": 1}, {"name": "Midway", "center": Vector3(58, 0, 75), "radius": 40, "scavs": 1, "raiders": 0, "trickle": 1}, {"name": "Volt", "center": Vector3(-55, 0, -85), "radius": 85, "scavs": 0, "raiders": 0, "trickle": 0}, {"name": "Haunted", "center": Vector3(-124, 0, 46), "radius": 26, "scavs": 1, "raiders": 0, "trickle": 0.8}, {"name": "Splash", "center": Vector3(113, 0, 82), "radius": 35, "scavs": 1, "raiders": 0, "trickle": 0.8}, {"name": "Hotel", "center": Vector3(-165, 0, -5), "radius": 90, "scavs": 1, "raiders": 0, "trickle": 0.8}, {"name": "Backlot", "center": Vector3(106, 0, -112), "radius": 44, "scavs": 0, "raiders": 2, "trickle": 1.5}, {"name": "Gate", "center": Vector3(0, 0, 120), "radius": 26, "scavs": 0, "raiders": 0, "trickle": 0.6}], "roamers": 2, "snipers": 0, "initial_count": 0, "bosses": [{"perches": true, "guards": 2, "chance": 1.0, "scene": "res://scenes/boss_volt.tscn", "guard_scene": "res://scenes/spotter_volt.tscn", "guard_names": ["Volt's Spotter", "Volt's Spotter"], "tower_guards": ["shotgun", "smg"], "tower_guard_scene": "res://scenes/guard_volt.tscn"}], "max_alive": 32, "shelter": true, "troops": [{"scene": "res://scenes/troop_volt.tscn", "zone": "Volt", "posts": [[0, "Drop Tower"], [0, "Drop Tower"], [0, "Coaster Station"], [0, "Lift Hill"], [200, "Coaster Station"], [200, "Drop Tower"], [400, "Lift Hill"], [400, "Drop Tower"]]}], "indoor_chance": 0.9, "scav_budget": 23, "raider_budget": 7, "scav_interval_min": 25.0, "scav_interval_max": 40.0, "raider_times": PackedFloat32Array(200, 200, 400, 400, 540), "min_distance_from_player": 40.0}
 metadata/raid = {"raid_time": 720.0}
 metadata/look = "res://assets/looks/late_afternoon.tres"
 metadata/minimap = {"size": 360, "offset": -180, "buildings": PackedFloat32Array(321.5, 160, 328.5, 166, 334, 314, 346, 324, 18, 90, 26, 104, 18, 246, 26, 260, 4, 90, 26, 260, 44, 66, 52, 80, 29.5, 62, 44, 84, 156, 300, 174, 311, 186, 297, 194, 311, 194.3, 300, 204, 311, 156, 196, 172, 206, 188, 196, 204, 206, 160, 146, 168, 160, 134, 252, 152, 266, 98, 248, 112, 260, 82, 238, 96, 248, 140, 218, 158, 230, 151, 240, 165, 250, 166, 226, 194, 248, 196, 271, 208, 277, 212, 257, 224, 263, 228, 246, 238, 252, 238, 228, 244, 239, 222, 288, 232, 293, 248, 266, 255, 274, 256, 244, 261, 252, 206, 292, 214, 297, 256, 194, 274, 205, 206, 212, 232, 228, 132, 110, 140, 116, 216, 180, 224, 186, 104, 192, 112, 198, 126, 316, 134, 322, 220, 318, 228, 324, 36, 206, 76, 246, 62, 178, 70, 183, 114, 143, 122, 157, 98, 127, 122, 143, 48, 46, 56, 60, 176, 75, 184, 89, 176, 75, 184, 89, 284, 184, 306, 192, 288, 161, 296, 175, 222, 108.5, 258, 132.5, 252, 38, 284, 62, 290, 36, 324, 62, 250, 72, 278, 104, 286, 74, 294, 88, 286, 74, 324, 100, 304, 248, 312, 262, 266, 292, 288, 301, 296, 286, 312, 300, 296, 132, 314, 146, 31, 140, 39, 146, 31, 250, 39, 256), "yards": PackedFloat32Array(0, 330, 360, 360, 244, 28, 328, 108), "woods": PackedFloat32Array(), "roads": [PackedVector2Array(180, 296, 150, 285, 120, 262, 112, 232, 128, 205, 160, 188), PackedVector2Array(180, 296, 215, 282, 245, 262, 252, 232, 232, 205, 200, 188), PackedVector2Array(112, 232, 80, 232, 80, 203, 45, 203, 45, 140, 70, 110), PackedVector2Array(252, 232, 295, 222, 318, 180, 318, 130, 290, 118), PackedVector2Array(180, 162, 180, 120), PackedVector2Array(162, 170, 120, 140, 90, 126), PackedVector2Array(198, 170, 240, 145, 290, 118), PackedVector2Array(70, 110, 110, 60, 180, 42, 240, 48, 244, 67), PackedVector2Array(244, 67, 326, 67), PackedVector2Array(282, 67, 282, 118, 290, 118), PackedVector2Array(128, 205, 80, 228), PackedVector2Array(232, 205, 295, 222), PackedVector2Array(180, 311, 180, 330), PackedVector2Array(0, 11, 360, 11)], "road_widths": PackedFloat32Array(7, 7, 5, 5, 6, 5, 5, 5, 6, 5, 4, 4, 10, 18), "seas": PackedFloat32Array(330, 120, 360, 308), "labels": [["BUS LOOP", 40, 352, 0], ["PARKING", 260, 345, 1], ["LAKE", 345, 220, 1], ["BOATS", 342, 178, 0], ["FLUME OUT", 343, 287, 0], ["RESORT HOTEL", 15, 175, 1], ["MONORAIL", 38, 56, 0], ["MAIN GATE", 180, 318, 1], ["THE HUB", 180, 158, 1], ["STAFF TUNNEL", 164, 142, 0], ["FRONTIER STREET", 128, 296, 1], ["THEATER", 180, 252, 0], ["THE MIDWAY", 236, 282, 1], ["HAUNTED HOUSE", 56, 250, 0], ["GO-KARTS", 76, 147, 0], ["MINI GOLF", 59, 296, 0], ["COASTER", 108, 100, 1], ["LIFT HILL", 52, 40, 0], ["DROP TOWER", 180, 100, 1], ["SKY WHEEL", 268, 196, 1], ["STUNT ARENA", 240, 104, 0], ["BACKLOT", 286, 34, 1], ["CONTROL ROOM", 268, 36, 0], ["SPLASH ZONE", 293, 228, 1]]}
@@ -1153,111 +1153,744 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 50, 0.1, 60)
 metadata/zone = "Midway"
 
 [node name="EnemySpawn14" type="Marker3D" parent="EnemySpawns"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -100, 0.1, -65)
-metadata/zone = "Coaster"
-
-[node name="EnemySpawn15" type="Marker3D" parent="EnemySpawns"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -70, 0.1, -120)
-metadata/zone = "Coaster"
-
-[node name="EnemySpawn16" type="Marker3D" parent="EnemySpawns"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 0.1, -68)
-metadata/zone = "Coaster"
-
-[node name="EnemySpawn17" type="Marker3D" parent="EnemySpawns"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -80, 0.1, -30)
-metadata/zone = "Coaster"
-
-[node name="EnemySpawn18" type="Marker3D" parent="EnemySpawns"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 0.1, -120)
-metadata/zone = "Coaster"
-
-[node name="EnemySpawn19" type="Marker3D" parent="EnemySpawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -139, 0.1, 31)
 metadata/zone = "Haunted"
 
-[node name="EnemySpawn20" type="Marker3D" parent="EnemySpawns"]
+[node name="EnemySpawn15" type="Marker3D" parent="EnemySpawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -109, 0.1, 63.5)
 metadata/zone = "Haunted"
 
-[node name="EnemySpawn21" type="Marker3D" parent="EnemySpawns"]
+[node name="EnemySpawn16" type="Marker3D" parent="EnemySpawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -129, 0.1, 58.5)
 metadata/zone = "Haunted"
 
-[node name="EnemySpawn22" type="Marker3D" parent="EnemySpawns"]
+[node name="EnemySpawn17" type="Marker3D" parent="EnemySpawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 95, 0.1, 65)
 metadata/zone = "Splash"
 
-[node name="EnemySpawn23" type="Marker3D" parent="EnemySpawns"]
+[node name="EnemySpawn18" type="Marker3D" parent="EnemySpawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 138, 0.1, 60)
 metadata/zone = "Splash"
 
-[node name="EnemySpawn24" type="Marker3D" parent="EnemySpawns"]
+[node name="EnemySpawn19" type="Marker3D" parent="EnemySpawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 116, 0.1, 95)
 metadata/zone = "Splash"
 
-[node name="EnemySpawn25" type="Marker3D" parent="EnemySpawns"]
+[node name="EnemySpawn20" type="Marker3D" parent="EnemySpawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 138, 0.1, 30)
 metadata/zone = "Splash"
 
-[node name="EnemySpawn26" type="Marker3D" parent="EnemySpawns"]
+[node name="EnemySpawn21" type="Marker3D" parent="EnemySpawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -166, 0.1, 0)
 metadata/zone = "Hotel"
 
-[node name="EnemySpawn27" type="Marker3D" parent="EnemySpawns"]
+[node name="EnemySpawn22" type="Marker3D" parent="EnemySpawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -158, 0.1, -60)
 metadata/zone = "Hotel"
 
-[node name="EnemySpawn28" type="Marker3D" parent="EnemySpawns"]
+[node name="EnemySpawn23" type="Marker3D" parent="EnemySpawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -172, 0.1, 50)
 metadata/zone = "Hotel"
 
-[node name="EnemySpawn29" type="Marker3D" parent="EnemySpawns"]
+[node name="EnemySpawn24" type="Marker3D" parent="EnemySpawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -154, 0.1, 90)
 metadata/zone = "Hotel"
 
-[node name="EnemySpawn30" type="Marker3D" parent="EnemySpawns"]
+[node name="EnemySpawn25" type="Marker3D" parent="EnemySpawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 80, 0.1, -113)
 metadata/zone = "Backlot"
 
-[node name="EnemySpawn31" type="Marker3D" parent="EnemySpawns"]
+[node name="EnemySpawn26" type="Marker3D" parent="EnemySpawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 128, 0.1, -114)
 metadata/zone = "Backlot"
 
-[node name="EnemySpawn32" type="Marker3D" parent="EnemySpawns"]
+[node name="EnemySpawn27" type="Marker3D" parent="EnemySpawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 102, 0.1, -90)
 metadata/zone = "Backlot"
 
-[node name="EnemySpawn33" type="Marker3D" parent="EnemySpawns"]
+[node name="EnemySpawn28" type="Marker3D" parent="EnemySpawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 84, 0.1, -100)
 metadata/zone = "Backlot"
 
-[node name="EnemySpawn34" type="Marker3D" parent="EnemySpawns"]
+[node name="EnemySpawn29" type="Marker3D" parent="EnemySpawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 125, 0.1, -130.5)
 metadata/zone = "Backlot"
 
-[node name="EnemySpawn35" type="Marker3D" parent="EnemySpawns"]
+[node name="EnemySpawn30" type="Marker3D" parent="EnemySpawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 0.1, 112)
 metadata/zone = "Gate"
 
-[node name="EnemySpawn36" type="Marker3D" parent="EnemySpawns"]
+[node name="EnemySpawn31" type="Marker3D" parent="EnemySpawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 0.1, 112)
 metadata/zone = "Gate"
 
-[node name="EnemySpawn37" type="Marker3D" parent="EnemySpawns"]
+[node name="EnemySpawn32" type="Marker3D" parent="EnemySpawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 138)
 metadata/zone = "Gate"
 
+[node name="EnemySpawn33" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.4, 0.1, 20.7)
+metadata/zone = "Hub"
+metadata/building = "Food Court West"
+metadata/indoor = true
+
+[node name="EnemySpawn34" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21.9, 0.1, 24.6)
+metadata/zone = "Hub"
+metadata/building = "Food Court West"
+metadata/indoor = true
+
+[node name="EnemySpawn35" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.2, 0.1, 24.6)
+metadata/zone = "Hub"
+metadata/building = "Food Court West"
+metadata/indoor = true
+
+[node name="EnemySpawn36" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.6, 0.1, 20.7)
+metadata/zone = "Hub"
+metadata/building = "Food Court East"
+metadata/indoor = true
+
+[node name="EnemySpawn37" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.1, 0.1, 24.6)
+metadata/zone = "Hub"
+metadata/building = "Food Court East"
+metadata/indoor = true
+
 [node name="EnemySpawn38" type="Marker3D" parent="EnemySpawns"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -135, 0.1, -20)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21.8, 0.1, 24.6)
+metadata/zone = "Hub"
+metadata/building = "Food Court East"
+metadata/indoor = true
 
 [node name="EnemySpawn39" type="Marker3D" parent="EnemySpawns"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 138, 0.1, -30)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.2, 0.1, 55.9)
+metadata/zone = "Hub"
+metadata/building = "Theater"
+metadata/indoor = true
 
 [node name="EnemySpawn40" type="Marker3D" parent="EnemySpawns"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0.1, -138)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.8, 0.1, 66.3)
+metadata/zone = "Hub"
+metadata/building = "Theater"
+metadata/indoor = true
 
 [node name="EnemySpawn41" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.9, 0.1, 66.3)
+metadata/zone = "Hub"
+metadata/building = "Theater"
+metadata/indoor = true
+
+[node name="EnemySpawn42" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.8, 0.1, 48.1)
+metadata/zone = "Hub"
+metadata/building = "Theater"
+metadata/indoor = true
+
+[node name="EnemySpawn43" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.9, 0.1, 48.1)
+metadata/zone = "Hub"
+metadata/building = "Theater"
+metadata/indoor = true
+
+[node name="EnemySpawn44" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -37.4, 0.1, 79.3)
+metadata/zone = "Frontier"
+metadata/building = "Saloon"
+metadata/indoor = true
+
+[node name="EnemySpawn45" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -29.6, 0.1, 74.1)
+metadata/zone = "Frontier"
+metadata/building = "Saloon"
+metadata/indoor = true
+
+[node name="EnemySpawn46" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -29.6, 0.1, 84.5)
+metadata/zone = "Frontier"
+metadata/building = "Saloon"
+metadata/indoor = true
+
+[node name="EnemySpawn47" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -43.9, 0.1, 74.1)
+metadata/zone = "Frontier"
+metadata/building = "Saloon"
+metadata/indoor = true
+
+[node name="EnemySpawn48" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -74.7, 0.1, 74)
+metadata/zone = "Frontier"
+metadata/building = "Sheriff"
+metadata/indoor = true
+
+[node name="EnemySpawn49" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -79.9, 0.1, 70.1)
+metadata/zone = "Frontier"
+metadata/building = "Sheriff"
+metadata/indoor = true
+
+[node name="EnemySpawn50" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -79.9, 0.1, 77.9)
+metadata/zone = "Frontier"
+metadata/building = "Sheriff"
+metadata/indoor = true
+
+[node name="EnemySpawn51" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -90.7, 0.1, 62.7)
+metadata/zone = "Frontier"
+metadata/building = "Arcade"
+metadata/indoor = true
+
+[node name="EnemySpawn52" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -85.7, 0.1, 66.6)
+metadata/zone = "Frontier"
+metadata/building = "Arcade"
+metadata/indoor = true
+
+[node name="EnemySpawn53" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -85.5, 0.1, 60.1)
+metadata/zone = "Frontier"
+metadata/building = "Arcade"
+metadata/indoor = true
+
+[node name="EnemySpawn54" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -31.4, 0.1, 44)
+metadata/zone = "Frontier"
+metadata/building = "Photo Studio"
+metadata/indoor = true
+
+[node name="EnemySpawn55" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -23.6, 0.1, 47.9)
+metadata/zone = "Frontier"
+metadata/building = "Photo Studio"
+metadata/indoor = true
+
+[node name="EnemySpawn56" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -23.7, 0.1, 40.1)
+metadata/zone = "Frontier"
+metadata/building = "Photo Studio"
+metadata/indoor = true
+
+[node name="EnemySpawn57" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -37.9, 0.1, 40.1)
+metadata/zone = "Frontier"
+metadata/building = "Photo Studio"
+metadata/indoor = true
+
+[node name="EnemySpawn58" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21.7, 0.1, 64.7)
+metadata/zone = "Frontier"
+metadata/building = "Candy Shop"
+metadata/indoor = true
+
+[node name="EnemySpawn59" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.5, 0.1, 68.6)
+metadata/zone = "Frontier"
+metadata/building = "Candy Shop"
+metadata/indoor = true
+
+[node name="EnemySpawn60" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -26.9, 0.1, 68.6)
+metadata/zone = "Frontier"
+metadata/building = "Candy Shop"
+metadata/indoor = true
+
+[node name="EnemySpawn61" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 84.6, 0.1, 20)
+metadata/zone = "Midway"
+metadata/building = "Prize Shop"
+metadata/indoor = true
+
+[node name="EnemySpawn62" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 92.3, 0.1, 16.1)
+metadata/zone = "Midway"
+metadata/building = "Prize Shop"
+metadata/indoor = true
+
+[node name="EnemySpawn63" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 77.2, 0.1, 21.2)
+metadata/zone = "Midway"
+metadata/building = "Prize Shop"
+metadata/indoor = true
+
+[node name="EnemySpawn64" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 91.1, 0.1, 22.6)
+metadata/zone = "Midway"
+metadata/building = "Prize Shop"
+metadata/indoor = true
+
+[node name="EnemySpawn65" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.4, 0.1, 124.7)
+metadata/zone = "Gate"
+metadata/building = "Gift Shop"
+metadata/indoor = true
+
+[node name="EnemySpawn66" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.6, 0.1, 128.6)
+metadata/zone = "Gate"
+metadata/building = "Gift Shop"
+metadata/indoor = true
+
+[node name="EnemySpawn67" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21.9, 0.1, 128.6)
+metadata/zone = "Gate"
+metadata/building = "Gift Shop"
+metadata/indoor = true
+
+[node name="EnemySpawn68" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.9, 0.1, 122.1)
+metadata/zone = "Gate"
+metadata/building = "Gift Shop"
+metadata/indoor = true
+
+[node name="EnemySpawn69" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.7, 0.1, 126)
+metadata/zone = "Gate"
+metadata/building = "Ticket Office"
+metadata/indoor = true
+
+[node name="EnemySpawn70" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22.6, 0.1, 122.1)
+metadata/zone = "Gate"
+metadata/building = "Ticket Office"
+metadata/indoor = true
+
+[node name="EnemySpawn71" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22.6, 0.1, 128.6)
+metadata/zone = "Gate"
+metadata/building = "Ticket Office"
+metadata/indoor = true
+
+[node name="EnemySpawn72" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -69.5, 0.1, -45.7)
+metadata/zone = "Volt"
+metadata/building = "Coaster Station"
+metadata/indoor = true
+
+[node name="EnemySpawn73" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -79.9, 0.1, -39.2)
+metadata/zone = "Volt"
+metadata/building = "Coaster Station"
+metadata/indoor = true
+
+[node name="EnemySpawn74" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -79.9, 0.1, -50.9)
+metadata/zone = "Volt"
+metadata/building = "Coaster Station"
+metadata/indoor = true
+
+[node name="EnemySpawn75" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -60.4, 0.1, -39.2)
+metadata/zone = "Volt"
+metadata/building = "Coaster Station"
+metadata/indoor = true
+
+[node name="EnemySpawn76" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -60.4, 0.1, -50.9)
+metadata/zone = "Volt"
+metadata/building = "Coaster Station"
+metadata/indoor = true
+
+[node name="EnemySpawn77" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -122.4, 0.1, 46.3)
+metadata/zone = "Haunted"
+metadata/building = "Haunted House"
+metadata/indoor = true
+
+[node name="EnemySpawn78" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -141.9, 0.1, 64.5)
+metadata/zone = "Haunted"
+metadata/building = "Haunted House"
+metadata/indoor = true
+
+[node name="EnemySpawn79" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -141.9, 0.1, 28.1)
+metadata/zone = "Haunted"
+metadata/building = "Haunted House"
+metadata/indoor = true
+
+[node name="EnemySpawn80" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -105.5, 0.1, 64.5)
+metadata/zone = "Haunted"
+metadata/building = "Haunted House"
+metadata/indoor = true
+
+[node name="EnemySpawn81" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -105.5, 0.1, 28.1)
+metadata/zone = "Haunted"
+metadata/building = "Haunted House"
+metadata/indoor = true
+
+[node name="EnemySpawn82" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -123.7, 0.1, 64.4)
+metadata/zone = "Haunted"
+metadata/building = "Haunted House"
+metadata/indoor = true
+
+[node name="EnemySpawn83" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -139.3, 0.1, 47.6)
+metadata/zone = "Haunted"
+metadata/building = "Haunted House"
+metadata/indoor = true
+
+[node name="EnemySpawn84" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -105.5, 0.1, 47.6)
+metadata/zone = "Haunted"
+metadata/building = "Haunted House"
+metadata/indoor = true
+
+[node name="EnemySpawn85" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 97.2, 0.1, 116.7)
+metadata/zone = "Splash"
+metadata/building = "First Aid"
+metadata/indoor = true
+
+[node name="EnemySpawn86" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 87.1, 0.1, 115.4)
+metadata/zone = "Splash"
+metadata/building = "First Aid"
+metadata/indoor = true
+
+[node name="EnemySpawn87" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 106.3, 0.1, 119.3)
+metadata/zone = "Splash"
+metadata/building = "First Aid"
+metadata/indoor = true
+
+[node name="EnemySpawn88" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 103.7, 0.1, 114.1)
+metadata/zone = "Splash"
+metadata/building = "First Aid"
+metadata/indoor = true
+
+[node name="EnemySpawn89" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 125.9, 0.1, 113.3)
+metadata/zone = "Splash"
+metadata/building = "Changing Rooms"
+metadata/indoor = true
+
+[node name="EnemySpawn90" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 117.2, 0.1, 117.1)
+metadata/zone = "Splash"
+metadata/building = "Changing Rooms"
+metadata/indoor = true
+
+[node name="EnemySpawn91" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 118.1, 0.1, 108.1)
+metadata/zone = "Splash"
+metadata/building = "Changing Rooms"
+metadata/indoor = true
+
+[node name="EnemySpawn92" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 129.8, 0.1, 108.1)
+metadata/zone = "Splash"
+metadata/building = "Changing Rooms"
+metadata/indoor = true
+
+[node name="EnemySpawn93" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -162.2, 0.1, -4.7)
+metadata/zone = "Hotel"
+metadata/building = "Hotel"
+metadata/indoor = true
+
+[node name="EnemySpawn94" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -167.3, 0.1, -88.8)
+metadata/zone = "Hotel"
+metadata/building = "Hotel"
+metadata/indoor = true
+
+[node name="EnemySpawn95" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -173.9, 4.1, 78.5)
+metadata/zone = "Hotel"
+metadata/building = "Hotel"
+metadata/indoor = true
+
+[node name="EnemySpawn96" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -155.7, 0.1, 38.2)
+metadata/zone = "Hotel"
+metadata/building = "Hotel"
+metadata/indoor = true
+
+[node name="EnemySpawn97" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -173.9, 4.1, -46.3)
+metadata/zone = "Hotel"
+metadata/building = "Hotel"
+metadata/indoor = true
+
+[node name="EnemySpawn98" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -173.9, 0.1, 18.7)
+metadata/zone = "Hotel"
+metadata/building = "Hotel"
+metadata/indoor = true
+
+[node name="EnemySpawn99" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -155.7, 4.1, -65.8)
+metadata/zone = "Hotel"
+metadata/building = "Hotel"
+metadata/indoor = true
+
+[node name="EnemySpawn100" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -155.7, 0.1, -29.4)
+metadata/zone = "Hotel"
+metadata/building = "Hotel"
+metadata/indoor = true
+
+[node name="EnemySpawn101" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -155.7, 0.1, 62.9)
+metadata/zone = "Hotel"
+metadata/building = "Hotel"
+metadata/indoor = true
+
+[node name="EnemySpawn102" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -173.9, 4.1, 49.9)
+metadata/zone = "Hotel"
+metadata/building = "Hotel"
+metadata/indoor = true
+
+[node name="EnemySpawn103" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -173.9, 4.1, -21.6)
+metadata/zone = "Hotel"
+metadata/building = "Hotel"
+metadata/indoor = true
+
+[node name="EnemySpawn104" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -173.9, 0.1, -71)
+metadata/zone = "Hotel"
+metadata/building = "Hotel"
+metadata/indoor = true
+
+[node name="EnemySpawn105" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -155.7, 4.1, 16.1)
+metadata/zone = "Hotel"
+metadata/building = "Hotel"
+metadata/indoor = true
+
+[node name="EnemySpawn106" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -155.7, 4.1, -47.6)
+metadata/zone = "Hotel"
+metadata/building = "Hotel"
+metadata/indoor = true
+
+[node name="EnemySpawn107" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 83.8, 0.1, -91.6)
+metadata/zone = "Backlot"
+metadata/building = "Workshop"
+metadata/indoor = true
+
+[node name="EnemySpawn108" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 96.8, 0.1, -105.9)
+metadata/zone = "Backlot"
+metadata/building = "Workshop"
+metadata/indoor = true
+
+[node name="EnemySpawn109" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 96.8, 0.1, -77.3)
+metadata/zone = "Backlot"
+metadata/building = "Workshop"
+metadata/indoor = true
+
+[node name="EnemySpawn110" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 72.1, 0.1, -105.9)
+metadata/zone = "Backlot"
+metadata/building = "Workshop"
+metadata/indoor = true
+
+[node name="EnemySpawn111" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 72.1, 0.1, -77.3)
+metadata/zone = "Backlot"
+metadata/building = "Workshop"
+metadata/indoor = true
+
+[node name="EnemySpawn112" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 88.4, 0.1, -132.1)
+metadata/zone = "Backlot"
+metadata/building = "Control Room"
+metadata/indoor = true
+
+[node name="EnemySpawn113" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 74.1, 0.1, -120.4)
+metadata/zone = "Backlot"
+metadata/building = "Control Room"
+metadata/indoor = true
+
+[node name="EnemySpawn114" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 102.7, 0.1, -120.4)
+metadata/zone = "Backlot"
+metadata/building = "Control Room"
+metadata/indoor = true
+
+[node name="EnemySpawn115" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 74.1, 0.1, -139.9)
+metadata/zone = "Backlot"
+metadata/building = "Control Room"
+metadata/indoor = true
+
+[node name="EnemySpawn116" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 102.7, 0.1, -138.6)
+metadata/zone = "Backlot"
+metadata/building = "Control Room"
+metadata/indoor = true
+
+[node name="EnemySpawn117" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 89.7, 0.1, -119.1)
+metadata/zone = "Backlot"
+metadata/building = "Control Room"
+metadata/indoor = true
+
+[node name="EnemySpawn118" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 126.4, 0.1, -131.5)
+metadata/zone = "Backlot"
+metadata/building = "Warehouse"
+metadata/indoor = true
+
+[node name="EnemySpawn119" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 142, 0.1, -119.8)
+metadata/zone = "Backlot"
+metadata/building = "Warehouse"
+metadata/indoor = true
+
+[node name="EnemySpawn120" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 142, 0.1, -141.9)
+metadata/zone = "Backlot"
+metadata/building = "Warehouse"
+metadata/indoor = true
+
+[node name="EnemySpawn121" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 112.1, 0.1, -119.8)
+metadata/zone = "Backlot"
+metadata/building = "Warehouse"
+metadata/indoor = true
+
+[node name="EnemySpawn122" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 112.1, 0.1, -141.9)
+metadata/zone = "Backlot"
+metadata/building = "Warehouse"
+metadata/indoor = true
+
+[node name="EnemySpawn123" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 129.1, 0.1, -93.5)
+metadata/zone = "Backlot"
+metadata/building = "Staff Offices"
+metadata/indoor = true
+
+[node name="EnemySpawn124" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 116.1, 4.1, -81.8)
+metadata/zone = "Backlot"
+metadata/building = "Staff Offices"
+metadata/indoor = true
+
+[node name="EnemySpawn125" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 142.1, 4.1, -81.8)
+metadata/zone = "Backlot"
+metadata/building = "Staff Offices"
+metadata/indoor = true
+
+[node name="EnemySpawn126" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 116.1, 4.1, -103.9)
+metadata/zone = "Backlot"
+metadata/building = "Staff Offices"
+metadata/indoor = true
+
+[node name="EnemySpawn127" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 142.1, 4.1, -103.9)
+metadata/zone = "Backlot"
+metadata/building = "Staff Offices"
+metadata/indoor = true
+
+[node name="EnemySpawn128" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 129.1, 4.1, -81.8)
+metadata/zone = "Backlot"
+metadata/building = "Staff Offices"
+metadata/indoor = true
+
+[node name="EnemySpawn129" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 115.2, 0.1, 7.4)
+metadata/building = "Wheel Hut"
+metadata/indoor = true
+
+[node name="EnemySpawn130" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 124.3, 0.1, 10)
+metadata/building = "Wheel Hut"
+metadata/indoor = true
+
+[node name="EnemySpawn131" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 106.1, 0.1, 10)
+metadata/building = "Wheel Hut"
+metadata/indoor = true
+
+[node name="EnemySpawn132" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 124.6, 0.1, -40.7)
+metadata/building = "Shooting Gallery"
+metadata/indoor = true
+
+[node name="EnemySpawn133" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 132.4, 0.1, -44.6)
+metadata/building = "Shooting Gallery"
+metadata/indoor = true
+
+[node name="EnemySpawn134" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 118.1, 0.1, -45.9)
+metadata/building = "Shooting Gallery"
+metadata/indoor = true
+
+[node name="EnemySpawn135" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 125.9, 0.1, -45.9)
+metadata/building = "Shooting Gallery"
+metadata/indoor = true
+
+[node name="EnemySpawn136" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0.1, -103.5)
+metadata/zone = "Volt"
+metadata/building = "Drop Tower"
+metadata/indoor = true
+
+[node name="EnemySpawn137" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0.1, -103.5)
+metadata/zone = "Volt"
+metadata/building = "Drop Tower"
+metadata/indoor = true
+
+[node name="EnemySpawn138" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0.1, -92.5)
+metadata/zone = "Volt"
+metadata/building = "Drop Tower"
+metadata/indoor = true
+
+[node name="EnemySpawn139" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0.1, -92.5)
+metadata/zone = "Volt"
+metadata/building = "Drop Tower"
+metadata/indoor = true
+
+[node name="EnemySpawn140" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -130, 0.1, -132)
+metadata/zone = "Volt"
+metadata/building = "Lift Hill"
+metadata/indoor = true
+
+[node name="EnemySpawn141" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -126, 0.1, -132)
+metadata/zone = "Volt"
+metadata/building = "Lift Hill"
+metadata/indoor = true
+
+[node name="EnemySpawn142" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -130, 0.1, -122)
+metadata/zone = "Volt"
+metadata/building = "Lift Hill"
+metadata/indoor = true
+
+[node name="EnemySpawn143" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -135, 0.1, -20)
+
+[node name="EnemySpawn144" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 138, 0.1, -30)
+
+[node name="EnemySpawn145" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0.1, -138)
+
+[node name="EnemySpawn146" type="Marker3D" parent="EnemySpawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60, 0.1, 120)
 
 [node name="Perch1" type="Marker3D" parent="EnemySpawns"]
@@ -1333,3 +1966,27 @@ metadata/face = Vector3(0, 0, 1)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 21.3, -102.5)
 metadata/volt_spot = "low"
 metadata/face = Vector3(1, 0, 0)
+
+[node name="VoltGuardSpot1" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 42.3, -103.4)
+metadata/volt_guard = 0
+
+[node name="VoltGuardSpot2" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 42.3, -103.4)
+metadata/volt_guard = 0
+
+[node name="VoltGuardSpot3" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 42.3, -101.4)
+metadata/volt_guard = 0
+
+[node name="VoltGuardSpot4" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 21.3, -103.2)
+metadata/volt_guard = 1
+
+[node name="VoltGuardSpot5" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 21.3, -103.2)
+metadata/volt_guard = 1
+
+[node name="VoltGuardSpot6" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.5, 21.3, -102.5)
+metadata/volt_guard = 1

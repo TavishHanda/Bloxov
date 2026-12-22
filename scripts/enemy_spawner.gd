@@ -38,6 +38,9 @@ extends Node3D
 ## rather than outside (0.12.23, owner: some AI inside, so you have to clear buildings; 0.20.14: 2 in 3, and they
 ## patrol that building's rooms, see Scav.indoor_rooms).
 @export_range(0.0, 1.0) var indoor_chance := 0.67
+## This map's AI keep under a roof (0.40.66, owner: the park is a sniper haven): see ScavBase.shelter. Each gets the
+## insides (markers with metadata `building`) of its zone's buildings; one with no zone gets every building.
+@export var shelter := false
 ## Sniper scavs at the start (Scavs 2.0, owner): each on its own perch, picked from the markers with metadata
 ## `perch` (high spots: roofs, the bell tower), preferring perches no player is in sight of. They don't count
 ## toward the scav budget.
@@ -54,6 +57,13 @@ extends Node3D
 ## The map's own look for its AI (0.35.34, owner: Riptide's scavs are Deckhands and its Raiders Exion Troopers):
 ## {"scav": scene path, "raider": scene path}. Same AI, other clothes and names.
 @export var looks := {}
+## A boss's soldiers (0.40.66, the park's troops round Volt's tower, owner approved): [{"scene", "zone", "posts":
+## [[when (seconds into the raid), building], ...]}]. One comes in per post, in that building or, with no hidden spot
+## there, anywhere in the zone. Not part of the budgets.
+@export var troops: Array = []
+var troops_spawned := 0
+## The posts still to come: [when, scene, zone name, building].
+var _posts: Array[Array] = []
 ## Keys this map's scavs sometimes carry (0.38.7, Riptide's Impound Key): {item id: chance per scav}.
 @export var scav_keys := {}
 
@@ -102,6 +112,9 @@ func _ready() -> void:
 		enemy_scene = load(String(looks["scav"])) as PackedScene
 	if looks.has("raider"):
 		raider_scene = load(String(looks["raider"])) as PackedScene
+	for crew: Dictionary in troops:
+		for post: Array in crew["posts"]:
+			_posts.append([float(post[0]), load(String(crew["scene"])), String(crew["zone"]), String(post[1])])
 	var all_bosses := ([boss] if not boss.is_empty() else []) + bosses
 	var back := SoloRaid.returning
 	if not back.is_empty():   # (0.40.63: a raid that's already under way)
@@ -318,12 +331,37 @@ func _spawn_perch_boss(b: Dictionary) -> void:
 		var guard := (load(String(b["guard_scene"])) as PackedScene).instantiate() as Scav
 		get_parent().add_child(guard)
 		guard.body_name = String(names[i]) if i < names.size() else the_boss.body_name + "'s Guard"
+		guard.shelter = shelter
 		guards.append(guard)
+	# (0.40.66: his guards up on the tower with him, each keeping to the "volt_guard" markers with its number)
+	var posted: Array[Scav] = []
+	var guns: Array = b.get("tower_guards", [])
+	for i in guns.size():
+		var rooms: Array[Vector3] = []
+		for child in get_children():
+			if child is Marker3D and int(child.get_meta("volt_guard", -1)) == i:
+				rooms.append((child as Marker3D).global_position)
+		if rooms.is_empty():
+			continue
+		var guard := (load(String(b["tower_guard_scene"])) as PackedScene).instantiate() as Scav
+		guard.loadout = String(guns[i])
+		get_parent().add_child(guard)
+		guard.global_position = on_floor(rooms[0])
+		guard.home_center = rooms[0]
+		guard.home_radius = 9.0
+		guard.home_height = 4.0
+		guard.stays_home = true
+		guard.leash = 8.0
+		guard.shelter = true
+		guard.shelter_buildings = [rooms]
+		guard.indoor_rooms = rooms
+		posted.append(guard)
 	var patrol: Array[Marker3D] = []   # (0.40.21: his patrol on his home tower)
 	for child in get_children():
 		if child is Marker3D and child.has_meta("volt_spot"):
 			patrol.append(child as Marker3D)
 	the_boss.call("take_perches", perches, start, guards, patrol)
+	the_boss.call("take_tower_guards", posted)
 
 
 ## Raid start with zones: each zone's own scavs and Raiders, then the roamers.
@@ -335,6 +373,7 @@ func _spawn_zones() -> void:
 		for i in int(zone.get("scavs", 0)):
 			if scavs_spawned < scav_budget:
 				_spawn(enemy_scene, zone)
+	_send_troops()
 	for i in roamers:
 		if scavs_spawned < scav_budget:
 			_spawn(enemy_scene, {})
@@ -342,6 +381,21 @@ func _spawn_zones() -> void:
 
 func _physics_process(delta: float) -> void:
 	tick(delta)
+
+
+## Troops whose time has come go to their posts; one with no hidden spot waits a few seconds and tries again.
+func _send_troops() -> void:
+	for post in _posts.duplicate():
+		if _elapsed < float(post[0]):
+			continue
+		var zone := {"name": post[2]}
+		for z in zones:
+			if z.get("name", "") == post[2]:
+				zone = z
+		if _spawn(post[1], zone, false, post[3]) or _spawn(post[1], zone, false):
+			_posts.erase(post)
+		else:
+			post[0] = _elapsed + RETRY_WAIT
 
 
 ## Advances the raid clock by `delta` seconds and spawns whatever is due (the smoke test calls this directly).
@@ -360,6 +414,8 @@ func tick(delta: float) -> void:
 	# (AI PMCs, 0.36.2, aren't the spawner's: they never take a scav's or Raider's place)
 	if RaidScope.nodes(self, &"enemies").filter(func(e: Node) -> bool: return not e.get("loner")).size() >= max_alive:
 		return
+	if not _posts.is_empty():
+		_send_troops()
 	# (0.40.28: a spawn with no safe spot looks again in a few seconds, not every frame, and a Raider still waiting
 	# for a spot no longer holds up the scavs' arrivals.)
 	if zones.is_empty():
@@ -408,15 +464,17 @@ func _trickle_zone(kind: String) -> Dictionary:
 
 
 ## Spawns one enemy (plus maybe a Raider partner). `zone` = {} for no zone: it roams the whole map (with zones
-## set, a roamer). `duo` false = never brings a Raider partner (a zone's start count is exact).
-func _spawn(scene: PackedScene, zone: Dictionary = {}, duo := true) -> bool:
+## set, a roamer). `building`: only that building's spots. `duo` false = never brings a Raider partner (a zone's start count is exact).
+func _spawn(scene: PackedScene, zone: Dictionary = {}, duo := true, building := "") -> bool:
 	if scene == null:
 		return false
 	var players := RaidScope.nodes(self, &"player")
 	var zone_name := String(zone.get("name", ""))
 	var candidates: Array[Marker3D] = []
 	for child in get_children():
-		if not child is Marker3D or child.get_meta("perch", false) or child.get_meta("boss_start", false):
+		if not child is Marker3D or child.get_meta("perch", false) or child.get_meta("boss_start", false) or child.has_meta("volt_guard"):
+			continue
+		if building != "" and String(child.get_meta("building", "")) != building:
 			continue
 		if zone_name != "" and String(child.get_meta("zone", "")) != zone_name:
 			continue
@@ -461,6 +519,9 @@ func _spawn(scene: PackedScene, zone: Dictionary = {}, duo := true) -> bool:
 		enemy.home_edge = float(zone.get("edge", 0.0))
 	if picked.has_meta("building"):
 		enemy.indoor_rooms = building_rooms(String(picked.get_meta("building")))
+	if shelter:
+		enemy.shelter = true
+		enemy.shelter_buildings = zone_buildings(zone_name)
 	if scene == raider_scene:
 		raiders_spawned += 1
 		# Sometimes a duo: a partner right next to it that follows it around.
@@ -474,7 +535,12 @@ func _spawn(scene: PackedScene, zone: Dictionary = {}, duo := true) -> bool:
 			partner.home_height = enemy.home_height
 			partner.home_avoid = enemy.home_avoid
 			partner.home_edge = enemy.home_edge
+			partner.shelter = enemy.shelter
+			partner.shelter_buildings = enemy.shelter_buildings
+			partner.indoor_rooms = enemy.indoor_rooms
 			raiders_spawned += 1
+	elif scene != enemy_scene:
+		troops_spawned += 1
 	else:
 		scavs_spawned += 1
 		for id in scav_keys:
@@ -490,6 +556,15 @@ func building_rooms(building: String) -> Array[Vector3]:
 		if child is Marker3D and String(child.get_meta("building", "")) == building:
 			rooms.append((child as Marker3D).global_position)
 	return rooms
+
+
+## The room spots of every building in zone `zone_name` ("": every building on the map), a list for each.
+func zone_buildings(zone_name: String) -> Array:
+	var names := {}
+	for child in get_children():
+		if child is Marker3D and child.has_meta("building") and (zone_name == "" or String(child.get_meta("zone", "")) == zone_name):
+			names[String(child.get_meta("building"))] = true
+	return names.keys().map(func(title: String) -> Array[Vector3]: return building_rooms(title))
 
 
 ## A spot `offset` from `origin` (a spawn point) with room to stand: same floor, nothing in the way, a clear line

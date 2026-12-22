@@ -91,19 +91,22 @@ func _set_up() -> Dictionary:
 	var far: bool = opt["boss"] == "volt"
 	var spot := Vector3.INF
 	var hide := Vector3.INF
+	# (Volt stands back from the rail, out of sight from below, 0.40.66: a spot one of his lookouts sees from the rail)
+	var looks: Array = (boss as Volt).tower_spots.filter(func(m: Marker3D) -> bool: return Volt.kind_of(m) == "look") if far else []
 	for i in 1500:
 		var r := randf_range(60.0, 125.0) if far else randf_range(12.0, 25.0)
 		var from := boss.global_position
 		if far:
 			from.y = 0.0
 		var at := AINav.closest(boss, from + Vector3(r, 0, 0).rotated(Vector3.UP, randf() * TAU))
-		if at == Vector3.ZERO or absf(at.y - from.y) > 3.0 or not _clear(boss, at + Vector3(0, 1.6, 0), boss.global_position + Vector3(0, 1.65, 0)):
+		var stands := boss.global_position if not far else (boss as Volt)._rail_spot(looks.pick_random())
+		if at == Vector3.ZERO or absf(at.y - from.y) > 3.0 or not _clear(boss, at + Vector3(0, 1.6, 0), stands + Vector3(0, 1.65, 0)):
 			continue
 		if opt["player"] == "peek":
 			hide = Vector3.INF
 			for j in 24:
 				var h := AINav.closest(boss, at + Vector3(randf_range(1.5, 4.0), 0, 0).rotated(Vector3.UP, randf() * TAU))
-				if h != Vector3.ZERO and h.distance_to(at) < 5.0 and not _clear(boss, h + Vector3(0, 1.6, 0), boss.global_position + Vector3(0, 1.65, 0)):
+				if h != Vector3.ZERO and h.distance_to(at) < 5.0 and not _clear(boss, h + Vector3(0, 1.6, 0), stands + Vector3(0, 1.65, 0)):
 					hide = h
 					break
 			if hide == Vector3.INF:
@@ -115,7 +118,10 @@ func _set_up() -> Dictionary:
 		return {}
 	var duel := {"world": world, "boss": boss, "spot": spot, "hide": hide, "at": spot, "t": 0.0, "next": 0.5, "first_hit": -1.0,
 		"shots": 0, "first_shot": -1.0, "hits": 0, "hurt": 0.0, "seen": 0.0, "away": 0.0, "longest_quiet": 0.0, "last_shot": 0.0,
-		"over": "", "hp": 100.0, "states": {}, "landed": 0, "run_shots": 0, "run_time": 0.0}
+		"over": "", "hp": 100.0, "states": {}, "landed": 0, "run_shots": 0, "run_time": 0.0,
+		"still": 0.0, "still_most": 0.0, "still_at": Vector3.INF, "view": 0.0, "view_most": 0.0}
+	if far:
+		boss._alert(spot)   # (he's onto the player from the start)
 	boss.fired.connect(func(_end: Vector3) -> void:
 		duel["shots"] += 1
 		if duel["first_hit"] >= 0.0:
@@ -161,6 +167,14 @@ func _step(duel: Dictionary) -> void:
 	world.update_proxy(1, [duel["at"], 0.0, 0.0, 0.0, 0])
 	var eye: Vector3 = duel["at"] + Vector3(0, 1.6, 0)
 	var visible := _clear(boss, eye, boss.global_position + Vector3(0, 1.1, 0)) or _clear(boss, eye, boss.global_position + Vector3(0, 1.65, 0))
+	# (how long he stays in the player's sight at one go, and standing on one spot, half a meter round)
+	duel["view"] = duel["view"] + 1.0 / 60.0 if visible else 0.0
+	duel["view_most"] = maxf(duel["view_most"], duel["view"])
+	if not visible or boss.global_position.distance_to(duel["still_at"]) > 0.5:
+		duel["still_at"] = boss.global_position
+		duel["still"] = 0.0
+	duel["still"] += 1.0 / 60.0
+	duel["still_most"] = maxf(duel["still_most"], duel["still"])
 	if duel["first_hit"] >= 0.0:
 		if visible:
 			duel["seen"] += 1.0 / 60.0
@@ -211,6 +225,7 @@ func _report(results: Array[Dictionary]) -> void:
 	print("  you won %d, lost %d, neither %d; your hits on him %.1f" % [results.filter(func(d: Dictionary) -> bool: return d["over"] == "won").size(),
 		results.filter(func(d: Dictionary) -> bool: return d["over"] == "lost").size(),
 		results.filter(func(d: Dictionary) -> bool: return d["over"] == "").size(), sum.call("hits") / n])
+	print("  longest in your view at one go %.1f s, of it on one spot %.1f s" % [sum.call("view_most") / n, sum.call("still_most") / n])
 	print("  running to cover: %.1f s per run, %.1f shots on the way" % [sum.call("run_time") / n, sum.call("run_shots") / n])
 	var keys := states.keys()
 	keys.sort_custom(func(a: String, b: String) -> bool: return states[a] > states[b])

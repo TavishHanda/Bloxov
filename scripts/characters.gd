@@ -38,6 +38,7 @@ const BOUNTY_RANKS: Array[float] = [1.0, 1.5, 2.0]
 ## an AI PMC is a PMC, there to fill the lobby).
 const KIND_OF := {"scav": "scav", "sniper": "scav", "deckhand": "scav", "raider": "raider", "trooper": "raider",
 	"guard_riptide": "raider", "boss_ace": "raider", "boss_orbit": "raider", "boss": "boss", "boss_raijin": "boss", "boss_volt": "boss", "spotter_volt": "raider",
+	"troop_volt": "raider", "guard_volt": "raider",
 	"player": "pmc", "pmc_ai": "pmc", "bloxov_ai": "pmc"}
 
 ## The two starters: a new player picks one for free; the other unlocks for STARTER_PRICE (owner, 2026-11-20).
@@ -134,7 +135,7 @@ static var last_raid := {}
 
 ## A new state: no starter picked yet (VEGA stands in until the player picks, `pick_starter`).
 static func fresh() -> Dictionary:
-	return {"selected": "vega", "unlocked": ["vega"], "picked": false, "skins": {}, "chars": {}, "points_v": POINTS_VERSION}
+	return {"selected": "vega", "unlocked": ["vega"], "picked": false, "skins": {}, "gun_skins": {}, "chars": {}, "points_v": POINTS_VERSION}
 
 
 static func _num(value: Variant) -> bool:
@@ -171,6 +172,7 @@ static func clean(data: Variant) -> Dictionary:
 		for id: Variant in data["skins"]:
 			if id is String and SKINS.has(id) and (SKINS[id] as Array).has(data["skins"][id]):
 				out["skins"][id] = data["skins"][id]
+	out["gun_skins"] = GunSkins.clean(data.get("gun_skins"))
 	var pick: Variant = data.get("selected")
 	out["selected"] = pick if pick is String and unlocked.has(pick) else str(unlocked[0])
 	# 0.37.0-0.38.1 kept expedition points for the whole account; since 0.38.2 each character has its own (owner).
@@ -546,20 +548,22 @@ static func hold_steady_cut(prone: bool, crouching: bool) -> float:
 
 
 ## Online: what others need to know about our character, after the look's digits: its index and how far our steps
-## carry (percent - 50, two digits). The server checks it (clean_tag) before passing it on.
+## carry (percent - 50, two digits), its skin, then the gun skins (GunSkins). The server checks it (clean_tag) before passing it on.
 static func net_tag(state: Dictionary) -> String:
 	var id := str(state.get("selected", "vega"))
 	if not LIST.has(id):
 		id = "vega"
 	var steps := float(multipliers(state, id).get("steps", 1.0))
-	return "%d%02d%d" % [ORDER.find(id), clampi(roundi(steps * 100.0) - 50, 0, 99), maxi((SKINS[id] as Array).find(skin_of(state, id)), 0)]
+	return "%d%02d%d" % [ORDER.find(id), clampi(roundi(steps * 100.0) - 50, 0, 99), maxi((SKINS[id] as Array).find(skin_of(state, id)), 0)] \
+		+ GunSkins.to_tag(GunSkins.worn(state, owned_skins()))
 
 
 ## A tag from the network, kept only if it's possible: a real character and steps no quieter than the quietest
 ## anyone can be (a made-up tag can't make you silent).
-## Since 0.39 a fourth digit is the skin.
+## Since 0.39 a fourth digit is the skin; what follows it is the gun skins' (0.40.65, GunSkins), not kept here.
 static func clean_tag(tag: String) -> String:
-	if tag.length() < 3 or tag.length() > 4 or not tag.is_valid_int():
+	tag = tag.left(GunSkins.CHARACTER_TAG)
+	if tag.length() < 3 or not tag.is_valid_int():
 		return ""
 	var index := int(tag[0])
 	var steps := clampi(int(tag.substr(1, 2)), 0, 99)

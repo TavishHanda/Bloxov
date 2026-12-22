@@ -58,6 +58,8 @@ func hear_noise(pos: Vector3, radius: float, gunshot := false) -> void:
 		return
 	if stays_home and not _near_home(pos):
 		return
+	if _keeps_in_from(pos):
+		return
 	if radius >= alarm_noise and uses_fight_budget and not _is_responding() and _responders() >= max_responders:
 		_hold_alert(pos)
 		return
@@ -80,6 +82,40 @@ func hear_noise(pos: Vector3, radius: float, gunshot := false) -> void:
 	_set_investigate_limit()
 	if radius >= alarm_noise:
 		_alarmed = true
+
+
+## Trouble at `pos` that a sheltering AI (`shelter`) doesn't walk out to: inside, it watches that way; outside, it goes
+## on running to its building, quicker to spot anyone.
+func _keeps_in_from(pos: Vector3) -> bool:
+	if not shelter or _flat(pos - global_position).length() <= SHELTER_RANGE:
+		return false
+	if _in_the_open():
+		_wary_left = wary_time
+	else:
+		_hold_alert(pos)
+	return true
+
+
+## No roof over it (only partly under one counts as out). Looked at a few times a second, only when asked.
+var _open_now := false
+var _open_checked := -1.0
+func _in_the_open() -> bool:
+	if _open_checked >= 0.0 and absf(_alive_time - _open_checked) < 0.3:
+		return _open_now
+	_open_checked = _alive_time
+	_open_now = false
+	var space := get_world_3d().direct_space_state
+	for off: Vector3 in [Vector3.ZERO, Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
+		var from := global_position + Vector3(0, 1.2, 0) + off
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3(0, 12, 0), 1)).is_empty():
+			_open_now = true
+			break
+	return _open_now
+
+
+## Out in the open with a building to go to: it runs, and doesn't hang about.
+func _runs_in() -> bool:
+	return shelter and _in_the_open()
 
 
 ## How long it may take getting over to `_goal` before it gives up and looks around where it is (0.40.28: was a flat
@@ -211,6 +247,7 @@ func _call_for_help(known_pos: Vector3) -> bool:
 func _would_answer(pos: Vector3) -> bool:
 	return (not puppet and not holds_position and state in [State.IDLE, State.INVESTIGATE, State.SEARCH]
 		and not (stays_home and not _near_home(pos))
+		and not (shelter and _flat(pos - global_position).length() > SHELTER_RANGE)
 		and (_is_responding() or not uses_fight_budget or _responders() < max_responders))
 
 
@@ -220,6 +257,8 @@ func answer_call(pos: Vector3) -> bool:
 	if puppet or holds_position or state not in [State.IDLE, State.INVESTIGATE, State.SEARCH]:
 		return false
 	if stays_home and not _near_home(pos):
+		return false
+	if _keeps_in_from(pos):
 		return false
 	if not _is_responding() and (_responders() >= max_responders or not _fight_ticket(pos)):
 		_hold_alert(pos)
