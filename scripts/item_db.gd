@@ -15,6 +15,10 @@ const RARITY_COLORS := {
 	"legendary": Color(1.0, 0.72, 0.15),
 }
 
+## Gun tiers (0.40.63, owner): a gun's rarity (its colour) is its tier, and the tier is the Ponta level that sells it.
+## Boss guns are never sold. Attachments have their own "tier".
+const GUN_TIERS := {"common": [1, "Starter"], "uncommon": [2, "Standard"], "rare": [3, "Advanced"], "epic": [4, "Boss"]}
+
 ## The tags that go in the TAG slot of a PMC's body: a PMC's own, and Bloxov's (0.40.60).
 const PMC_TAGS: Array[String] = ["player_tag", "bloxov_tag"]
 ## kind: "valuable" (worth money), "heal" (press H or Use), "ammo" (loaded into guns when you reload),
@@ -35,7 +39,7 @@ const ITEMS := {
 	"shells": {"name": "Shotgun Shells", "desc": "Buckshot for the Mauler and the Brawler. Loaded one at a time.", "short": "Shells", "kind": "ammo", "rarity": "common", "w": 1, "h": 1, "stack": 30, "value": 30},
 	"sniper_ammo": {"name": "Sniper Rounds", "desc": "Long rounds for the Lancer and the Talon. Loaded when you reload.", "short": "Sniper", "kind": "ammo", "rarity": "uncommon", "w": 1, "h": 1, "stack": 30, "value": 75},
 	"ak": {"name": "Hound", "desc": "Old army rifle, full auto. Hits hard, kicks harder.", "short": "Hound", "kind": "weapon", "slot": "primary", "rarity": "uncommon", "w": 4, "h": 2, "stack": 1, "value": 12500, "durability": 1200,
-		"model": "rifle", "ammo": "rifle_ammo", "auto": true, "damage": 25, "head": 1.6, "rpm": 600, "mag": 30, "reload": 1.6,
+		"model": "rifle", "ammo": "rifle_ammo", "auto": true, "damage": 25, "head": 1.6, "rpm": 550, "mag": 30, "reload": 1.6,
 		"spread": 0.17, "hip_spread": 0.68, "move_spread": 1.5, "ads_time": 0.28, "ads_fov": 55.0,
 		"bloom": 0.12, "max_bloom": 1.2, "recoil": 1.35, "recoil_yaw": 0.45, "noise": 35.0, "falloff": [30.0, 80.0, 0.65],
 		"slots": ["scope", "barrel", "grip", "mag"]},
@@ -54,12 +58,12 @@ const ITEMS := {
 	# once, each doing "damage"), "falloff" [from m, to m, damage multiplier at the far end and beyond],
 	# "load_one" (reload is per round: "reload" seconds each, and firing stops it), "flash" (muzzle flash size),
 	# "shot_pitch"/"shot_db" (its shot sound), "cycle" ("pump"/"bolt": worked between shots, 0.15.6).
-	"smg": {"name": "Wasp", "desc": "Small and fast. Sprays at close range, weak far away.", "short": "Wasp", "kind": "weapon", "slot": "primary", "rarity": "uncommon", "w": 3, "h": 2, "stack": 1, "value": 10000, "durability": 1500,
+	"smg": {"name": "Wasp", "desc": "Small and fast. Sprays at close range, weak far away.", "short": "Wasp", "kind": "weapon", "slot": "primary", "rarity": "common", "w": 3, "h": 2, "stack": 1, "value": 10000, "durability": 1500,
 		"model": "smg", "ammo": "smg_ammo", "auto": true, "damage": 20, "head": 1.6, "rpm": 750, "mag": 25, "mag_ext": 35, "reload": 1.4,
 		"spread": 0.25, "hip_spread": 0.45, "move_spread": 0.9, "ads_time": 0.2, "ads_fov": 62.0,
 		"bloom": 0.1, "max_bloom": 1.3, "recoil": 1.3, "recoil_yaw": 0.55, "noise": 28.0, "falloff": [15.0, 40.0, 0.55], "flash": 0.8, "shot_db": -6.0,
 		"slots": ["scope", "barrel", "grip", "mag"]},
-	"shotgun": {"name": "Mauler", "desc": "Pump shotgun. Deadly up close, useless far away. Loads one shell at a time.", "short": "Mauler", "kind": "weapon", "slot": "primary", "rarity": "uncommon", "w": 4, "h": 1, "stack": 1, "value": 11000, "durability": 300,
+	"shotgun": {"name": "Mauler", "desc": "Pump shotgun. Deadly up close, useless far away. Loads one shell at a time.", "short": "Mauler", "kind": "weapon", "slot": "primary", "rarity": "common", "w": 4, "h": 1, "stack": 1, "value": 11000, "durability": 300,
 		"model": "shotgun", "ammo": "shells", "auto": false, "damage": 14, "head": 1.5, "rpm": 70, "mag": 6, "reload": 0.45, "load_one": true, "cycle": "pump",
 		"pellets": 8, "pellet_spread": 3.0, "spread": 0.3, "hip_spread": 0.6, "move_spread": 1.2, "ads_time": 0.3, "ads_fov": 62.0,
 		"bloom": 0.0, "max_bloom": 0.0, "recoil": 4.0, "recoil_yaw": 0.6, "noise": 40.0, "falloff": [12.0, 30.0, 0.4], "flash": 1.6, "shot_db": -1.0,
@@ -358,6 +362,12 @@ static func value(id: String) -> int:
 
 static func kind(id: String) -> String:
 	return ITEMS[id]["kind"]
+
+
+## "Tier 2 · Standard" for a gun (GUN_TIERS).
+static func gun_tier(id: String) -> String:
+	var tier: Array = GUN_TIERS[ITEMS[id]["rarity"]]
+	return "Tier %d · %s" % tier
 
 
 static func color(id: String) -> Color:

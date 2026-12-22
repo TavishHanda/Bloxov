@@ -1419,7 +1419,20 @@ func _section_items() -> void:
 	player.health.take_damage(40, Vector3.ZERO, false, true)
 	_check(player.health.current == hp - 30 and helm.durability == 30 and is_equal_approx(player.health.head_multiplier, 1.0 - 0.25 * 30.0 / 40.0),
 		"the old helmet takes 25%% off head hits and wears from them (%d, %d left)" % [hp - player.health.current, helm.durability])
+	# A shotgun blast on head and body (0.40.63, owner): each part through its own gear, and each piece wears from its own.
+	hp = player.health.current
+	var helm_left := helm.durability
+	var vest_mult := player.health.damage_multiplier
+	var helm_mult := player.health.head_multiplier
+	player.health.take_damage(30, Vector3.ZERO, false, true, 10)
+	_check(player.health.current == hp - roundi(10 * helm_mult + 20 * vest_mult) and helm.durability == helm_left - 3,
+		"a blast on head and body: 10 through the helmet, 20 through the armor (%d)" % (hp - player.health.current))
 	inv.unequip("helmet")
+	hp = player.health.current
+	vest_mult = player.health.damage_multiplier
+	player.health.take_damage(20, Vector3.ZERO, false, true, 5)
+	_check(vest_mult < 1.0 and player.health.current == hp - roundi(5 + 15 * vest_mult),
+		"one pellet in a bare head doesn't take the rest of the blast past the armor")
 	_check(player.health.head_multiplier == 1.0 and Scav.HEAD_HIT_CHANCE > 0.0, "no helmet: head hits get through (AI land some hits on the head)")
 	inv.unequip("armor")
 	if old_helmet != null:
@@ -2163,6 +2176,13 @@ func _section_attachments() -> void:
 	ak.attachments = {"mag": "ext_mag", "grip": "foregrip"}
 	var stats := ItemDB.weapon_stats(ak)
 	_check(int(stats["mag"]) == 45 and is_equal_approx(float(stats["recoil"]), 1.35 * 0.82), "extended mag + foregrip: 45 rounds, 18%% less kick")
+	# Gun tiers (0.40.63, owner): a gun's colour is its tier, and the tier is the Ponta level that sells it.
+	var sold := {}
+	for entry: Array in Traders.stock("guns"):
+		sold[entry[0]] = entry[2]
+	var off_tier: Array = ItemDB.ITEMS.keys().filter(func(id: String) -> bool:
+		return ItemDB.kind(id) == "weapon" and int(ItemDB.GUN_TIERS[ItemDB.item(id)["rarity"]][0]) != int(sold.get(id, 4)))
+	_check(off_tier.is_empty() and ItemDB.gun_tier("smg") == "Tier 1 · Starter", "gun colours match their tiers (off: %s)" % [off_tier])
 	# Attachment tiers (0.40.0): basic < good < best kick on the same gun; attachments never touch damage or fire rate;
 	# a fully kitted Hound kicks less than a bare Reaper, but the Reaper still hits harder and fires faster.
 	var tiered := ItemStack.new("ak")
@@ -2174,7 +2194,7 @@ func _section_attachments() -> void:
 	tiered.attachments = {"grip": "tactical_grip", "barrel": "heavy_suppressor", "mag": "drum_mag", "scope": "holo_sight"}
 	var kitted := ItemDB.weapon_stats(tiered)
 	var reaper := ItemDB.weapon_stats(ItemStack.new("reaper"))
-	_check(int(kitted["damage"]) == 25 and int(kitted["rpm"]) == 600 and int(kitted["mag"]) == 60
+	_check(int(kitted["damage"]) == 25 and int(kitted["rpm"]) == 550 and int(kitted["mag"]) == 60
 		and float(kitted["recoil"]) < float(reaper["recoil"]) and int(reaper["damage"]) == 28 and int(reaper["rpm"]) > 600,
 		"a kitted Hound kicks less than a bare Reaper, the Reaper still hits harder and faster")
 	_check(ItemDB.has_suppressor(tiered) and not ItemDB.has_suppressor(ItemStack.new("ak"))
@@ -3297,7 +3317,7 @@ func _section_hideout_world() -> void:
 	var money_before := Profile.money
 	Profile.money = 1000000
 	var stash_count: int = Profile.stash.stacks.size()
-	((shop._cards.get_child(0) as Control).get_child(0).get_child(2) as Button).pressed.emit()   # (the Stinger)
+	((shop._cards.get_child(0) as Control).get_child(0).get_child(-1) as Button).pressed.emit()   # (the Stinger)
 	await process_frame
 	var bought := Profile.stash.stacks.size() == stash_count + 1 and shop.sellable().any(func(pair: Array) -> bool: return pair[1].id == "pistol")
 	var sell_button: Button = null
@@ -6753,7 +6773,8 @@ func _section_pvp() -> void:
 	var got := {"hits": [], "confirmed": [], "kills": 0, "heard": [], "feed": []}
 	c2.player_fired.connect(func(_peer: int, _from: Vector3, _end: Vector3, weapon: String, _quiet: bool) -> void: got["heard"].append(weapon))
 	# (The target's game reports what each hit did after its armor; here, armor that takes 25% off.)
-	c2.got_hit.connect(func(amount: int, _from: Vector3, headshot: bool, _burst: int) -> void:
+	c2.got_hit.connect(func(amount: int, _from: Vector3, headshot: bool, _burst: int, head_part: int) -> void:
+		got["head_part"] = head_part
 		got["hits"].append([amount, headshot])
 		c2.report_damage(roundi(amount * 0.75)))
 	c1.shot_confirmed.connect(func(headshot: bool, amount: int, _pos: Vector3) -> void:
@@ -6865,6 +6886,14 @@ func _section_pvp() -> void:
 	c1.send_shot(Vector3(0, 1.5, -4), too_many, "shotgun")
 	await _until(func() -> bool: return got["hits"].size() >= 7)
 	_check(got["hits"].size() == 7 and got["hits"][6] == [8 * 14, false], "8 shotgun pellets up close: one hit of 112 (%s)" % str(got["hits"]))
+	# (0.40.63) two of the pellets in the head: still one hit, and it says how much of it the head took.
+	too_many[0] = head_dir
+	too_many[1] = head_dir
+	OS.delay_msec(900)   # (the Mauler's pump: the shots above used up the slack)
+	c1.send_shot(Vector3(0, 1.5, -4), too_many, "shotgun")
+	await _until(func() -> bool: return got["hits"].size() >= 8)
+	_check(got["hits"].size() == 8 and got["hits"][7] == [6 * 14 + 42, true] and got["head_part"] == 42,
+		"6 pellets on the body, 2 on the head: 84 for the armor, 42 for the helmet (%s, %s)" % [str(got["hits"].slice(7)), str(got["head_part"])])
 	# The parts on a player's gun (0.40.x): the server keeps them, tells the rest of the raid, and a shot's noise comes
 	# from them exactly like solo's (a Muzzle Brake is louder; a Heavy Suppressor counts only when it's fitted).
 	var bare_noise := float(ItemDB.weapon_stats(ItemStack.new("ak"))["noise"])
@@ -6971,7 +7000,7 @@ func _section_online_ai() -> void:
 	server.start_server(19083)
 	server.guard.check_moves = false   # (this section puts players wherever it needs them; "anticheat" checks moves)
 	var got := {"hits": [], "bashes": 0, "confirmed": 0, "kills": 0, "events": []}
-	c1.got_hit.connect(func(amount: int, _from: Vector3, _h: bool, _b: int) -> void: got["hits"].append(amount))
+	c1.got_hit.connect(func(amount: int, _from: Vector3, _h: bool, _b: int, _p: int) -> void: got["hits"].append(amount))
 	c1.bashed.connect(func(_a: int, _f: Vector3, _s: float, _b: float) -> void: got["bashes"] += 1)
 	c1.shot_confirmed.connect(func(_h: bool, _amount: int, _pos: Vector3) -> void: got["confirmed"] += 1)
 	c1.kill_confirmed.connect(func(_target: String) -> void: got["kills"] += 1)

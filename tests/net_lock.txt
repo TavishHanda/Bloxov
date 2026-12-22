@@ -1,6 +1,6 @@
-43
-rpc 6a6211de9f9a
-scripts/item_db.gd a388ef460921
+44
+rpc e5a607e6650a
+scripts/item_db.gd 4108ca5c893e
 scripts/online_profile.gd 99b8c9690229
 scripts/net_guard.gd b558156e834a
 scripts/net_accounts.gd bc6ba2271d52
@@ -8,5 +8,5 @@ scripts/matchmaker.gd 72e91d0f2e32
 scripts/traders.gd e4ee5c1fa651
 scripts/quests.gd 296f19882a3e
 scripts/crafting.gd 77f770e8bdab
-scripts/health.gd a1585a197e2a
+scripts/health.gd c1583874aca9
 scripts/wallet_rules.gd d03979cf71fd

@@ -34,7 +34,7 @@ signal notice(text: String)
 signal raid_started
 ## In a raid: another player's shot hit us (damage before our armor); our shot hit someone; we killed someone.
 ## (`burst`: -1 for anything but an AI's shot, else its opening-burst number or 0; see Player.take_ai_hit.)
-signal got_hit(amount: int, from: Vector3, headshot: bool, burst: int)
+signal got_hit(amount: int, from: Vector3, headshot: bool, burst: int, head_part: int)
 signal shot_confirmed(headshot: bool, amount: int, pos: Vector3)
 ## The damage your hit on another player really did, after their armor (0.17.1): for the damage number.
 signal damage_shown(amount: int, headshot: bool, pos: Vector3)
@@ -636,7 +636,11 @@ func _check_health(peer: int, state: Array, old_flags: int) -> void:
 
 ## Server: another player's hit on `victim` (before armor) comes off the server's count of their health, through the
 ## best armor (or on the head, helmet) they carry at full strength.
-func _hurt(victim: int, amount: int, head: bool) -> void:
+func _hurt(victim: int, amount: int, head: bool, head_part := -1) -> void:
+	if head and head_part >= 0 and head_part < amount:   # (a blast on head and body: each through its own gear)
+		_hurt(victim, head_part, true)
+		_hurt(victim, amount - head_part, false)
+		return
 	var best := 0.0
 	for id: String in _carried.get(victim, {}):
 		if int(_carried[victim][id]) > 0 and ItemDB.kind(id) == ("helmet" if head else "armor"):
@@ -714,7 +718,7 @@ func _shot(from: Vector3, dirs: PackedVector3Array, weapon: String, view_time: f
 		_caught(peer, "item", "fired a %s with no rounds" % weapon)
 		return
 	_last_shot[peer] = _now()
-	var targets := {}   # target key -> [hit, damage, headshot]
+	var targets := {}   # target key -> [hit, damage, the head's part of the damage]
 	var noise_end := from
 	for dir in dirs:
 		if dir.length_squared() < 0.5:
@@ -727,8 +731,9 @@ func _shot(from: Vector3, dirs: PackedVector3Array, weapon: String, view_time: f
 		var amount := float(stats["damage"]) * ItemDB.falloff_mult(stats.get("falloff", []), from.distance_to(hit["end"]))
 		amount *= float(stats.get("head", 2.0)) if hit["headshot"] else 1.0
 		if not targets.has(key):
-			targets[key] = [hit, 0.0]
+			targets[key] = [hit, 0.0, 0.0]
 		targets[key][1] += amount
+		targets[key][2] += amount if hit["headshot"] else 0.0
 		targets[key][0]["headshot"] = targets[key][0]["headshot"] or hit["headshot"]
 	var gun := fitted_gun(peer, weapon)
 	var noise := float(ItemDB.weapon_stats(gun).get("noise", 25.0))
@@ -739,7 +744,7 @@ func _shot(from: Vector3, dirs: PackedVector3Array, weapon: String, view_time: f
 		if other != peer and _peer_open(other):
 			_player_fired.rpc_id(other, peer, from, noise_end, weapon, quiet)
 	for key: Variant in targets:
-		_damage(peer, targets[key][0], roundi(targets[key][1]), me[0], weapon, quiet)
+		_damage(peer, targets[key][0], roundi(targets[key][1]), me[0], weapon, quiet, roundi(targets[key][2]))
 
 
 ## Server: weapon `weapon` as `peer` holds it: with the parts they last told us are fitted on it that they carry (none
@@ -1148,7 +1153,8 @@ func client_view_time_of(_peer: int) -> float:
 
 
 ## Applies a hit the server decided on: to a player (their game applies it, through their armor) or a scav.
-func _damage(attacker: int, hit: Dictionary, amount: int, attacker_pos: Vector3, weapon := "", quiet := false) -> void:
+## `head_part`: how much of `amount` hit the head (a shotgun blast can hit both), -1 = all of it (Health.take_damage).
+func _damage(attacker: int, hit: Dictionary, amount: int, attacker_pos: Vector3, weapon := "", quiet := false, head_part := -1) -> void:
 	var killed := false
 	# What the attacker's damage number shows: a scav's real damage taken. A player's game applies the hit through
 	# their armor and reports what it did (0.17.1, owner: numbers after armor), so for them the number comes later.
@@ -1156,15 +1162,15 @@ func _damage(attacker: int, hit: Dictionary, amount: int, attacker_pos: Vector3,
 	if hit.has("peer"):
 		var victim: int = hit["peer"]
 		_last_attacker[victim] = [attacker, _now()]
-		_hurt(victim, amount, hit["headshot"])
+		_hurt(victim, amount, hit["headshot"], head_part)
 		if _peer_open(victim):
-			_send_hit(victim, amount, attacker_pos, hit["headshot"], attacker, hit.get("end", attacker_pos))
+			_send_hit(victim, amount, attacker_pos, hit["headshot"], attacker, hit.get("end", attacker_pos), -1, head_part)
 	else:
 		var hurt_world := _world_of(attacker)
 		if hurt_world != null:
 			hurt_world.note_player_hit(hit["enemy"], attacker)   # (an AI PMC an AI then finishes off is their kill, 0.36.10)
 		var health: Node = hit["enemy"].health
-		shown = health.take_damage(amount, attacker_pos, false, hit["headshot"])
+		shown = health.take_damage(amount, attacker_pos, false, hit["headshot"], head_part)
 		killed = health.is_dead
 	if _peer_open(attacker):
 		_hit_confirmed.rpc_id(attacker, hit["headshot"], shown, hit.get("end", attacker_pos))
@@ -2164,19 +2170,19 @@ func _raid_roster(raid_names: Dictionary, team: Array[int], raid_looks: Dictiona
 
 
 ## Server: sends a hit to a player and remembers who it was from, for their report of what it did.
-func _send_hit(victim: int, amount: int, from: Vector3, headshot: bool, attacker: int, pos: Vector3, burst := -1) -> void:
+func _send_hit(victim: int, amount: int, from: Vector3, headshot: bool, attacker: int, pos: Vector3, burst := -1, head_part := -1) -> void:
 	var queue: Array = _hits_out.get(victim, [])
 	queue.append([attacker, headshot, pos])
 	if queue.size() > 32:
 		queue.pop_front()
 	_hits_out[victim] = queue
-	_hit.rpc_id(victim, amount, from, headshot, burst)
+	_hit.rpc_id(victim, amount, from, headshot, burst, head_part)
 
 
 @rpc("authority", "call_remote", "reliable")
-func _hit(amount: int, from: Vector3, headshot: bool, burst: int) -> void:
+func _hit(amount: int, from: Vector3, headshot: bool, burst: int, head_part: int) -> void:
 	if in_online_raid():
-		got_hit.emit(amount, from, headshot, burst)
+		got_hit.emit(amount, from, headshot, burst, head_part)
 
 
 ## Client: what the last hit the server sent really did here (after armor; 0 if none). Every hit gets a report,

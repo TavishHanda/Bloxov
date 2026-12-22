@@ -619,7 +619,7 @@ func _reload_sounds(t: float) -> void:
 ## the same target add up into one hit (one sound, one hit marker), a headshot if any of them was.
 func _handle_hits(hits: Array[Dictionary], from: Vector3) -> void:
 	var world := get_tree().current_scene
-	var targets := {}   # Health -> [damage, headshot, position, normal]
+	var targets := {}   # Health -> [damage, headshot, position, normal, the head's part of the damage]
 	for result in hits:
 		var collider: Object = result.collider
 		var health := Health.of(collider)
@@ -635,13 +635,14 @@ func _handle_hits(hits: Array[Dictionary], from: Vector3) -> void:
 			headshot = shape_node != null and shape_node.name == &"HeadShape"
 		var amount := damage * ItemDB.falloff_mult(falloff, from.distance_to(result.position)) * (headshot_multiplier if headshot else 1.0)
 		if not targets.has(health):
-			targets[health] = [0.0, false, result.position, result.normal]
+			targets[health] = [0.0, false, result.position, result.normal, 0.0]
 		targets[health][0] += amount
 		targets[health][1] = targets[health][1] or headshot
+		targets[health][4] += amount if headshot else 0.0
 	for health: Health in targets:
 		var hit: Array = targets[health]
 		var headshot: bool = hit[1]
-		var dealt := health.take_damage(roundi(hit[0]), player.global_position, false, headshot)
+		var dealt := health.take_damage(roundi(hit[0]), player.global_position, false, headshot, roundi(hit[4]))
 		player.on_hit_landed(health, hit[2], hit[3], dealt, headshot, weapon.id if weapon != null else "")
 		if health.is_dead:
 			Effects.sound(world, KILL_SOUND, -2.0, 0.0)

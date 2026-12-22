@@ -50,15 +50,25 @@ static func of(target: Object) -> Health:
 
 ## Returns the damage actually dealt (after armor), 0 if none. While downed it comes off the downed bar.
 ## `ignore_armor`: damage armor doesn't stop (falls). `head`: a hit on the head (the helmet applies, not the armor).
-func take_damage(amount: int, source_position := Vector3.ZERO, ignore_armor := false, head := false) -> int:
+## `head_part` (0.40.63, owner): how much of `amount` hit the head, for a shotgun blast that hit both: that part goes
+## through the helmet and the rest through the armor. -1 = all of it, as for any single bullet.
+func take_damage(amount: int, source_position := Vector3.ZERO, ignore_armor := false, head := false, head_part := -1) -> int:
 	if is_dead or amount <= 0:
 		return 0
 	last_hit_head = head
 	if not ignore_armor:
 		# (the gear as it was when hit; the wear counts from the next hit)
-		var multiplier := head_multiplier if head else damage_multiplier
-		armor_hit.emit(amount, head)
-		amount = maxi(roundi(amount * multiplier), 1)
+		if head and head_part >= 0 and head_part < amount:
+			var body_part := amount - head_part
+			var through := head_part * head_multiplier + body_part * damage_multiplier
+			if head_part > 0:
+				armor_hit.emit(head_part, true)
+			armor_hit.emit(body_part, false)
+			amount = maxi(roundi(through), 1)
+		else:
+			var multiplier := head_multiplier if head else damage_multiplier
+			armor_hit.emit(amount, head)
+			amount = maxi(roundi(amount * multiplier), 1)
 	if is_downed:
 		down_hp = maxf(down_hp - amount, 0.0)
 		damaged.emit(amount, source_position)
