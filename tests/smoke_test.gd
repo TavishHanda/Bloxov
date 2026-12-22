@@ -20,7 +20,7 @@ const SECTIONS: Array[String] = [
 	"shoot", "reload", "ads", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam",
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "ladder", "prone", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
-	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
+	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
 	"sound", "sound_polish", "netlock", "web_packs", "web_engine", "raid_prep",
 ]
 ## Sections that build on what an earlier one left behind. Running one also runs these (recursively).
@@ -66,6 +66,7 @@ var expected_value := 0
 
 func _initialize() -> void:
 	_backup_profile()
+	BotNames.bloxov_one_in = 0   # (0.40.60: his own section brings him in; elsewhere every bot is an ordinary one)
 	# PvP is on for everyone since 0.31.4; the sections test the one-stash online flow unless they force it on.
 	_pvp_default_was = GameSettings.pvp_stash_default
 	GameSettings.pvp_stash_default = false
@@ -7430,6 +7431,83 @@ func _section_anticheat() -> void:
 	for n in [server, c1]:
 		n.get_parent().queue_free()
 	await _frames(2)
+
+
+func _section_bloxov() -> void:
+	# Bloxov, the super AI PMC (0.40.60, owner 2026-12-22): about 1 raid in 5 with bots, in one bot's place; tougher than
+	# any other AI PMC, his own tag, his own puppet, and a name no player can take. No message says he's there.
+	var hits := 0
+	BotNames.bloxov_one_in = BotNames.BLOXOV_ONE_IN
+	for i in 5000:
+		hits += int(BotNames.bloxov_in_raid(i * 7919))
+	_check(BotNames.BLOXOV_ONE_IN == 5 and absi(hits - 1000) < 150, "Bloxov is in about 1 raid in 5 (%d of 5000)" % hits)
+	_check(BotNames.is_bot_name(" bloxov ") and not BotNames.LIST.has("Bloxov"), "nobody can sign up as Bloxov, and no ordinary bot is called that")
+	BotNames.bloxov_one_in = 1
+	var world := RaidWorld.new()
+	root.add_child(world)
+	await physics_frame
+	var made: Array[Node] = world.spawn_bots(3, 4242, [0], ["Koda_77"])
+	BotNames.bloxov_one_in = 0
+	for bot in made:
+		bot.process_mode = Node.PROCESS_MODE_DISABLED
+	var his := made.filter(func(b: Node) -> bool: return b is BloxovAI)
+	_check(made.size() == 3 and his.size() == 1 and his[0].bot_name == "Bloxov" and world.bot_name_of(his[0]) == "Bloxov",
+		"he takes one bot's place (3 bots, one is him)")
+	var him := his[0] as BloxovAI
+	var plain := (load(PMC_AI_SCENE) as PackedScene).instantiate() as Scav
+	var same: Array = ["shot_damage", "burst_size", "burst_interval", "burst_cooldown_min", "burst_cooldown_max", "accuracy_near", "accuracy_far", "accuracy_long",
+		"reaction_time", "aim_time", "move_speed", "heals", "heal_amount", "gear_holds", "sight_range", "hearing_mult"]
+	_check(same.all(func(stat: String) -> bool: return him.get(stat) == plain.get(stat)) and him.health.max_health == plain.get_node("Health").max_health
+		and him.carried_gun == "ak" and him.counts_as_pmc() and him.loner, "Bloxov has an ordinary AI PMC's numbers, a Hound, and is always alone (owner: smarter, not stronger)")
+	plain.free()
+	_check(BloxovAI._gun_by_noise(float(ItemDB.ITEMS["sniper"]["noise"])) == "sniper" and BloxovAI._gun_by_noise(float(ItemDB.ITEMS["ak"]["noise"])) == "",
+		"he knows a sniper rifle by its shot")
+	# Grenades: two, a real one of his own that hurts who it lands by, and the feed names him.
+	him.global_position = Vector3(300, 200, 300)
+	var victim := made.filter(func(b: Node) -> bool: return b != him)[0] as Scav
+	victim.global_position = him.global_position + Vector3(14, 0, 0)
+	world.update_proxy(7, [victim.global_position + Vector3(0, 0, 1), 0.0, 0.0, 0.0, 0])
+	await physics_frame
+	him._camp_at = victim.global_position
+	var thrown := [0]
+	world.ai_grenade.connect(func(_from: Vector3, _vel: Vector3) -> void: thrown[0] += 1)
+	him._throw_grenade()
+	var nade := world.raid.get_children().filter(func(n: Node) -> bool: return n is Grenade)[0] as Grenade
+	var flight := 14.0 / 15.0
+	for i in int(flight * 60.0):
+		nade._physics_process(1.0 / 60.0)
+	_check(thrown[0] == 1 and him._nades_left == 1 and Array(him.extra_drops) == ["grenade"] and nade.global_position.distance_to(victim.global_position) < 2.0,
+		"he throws a grenade that lands by his target, one left on him (%.1f m off)" % nade.global_position.distance_to(victim.global_position))
+	nade.explode()
+	_check(victim.health.current < victim.health.max_health and world.bot_killer(7, 10.0) == "Bloxov", "his blast hurts, and the feed would name him")
+	him.health.current = 10
+	him._heals_left = 0
+	him._age = 99999.0
+	_check(not him.wants_to_leave() and him.curious and him._others_at().is_empty(), "he never extracts, goes toward gunfire and steers round nobody")
+	_check(NetRaid.ENEMY_SCENES[him.net_kind].resource_path == "res://scenes/bloxov_ai.tscn" and Characters.KIND_OF["bloxov_ai"] == "pmc", "he has his own puppet and counts as a PMC kill")
+	var at := him.global_position
+	him.health.take_damage(9999, at)
+	await physics_frame
+	var bag: LootContainer = null
+	for node in world.raid.get_children():
+		if node is LootContainer and (node as LootContainer).display_name == "Bloxov's Body":
+			bag = node
+	_check(bag != null, "he leaves \"Bloxov's Body\"")
+	if bag != null:
+		var tag: ItemStack = bag.gear["tag"].stacks[0] if not bag.gear["tag"].is_empty() else null
+		_check(tag != null and tag.id == "bloxov_tag", "his own dog tag is in the tag slot")
+		var ids: Array = bag.grid.stacks.map(func(st: ItemStack) -> String: return st.id)
+		var parts := {}
+		for slot: String in bag.gear:
+			for st: ItemStack in bag.gear[slot].stacks:
+				ids.append(st.id)
+				if st.id == "ak":
+					parts = st.attachments
+		_check(not ids.has("player_tag") and ids.has("armor_heavy") and ids.has("helmet_good") and ids.has("backpack_large") and ids.has("ak"),
+			"and his gear, with no second tag (%s)" % [ids])
+		_check(parts.values().has("drum_mag") and parts.values().has("tactical_grip") and parts.values().has("heavy_suppressor"), "his Hound has its purple parts (%s)" % [parts])
+	world.queue_free()
+	await physics_frame
 
 
 func _section_online_bots() -> void:

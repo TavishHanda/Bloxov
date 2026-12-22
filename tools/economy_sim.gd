@@ -7,7 +7,7 @@ extends SceneTree
 
 const MAP := "res://scenes/maps/old_bloxov.tscn"
 const BODIES := {"Scav": "res://scenes/scav.tscn", "Sniper": "res://scenes/sniper.tscn",
-	"Raider": "res://scenes/raider.tscn", "Bon": "res://scenes/boss.tscn", "PMC (AI)": "res://scenes/pmc_ai.tscn",
+	"Raider": "res://scenes/raider.tscn", "Bon": "res://scenes/boss.tscn", "PMC (AI)": "res://scenes/pmc_ai.tscn", "Bloxov": "res://scenes/bloxov_ai.tscn",
 	"Ace": "res://scenes/boss_ace.tscn", "Orbit": "res://scenes/boss_orbit.tscn"}
 const CONTAINER_SCENES := {"3_crate": "res://scenes/loot_crate.tscn", "4_locker": "res://scenes/loot_locker.tscn",
 	"5_safe": "res://scenes/loot_safe.tscn"}
@@ -263,5 +263,7 @@ func _body_stacks(path: String) -> Array:
 		out.append_array(AILoadouts.pmc_extras(gun, ai.pack, ai.pmc_tier).map(
 			func(entry: Variant) -> ItemStack: return entry if entry is ItemStack else ItemStack.new(entry[0], entry[1])))
 		out.append(ItemStack.new("player_tag"))
+	elif ai is PmcAI:
+		out.append(ItemStack.new(ai.tag_item))
 	ai.free()
 	return out

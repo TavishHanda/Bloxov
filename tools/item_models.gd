@@ -189,6 +189,7 @@ static func build(id: String) -> Node3D:
 		"dog_tag": _tag(m, "steel", "steel_dk")
 		"player_tag": _tag(m, "steel_lt", "blue")
 		"bon_tag": _tag(m, "gold", "red")
+		"bloxov_tag": _tag(m, "black", "gold")
 		"intel_novarra":
 			box(m, Vector3(0.22, 0.29, 0.01), Vector3.ZERO, "tan")
 			box(m, Vector3(0.2, 0.27, 0.004), Vector3(0.02, 0.012, 0.007), "paper", Vector3(0, 0, -5))

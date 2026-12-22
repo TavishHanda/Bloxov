@@ -509,8 +509,9 @@ func _on_died() -> void:
 	if bot_name != "":
 		# (an AI PMC, 0.36.2: a player's body, dog tag and all)
 		title = "%s's Body" % bot_name
-		var tag := ItemStack.new("player_tag")
-		tag.label = bot_name.left(ItemStack.LABEL_MAX)
+		var tag := ItemStack.new(tag_item)
+		if tag_item == "player_tag":
+			tag.label = bot_name.left(ItemStack.LABEL_MAX)
 		drops.append(tag)
 	in_pack = in_pack.map(func(entry: Variant) -> ItemStack:
 		if entry is ItemStack:

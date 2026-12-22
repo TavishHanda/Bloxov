@@ -17,6 +17,8 @@ const LIFE := 7.0
 const FADE := 1.0
 ## Never more than this many at once (the oldest goes).
 const MOST := 5
+## Bloxov's name (0.40.60): brighter than your own kills' brass.
+const GOLD := Color("ffd21f")
 
 ## [killer, victim, colour, seconds left]
 var _lines: Array = []
@@ -79,5 +81,13 @@ func _draw() -> void:
 		var rect := Rect2(Vector2(0, y), Vector2(width, ROW_H - 3.0))
 		HudStyle.draw_plate(self, rect, Color(HudStyle.OUTLINE, HudStyle.OUTLINE.a * alpha),
 			Color(HudStyle.FACE, HudStyle.FACE.a * 0.8 * alpha))
-		HudStyle.draw_text(self, text, rect.position + Vector2(8, ROW_H - 8.0), SIZE, Color(color, alpha))
+		var at := rect.position + Vector2(8, ROW_H - 8.0)
+		HudStyle.draw_text(self, text, at, SIZE, Color(color, alpha))
+		# (0.40.60, owner: Bloxov's name is gold, drawn over the line's own)
+		if killer == BotNames.BLOXOV:
+			HudStyle.draw_text(self, killer, at, SIZE, Color(GOLD, alpha))
+		if victim == BotNames.BLOXOV:
+			var before := "%s  >  " % killer if killer != "" else ""
+			at.x += HudStyle.font(SIZE).get_string_size(before, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x
+			HudStyle.draw_text(self, victim, at, SIZE, Color(GOLD, alpha))
 		y += ROW_H

@@ -1,0 +1,65 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/pmc_ai.tscn" id="1_pmc"]
+[ext_resource type="Script" path="res://scripts/bloxov_ai.gd" id="2_script"]
+
+[node name="BloxovAI" instance=ExtResource("1_pmc")]
+script = ExtResource("2_script")
+faction = &"pmc"
+loner = true
+uses_fight_budget = false
+move_speed = 3.6
+sight_range = 80.0
+give_up_time = 15.0
+search_time = 10.0
+hunt_time = 45.0
+near_miss_radius = 5.0
+hearing_mult = 1.5
+flank_chance = 0.5
+sneak_range = 15.0
+lull_time = 1.5
+cover_cooldown = 2.0
+heals = 2
+hurt_fraction = 0.4
+reaction_time = 0.12
+startle_reaction_time = 0.1
+aim_time = 0.15
+shoot_range = 75.0
+burst_size = 4
+burst_cooldown_min = 0.5
+burst_cooldown_max = 0.75
+shot_damage = 18
+shotgun_damage = 50
+melee_damage = 25
+melee_windup = 0.22
+melee_cooldown = 1.1
+accuracy_near = 0.7
+accuracy_far = 0.35
+accuracy_long = 0.2
+skill_spread = 0.0
+min_drops = 5
+max_drops = 7
+loot_table = "boss"
+body_name = "Bloxov"
+weapon_drop_chance = 1.0
+weapon_drop = "ak"
+loadout = "ak"
+drop_part_chance = 0.0
+held_model = "ak"
+kit = ""
+burst_color = Color(0.66, 0.6, 0.42, 1)
+suppress_chance = 1.0
+net_kind = 13
+silent = true
+operator_look = false
+armor = "armor_heavy"
+helmet = "helmet_good"
+tag_item = "bloxov_tag"
+drop_parts = PackedStringArray("scope_4x", "tactical_grip", "heavy_suppressor", "drum_mag")
+body_pack = "backpack_large"
+bonus_valuable = {"epic": 80, "legendary": 20}
+fixed_outfit = {"Boots": "black", "Eyes": "glasses", "Gloves": "black", "Hat": "helmet_black", "Head": "dark", "Mask": "gaiter_black", "Pants": "black", "Top": "black", "Vest": "black"}
+weave = 0.45
+corner_fire = 1.0
+corner_flank = 0.5
+extra_drops = PackedStringArray("grenade", "grenade")

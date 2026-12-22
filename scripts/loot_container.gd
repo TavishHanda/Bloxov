@@ -429,11 +429,11 @@ static func spawn_bag(world: Node, pos: Vector3, bag_name: String, contents: Arr
 		stack.mark_found()
 		return stack)
 	if body:
-		bag.add_gear_slots(contents.any(func(entry: Variant) -> bool: return entry is ItemStack and entry.id == "player_tag"))
+		bag.add_gear_slots(contents.any(func(entry: Variant) -> bool: return entry is ItemStack and entry.id in ItemDB.PMC_TAGS))
 		var loose := []
 		for entry in contents:
 			var id: String = entry.id if entry is ItemStack else entry[0]
-			var slot := TAG_SLOT if id == "player_tag" else ItemDB.equip_slot(id)
+			var slot := TAG_SLOT if id in ItemDB.PMC_TAGS else ItemDB.equip_slot(id)
 			if slot != "" and bag.gear[slot].is_empty():
 				var slot_grid: GridInventory = bag.gear[slot]
 				if entry is ItemStack:

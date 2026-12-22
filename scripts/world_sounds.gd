@@ -62,7 +62,7 @@ const LOOT_VALUABLES := {
 	"nine_file_1": "paper", "nine_file_2": "paper", "nine_file_3": "paper",
 	"duct_tape": "part", "scrap": "part", "bolts": "part", "wires": "part", "gunpowder": "part", "battery": "part",
 	"phone": "part", "laptop": "part", "cpu": "part", "gpu": "part", "hard_drive": "part", "mil_chip": "part",
-	"dog_tag": "key", "player_tag": "key", "bon_tag": "key",
+	"dog_tag": "key", "player_tag": "key", "bon_tag": "key", "bloxov_tag": "key",
 }
 ## Dropping something on the ground, from the inventory.
 const DROP := preload("res://audio/items/drop.wav")

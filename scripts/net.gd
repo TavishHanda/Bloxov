@@ -1413,6 +1413,9 @@ func _send_raid_start(id: int) -> void:
 	world.player_bashed.connect(func(peer: int, amount: int, from: Vector3, shove: float, block: float) -> void:
 		if _peer_open(peer):
 			_bashed.rpc_id(peer, amount, from, shove, block))
+	world.ai_grenade.connect(func(from: Vector3, vel: Vector3) -> void:
+		for peer in _raid_peers(id):
+			_grenade_seen.rpc_id(peer, from, vel))
 	world.enemy_event.connect(func(enemy: int, kind: String, pos: Vector3) -> void:
 		for peer in _raid_peers(id):
 			_enemy_event.rpc_id(peer, enemy, kind, pos))
