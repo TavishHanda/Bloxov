@@ -159,6 +159,7 @@ var _kick_side := 0.0
 var _base_pos := Vector3.ZERO
 var _base_rot := Vector3.ZERO
 ## This reload started with an empty gun, so it ends with a rack.
+var _shell_before := false   # (loading one at a time: another went in just before)
 var _reload_empty := false
 var _bob_time := 0.0
 var _needs_trigger_release := true
@@ -577,6 +578,7 @@ func start_reload() -> void:
 	is_reloading = true
 	Network.main.report_noise(self, Network.NOISE_RELOAD, player.global_position)   # (0.39.21: AI PMCs close by hear it)
 	_reload_empty = in_mag == 0 and not load_one
+	_shell_before = false
 	_reload_left = reload_time
 	_reload_t = -1.0
 	_reload_sounds(0.0)
@@ -590,6 +592,7 @@ func _update_reload(delta: float) -> void:
 	if _reload_left <= 0.0 and load_one:
 		# One round in; keep going while there's room and rounds to load.
 		in_mag += player.inventory.take(ammo_id, 1)
+		_shell_before = true
 		is_reloading = in_mag < mag_size and reserve > 0
 		_reload_left = reload_time
 		_reload_t = -1.0
@@ -696,9 +699,17 @@ func _update_model(delta: float) -> void:
 		target_rot += Vector3(-0.8, -0.3, 0.1)
 	elif is_reloading:
 		# Each gun holds it its own way (0.25.29): the Mauler rolls over for its shells, the Lancer shows its bolt.
-		var hold := GunViewModels.reload_hold(_model_key, 1.0 - _reload_left / maxf(reload_time, 0.01), _reload_empty)
-		target_pos += hold[0]
-		target_rot += hold[1]
+		var t := 1.0 - _reload_left / maxf(reload_time, 0.01)
+		var more := load_one and in_mag + 1 < mag_size and reserve > 1
+		model.set_meta("shells", [_shell_before, more])
+		if not GunViewModels.has_reload_clip(_model_key):
+			var hold := GunViewModels.reload_hold(_model_key, t, _reload_empty)
+			target_pos += hold[0]
+			target_rot += hold[1]
+		elif t < GunViewModels.RELOAD_LOWER or more:
+			var hold := GunViewModels.reload_place("Gun", _model_key, t, _reload_empty)
+			target_pos = hold.origin + bob
+			target_rot = hold.basis.get_euler()
 	elif cycle != "" and _since_shot < 60.0 / rounds_per_minute:
 		# Working the pump or bolt between shots (0.15.6), with a click halfway.
 		var t := _since_shot / (60.0 / rounds_per_minute)
