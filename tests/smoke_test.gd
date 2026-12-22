@@ -6794,7 +6794,29 @@ func _section_expedition() -> void:
 	await process_frame
 	_check(scene.find_child("Truck", true, false) != null, "the leaving cutscene shows the truck")
 	scene.set_process(false)
+	# The film (0.40.80): every shot plays through, the haven has its people, and a key skips to the end card.
+	_check(scene._sets.size() == 2 and scene._halos.multimesh.instance_count > 20, "the ending has its shore and its lit-up haven")
+	for t in range(0, int(ExpeditionCutscene.LENGTH), 2):
+		scene._time = float(t)
+		scene._place(float(t))
+	scene._place(ExpeditionCutscene.CARD + 5.0)
+	_check(scene._fade.color.a > 0.99 and scene._lines[0].modulate.a > 0.99, "the ending goes to black with its words up")
+	scene._warm = 0
+	scene._time = 5.0
+	var any_key := InputEventKey.new()
+	any_key.keycode = KEY_SPACE
+	any_key.pressed = true
+	scene._unhandled_input(any_key)
+	_check(scene._time == ExpeditionCutscene.CARD and not scene._done, "a key skips the film to its end card, which still shows")
 	scene.queue_free()
+	var haven := HavenPeople.new()
+	haven.set_meta(&"force_reacts", true)
+	root.add_child(haven)
+	haven.fill_town()
+	haven.ready_props()
+	_check(haven.members.size() >= 30, "the haven's market is full of people (%d)" % haven.members.size())
+	await process_frame
+	haven.queue_free()
 	var bare := ExpeditionCutscene.build_truck(["frame"])
 	var whole := ExpeditionCutscene.build_truck()
 	_check(bare.get_child_count() < whole.get_child_count(), "a truck with only its frame has fewer pieces")
@@ -7372,7 +7394,7 @@ func _section_online_ai() -> void:
 	_check(all_on > helmet_only and helmet_only >= 1 and worn_on.call() == 0, "another player's gear is on their body and comes off with it (%d, %d, %d pieces)" % [all_on, helmet_only, worn_on.call()])
 	Network.main.remote_gear.erase(77)
 	WornGear.dress_headless = false
-	# Their gun tilts with where they look (0.40.80), and their body's hitbox stays put.
+	# Their gun tilts with where they look (0.40.81), and their body's hitbox stays put.
 	var gun_up := []
 	for look: float in [-0.8, 0.0, 0.8]:
 		other_body._buffer.clear()
@@ -14267,7 +14289,8 @@ func _section_lost_close() -> void:
 	var wall := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	shape.shape = BoxShape3D.new()
-	(shape.shape as BoxShape3D).size = Vector3(30, 4, 0.5)
+	# (0.40.80: 200 m wide: a hunter could walk round the end of a 30 m one in the 12 s, rightly see you and engage)
+	(shape.shape as BoxShape3D).size = Vector3(200, 4, 0.5)
 	wall.add_child(shape)
 	main.add_child(wall)
 	# Put it between where the player and the scav are NOW: the scav closes in during the 1 s above, and a wall
@@ -14702,7 +14725,7 @@ func _web_late(path: String) -> bool:
 	if path.begins_with("res://assets/models/buildings/hideout"):
 		return false
 	for folder in ["res://assets/models/buildings/", "res://assets/models/outdoor/", "res://assets/models/far/",
-			"res://assets/models/props/cars/", "res://assets/textures/trees/", "res://assets/nav/"]:
+			"res://assets/models/props/cars/", "res://assets/textures/trees/", "res://assets/nav/", "res://assets/models/props/haven/"]:
 		if path.begins_with(folder):
 			return true
 	return false

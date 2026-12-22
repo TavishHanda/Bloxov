@@ -36,6 +36,7 @@ __pycache__/
 !assets/textures/loading_battlegrounds.jpg.import
 !assets/models/props/cars/*.glb.import
 !assets/models/props/truck/*.glb.import
+!assets/models/props/haven/*.glb.import
 !assets/textures/kit_atlas.png.import
 !assets/textures/riptide_atlas.png.import
 # (park touch-up) the ground's cell lookup is read texel by texel: lossless, no mipmaps, never VRAM-compressed

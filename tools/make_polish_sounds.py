@@ -27,15 +27,16 @@ def times(n):
     return np.arange(n) / SR
 
 
-def write(name, x, peak=0.9):
+def write(name, x, peak=0.9, loop=False):
     x = np.asarray(x, dtype=np.float64)
     x = x - np.mean(x)
     top = np.max(np.abs(x)) or 1.0
     x = x * (peak / top)
-    fade = min(len(x), n_of(0.01))
-    x[-fade:] *= np.linspace(1.0, 0.0, fade)          # (no click at the end)
-    lead = min(len(x), n_of(0.0015))
-    x[:lead] *= np.linspace(0.0, 1.0, lead)           # (nor at the start)
+    if not loop:                                      # (a loop's end already runs into its start)
+        fade = min(len(x), n_of(0.01))
+        x[-fade:] *= np.linspace(1.0, 0.0, fade)      # (no click at the end)
+        lead = min(len(x), n_of(0.0015))
+        x[:lead] *= np.linspace(0.0, 1.0, lead)       # (nor at the start)
     path = OUT / name
     path.parent.mkdir(parents=True, exist_ok=True)
     with wave.open(str(path), "wb") as w:
@@ -585,6 +586,45 @@ def shot_reaper():
     return x
 
 
+def market():
+    """The safe haven's market (0.40.80, the expedition's ending): a crowd murmuring, no words to make out: twenty
+    voices each humming syllables through a mouth's shapes, far off and soft, a clink of crockery here and there.
+    A seamless 9 s loop (everything is laid round a circle)."""
+    rng = np.random.default_rng(6500)
+    total = n_of(9.0)
+    out = np.zeros(total)
+
+    def lay(x, at, gain):
+        np.add.at(out, (n_of(at) + np.arange(len(x))) % total, x * gain)
+    vowels = ((700, 1150), (420, 1900), (330, 2250), (480, 850), (560, 1500))
+    for _ in range(20):
+        pitch, near = rng.uniform(95, 215), rng.uniform(0.25, 1.0) ** 2
+        at = rng.uniform(0, 9)
+        said = 0.0
+        while said < 9.0 * rng.uniform(0.45, 0.7):
+            for _ in range(int(rng.integers(3, 10))):               # (a phrase: syllables falling at its end)
+                sec = rng.uniform(0.11, 0.24)
+                n = n_of(sec)
+                f0 = pitch * rng.uniform(0.9, 1.14) * np.linspace(1.03, 0.95, n)
+                phase = np.cumsum(f0) / SR
+                buzz = sum(np.sin(2 * np.pi * k * phase) / k for k in range(1, 16))
+                buzz = buzz + rng.uniform(-1, 1, n) * 0.12
+                f1, f2 = vowels[int(rng.integers(len(vowels)))]
+                voiced = band(buzz, f1 * 0.75, f1 * 1.3) + 0.45 * band(buzz, f2 * 0.85, f2 * 1.15)
+                lay(voiced * np.sin(np.pi * np.arange(n) / n) ** 1.3, at, near)
+                at, said = at + sec * rng.uniform(0.85, 1.2), said + sec
+            gap = rng.uniform(0.3, 1.4)
+            at, said = at + gap, said + gap * 0.5
+    out /= np.max(np.abs(out))
+    for _ in range(7):
+        n = n_of(0.35)
+        clink = partials(n, [rng.uniform(2300, 3400), rng.uniform(4300, 5600)], [22, 34], [1, 0.5], rng)
+        lay(norm(clink), rng.uniform(0, 9), rng.uniform(0.04, 0.1))
+    soft = np.fft.rfft(out)                                         # (across the street: the top end rolled off)
+    f = np.fft.rfftfreq(total, 1 / SR)
+    return np.fft.irfft(soft / np.sqrt(1 + (f / 2200) ** 4), total)
+
+
 def rms(x):
     return float(np.sqrt(np.mean(np.square(x))))
 
@@ -622,6 +662,7 @@ def main():
     write("world/rung3.wav", rung(1))
     write("world/ladder_grab.wav", ladder_grab())
     write("world/ladder_off.wav", ladder_off())
+    write("world/market.wav", market(), loop=True)
     # The Reaper at the Hound's loudness: its RMS matched to shot.wav's (then peak-limited).
     reaper = shot_reaper()
     hound = read_wav("shot.wav")

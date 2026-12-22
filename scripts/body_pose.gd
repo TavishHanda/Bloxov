@@ -85,7 +85,7 @@ var downed := 0.0
 var dead := 0.0
 ## Looking up (+) or down (-), radians: nods the head.
 var pitch := 0.0
-## Where the gun points up (+) or down (-), radians (0.40.80, owner: other players' guns tilt with where they look), and how
+## Where the gun points up (+) or down (-), radians (0.40.81, owner: other players' guns tilt with where they look), and how
 ## steep the ground they lie on is (the body lies along it; the gun shouldn't add it twice).
 var gun_pitch := 0.0
 var slope := 0.0
@@ -758,7 +758,7 @@ func _apply(pose: Dictionary) -> void:
 	for name: String in JOINTS:
 		var node := _joints[name] as Node3D
 		var angles: Vector3 = pose.get(name, Vector3.ZERO)
-		# (0.40.80: back at its own place first: aiming the arms and legs in the world leaves a hair of rounding in it each
+		# (0.40.81: back at its own place first: aiming the arms and legs in the world leaves a hair of rounding in it each
 		# frame, and over a long raid the elbows crept centimetres out of place)
 		if name != "Hips":
 			node.position = _rest[name]
