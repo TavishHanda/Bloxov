@@ -700,7 +700,7 @@ def _ship_rails():
              (61.32, DECK, 36.0, DRILL, 14.0), (64.68, DECK, 36.0, DRILL, 14.0),
              (51.92, LAB2, -42.0, LAB1, -27.0), (55.08, LAB2, -42.0, LAB1, -27.0),    # Site Zero's inner ramp
              (34.38, LAB1, 10.0, LAB2, 25.0)]                                    # the dock's freight ramp
-    for z in BOAT_DOORS:     # the hull doors' ramps (0.40.52, owner: "a railing on the actual floor ... going out and
+    for z in BOAT_DOORS:     # the hull doors' ramps (0.40.55, owner: "a railing on the actual floor ... going out and
         dz = 1 if z < 0 else -1      # not connecting to the ramp": the first 5.5 m had a level guard; now one rail, foot to top)
         rails.append((63.13, BOAT, z + 2.5 * dz, HULL_A, z + 17.5 * dz))
     return rails
@@ -710,7 +710,7 @@ def ship_rails():
     with modeled("south_port", -90.0, 110.0), kinded("ramp_rail"):
         for x, ya, za, yb, zb in _ship_rails():
             ramp((x, ya + 1.0, za), (x, yb + 1.0, zb), 0.12, "rust", t=1.0)
-        # (0.40.52) the landings' own edges, in the same bars, so they join the stairs' rails: (x0, x1, y, z)
+        # (0.40.55) the landings' own edges, in the same bars, so they join the stairs' rails: (x0, x1, y, z)
         edges = [(SX0 + 0.25, 32.97, PIER, 8.0 - 0.06)]                         # the pier platform beside its ramp
         for z in BOAT_DOORS:
             dz = 1 if z < 0 else -1
@@ -1701,7 +1701,7 @@ def hull_inside():
     ramp((48.0, HULL_A, 96.0), (48.0, BARGE, SZ1 - 0.6), 7.6, "metal")
     box(44.2, BARGE - SLAB_T, SZ1 - 0.6, 51.8, BARGE, SZ1 + 2.6, "metal")
     for x in (44.2, 51.8):
-        box(x - 0.1, BARGE, SZ1 - 0.6, x + 0.1, BARGE + 1.0, SZ1 + 2.6, "rust")   # (0.40.52: from the top of the ramp's rails)
+        box(x - 0.1, BARGE, SZ1 - 0.6, x + 0.1, BARGE + 1.0, SZ1 + 2.6, "rust")   # (0.40.55: from the top of the ramp's rails)
     labels.append(("WORKSHOPS", 52, 90, 0))
 
 
@@ -1842,7 +1842,7 @@ def moon_pool():
         for a, b in runs:
             ramp(a, b, W)
         box(x1 - W, mid - SLAB_T, z0, x1, mid, z0 + W, "metal")
-    # posts along the open side of the runs, a hand rail and a mid rail joining them (0.40.52: the posts stood alone).
+    # posts along the open side of the runs, a hand rail and a mid rail joining them (0.40.55: the posts stood alone).
     # Each bar is its own thin box, so you still see and shoot between them.
     with modeled("south_port", -90.0, 110.0), kinded("rail_bar"):
         ix, iz = x1 - W, z0 + W                          # the runs' open sides, meeting at the landing's inside corner
@@ -2221,7 +2221,7 @@ def lab():
     slab(52.0, mx, -27.0, -24.0, LAB1, "metal")                      # the ramp's top landing
     wall("x", -24.0, 52.0, mx, LAB1, 1.0, "rust", t=0.15)
     wall("z", 52.0, -27.0, -24.0, LAB1, 1.0, "rust", t=0.15)
-    wall("x", -27.0, 55.1, mx, LAB1, 1.0, "rust", t=0.15)            # (0.40.52: this edge was open beside the ramp's rail)
+    wall("x", -27.0, 55.1, mx, LAB1, 1.0, "rust", t=0.15)            # (0.40.55: this edge was open beside the ramp's rail)
     wall("z", mx, -42.0, -10.0, LAB1, 1.0, "rust", [(-25.5, 3.0, 0.0, 1.0)], t=0.15)
     wall("x", -42.0, mx, 61.0, LAB1, 1.0, "rust", t=0.15)
     wall("x", -42.0, 63.0, l1, LAB1, 1.0, "rust", t=0.15)

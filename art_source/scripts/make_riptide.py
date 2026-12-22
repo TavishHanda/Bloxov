@@ -878,7 +878,7 @@ def deck_style(m, row, top="rip_deck", under="rip_steel_in"):
 
 
 def stair_flight(m, row, tread="rip_deck", riser="rip_steel_in", stringers=True):
-    """A gray-box ramp drawn as a flight of stairs, as Frontlines does (0.40.52, owner: "a lot more of the ramps ...
+    """A gray-box ramp drawn as a flight of stairs, as Frontlines does (0.40.55, owner: "a lot more of the ramps ...
     textured as stairs ... keep them as a smooth movement"). People still walk the smooth ramp: each tread sits where
     the ramp passes through its middle, so feet are never more than half a step off. Yellow nosings, paler risers, a
     plate up each open side."""

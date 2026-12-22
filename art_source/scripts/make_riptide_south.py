@@ -235,7 +235,7 @@ def boat_piece(m, row):
 
 def ramp_rail(m, row):
     """(ship detail pass) A rail down a ramp's open side, or along a landing's edge: its box is a 1 m slab under the top
-    line; drawn as a yellow top rail, a mid rail and a kick plate, with posts every 1.5 m. (0.40.52) Every bar starts
+    line; drawn as a yellow top rail, a mid rail and a kick plate, with posts every 1.5 m. (0.40.55) Every bar starts
     and stops straight above the ends of the line, so a stair's rail meets the landing's at the top."""
     c, s, yaw, pitch = row["pos"], row["size"], row["yaw"], row["pitch"]
     top = R.v_add(c, mb.rot((0.0, s[1] / 2, 0.0), yaw, pitch))     # the middle of the top line
