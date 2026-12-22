@@ -11,8 +11,6 @@ const HALF := 0.85
 const REST := 0.62
 const MAX_DROP := 3.0
 const MAX_TILT := 42.0
-## Longest wait for the dead player's body it stands in for to finish falling (s).
-const FALL_WAIT := 1.2
 
 ## The models, kept once loaded (a raid loads them as it starts, so the first death doesn't stop the game to).
 static var _scenes := {}
@@ -47,20 +45,8 @@ func _settle() -> void:
 	if not is_inside_tree():
 		return
 	lie_down()
-	# A dead player (0.23) lies there themselves: they fall first, then the bag takes their place.
-	var fallen: Node = null
-	for other in RaidScope.nodes(self, &"remote_players"):
-		if other.has_method("clear_away") and other.is_dying() and other.global_position.distance_to(get_parent().global_position) < 1.5:
-			fallen = other
-	var waited := 0.0
-	while is_instance_valid(fallen) and not fallen.has_fallen() and waited < FALL_WAIT:
-		await get_tree().process_frame
-		if not is_inside_tree():
-			return
-		waited += get_process_delta_time()
-	if is_instance_valid(fallen):
-		fallen.clear_away()
-	_model.visible = true
+	# (whoever it's from falls first, then the pile takes their place)
+	FallenBody.swap(get_parent() as Node3D, _model)
 
 
 ## Turns the bag to where it lies best near its own turn, and tips it to the ground there.

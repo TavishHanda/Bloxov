@@ -144,6 +144,7 @@ var _swing_dir := Vector2(0, 1)
 ## The landing (1 = just touched down), the gun's kick and a gun just brought up (1 = just now), seconds since the last
 ## shot, and how far the gun is lowered at ease.
 var _was_air := false
+var _vault_time := 0.0
 var _land := 0.0
 var _kick := 0.0
 var _swap := 0.0
@@ -186,6 +187,7 @@ func update(delta: float) -> void:
 		return
 	if dead > 0.0 and not _was_dead:
 		_dead_face_down = prone + downed > 0.5 or (_pushed.x < -0.5 and _time - _pushed_at < 1.5)
+		_start_fall()
 	_was_dead = dead > 0.0
 	_time += delta
 	_frame = delta
@@ -268,7 +270,7 @@ func update(delta: float) -> void:
 	_add(pose, "Neck", Vector3(12.0 * jolt.x, 0, -8.0 * jolt.y))
 	_shift(pose, Vector3(0.04 * jolt.y, 0, 0.05 * jolt.x) * up)
 	_act_body(pose)
-	var with_gun := armed and downed < 0.5 and dead < 0.5 and swim < 0.5
+	var with_gun := armed and downed < 0.5 and dead <= 0.0 and swim < 0.5
 	if not with_gun:
 		# Arms hang and swing against the legs (pumping when running).
 		var arm := lerpf(0.6, 1.1, run)
@@ -294,6 +296,8 @@ func update(delta: float) -> void:
 		_legs(low, stride * walk)
 	_ground_feet()
 	var gun := model.get_node_or_null("Gun") as Node3D
+	if dead > 0.0 and _fall != "":
+		_fall_down(gun)
 	var hands := {}
 	if gun != null and with_gun:
 		hands = _hold(gun, lying, crawl * stride, stride * walk)
@@ -302,6 +306,73 @@ func update(delta: float) -> void:
 	else:
 		_hands.clear()
 	_show_prop()
+
+
+# --- Falling down dead (0.40.94, owner: players fell "stiff like a plank"; art_source/scripts/make_falls.py) ---
+
+const FALL_CLIPS := "res://assets/models/characters/falls.glb"
+## The falls one after the other in its one animation, and how many frames each has (as in the script).
+const FALLS: Array[String] = ["back", "front", "side"]
+const FALL_STEPS := 46
+const FALL_FPS := 30.0
+static var _falls: Animation
+static var _fall_tracks := {}
+## Which fall this is ("" for one who was lying down), and where every joint and the gun were as it began.
+var _fall := ""
+var _fall_from := {}
+var _gun_at := Vector3.ZERO
+var _gun_turn := Quaternion.IDENTITY
+
+
+static func _load_falls() -> void:
+	if _falls != null:
+		return
+	var scene := (load(FALL_CLIPS) as PackedScene).instantiate()
+	var player := scene.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+	_falls = player.get_animation(player.get_animation_list()[0])
+	for i in _falls.get_track_count():
+		var name := String(_falls.track_get_path(i)).get_file()
+		if _falls.track_get_type(i) == Animation.TYPE_ROTATION_3D:
+			_fall_tracks[name] = i
+		elif name == "Hips" and _falls.track_get_type(i) == Animation.TYPE_POSITION_3D:
+			_fall_tracks["at"] = i
+	scene.free()
+
+
+## Picks the fall by where the last shot came from: behind, onto the face; in front, onto the back or folding up sideways.
+func _start_fall() -> void:
+	_fall = ""
+	if prone + downed > 0.5 or swim > 0.5:
+		return
+	_load_falls()
+	_fall = "front" if _dead_face_down else "side" if absf(_pushed.y) > 0.6 or int(_time * 7.0) % 3 == 0 else "back"
+	_fall_from.clear()
+	for name: String in JOINTS:
+		_fall_from[name] = (_joints[name] as Node3D).quaternion
+	_fall_from["at"] = (_joints["Hips"] as Node3D).position
+	var gun := model.get_node_or_null("Gun") as Node3D
+	if gun != null:
+		_gun_at = gun.position
+		_gun_turn = gun.quaternion
+
+
+## `dead` through the fall, eased over from how they stood; the gun slips out of their hands and lands beside them.
+func _fall_down(gun: Node3D) -> void:
+	var at := (FALLS.find(_fall) * FALL_STEPS + clampf(dead, 0.0, 1.0) * (FALL_STEPS - 1)) / FALL_FPS
+	var over := smoothstep(0.0, 0.3, dead)
+	for name: String in JOINTS:
+		var node := _joints[name] as Node3D
+		if name != "Hips":
+			node.position = _rest[name]
+		node.quaternion = (_fall_from[name] as Quaternion).slerp(_falls.rotation_track_interpolate(_fall_tracks[name], at), over)
+	(_joints["Hips"] as Node3D).position = (_fall_from["at"] as Vector3).lerp(_falls.position_track_interpolate(_fall_tracks["at"], at), over)
+	if gun == null:
+		return
+	var drop := clampf((dead - 0.06) / 0.4, 0.0, 1.0)
+	var flat := Transform3D(Basis.from_euler(Vector3(0.0, 0.7, PI * 0.5)), Vector3(0.42, 0.04, -0.62))
+	var place := Transform3D(Basis(_gun_turn), _gun_at).interpolate_with(flat, drop)
+	place.origin.y = lerpf(_gun_at.y, 0.04, drop * drop) + 0.05 * sin(PI * clampf((dead - 0.46) / 0.14, 0.0, 1.0))
+	gun.transform = place
 
 
 ## Both hands up on the rungs ahead, one above the other, swapping with each pull (the model faces the ladder).
@@ -402,13 +473,18 @@ func _off_ground(pose: Dictionary, w: float) -> void:
 		_add(pose, "Neck", Vector3(bend * 0.25, 0, 0))
 		_shift(pose, Vector3(0, -(THIGH + SHIN) * (1.0 - cos(deg_to_rad(bend))), 0))
 	var v := vault * w
+	_vault_time = _vault_time + _frame if vault > 0.05 else 0.0
 	if v > 0.0:
-		_add(pose, "LegL", Vector3(82, 0, -10) * v)
-		_add(pose, "KneeL", Vector3(-100, 0, 0) * v)
-		_add(pose, "LegR", Vector3(48, 0, 12) * v)
-		_add(pose, "KneeR", Vector3(-88, 0, 0) * v)
-		_add(pose, "Spine", Vector3(-20, 14, 0) * v)
-		_add(pose, "Neck", Vector3(14, -10, 0) * v)
+		# (0.40.94) One hand down on it, the body tips over that arm and the legs swing through together to the other side,
+		# then reach for the ground.
+		var through := smoothstep(0.05, 0.4, _vault_time)
+		_add(pose, "hips_rot", Vector3(8.0 - 14.0 * through, 0, 26) * v)
+		_add(pose, "LegL", Vector3(lerpf(30.0, 84.0, through), 0, lerpf(6.0, 24.0, through)) * v)
+		_add(pose, "KneeL", Vector3(lerpf(-96.0, -54.0, through), 0, 0) * v)
+		_add(pose, "LegR", Vector3(lerpf(-24.0, 70.0, through), 0, lerpf(8.0, 30.0, through)) * v)
+		_add(pose, "KneeR", Vector3(lerpf(-70.0, -34.0, through), 0, 0) * v)
+		_add(pose, "Spine", Vector3(-20, 8, -14) * v)
+		_add(pose, "Neck", Vector3(12, -6, -10) * v)
 	var s := swim * w
 	if s > 0.0:
 		var kick_by := 16.0 * sin(_time * 6.0)
@@ -441,9 +517,21 @@ func _act_body(pose: Dictionary) -> void:
 			_add(pose, "Neck", Vector3(16.0 * _at_mouth() * w * stand, 0, 0))
 		"bandage", "kit", "reload", "shells":
 			_add(pose, "Neck", Vector3(-14, 8 if _doing == "bandage" else 0, 0) * w * stand)
-		"search", "revive":
+		"search":
 			_add(pose, "Spine", Vector3(-16, 0, 0) * w * stand)
 			_add(pose, "Neck", Vector3(-8, 0, 0) * w * stand)
+		"revive":
+			# (0.40.94) Bent over them, a foot forward and both knees giving with each push. No lower than this standing: the
+			# head and chest stay in their hitboxes. Crouched they kneel, as always.
+			var push := 0.5 + 0.5 * sin(_time * 8.0)
+			var up := w * stand * (1.0 - crouch)
+			_add(pose, "Spine", Vector3(-24.0 - 5.0 * push, 0, 0) * w * stand)
+			_add(pose, "Neck", Vector3(-6, 0, 0) * w * stand)
+			_add(pose, "LegL", Vector3(34.0 + 4.0 * push, 0, -4) * up)
+			_add(pose, "KneeL", Vector3(-46.0 - 8.0 * push, 0, 0) * up)
+			_add(pose, "LegR", Vector3(-10.0 + 4.0 * push, 0, 5) * up)
+			_add(pose, "KneeR", Vector3(-34.0 - 8.0 * push, 0, 0) * up)
+			_shift(pose, Vector3(0, -0.055 - 0.02 * push, 0.06) * up)
 		"windup":
 			_add(pose, "Spine", Vector3(7, -16, 0) * w * stand)
 		"throw":
@@ -499,10 +587,11 @@ func _act_targets(gun: Node3D) -> Dictionary:
 			return {"R": _track([[0.0, n + Vector3(0.44, 0.02, -0.12)], [0.2, n + Vector3(0.46, 0.06, -0.18)],
 				[0.45, n + Vector3(0.0, -0.06, -0.58)], [0.65, n + Vector3(-0.14, -0.18, -0.46)], [1.0, n + Vector3(0.2, -0.3, -0.36)]], act_t)}
 		"vault":
-			return {"L": n + Vector3(-0.32, -0.6, -0.3)}
+			return {"L": n + Vector3(-0.42, -0.68, -0.22)}
 		"revive":
-			var press := 0.05 * sin(_time * 8.0)
-			return {"L": n + Vector3(-0.06, -0.52 + press, -0.52), "R": n + Vector3(0.08, -0.5 + press, -0.52)}
+			# (0.40.94: arms straight down, one hand on the other, pressing)
+			var press := 0.07 * sin(_time * 8.0)
+			return {"L": n + Vector3(-0.03, -0.72 - press, -0.3), "R": n + Vector3(0.05, -0.66 - press, -0.32)}
 		"search":
 			var dig := sin(_time * 5.0)
 			return {"L": n + Vector3(-0.16, -0.42 + 0.07 * dig, -0.5), "R": n + Vector3(0.16, -0.42 - 0.07 * dig, -0.5)}
