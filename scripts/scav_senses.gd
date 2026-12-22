@@ -89,6 +89,13 @@ func _set_investigate_limit() -> void:
 	_investigate_limit = maxf(15.0, _flat(_goal - global_position).length() / maxf(move_speed * 0.5, 0.5))
 
 
+## How far it sees: sight_range, but once it's in a fight never less than it can shoot. (0.40.53, owner: Raijin stood
+## there taking shots from high up. Bosses spot you from 60 m and shoot to 80: shot from in between, they never saw who
+## it was and never fired back.)
+func _sight_reach() -> float:
+	return maxf(sight_range, shoot_range) if state in [State.ALERT, State.ENGAGE] else sight_range
+
+
 ## Fills the spot meter while the target is in view (by distance, stance, movement); true once it's noticed.
 func _spotting(delta: float, to_target: Vector3, dist: float, mult: float) -> bool:
 	# (No target: everyone left, died or extracted since the last sight check.)
@@ -329,7 +336,7 @@ func _with_rivals(player: Node3D) -> Node3D:
 ## Whether it could see `body` from here (in sight range, no wall, door, tree top or bush between: the sight check's
 ## test, for someone who isn't its target).
 func _sees_body(body: Node3D) -> bool:
-	if _flat(body.global_position - global_position).length() >= sight_range:
+	if _flat(body.global_position - global_position).length() >= _sight_reach():
 		return false
 	var eyes := global_position + Vector3(0, 1.65, 0)
 	var to: Vector3 = body.eye_position()
