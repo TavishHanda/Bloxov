@@ -124,7 +124,7 @@ def gun(name, where):
         for m in o.data.materials:
             image = next((n.image for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image), None)
             px = list(image.pixels) if image else [0.2, 0.2, 0.2, 1]
-            colours.append([min(1.0, sum(px[c::4]) / (len(px) / 4) * 2.0 + 0.03) for c in range(3)])   # (lightened: they're near black)
+            colours.append([min(1.0, sum(px[c::4]) / (len(px) / 4) * 1.4 + 0.03) for c in range(3)])   # (lightened: they're near black)
         o.data.transform(move @ o.matrix_world)
         o.parent = None
         o.matrix_world = Matrix.Identity(4)
