@@ -28,7 +28,7 @@ var expedition_screen: ExpeditionScreen
 var locker_screen: LockerScreen
 ## Set while leaving on an expedition: the old stash must not be saved over the new one.
 var _leaving := false
-## Ming's box being opened (0.40.85): over everything, and no other box can be bought until it's taken.
+## Ming's box being opened (0.40.87): over everything, and no other box can be bought until it's taken.
 var box_opening: BoxOpening
 ## The shared pool's expedition points and who went, as we left (the cutscene says what was earned).
 var _points_before := 0

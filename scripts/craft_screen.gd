@@ -1,7 +1,7 @@
 class_name CraftScreen
 extends Control
 ## The workbench (0.32.0, owner): crafting from what's in your stash. Instant (owner: no timers), with a selector to
-## make one or more at once. (0.40.85, owner: it looked outdated) Left: the bench's level and its next upgrade, and the
+## make one or more at once. (0.40.87, owner: it looked outdated) Left: the bench's level and its next upgrade, and the
 ## ways to the materials locker and the truck. Middle: a tile per recipe with how many you could make now. Right: the
 ## picked one, big, with what it needs, - / + / MAX and CRAFT. Big buttons for touch; phones reach it from the menu's
 ## CRAFT tab, computers by walking to the workbench. Crafting goes through the hideout menu (`hideout`).

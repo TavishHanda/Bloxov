@@ -1,4 +1,4 @@
-"""Uncle Ming's mystery boxes (0.40.85, owner: buying one should play a box opening): three boxes modelled and animated
+"""Uncle Ming's mystery boxes (0.40.87, owner: buying one should play a box opening): three boxes modelled and animated
 in Blender with the item kit's shapes and colours (item_kit.py).
 
     pip install bpy                                        (Blender as a Python package, free)

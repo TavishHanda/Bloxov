@@ -4629,7 +4629,7 @@ func _section_hideout() -> void:
 		and Profile.stash.stacks.size() == stash_count + 1, "a Ming gun box takes its price and puts a gun in the stash (%s)" % won)
 	var won_stack := _find_stack(Profile.stash.stacks, won)
 	_check(won_stack != null and not won_stack.found, "a gambled gun isn't found in raid (0.17.13: no quest hand-ins)")
-	# Opening it takes a moment, and no other box can be bought meanwhile (0.40.85, owner: no spam).
+	# Opening it takes a moment, and no other box can be bought meanwhile (0.40.87, owner: no spam).
 	money = Profile.money
 	_check(hideout.box_opening.busy() and hideout.open_box("loot_box") == "" and Profile.money == money, "one box at a time")
 	hideout.box_opening._process(BoxOpening.RATTLE + 0.01)

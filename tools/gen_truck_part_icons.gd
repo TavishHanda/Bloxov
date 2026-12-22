@@ -1,5 +1,5 @@
 extends SceneTree
-## Draws the picture of each expedition truck part for the truck screen (0.40.85), from the truck's own models.
+## Draws the picture of each expedition truck part for the truck screen (0.40.87), from the truck's own models.
 ## Re-run after changing the truck (art_source/scripts/make_truck.py):
 ##   xvfb-run -a godot --rendering-driver opengl3 -s tools/gen_truck_part_icons.gd
 ## Writes assets/textures/truck_parts/<part>.png.

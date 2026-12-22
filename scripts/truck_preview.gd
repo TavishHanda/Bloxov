@@ -1,6 +1,6 @@
 class_name TruckPreview
 extends CharacterPreview
-## The expedition truck in the CHARACTERS screen's little showroom (0.40.85, owner: the truck screen looked outdated).
+## The expedition truck in the CHARACTERS screen's little showroom (0.40.87, owner: the truck screen looked outdated).
 ## Parts you've built are solid; the rest are a faint outline of what's still to come. Drag to turn it.
 
 ## The truck is 7 m long: shrunk to stand where a character does, under the same lights.

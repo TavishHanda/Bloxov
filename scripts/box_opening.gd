@@ -1,6 +1,6 @@
 class_name BoxOpening
 extends Control
-## Opening one of Ming's boxes (0.40.85, owner: time between buys "to prevent spam and make it more natural"). Over the
+## Opening one of Ming's boxes (0.40.87, owner: time between buys "to prevent spam and make it more natural"). Over the
 ## whole menu: the box rattles, its lid flies open and what was inside rises out, lit in its rarity colour, then TAKE IT.
 ## About two and a half seconds a box, and no other box can be bought until it's taken. It only shows what already
 ## happened: the item is paid for and in your stash before the lid moves, so closing the game loses nothing.

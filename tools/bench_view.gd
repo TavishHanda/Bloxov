@@ -1,5 +1,5 @@
 extends SceneTree
-## Screenshots of the workbench, truck and materials locker screens and of a Ming box opening (0.40.85), with some made-up
+## Screenshots of the workbench, truck and materials locker screens and of a Ming box opening (0.40.87), with some made-up
 ## materials, to check the look and that each screen fits:
 ##   xvfb-run -a godot --rendering-driver opengl3 --resolution 1280x720 -s tools/bench_view.gd -- [out=/tmp/bench_]
 ## Writes <out>craft.png, truck.png, truck_leave.png, locker.png and box_<box>_<1-4>.png.

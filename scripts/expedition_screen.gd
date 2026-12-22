@@ -1,7 +1,7 @@
 class_name ExpeditionScreen
 extends Control
 ## The truck (0.38.0, Expeditions; owner 2026-11-20): build the amphibious armoured truck's five parts from your
-## stash and money, then pay the safe haven and leave. (0.40.85, owner: it looked outdated) Left: the truck itself, with
+## stash and money, then pay the safe haven and leave. (0.40.87, owner: it looked outdated) Left: the truck itself, with
 ## the parts still missing as an outline, the haven's price filling up, what leaving resets and what stays, and LEAVE ON
 ## EXPEDITION (type LEAVE to confirm: it wipes this stash). Right: a card per part with its picture, what it needs and
 ## BUILD with its price. Opened from the workbench's THE TRUCK button (phones: the CRAFT tab, then THE TRUCK);

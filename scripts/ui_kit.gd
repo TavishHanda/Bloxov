@@ -245,7 +245,7 @@ static func two_lines(label: Label) -> void:
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 
 
-# --- Whole menu screens (0.40.85: the workbench, the truck and the materials locker) ------------------------------
+# --- Whole menu screens (0.40.87: the workbench, the truck and the materials locker) ------------------------------
 ## The dark backdrop under the top bar and a row to put the screen's columns in.
 static func menu_columns(screen: Control) -> HBoxContainer:
 	screen.set_anchors_preset(Control.PRESET_FULL_RECT)
