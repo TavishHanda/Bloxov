@@ -153,23 +153,51 @@ func handle(peer: int, action: String, fields: Dictionary) -> void:
 		_answer(peer, action, reply)
 		return
 	var other: int = by_account.get(reply["account_id"], 0)
-	if other != 0 and other != peer and fields.get("rejoin") == true and in_raid(other) and not by_peer.has(peer):
+	if other != 0 and other != peer and in_raid(other) and net.can_rejoin(other):
+		if fields.get("rejoin") != true and not take_over:
+			# (0.40.62) Their character is still in a raid and this game isn't in it (it was closed or crashed): it asks
+			# whether to go back. Their answer is "resume" with `rejoin` and `fresh`, or with `take_over` (give it up).
+			_answer(peer, action, {"error": "raid_waiting", "token": reply["token"], "username": reply["username"],
+				"left": net.rejoin_left(other)})
+			return
+		if by_peer.has(peer):
+			sign_out(peer)
 		# Back after a dropped connection (Net.RECONNECT_TIME): the server's copy of them and their raid carry on.
 		# Their old connection may not have closed yet as far as the server knows: it goes now, place kept.
 		if not net._away.has(other):
+			if net._peer_open(other):   # (a game that's still running there stays out: it would take the place back)
+				net._account_result.rpc_id(other, "signed_out", false, {"error": "taken_over"})
+			var open: bool = net._peer_open(other)
 			net._on_peer_left(other)
-			if net._peer_open(other):
+			if open:
 				net.multiplayer.multiplayer_peer.disconnect_peer(other)
-		if net._away.has(other):
-			var back: Dictionary = by_peer[other]
+		var back: Dictionary = by_peer[other]
+		var fresh: bool = fields.get("fresh") == true
+		if fields.get("rejoin") == true:
 			by_peer.erase(other)
 			by_peer[peer] = back
 			by_account[back["account_id"]] = peer
 			back["display_name"] = _name(peer)
-			net.rejoin(other, peer)
-			_answer(peer, action, {"username": back["username"], "token": reply["token"], "profile": back["profile"],
-				"rejoin": true})
+			var answer := {"username": back["username"], "token": reply["token"], "profile": back["profile"],
+				"rejoin": true, "fresh": fresh, "steam_linked": reply.get("steam_linked") == true}
+			if fresh:   # (the raid it loads next is played with this profile's character)
+				_answer(peer, action, answer)
+				net.rejoin(other, peer, true)
+				_load_wallet(peer)
+			else:
+				net.rejoin(other, peer)
+				_answer(peer, action, answer)
 			return
+		# Given up: lost as if they'd left the raid. The server's copy (just settled) carries on here.
+		net.lose_raid(other, "left")
+		by_peer[peer] = back
+		by_account[back["account_id"]] = peer
+		back["display_name"] = _name(peer)
+		net.recheck_look(peer)
+		_load_wallet(peer)
+		_answer(peer, action, {"username": back["username"], "token": reply["token"], "profile": back["profile"],
+			"steam_linked": reply.get("steam_linked") == true, "gave_up": true})
+		return
 	if other != 0 and other != peer:
 		if not take_over:
 			_answer(peer, action, {"error": "in_use"})
@@ -413,6 +441,22 @@ func raid_over(peer: int, result: String) -> void:
 		record["until"] = net._now() + DEATH_GRACE
 		record["carried"] = net._carried.get(peer, {}).duplicate()
 	# (already waiting: keep waiting for the game's last word; sign_out settles it at once)
+
+
+## Their raid was lost while they were away from it (Net.lose_raid): settled now, with the secure pocket as it was in
+## `loadout`, the last their game said ({} = as they came in).
+func lost_away(peer: int, how: String, loadout: Dictionary) -> void:
+	if not in_raid(peer):
+		return
+	if not loadout.is_empty():
+		by_peer[peer]["final"] = loadout
+	_settle(peer, by_peer[peer], how)
+
+
+## What a game coming back to its raid needs to know of it: the kit they came in with, their kills and places so far.
+func raid_notes(peer: int) -> Dictionary:
+	var record: Dictionary = by_peer.get(peer, {})
+	return {"kit": record.get("kit", {}), "kills": record.get("kills", []), "marks": record.get("marks", [])}
 
 
 ## Settles a finished raid on the server's copy: extracting keeps what came out; dying or leaving keeps the secure

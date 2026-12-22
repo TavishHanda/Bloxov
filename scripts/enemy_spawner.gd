@@ -71,6 +71,8 @@ const START_GUARD_MAX := 120.0
 var scavs_spawned := 0
 var raiders_spawned := 0
 var _elapsed := 0.0
+## A solo raid gone back to after the game closed.
+var _came_back := false
 var _next_scav := 0.0
 ## Bosses held back because their room could be seen from a start (spawned once the guard is over).
 var _pending_bosses: Array[Dictionary] = []
@@ -85,6 +87,9 @@ var snipers_spawned := 0
 var boss_spawned: Scav = null
 ## Every boss of this raid (boss_spawned is the first).
 var bosses_spawned: Array[Scav] = []
+## Which of the map's bosses (their place in [boss] + bosses) this raid no longer has: killed, or never came. A solo raid
+## you go back to after the game closed keeps them away (SoloRaid, 0.40.62).
+var bosses_gone: Array = []
 ## Where the guards walk around the boss (right/back in its facing), the first three; more get random spots.
 const GUARD_OFFSETS: Array[Vector3] = [Vector3(2.5, 0, 1.5), Vector3(-2.5, 0, 1.5), Vector3(0, 0, 3.5)]
 
@@ -98,9 +103,23 @@ func _ready() -> void:
 	if looks.has("raider"):
 		raider_scene = load(String(looks["raider"])) as PackedScene
 	var all_bosses := ([boss] if not boss.is_empty() else []) + bosses
-	for b: Dictionary in all_bosses:
-		if randf() < float(b.get("chance", 1.0)):
+	var back := SoloRaid.returning
+	if not back.is_empty():   # (0.40.62: a raid that's already under way)
+		_came_back = true
+		_elapsed = float(back["elapsed"])
+		_next_scav += _elapsed
+		var waves := 0
+		for time in raider_times:
+			waves += 1 if time <= _elapsed else 0
+		_raider_wave = waves
+		if zones.is_empty():
+			raiders_spawned = mini(waves, raider_budget)
+	for i in all_bosses.size():
+		var b: Dictionary = all_bosses[i]
+		if (randf() < float(b.get("chance", 1.0))) if back.is_empty() else not back["bosses_gone"].has(i):
 			_spawn_boss.call_deferred(b)
+		else:
+			bosses_gone.append(i)
 	if not zones.is_empty():
 		_spawn_zones.call_deferred()
 		return
@@ -222,6 +241,11 @@ func _spawn_boss(b: Dictionary = {}) -> void:
 			return
 		spots = safe
 	var spot := spots.pick_random().global_position as Vector3
+	if _came_back:   # (0.40.62: you may be standing in his room: as far off as it has a spot)
+		for marker in spots:
+			for p: Node3D in players:
+				if marker.global_position.distance_to(p.global_position) > spot.distance_to(p.global_position):
+					spot = marker.global_position
 	# (0.33.4: a map's boss can be its own scene, "scene": Riptide's Raijin)
 	var scene := load(String(b["scene"])) as PackedScene if b.has("scene") else boss_scene
 	var the_boss := scene.instantiate() as Scav
@@ -229,6 +253,7 @@ func _spawn_boss(b: Dictionary = {}) -> void:
 		boss_spawned = the_boss
 	bosses_spawned.append(the_boss)
 	get_parent().add_child(the_boss)
+	_note_death(the_boss, b)
 	the_boss.global_position = on_floor(spot)
 	the_boss.home_center = zone.get("center", spot)
 	the_boss.home_radius = float(zone.get("radius", 0.0))
@@ -252,6 +277,11 @@ func _spawn_boss(b: Dictionary = {}) -> void:
 		guard.body_name = String(names[i]) if i < names.size() else the_boss.body_name + "'s Guard"   # (owner, 0.12.39)
 		guard.stays_home = true   # (owner: Bon and his guards patrol their area, they don't run to every gunshot)
 		guard.leash = the_boss.leash
+
+
+func _note_death(the_boss: Scav, b: Dictionary) -> void:
+	var index := (([boss] if not boss.is_empty() else []) + bosses).find(b)
+	the_boss.health.died.connect(func() -> void: bosses_gone.append(index))
 
 
 ## A boss who lives on the map's perches (0.40.21, the park's Volt, owner OK'd): he starts on the highest one no
@@ -280,6 +310,7 @@ func _spawn_perch_boss(b: Dictionary) -> void:
 		boss_spawned = the_boss
 	bosses_spawned.append(the_boss)
 	get_parent().add_child(the_boss)
+	_note_death(the_boss, b)
 	the_boss.global_position = start.global_position
 	var guards: Array[Scav] = []
 	var names: Array = b.get("guard_names", [])

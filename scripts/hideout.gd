@@ -123,6 +123,12 @@ var _buy_new_box: CheckBox
 ## The PvE/PvP switch (Stash update, 0.31 Phase 1; only with GameSettings.pvp_stash_on) and the PvP sign-in panel.
 var mode_button: Button
 var signin_panel: PanelContainer
+## "You're still in a raid" (0.40.62): after the game closed or crashed in one.
+var rejoin_panel: RejoinPanel
+## The menu has to be on screen for it (the walkable hideout opens it).
+signal rejoin_asked
+## REJOIN RAID (PvP) was pressed: signing in without the raid means it's over.
+var _going_back := false
 var _signin_note: Label
 
 
@@ -131,6 +137,8 @@ func _ready() -> void:
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	# Back from an online raid: still online, in the same party (tell the server we're out of the raid).
+	if Network.main.signed_in():
+		SessionStore.note_raid(false)   # (that raid's over)
 	Network.main.leave_raid()
 	Profile.load_profile()
 	GameSettings.load_settings()
@@ -210,6 +218,8 @@ func _ready() -> void:
 	net.profile_synced.connect(_show_online_profile)
 	net.box_opened.connect(_on_box_opened)
 	net.expedition_left.connect(_on_expedition_left)
+	rejoin_panel = RejoinPanel.new()
+	add_child(rejoin_panel)
 	# Came back from an online raid: show the party/queue screen again.
 	if net.is_client():
 		_online_panel.visible = true
@@ -247,6 +257,7 @@ func _check_tab() -> void:
 	if _tab_ok:
 		if _tab_notice != null:
 			_tab_notice.queue_free()
+		_offer_rejoin.call_deferred()
 		return
 	if _tab_notice == null:
 		_tab_notice = ColorRect.new()
@@ -1013,8 +1024,12 @@ func start_raid() -> void:
 	if Profile.mode == Profile.ONLINE and not Network.main.issued_kit.is_empty():
 		Profile.loadout = Network.main.issued_kit
 		Network.main.issued_kit = {}
+	elif not SoloRaid.returning.is_empty():
+		Profile.loadout = SoloRaid.returning["loadout"]   # (0.40.62: back in with what we had on us)
 	UISounds.play(self, UISounds.START, -8.0)
 	Music.stop()   # (the raid starts with its sting; no music in raids)
+	if online and Network.main.signed_in():
+		SessionStore.note_raid(true)
 	_show_loading()
 	LoadingScreen.started_usec = Time.get_ticks_usec()
 	await get_tree().process_frame
@@ -1746,6 +1761,52 @@ func raid_allowed(online: bool) -> bool:
 	return true
 
 
+## The game closed or crashed in a raid (0.40.62): a PvP one means signing in, where the server asks (_ask_pvp_rejoin); a
+## solo one is asked here.
+func _offer_rejoin() -> void:
+	if _loading != null or rejoin_panel.visible or Profile.mode != Profile.SOLO or Network.main.is_client():
+		return
+	if GameSettings.pvp_stash_on() and SessionStore.raid_noted():
+		SessionStore.note_raid(false)
+		switch_mode(Profile.ONLINE)
+		rejoin_asked.emit()
+		return
+	var saved := SoloRaid.read()
+	if saved.is_empty():
+		return
+	var map := ""
+	for m: Array in RaidMap.MAPS:
+		if m[1] == saved["map"]:
+			map = String(m[0]).capitalize()
+	var left := ceili(saved["time_left"])
+	rejoin_panel.ask("The game closed during your solo raid on %s, with %d:%02d left on the clock. Go back in where you were, with everything you had on you. If you give up, you lose it, as if you'd left the raid." % [map, left / 60, left % 60],
+		0.0, func() -> void:
+			RaidMap.scene_path = saved["map"]
+			SoloRaid.returning = saved
+			start_raid(),
+		func() -> void:
+			SoloRaid.clear()
+			Profile.loadout = Profile.death_loadout(saved["loadout"])
+			Profile.save_profile()
+			_reload_stash()
+			_message("You gave up the raid: what you carried is lost."))
+	rejoin_asked.emit()
+
+
+## The server still has our character in a PvP raid (0.40.62).
+func _ask_pvp_rejoin(data: Dictionary) -> void:
+	var token := str(data.get("token", ""))
+	signin_panel.visible = false
+	rejoin_panel.ask("Your character is still in your PvP raid, and can be shot while you're gone. Go back in where you were, with everything you had on you. If you give up, you lose it, as if you'd left the raid.",
+		maxf(float(data.get("left", 0.0)), 1.0),
+		func() -> void:
+			_going_back = true
+			_message("Getting you back in...")
+			_account_action("resume", {"token": token, "rejoin": true, "fresh": true, "take_over": true}),
+		func() -> void: _account_action("resume", {"token": token, "take_over": true}))
+	rejoin_asked.emit()
+
+
 ## Changes stash. Never mid-queue: switching leaves online play (plan §4.4). PvP shows the stash the server keeps
 ## once signed in (a remembered session signs in by itself); until then a preview of the PvP starter stash, never
 ## saved, under the sign-in panel.
@@ -1772,6 +1833,7 @@ func switch_mode(to: String) -> void:
 		if signin_panel != null:
 			signin_panel.visible = false
 		_message("PvE stash: solo, on this device")
+		_offer_rejoin()
 
 
 ## Shows whichever stash Profile now holds: the loadout on you, the stash grid, the money and the switch.
@@ -1873,7 +1935,7 @@ func _account_action(action: String, fields: Dictionary) -> void:
 
 
 func _on_account(action: String, ok: bool, data: Dictionary) -> void:
-	if signin_panel == null or data.get("rejoin") == true:   # (back in the raid we're loading: the kit we have stays)
+	if signin_panel == null or (data.get("rejoin") == true and data.get("fresh") != true):   # (back in the raid we're loading: the kit we have stays)
 		return
 	_update_raid_button.call_deferred()   # (ACCOUNT / SIGN IN by the switch)
 	if action in ["wallet", "pass_buy", "pass_claim", "shop_buy", "stash_gems", "test_gems"]:
@@ -1892,6 +1954,11 @@ func _on_account(action: String, ok: bool, data: Dictionary) -> void:
 	if not ok and data.get("error") == "steam_not_linked":
 		_show_signin_page("steam_new")
 		return
+	if not ok and data.get("error") == "raid_waiting":
+		if SessionStore.wants_remember():
+			SessionStore.save(str(data.get("token", "")), str(data.get("username", "")))
+		_ask_pvp_rejoin(data)
+		return
 	if ok and data.get("token") is String and SessionStore.wants_remember():
 		SessionStore.save(data["token"], str(data.get("username", "")))
 	if ok and data.has("profile"):
@@ -1900,7 +1967,10 @@ func _on_account(action: String, ok: bool, data: Dictionary) -> void:
 			_show_recovery_code(data["recovery_code"])
 		else:
 			signin_panel.visible = false
-			_message("Signed in as %s" % data.get("username", ""))
+			_message("Signed in as %s" % data.get("username", "") if not data.get("gave_up", false) else "You gave up the raid: what you carried is lost.")
+			if _going_back and data.get("rejoin") != true:
+				_message("The raid ended without you: what you carried is lost.")
+			_going_back = false
 			if _open_online_after_signin:
 				show_online()
 		_open_online_after_signin = false

@@ -44,6 +44,15 @@ the game sends a Web API ticket (identity `bloxov`) through the `_account` RPC (
 `STEAM_APP_ID` on Heroku; unset = `steam_off`) and keeps the Steam ID in `credentials` (kind `steam`). Steam Cloud
 holds the PvE save (`Profile._write` / `load_profile`).
 
+## Coming back to a raid (0.40.62)
+The server keeps a dropped PvP player's place for `Network.RECONNECT_TIME` (3 min). `_away` = the connection is gone,
+`_absent` = their character stands there without them (away, or back but still loading): hits on it are counted on the
+server, 0 health or time up = `lose_raid` (body, result, gone). Their game reports health and loadout as it plays
+(`_carrying` -> `_live`), cut to what the server counted (`OnlineProfile.trim`). A game still running reconnects by
+itself (`resume` with `rejoin`); one that was closed signs in, gets `raid_waiting`, and answers `rejoin` + `fresh`
+(`_raid_return`, then an ordinary `_raid_start`) or `take_over` (gives up). Solo: `scripts/solo_raid.gd`. The question:
+`scripts/rejoin_panel.gd` (hideout `_offer_rejoin`, `_ask_pvp_rejoin`).
+
 ## Server address (0.40.16)
 One place: `scripts/server_address.gd`. Clients connect to `ServerAddress.current()` = the address last read from the
 site's `server.json` (cached in `user://server_address.json`), else `ServerAddress.BUILT_IN` (`Network.DEFAULT_ADDRESS`).

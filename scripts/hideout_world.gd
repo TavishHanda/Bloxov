@@ -152,6 +152,7 @@ func _ready() -> void:
 	else:
 		close_menu()
 	menu.replay_tutorial.connect(start_tutorial)
+	menu.rejoin_asked.connect(open_menu)   # (0.40.62: the game closed in a raid)
 	start_tutorial()
 	_first_pick()
 
