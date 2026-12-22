@@ -880,6 +880,14 @@ def arclight(m, look):
     m.mark("Sight", (0, 0.078, 0))
 
 
+MUTT_COLOURS = {
+    "1": dict(butt="wood", front="park", patch="worn", grip="wood", wrap="black", trim="park", mag="black"),
+    "2": dict(butt="worn", front="worn", patch="park", grip="black", wrap="black", trim="black", mag="black"),
+    "3": dict(butt="olive_dark", front="olive_dark", patch="worn", grip="black", wrap="black", trim="black", mag="black"),
+    "4": dict(butt="tan", front="black", patch="park", grip="tan", wrap="black", trim="black", mag="black"),
+}
+
+
 def mutt(m, look):
     """The Mutt (0.40.68), the starter rifle: cheap and home-made, with its own shape (owner: not "a shittier AK").
     A a pipe rifle (a water pipe with a plank bolted on), B an old farm rifle (one long wooden stock, no pistol grip),
@@ -956,13 +964,14 @@ def mutt(m, look):
         m.mark("Fore", (0, -0.032, -0.23))
         m.mark("Sight", (0, 0.07, 0))
     else:
+        col = MUTT_COLOURS[os.environ.get("MUTT", "2")]
         # Short, with everything behind the hand: a deep butt that holds the works and the magazine, the grip out in
         # front under a big hand guard, a stubby barrel, and a tall carry handle with the sights on it.
-        m.prism([(0.1, 0.04), (0.1, -0.05), (0.2, -0.062), (0.33, -0.105), (0.33, 0.022), (0.29, 0.04)], 0.031, "olive")   # butt
-        m.prism([(-0.19, 0.03), (-0.17, -0.034), (0.1, -0.05), (0.1, 0.04), (-0.14, 0.04)], 0.027, "worn")   # bare front half
+        m.prism([(0.1, 0.04), (0.1, -0.05), (0.2, -0.062), (0.33, -0.105), (0.33, 0.022), (0.29, 0.04)], 0.031, col["butt"])   # butt
+        m.prism([(-0.19, 0.03), (-0.17, -0.034), (0.1, -0.05), (0.1, 0.04), (-0.14, 0.04)], 0.027, col["front"])   # bare front half
         m.box((0, -0.006, 0.1), (0.066, 0.098, 0.016), "park")                    # the seam where the two are welded
         m.box((0, -0.042, 0.338), (0.062, 0.13, 0.02), "black")                   # a slab of tyre for a butt pad
-        m.box((0.0315, 0.0, 0.215), (0.003, 0.045, 0.1), "volt")                  # patched with a bit of road sign
+        m.box((0.0315, 0.0, 0.215), (0.003, 0.045, 0.1), col["patch"])                  # patched with a bit of road sign
         m.box((-0.0315, -0.02, 0.22), (0.003, 0.05, 0.12), "worn")                # and a rusty plate on the other side
         for z in (0.172, 0.258):
             for y in (-0.018, 0.018):
@@ -970,27 +979,27 @@ def mutt(m, look):
         for y, z in ((0.03, 0.12), (-0.04, 0.12), (0.03, 0.3), (-0.075, 0.31)):
             m.box((0, y, z), (0.066, 0.008, 0.008), "steel")
         m.box((0.0285, 0.018, 0.045), (0.003, 0.02, 0.07), "black")               # ejection slot
-        m.box((0, -0.002, -0.215), (0.044, 0.044, 0.07), "wood_light")            # a block of wood for the front hand
-        m.box((0, -0.002, -0.2), (0.05, 0.05, 0.018), "tape")
+        m.box((0, -0.002, -0.215), (0.044, 0.044, 0.07), col["grip"])            # a block of wood for the front hand
+        m.box((0, -0.002, -0.2), (0.05, 0.05, 0.018), col["wrap"])
         m.box((0, -0.002, -0.238), (0.049, 0.049, 0.01), "steel")                 # hose clamp
         m.box((0.027, 0.0, -0.238), (0.01, 0.014, 0.014), "steel")
         m.tube(0, 0.006, -0.25, -0.31, 0.0125, "park")                            # stubby barrel
         m.tube(0, 0.006, -0.3, -0.345, 0.0185, "worn")                            # a tin can on the end
-        m.prism([(-0.16, 0.035), (-0.12, 0.035), (-0.09, 0.082), (-0.115, 0.082)], 0.009, "park")   # handle, front leg
-        m.prism([(0.06, 0.035), (0.1, 0.035), (0.075, 0.082), (0.045, 0.082)], 0.009, "park")       # back leg
-        m.box((0, 0.082, -0.02), (0.024, 0.014, 0.19), "worn")                    # carry handle
-        m.box((0, 0.082, -0.03), (0.029, 0.019, 0.06), "tape")                    # wrapped
+        m.prism([(-0.16, 0.035), (-0.12, 0.035), (-0.09, 0.082), (-0.115, 0.082)], 0.009, col["trim"])   # handle, front leg
+        m.prism([(0.06, 0.035), (0.1, 0.035), (0.075, 0.082), (0.045, 0.082)], 0.009, col["trim"])       # back leg
+        m.box((0, 0.082, -0.02), (0.024, 0.014, 0.19), col["trim"])                    # carry handle
+        m.box((0, 0.082, -0.03), (0.029, 0.019, 0.06), col["wrap"])                    # wrapped
         m.notch(0.06, 0.089, 0.106, "park", width=0.026)
         m.post(-0.1, 0.086, 0.106, "park")
-        m.box((0, -0.088, -0.03), (0.034, 0.1, 0.044), "wood", pitch=-14)         # wooden grip, well ahead of the magazine
+        m.box((0, -0.088, -0.03), (0.034, 0.1, 0.044), col["grip"], pitch=-14)         # wooden grip, well ahead of the magazine
         m.box((0, -0.134, -0.075), (0.012, 0.007, 0.085), "steel")                # big bent-bar hand guard
         m.box((0, -0.085, -0.119), (0.012, 0.105, 0.007), "steel")
         m.box((0, -0.05, -0.075), (0.006, 0.022, 0.006), "steel")                 # trigger
         m.part("Bolt", (0.036, 0.022, -0.06))
         m.box((0.036, 0.022, -0.06), (0.024, 0.012, 0.014), "steel", part="Bolt")
         m.part("Mag", (0, -0.05, 0.16))
-        m.curved((0, -0.05, 0.16), 0.032, 0.062, 0.05, (6, 14, 22), "park", part="Mag")   # curved magazine behind the grip
-        m.box((0, -0.115, 0.148), (0.036, 0.022, 0.068), "tape", pitch=14, part="Mag")
+        m.curved((0, -0.05, 0.16), 0.032, 0.062, 0.05, (6, 14, 22), col["mag"], part="Mag")   # curved magazine behind the grip
+        m.box((0, -0.115, 0.148), (0.036, 0.022, 0.068), col["wrap"], pitch=14, part="Mag")
         m.mark("Optic", (0, 0.089, -0.02))
         m.mark("Muzzle", (0, 0.006, -0.355))
         m.mark("Grip", (0, -0.078, -0.032))
