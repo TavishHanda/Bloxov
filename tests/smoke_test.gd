@@ -9194,7 +9194,14 @@ func _section_park() -> void:
 			["the ground to the winch deck", Vector3(2, 0, -92.5), Vector3(0, 10.5, -106.5)],
 			["the winch deck to the balcony", Vector3(0, 10.5, -106.5), Vector3(6.2, 21, -102.5)],
 			["the balcony to the ride controls", Vector3(6.2, 21, -102.5), Vector3(0, 31.5, -106.5)],
-			["the ride controls to the top", Vector3(0, 31.5, -106.5), Vector3(0, 42, -88.4)]]:
+			["the ride controls to the top", Vector3(0, 31.5, -106.5), Vector3(0, 42, -88.4)],
+			["the hotel lobby up to the first gallery", Vector3(-165, 0, 11), Vector3(-173, 4, -5)],
+			["the first gallery to the second", Vector3(-173, 4, -5), Vector3(-165, 7.5, -21)],
+			["the second gallery to the third", Vector3(-165, 7.5, -21), Vector3(-165, 11, 11)],
+			["the hotel's top corridor, end to end", Vector3(-164, 11, -88), Vector3(-164, 11, 78)],
+			["the Lift Hill's catwalk", Vector3(-134, 0, -132.5), Vector3(-126.5, 10.5, -105)],
+			["the Sky Wheel tower's landing", Vector3(106, 0, -17.5), Vector3(113, 12, -3.5)],
+			["the clock tower's landing", Vector3(4, 0, 129.5), Vector3(10, 8, 132.5)]]:
 		var query := NavigationPathQueryParameters3D.new()
 		query.map = nav_map
 		query.start_position = leg[1]
@@ -9204,7 +9211,15 @@ func _section_park() -> void:
 		NavigationServer3D.query_path(query, found)
 		if found.path.is_empty() or found.path[-1].distance_to(leg[2]) > 1.2:
 			cut_off.append(leg[0])
-	_check(cut_off.is_empty(), "The Works has three ways in and two out, and the Drop Tower's stairs reach every deck (cut off: %s)" % [cut_off])
+	_check(cut_off.is_empty(), "The Works, the towers' decks and landings and the hotel's open lobby can all be walked (cut off: %s)" % [cut_off])
+	# (0.40.93, owner picked "all eight bad ones" and "hotel and ship") halfway ladders, and no long view down the hotel
+	for place: String in ["LiftHill", "SkyWheel", "MainGate"]:
+		_check(map.find_children("*", "Ladder", true, false).any(func(l: Node) -> bool: return l.get_meta("place", "") == place),
+			"the %s stair has a ladder down from its halfway door" % place)
+	var hotel_space := nav_holder.find_world_3d().direct_space_state
+	for floor_y: float in [0.0, 4.0, 7.5, 11.0]:
+		var down := PhysicsRayQueryParameters3D.create(Vector3(-164, floor_y + 1.6, -88), Vector3(-164, floor_y + 1.6, 78), 1)
+		_check(not hotel_space.intersect_ray(down).is_empty(), "the hotel's corridor has no clear line end to end (%.1f m up)" % floor_y)
 	NavigationServer3D.free_rid(nav_region)
 	NavigationServer3D.free_rid(nav_map)
 	var tower_ladders := map.find_children("*", "Ladder", true, false).filter(func(l: Node) -> bool: return l.get_meta("place", "") == "DropTower")

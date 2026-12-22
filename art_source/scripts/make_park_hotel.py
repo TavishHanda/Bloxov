@@ -13,6 +13,7 @@ Local metres: x = u - 27, z = v - 180 (the model's origin is world (-153, 0)).
 """
 import math
 
+import bake_light
 import park_shops as S
 from park_shops import Face, solid, rod, frustum, SIGN_SIZE
 from make_park_gate import sign_on
@@ -101,7 +102,32 @@ def pool_rim(m, row):
     return True
 
 
-STYLES = {"train": train, "monorail_beam": beam, "pool_rim": pool_rim}
+def balustrade(m, row):
+    """The grand stair's sides and the galleries' edge (0.40.93): panelled dark wood as solid as its box, a brass
+    handrail along the top."""
+    c, s = row["pos"], row["size"]
+    long_z = s[2] >= s[0]
+
+    def st(n, mid, q):
+        L = s[2] if long_z else s[0]
+        if abs(n[1]) > 0.7 or (abs(n[0]) if long_z else abs(n[2])) < 0.6 and not row["pitch"]:
+            return "pk_brass" if n[1] > 0.7 else "pk_wood_dark"
+        k = max(1, round(L / 1.2))
+        out = [(0.0, L, 0.0, 0.1, "pk_wood_dark"), (0.0, L, s[1] - 0.16, s[1] - 0.06, "pk_wood_dark"),
+               (0.0, L, s[1] - 0.06, s[1], "pk_brass")]
+        for i in range(k):
+            a, b = L * i / k, L * (i + 1) / k
+            out += [(a, a + 0.05, 0.1, s[1] - 0.16, "pk_wood_dark"), (a + 0.05, b - 0.05, 0.1, s[1] - 0.16, "pk_siding_wood"),
+                    (b - 0.05, b, 0.1, s[1] - 0.16, "pk_wood_dark")]
+        return out
+    if row["pitch"]:                       # (the flights' sides: one plain panel, the rail drawn on its top)
+        m.box(c, s, lambda n, mid, q: "pk_brass" if n[1] > 0.7 else "pk_wood_dark", yaw=row["yaw"], pitch=row["pitch"], cull=False)
+    else:
+        m.box(c, s, st)
+    return True
+
+
+STYLES = {"train": train, "monorail_beam": beam, "pool_rim": pool_rim, "balustrade": balustrade}
 
 
 def face_of(o):
@@ -230,7 +256,33 @@ def canopy(m, f, a0, a1, y, out, key=None, cloth=None):
             f.block(a - 0.03, a + 0.03, y + 0.12, y + 0.32, out - 0.05, out - 0.01, "pk_iron")
 
 
+def ceiling_lamps(m):
+    """(0.40.93) A brass ceiling lamp every 6 m down the corridors and over the lobby's galleries, and one in each guest
+    room: the light bake reads them (make_park.py lamplight). The rooms come as 2 m strips, one per row of the grid."""
+    strips = sorted((r for r in m.rooms if r[6] in ("hotel_corridor", "hotel_lobby", "hotel_room")),
+                    key=lambda r: (r[1], r[6], r[2], r[0]))
+    for x0, y0, z0, x1, y1, z1, look in strips:
+        row = int(round((z0 - N_Z) / 2.0))
+        # (the lobby's strips between the galleries' middle: nothing hangs over the opening but the chandeliers)
+        if row % 3 != 1 or x1 - x0 < 1.0:
+            continue
+        ceil = y0 + (3.75 if y0 < 1.0 else 3.25)
+        if look == "hotel_lobby":
+            xs, k, reach = [X(7.2), X(22.8)], 1.3, 5.0
+        else:
+            w = x1 - x0
+            xs, k, reach = [(x0 + x1) / 2] if w < 9 else [x0 + w * 0.25, x0 + w * 0.75], 1.1 if look == "hotel_corridor" else 0.8, 5.0
+        if look == "hotel_corridor" and y0 < 1.0 and any(abs((z0 + z1) / 2 - Z(v)) < 1.3 for v in (125.0, 249.0)):
+            continue
+        for x in xs:
+            zc = (z0 + z1) / 2
+            m.box((x, ceil - 0.03, zc), (0.5, 0.06, 0.5), solid("pk_brass"), cull=False)
+            m.box((x, ceil - 0.1, zc), (0.36, 0.08, 0.36), lambda n, mid, q: "pk_lamp_lens", cull=False)
+            bake_light.LAMPS.append((x0, y0, z0 - reach, x1, ceil, z1 + reach, (x, ceil - 0.3, zc), k))
+
+
 def details(m):
+    ceiling_lamps(m)
     windows(m)
     walls = pilasters(m)
     east, west, south, north = walls
