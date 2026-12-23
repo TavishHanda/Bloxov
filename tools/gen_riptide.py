@@ -291,6 +291,16 @@ def ramp(a, b, width, colour="metal", t=SLAB_T):
     cx = (ax + bx) / 2 + ux * along
     cz = (az + bz) / 2 + uz * along
     _add_box((cx, cy, cz, width, t, length, yaw, pitch, C[colour], 1))
+    if width >= 2.0 and abs(by - ay) > 1.0:       # (not the rails and wall tops made with this, nor a low plank)
+        stair_ramps.append((ax, ay, az, bx, by, bz, width))
+
+
+# (0.41.17, owner: "make sure they don't chill near the stairway") Every way up or down a floor, for the AI PMCs and the
+# bosses' crews to keep moving on (scripts/stairs.gd): the ramps (top and foot, width) and the stairwells as boxes
+# (x0, y0, z0, x1, y1, z1), with the step outside each of their doors.
+stair_ramps = []
+stair_boxes = []
+STAIR_DOOR = 2.5       # how far outside a stairwell's door still counts as the stairs
 
 
 def wall(axis, at, a0, a1, y0, h, colour="wall", openings=(), t=WALL_T, solid=True):
@@ -552,6 +562,13 @@ def stairwell(x0, z0, levels, doors, colour="wall", roof=True):
     wall("z", x1, z0, z1, bottom, h, colour, sides["E"])
     if roof:
         slab(x0, x1, z0, z1, top + SLAB_T, "roof")
+    stair_boxes.append((x0, levels[-1] - 0.5, z0, x1, top, z1))
+    for k, side in doors.items():
+        y, north, d = levels[k], k % 2 == 0, STAIR_DOOR
+        cx, cz = x0 + 2.0 if north else x0 + 6.0, z0 + 1.5 if north else z1 - 1.5
+        near = {"N": (cx - 1.5, z0 - d, cx + 1.5, z0), "S": (cx - 1.5, z1, cx + 1.5, z1 + d),
+                "W": (x0 - d, cz - 1.5, x0, cz + 1.5), "E": (x1, cz - 1.5, x1 + d, cz + 1.5)}[side]
+        stair_boxes.append((near[0], y - 0.5, near[1], near[2], y + 2.5, near[3]))
 
 
 # ---------------------------------------------------------------------------------------------- the shore
@@ -3048,6 +3065,8 @@ def write_scene():
             'metadata/map_name = "Riptide"',
             spawner_meta(),
             'metadata/raid = {"raid_time": 900.0}',
+            'metadata/stairs = {"boxes": PackedFloat32Array(' + ", ".join(fmt(v) for b in stair_boxes for v in b)
+            + '), "ramps": PackedFloat32Array(' + ", ".join(fmt(v) for r in stair_ramps for v in r) + ")}",
             f"metadata/kill_height = {fmt(SEABED - 16.0)}",   # (0.35.16: well under the lab and the sea bed)
             'metadata/look = "res://assets/looks/storm.tres"',
             'metadata/rain = true',

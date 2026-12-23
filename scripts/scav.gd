@@ -224,8 +224,10 @@ func _physics_process(delta: float) -> void:
 	if _cover_phase == Cover.HEALING and state != State.ENGAGE:
 		desired = Vector3.ZERO
 		_tick_heal(delta)
-	elif not dodging and _quiet_enough_to_heal():
+	elif not dodging and _quiet_enough_to_heal() and (_stairs_time > 6.0 or not on_stairs()):   # (0.41.17: off the stairs first, if it can)
 		_start_heal()
+	if not dodging and _cover_phase != Cover.HEALING:
+		desired = _step_off_stairs(delta, desired)
 	if holds_position and home_radius > 0.0 and not _in_home(global_position + desired * delta * 4.0):
 		desired = Vector3.ZERO   # the edge of its perch
 	if _sneaking():

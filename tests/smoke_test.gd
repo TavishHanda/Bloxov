@@ -9136,6 +9136,32 @@ func _section_riptide() -> void:
 		if walk.is_empty() or walk[-1].distance_to(way[2]) > 1.5:
 			cut_off.append(way[0])
 	_check(cut_off.is_empty(), "the ship's blast and its new ways through can all be walked (cut off: %s)" % [cut_off])
+	# (0.41.17, owner: stairs are "something that they go to just like move around the map ... make sure they don't chill near
+	# the stairway") AI PMCs and the bosses' crews never pick a spot to stop on them, and step off when left standing there
+	var flights: Dictionary = Stairs.of(world.raid.get_node("EnemySpawner"))
+	_check(Stairs.covers(flights, Vector3(56, -10.1, 88)) and Stairs.covers(flights, Vector3(64.1, 0, 63)) and Stairs.covers(flights, Vector3(53, -8, 88))
+		and not Stairs.covers(flights, Vector3(64.1, 4, 66)) and not Stairs.covers(flights, Vector3(48, -8, 70)),
+		"Riptide's stairs are noted: the stairwells, their doors, the single flights, not the floor over one or a room")
+	var starts_on := world.raid.get_node("EnemySpawner").get_children().filter(func(m: Node) -> bool:
+		return m is Marker3D and Stairs.covers(flights, (m as Marker3D).global_position))
+	_check(starts_on.is_empty(), "no AI on Riptide starts on the stairs (%s)" % [starts_on])
+	for who: String in ["guard_riptide", "pmc_ai", "deckhand"]:
+		var lost := (load("res://scenes/%s.tscn" % who) as PackedScene).instantiate() as Scav
+		world.raid.add_child(lost)
+		lost.global_position = Vector3(64.1, 0.1, 63.0)   # (halfway down the hold's aft stairs)
+		lost._wander_dir = Vector3.ZERO
+		lost._wander_time = 60.0
+		if lost is PmcAI:
+			(lost as PmcAI)._set_plan(PmcAI.Plan.HOLD, 60.0)
+		var keeps_off := who != "deckhand"
+		var landing := lost._stop_spot(Vector3(64.1, 0, 63))
+		_check((landing == Vector3.ZERO) == keeps_off, "%s: a spot on the stairs is %s" % [who, "no place to stop" if keeps_off else "as good as any (unchanged)"])
+		for i in 600:
+			await physics_frame
+			if keeps_off and not lost.on_stairs():
+				break
+		_check(Stairs.covers(flights, lost.global_position) != keeps_off, "%s left standing on the stairs %s" % [who, "steps off them" if keeps_off else "stays (unchanged)"])
+		lost.free()
 	# The war on the shore (0.41.0, owner: "war torn shore for riptide makes sense a lot"): its ways through
 	cut_off.clear()
 	for way: Array in [["the fallen crane, quay to ship", Vector3(-40, 2.5, -46), Vector3(34, 4, -73), 110.0],
