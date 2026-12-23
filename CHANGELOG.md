@@ -7,6 +7,19 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.41.6 (What's in the box?)
+Ming's boxes (owner, 2026-12-23: "add like an actual gearbox, like drawing of it" and an opening that is "more dopamine
+rewarding"). Prices and odds are the same as before.
+- **Ming's screen shows the boxes**: a big picture of each (made from the same models that open), the lid lifts while you point
+  at one, a bar split by how likely each rarity is, and every item or rarity that can be inside with its picture and chance.
+  His boxes use the whole screen; the empty "sell to Ming" column is gone. Small pictures in the trader column beside the stash too.
+- **A better opening**: the box drops in with a thud and rattles, then the light inside climbs from grey to the rarity of
+  what's in there, a note higher each step, so a rarer item takes longer and you hear it coming. Then a burst that gets bigger
+  with the rarity, confetti for purple and gold, the rarity on a tag and the worth counting up. Five new sounds.
+- About 2.6 s for a grey item and 3.8 s for a gold one before TAKE IT, and still one box at a time. No spinning reel, and the
+  light never goes past what's really inside (STORE_RULES.md section 5). One soft flash, nothing strobes.
+- Tools: `tools/render_box_pictures.gd` (the pictures), `tools/make_box_sounds.py` (the sounds).
+
 ## 0.41.5 (Man down)
 The last of three updates from the whole-AI review (owner, 2026-12-23). After this the AI is locked: only aim and burst numbers
 change unless the owner asks.

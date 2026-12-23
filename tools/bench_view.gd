@@ -2,7 +2,7 @@ extends SceneTree
 ## Screenshots of the workbench, truck and materials locker screens and of a Ming box opening (0.40.87), with some made-up
 ## materials, to check the look and that each screen fits:
 ##   xvfb-run -a godot --rendering-driver opengl3 --resolution 1280x720 -s tools/bench_view.gd -- [out=/tmp/bench_]
-## Writes <out>craft.png, truck.png, truck_leave.png, locker.png and box_<box>_<1-4>.png.
+## Writes <out>craft.png, truck.png, truck_leave.png, locker.png and ming.png and box_<box>_<item>_<1-6>.png.
 
 var _out := "/tmp/bench_"
 
@@ -37,15 +37,18 @@ func _initialize() -> void:
 	await _shot("locker")
 	hideout.open_trader_screen("ming")
 	var opening: BoxOpening = hideout.box_opening
-	for pair in [["gun_box", "ak"], ["gear_box", "armor_heavy"], ["loot_box", "gold_watch"]]:
+	await _shot("ming")
+	for pair in [["gun_box", "pistol"], ["gun_box", "ak"], ["gear_box", "armor_heavy"], ["loot_box", "gold_bar"], ["loot_box", "diamond_ring"]]:
 		opening.start(pair[0], pair[1])
 		opening.set_process(false)
 		var n := 0
-		for step: float in [0.55, 0.62, 0.36, 1.2]:
+		# Rattling, the light at the top of its climb, the lid just gone, the item out, and a while after.
+		for step: float in [0.6, 0.55, opening.charge_length() - 0.1, 0.15, 0.4, 1.2]:
 			n += 1
 			opening._process(step)
 			opening._player.advance(0.0 if n == 1 else step)
-			await _shot("box_%s_%d" % [pair[0], n], 3)
+			if n != 2:
+				await _shot("box_%s_%s_%d" % [pair[0], pair[1], n], 3)
 		opening.set_process(true)
 	quit()
 

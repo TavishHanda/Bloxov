@@ -7,6 +7,10 @@ const CLICK := preload("res://audio/ui/click.wav")
 const EQUIP := preload("res://audio/ui/equip.wav")
 const BUY := preload("res://audio/ui/buy.wav")
 const BOX := preload("res://audio/ui/box.wav")
+## Opening a box (0.41.6, tools/make_box_sounds.py): it lands, the light climbs a rarity, and what bursts out (by rarity).
+const BOX_DROP := preload("res://audio/ui/box_drop.wav")
+const BOX_STEP := preload("res://audio/ui/box_step.wav")
+const BOX_WINS: Array[AudioStream] = [preload("res://audio/ui/box_win_1.wav"), preload("res://audio/ui/box_win_2.wav"), preload("res://audio/ui/box_win_3.wav")]
 const START := preload("res://audio/ui/start.wav")
 const BEEP := preload("res://audio/ui/beep.wav")
 const BEEP_LAST := preload("res://audio/ui/beep_last.wav")
@@ -20,12 +24,13 @@ static var _hooked := false
 
 
 ## Plays a UI sound (not in the game world: no echo, its own volume).
-static func play(node: Node, stream: AudioStream, volume_db := -8.0) -> void:
+static func play(node: Node, stream: AudioStream, volume_db := -8.0, pitch := 1.0) -> void:
 	if node == null or not node.is_inside_tree():
 		return
 	var audio := AudioStreamPlayer.new()
 	audio.stream = stream
 	audio.volume_db = volume_db
+	audio.pitch_scale = pitch
 	audio.bus = Hearing.bus(BUS)
 	audio.process_mode = Node.PROCESS_MODE_ALWAYS   # (menus open over a paused raid)
 	node.get_tree().root.add_child(audio)

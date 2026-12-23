@@ -4733,7 +4733,10 @@ func _section_hideout() -> void:
 	money = Profile.money
 	_check(hideout.box_opening.busy() and hideout.open_box("loot_box") == "" and Profile.money == money, "one box at a time")
 	hideout.box_opening._process(BoxOpening.RATTLE + 0.01)
-	_check(hideout.box_opening._open_time >= 0.0 and not hideout.box_opening._words.visible, "the box rattles, then its lid goes")
+	_check(hideout.box_opening._charge_time >= 0.0 and hideout.box_opening._open_time < 0.0, "the box rattles, then its light climbs")
+	hideout.box_opening._process(hideout.box_opening.charge_length() + 0.01)
+	_check(hideout.box_opening._step == hideout.box_opening.tier() and hideout.box_opening._open_time >= 0.0
+		and not hideout.box_opening._words.visible, "the light stops at the item's own rarity, then the lid goes")
 	hideout.box_opening._process(BoxOpening.TAKE_AT)
 	_check(hideout.box_opening._words.visible and hideout.box_opening._name.text == ItemDB.display_name(won), "then it shows what was inside")
 	(hideout.box_opening.find_child("TakeButton", true, false) as Button).pressed.emit()
@@ -4748,6 +4751,7 @@ func _section_hideout() -> void:
 	_check(hideout.box_opening._open_time < 0.0, "a PvP box stays shut until the server says what was in it")
 	hideout._on_box_opened("gun_box", "pistol")
 	hideout.box_opening._process(0.01)
+	hideout.box_opening._process(hideout.box_opening.charge_length() + 0.01)
 	_check(hideout.box_opening._open_time >= 0.0 and hideout.box_opening.item == "pistol", "the server's answer opens it")
 	hideout.box_opening.start("gun_box")
 	hideout._on_box_opened("gun_box", "")
@@ -4760,6 +4764,14 @@ func _section_hideout() -> void:
 	hideout.open_trader("ming")
 	_check(hideout._trader_title.text == "MING" and hideout._trader_rows.get_child_count() == Traders.BOXES.size() * 2,
 		"Ming's tab shows each box with its odds")
+	# His own screen (0.41.6): a card per box with its picture, a line per entry of its odds, and the price.
+	hideout.open_trader_screen("ming")
+	for box: String in Traders.BOXES:
+		var card := hideout.find_child("BoxCard_" + box, true, false) as BoxCard
+		var words := " ".join(card.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)) if card != null else ""
+		_check(card != null and card._picture.texture != null and Traders.box_picture(box, true) != null
+			and Traders.box_odds(box).all(func(entry: Array) -> bool: return BoxCard.percent(entry[1]) in words),
+			"Ming's %s card has its picture and every chance on it" % box)
 	await _saved_loadouts(hideout)
 	await _stash_tools(hideout)
 	hideout.queue_free()

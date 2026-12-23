@@ -65,7 +65,7 @@ static func open_box(box: String) -> String:
 	return odds.keys()[0]
 
 
-## [[label, percent], ...] for showing a box's odds.
+## [[label, percent, key], ...] for showing a box's odds (key: an item id, or a rarity).
 static func box_odds(box: String) -> Array:
 	var odds: Dictionary = BOXES[box]["odds"]
 	var total := 0
@@ -74,8 +74,20 @@ static func box_odds(box: String) -> Array:
 	var out := []
 	for key: String in odds:
 		var label := ItemDB.display_name(key) if ItemDB.ITEMS.has(key) else "%s valuable" % key.capitalize()
-		out.append([label, 100.0 * odds[key] / total])
+		out.append([label, 100.0 * odds[key] / total, key])
 	return out
+
+
+## The items one entry of a box's odds stands for: itself, or every valuable of that rarity.
+static func box_items(key: String) -> Array[String]:
+	if ItemDB.ITEMS.has(key):
+		return [key]
+	return ItemDB.valuables(key)
+
+
+## A box's picture (tools/render_box_pictures.gd); `lifted`: with its lid up.
+static func box_picture(box: String, lifted := false) -> Texture2D:
+	return load("res://assets/icons/boxes/%s%s.png" % [box, "_open" if lifted else ""])
 
 
 ## The name a trader goes by on their own screen and in messages and quest lines (0.29.7, owner): "title" when it has
