@@ -87,6 +87,10 @@ const WEAVE_MIN := 0.6
 const WEAVE_MAX := 1.3
 ## The longest way round to the corner you're behind (meters): a few seconds, so it never seems to walk off.
 const CORNER_FLANK_WALK := 14.0
+## The longest way round to your side for a hunter (`circles`).
+const CIRCLE_WALK := 22.0
+## How long a commander (`stand_off`) waits for you to show while his guards go in (seconds).
+const HANG_BACK := 8.0
 var _weave_side := 1.0
 var _weave_left := 0.0
 var _orders_left := 0.0
@@ -109,6 +113,16 @@ func _weaving(delta: float, move: Vector3, to_target: Vector3, speed: float) -> 
 		if _blocked(side) or not _floor_at(side):
 			return move
 	return move * sqrt(1.0 - weave * weave) + side * speed * weave
+
+
+## Too close for a commander (`stand_off`): a step back, if there's room behind him.
+func _back_off(to_target: Vector3, dist: float) -> Vector3:
+	if dist >= stand_off.x:
+		return Vector3.ZERO
+	var back := -_flat(to_target).normalized()
+	if _blocked(back) or not _floor_at(back) or _strays_from_guards(global_position + back * 2.0):
+		return Vector3.ZERO
+	return back * move_speed * push_speed
 
 
 ## Walkable floor a step away toward `dir` (so weaving never takes it off a ledge).
@@ -228,7 +242,7 @@ func _fight(delta: float, sees: bool, to_target: Vector3, dist: float) -> Vector
 				else:
 					return _path_velocity(_reposition_to, move_speed * push_speed)
 			if weave > 0.0:
-				return _weaving(delta, Vector3.ZERO, to_target, move_speed * push_speed)
+				return _weaving(delta, _back_off(to_target, dist), to_target, move_speed * push_speed)
 			if _dodge_left > 0.0 and not holds_position:
 				return _clear_of_walls(to_target.normalized().cross(Vector3.UP) * _dodge_dir * move_speed * 0.8)
 			return Vector3.ZERO
@@ -292,6 +306,8 @@ func _fight(delta: float, sees: bool, to_target: Vector3, dist: float) -> Vector
 				_start_hunt()
 				_bark("lost", 0.6)
 				return Vector3.ZERO
+			if stand_off.y > 0.0 and _has_followers and _lost_sight_time < HANG_BACK and _flat(_last_seen - global_position).length() <= stand_off.y:
+				return _wait_for_target(delta)   # (the commander: his guards go in)
 			if holds_position or is_hurt() or _strays_from_guards(_last_seen):   # (badly hurt: it doesn't come after you, it waits for you to show; Bon: not away from his guards)
 				return _wait_for_target(delta)
 			if _flat(_last_seen - global_position).length() > shoot_range:
@@ -470,6 +486,11 @@ func _decide(sees: bool, to_target: Vector3, dist: float) -> void:
 	if _chase_break:
 		# A break between chases (never_cover AI, owner): stands and fires, or steps aside firing, then comes on.
 		_chase_break = false
+		if circles > 0.0 and randf() < circles and _try_flank(to_target, dist, 1.0 if randf() < 0.5 else -1.0, CIRCLE_WALK):
+			if not _strays_from_guards(_cover_point):
+				tactic = Tactic.FLANK
+				return
+			_cover_phase = Cover.NONE
 		_pausing = true
 		_stood_last = true
 		tactic = Tactic.STAND
@@ -532,13 +553,13 @@ func _side_step(to_target: Vector3) -> Vector3:
 
 ## You're reloading or healing and it's not hurt: worth rushing you.
 func _can_push(dist: float) -> bool:
-	return (_target_busy() and _reload_left <= 0.0 and not holds_position and not is_hurt() and dist > min_distance + 2.0
+	return (_target_busy() and dist > stand_off.y and _reload_left <= 0.0 and not holds_position and not is_hurt() and dist > min_distance + 2.0
 		and not _leashed_from_target())
 
 
 ## Close enough to really hurt you, and fit and free to come after you.
 func _can_chase(dist: float) -> bool:
-	return dist <= chase_range and _reload_left <= 0.0 and not holds_position and not is_hurt() and not _leashed_from_target()
+	return dist <= chase_range and dist > stand_off.y and _reload_left <= 0.0 and not holds_position and not is_hurt() and not _leashed_from_target()
 
 
 ## Bon out at the end of his guard leash with you farther on (0.21.18): he holds there instead of coming after you.

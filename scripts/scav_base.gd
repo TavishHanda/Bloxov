@@ -191,6 +191,12 @@ enum State { IDLE, ALERT, ENGAGE, DEAD, INVESTIGATE, SEARCH }
 ## While it can see you it sends its men round your sides, one each way, every this many seconds.
 @export var orders_every := 0.0
 
+## (0.41.4, owner) The hunter, Ace: the chance that he comes round your side at the end of a rush instead of taking a break.
+@export_range(0.0, 1.0) var circles := 0.0
+## (0.41.4, owner) The commander, Orbit: stays between these distances from you (meters), backing off or coming on as he
+## fires, and leaves going in after you to his guards while he has any. 0 = off.
+@export var stand_off := Vector2.ZERO
+
 @export_group("Teamwork")
 ## Smarter fights (Scavs 2.0, owner: AI were "too dumb"). When it starts a fight it calls for help: unaware AI
 ## within this many meters jog over to where the fight is. 0 = never.

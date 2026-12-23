@@ -17,7 +17,7 @@ extends SceneTree
 
 ## Every section, in the order they run.
 const SECTIONS: Array[String] = [
-	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam",
+	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam",
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
@@ -14177,6 +14177,50 @@ func _section_ai_grenades() -> void:
 	_check(runner._grenade == null and runner.health.current > frozen.health.current, "the one that ran is hurt less, and both carry on")
 	runner.queue_free()
 	frozen.queue_free()
+	await physics_frame
+
+
+func _section_boss_styles() -> void:
+	# 0.41.4 (owner): Ace hunts (comes round your side), Orbit commands (keeps 20-35 m off), Bon and Raijin as they were.
+	# Same gun, health, damage and aim as before. Bloxov presses you up close and doesn't stay hidden long.
+	var got := {}
+	for who: String in ["boss", "boss_raijin", "boss_ace", "boss_orbit"]:
+		var b := (load("res://scenes/%s.tscn" % who) as PackedScene).instantiate() as Scav
+		got[who] = [b.circles, b.stand_off, [b.shot_damage, b.accuracy_near, b.accuracy_far, b.burst_size, b.loadout]]
+		b.free()
+	_check(got["boss_ace"][0] > 0.0 and got["boss_ace"][1] == Vector2.ZERO and got["boss_orbit"][0] == 0.0 and got["boss_orbit"][1] == Vector2(20, 35)
+		and ["boss", "boss_raijin"].all(func(w: String) -> bool: return got[w][0] == 0.0 and got[w][1] == Vector2.ZERO)
+		and got["boss_ace"][2] == got["boss"][2] and got["boss_orbit"][2] == got["boss"][2],
+		"Ace is the hunter, Orbit the commander, with Bon's gun, damage and aim")
+	player.teleport_to(Vector3(0, 0.1, -30))
+	var orbit := _spawn("res://scenes/boss_orbit.tscn", Vector3(0, 0.1, -20)) as Scav
+	_face_player(orbit)
+	orbit.shot_damage = 0
+	orbit.melee_damage = 0
+	orbit._alert(player.global_position)
+	await _frames(60 * 6)
+	var off := orbit.global_position.distance_to(player.global_position)
+	_check(off > 14.0 and off < 36.0, "10 m from you, Orbit backs off as he fights (%.0f m)" % off)
+	orbit.queue_free()
+	await physics_frame
+	var him := _spawn("res://scenes/bloxov_ai.tscn", Vector3(0, 0.1, -14)) as BloxovAI
+	him.shot_damage = 0
+	him._target = player
+	him._last_seen = player.global_position
+	him.state = Scav.State.ENGAGE
+	_check(him._presses(), "Bloxov presses a player close by like any AI PMC")
+	him._cover_phase = Scav.Cover.HOLDING
+	him._ambush_left = 9.0
+	him._unseen_time = BloxovAI.HIDE_MOST - 0.5
+	him._come_out()
+	var still_hid: bool = him._cover_phase == Scav.Cover.HOLDING and him._ambush_left > 0.0
+	him._unseen_time = BloxovAI.HIDE_MOST + 0.1
+	him._come_out()
+	_check(still_hid and him._cover_phase == Scav.Cover.NONE and him._ambush_left == 0.0, "and comes out after 4 s hidden")
+	him._cover_phase = Scav.Cover.HEALING
+	him._come_out()
+	_check(him._cover_phase == Scav.Cover.HEALING, "unless he's patching up")
+	him.queue_free()
 	await physics_frame
 
 
