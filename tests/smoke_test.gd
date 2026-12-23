@@ -12982,7 +12982,16 @@ func _section_sniper() -> void:
 	_check(sniper.glint_strength(eye) > 0.0 and sniper.glint_strength(eye) < 0.6, "an unaware sniper looking your way glints faintly")
 	sniper._alert(player.global_position)
 	var shots := [0]
-	sniper.fired.connect(func(_end: Vector3) -> void: shots[0] += 1)
+	# The glint as it fires its first shot, facing you and turned away (not at the end of the 5 s: when it gets its second
+	# shot off in time it ducks down on its perch by then, 0.41.3, and rightly shows none).
+	var glints := []
+	sniper.fired.connect(func(_end: Vector3) -> void:
+		shots[0] += 1
+		if glints.is_empty():
+			glints.append(sniper.glint_strength(player.camera.global_position))
+			sniper.rotation.y += PI
+			glints.append(sniper.glint_strength(player.camera.global_position))
+			sniper.rotation.y -= PI)
 	var start := sniper.global_position
 	var farthest := 0.0
 	for i in 300:
@@ -12990,9 +12999,8 @@ func _section_sniper() -> void:
 		farthest = maxf(farthest, Vector2(sniper.global_position.x - start.x, sniper.global_position.z - start.z).length())
 	_check(shots[0] >= 1 and shots[0] <= 3, "it fires slow single shots (%d in 5 s)" % shots[0])
 	_check(farthest <= 3.2, "it stays on its perch while fighting (moved %.1f m)" % farthest)
-	_check(sniper.glint_strength(player.camera.global_position) >= 0.9, "aiming at you, its scope glints brightly")
-	sniper.rotation.y += PI
-	_check(sniper.glint_strength(player.camera.global_position) == 0.0, "facing away: no glint")
+	_check(glints.size() == 2 and glints[0] >= 0.9, "aiming at you, its scope glints brightly")
+	_check(glints.size() == 2 and glints[1] == 0.0, "facing away: no glint")
 	sniper.queue_free()
 	player.health.heal(player.health.max_health)
 	await physics_frame
