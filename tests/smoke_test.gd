@@ -9225,7 +9225,7 @@ func _section_riptide() -> void:
 	var starts_on := world.raid.get_node("EnemySpawner").get_children().filter(func(m: Node) -> bool:
 		return m is Marker3D and Stairs.covers(flights, (m as Marker3D).global_position))
 	_check(starts_on.is_empty(), "no AI on Riptide starts on the stairs (%s)" % [starts_on])
-	for who: String in ["guard_riptide", "pmc_ai", "deckhand"]:
+	for who: String in ["guard_riptide", "trooper", "pmc_ai", "deckhand"]:
 		var lost := (load("res://scenes/%s.tscn" % who) as PackedScene).instantiate() as Scav
 		world.raid.add_child(lost)
 		lost.global_position = Vector3(64.1, 0.1, 63.0)   # (halfway down the hold's aft stairs)

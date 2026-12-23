@@ -20,6 +20,11 @@ and especially more cozy. Picked "Campfire cave" from four pictures.
 - The cat has two more places to go: a spot by the fire, and a nap on a sofa.
 - Bug fix: the armory's hidden door showed up as a pale square on the wall.
 - Looks only: the rooms, traders and stations are where they were, nothing is sent online, and it runs as fast as before.
+## 0.41.19 (Raiders off the stairs)
+The owner (2026-12-23) said yes to the same rule for Riptide's Raiders, who hung around the stairs as much as the bosses did.
+- **Riptide's Raiders don't stop on or right by the stairs.** As with the bosses: they still take them to get around and to come
+  after you, still shoot back there, and mostly patrol the deck they're on.
+- Scavs, Raiders on the other maps, and how anyone aims or how hard they hit: unchanged.
 
 ## 0.41.18 (Pets)
 The owner (2026-12-23): "I want there to be skins in the shop for the pet... colors for the cat, or like different pets as
