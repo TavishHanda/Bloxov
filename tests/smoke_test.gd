@@ -4280,6 +4280,42 @@ func _section_hideout_world() -> void:
 		"the crew's hands get where they're put (within %.3f m, worst %s; kept out of the chest, moved at most %.2f m; %d things: %s), heads turn at most %.0f°, and they step %.2f m aside for you (none when you're out of the way)" % [crew_miss, crew_worst, crew_moved_most, crew_kinds.size(), ", ".join(crew_kinds.keys()), crew_neck, dodge.length()])
 	_check(traders.size() == 5 and trader_beats.size() >= 20 and trader_work > 1500 * 5 / 3 and trader_miss < 0.04 and trader_moved < 0.4,
 		"the traders idle at their counters: hands within %.3f m of where they're put (kept out of the chest: moved at most %.2f m), %d things done between them, on their job %d%% of the time" % [trader_miss, trader_moved, trader_beats.size(), trader_work * 100 / (1500 * 5)])
+	# (0.41.16) Names and talking.
+	var unnamed := hcrew.members.filter(func(m: Dictionary) -> bool:
+		return CrewTalk.name_of(m["id"]) == "" or (CrewTalk.LINES.get(m["id"], []) as Array).size() < 3)
+	_check(unnamed.is_empty(), "everyone in the hideout has a name and lines")
+	var chatty: Dictionary = hcrew.members.filter(func(m: Dictionary) -> bool: return m.has("act") and m["id"] == "roam_a")[0]
+	var war_act := hcrew.act_named("war")
+	hcrew._leave(chatty)
+	chatty["path"] = PackedVector3Array()
+	hcrew._arrive(chatty, war_act)
+	chatty["settle"] = 1.0
+	var chat_model: Node3D = chatty["model"]
+	for m: Dictionary in hcrew.members:   # (the others out of the way: wherever chance put them, one could be nearer)
+		if m.has("act") and not is_same(m, chatty):
+			(m["model"] as Node3D).position += Vector3.DOWN * 40.0
+	chat_model.position = war_act["at"]
+	chat_model.rotation.y = war_act["turn"]
+	walker.global_position = chat_model.global_position + Vector3(1.6, 0.0, 0.0)
+	walker.rotation.y = PI / 2.0   # (facing -x: at them)
+	var found := hcrew.in_reach()
+	var wait_before := float(chatty["wait"])
+	var said := hcrew.talk(chatty)
+	for i in 15:
+		hcrew._process(0.1)
+	var faces: float = (-chat_model.global_basis.z).dot((walker.global_position - chat_model.global_position).normalized())
+	_check(is_same(found, chatty) and said[0] == "Rook" and said[1] in CrewTalk.LINES["roam_a"] and faces > 0.9
+		and float(chatty["wait"]) == wait_before and chat_model.position.distance_to(war_act["at"]) < 0.01,
+		"talking to %s: they say a line (%s), stand still and turn to you (%.2f)" % [said[0], said[1], faces])
+	_check(hcrew.talk(chatty)[1] != said[1], "talk again: their next line")
+	walker.global_position += Vector3(5.0, 0.0, 0.0)
+	hcrew._process(0.1)
+	_check(hcrew.talking.is_empty() and hcrew.in_reach().is_empty(), "walk off and they get back to it")
+	var talk_box: TalkBox = world.talk_box
+	talk_box.say("Rook", "Hello.")
+	_check(talk_box.visible and talk_box.who.text == "Rook" and talk_box.line.text == "Hello.", "what they say shows in a text box")
+	talk_box._process(TalkBox.SHOWN + 0.1)
+	_check(not talk_box.visible, "and goes away by itself")
 	hcrew.queue_free()
 	# The cat (lively hideout): none on a headless run; shown, it starts by the stove, walks round without leaving the
 	# floor or going through walls, comes to USE when you're by it and facing it, purrs when petted, and never collides.
@@ -4294,8 +4330,7 @@ func _section_hideout_world() -> void:
 	var cat_walks := 0
 	for i in 40:   # (a lot of strolls, quickly: each one checked as it goes)
 		hcat._start("sit", 0.0)
-		hcat._next()
-		if hcat.state != "walk" and not hcat._wander():
+		if not hcat._wander():   # (strolls; its rounds are checked below)
 			continue
 		cat_walks += 1
 		for f in 400:
@@ -4326,6 +4361,49 @@ func _section_hideout_world() -> void:
 	_check(hcat.pets == 1 and hcat.state == "petted" and hcat.purr.playing and not hcat.find_children("*", "CollisionObject3D", true, false),
 		"USE pets the cat: it purrs, and it doesn't collide")
 	world.cat = headless_cat
+	# (0.41.16) Its rounds: every one of them can be walked, it gets to the end, and the ones ending up on something
+	# hop up, stay off a seat someone takes, and come down again.
+	hcat._find_places()
+	var missing: Array[String] = []
+	var done := 0
+	for node: Node in crew_level.get_node("Seats").get_children():   # (the crew's just gone: their seats are free)
+		node.remove_meta(&"taken") if node.has_meta(&"taken") else null
+	for id: String in PetPaths.ROUNDS:
+		if not hcat.perch.is_empty():
+			(hcat.perch["marker"] as Node3D).remove_meta(&"cat") if hcat.perch["marker"] != null else null
+			hcat.perch = {}
+		hcat.position = hcat.home
+		if not hcat.set_out(id):
+			missing.append(id)
+			continue
+		var steps := 0
+		while (hcat.state == "walk" or hcat.state == "hop" or not hcat._then.is_empty()) and steps < 6000:
+			hcat._physics_process(0.05)
+			steps += 1
+		var want: String = PetPaths.ROUNDS[id][1]
+		var up := String(PetPaths.ROUNDS[id][0][-1]).begins_with("perch:")
+		if hcat.state == want and (not up or not hcat.perch.is_empty()):
+			done += 1
+		else:
+			missing.append("%s (%s at %v)" % [id, hcat.state, hcat.position.snapped(Vector3.ONE * 0.1)])
+	_check(done == PetPaths.ROUNDS.size() and hcat.places.size() >= 12 and hcat.perches.size() >= 5,
+		"the cat's rounds: %d of %d walked to the end over %d places and %d perches (not %s)" % [done, PetPaths.ROUNDS.size(), hcat.places.size(), hcat.perches.size(), missing])
+	hcat.position = hcat.home
+	hcat.set_out("couch nap")
+	var climbing := 0
+	while hcat.state != "sleep" and climbing < 6000:
+		hcat._physics_process(0.05)
+		climbing += 1
+	var sofa: Node3D = hcat.perch.get("marker")
+	var sofa_top := hcat.position.y
+	if sofa != null:
+		sofa.set_meta(&"taken", true)
+	for i in 30:
+		hcat._physics_process(0.05)
+	_check(sofa != null and sofa_top > 0.25 and hcat.perch.is_empty() and hcat.position.y < sofa_top - 0.2 and not sofa.has_meta(&"cat"),
+		"the cat hops up on the couch (%.2f m) and down again when someone sits there (%.2f m)" % [sofa_top, hcat.position.y])
+	if sofa != null:
+		sofa.remove_meta(&"taken")
 	hcat.queue_free()
 	# The trophy shelf (lively hideout): none on a headless run; shown, it's empty for a new profile and fills from
 	# what the profile already keeps, looking at a trophy says what it's for, and nothing on it collides.
@@ -9541,7 +9619,7 @@ func _section_old_bloxov() -> void:
 		and env.fog_depth_end == fog_end and env.fog_density == 1.0 and env.fog_sky_affect == 1.0
 		and (load(Look.current) as Look).environment.fog_mode != Environment.FOG_MODE_DEPTH,
 		"Frontlines: fog solid at %d m, sky too (the saved look stays clear)" % fog_end)
-	# (0.41.15) a piece of the map is drawn until all of it is behind the fog
+	# (0.41.16) a piece of the map is drawn until all of it is behind the fog
 	var piece := MeshInstance3D.new()
 	piece.mesh = BoxMesh.new()
 	(piece.mesh as BoxMesh).size = Vector3(60, 0, 80)

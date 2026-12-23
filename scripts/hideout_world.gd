@@ -73,6 +73,10 @@ var tutorial: Tutorial
 var war: HideoutWar
 var crew: HideoutCrew
 var cat: HideoutCat
+## The one of the crew you could talk to (or {}), and what's being said.
+var person := {}
+var talk_box: TalkBox
+var _greeted := ""          # the trader counter you're at, so they greet you once each time you come up
 ## The cat when it's close enough to pet (USE pets it).
 var cat_near := false
 var trophies: HideoutTrophies
@@ -226,6 +230,8 @@ func _build_hud() -> void:
 	_click_hint.size = Vector2(400, 30)
 	HudStyle.style_label(_click_hint, 20)
 	_hud.add_child(_click_hint)
+	talk_box = TalkBox.new()
+	_hud.add_child(talk_box)
 	touch = HideoutTouch.new(walker)
 	touch.toys = toys
 	_hud.add_child(touch)
@@ -293,6 +299,8 @@ func _process(_delta: float) -> void:
 		seat = null
 		cat_near = false
 		decor_near = false
+		person = {}
+		talk_box.hush()
 		_prompt.visible = false
 		_use_button.visible = false
 		_crosshair.visible = false
@@ -310,17 +318,26 @@ func _process(_delta: float) -> void:
 			cat_near = false
 		else:
 			station = null
-	decor_near = free and station == null and not cat_near and not HostView.active() and decor.in_reach()   # (visiting: not your corner)
-	seat = toys.seat_in_reach() if free and station == null and not cat_near and not decor_near else null
-	_use_button.visible = station != null or seat != null or cat_near or decor_near or toys.busy()
+	person = crew.in_reach() if free and not cat_near else {}
+	if not person.is_empty() and station != null:   # (one of them by a station: whichever's nearer)
+		if station.global_position.distance_to(walker.global_position) < (person["model"] as Node3D).global_position.distance_to(walker.global_position):
+			person = {}
+		else:
+			station = null
+	_greet()
+	decor_near = free and station == null and person.is_empty() and not cat_near and not HostView.active() and decor.in_reach()   # (visiting: not your corner)
+	seat = toys.seat_in_reach() if free and station == null and person.is_empty() and not cat_near and not decor_near else null
+	_use_button.visible = station != null or seat != null or cat_near or decor_near or not person.is_empty() or toys.busy()
 	_use_button.text = ("GET UP  (%s)" if toys.seat != null else "STOP  (%s)" if toys.darts else "USE  (%s)") % use_key()
 	_menu_button.text = "MENU  (%s)" % menu_key()
 	if TouchInput.active:   # (touch: the buttons are the keys)
 		_use_button.text = _use_button.text.get_slice(" ", 0)
 		_menu_button.text = "MENU"
-	_prompt.visible = station != null or seat != null or cat_near or decor_near
+	_prompt.visible = station != null or seat != null or cat_near or decor_near or not person.is_empty()
 	if station != null:
 		_prompt.text = use_key() + "   " + station_label(station.name)
+	elif not person.is_empty():
+		_prompt.text = use_key() + "   Talk to " + CrewTalk.name_of(person["id"])
 	elif cat_near:
 		_prompt.text = use_key() + "   Pet the cat"
 	elif decor_near:
@@ -384,9 +401,21 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_cancel") and not menu_open():
 		open_menu()
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("interact") and (station != null or seat != null or cat_near or decor_near):
+	elif event.is_action_pressed("interact") and (station != null or seat != null or cat_near or decor_near or not person.is_empty()):
 		use_station()
 		get_viewport().set_input_as_handled()
+
+
+## A trader says hello as you come up to their counter (USE still opens their screen).
+func _greet() -> void:
+	var at := String(station.name) if station != null and Traders.LIST.has(String(station.name)) else ""
+	if at == _greeted:
+		return
+	_greeted = at
+	if at == "" or crew.members.is_empty():
+		return
+	var said := crew.line_of("trader_" + at)
+	talk_box.say(said[0], said[1])
 
 
 ## True while you're decorating your corner.
@@ -425,6 +454,8 @@ func open_menu(at := "") -> void:
 	if free_cam != null:
 		free_cam.stop()
 	toys.stand_up()
+	crew.stop_talking()
+	talk_box.hush()
 	_menu_layer.visible = true
 	menu.visible = true
 	_hud.visible = false
@@ -462,7 +493,10 @@ func use_station() -> void:
 		toys.stand_up()
 		return
 	if station == null:
-		if cat_near:
+		if not person.is_empty():
+			var said := crew.talk(person)
+			talk_box.say(said[0], said[1])
+		elif cat_near:
 			cat.pet()
 		elif decor_near:
 			open_decor()
