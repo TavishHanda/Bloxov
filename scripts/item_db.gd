@@ -46,7 +46,7 @@ const ITEMS := {
 	# The starter rifle (0.40.78, owner named it and OK'd the numbers): one shot per click, hits harder per round than the
 	# Hound but far slower. Loses to the Wasp in a room, better than it from about 30 m.
 	"mutt": {"name": "Mutt", "desc": "Scruffy rifle put together from spare parts. One shot per click. Slow, but every round counts.", "short": "Mutt", "kind": "weapon", "slot": "primary", "rarity": "common", "w": 4, "h": 2, "stack": 1, "value": 8000, "durability": 900,
-		"model": "mutt", "ammo": "rifle_ammo", "auto": false, "damage": 30, "head": 2.0, "rpm": 260, "mag": 15, "mag_ext": 22, "reload": 1.7,
+		"model": "mutt", "ammo": "rifle_ammo", "auto": false, "damage": 30, "head": 1.2, "rpm": 260, "mag": 15, "mag_ext": 22, "reload": 1.7,
 		"spread": 0.18, "hip_spread": 0.7, "move_spread": 1.5, "ads_time": 0.26, "ads_fov": 55.0,
 		"bloom": 0.2, "max_bloom": 1.2, "recoil": 1.8, "recoil_yaw": 0.5, "noise": 35.0, "falloff": [30.0, 80.0, 0.65], "shot_pitch": 1.08,
 		"slots": ["scope", "barrel", "grip", "mag"]},
