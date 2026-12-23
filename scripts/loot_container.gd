@@ -25,14 +25,14 @@ const HIDE_INDOORS := 40.0
 const GEAR_SLOTS: Array[String] = ["primary", "secondary", "armor", "helmet", "backpack"]
 ## Bodies of AI that wear the small backpack (0.17.12, owner): the same body (loadout slots and all), shown as the
 ## backpack lying on the ground, with a flap that opens.
-const BACKPACK_BODIES: Array[String] = ["Scav Body", "Sniper Body"]
-## Everyone else's body is a closed kit bag (0.40.97, owner: the pile of gear before it showed things you didn't get), so you
-## can tell from afar whose it is but not what's in it: green for a PMC, tan for a raider or guard, purple for a boss.
+const BACKPACK_BODIES: Array[String] = ["Scav Body"]
+## Everyone else's body is a closed bag, one for each kind of enemy (0.40.98, owner), in its colours: whose it is shows from
+## afar, what's in it doesn't. Models: assets/models/loot/kit_bag_<look>.glb. Players and AI PMCs ("<name>'s Body"): "pmc".
 const KIT_BAGS := {
-	"Bon": "kit_bag_boss", "Raijin": "kit_bag_boss", "Ace": "kit_bag_boss", "Orbit": "kit_bag_boss", "Volt": "kit_bag_boss",
-	"Raider Body": "kit_bag_olive", "Deckhand Body": "kit_bag_olive", "Trooper Body": "kit_bag_olive", "Guard": "kit_bag_olive",
-	"Volt's Trooper Body": "kit_bag_olive", "Volt's Guard": "kit_bag_olive", "Volt's Spotter": "kit_bag_olive",
-	"PMC Body": "kit_bag", "Bloxov": "kit_bag",
+	"PMC Body": "pmc", "Bloxov": "bloxov",
+	"Raider Body": "raider", "Sniper Body": "sniper", "Bon": "bon",   # Frontlines
+	"Deckhand Body": "deckhand", "Trooper Body": "trooper", "Guard": "guard", "Raijin": "raijin", "Ace": "ace", "Orbit": "orbit",   # Riptide
+	"Volt's Trooper Body": "volt_trooper", "Volt's Guard": "volt_guard", "Volt's Spotter": "volt_spotter", "Volt": "volt",   # the park
 }
 ## A player killed by another player (0.15.28, owner): their body has one more slot, the PMC dog tag's.
 const TAG_SLOT := "tag"
@@ -423,7 +423,7 @@ func mark_searched() -> void:
 static func kit_bag_look(title: String) -> String:
 	if title in BACKPACK_BODIES:
 		return ""
-	return String(KIT_BAGS.get(title, "kit_bag" if title.ends_with("'s Body") else "kit_bag_olive" if title.ends_with(" Body") else ""))
+	return String(KIT_BAGS.get(title, "pmc" if title.ends_with("'s Body") else "raider" if title.ends_with(" Body") else ""))
 
 
 ## Drops a bag in the world holding `contents` ([id, count] pairs, or ItemStacks): a body (dropped items: GroundItem).

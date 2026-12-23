@@ -12382,15 +12382,23 @@ func _section_leaves() -> void:
 	scav.queue_free()
 	player.health.heal(player.health.max_health)
 	# A dead scav's backpack: its loot hitbox is on the model (0.17.13, owner: it was off to one side).
-	# Everyone else's body is a kit bag: whose it is by its colour, a scav's still a backpack, dropped items a bag.
-	for title: String in {"Raider Body": "kit_bag_olive", "Guard": "kit_bag_olive", "Raijin": "kit_bag_boss", "Volt's Body": "kit_bag",
-			"PMC Body": "kit_bag", "Scav Body": "", "Sniper Body": "", "Dropped Items": ""}:
-		var expected: String = {"Raider Body": "kit_bag_olive", "Guard": "kit_bag_olive", "Raijin": "kit_bag_boss", "Volt's Body": "kit_bag",
-			"PMC Body": "kit_bag"}.get(title, "")
+	# Everyone else's body is a closed bag, one for each kind of enemy (0.40.98); a scav's its backpack, dropped items a bag.
+	for title: String in {"Volt's Body": "pmc", "Scav Body": "", "Dropped Items": "", "Somebody New Body": "raider"}:
+		var expected: String = {"Volt's Body": "pmc", "Scav Body": "", "Dropped Items": "", "Somebody New Body": "raider"}[title]
 		_check(LootContainer.kit_bag_look(title) == expected, "%s is shown as '%s'" % [title, expected])
+	var no_bag := PackedStringArray()
+	for file in DirAccess.get_files_at("res://scenes"):
+		var made := (load("res://scenes/" + file) as PackedScene).instantiate() if file.ends_with(".tscn") \
+			and file.get_basename() in ["raider", "sniper", "boss", "bloxov_ai", "pmc_ai", "deckhand", "trooper", "guard_riptide", "boss_raijin", "boss_ace",
+			"boss_orbit", "troop_volt", "guard_volt", "spotter_volt", "boss_volt"] else null
+		if made != null:
+			if not LootContainer.KIT_BAGS.has(made.get("body_name")):
+				no_bag.append(file)
+			made.free()
+	_check(no_bag.is_empty() and LootContainer.KIT_BAGS.size() == 15, "every kind of enemy has a bag of its own (without: %s)" % ", ".join(no_bag))
 	var kit_bag := LootContainer.spawn_bag(main, player.global_position + Vector3(1, 0, 0), "Raider Body", [["bandage", 1]], 0.0, true)
 	_check(kit_bag.has_lid() and kit_bag.get_node("Look") is KitBag, "a dead raider is a kit bag that opens")
-	for look: String in ["kit_bag", "kit_bag_olive", "kit_bag_boss"]:
+	for look: String in LootContainer.KIT_BAGS.values():
 		var built := KitBag.build(look)
 		_check(built.find_children("Lid*", "Node3D", true, false).size() == 1, "%s has a top that opens" % look)
 		built.free()
