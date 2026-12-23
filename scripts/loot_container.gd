@@ -26,13 +26,13 @@ const GEAR_SLOTS: Array[String] = ["primary", "secondary", "armor", "helmet", "b
 ## Bodies of AI that wear the small backpack (0.17.12, owner): the same body (loadout slots and all), shown as the
 ## backpack lying on the ground, with a flap that opens.
 const BACKPACK_BODIES: Array[String] = ["Scav Body", "Sniper Body"]
-## Everyone else's body is a pile of gear (0.40.88, owner), so you can tell from afar whose it is: a green rucksack for
-## PMCs (players and AI), a tan one for the fighters below, black and purple for bosses. Any other body: tan.
-const GEAR_PILES := {
-	"Bon": "gear_pile_boss", "Raijin": "gear_pile_boss", "Ace": "gear_pile_boss", "Orbit": "gear_pile_boss", "Volt": "gear_pile_boss",
-	"Raider Body": "gear_pile_olive", "Deckhand Body": "gear_pile_olive", "Trooper Body": "gear_pile_olive", "Guard": "gear_pile_olive",
-	"Volt's Trooper Body": "gear_pile_olive", "Volt's Guard": "gear_pile_olive", "Volt's Spotter": "gear_pile_olive",
-	"PMC Body": "gear_pile", "Bloxov": "gear_pile",
+## Everyone else's body is a closed kit bag (0.40.97, owner: the pile of gear before it showed things you didn't get), so you
+## can tell from afar whose it is but not what's in it: green for a PMC, tan for a raider or guard, purple for a boss.
+const KIT_BAGS := {
+	"Bon": "kit_bag_boss", "Raijin": "kit_bag_boss", "Ace": "kit_bag_boss", "Orbit": "kit_bag_boss", "Volt": "kit_bag_boss",
+	"Raider Body": "kit_bag_olive", "Deckhand Body": "kit_bag_olive", "Trooper Body": "kit_bag_olive", "Guard": "kit_bag_olive",
+	"Volt's Trooper Body": "kit_bag_olive", "Volt's Guard": "kit_bag_olive", "Volt's Spotter": "kit_bag_olive",
+	"PMC Body": "kit_bag", "Bloxov": "kit_bag",
 }
 ## A player killed by another player (0.15.28, owner): their body has one more slot, the PMC dog tag's.
 const TAG_SLOT := "tag"
@@ -353,7 +353,7 @@ const LID_LOOKS: Array[String] = [
 func has_lid() -> bool:
 	if not find_children("Lid*", "Node3D", true, false).is_empty():
 		return true
-	return has_meta("gear_pile") or String(get_meta("look", "")) in LID_LOOKS or prop_look() in LID_LOOKS
+	return has_meta("kit_bag") or String(get_meta("look", "")) in LID_LOOKS or prop_look() in LID_LOOKS
 
 
 ## The moving pieces of the model: "Lid" turns up and back round x, "LidF" (a carton's front flap) up and forward,
@@ -398,8 +398,8 @@ func set_open(open: bool) -> void:
 			deg = 100.0
 		elif String(lid.name).begins_with("LidF"):
 			deg = -110.0   # (a carton's front flap falls open forward, over the front)
-		if has_meta("gear_pile"):
-			deg = 100.0   # (the rucksack's lid, thrown back onto the ground)
+		if has_meta("kit_bag"):
+			deg = 140.0   # (its top, thrown back)
 		var custom: Variant = lid.get("open_deg")   # (a dropped backpack's flap sets its own)
 		if custom != null:
 			deg = absf(float(custom)) * (1.0 if deg >= 0.0 else -1.0)
@@ -418,12 +418,12 @@ func mark_searched() -> void:
 		RaidScope.call_all(self, &"enemies", &"hear_noise", [global_position, noise_radius])
 
 
-## The gear pile (its model) a bag called `title` is shown as, "" for one that isn't a body, or a scav's (a backpack). By
+## The kit bag (its model) a bag called `title` is shown as, "" for one that isn't a body, or a scav's (a backpack). By
 ## its name, the one thing about it every screen gets: a player's or an AI PMC's is "<name>'s Body".
-static func gear_pile_look(title: String) -> String:
+static func kit_bag_look(title: String) -> String:
 	if title in BACKPACK_BODIES:
 		return ""
-	return String(GEAR_PILES.get(title, "gear_pile" if title.ends_with("'s Body") else "gear_pile_olive" if title.ends_with(" Body") else ""))
+	return String(KIT_BAGS.get(title, "kit_bag" if title.ends_with("'s Body") else "kit_bag_olive" if title.ends_with(" Body") else ""))
 
 
 ## Drops a bag in the world holding `contents` ([id, count] pairs, or ItemStacks): a body (dropped items: GroundItem).
@@ -431,12 +431,12 @@ static func gear_pile_look(title: String) -> String:
 ## `pack_contents` (ItemStacks, bodies only, 0.38.9): what was in the backpack it wore; it stays in that backpack
 ## (where it was, if it still fits), and anything that doesn't fit goes in the pockets.
 static func spawn_bag(world: Node, pos: Vector3, bag_name: String, contents: Array, search := 0.0, body := false, pack_contents := []) -> LootContainer:
-	var gear_pile := gear_pile_look(bag_name)
+	var kit_bag := kit_bag_look(bag_name)
 	var scene := "res://scenes/backpack_bag.tscn" if bag_name in BACKPACK_BODIES \
-		else "res://scenes/gear_pile.tscn" if gear_pile != "" else "res://scenes/loot_bag.tscn"
+		else "res://scenes/kit_bag.tscn" if kit_bag != "" else "res://scenes/loot_bag.tscn"
 	var bag := (load(scene) as PackedScene).instantiate() as LootContainer
-	if gear_pile != "":
-		bag.set_meta("gear_pile", gear_pile)
+	if kit_bag != "":
+		bag.set_meta("kit_bag", kit_bag)
 	bag.display_name = bag_name
 	bag.loot_table = ""
 	bag.search_time = search

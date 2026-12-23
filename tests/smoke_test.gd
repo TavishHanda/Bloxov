@@ -8641,7 +8641,7 @@ func _section_online_loot() -> void:
 		_check(pack_id != null and scav_body in LootContainer.BACKPACK_BODIES and got[c2]["bags"].values().count(scav_body) == bags_before + 1,
 			"a scav killed on the server leaves one body, shown as its backpack (%d new bags)" % (got[c2]["bags"].values().count(scav_body) - bags_before))
 		if pack_id != null:
-			got[c2]["lids"].clear()   # (the gear piles opened above have lids of their own)
+			got[c2]["lids"].clear()   # (the kit bags opened above have lids of their own)
 			c1.open_container(pack_id)
 			await _until(func() -> bool: return got[c2]["lids"].has([pack_id, true]))
 			c1.close_container()
@@ -8916,7 +8916,7 @@ func _section_riptide() -> void:
 		if walk.is_empty() or walk[-1].distance_to(way[2]) > 1.5:
 			cut_off.append(way[0])
 	_check(cut_off.is_empty(), "the ship's blast and its new ways through can all be walked (cut off: %s)" % [cut_off])
-	# The war on the shore (0.40.97, owner: "war torn shore for riptide makes sense a lot"): its ways through
+	# The war on the shore (0.40.99, owner: "war torn shore for riptide makes sense a lot"): its ways through
 	cut_off.clear()
 	for way: Array in [["the fallen crane, quay to ship", Vector3(-40, 2.5, -46), Vector3(34, 4, -73), 110.0],
 			["Harbor Tower's roof to floor 5", Vector3(-100, 23.5, -14), Vector3(-113.5, 20, -12), 25.0],
@@ -12397,20 +12397,20 @@ func _section_leaves() -> void:
 	scav.queue_free()
 	player.health.heal(player.health.max_health)
 	# A dead scav's backpack: its loot hitbox is on the model (0.17.13, owner: it was off to one side).
-	# Everyone else's body is a gear pile: whose it is by its colour, a scav's still a backpack, dropped items a bag.
-	for title: String in {"Raider Body": "gear_pile_olive", "Guard": "gear_pile_olive", "Raijin": "gear_pile_boss", "Volt's Body": "gear_pile",
-			"PMC Body": "gear_pile", "Scav Body": "", "Sniper Body": "", "Dropped Items": ""}:
-		var expected: String = {"Raider Body": "gear_pile_olive", "Guard": "gear_pile_olive", "Raijin": "gear_pile_boss", "Volt's Body": "gear_pile",
-			"PMC Body": "gear_pile"}.get(title, "")
-		_check(LootContainer.gear_pile_look(title) == expected, "%s is shown as '%s'" % [title, expected])
-	var gear_pile := LootContainer.spawn_bag(main, player.global_position + Vector3(1, 0, 0), "Raider Body", [["bandage", 1]], 0.0, true)
-	_check(gear_pile.has_lid() and gear_pile.get_node("Look") is GearPile, "a dead raider is a gear pile that opens")
-	for look: String in ["gear_pile", "gear_pile_olive", "gear_pile_boss"]:
-		var built := GearPile.build(look)
-		_check(built.find_children("Lid*", "Node3D", true, false).size() == 1, "%s has its rucksack's lid" % look)
+	# Everyone else's body is a kit bag: whose it is by its colour, a scav's still a backpack, dropped items a bag.
+	for title: String in {"Raider Body": "kit_bag_olive", "Guard": "kit_bag_olive", "Raijin": "kit_bag_boss", "Volt's Body": "kit_bag",
+			"PMC Body": "kit_bag", "Scav Body": "", "Sniper Body": "", "Dropped Items": ""}:
+		var expected: String = {"Raider Body": "kit_bag_olive", "Guard": "kit_bag_olive", "Raijin": "kit_bag_boss", "Volt's Body": "kit_bag",
+			"PMC Body": "kit_bag"}.get(title, "")
+		_check(LootContainer.kit_bag_look(title) == expected, "%s is shown as '%s'" % [title, expected])
+	var kit_bag := LootContainer.spawn_bag(main, player.global_position + Vector3(1, 0, 0), "Raider Body", [["bandage", 1]], 0.0, true)
+	_check(kit_bag.has_lid() and kit_bag.get_node("Look") is KitBag, "a dead raider is a kit bag that opens")
+	for look: String in ["kit_bag", "kit_bag_olive", "kit_bag_boss"]:
+		var built := KitBag.build(look)
+		_check(built.find_children("Lid*", "Node3D", true, false).size() == 1, "%s has a top that opens" % look)
 		built.free()
 	await _frames(3)
-	var bag_look := gear_pile.get_node("Look") as GearPile
+	var bag_look := kit_bag.get_node("Look") as KitBag
 	# Dying (0.40.94): an enemy's body falls down, lies on the ground, and is gone once what it left takes its place.
 	var falling := (load("res://scenes/scav.tscn") as PackedScene).instantiate() as Scav
 	main.add_child(falling)
@@ -12438,8 +12438,8 @@ func _section_leaves() -> void:
 			"then takes its place")
 		left.queue_free()
 	_check(bag_look.global_basis.y.y > 0.99 and absf(bag_look.global_position.y - player.global_position.y) < 0.1,
-		"on flat ground the gear pile lies flat on it (%s, tilt %.3f)" % [bag_look.global_position - player.global_position, bag_look.global_basis.y.y])
-	gear_pile.queue_free()
+		"on flat ground the kit bag lies flat on it (%s, tilt %.3f)" % [bag_look.global_position - player.global_position, bag_look.global_basis.y.y])
+	kit_bag.queue_free()
 	var pack := (load("res://scenes/backpack_bag.tscn") as PackedScene).instantiate() as Node3D
 	main.add_child(pack)
 	var box := AABB()

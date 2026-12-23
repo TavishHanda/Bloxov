@@ -434,7 +434,7 @@ def build_quay(name="quay_front"):
     conts = 0
     for row in data["boxes"]:
         kind = row.get("kind")
-        if W.draw(m, row):                        # (0.40.97: the fallen crane)
+        if W.draw(m, row):                        # (0.40.99: the fallen crane)
             pass
         elif kind in ("crane_leg", "crane_head", "crane_boom"):
             z = min((-96.0, -16.0, 84.0, 140.0), key=lambda cz: abs(cz - row["pos"][2]))   # (its crane)

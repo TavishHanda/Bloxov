@@ -637,7 +637,7 @@ def quay():
     with modeled("quay_front", -30.0, 0.0), kinded("quay_wall"):     # (shore art pass 1)
         box(-30.0, -10.0, -HALF, QUAY, SHORE, HALF, "concrete")
     gaps = [(-124.0, 12.0), (2.6, 10.0), (39.0, 3.0), (121.0, 6.0), (163.0, 14.0)]
-    gaps += [(crane_line(-29.7), 5.2)]                  # (0.40.97) the fallen crane broke through
+    gaps += [(crane_line(-29.7), 5.2)]                  # (0.40.99) the fallen crane broke through
     gaps += [(z, 2.0) for z in WATER_LADDERS_QUAY]      # (0.33.6) the ladders up out of the sea
     # the sea's edge (0.33.6, swimming): a low sea wall round the far water, so nobody swims off the map
     with modeled("south_port", -90.0, 110.0), kinded("seawall"):     # (art pass 5)
@@ -666,7 +666,7 @@ def quay():
     # quay cranes straddling the apron (legs every 40 m) and things parked across it, so the apron along the quay
     # never gives a clear line
     with modeled("quay_front", -30.0, 0.0):
-        for z in (-96.0, -16.0, 84.0, 140.0):       # (0.40.97: the one at -56 is down across the water, war_shore())
+        for z in (-96.0, -16.0, 84.0, 140.0):       # (0.40.99: the one at -56 is down across the water, war_shore())
             with kinded("crane_leg"):
                 for x in (-38.5, -31.5):
                     for dz in (-5.0, 5.0):
@@ -1126,7 +1126,7 @@ PLAZA_CHAIRS = [
 ]
 
 
-# (0.40.97, owner: "war torn shore for riptide makes sense a lot") A shell took the top two floors' south-west corner:
+# (0.40.99, owner: "war torn shore for riptide makes sense a lot") A shell took the top two floors' south-west corner:
 # floor -> (the south wall stands east of this x, the west wall north of this z, stubs of the south wall: x0, x1, height).
 # The holes (x0, x1, z0, z1) in the roof and in floor 5; the slabs that hang down through them are the way between the
 # roof, floor 5 and floor 4 that isn't a stairwell.
@@ -1176,7 +1176,7 @@ def plaza():
                 if f < 4:
                     room(tx0, tx1, tz0, tz1, y, h, "wall", n=n, s=s, w=[door(a_door), window(-24.0)],
                          e=[door(b_door), window(-17.0)])
-                else:       # (0.40.97) the two top floors' south-west corner is shot away: TOWER_HIT
+                else:       # (0.40.99) the two top floors' south-west corner is shot away: TOWER_HIT
                     wall("x", tz0, tx0, tx1, y, h, "wall", n)
                     wall("z", tx1, tz0, tz1, y, h, "wall", [door(b_door), window(-17.0)])
                     wall("x", tz1, TOWER_HIT[f][0], tx1, y, h, "wall", [o for o in s if o[0] - 1.5 > TOWER_HIT[f][0]])
@@ -1392,7 +1392,7 @@ def transit_sheds():
 
 
 def shelled_shed(x0, x1, z0, z1, zm, hw):
-    """(0.40.97) Shed 1 took a shell: the south half of its roof is gone but for a strip down the port side, the port wall
+    """(0.40.99) Shed 1 took a shell: the south half of its roof is gone but for a strip down the port side, the port wall
     is down at its south end and the quay wall between its gate and the end, so there's a way straight through it."""
     y, h, mid = SHORE, 7.0, (x0 + x1) / 2
     wall("x", z0, x0, x1, y, h, "wall", [gate(mid)])
@@ -1435,7 +1435,7 @@ def crater(x, z, turn, r=3.6):
 
 
 def war_shore():
-    """(0.40.97, owner: "the shore of riptide look more war torn ... makes sense a lot") What the shelling did to the
+    """(0.40.99, owner: "the shore of riptide look more war torn ... makes sense a lot") What the shelling did to the
     port besides Harbor Tower (plaza()) and shed 1: a quay crane down across the water (a fifth way onto the ship),
     craters, burnt lorries and sandbags on the open ground between the buildings. The art: riptide_war.py."""
     with modeled("quay_front", -30.0, 0.0):
@@ -1597,7 +1597,7 @@ def breakers():
     while z < 176.0:
         if (not any(a - 3.5 < z < b + 3.5 for a, b in keep_clear) and not any(abs(z - l) < 4.5 for l in legs)
                 and not any(abs(z - a) < 5.0 for a in apron)):
-            if not -62.0 < z < -52.0:       # (0.40.97: under the fallen crane)
+            if not -62.0 < z < -52.0:       # (0.40.99: under the fallen crane)
                 quay_cover(n, z)
             n += 1
             z += 11.0

@@ -468,7 +468,7 @@ func has_fallen() -> bool:
 	return _down >= 1.0 and Time.get_ticks_msec() - _fell_at > FallenBody.LIES * 1000.0
 
 
-## Their gear pile (scripts/gear_pile.gd) takes the place of their body.
+## Their kit bag (scripts/kit_bag.gd) takes the place of their body.
 func clear_away() -> void:
 	_cleared = true
 	model.visible = false

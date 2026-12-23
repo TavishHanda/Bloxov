@@ -7,7 +7,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.40.97 (Shellfire)
+## 0.40.99 (Shellfire)
 The owner (2026-12-22): "make ... the shore of riptide look more war torn. I think war torn shore for riptide makes sense a lot",
 and picked all of the plan's pieces:
 - **A quay crane is down** across the water, its boom's tip on the ship's rail: a fifth way onto the Leviathan, out in the
@@ -20,6 +20,14 @@ and picked all of the plan's pieces:
 - The kiosk in front of Harbor Tower's front door moved over: the AI couldn't get in that way (it went 100 m round).
 - Burn marks no longer draw as long stripes on the ship's rail and decks.
 - Net version 60 (the map's shape and routes).
+
+## 0.40.97 (Bagged up)
+The owner (2026-12-22): a dead body "needs to be a bag. It doesn't make sense being a pile of loot": you see a rifle and a vest
+lying there, "you think that's what you're getting, and then you just get beans".
+- **What a dead PMC, raider, guard or boss leaves is one closed kit bag** that shows nothing of what's in it: green for a PMC, tan
+  for raiders and guards, black and purple for bosses. Searching it throws its top open. A dead scav still leaves its backpack.
+- What's in it, how it's searched and its layout are as before.
+- `art_source/scripts/make_kit_bag.py` (was `make_gear_pile.py`), `scripts/kit_bag.gd`, `scenes/kit_bag.tscn`.
 
 ## 0.40.96 (Blast Radius)
 The owner (2026-12-22): "maybe even a blasted part of the boat because of the failed science experiment lore", and picked "all

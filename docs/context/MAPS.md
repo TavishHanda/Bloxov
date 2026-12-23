@@ -73,7 +73,7 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
   `bent_deck`) in `gen_riptide.py`; the torn edges and the soot are `art_source/scripts/riptide_blast.py`. Draw nothing
   across a gap people walk through, soot included: `fit_shapes.py` makes a sheet in the air a wall for the AI.
   `leviathan_hull`'s signs aren't repainted on a build: delete its `_decals.png` after adding one.
-- The war on the shore (0.40.97): `war_shore()`, `shelled_shed()`, `CRANE` and `TOWER_*` in `gen_riptide.py`, kinds
+- The war on the shore (0.40.99): `war_shore()`, `shelled_shed()`, `CRANE` and `TOWER_*` in `gen_riptide.py`, kinds
   `war_*`, drawn by `art_source/scripts/riptide_war.py` in whichever model they are in (the builders ask it first).
 - The Leviathan's outline (0.36.17): `BOW_LINE` / `STERN_LINE` in `gen_riptide.py` (the bow narrows from z -93.5 to a
   2.8 m stem, the stern's corners round off at r 5). The plate there is yawed boxes (kind `hull_curve`), the decks

@@ -1341,7 +1341,7 @@ def blast(m):
     RB.torn_holes(m, G.BLAST_DECK, DECK, floor_at, [(x0, x1, za)])
     z0, z1, sill = G.BLAST_SIDE
     RB.torn_side(m, -18.0, 0.25, z0, z1, sill, DECK + 1.1, "side")
-    z = G.crane_line(30.0)                     # (0.40.97) where the fallen quay crane came down on the rail
+    z = G.crane_line(30.0)                     # (0.40.99) where the fallen quay crane came down on the rail
     RB.torn_side(m, -18.0, 0.25, z - 2.5, z + 2.5, DECK, DECK + 1.1, "crane")
 
 

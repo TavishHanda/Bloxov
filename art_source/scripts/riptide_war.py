@@ -1,4 +1,4 @@
-"""The war on Riptide's shore (0.40.97, owner: "war torn shore for riptide makes sense a lot"): draws the pieces that
+"""The war on Riptide's shore (0.40.99, owner: "war torn shore for riptide makes sense a lot"): draws the pieces that
 gen_riptide.py's war_shore(), Harbor Tower's shot-away corner and the shelled shed make (kinds "war_*"), for whichever
 of the shore's models they are in. The builders call `draw` first for every row; it says whether it drew it.
 
