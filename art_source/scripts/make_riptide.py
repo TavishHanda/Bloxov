@@ -21,6 +21,8 @@ import random
 import sys
 import json
 
+import numpy as np
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_building as mb   # noqa: E402
 import bake_light            # noqa: E402
@@ -51,11 +53,53 @@ mb.PALETTE.update({
 SEE_THROUGH = ("decal", "glass", "fluid", "mesh", "spill", "water", "net", "fence", "grate")   # (never count as cover)
 
 
+def drop_inside(b):
+    """(Speed pass) Leave out every face that is wholly inside one solid box the model draws (Model.box keeps them in
+    b.solids): the ends of a rail against its posts, the underside of a stone in a heap. A face goes only when all its
+    corners, moved 2 mm out of it, are in that box: nobody could ever see it, whichever way either box is turned.
+    b.land (the shore's models): (its height, how far east it goes), what stands flat on it loses its underside too."""
+    solids = getattr(b, "solids", ())
+    if not solids or not b.faces:
+        return 0
+    at = np.array([c for c, _, _, _ in solids])
+    half = np.array([s for _, s, _, _ in solids]) / 2 + 0.0005
+    axes = np.array([[mb.rot(v, yaw, pitch) for v in ((1, 0, 0), (0, 1, 0), (0, 0, 1))] for _, _, yaw, pitch in solids])
+    reach = (np.abs(axes) * half[:, :, None]).sum(1)
+    cells = {}                                            # (4 m squares of the plan: which boxes are in each)
+    for i, (lo, hi) in enumerate(zip(np.floor((at - reach) / 4.0).astype(int), np.floor((at + reach) / 4.0).astype(int))):
+        for x in range(lo[0], hi[0] + 1):
+            for z in range(lo[2], hi[2] + 1):
+                cells.setdefault((x, z), []).append(i)
+    cells = {k: np.array(v) for k, v in cells.items()}
+    keep = []
+    land = getattr(b, "land", None)
+    for i, face in enumerate(b.faces):
+        pts = np.array([b.verts[k] for k in face]) + np.array(b.normals[i]) * 0.002
+        if land and b.normals[i][1] < -0.99 and abs(pts[0][1] - land[0]) < 0.004 and pts[:, 0].max() < land[1]:
+            continue
+        near = cells.get((math.floor(pts[0][0] / 4.0), math.floor(pts[0][2] / 4.0)))
+        if near is not None:
+            local = np.abs(np.einsum("npk,nak->npa", pts[None] - at[near, None], axes[near]))
+            if (local <= half[near, None]).all((1, 2)).any():
+                continue
+        keep.append(i)
+    gone = len(b.faces) - len(keep)
+    print("faces inside other pieces left out:", gone)
+    n = len(b.faces)
+    for attr in ("faces", "uvs", "mats", "normals", "groups", "vnormals", "colors"):
+        if hasattr(b, attr):
+            lst = getattr(b, attr)
+            lst += [None] * (n - len(lst))
+            setattr(b, attr, [lst[i] for i in keep])
+    return gone
+
+
 def drop_buried(b, mat_info=None, log=None):
     """(Polish sweep, 2026-12) Leave out every face that lies flat on other faces facing the same way and is covered by
     them all over: the top of a wall that ends flush with the floor over it, the bottom of a wall standing on a slab's
     underside, a slab's piece under another slab. Drawn twice in one plane, they flickered (z-fighting) as you moved.
     Faces are looked at smallest first, and one left out no longer covers others, so of two alike one stays."""
+    drop_inside(b)
     def see_through(mn):
         info = (mat_info or {}).get(mn)
         return any(w in mn for w in SEE_THROUGH) or bool(info and info[1])
@@ -517,6 +561,8 @@ def leviathan_decals(rng):
     a.add("drill_floor", w, h, p)
     w, h, p = _sign("NO SMOKING", "rw_white", "rh_red")
     a.add("no_smoking", w, h, p)
+    import riptide_blast
+    riptide_blast.soot_decal(a)
     return a
 
 
@@ -530,6 +576,7 @@ class Model:
     def __init__(self, data, decals):
         self.data, self.decals = data, decals
         self.b = Builder()
+        self.b.solids = []                       # every closed box drawn: drop_inside
         self.rng = random.Random("leviathan")
         # Axis-aligned boxes, to leave out the faces nobody can see (pressed against another box).
         self.solid = []
@@ -578,9 +625,14 @@ class Model:
                 return None
             got = style(n, mid, corners)
             if isinstance(got, str):
-                return (got, uv_world())
+                got = (got, uv_world())
+            if n[1] > -0.7 and (not got or any(w in got[0] for w in SEE_THROUGH)):
+                open_.append(n)
             return got
+        open_ = []                               # (closed all round but for its bottom: what's inside it can't be seen)
         self.b.box(tuple(c), tuple(s), yaw, pitch, style=st)
+        if not open_:
+            self.b.solids.append((tuple(c), tuple(s), yaw, pitch))
 
 
 def mat(name):
@@ -849,7 +901,7 @@ def hull_details(m):
     # a rubbing strake along each side at the deck line: a dark steel band you see the length of the ship
     # (broken round the anchor pockets, the hull doors and the ladders up the side: nothing sticks out across them);
     # round the shaped bow and the stern's corners it follows the plate
-    gaps = {-1: [(4.6, 7.0), (37.4, 39.6)], 1: [(-89.1, -82.8), (42.8, 45.2), (48.9, 51.1)]}
+    gaps = {-1: [(4.6, 7.0), (37.4, 39.6), (56.6, 64.9)], 1: [(-89.1, -82.8), (42.8, 45.2), (48.9, 51.1)]}
     for side in (-1, 1):
         x = side * 18.25
         cuts = [-93.5] + [v for g in gaps[side] for v in g] + [105.0]
@@ -1326,6 +1378,23 @@ def hull_openings(m):
 
 
 # ------------------------------------------------------------------------------------------------ the model
+def blast(m):
+    """(0.40.96) The hole the lab's explosion tore in the main deck and the port side."""
+    import riptide_blast as RB
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import gen_riptide as G
+    slabs = [r for r in m.data["boxes"] if r["colour"] == "metal" and not r["pitch"] and abs(r["pos"][1] + r["size"][1] / 2 - DECK) < 0.02]
+
+    def floor_at(x, z):
+        return any(abs(x - r["pos"][0]) <= r["size"][0] / 2 and abs(z - r["pos"][2]) <= r["size"][2] / 2 for r in slabs)
+    x0, x1, _ya, za, _yb, _zb = G.BENT[0]
+    RB.torn_holes(m, G.BLAST_DECK, DECK, floor_at, [(x0, x1, za)])
+    z0, z1, sill = G.BLAST_SIDE
+    RB.torn_side(m, -18.0, 0.25, z0, z1, sill, DECK + 1.1, "side")
+    z = G.crane_line(30.0)                     # (0.41.0) where the fallen quay crane came down on the rail
+    RB.torn_side(m, -18.0, 0.25, z - 2.5, z + 2.5, DECK, DECK + 1.1, "crane")
+
+
 def classify(row):
     c, s, col = row["pos"], row["size"], row["colour"]
     if col == "hull":
@@ -1462,6 +1531,7 @@ def build(name="leviathan_hull"):
     drill_beams(m)
     hull_details(m)
     hull_openings(m)
+    blast(m)
     deck_lines(m)
     forecastle_details(m)
     shack_details(m)

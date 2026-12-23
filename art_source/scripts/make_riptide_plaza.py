@@ -23,6 +23,8 @@ import make_riptide as R      # noqa: E402
 import make_riptide_quay as Q  # noqa: E402  (its kits: concrete, corrugated sheeting, crane blue)
 import make_building as mb    # noqa: E402
 import bake_light             # noqa: E402
+import riptide_war as WAR         # noqa: E402
+import riptide_blast as B         # noqa: E402
 from make_building import Atlas, Canvas, Texture, uv_world   # noqa: E402
 from make_riptide import Model, mat, flat, cyl, KIT   # noqa: E402
 
@@ -129,6 +131,7 @@ def plaza_decals(rng):
         a.add("line_" + kind, w, h, p)
     for kind, base in (("container_a", "rc_a"), ("container_b", "rc_b"), ("container_c", "rc_c")):
         a.add("doors_" + kind, 77, 83, R._door_decal(base))
+    B.soot_decal(a)
     for name in sorted({n for f in ROOMS for n in f} | {"ROOF", "STAIRS"} | {FLOOR_NAMES[f] for f in range(6)}):
         w, h, p = R._sign(name, "rw_white", "rx_black", 2)
         a.add("room_" + name, w, h, p)
@@ -263,7 +266,7 @@ def details(m):
     X = lambda x: x - OX    # noqa: E731
     Z = lambda z: z - OZ    # noqa: E731
     sign(m, "tower", (0, 0, -1), Z(-30.0 - 0.15), X(-108.0), TOWER_TOP - 2.9, 12.0)
-    sign(m, "tower", (0, 0, 1), Z(-10.0 + 0.15), X(-108.0), TOWER_TOP - 2.9, 12.0)
+    sign(m, "tower", (0, 0, 1), Z(-10.0 + 0.15), X(-101.0), TOWER_TOP - 2.9, 12.0)
     sign(m, "authority", (0, 0, 1), Z(-10.0 + 0.15), X(-119.0), SHORE + 2.9, 3.6)
     sign(m, "customs", (1, 0, 0), X(-48.0 + 0.15), Z(2.6), SHORE + 5.4, 4.0)
     sign(m, "customs", (0, 0, -1), Z(-14.0 - 0.15), X(-62.0), SHORE + 3.0, 3.6)
@@ -275,6 +278,9 @@ def details(m):
         ceil = y + 3.5 - SLAB
         for z in (-25.25, -17.75, -12.5):
             for x in range(-120, -94, 6):
+                hole = {4: gen().TOWER_HOLE_5, 5: gen().TOWER_HOLE_R}.get(f)
+                if hole and hole[0] < x < hole[1] + 0.7 and hole[2] < z < hole[3]:
+                    continue                             # (the shell took this ceiling: its lamps hung in the sky)
                 R.t_lamp(m, X(x + 0.0), ceil, Z(z))
     for x in (-70.0, -62.0, -54.0):
         for z in (-8.0, 2.0, 12.0):
@@ -414,6 +420,13 @@ def room_signs(m):
          TOWER_TOP + 2.55 + width * (v1 - v0) / (u1 - u0), "decals", m.d("room_ROOF"))
 
 
+def gen():
+    """The layout's own numbers (where Harbor Tower is broken)."""
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import gen_riptide as G
+    return G
+
+
 def build_plaza(name="harbor_plaza"):
     mb.BUILDING_NAME[0] = name
     with open(os.path.join(ROOT, "art_source", "buildings", name + ".json")) as f:
@@ -431,6 +444,7 @@ def build_plaza(name="harbor_plaza"):
     mat_info["decals"] = (name + "_decals", False, False)
     mat_info["graffiti"] = (name + "_decals", True, False)
     m = Model(data, atlas)
+    m.b.land = (2.5, 68.0)                     # (the paving, up to 2 m from the quay's edge)
     m.rng = random.Random(name)
     _M[0] = m
     R._against = against
@@ -440,7 +454,9 @@ def build_plaza(name="harbor_plaza"):
     for row in data["boxes"]:
         kind, col = row.get("kind"), row["colour"]
         f0 = len(m.b.faces)
-        if kind == "ocont_part":
+        if WAR.draw(m, row):
+            pass
+        elif kind == "ocont_part":
             pass                                   # (drawn by its marker, below)
         elif kind == "ocont_door":                 # a door leaf standing open: corrugated outside, its bars inside
             body = R.CONT_MAT[col]
@@ -480,7 +496,7 @@ def build_plaza(name="harbor_plaza"):
         key = "container" if col in R.CONT_MAT and kind != "truck" else str(kind)
         cost[key] = cost.get(key, 0) + len(m.b.faces) - f0
     for step, fn in (("bands", lambda: outside_bands(m, outside)), ("frames", lambda: [frame(m, o) for o in data["openings"]]),
-                     ("details", lambda: (details(m), room_signs(m)))):
+                     ("details", lambda: (details(m), room_signs(m), WAR.tower_hit(m, gen(), OX, OZ)))):
         f0 = len(m.b.faces)
         fn()
         cost[step] = len(m.b.faces) - f0

@@ -28,6 +28,7 @@ import bake_light             # noqa: E402
 import gen_riptide as G       # noqa: E402  (the outline of the hull: hull_half)
 from make_building import Canvas, Texture, uv_world   # noqa: E402
 from make_riptide import Model, mat, flat, cyl, t_part, t_item, t_lamp, KIT   # noqa: E402
+import riptide_blast as RB    # noqa: E402
 
 ROOT = mb.ROOT
 OX = 48.0                       # the model's origin in the world (x)
@@ -105,16 +106,20 @@ def place(x, y, z):
             return "STBD PASSAGE"
         return "CARGO HOLD"
     if d == "B":
-        if z < -56.0:
+        if z < -56.0:                         # (0.40.96: five bulkheads across this deck, so more rooms)
             return "PUMP ROOM"
-        if z < 30.0:
+        if z < -34.0:
+            return "FORE TANKS"
+        if z < 12.0:
             return "TANK DECK"
-        return "ENGINE ROOM"
+        if z < 30.0:
+            return "AFT TANKS"
+        return "ENGINE ROOM" if z < 68.4 else "SHAFT ROOM"
     return None
 
 
 PLACES = ["FORE PEAK", "MACHINE SHOP", "WORKSHOP", "PORT PASSAGE", "STBD PASSAGE", "CARGO HOLD", "PUMP ROOM",
-          "TANK DECK", "ENGINE ROOM", "STAIRS", "SUB BAY POWER"]
+          "FORE TANKS", "TANK DECK", "AFT TANKS", "ENGINE ROOM", "SHAFT ROOM", "STAIRS", "SUB BAY POWER"]
 LEVEL_NAMES = {DECK: "MAIN DECK", A: "HOLD DECK", B: "ENGINE DECK", LAB2: "SITE ZERO"}
 
 
@@ -137,7 +142,7 @@ def below_decals(rng):
     for y, name in LEVEL_NAMES.items():
         w, h, p = R._stencil(name, 3, "rx_black", random.Random(name), chip=0.04)
         a.add("level_" + name, w, h, p)
-    for name in ("HOLD 1", "HOLD 2", "PUMP ROOM", "ENGINE ROOM", "TANK DECK"):
+    for name in ("HOLD 1", "HOLD 2", "PUMP ROOM", "ENGINE ROOM", "TANK DECK", "FORE TANKS", "AFT TANKS", "SHAFT ROOM"):
         w, h, p = R._stencil(name, 5, "ry_yel", random.Random(name), chip=0.05)
         a.add("big_" + name, w, h, p)
     for name in ("FO 1", "FO 2", "FW 1", "FW 2", "BW 3", "BW 4", "BW 5", "BW 6"):
@@ -207,6 +212,7 @@ def below_decals(rng):
         c.rect(4, 22, 9, 23, "rx_black")
         c.rect(3, 8, 7, 11, "rw_light")
     a.add("extinguisher", 10, 24, extinguisher)
+    RB.soot_decal(a)
     return a
 
 
@@ -581,7 +587,7 @@ def door_frame(m, o):
 
 
 def is_door(o):
-    return o["y1"] - o["y0"] > 1.9 and o["t"] >= 0.25
+    return o["y1"] - o["y0"] > 1.9 and o["t"] >= 0.25 and o["a1"] - o["a0"] < 6.0      # (wider: the blast's hole)
 
 
 def door_signs(m, o):
@@ -606,7 +612,7 @@ def door_signs(m, o):
             name, width = "place_STAIRS", 0.9
         else:
             p = place(there[0], y, there[1])
-            if p is None:
+            if p is None or p == place(here[0], y, here[1]):       # (a bulkhead across a passage: the same place)
                 continue
             name, width = "place_" + p, 1.1 if len(p) < 10 else 1.4
         R.t_sign(m, o["axis"], face, sg, mid, top, name, width)
@@ -644,10 +650,7 @@ def lamps(m, hull_rows):
             continue
         if not all(ceiling_at(src, x + dx, z + dz, top) for dx in (-0.8, 0.8) for dz in (-0.3, 0.3)):
             continue
-        y = top - SLAB
-        if top == DECK:
-            if abs(x) < HOLD_X and -92 < z < 74:
-                y -= 0.5        # (under the beams over the hold)
+        y = top - SLAB             # (between the hold's beams, never under one: half a metre lower they hung in the air)
         t_lamp(m, x, y, z, 0.8, 0.3)
         # the cage: two dark bars across the lamp
         for dz in (-0.18, 0.18):
@@ -684,7 +687,7 @@ def hull_pipes(m):
     round the companionways, the ladders' holes and the hull doors."""
     b = m.b
     runs = [  # (side, y, (gaps in z))
-        (-1, A + 3.0, [(-60.0, -38.0), (2.0, 9.0)]),
+        (-1, A + 3.0, [(-60.0, -38.0), (2.0, 9.0), (56.2, 65.3)]),
         (1, A + 3.0, [(52.0, 74.0), (-86.0, -82.0), (42.0, 46.0)]),
         (-1, B + 3.3, [(-62.0, -58.0), (48.0, 52.0)]),
         (1, B + 3.3, [(-62.0, -58.0), (48.0, 52.0), (94.0, 101.0)]),
@@ -707,12 +710,15 @@ def hull_pipes(m):
             b.group = None
 
 
+ACROSS = {-1: (-67.0, -20.5, 27.0), 1: (-63.0, -21.5, 12.0, 52.0)}     # (0.40.96) the bulkheads across the side passages
+
+
 def passage_detail(m):
     """(ship detail pass, owner 2026-11-22: "more noise in that boat") the side passages: the hull's frames down its
     inside every 3 m (5 cm proud: looks only), a cable tray along each bulkhead over the doors and their signs, and
     the walkway's yellow edge lines on the floor."""
     b = m.b
-    skip = {-1: [(2.0, 9.0), (-61.0, -59.0), (49.0, 51.0)], 1: [(-85.5, -82.5), (42.5, 45.5), (-61.0, -59.0), (49.0, 51.0)]}
+    skip = {-1: [(2.0, 9.0), (-61.0, -59.0), (49.0, 51.0), (56.3, 65.2)], 1: [(-85.5, -82.5), (42.5, 45.5), (-61.0, -59.0), (49.0, 51.0)]}
     for side in (-1, 1):
         t_item(m)
         z = -88.0
@@ -729,6 +735,8 @@ def passage_detail(m):
         for z in [-85.0 + 6.0 * k for k in range(27)]:
             if z > 73.0 or side == -1 and -59.5 <= z <= -38.5 or side == 1 and 52.5 <= z <= 73.5:
                 continue
+            if any(abs(z - v) < 0.4 for v in ACROSS[side]):
+                continue                                  # (in a bulkhead)
             if any(lo <= z <= hi for lo, hi in skip[side]):
                 continue                                  # (over the pier platform and the boat doors' landings)
             x0, x1 = side * (HOLD_X + 0.15), side * (17.75 - 0.1)
@@ -739,7 +747,7 @@ def passage_detail(m):
         b.group = None
         # along each bulkhead, over the doors: a cable tray (three cables in it) and a bundle of three pipes higher
         # up, broken where a ramp comes down past the bulkhead (the pier's on the west, the boat doors' on the east)
-        gaps = [(2.5, 24.0)] if side == -1 else [(-83.5, -64.5), (24.5, 43.5)]
+        gaps = [(2.5, 24.0), (56.6, 64.9)] if side == -1 else [(-83.5, -64.5), (24.5, 43.5)]
         cuts = [-91.7] + [v for g in gaps for v in g] + [73.7]
         for za, zb in zip(cuts[0::2], cuts[1::2]):
             t_item(m)
@@ -760,7 +768,8 @@ def passage_detail(m):
         # the walkway's lines: 0.9 m in from the bulkhead, painted yellow, broken at the doors
         x = side * (HOLD_X + 0.15 + 0.9)
         yy = A + 0.012
-        cuts = [-91.0] + [v for d in (-80.0, -57.0, -36.0, -18.0, 16.0, 40.0, 60.0) for v in (d - 1.4, d + 1.4)] + [73.0]
+        cuts = [-91.0] + [v for d in (-80.0, -57.0, -36.0, -18.0, 16.0, 40.0, 60.0)
+                          for v in ((56.0, 66.0) if d == 60.0 and side == -1 else (d - 1.4, d + 1.4))] + [73.0]
         for zA, zB in zip(cuts[0::2], cuts[1::2]):
             b.poly([(x - 0.05, yy, zA), (x + 0.05, yy, zA), (x + 0.05, yy, zB), (x - 0.05, yy, zB)], (0, 1, 0), "rip_yellow", uv_world(1.0))
     # on the walls at eye height, never behind the stores standing against them (they are the passage's solid boxes)
@@ -782,6 +791,8 @@ def passage_detail(m):
                 continue
             if side == -1 and -60.0 <= z <= -38.0 or side == 1 and 52.0 <= z <= 74.0:
                 continue                                  # (the companionways' rails)
+            if any(-0.7 < v - z < 1.9 for v in ACROSS[side]):
+                continue                                  # (a bulkhead)
             if (k := round((z + 87.0) / 6.0)) % 2:
                 x = side * (17.75 - 0.2)
                 cyl(b, (x, (A + A + 3.0) / 2, z + 1.4), 0.07, 3.0, "rip_pipe", "rip_iron", axis="y", sides=6)
@@ -796,8 +807,8 @@ def passage_detail(m):
         for z in [-88.0 + 9.0 * k for k in range(18)]:
             if any(abs(z - d) < 2.4 for d in doors) or any(a <= z <= c for a, c in used[(side, "bulk")]):
                 continue
-            if side == -1 and 2.0 <= z <= 24.0:
-                continue                                  # (the pier's ramp)
+            if side == -1 and (2.0 <= z <= 24.0 or 56.0 <= z <= 65.5):
+                continue                                  # (the pier's ramp, the blast)
             if side == 1 and (-83.0 <= z <= -65.0 or 25.0 <= z <= 43.0):
                 continue                                  # (the boat doors' ramps)
             xf = side * (HOLD_X + 0.15)
@@ -864,7 +875,9 @@ def wall_signs(m):
             w = 4.0
             flat(b, (n, 0, 0), x + n * 0.012, z - w / 2, z + w / 2, A + 2.4, A + 2.4 + w * aspect, "graffiti", m.d("big_" + name))
     # on the engine room deck's bulkheads: the room's name over the middle, both sides
-    for zf, n, name in ((-56.15, -1, "PUMP ROOM"), (-55.85, 1, "TANK DECK"), (29.85, -1, "TANK DECK"), (30.15, 1, "ENGINE ROOM")):
+    for zf, n, name in ((-56.15, -1, "PUMP ROOM"), (-55.85, 1, "FORE TANKS"), (-34.15, -1, "FORE TANKS"), (-33.85, 1, "TANK DECK"),
+                        (11.85, -1, "TANK DECK"), (12.15, 1, "AFT TANKS"), (29.85, -1, "AFT TANKS"), (30.15, 1, "ENGINE ROOM"),
+                        (68.25, -1, "ENGINE ROOM"), (68.55, 1, "SHAFT ROOM")):
         reg = m.decals.regions["big_" + name]
         aspect = (reg[3] - reg[1]) / (reg[2] - reg[0])
         w = 3.6
@@ -895,9 +908,20 @@ def wall_signs(m):
                 R.t_sign(m, "x", c[2] - sg * s[2] / 2, sg, c[0], c[1] + s[1] / 2 + 0.1, "high_voltage", 1.2)
 
 
+def blast(m):
+    """(0.40.96) The holes the lab's explosion tore up through these two decks and out through the hold's port side."""
+    rows = m.data["boxes"]
+    for holes, y, bent in ((G.BLAST_HOLD, A, G.BENT[1]), (G.BLAST_ENGINE, B, G.BENT[2])):
+        RB.torn_holes(m, holes, y, lambda x, z, y=y: ceiling_at(rows, x, z, y), [(bent[0], bent[1], bent[3])])
+    z0, z1, _sill = G.BLAST_SIDE
+    RB.torn_side(m, -HOLD_X, 0.15, (z0 + z1) / 2 - 3.75, (z0 + z1) / 2 + 3.75, A, DECK - SLAB, "bulk")
+
+
 # ------------------------------------------------------------------------------------------------ the model
 def classify(row):
     c, s, col = row["pos"], row["size"], row["colour"]
+    if row.get("kind") == "bent_deck":
+        return "bent_deck"
     if row.get("kind") == "deck_curve":
         return "deck_curve"
     if row.get("kind") in ("risers", "mud", "equip"):
@@ -962,6 +986,8 @@ def build_below(name="below_decks"):
             b_prop(m, row)
         elif k == "tower_prop":
             R.t_prop(m, row)
+        elif k == "bent_deck":
+            RB.bent_deck(m, row, "rip_floor_g" if row["pos"][1] < B else "rip_deck")
         elif k == "ramp":
             R.stair_flight(m, row, stringers=row["colour"] != "concrete")
         elif k == "cargo":
@@ -1002,6 +1028,7 @@ def build_below(name="below_decks"):
     overhead_pipes(m)
     floor_marks(m)
     wall_signs(m)
+    blast(m)
     b = m.b
     bake_light.CELL = 2.5                     # (two big decks: bigger cells keep it in budget)
     bake_light.DARK = 0.68                     # (lit by its lamps; the hatches and the moon pool let the day in)

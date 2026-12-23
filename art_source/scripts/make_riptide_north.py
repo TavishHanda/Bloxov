@@ -297,6 +297,7 @@ def build_north(name="north_point"):
     mat_info["decals"] = (name + "_decals", False, False)
     mat_info["graffiti"] = (name + "_decals", True, False)
     m = Model(data, atlas)
+    m.b.land = (2.5, 78.0)                     # (the paving, up to 2 m from the quay's edge)
     m.rng = random.Random(name)
     P._M[0] = m
     R._against = P.against

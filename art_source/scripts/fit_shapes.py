@@ -34,7 +34,7 @@ FRONTLINES_PATH = os.path.join(ROOT, "art_source", "frontlines_overhead.json")
 MODELS = ("south_port", "quay_front", "north_point", "harbor_plaza", "leviathan_hull", "below_decks", "site_zero", "bridge_tower")
 # Walls, floors, roofs and the ground's own pieces: the gray box is the shape.
 STRUCTURE = {
-    "scaffold",
+    "scaffold", "fire_stair", "bent_deck", "wreckage", "war_boom", "war_slab", "war_beam",
     "seawall", "fabshed", "workshop", "boathouse", "tshed", "weighbridge", "railshed", "signalbox", "laneshed", "sgarage",
     "sshed", "bargeoffice", "bosun", "headhouse", "grainstore", "slip_deck", "plate", "mole", "signalhut", "quay_wall",
     "gallery", "cannery", "nshed", "lh", "lh_ledge", "lh_gallery", "lh_watch", "lh_roof", "bund", "tower", "customs", "canteen",
@@ -42,8 +42,9 @@ STRUCTURE = {
 }
 GROW = 0.3          # how far a piece's drawing may stand out of its box
 SOLID_FROM = 0.93   # the drawing stops this share of the lines through its box: solid all through
-ROUND = {"tank", "growth_tank", "tank_cap", "reel", "silo", "sub", "generator", "wagon", "canline", "cooker"}
+ROUND = {"tank", "growth_tank", "pod_burst", "pod_crack", "pod_small", "pod_small_burst", "pod_small_dark", "duck", "tank_cap", "reel", "silo", "sub", "generator", "wagon", "canline", "cooker"}
 HEAD_ROOM = 2.1     # overhead() leaves out what hangs lower than this over a floor
+THICK_GLASS = {"pod_crack", "pod_small_dark"}     # (Site Zero's dead tanks: without it you walked and shot through them)
 SEE_MATS = ("glass", "water", "decal", "cloth", "rope", "cable", "wire", "chain")
 
 
@@ -165,11 +166,41 @@ def overhead(rows, tris, normals):
     return park_shapes.simplify([(list(map(tuple, tris[k])), tuple(normals[k])) for k in keep], True, park_shapes.DETAIL)
 
 
+def sandbags(t, row):
+    """A sandbag wall (riptide_war.py bags, laid along its z) as a few plain boxes instead of sack by sack: the full
+    courses, and each run of sacks left on the top one."""
+    half, course = np.array(row["size"]) / 2, 1.0 / max(2, round(row["size"][1] / 0.22))
+    local = (t - np.array(row["pos"])) @ axes(row).T
+    lip = half[1] * (1 - 2 * course)                        # (the height of the full courses)
+    up = local[local[:, :, 1].min(1) > lip - 0.02]
+    spans = sorted((float(q[:, 2].min()), float(q[:, 2].max())) for q in up if np.ptp(q[:, 1]) > 0.1)
+    runs = []
+    for a, b in spans:
+        if runs and a < runs[-1][1] + 0.12:
+            runs[-1][1] = max(runs[-1][1], b)
+        else:
+            runs.append([a, b])
+    x = half[0] - 0.04
+    out = []
+    for y0, y1, z0, z1 in [(-half[1], lip, -half[2], half[2])] + [(lip, half[1] - 0.02, a, b) for a, b in runs]:
+        c = [np.array((sx * x, y, z)) for z in (z0, z1) for y in (y0, y1) for sx in (-1, 1)]
+        for q in ((0, 1, 3, 2), (5, 4, 6, 7), (4, 0, 2, 6), (1, 5, 7, 3), (2, 3, 7, 6), (0, 4, 5, 1)):
+            p = [c[k] for k in q]
+            n = np.cross(p[1] - p[0], p[2] - p[0])
+            if n @ (sum(p) / 4 - np.array((0, (y0 + y1) / 2, (z0 + z1) / 2))) < 0:
+                p.reverse()
+            out += [(p[0], p[1], p[2]), (p[0], p[2], p[3])]
+    return np.array(out) @ axes(row) + np.array(row["pos"])
+
+
 def fit(name, cells):
     with open(os.path.join(ROOT, "art_source", "buildings", name + ".json")) as f:
         rows = json.load(f)["boxes"]
     tris, normals, mats = load(os.path.join(ROOT, "assets", "models", "buildings", name + ".glb"), cells)
     keep = np.array([not any(w in m for w in SEE_MATS) for m in mats])
+    for r in rows:                            # (a tank's own glass is thick: it stops people and shots)
+        if r["kind"] in THICK_GLASS:
+            keep |= np.array(["glass" in m for m in mats]) & (out_of(tris, r).max(1) < 0.05)
     tris, normals = tris[keep], normals[keep]
     lo, hi = tris.min(1), tris.max(1)
     for r in rows:                            # (the ship's rails, engines and ballast tanks are plain "rust" boxes)
@@ -217,7 +248,10 @@ def fit(name, cells):
             continue
         share = share_stopped(tris[mine], r, rng)
         how = "solid" if share >= SOLID_FROM or r["fit"] in ROUND or joined else "open"
-        t = park_shapes.simplify([(list(map(tuple, tris[k])), tuple(normals[k])) for k in mine], how == "solid")
+        if r["fit"] == "war_bags":
+            t = sandbags(tris[mine], r)
+        else:
+            t = park_shapes.simplify([(list(map(tuple, tris[k])), tuple(normals[k])) for k in mine], how == "solid")
         note["stops"].append(share)
         if len(t) < 4 or share < 0.05 or (not joined and park_shapes._like_box(t, r)):
             note["box"] += 1

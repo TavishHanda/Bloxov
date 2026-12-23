@@ -81,10 +81,10 @@ loot = []           # (name, kind, x, y, z, yaw, table, place, look)
 prop_boxes = []     # (park round 2) furniture that stops players only: Godot x, y, z, size x, y, z, yaw (BoxMap prop_boxes)
 ladders = []        # (x, y, z, yaw, height, place)
 extracts = []       # (name, label, x, y, z[, power switch id])
-# Where the starts were until 0.40.96: the scatter still keeps clear of these, so moving a start doesn't reshuffle every
+# Where the starts were until 0.41.1: the scatter still keeps clear of these, so moving a start doesn't reshuffle every
 # bush and crate (and need all the models redrawn). A new start goes where nothing stands already.
 SCATTER_STARTS = [(15, 297), (70, 340), (150, 345), (285, 345), (230, 26), (80, 26), (345, 170), (353, 318)]
-player_spawns = []  # (x, y, z): every two at least 100 m apart (0.40.96, owner 2026-12-22)
+player_spawns = []  # (x, y, z): every two at least 100 m apart (0.41.1, owner 2026-12-22)
 enemy_spawns = []
 perches = []
 volt_spots = []   # (x, z, y, face x, face z, kind): Volt's patrol on the Drop Tower (0.40.21)
@@ -3586,18 +3586,24 @@ def extract_cover():
 
 # ---------------------------------------------------------------- AI (placeholder numbers until Tavish sets them)
 
-# Zones: (name, u, v, y, radius, scavs, raiders, trickle). Volt and his spotters come in the next step.
+# Zones: (name, u, v, y, radius, scavs, raiders, trickle, height). height: how far up or down from y the zone reaches (0 =
+# any): The Works lie under Volt's coaster and tower, so his zone stops at the ground and theirs under it.
 AI_ZONES = [
-    ("Hub", 180, 180, 0.0, 40, 1, 0, 1.0),
-    ("Frontier", 130, 255, 0.0, 40, 1, 0, 1.0),
-    ("Midway", 238, 255, 0.0, 40, 1, 0, 1.0),
-    ("Volt", 125, 95, 0.0, 85, 0, 0, 0.0),   # (his troops, TROOP_POSTS; was the coaster's scavs)
-    ("Haunted", 56, 226, 0.0, 26, 1, 0, 0.8),
-    ("Splash", 293, 262, 0.0, 35, 1, 0, 0.8),
-    ("Hotel", 15, 175, 0.0, 90, 1, 0, 0.8),
-    ("Backlot", 286, 68, 0.0, 44, 0, 2, 1.5),
-    ("Gate", 180, 300, 0.0, 26, 0, 0, 0.6),
+    ("Hub", 180, 180, 0.0, 40, 0, 0, 1.0, 0.0),   # (its scav at the start went to The Works: LATER_SCAVS)
+    ("Frontier", 130, 255, 0.0, 40, 1, 0, 1.0, 0.0),
+    ("Midway", 238, 255, 0.0, 40, 1, 0, 1.0, 0.0),
+    ("Volt", 125, 95, 0.0, 85, 0, 0, 0.0, 3.5),   # (his troops, TROOP_POSTS; was the coaster's scavs)
+    ("Haunted", 56, 226, 0.0, 26, 1, 0, 0.8, 0.0),
+    ("Splash", 293, 262, 0.0, 35, 1, 0, 0.8, 0.0),
+    ("Hotel", 15, 175, 0.0, 90, 1, 0, 0.8, 0.0),
+    ("Backlot", 286, 68, 0.0, 44, 0, 1, 1.5, 0.0),
+    ("Gate", 180, 300, 0.0, 26, 0, 0, 0.6, 0.0),
+    # The Works (owner, 2026-12-23: "raiders and scavs more on outskirts and the volts troops more on inner part"): a scav and
+    # a Raider in the outer rooms, moved from the Hub and the Backlot; the machine hall and round it is Volt's troops' only.
+    ("Works", 130, 97, WORKS_Y + 2.0, 70, 1, 1, 1.0, 3.0),
+    ("Works Inner", 158.5, 99, WORKS_Y + 2.0, 50, 0, 0, 0.0, 3.0),
 ]
+LATER_SCAVS = {"Hub"}   # no scav there at the start, but later ones still come (its trickle)
 ZONE_SPOTS = {
     "Hub": [(180, 160), (200, 180), (160, 180), (180, 212), (150, 170)],
     "Frontier": [(125, 256), (150, 285), (112, 232), (134, 240)],
@@ -3640,12 +3646,19 @@ INDOOR_SPOTS = {
 # Volt's own people (0.40.66, owner approved 2026-12-22): 8 troops round his tower, by when they come (s) and where, and
 # his two guards on the tower: the top of the stairs (0), the middle balcony and the landing behind it (1).
 INDOOR_SPOTS["Drop Tower"] = ("Volt", [(178, 76.5, 0.0), (182, 76.5, 0.0), (178, 87.5, 0.0), (182, 87.5, 0.0)])
-# The Works: nobody of its own (0.40.82: enemy numbers are the owner's call), the roamers may come through it.
-INDOOR_SPOTS["The Works"] = ("", [(147.0, 104.6, WORKS_Y), (166.5, 88.0, TUNNEL_Y), (118.0, 133.6, TUNNEL_Y),
-                                  (148.4, 143.6, TUNNEL_Y), (147.6, 33.0, TUNNEL_Y)])
+# The Works, picked by hand (walkable, roofed, out of sight of the stairs down): the outer rooms (lockers, break room,
+# costumes, the passages, the exit hall), then the inner part (hall floor, catwalk, winches, control, pumps).
+INDOOR_SPOTS["The Works"] = ("Works", [
+    (140.5, 148.5, TUNNEL_Y), (145.0, 156.0, TUNNEL_Y), (142.0, 143.0, TUNNEL_Y), (154.0, 133.5, TUNNEL_Y),
+    (117.5, 132.5, TUNNEL_Y), (105.5, 126.5, TUNNEL_Y), (110.0, 120.5, TUNNEL_Y), (121.5, 152.0, TUNNEL_Y),
+    (154.5, 126.0, TUNNEL_Y), (147.5, 38.5, TUNNEL_Y), (138.5, 28.0, TUNNEL_Y)])
+INDOOR_SPOTS["Machine Hall"] = ("Works Inner", [
+    (133.0, 115.5, WORKS_Y), (161.5, 87.0, WORKS_Y), (152.5, 94.5, WORKS_Y), (158.0, 67.5, WORKS_Y),
+    (145.0, 100.5, TUNNEL_Y), (128.5, 100.5, TUNNEL_Y), (172.0, 84.5, TUNNEL_Y), (191.5, 81.5, TUNNEL_Y),
+    (163.5, 53.0, TUNNEL_Y)])
 INDOOR_SPOTS["Lift Hill"] = ("Volt", [(50, 48, 0.0), (54, 48, 0.0), (50, 58, 0.0)])
-TROOP_POSTS = [(0, "Drop Tower"), (0, "Drop Tower"), (0, "Coaster Station"), (0, "Lift Hill"),
-               (200, "Coaster Station"), (200, "Drop Tower"), (400, "Lift Hill"), (400, "Drop Tower")]
+TROOP_POSTS = [(0, "Drop Tower"), (0, "Machine Hall"), (0, "Coaster Station"), (0, "Lift Hill"),
+               (200, "Machine Hall"), (200, "Drop Tower"), (400, "Lift Hill"), (400, "Machine Hall")]
 TOWER_GUARDS = [(178, 76.6, 42.0, 0), (182, 76.6, 42.0, 0), (178, 78.6, 42.0, 0),
                 (182, 76.8, 21.0, 1), (178, 76.8, 21.0, 1), (186.0, 77.5, 21.0, 1)]
 ROAMER_SPOTS = [(45, 160), (318, 150), (200, 42), (240, 300)]
@@ -3673,17 +3686,23 @@ def ai():
 def spawner_meta():
     zones = ", ".join(
         f'{{"name": "{n}", "center": Vector3({fmt(G(u, v)[0])}, {fmt(y)}, {fmt(G(u, v)[1])}), "radius": '
-        f'{fmt(r)}, "scavs": {s}, "raiders": {rd}, "trickle": {fmt(t)}}}'
-        for n, u, v, y, r, s, rd, t in AI_ZONES)
+        f'{fmt(r)}, "scavs": {s}, "raiders": {rd}, "trickle": {fmt(t)}'
+        + (f', "height": {fmt(h)}' if h else "") + (', "later_scavs": true' if n in LATER_SCAVS else "") + "}"
+        for n, u, v, y, r, s, rd, t, h in AI_ZONES)
     # (0.40.26, owner picked "Riptide-like start, trickle in" 2026-12-18: 27 AI at 0:00 jumped him at his spawn) the
     # zones start 10 scavs + the roamers + 2 Raiders; the rest of the same totals come in over the raid
     # (0.40.56, owner: 2 Raiders each at 3:20 and 6:40 and 1 at 9:00; one each time only made 5 of the 7)
-    posts = ", ".join(f'[{when}, "{where}"]' for when, where in TROOP_POSTS)
+    # (one crew for each zone the posts are in: a troop keeps to its own zone's buildings)
+    crews = {}
+    for when, where in TROOP_POSTS:
+        crews.setdefault(INDOOR_SPOTS[where][0], []).append(f'[{when}, "{where}"]')
+    troops = ", ".join(f'{{"scene": "res://scenes/troop_volt.tscn", "zone": "{zone}", "posts": [{", ".join(posts)}]}}'
+                       for zone, posts in crews.items())
     scavs = AI_SCAV_TOTAL
     raiders = AI_RAIDER_TOTAL
     return (f'metadata/spawner = {{"zones": [{zones}], "roamers": {AI_ROAMERS}, "snipers": {AI_SNIPERS}, '
             f'"initial_count": 0, "bosses": [{VOLT}], "max_alive": 32, "shelter": true, '
-            f'"troops": [{{"scene": "res://scenes/troop_volt.tscn", "zone": "Volt", "posts": [{posts}]}}], "indoor_chance": 0.9, "scav_budget": {scavs}, '
+            f'"troops": [{troops}], "indoor_chance": 0.9, "scav_budget": {scavs}, '
             f'"raider_budget": {raiders}, "scav_interval_min": 25.0, "scav_interval_max": 40.0, '
             f'"raider_times": PackedFloat32Array(200, 200, 400, 400, 540), "min_distance_from_player": 40.0}}')
 

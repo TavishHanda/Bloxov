@@ -29,7 +29,7 @@ const ROUTES := {
 			[-133, 149, "Field"]], "extract": "CreekTrail"},
 		{"name": "Creek", "points": [[-105, 169], [-135, 135, "Cabin2"], [-150, 100], [-165, 40, "Waterfall"], [-160, 120]], "extract": "CreekTrail"},
 	],
-	# (0.40.96) The shore, and the ship's upper decks from the two boats: never the lab (Raijin's) or an extract that has to
+	# (0.41.1) The shore, and the ship's upper decks from the two boats: never the lab (Raijin's) or an extract that has to
 	# be switched on.
 	"Riptide": [
 		{"name": "North depot", "points": [[-172, -150], [-138, -142, "Offices"], [-141, -166, "Depot"],
@@ -65,7 +65,7 @@ const ROUTES := {
 		{"name": "Stern to quay", "points": [[73, 44], [47, 46, "Deck"], [51, 13, "Workshop"],
 			[-45, 104, "Depot"], [-58, 111, "Offices"]], "extract": "Boathouse"},
 	],
-	# (0.40.96, owner 2026-12-22) Round the park's edge, clear of Volt's tower, the coaster and the lift hill. Never the
+	# (0.41.1, owner 2026-12-22) Round the park's edge, clear of Volt's tower, the coaster and the lift hill. Never the
 	# flume extract: the AI can't swim to it.
 	"The Park": [
 		{"name": "Hotel south", "points": [[-165, 117], [-165, 68, "Hotel"], [-139, 38, "Haunted"], [-123, 66, "Haunted"],

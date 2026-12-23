@@ -1,4 +1,4 @@
-"""What the raid's own versions of the inventory items share (make_gear_pile.py, make_ground_items.py): the shapes of
+"""What the raid's own versions of the inventory items share (make_kit_bag.py, make_ground_items.py): the shapes of
 item_kit.py with far fewer sides, colours light enough for the ground, and every colour in the vertex colours over one
 white speckled texture, so a thing is one draw call. Call use(module) on make_items.py / make_item_guns.py first.
 """
@@ -14,7 +14,7 @@ def lighter(colour, by=1.55, grey=0.15):
 
 
 def lighten():
-    """Every colour lighter, for a gear pile's jumble."""
+    """Every colour lighter, for a bag on the ground."""
     k.C.update({name: lighter(c, 1.0 if name == "inside" else 1.15 if "purple" in name else 1.55) for name, c in k.C.items()}, speckle="ffffff")
     k.CAMO.update({name: [lighter(c, 1.2 if name == "raijin" else 1.55) for c in shades] for name, shades in k.CAMO.items()})
 

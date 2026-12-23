@@ -640,7 +640,10 @@ func _pick_shelter_stop(spots: Array[Node]) -> Vector3:
 			var at := AINav.closest(self, best_at)
 			if at != Vector3.ZERO:
 				return at
-	return _pick_room(spots.filter(func(c: Node) -> bool: return _roofed((c as Node3D).global_position))) if not indoor_rooms.is_empty() else Vector3.ZERO
+	# (loot in its area's height only: the park's coaster station stands right on top of The Works' costume store)
+	return _pick_room(spots.filter(func(c: Node) -> bool:
+		var at := (c as Node3D).global_position
+		return _in_height(at) and _roofed(at))) if not indoor_rooms.is_empty() else Vector3.ZERO
 
 
 ## Under a roof (a loot spot by the back door isn't).

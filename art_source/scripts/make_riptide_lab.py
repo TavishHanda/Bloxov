@@ -23,6 +23,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import make_riptide as R      # noqa: E402
 import make_building as mb    # noqa: E402
 import bake_light             # noqa: E402
+import riptide_blast          # noqa: E402
+import riptide_breach         # noqa: E402
 from make_building import Canvas, Texture, uv_world   # noqa: E402
 from make_riptide import Model, mat, flat, cyl, t_part, t_item, t_lamp, KIT   # noqa: E402
 
@@ -208,7 +210,13 @@ def place(x, y, z):
         if z > 90.0 and x < 62.0:
             return "LOBBY"
         return None
-    # the upper deck (the dock's)
+    # the upper deck (the dock's; 0.40.96: the service deck, the stores and the sea gallery opened up)
+    if z < -46.0:
+        return "SERVICE DECK"
+    if z > 62.0:
+        return "STORES" if x < 54.0 and x > 36.0 or x > 54.0 and z < 76.0 else None
+    if x > 60.0 and z > 27.0:
+        return "SEA GALLERY"
     if -46.0 < z < -10.0:
         if x > 58.0:
             return "OFFICES" if z < -22.0 else "DIRECTOR"
@@ -224,12 +232,12 @@ def place(x, y, z):
     return None
 
 
-STEEL = ("DOCK", "SUB BAY", "MOON POOL", "STAIRS", "SERVICE TUBE", "AIR PLANT", "POWER")
+STEEL = ("SERVICE DECK", "STORES", "SEA GALLERY", "DOCK", "SUB BAY", "MOON POOL", "STAIRS", "SERVICE TUBE", "AIR PLANT", "POWER")
 TILED = ("WASHROOMS", "LOCKER ROOM")
 SIGNED = ["LOCKER ROOM", "SECURITY", "INTAKE", "DECON", "AIR PLANT", "MAIN LAB", "CLEANROOM", "WASHROOMS", "BREAK ROOM",
           "HUB", "RECEIVING", "MED BAY", "HOLDING", "RING", "INCUBATION HALL", "QUARTERS", "SERVER ROOM",
           "CONTROL ROOM", "LOBBY", "POWER", "STAIRS", "OFFICES", "DIRECTOR", "DOCK", "SUB BAY", "OBSERVATION",
-          "SERVICE TUBE", "MOON POOL"]
+          "SERVICE TUBE", "MOON POOL", "SERVICE DECK", "STORES", "SEA GALLERY"]
 
 
 def wall_mat(p):
@@ -377,6 +385,7 @@ def lab_decals(rng):
                 c.rect(x + 1, y + 3 + k * 3, x + 8, y + 4 + k * 3, "rx_iron_light")
             c.put(x + 4, y + 1, "rh_red")
     a.add("notice", 64, 40, notice)
+    riptide_breach.decals(a)
 
     def plan(c):               # a "you are here" plan of the lab
         c.rect(0, 0, c.w, c.h, "rw_light")
@@ -432,7 +441,7 @@ def segs(lo, hi, cuts):
     return list(zip(vals, vals[1:]))
 
 
-X_CUTS = (30.25, 36.0, 37.0, 38.0, 40.5, 46.0, 47.0, 50.0, 54.0, 55.5, 56.0, 58.0, 59.0, 60.0, 62.0, 65.75)
+X_CUTS = (30.25, 36.0, 37.0, 38.0, 40.5, 44.0, 46.0, 47.0, 50.0, 52.0, 54.0, 55.5, 56.0, 58.0, 59.0, 60.0, 62.0, 65.75)
 Z_CUTS = (-74.0, -56.0, -46.0, -42.0, -39.0, -29.0, -22.0, -10.0, -9.0, 1.5, 7.0, 10.0, 17.3, 24.6, 27.0, 32.0, 38.0,
           62.0, 68.0, 76.0, 84.0, 90.0, 92.0, 100.0)
 Y_CUTS = (CEIL1, LAB1)
@@ -483,7 +492,8 @@ def lab_wall(m, row, paint):
                     lo_a, hi_a = (a0 - OX, a1 - OX) if not n[0] else (a0, a1)
                     flat(m.b, n, (at - OX) if n[0] else at, lo_a, hi_a, ya, yb, mt, uv_world())
                     if big and abs(ya - LAB2) < 0.02 or big and abs(ya - LAB1) < 0.02 and p in ("OFFICES", "DIRECTOR",
-                                                                                                   "OBSERVATION"):
+                                                                                                   "OBSERVATION", "SERVICE DECK",
+                                                                                                   "STORES", "SEA GALLERY"):
                         paint.feet.append((n, (at - OX) if n[0] else at, lo_a, hi_a, ya, yb, p))
     # the top: only if someone can see it (low walls: the mezzanine's sides, the cleanroom's and cells' waist walls)
     top_p = place(wx, y1 + 0.3, c[2])
@@ -580,7 +590,7 @@ def lining(m):
 LAB_KINDS = ("reception", "rail_low", "lockers", "bench_seat", "shower_wall", "cage", "air_handler", "lab_bench",
              "sequencer", "freezer", "lab_shelves", "lift", "notice", "planter", "stall_wall", "vending", "cell_bed",
              "tank_plinth", "growth_tank", "tank_cap", "tank_console", "shard", "wall_screens", "ups", "server_rack",
-             "sub", "sinks", "cylinders")
+             "sub", "sinks", "cylinders") + riptide_breach.KINDS
 
 
 _M = [None]
@@ -808,6 +818,8 @@ def l_prop(m, row):
         for pz in (z0 + 0.1, z1 - 0.15):
             px = x0 + 0.1 if cx + OX < 48 else x1 - 0.15
             t_part(m, px, y0, pz, px + 0.05, y0 + 0.4, pz + 0.05, "rip_bright")
+    elif kind in riptide_breach.KINDS:
+        riptide_breach.prop(m, kind, x0, y0, z0, x1, y1, z1)
     elif kind == "tank_plinth":              # a tank's dark steel plinth, bolts, a teal glow strip round it
         t_part(m, x0, y0, z0, x1, y1, z1, "rip_iron")
         t_part(m, x0 - 0.01, y1 - 0.12, z0 - 0.01, x1 + 0.01, y1 - 0.08, z1 + 0.01, "rip_teal")
@@ -820,16 +832,7 @@ def l_prop(m, row):
                     (cx - sp, y0 + 0.008, cz + sp)], (0, 1, 0), "graffiti", m.d("spill"))
             b.poly([(x0 + 0.1, y1 + 0.006, z0 + 0.1), (x1 - 0.1, y1 + 0.006, z0 + 0.1), (x1 - 0.1, y1 + 0.006, z1 - 0.1),
                     (x0 + 0.1, y1 + 0.006, z1 - 0.1)], (0, 1, 0), "graffiti", m.d("spill"))
-            # its cap still hangs from the ceiling on its pipes, the cables torn
-            t_item(m)
-            ct = y0 + 4.5
-            cyl(b, (cx, ct + 0.25, cz), 1.5, 0.5, "rip_iron", "rip_iron", sides=16)
-            for dx, dz in ((-0.6, 0.0), (0.6, 0.0)):
-                cyl(b, (cx + dx, (ct + 0.5 + CEIL0) / 2, cz + dz), 0.12, CEIL0 - ct - 0.5, "rip_pipe", sides=8)
-            for k in range(5):
-                ang = k * 1.3
-                cyl(b, (cx + 1.0 * math.cos(ang), ct - 0.4 - 0.1 * k, cz + 1.0 * math.sin(ang)), 0.025, 0.8 + 0.15 * k,
-                    "rip_iron", sides=4)
+            # (0.40.96: its cap went up through the ceiling with the blast, riptide_blast.py)
     elif kind == "growth_tank":              # a glass cylinder of glowing green fluid, steel bands, a ladder rung row
         r = min(s[0], s[2]) / 2 - 0.02
         b.group = bake_light.GLOW
@@ -1034,7 +1037,7 @@ def lamps(m, below_rows):
                 if p in STEEL:
                     t_lamp(m, xl, y, z, 0.8, 0.3)
                     for dz in (-0.18, 0.18):
-                        m.box((xl, y - 0.04, z + dz), (0.9, 0.05, 0.04), mat("rip_iron"), cull=False)
+                        m.box((xl, y - 0.04, z + dz), (0.9, 0.05, 0.04), lambda n, mid, q: None if n[1] > 0.7 else "rip_iron", cull=False)
                 else:
                     t_lamp(m, xl, y, z, 1.2, 0.6)
     # the hall: strip lamps along the walls, 1 m under the ceiling
@@ -1096,7 +1099,7 @@ def wall_art(m):
     R.t_sign(m, "x", -73.85, 1, 44.0 - OX, LAB2 + 2.6, "level", 1.6)
     # clocks in the control room and the break room
     for axis, at, n, a, y in (("z", 40.5 + 0.15 - OX, 1, 80.0, LAB2 + 2.8), ("z", 65.75 - 0.012 - OX, -1, 0.0, LAB2 + 2.3)):
-        flat(b, (n, 0, 0), at + n * 0.012, a - 0.2, a + 0.2, y, y + 0.4, "graffiti", m.d("clock"))
+        flat(b, (n, 0, 0), at + n * 0.012, a - 0.2, a + 0.2, y, y + 0.4, "graffiti", m.d("clock_309"))
 
 
 WC_IN = 40.5 + 0.15 - OX
@@ -1116,6 +1119,8 @@ def classify(row):
     col = row["colour"]
     if row.get("kind") == "deck_curve" or col == "hull" and row["size"][1] <= 0.3:
         return "keel"
+    if row.get("kind") == "wreckage":
+        return "wreckage"
     if row.get("kind") in LAB_KINDS:
         return "lab_prop"
     if row.get("kind"):
@@ -1162,6 +1167,8 @@ def build_lab(name="site_zero"):
             l_prop(m, row)
         elif k == "tower_prop":
             R.t_prop(m, row)          # (R._against is this script's against() while this runs)
+        elif k == "wreckage":
+            riptide_blast.wreckage(m, row)
         elif k == "ramp":
             R.stair_flight(m, row)
         elif k == "trunk":
@@ -1180,6 +1187,7 @@ def build_lab(name="site_zero"):
             door_signs(m, o)
     lamps(m, below_rows)
     wall_art(m)
+    riptide_breach.story(m)
     b = m.b
     # (the ship's white is its deckhouse plate, weathered: everything white down here is clean lab white)
     b.mat_names = ["rip_labwhite" if n == "rip_white" else n for n in b.mat_names]

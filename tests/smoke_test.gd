@@ -8641,7 +8641,7 @@ func _section_online_loot() -> void:
 		_check(pack_id != null and scav_body in LootContainer.BACKPACK_BODIES and got[c2]["bags"].values().count(scav_body) == bags_before + 1,
 			"a scav killed on the server leaves one body, shown as its backpack (%d new bags)" % (got[c2]["bags"].values().count(scav_body) - bags_before))
 		if pack_id != null:
-			got[c2]["lids"].clear()   # (the gear piles opened above have lids of their own)
+			got[c2]["lids"].clear()   # (the kit bags opened above have lids of their own)
 			c1.open_container(pack_id)
 			await _until(func() -> bool: return got[c2]["lids"].has([pack_id, true]))
 			c1.close_container()
@@ -8902,6 +8902,58 @@ func _section_riptide() -> void:
 		if way_up.is_empty() or way_up[-1].distance_to(stair[2]) > 1.5:
 			cut_off.append(stair[0])
 	_check(cut_off.is_empty(), "the AI has a way up Riptide's railed stairs (cut off: %s)" % [cut_off])
+	# The blast, the open stairs and the new ways off the ship's stairs (owner, 2026-12-22: "maybe even a blasted part of the
+	# boat", "the stairway loops are bad game design"): every one can be walked
+	cut_off.clear()
+	for way: Array in [["the blast, main deck to hold", Vector3(42, 4, 70), Vector3(48, -4, 55)],
+			["the blast, hold to engine room", Vector3(47.5, -4, 68), Vector3(47.5, -8, 57)],
+			["the loader's open stairs", Vector3(10, 14, 43.5), Vector3(32, 4, 54.5)],
+			["the headhouse's fire stairs", Vector3(-42, 14, 43.5), Vector3(-36.6, 2.5, 59)],
+			["the service deck to the offices", Vector3(34, -12.25, -65), Vector3(62, -12.25, -35)],
+			["the stores to the observation room", Vector3(45, -12.25, 90), Vector3(48, -12.25, 32)],
+			["the engine deck, end to end", Vector3(48, -8, -80), Vector3(48, -8, 72)]]:
+		var walk := NavigationServer3D.map_get_path(stair_nav.get_navigation_map(), way[1], way[2], true) if stair_nav != null else PackedVector3Array()
+		if walk.is_empty() or walk[-1].distance_to(way[2]) > 1.5:
+			cut_off.append(way[0])
+	_check(cut_off.is_empty(), "the ship's blast and its new ways through can all be walked (cut off: %s)" % [cut_off])
+	# The war on the shore (0.41.0, owner: "war torn shore for riptide makes sense a lot"): its ways through
+	cut_off.clear()
+	for way: Array in [["the fallen crane, quay to ship", Vector3(-40, 2.5, -46), Vector3(34, 4, -73), 110.0],
+			["Harbor Tower's roof to floor 5", Vector3(-100, 23.5, -14), Vector3(-113.5, 20, -12), 25.0],
+			["Harbor Tower's floor 5 to floor 4", Vector3(-110, 20, -12), Vector3(-122, 16.5, -14.3), 25.0],
+			["Harbor Tower's front door", Vector3(-119, 2.5, -2), Vector3(-119, 2.5, -12), 20.0],
+			["through the shelled shed", Vector3(-38, 2.5, -84), Vector3(-65, 2.5, -77), 40.0],
+			["along the quay past the fallen crane", Vector3(-39.5, 2.5, -44), Vector3(-39.5, 2.5, -72), 40.0]]:
+		var walk := NavigationServer3D.map_get_path(stair_nav.get_navigation_map(), way[1], way[2], true) if stair_nav != null else PackedVector3Array()
+		var far := 0.0
+		for i in range(1, walk.size()):
+			far += walk[i].distance_to(walk[i - 1])
+		if walk.is_empty() or walk[-1].distance_to(way[2]) > 1.5 or far > way[3]:
+			cut_off.append("%s, %.0f m" % [way[0], far])
+	_check(cut_off.is_empty(), "the shelled shore's ways through are open and short (cut off or a long way round: %s)" % [cut_off])
+	# The lab after the experiment (0.41.0, owner: "some of those like pods in the lab be like destroyed too"): its rooms can
+	# still be walked between the burst tanks and the pods, and the pods' thick glass stops people and shots
+	cut_off.clear()
+	for way: Array in [["the hall to its east door", Vector3(48, -18.25, 58), Vector3(61.5, -18.25, 50)],
+			["the ring, west side", Vector3(33.5, -18.25, 36), Vector3(33.5, -18.25, 66)],
+			["the ring, east side", Vector3(62, -18.25, 34), Vector3(62, -18.25, 66)],
+			["cell 09 to the corridor", Vector3(52.5, -18.25, 28.3), Vector3(48, -18.25, 33.5)],
+			["the stores", Vector3(45, -12.25, 90), Vector3(50.5, -12.25, 93)],
+			["the hub", Vector3(48, -18.25, -8), Vector3(55, -18.25, 8)]]:
+		var walk := NavigationServer3D.map_get_path(stair_nav.get_navigation_map(), way[1], way[2], true) if stair_nav != null else PackedVector3Array()
+		if walk.is_empty() or walk[-1].distance_to(way[2]) > 1.5:
+			cut_off.append(way[0])
+	_check(cut_off.is_empty(), "the wrecked lab can still be walked (cut off: %s)" % [cut_off])
+	for pod: Array in [["cracked tank", Vector3(40, -14.5, 52), Vector3(40, -14.5, 60)], ["dark pod", Vector3(31.1, -16.8, 48), Vector3(31.1, -16.8, 54)]]:
+		_check(not ship_space.intersect_ray(PhysicsRayQueryParameters3D.create(pod[1], pod[2], 1)).is_empty(), "nobody walks through the lab's %s" % pod[0])
+	# ... you drop into Raijin's hall through the last hole and there's no walking back up it, and it doesn't hurt
+	var fall := ship_space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(48, -12.0, 48.8), Vector3(48, -20, 48.8), 1))
+	_check(not fall.is_empty() and fall.position.y > -13.7 - 3.5 and fall.position.y < -13.7 - 2.0,
+		"the bent deck over Raijin's hall ends a safe drop above the wreckage (%s)" % [fall.get("position")])
+	for line: Array in [["engine deck, port", Vector3(34, -6.4, -90), Vector3(34, -6.4, 100)], ["engine deck, starboard", Vector3(62, -6.4, -90), Vector3(62, -6.4, 100)],
+			["port passage", Vector3(33, -2.4, -90), Vector3(33, -2.4, 72)], ["starboard passage", Vector3(63, -2.4, -90), Vector3(63, -2.4, 72)]]:
+		_check(not ship_space.intersect_ray(PhysicsRayQueryParameters3D.create(line[1], line[2], 1)).is_empty(),
+			"no clear line down the whole ship (%s)" % line[0])
 	# Swimming (0.33.6): the sea is deep water with ladders down into it (tools/riptide_swim.gd swims to each one)
 	var swim_zones := world.raid.find_children("Swim*", "Area3D", true, false).filter(func(n: Node) -> bool: return n is SwimZone)
 	var water_ladders := world.raid.find_children("Ladder*", "Area3D", true, false).filter(func(n: Node) -> bool:
@@ -9135,12 +9187,58 @@ func _section_park() -> void:
 			insides[String(m.get_meta("building"))] = true
 		if m.has_meta("volt_guard"):
 			guard_posts[int(m.get_meta("volt_guard"))] = true
-	var posts: Array = spawner_meta["troops"][0]["posts"]
+	var posts: Array = []
+	for crew: Dictionary in spawner_meta["troops"]:
+		posts.append_array(crew["posts"])
 	_check(spawner_meta["shelter"] and float(spawner_meta["indoor_chance"]) >= 0.9 and insides.size() >= 20,
 		"the park's AI start and stay inside: %d buildings with spots for them" % insides.size())
 	_check(posts.size() == 8 and posts.filter(func(p: Array) -> bool: return int(p[0]) == 0).size() == 4
 		and posts.all(func(p: Array) -> bool: return insides.has(p[1])) and int(spawner_meta["scav_budget"]) == 23,
 		"Volt's 8 troops (4 at the start, 2 at 3:20, 2 at 6:40) come in for 8 of the park's scavs")
+	# The Works (owner, 2026-12-23): scavs and Raiders in the outer rooms, Volt's troops in the machine hall and round it,
+	# moved there from elsewhere: the park's totals stay the same.
+	var zones := {}
+	var starts := {"scavs": int(spawner_meta["roamers"]), "raiders": 0}
+	for z: Dictionary in spawner_meta["zones"]:
+		zones[String(z["name"])] = z
+		starts["scavs"] += int(z["scavs"])
+		starts["raiders"] += int(z["raiders"])
+	var works: Dictionary = zones.get("Works", {})
+	var inner: Dictionary = zones.get("Works Inner", {})
+	_check(int(works.get("scavs", 0)) == 1 and int(works.get("raiders", 0)) == 1 and float(works.get("trickle", 0.0)) > 0.0
+		and starts == {"scavs": 8, "raiders": 2} and int(spawner_meta["raider_budget"]) == 7 and int(spawner_meta["max_alive"]) == 32,
+		"The Works gets a scav, a Raider and later ones, out of the same totals (%s at the start)" % [starts])
+	var below: Array = posts.filter(func(p: Array) -> bool: return p[1] == "Machine Hall")
+	_check(below.map(func(p: Array) -> int: return int(p[0])) == [0, 200, 400] and ["Drop Tower", "Coaster Station", "Lift Hill"].all(
+		func(b: String) -> bool: return posts.any(func(p: Array) -> bool: return p[1] == b)),
+		"three of Volt's troops keep the machine hall, the rest his tower, the station and the lift hill")
+	var counts := {"Works": 0, "Works Inner": 0}
+	var misplaced := []
+	for m in map.get_node("EnemySpawns").get_children():
+		var where := String(m.get_meta("zone", ""))
+		var y := (m as Node3D).position.y
+		if counts.has(where):
+			counts[where] += 1
+			var z: Dictionary = zones[where]
+			var c: Vector3 = z["center"]
+			if absf(y - c.y) > float(z["height"]) or Vector2(m.position.x - c.x, m.position.z - c.z).length() > float(z["radius"]):
+				misplaced.append(m.name)
+			for start: Node3D in map.get_node("PlayerSpawns").get_children():
+				if Vector2(m.position.x - start.position.x, m.position.z - start.position.z).length() < 25.0:
+					misplaced.append(m.name)
+		elif y < -1.0:
+			misplaced.append(m.name)
+	_check(counts["Works"] >= 5 and counts["Works Inner"] >= 5 and misplaced.is_empty(),
+		"The Works' AI spots are under the ground and in their zone, nobody else's are, none near a player start (%s, odd %s)" % [counts, misplaced])
+	var trickler := EnemySpawner.new()
+	trickler.zones = spawner_meta["zones"]
+	var later := {}
+	for i in 600:
+		for kind: String in ["scavs", "raiders"]:
+			later[kind + " " + String(trickler._trickle_zone(kind)["name"])] = true
+	trickler.free()
+	_check(later.has("scavs Works") and later.has("raiders Works") and later.has("scavs Hub") and later.has("raiders Backlot")
+		and not later.has("scavs Works Inner") and not later.has("raiders Works Inner"), "later scavs and Raiders come to The Works too (%s)" % [later.keys()])
 	_check(volt_entry[0]["tower_guards"] == ["shotgun", "smg"] and guard_posts.size() == 2, "two guards on Volt's tower, a Mauler and a Wasp")
 	_check(map.find_children("*", "Area3D", true, false).any(func(a: Node) -> bool: return a is SwimZone),
 		"the park's lake is swimmable")
@@ -10270,22 +10368,26 @@ func _section_pmc_routes() -> void:
 		"AI PMCs stay out of every boss's place (%s)" % [areas])
 	spawner.free()
 	PmcRoutes.test_routes = []
-	# 0.40.96 (owner: starts "too close"): the Park's starts are 100 m apart or more, and each has routes of its own to
-	# an extract the AI can walk to (the flume is a swim).
-	var park := (load(String(RaidMap.MAPS[2][1])) as PackedScene).instantiate()
-	var park_starts: Array = park.get_node("PlayerSpawns").get_children()
-	var closest_pair := INF
-	var fewest := 99
-	for one: Node3D in park_starts:
-		for other: Node3D in park_starts:
-			if other != one:
-				closest_pair = minf(closest_pair, Vector2(one.position.x - other.position.x, one.position.z - other.position.z).length())
-		fewest = mini(fewest, PmcRoutes.for_map("The Park").filter(func(r: Dictionary) -> bool:
-			return Vector2(r["points"][0][0], r["points"][0][1]).distance_to(Vector2(one.position.x, one.position.z)) < 5.0).size())
-	_check(closest_pair >= 100.0 and fewest >= 2, "the Park's starts: closest two %.0f m apart, at least %d routes from each" % [closest_pair, fewest])
-	_check(PmcRoutes.for_map("The Park").all(func(r: Dictionary) -> bool:
-		return r["extract"] != "FlumeOut" and park.has_node("Extracts/" + String(r["extract"]))), "the Park's routes end at extracts the AI can walk to")
-	park.free()
+	# 0.41.1 (owner: starts "too close"): on Riptide and the Park the starts are 100 m apart or more, and each has routes
+	# of its own to an extract the AI can walk to, open from the start (the Park's flume is a swim).
+	for m in [1, 2]:
+		var map := (load(String(RaidMap.MAPS[m][1])) as PackedScene).instantiate()
+		var its_name := String(map.get_meta("map_name"))
+		var its_routes := PmcRoutes.for_map(its_name)
+		var starts: Array = map.get_node("PlayerSpawns").get_children()
+		var closest_pair := INF
+		var fewest := 99
+		for one: Node3D in starts:
+			for other: Node3D in starts:
+				if other != one:
+					closest_pair = minf(closest_pair, Vector2(one.position.x - other.position.x, one.position.z - other.position.z).length())
+			fewest = mini(fewest, its_routes.filter(func(r: Dictionary) -> bool:
+				return Vector2(r["points"][0][0], r["points"][0][1]).distance_to(Vector2(one.position.x, one.position.z)) < 5.0).size())
+		_check(closest_pair >= 100.0 and fewest >= 2, "%s's starts: closest two %.0f m apart, at least %d routes from each" % [its_name, closest_pair, fewest])
+		_check(its_routes.all(func(r: Dictionary) -> bool:
+			return r["extract"] not in ["FlumeOut", "BowBoat", "Lifeboat", "SubBay", "Monorail"] and map.has_node("Extracts/" + String(r["extract"]))),
+			"%s's routes end at extracts the AI can walk to" % its_name)
+		map.free()
 	bot.free()
 	scav.free()
 	for b in boxes:
@@ -12376,20 +12478,28 @@ func _section_leaves() -> void:
 	scav.queue_free()
 	player.health.heal(player.health.max_health)
 	# A dead scav's backpack: its loot hitbox is on the model (0.17.13, owner: it was off to one side).
-	# Everyone else's body is a gear pile: whose it is by its colour, a scav's still a backpack, dropped items a bag.
-	for title: String in {"Raider Body": "gear_pile_olive", "Guard": "gear_pile_olive", "Raijin": "gear_pile_boss", "Volt's Body": "gear_pile",
-			"PMC Body": "gear_pile", "Scav Body": "", "Sniper Body": "", "Dropped Items": ""}:
-		var expected: String = {"Raider Body": "gear_pile_olive", "Guard": "gear_pile_olive", "Raijin": "gear_pile_boss", "Volt's Body": "gear_pile",
-			"PMC Body": "gear_pile"}.get(title, "")
-		_check(LootContainer.gear_pile_look(title) == expected, "%s is shown as '%s'" % [title, expected])
-	var gear_pile := LootContainer.spawn_bag(main, player.global_position + Vector3(1, 0, 0), "Raider Body", [["bandage", 1]], 0.0, true)
-	_check(gear_pile.has_lid() and gear_pile.get_node("Look") is GearPile, "a dead raider is a gear pile that opens")
-	for look: String in ["gear_pile", "gear_pile_olive", "gear_pile_boss"]:
-		var built := GearPile.build(look)
-		_check(built.find_children("Lid*", "Node3D", true, false).size() == 1, "%s has its rucksack's lid" % look)
+	# Everyone else's body is a closed bag, one for each kind of enemy (0.40.98); a scav's its backpack, dropped items a bag.
+	for title: String in {"Volt's Body": "pmc", "Scav Body": "", "Dropped Items": "", "Somebody New Body": "raider"}:
+		var expected: String = {"Volt's Body": "pmc", "Scav Body": "", "Dropped Items": "", "Somebody New Body": "raider"}[title]
+		_check(LootContainer.kit_bag_look(title) == expected, "%s is shown as '%s'" % [title, expected])
+	var no_bag := PackedStringArray()
+	for file in DirAccess.get_files_at("res://scenes"):
+		var made := (load("res://scenes/" + file) as PackedScene).instantiate() if file.ends_with(".tscn") \
+			and file.get_basename() in ["raider", "sniper", "boss", "bloxov_ai", "pmc_ai", "deckhand", "trooper", "guard_riptide", "boss_raijin", "boss_ace",
+			"boss_orbit", "troop_volt", "guard_volt", "spotter_volt", "boss_volt"] else null
+		if made != null:
+			if not LootContainer.KIT_BAGS.has(made.get("body_name")):
+				no_bag.append(file)
+			made.free()
+	_check(no_bag.is_empty() and LootContainer.KIT_BAGS.size() == 15, "every kind of enemy has a bag of its own (without: %s)" % ", ".join(no_bag))
+	var kit_bag := LootContainer.spawn_bag(main, player.global_position + Vector3(1, 0, 0), "Raider Body", [["bandage", 1]], 0.0, true)
+	_check(kit_bag.has_lid() and kit_bag.get_node("Look") is KitBag, "a dead raider is a kit bag that opens")
+	for look: String in LootContainer.KIT_BAGS.values():
+		var built := KitBag.build(look)
+		_check(built.find_children("Lid*", "Node3D", true, false).size() == 1, "%s has a top that opens" % look)
 		built.free()
 	await _frames(3)
-	var bag_look := gear_pile.get_node("Look") as GearPile
+	var bag_look := kit_bag.get_node("Look") as KitBag
 	# Dying (0.40.94): an enemy's body falls down, lies on the ground, and is gone once what it left takes its place.
 	var falling := (load("res://scenes/scav.tscn") as PackedScene).instantiate() as Scav
 	main.add_child(falling)
@@ -12417,8 +12527,8 @@ func _section_leaves() -> void:
 			"then takes its place")
 		left.queue_free()
 	_check(bag_look.global_basis.y.y > 0.99 and absf(bag_look.global_position.y - player.global_position.y) < 0.1,
-		"on flat ground the gear pile lies flat on it (%s, tilt %.3f)" % [bag_look.global_position - player.global_position, bag_look.global_basis.y.y])
-	gear_pile.queue_free()
+		"on flat ground the kit bag lies flat on it (%s, tilt %.3f)" % [bag_look.global_position - player.global_position, bag_look.global_basis.y.y])
+	kit_bag.queue_free()
 	var pack := (load("res://scenes/backpack_bag.tscn") as PackedScene).instantiate() as Node3D
 	main.add_child(pack)
 	var box := AABB()

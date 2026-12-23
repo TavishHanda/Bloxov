@@ -7,13 +7,89 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.40.96 (Room to breathe)
-The owner (2026-12-22): are the "spawns ... too close"? Measured: on the Park the nearest other PMC started under 100 m away in
-45% of raids. The owner picked starts at least 100 m apart and planned AI PMC routes for Riptide and the Park; this is the Park.
-- **The Park's 8 starts** go round the whole edge, every two at least 100 m apart (the closest were 70). In 300 drawn raids
-  the nearest other PMC was never under 100 m. New: the north-west corner, the lake side by the studios, the Splash Zone.
-- **16 planned routes** for the Park's AI PMCs, two from each start, through 3-5 places to an extract they can walk to.
+## 0.41.1 (Room to breathe)
+The owner (2026-12-22): are the "spawns on riptide ... too close"? Measured: the nearest other PMC started under 100 m away in
+58% of Riptide raids and 45% of Park raids (Frontlines: never). The owner picked starts at least 100 m apart and planned AI PMC
+routes for both maps.
+- **Riptide and the Park: every two of a map's 8 starts are at least 100 m apart** (the closest were 68 and 70). On Riptide
+  three of the five on the west shore moved, one of them to the fuel depot in the north-east. The Park's go round its whole
+  edge. New there: the north-west corner, the lake side by the studios, the Splash Zone.
+- **16 planned routes on each map** for the AI PMCs, two from each start, through 3-5 places to an extract they can walk to.
+  They wander less: on the Park they set off for half as many places and search as many containers.
 - `gen_park.py` keeps the old starts for its scatter (`SCATTER_STARTS`), so moving a start doesn't reshuffle the bushes.
+- Net version 61 (the starts).
+
+## 0.41.0 (Shellfire)
+The owner (2026-12-23): "u can pack this as a big 0.41 update". The war reaches Riptide's shore, the lab shows what went wrong
+in it, and The Works under the park has its own enemies.
+
+**The shore.** The owner (2026-12-22): "make ... the shore of riptide look more war torn. I think war torn shore for riptide makes
+sense a lot", and picked all of the plan's pieces:
+- **A quay crane is down** across the water, its boom's tip on the ship's rail: a fifth way onto the Leviathan, out in the
+  open, with bent plates to stop behind. The stumps of its legs and its machinery house lie on the quay.
+- **Harbor Tower's corner is shot away** on the top two floors. The roof and floor 5 hang down into the floor below each, so
+  the roof, floor 5 and floor 4 have a way between them that isn't a stairwell, with a view over the port.
+- **Shed 1 took a shell**: half its roof and a piece of both long walls are gone, so you can cut straight through it.
+- Four shell craters with broken paving thrown up round them, two burnt-out lorries, six sandbag walls and heaps of rubble on
+  the port's open ground: cover where there was none.
+- The kiosk in front of Harbor Tower's front door moved over: the AI couldn't get in that way (it went 100 m round).
+- Burn marks no longer draw as long stripes on the ship's rail and decks.
+
+**The lab.** The owner (2026-12-22): "we should have some of those like pods in the lab be like destroyed too, to show that the like
+science experiment went wrong. Like we need to leave hella like signs and Easter eggs of that."
+- Two of the four big tanks have burst and one is cracked and drained. Small pods line the ring round the hall: some still
+  glow, some are dark, some are broken open from the inside.
+- Signs of it everywhere: a status board, breach warnings, memos, an empty cell with a tally on its wall, stopped clocks,
+  footprints to follow (two sets, and one of them grows), and ducks.
+
+**The Works.** The owner: "yeah we need enemies in the works for sure", "raiders and scavs more on outskirts and the volts troops
+more on inner part".
+- A scav and a raider start in its outer rooms and more come later; three of Volt's eight troops hold the machine hall (at the
+  start, 3:20 and 6:40). They were moved from the rest of the park: its total stays the same.
+- AI looking for a room to shelter in no longer picks one on another floor of its area.
+
+**Fixes and speed** (a sweep over the new shore, the blast and the lab)
+- The lab's dark pods and cracked tank stop people and shots, lamps no longer hang under missing roofs or in the hold's air,
+  and rubble no longer has an invisible wall over its low corners.
+- Riptide draws about an eighth fewer triangles: faces hidden inside other pieces are left out, and sandbag walls have simpler
+  hit shapes.
+- Net version 60 (Riptide's shape and routes).
+
+## 0.40.99 (Smaller bags)
+The owner (2026-12-22): "do u think some of them are too big?" Yes: the bags dead enemies leave are a fifth smaller, bosses' an
+eighth (a duffel is 0.96 m long, was 1.2 m; a boss's 1.06 m). The box you aim at to search one fits the new size.
+
+## 0.40.98 (Everybody's bag)
+The owner (2026-12-22): "make sure we do a bag type for each type of enemy, theres a lot like depending on the maps".
+- **Fifteen bags, one for each kind of enemy**, in what they wear. PMCs: the green camo duffel; Bloxov: black and gold.
+  Frontlines: Raider (black and olive, a red band), Sniper (burlap with leaves, was a scav's backpack), Bon (grey camo, red belts).
+  Riptide: Deckhand (an orange dry bag, its mouth rolled up), Trooper (slate, boxy), Guard (black, steel corners), Raijin (purple,
+  a bolt), Ace (sand and leather, a gold star), Orbit (black and camo, a ring).
+  The park: Volt's Trooper (blue tool bag), Guard (black and yellow), Spotter (low and olive, blue clips), Volt (yellow, a bolt).
+- Scavs still leave their backpack. None of the bags shows what's in it.
+
+## 0.40.97 (Bagged up)
+The owner (2026-12-22): a dead body "needs to be a bag. It doesn't make sense being a pile of loot": you see a rifle and a vest
+lying there, "you think that's what you're getting, and then you just get beans".
+- **What a dead PMC, raider, guard or boss leaves is one closed kit bag** that shows nothing of what's in it: green for a PMC, tan
+  for raiders and guards, black and purple for bosses. Searching it throws its top open. A dead scav still leaves its backpack.
+- What's in it, how it's searched and its layout are as before.
+- `art_source/scripts/make_kit_bag.py` (was `make_gear_pile.py`), `scripts/kit_bag.gd`, `scenes/kit_bag.tscn`.
+
+## 0.40.96 (Blast Radius)
+The owner (2026-12-22): "maybe even a blasted part of the boat because of the failed science experiment lore", and picked "all
+eight bad ones" for the stairs and "hotel and ship" for the long halls. The ship's half:
+- **The blast**: Raijin's tank burst and took the ship with it. One hole goes up from the lab's hall through the engine room,
+  the hold and the main deck and out of the port side over the water. The torn decks hang down into each other, so you can
+  climb from the main deck to the hold and the engine room. The last one hangs over Raijin's hall: from its end you drop in,
+  and there is no way back up.
+- **The ship's four closed stairwells have ways out**: the bow stairs onto a new service deck over the lab, the tower's stairs
+  onto new stores and a gallery to the observation room, the grain headhouse onto a fire stair down to the quay, and the ship
+  loader's stairs lost their walls.
+- **No more views down the whole ship**: three more bulkheads across the engine deck (209 m clear before, 89 m now), seven across the
+  side passages (166 m before, 84 m now) and crates along the hold's sides, the doors never in line.
+- Two more loot spots, one in each new part of the lab.
+- Net version 59 (the map's shape and routes).
 
 ## 0.40.95 (AI PMCs hit back)
 The owner (2026-12-22): "AI PMC too stupid still?" Measured: in 96 test fights each, an AI PMC landed 3.8 hits a fight and

@@ -107,7 +107,7 @@ loot = []            # (name, kind, x, y, z, yaw, table, place)
 window_panes = []    # (0.36.23) glazed windows: x, y, z, width, height, yaw (BoxMap window_panes)
 ladders = []         # (x, y, z, yaw, height, place)
 extracts = []        # (node, title, x, y, z)
-player_spawns = []   # (x, y, z)
+player_spawns = []   # (x, y, z): every two at least 100 m apart (0.41.1, owner 2026-12-22)
 enemy_spawns = []    # (x, y, z, zone or "")
 boss_starts = []
 perches = []         # (x, y, z, face x, face z)
@@ -637,6 +637,7 @@ def quay():
     with modeled("quay_front", -30.0, 0.0), kinded("quay_wall"):     # (shore art pass 1)
         box(-30.0, -10.0, -HALF, QUAY, SHORE, HALF, "concrete")
     gaps = [(-124.0, 12.0), (2.6, 10.0), (39.0, 3.0), (121.0, 6.0), (163.0, 14.0)]
+    gaps += [(crane_line(-29.7), 5.2)]                  # (0.41.0) the fallen crane broke through
     gaps += [(z, 2.0) for z in WATER_LADDERS_QUAY]      # (0.33.6) the ladders up out of the sea
     # the sea's edge (0.33.6, swimming): a low sea wall round the far water, so nobody swims off the map
     with modeled("south_port", -90.0, 110.0), kinded("seawall"):     # (art pass 5)
@@ -665,7 +666,7 @@ def quay():
     # quay cranes straddling the apron (legs every 40 m) and things parked across it, so the apron along the quay
     # never gives a clear line
     with modeled("quay_front", -30.0, 0.0):
-        for z in (-96.0, -56.0, -16.0, 84.0, 140.0):
+        for z in (-96.0, -16.0, 84.0, 140.0):       # (0.41.0: the one at -56 is down across the water, war_shore())
             with kinded("crane_leg"):
                 for x in (-38.5, -31.5):
                     for dz in (-5.0, 5.0):
@@ -785,6 +786,9 @@ def _open_stair_rails():
     rails = []
     for s in (-1, 1):           # the gangway, then across to the gap in the ship's own rail
         rails += [((20.0, PIER, 1.69 * s), (SX0, DECK, 1.69 * s)), ((SX0, DECK, 1.69 * s), (SX0, DECK, 2.0 * s))]
+    # (0.40.96) the headhouse's fire stairs
+    rails += [((-37.74, 8.0, 46.0), (-37.74, SHORE, 57.0)), ((-35.46, 8.0, 46.0), (-35.46, SHORE, 57.0)),
+              ((-35.46, 8.0, 42.0), (-35.46, 8.0, 46.0)), ((-37.85, 8.0, 42.06), (-35.46, 8.0, 42.06))]
     # the customs hall: the stair's open side (the hall's wall is on the other), and the edges of the hole over it
     rails += [((-73.0, SHORE, -10.44), (-57.0, up, -10.44)), ((-66.56, up, -10.44), (-57.0, up, -10.44)),
               ((-66.56, up, -13.85), (-66.56, up, -10.44))]
@@ -982,7 +986,7 @@ def terminal():
     labels.append(("CONTAINER TERMINAL", -105, -116, 0))
     for x, z in [(-130.0, -99.0), (-104.0, -71.0), (-80.0, -85.0), (-140.0, -57.0)]:
         add_loot("Depot", "crate", x, SHORE, z, table="field" if x < -120 else "crate")
-    player_spawns.append((-172.0, SHORE, -70.0))
+    player_spawns.append((-172.0, SHORE, -48.0))
 
 
 def _terminal():
@@ -1088,15 +1092,13 @@ PLAZA_PROPS = [
     ("sofa", -109.05, -108.15, -24.4, -21.4, 4, 0.8), ("mess_table", -111.0, -109.8, -23.5, -22.3, 4, 0.5),
     ("mess_table", -104.0, -96.0, -26.0, -24.6, 4, 0.78), ("tv", -92.75, -92.15, -26.5, -24.1, 4, 1.5),
     ("files", -107.85, -107.25, -24.4, -21.2, 4, 1.3),
-    ("desk", -122.8, -120.4, -14.85, -14.05, 4, 0.76), ("desk", -111.6, -109.2, -14.85, -14.05, 4, 0.76),
-    ("files", -107.6, -105.0, -14.85, -14.25, 4, 1.3), ("sofa", -117.8, -115.6, -11.05, -10.15, 4, 0.8),
+    ("desk", -111.6, -109.2, -14.85, -14.05, 4, 0.76),
+    ("files", -107.6, -105.0, -14.85, -14.25, 4, 1.3),
     # FLOOR 5, harbour control: consoles under the windows over the quay (NW, NE), the radio room (SW), stores (SE)
     ("console", -121.0, -115.0, -29.85, -29.05, 5, 0.85), ("console", -112.4, -108.8, -29.85, -29.05, 5, 0.85),
     ("chart_table", -119.0, -116.0, -24.6, -23.2, 5, 0.95), ("radio", -123.85, -123.15, -27.5, -21.5, 5, 0.8),
     ("console", -105.5, -99.5, -29.85, -29.05, 5, 0.85), ("console", -98.5, -93.0, -29.85, -29.05, 5, 0.85),
     ("console", -104.0, -100.0, -24.6, -23.7, 5, 0.85), ("files", -107.85, -107.25, -23.6, -21.2, 5, 1.3),
-    ("radio", -123.85, -123.15, -14.6, -10.4, 5, 0.8), ("desk", -121.0, -118.6, -10.95, -10.15, 5, 0.76),
-    ("files", -111.6, -109.0, -14.85, -14.25, 5, 1.3),
     ("shelves", -92.85, -92.15, -14.6, -10.4, 5, 2.1), ("shelves", -96.6, -93.6, -10.75, -10.15, 5, 2.1),
 ]
 # the washrooms (SE, floors 1, 2, 4): two cubicles on the north wall, the basins under the south windows
@@ -1118,10 +1120,19 @@ PLAZA_CHAIRS = [
     ("chair_s", -117.8, -27.5, 4), ("chair_n", -118.6, -25.3, 4), ("chair_n", -116.9, -25.3, 4),
     ("chair_s", -103.2, -26.85, 4), ("chair_s", -100.8, -26.85, 4), ("chair_s", -98.4, -26.85, 4),
     ("chair_n", -103.2, -24.3, 4), ("chair_n", -100.8, -24.3, 4), ("chair_n", -98.4, -24.3, 4),
-    ("chair_n", -121.9, -13.6, 4), ("chair_n", -110.7, -13.6, 4),
+    ("chair_n", -110.7, -13.6, 4),
     ("chair_n", -119.5, -28.6, 5), ("chair_n", -116.5, -28.6, 5), ("chair_n", -110.9, -28.6, 5),
-    ("chair_n", -104.0, -28.6, 5), ("chair_n", -101.5, -28.6, 5), ("chair_n", -96.5, -28.6, 5), ("chair_s", -120.1, -11.8, 5),
+    ("chair_n", -104.0, -28.6, 5), ("chair_n", -101.5, -28.6, 5), ("chair_n", -96.5, -28.6, 5),
 ]
+
+
+# (0.41.0, owner: "war torn shore for riptide makes sense a lot") A shell took the top two floors' south-west corner:
+# floor -> (the south wall stands east of this x, the west wall north of this z, stubs of the south wall: x0, x1, height).
+# The holes (x0, x1, z0, z1) in the roof and in floor 5; the slabs that hang down through them are the way between the
+# roof, floor 5 and floor 4 that isn't a stairwell.
+TOWER_HIT = {4: (-113.0, -14.4, [(-116.2, -113.0, 1.1), (-117.4, -116.2, 0.5)]), 5: (-111.8, -15.0, [(-113.4, -111.8, 1.4)])}
+TOWER_HOLE_R = (-124.2, -106.0, -14.85, -9.8)
+TOWER_HOLE_5 = (-124.2, -115.0, -14.85, -9.8)
 
 
 def plaza_tower_props(fl):
@@ -1162,24 +1173,35 @@ def plaza():
                 h = 3.5 - SLAB_T
                 n = [window(x, 2.4) for x in (-118.0, -110.0, -102.0)] + ([gate(-98.0, 3.0, 2.6)] if f == 0 else [window(-96.0)])
                 s = [window(x, 2.4) for x in (-114.0, -106.0, -98.0)] + ([gate(-119.0, 3.0, 2.6)] if f == 0 else [window(-119.0)])
-                room(tx0, tx1, tz0, tz1, y, h, "wall", n=n, s=s, w=[door(a_door), window(-24.0)],
-                     e=[door(b_door), window(-17.0)])
+                if f < 4:
+                    room(tx0, tx1, tz0, tz1, y, h, "wall", n=n, s=s, w=[door(a_door), window(-24.0)],
+                         e=[door(b_door), window(-17.0)])
+                else:       # (0.41.0) the two top floors' south-west corner is shot away: TOWER_HIT
+                    wall("x", tz0, tx0, tx1, y, h, "wall", n)
+                    wall("z", tx1, tz0, tz1, y, h, "wall", [door(b_door), window(-17.0)])
+                    wall("x", tz1, TOWER_HIT[f][0], tx1, y, h, "wall", [o for o in s if o[0] - 1.5 > TOWER_HIT[f][0]])
+                    wall("z", tx0, tz0, TOWER_HIT[f][1], y, h, "wall", [door(a_door), window(-24.0)])
+                    for (x0, x1, up) in TOWER_HIT[f][2]:        # what still stands of the south wall
+                        box(x0, y, tz1 - 0.15, x1, y + up, tz1 + 0.15, "wall")
                 if f > 0:
-                    slab(tx0, tx1, tz0, tz1, y, "concrete")
+                    slab(tx0, tx1, tz0, tz1, y, "concrete", holes=[TOWER_HOLE_5] if f == 5 else ())
                 wall("x", -20.5, tx0, tx1, y, h, "wall", [door(-120.0), door(-112.0), door(-97.0)])
                 wall("x", -15.0, tx0, tx1, y, h, "wall", [door(-114.0), door(-100.0)])
                 wall("z", -108.0, tz0, -20.5, y, h, "wall", [door(-26.0)])
                 wall("z", -104.0, -15.0, tz1, y, h, "wall", [door(-12.5)])
-            slab(tx0, tx1, tz0, tz1, top, "roof")
+            slab(tx0, tx1, tz0, tz1, top, "roof", holes=[TOWER_HOLE_R])
             wall("x", tz0, tx0, tx1, top, 1.0, "wall")
-            wall("x", tz1, tx0, tx1, top, 1.0, "wall")
-            wall("z", tx0, tz0, tz1, top, 1.0, "wall", [door(-28.5)])    # (the roof door from stairwell A)
+            wall("x", tz1, TOWER_HOLE_R[1] + 0.6, tx1, top, 1.0, "wall")
+            wall("z", tx0, tz0, TOWER_HOLE_R[2] - 0.6, top, 1.0, "wall", [door(-28.5)])    # (the roof door from stairwell A)
             wall("z", tx1, tz0, tz1, top, 1.0, "wall")
             # (owner 2026-11-20: roof access where it makes sense) stairwell A goes on up to a door onto the roof
             stairwell(-132.0, -30.0, [top] + fl[::-1], {k: "E" for k in range(7)}, colour="wall")
             stairwell(-92.0, -24.0, fl[::-1], {k: "W" for k in range(6)}, colour="wall")
             footprints.append((-132.0, -30.0, -84.0, -10.0))
             labels.append(("HARBOR TOWER", -108, -36, 0))
+            with kinded("war_slab"):        # the roof and floor 5, folded down onto the floor below each
+                ramp((TOWER_HOLE_R[1], top, -11.7), (-111.3, fl[5], -11.7), 2.6, "concrete")
+                ramp((TOWER_HOLE_5[1], fl[5], -11.7), (-120.2, fl[4], -11.7), 2.6, "concrete")
             plaza_tower_props(fl)
             impound_room(fl[1], 3.5 - SLAB_T)
             for f, (x, z, kind) in enumerate([(-113.0, -28.9, "crate"), (-94.0, -12.0, "locker"), (-122.0, -12.0, "crate"),
@@ -1237,7 +1259,7 @@ def plaza():
         with kinded("shelter"):
             box(-110.0, SHORE, -4.0, -106.0, SHORE + 2.6, -2.0, "wall")        # the bus shelter
     labels.append(("HARBOR PLAZA", -100, 4, 0))
-    player_spawns.append((-172.0, SHORE, 22.0))
+    player_spawns.append((-172.0, SHORE, 56.0))
 
 
 def grain():
@@ -1251,7 +1273,7 @@ def grain():
     add_loot("Depot", "crate", -74.0, SHORE, 66.0, table="field")
     add_loot("Railyard", "crate", -96.0, SHORE, 59.0, table="field")
     labels.append(("GRAIN STORE", -92, 96, 0))
-    player_spawns.append((-172.0, SHORE, 90.0))
+    player_spawns.append((-62.0, SHORE, -137.0))
 
 
 def _grain():
@@ -1261,8 +1283,14 @@ def _grain():
     footprints.append((-112.0, 38.0, -72.0, 54.0))
     # the headhouse: a stairwell tower by the quay, the gallery leaves from its top landing
     with kinded("headhouse"):
-        stairwell(-46.0, 42.0, [GALLERY, 11.0, 8.0, 5.0, SHORE], {0: "E", 4: "W"})
+        stairwell(-46.0, 42.0, [GALLERY, 11.0, 8.0, 5.0, SHORE], {0: "E", 2: "E", 4: "W"})
         box(-46.0, GALLERY + 3.45, 42.0, -38.0, 34.0, 56.0, "concrete")
+    # (0.40.96) a door halfway, and the fire stairs from it down to the quay
+    with kinded("fire_stair"):
+        box(-37.85, 8.0 - SLAB_T, 42.0, -35.4, 8.0, 46.0, "metal")
+        ramp((-36.6, 8.0, 46.0), (-36.6, SHORE, 57.0), 2.4, "metal")
+        for x, z in ((-35.6, 42.2), (-35.6, 45.8)):
+            box(x - 0.1, SHORE, z - 0.1, x + 0.1, 8.0 - SLAB_T, z + 0.1, "rust")
     footprints.append((-46.0, 42.0, -38.0, 56.0))
     # the grain store, grain heaps inside (cover). (0.39.10, tester: windows "badly placed") it had none: high windows
     # down both long sides, clear of the gates and the roof ladder
@@ -1349,15 +1377,110 @@ def transit_sheds():
         hw = lambda z: window(z, 2.4, 4.2, 5.8)     # noqa: E731
         with modeled("south_port", -90.0, 110.0):
             with kinded("tshed"):
-                hall(x0, x1, z0, z1, 7.0, "wall", n=[gate((x0 + x1) / 2)], s=[gate((x0 + x1) / 2)],
-                     w=[gate(zm - 10.0), door(zm + 12.0), hw(zm - 17.0), hw(zm + 2.0), hw(zm + 17.0)],
-                     e=[gate(zm + 8.0), door(zm - 14.0), window(zm, 3.0, 4.0, 5.6)])   # (none more on the ship's side)
+                if lbl == "SHED 1":
+                    shelled_shed(x0, x1, z0, z1, zm, hw)
+                else:
+                    hall(x0, x1, z0, z1, 7.0, "wall", n=[gate((x0 + x1) / 2)], s=[gate((x0 + x1) / 2)],
+                         w=[gate(zm - 10.0), door(zm + 12.0), hw(zm - 17.0), hw(zm + 2.0), hw(zm + 17.0)],
+                         e=[gate(zm + 8.0), door(zm - 14.0), window(zm, 3.0, 4.0, 5.6)])   # (none more on the ship's side)
             with kinded("pallets"):
                 for i, z in enumerate((zm - 12.0, zm + 2.0, zm + 14.0)):   # pallets and crates inside
                     box(x0 + 4.0 + 6.0 * (i % 2), SHORE, z - 1.5, x0 + 8.0 + 6.0 * (i % 2), SHORE + 1.6, z + 1.5, "wood")
         labels.append((lbl, (x0 + x1) / 2, zm, 0))
         add_loot("Depot", "crate", x0 + 1.5, SHORE, z0 + 1.5)
         add_loot("Depot", "crate", x1 - 1.5, SHORE, z1 - 1.5, table="field")
+
+
+def rubble(x, y, z, sx, sy, sz):
+    """A heap of broken concrete: wide at its foot, its full height only over its middle, as it's drawn (one box as high
+    as the heap was an invisible wall over its low corners)."""
+    low = sy * RUBBLE_FOOT
+    box(x - sx / 2, y, z - sz / 2, x + sx / 2, y + low, z + sz / 2, "concrete", kind="war_rubble")
+    box(x - sx * 0.36, y + low, z - sz * 0.36, x + sx * 0.36, y + sy, z + sz * 0.36, "concrete", kind="war_heap")
+
+
+def shelled_shed(x0, x1, z0, z1, zm, hw):
+    """(0.41.0) Shed 1 took a shell: the south half of its roof is gone but for a strip down the port side, the port wall
+    is down at its south end and the quay wall between its gate and the end, so there's a way straight through it."""
+    y, h, mid = SHORE, 7.0, (x0 + x1) / 2
+    wall("x", z0, x0, x1, y, h, "wall", [gate(mid)])
+    wall("x", z1, x0 + 5.0, x1, y, h, "wall", [gate(mid)])
+    wall("z", x0, z0, -83.0, y, h, "wall", [gate(zm - 10.0), hw(zm - 17.0), hw(zm + 2.0)])
+    wall("z", x0, -83.0, -81.4, y, 3.4, "wall")
+    wall("z", x1, z0, -88.0, y, h, "wall", [door(zm - 14.0), window(zm, 3.0, 4.0, 5.6)])
+    wall("z", x1, -88.0, -86.6, y, 4.6, "wall")
+    wall("z", x1, -80.0, z1, y, h, "wall")
+    wall("z", x1, -81.6, -80.0, y, 1.3, "wall")
+    slab(x0, x1, z0, -94.0, y + h + SLAB_T, "roof")
+    slab(x0, x0 + 6.0, -94.0, -85.0, y + h + SLAB_T, "roof")
+    slab(x1 - 4.0, x1, -94.0, -90.0, y + h + SLAB_T, "roof")
+    slab(x1 - 3.0, x1, -78.0, z1, y + h + SLAB_T, "roof")
+    footprints.append((x0, z0, x1, z1))
+    # the roof's beams, bare: one right across, two broken off short where the wall under their other end is gone
+    for z, bx0, bx1 in ((-88.15, x0, x1), (-83.15, x0, x0 + 4.6), (-76.5, x1 - 5.2, x1)):
+        box(bx0 + (0.15 if bx0 == x0 else 0.0), y + h - 0.45, z - 0.15, bx1 - (0.15 if bx1 == x1 else 0.0), y + h - 0.1, z + 0.15,
+            "rust", kind="war_beam")
+    for bx, bz, sx, sy, sz in ((-53.5, -86.0, 2.6, 1.1, 2.4), (-58.6, -83.2, 2.0, 0.8, 1.8), (-46.3, -78.8, 2.6, 1.5, 2.4)):
+        rubble(bx, y, bz, sx, sy, sz)
+
+
+# ---------------------------------------------------------------------------------------------- the war on the shore
+RUBBLE_FOOT = 0.45     # how much of a rubble heap's height its foot has (riptide_war.py draws the whole heap from it)
+CRANE = ((-35.6, SHORE, -57.0), (-29.0, SHORE + 1.0, -58.4), (31.4, DECK + 0.01, -70.5))   # the fallen boom: its foot, the quay's edge, its tip on the deck
+CRANE_W = 3.6
+
+
+def crane_line(x):
+    """Where along z the fallen boom is at this x."""
+    a, b = (CRANE[0], CRANE[1]) if x < CRANE[1][0] else (CRANE[1], CRANE[2])
+    return a[2] + (b[2] - a[2]) * (x - a[0]) / (b[0] - a[0])
+
+
+def crater(x, z, turn, r=3.6):
+    """A shell crater: the paving thrown up in broken slabs round it (cover from two sides, open on the others)."""
+    for k, (at, long, up) in enumerate(((0, 2.6, 1.25), (48, 2.2, 0.95), (165, 2.8, 1.3), (214, 2.0, 0.8), (286, 1.6, 0.6))):
+        a = math.radians(at + turn)
+        obox(x + math.sin(a) * r, SHORE + up / 2 - 0.12, z + math.cos(a) * r, long, up, 0.45, at + turn, "concrete",
+             pitch=16.0, kind="war_rim")
+    box(x - r * 0.72, SHORE - 0.1, z - r * 0.72, x + r * 0.72, SHORE + 0.02, z + r * 0.72, "rock", solid=False, kind="war_crater")
+
+
+def war_shore():
+    """(0.41.0, owner: "the shore of riptide look more war torn ... makes sense a lot") What the shelling did to the
+    port besides Harbor Tower (plaza()) and shed 1: a quay crane down across the water (a fifth way onto the ship),
+    craters, burnt lorries and sandbags on the open ground between the buildings. The art: riptide_war.py."""
+    with modeled("quay_front", -30.0, 0.0):
+        (ax, ay, az), (bx, by, bz), (cx, cy, cz) = CRANE
+        with kinded("war_boom"):
+            for p, q in ((CRANE[0], CRANE[1]), (CRANE[1], CRANE[2])):
+                ramp(p, q, CRANE_W, "rust", t=0.8)
+        L = math.hypot(cx - bx, cz - bz)
+        yaw = math.degrees(math.atan2(cx - bx, cz - bz))
+        ux, uz = (cx - bx) / L, (cz - bz) / L
+        # what still stands up along it: side plates by turns, so there's something to stop behind every 8 m
+        for s, side, long, up in ((5.0, 1, 2.4, 1.3), (13.0, -1, 2.6, 1.5), (21.5, 1, 3.0, 1.3), (30.0, -1, 3.4, 2.3),
+                                  (39.0, 1, 2.6, 1.3), (47.0, -1, 2.4, 1.5), (54.5, 1, 2.6, 1.2)):
+            off = side * (CRANE_W / 2 - 0.16)
+            obox(bx + ux * s + uz * off, by + (cy - by) * s / L + up / 2 - 0.05, bz + uz * s - ux * off, 0.3, up, long, yaw,
+                 "rust", kind="war_plate")
+        # its portal, on the apron: two stumps, a leg on its side, the machinery house on the ground
+        for x, z, up in ((-38.5, -51.0, 5.5), (-38.5, -61.0, 2.4), (-31.5, -51.0, 1.7)):
+            box(x - 0.8, SHORE, z - 0.8, x + 0.8, SHORE + up, z + 0.8, "rust", kind="war_stump")
+        obox(-34.6, SHORE + 0.7, -62.3, 1.4, 1.4, 6.0, 78.0, "rust", kind="war_leg")
+        obox(-35.0, SHORE + 1.35, -50.6, 4.2, 2.7, 3.4, 14.0, "rust", kind="war_house")
+    with modeled("south_port", -90.0, 110.0):
+        for x, z, turn in ((-78.0, -41.2, 20.0), (-42.0, 13.0, 75.0), (-125.0, 41.5, 140.0), (-66.0, 41.0, 250.0)):
+            crater(x, z, turn)
+        for x, z, yaw in ((-91.0, -41.5, 82.0), (-55.5, 47.5, 25.0)):
+            s, c = math.sin(math.radians(yaw)), math.cos(math.radians(yaw))
+            obox(x, SHORE + 1.8, z, 2.5, 3.6, 10.0, yaw, "rust", kind="war_truck")
+            obox(x + s * 6.4, SHORE + 1.4, z + c * 6.4, 2.5, 2.8, 2.6, yaw, "rust", kind="war_cab")
+        for x, z, yaw, long in ((-66.0, -43.5, 90.0, 4.0), (-117.5, 45.5, 90.0, 4.0), (-132.0, 45.5, 60.0, 3.6),
+                                (-58.0, 36.0, 0.0, 4.0), (-46.0, 20.5, 0.0, 3.6), (-101.0, -41.5, 90.0, 4.0)):
+            obox(x, SHORE + 0.55, z, 0.8, 1.1, long, yaw, "sand", kind="war_bags")
+        # what came down off Harbor Tower's corner
+        for x, z, sx, sy, sz in ((-128.4, -12.6, 3.4, 1.6, 3.0), (-126.6, -6.6, 2.8, 1.1, 2.2), (-131.2, -7.6, 2.0, 0.7, 1.8)):
+            rubble(x, SHORE, z, sx, sy, sz)
 
 
 def quay_cover(n, z):
@@ -1454,7 +1577,7 @@ def breakers():
     # the road: a checkpoint booth, kiosks and stacks staggered across it
     with modeled("harbor_plaza", -100.0, -40.0), kinded("kiosk"):
         for x0, z0, x1, z1, h in [(-151.0, -10.0, -147.0, -2.0, 2.6), (-137.0, 1.0, -133.0, 8.0, 2.6),
-                                  (-119.0, -9.0, -115.0, -3.0, 2.4), (-101.0, 2.0, -97.0, 8.0, 2.4)]:
+                                  (-116.5, -9.0, -112.5, -3.0, 2.4), (-101.0, 2.0, -97.0, 8.0, 2.4)]:
             box(x0, SHORE, z0, x1, SHORE + h, z1, "wall")
     # the south street (between the fab shed / workshop and the hull) and the south edge
     with modeled("south_port", -90.0, 110.0):
@@ -1485,7 +1608,8 @@ def breakers():
     while z < 176.0:
         if (not any(a - 3.5 < z < b + 3.5 for a, b in keep_clear) and not any(abs(z - l) < 4.5 for l in legs)
                 and not any(abs(z - a) < 5.0 for a in apron)):
-            quay_cover(n, z)
+            if not -62.0 < z < -52.0:       # (0.41.0: under the fallen crane)
+                quay_cover(n, z)
             n += 1
             z += 11.0
         else:
@@ -1522,6 +1646,41 @@ def water_ladders():
     ladder(SX1 + 11.2, WL, 45.0, 90, BOAT - WL, "Water")
     ladder(60.0, WL, SZ1 + 6.2, 0, 0.8 - WL, "Water")                # the stern dinghy
     ladder(68.2, WL, -125.0, 90, SHORE - WL, "Water")                # the pilot cutter
+
+
+def open_stairs(x0, z0, levels):
+    """(0.40.96, owner: "the stairway loops are bad game design") The ship loader's stairs with their walls off: the same
+    flights and landings as `stairwell`, on six posts, railed, so you see out all the way round and can be seen. The ways
+    on and off: the top landing's west side (the gallery), the bottom one's east side (the ship)."""
+    x1, z1 = x0 + 8.0, z0 + 14.0
+    top = levels[0] + 3.2
+    rails = []
+    with kinded("fire_stair"):
+        for k, y in enumerate(levels):
+            north = k % 2 == 0
+            za, zb = (z0, z0 + 3.0) if north else (z1 - 3.0, z1)
+            slab(x0, x1, za, zb, y, "metal")
+            end, inner = (za, zb) if north else (zb, za)
+            rails.append(((x0, y, end), (x1, y, end)))
+            if k != 0:
+                rails.append(((x0, y, za), (x0, y, zb)))
+            if k != len(levels) - 1:
+                rails.append(((x1, y, za), (x1, y, zb)))
+            if k in (0, len(levels) - 1):             # (over the flight that isn't there)
+                rails.append(((x0 + 4.1, y, inner), (x1, y, inner)))
+            if k + 1 < len(levels):
+                y2 = levels[k + 1]
+                xa, xb = (x0, x0 + 3.8) if north else (x0 + 4.2, x1)
+                a, b = (z0 + 3.0, z1 - 3.0) if north else (z1 - 3.0, z0 + 3.0)
+                ramp(((xa + xb) / 2, y, a), ((xa + xb) / 2, y2, b), 3.8, "metal")
+                rails += [((x, y, a), (x, y2, b)) for x in (xa + 0.06, xb - 0.06)]
+        for x in (x0 + 0.15, x1 - 0.15):
+            for z in (z0 - 0.15, (z0 + z1) / 2, z1 + 0.15):
+                box(x - 0.15, levels[-1] - SLAB_T, z - 0.15, x + 0.15, top, z + 0.15, "rust")
+        slab(x0, x1, z0 - 0.3, z1 + 0.3, top + SLAB_T, "roof")
+    with kinded("ramp_rail"):
+        for (ax, ay, az), (bx, by, bz) in rails:
+            ramp((ax, ay + 1.0, az), (bx, by + 1.0, bz), 0.12, "rust", t=1.0)
 
 
 def crossings():
@@ -1605,9 +1764,8 @@ def _gallery_mole_boats():
     labels.append(("GRAIN GALLERY", -8, 49, 0))
     # the ship loader: a stairwell tower against the ship's side, down to the main deck (a gap in the rail)
     with modeled("south_port", -90.0, 110.0):     # (art pass 5)
-        with kinded("loader"):
-            stairwell(LOADER[0], LOADER[1], [GALLERY, 11.0, 7.5, DECK], {0: "W", 3: "E"})
-        box(LOADER[0] + 8.0 - 0.1, DECK - SLAB_T, 53.2, SX0 + 0.6, DECK, 55.8, "metal", kind="plate")
+        open_stairs(LOADER[0], LOADER[1], [GALLERY, 11.0, 7.5, DECK])
+        box(LOADER[0] + 8.0 - 0.1, DECK - SLAB_T, 53.0, SX0 + 0.6, DECK, 56.0, "metal", kind="plate")
         box(LOADER[0] + 3.0, GALLERY + 3.45, 44.0, LOADER[0] + 5.0, GALLERY + 12.0, 46.0, "rust", kind="mast")   # the loader's boom post
     footprints.append((LOADER[0], LOADER[1], LOADER[0] + 8.0, LOADER[1] + 14.0))
     labels.append(("LOADER", 18, 58, 0))
@@ -1680,12 +1838,23 @@ SIDE_LADDERS = [(SX0 + 1.9, -60.0, -90), (SX0 + 1.9, 50.0, -90), (SX1 - 1.9, -60
 SERVICE_TUBE = (46.0, 48.4, -65.4, -63.0)
 # (0.35.3, owner: "stair cases going up and down near the front/backs of the ship") both stairwells carry on down from
 # the engine room deck to the lab's lower deck: four short flights, so the bottom landing is on the south end
+# (0.40.96, owner: "the stairway loops are bad game design") the second landing is level with the lab's upper deck (LAB1),
+# a door onto it halfway down
 def lab_flights():
-    step = (HULL_B - LAB2) / 4
-    return [HULL_B - step, HULL_B - 2 * step, HULL_B - 3 * step, LAB2]
+    return [(HULL_B + LAB1) / 2, LAB1, (LAB1 + LAB2) / 2, LAB2]
 # (0.33.7) ramps down through the main deck into the hold's side passages (x0, x1, z at the deck, z at the hold floor):
 # aft on the sea side, forward on the port side
 COMPANIONS = [(62.8, 65.4, 54.0, 72.0), (30.6, 33.2, -58.0, -40.0)]
+# (0.40.96, owner: "a blasted part of the boat because of the failed science experiment lore") the blast: Raijin's tank burst,
+# and it went up through the engine room, the hold and the main deck and out of the port side. The holes in each deck
+# (x0, x1, z0, z1) and the bent deck plates you climb between them: (x0, x1, y at the top, z there, y at the foot, z there).
+# The last one hangs over Raijin's hall: from its end you drop in, and there's no way back up it.
+BLAST_DECK = [(37.0, 44.0, 56.0, 68.0), (30.25, 37.0, 57.0, 64.5), (44.0, 45.5, 58.5, 63.0), (38.5, 42.5, 54.8, 56.0)]
+BLAST_HOLD = [(45.0, 51.5, 57.5, 66.0), (51.5, 52.8, 59.0, 62.5), (43.8, 45.0, 60.0, 63.5)]
+BLAST_ENGINE = [(44.8, 51.2, 48.0, 56.5), (43.6, 44.8, 50.0, 54.0), (51.2, 52.4, 51.5, 55.5)]
+BLAST_SIDE = (57.0, 64.5, 0.6)        # the gap in the port side: z0, z1, its sill (over the waterline)
+BENT = [(39.8, 43.8, DECK, 68.0, HULL_A, 56.0), (45.5, 49.5, HULL_A, 66.0, HULL_B, 59.5),
+        (45.8, 50.2, HULL_B, 56.5, -13.7, 49.2)]
 BOAT_DOORS = (-84.0, 44.0)     # hull doors at the launch and the tug (the sea side), z
 
 
@@ -1717,8 +1886,10 @@ def hull_sides():
     h = top - bottom
     gang = (0.0, 4.0, DECK - bottom, top - bottom)              # the gangway's gap in the rail
     hull_door = (5.8, 2.0, PIER - bottom, PIER - bottom + DOOR_H)  # from the pipe gallery into the hold's west passage
-    west_gaps = [(38.5, 1.4, DECK - bottom, top - bottom), (54.5, 2.4, DECK - bottom, top - bottom)]   # pontoon, loader
-    wall("z", SX0, BOW_Z, STERN_Z, bottom, h, "hull", [gang, hull_door] + west_gaps, t=0.5)
+    west_gaps = [(38.5, 1.4, DECK - bottom, top - bottom), (54.5, 3.0, DECK - bottom, top - bottom),
+                 (crane_line(SX0), 5.0, DECK - bottom, top - bottom)]   # pontoon, loader, the fallen crane
+    blown = ((BLAST_SIDE[0] + BLAST_SIDE[1]) / 2, BLAST_SIDE[1] - BLAST_SIDE[0], BLAST_SIDE[2] - bottom, top - bottom)
+    wall("z", SX0, BOW_Z, STERN_Z, bottom, h, "hull", [gang, hull_door, blown] + west_gaps, t=0.5)
     sea_gaps = [(z, 1.4, DECK - bottom, top - bottom) for z in (-88.0, 50.0)]
     sea_gaps += [(z, 2.0, BOAT - bottom, BOAT - bottom + DOOR_H) for z in BOAT_DOORS]   # (0.33.7) hull doors off the boats
     wall("z", SX1, BOW_Z, STERN_Z, bottom, h, "hull", sea_gaps, t=0.5)
@@ -1742,9 +1913,10 @@ def hull_sides():
 
 def hull_inside():
     # Hull B: pump room forward, the bilge, the engine room aft
-    hull_slab(HULL_B, "metal", holes=[hole(MOON), hole(BOW_STAIRS), hole(TOWER_STAIRS), hole(SERVICE_TUBE)])
-    for z in (-56.0, 30.0):
-        wall("x", z, SX0, SX1, HULL_B, HULL_A - SLAB_T - HULL_B, "metal", [door(36.0, 2.0), door(58.0, 2.0)])
+    hull_slab(HULL_B, "metal", holes=[hole(MOON), hole(BOW_STAIRS), hole(TOWER_STAIRS), hole(SERVICE_TUBE)] + BLAST_ENGINE)
+    # (0.40.96, owner picked "hotel and ship" for the long halls: 209 m clear down this deck) five bulkheads, no two doors in line
+    for z, doors in ((-56.0, (34.0, 56.0)), (-34.0, (45.0, 62.0)), (12.0, (38.0, 57.0)), (30.0, (42.5, 62.0)), (68.4, (34.0, 48.0))):
+        wall("x", z, SX0, SX1, HULL_B, HULL_A - SLAB_T - HULL_B, "metal", [door(x, 2.0) for x in doors])
     labels.append(("PUMP ROOM", 48, -80, 0))
     labels.append(("ENGINE ROOM", 48, 70, 0))
     for z in (44.0, 62.0, 80.0):        # the engines (cover; the aft one stands clear of the tower stairs)
@@ -1762,16 +1934,25 @@ def hull_inside():
         box(60.0, HULL_B, z - 2, 63.0, HULL_B + 2.0, z + 2, "rust")
 
     # Hull A (the cargo hold): side passages down both sides, the hold in the middle, workshops aft
-    hull_slab(HULL_A, "metal", holes=[hole(MOON), hole(BOW_STAIRS), hole(TOWER_STAIRS)]
+    hull_slab(HULL_A, "metal", holes=[hole(MOON), hole(BOW_STAIRS), hole(TOWER_STAIRS)] + BLAST_HOLD
          + [(SX0 + 0.25 if x < 48 else x, x if x < 48 else SX1 - 0.25, z - 0.8, z + 0.8) for x, z, yaw in SIDE_LADDERS])
     for x, z, yaw in SIDE_LADDERS:
         ladder(x, HULL_B, z, yaw, HULL_A - HULL_B, "SideLadder")
     hold_h = DECK - SLAB_T - HULL_A
     doors_w = [door(z, 2.0) for z in (-80.0, -60.0 + 3, -36.0, -18.0, 16.0, 40.0, 60.0)]
-    wall("z", 36.0, -92.0, 74.0, HULL_A, hold_h, "metal", doors_w)
+    wall("z", 36.0, -92.0, 74.0, HULL_A, hold_h, "metal", doors_w[:-1] + [((BLAST_SIDE[0] + BLAST_SIDE[1]) / 2, 7.5, 0.0, hold_h)])
     wall("z", 60.0, -92.0, 74.0, HULL_A, hold_h, "metal", doors_w)
     wall("x", -92.0, SX0, SX1, HULL_A, hold_h, "metal", [door(33.0, 2.0), door(40.0, 2.0), door(63.0, 2.0)])
     wall("x", 74.0, SX0, SX1, HULL_A, hold_h, "metal", [door(33.0, 2.0), door(48.0, 4.0), door(63.0, 2.0)])
+    # (0.40.96) bulkheads across the side passages (166 m clear before), their doors on alternate sides: (x0, x1, z, door)
+    for x0, x1, z, dx in ((30.25, 35.85, -67.0, 34.6), (30.25, 35.85, -20.5, 31.5), (30.25, 35.85, 27.0, 34.6),
+                          (60.15, 65.75, -63.0, 63.0), (60.15, 65.75, -21.5, 61.4), (60.15, 65.75, 12.0, 64.5),
+                          (60.15, 65.75, 52.0, 61.4)):
+        wall("x", z, x0, x1, HULL_A, hold_h, "metal", [door(dx, 2.0)])
+    # the bent decks: from the main deck down to the hold, and from the hold down to the engine room
+    for x0, x1, ya, za, yb, zb in BENT:
+        ramp(((x0 + x1) / 2, ya, za), ((x0 + x1) / 2, yb, zb), x1 - x0, "metal")
+        _model[-1]["boxes"][-1] = (_model[-1]["boxes"][-1][0], "bent_deck")
     labels.append(("CARGO HOLD", 48, -30, 0))
     # the pipe gallery's hull door lands on a platform in the west passage, a ramp takes you down
     box(SX0 + 0.25, PIER - SLAB_T, 3.0, 35.75, PIER, 8.0, "metal")
@@ -1782,10 +1963,14 @@ def hull_inside():
     # little west: it was 15 cm into the bow stairwell's wall.
     stacks = [(40.7, -82, 1), (56, -78, 2), (45, -66, 1), (55, -62, 2), (40, -56, 2), (45, -47, 2), (51, -40, 1),
               (39, -32, 1), (55, -28, 2), (44, -20, 2), (52, -14, 1), (40, 14, 1), (52, 16, 2), (45, 27, 2), (51, 36, 1),
-              (40, 44, 2), (56, 50, 1), (46, 58, 2), (53, 66, 1)]
+              (40, 44, 2), (56, 50, 1), (56.5, 62, 2), (56, 69, 1)]
     for i, (x, z, high) in enumerate(stacks):
         container(x, HULL_A, z, "z" if i % 2 else "x", ("container_a", "container_b", "container_c")[i % 3], high,
                   kind=("risers", "mud", "equip")[i % 3], length=5.4 if i == 0 else 6.0)
+    # (0.40.96) crates against the long bulkheads: you could see all 166 m along them
+    for x0, x1, z0, col in ((57.5, 59.8, -72.0, "container_a"), (57.5, 59.8, -45.0, "container_c"), (57.5, 59.8, 27.0, "container_b"),
+                            (36.2, 38.5, -46.0, "container_b"), (36.2, 38.5, 21.0, "container_c"), (36.2, 38.5, 49.5, "container_a")):
+        box(x0, HULL_A, z0, x1, HULL_A + 2.6, z0 + 3.0, col, kind="equip")
     for i, (x, z) in enumerate([(48, -72), (37.5, -24), (57.5, 10), (49, 46), (38, 64), (56, -50)]):
         add_loot("Hold", "crate", x, HULL_A, z, 90 * (i % 2))
     # workshops aft, under the tower; the stern ramp up to the last barge
@@ -1809,16 +1994,15 @@ def hull_inside():
 BELOW_PROPS = [
     # the port (west) side passage
     ("shelves", 30.3, 30.9, -88.0, -84.0, HULL_A, 2.1), ("drums", 30.3, 31.1, -78.0, -75.0, HULL_A, 1.0),
-    ("tool_cab", 30.3, 30.9, -70.0, -67.6, HULL_A, 1.6), ("crates", 30.3, 31.5, -24.0, -21.0, HULL_A, 1.4),
+    ("tool_cab", 30.3, 30.9, -70.0, -67.6, HULL_A, 1.6), ("crates", 34.55, 35.75, -24.0, -21.0, HULL_A, 1.4),
     ("shelves", 30.3, 30.9, -14.0, -9.0, HULL_A, 2.1), ("drums", 30.3, 31.1, 28.0, 31.0, HULL_A, 1.0),
-    ("shelves", 30.3, 30.9, 34.0, 38.0, HULL_A, 2.1), ("crates", 30.3, 31.5, 60.0, 63.0, HULL_A, 1.4),
+    ("shelves", 30.3, 30.9, 34.0, 38.0, HULL_A, 2.1), ("crates", 34.55, 35.75, 70.8, 73.4, HULL_A, 1.4),
     ("tool_cab", 30.3, 30.9, 68.0, 70.4, HULL_A, 1.6),
     # (ship detail pass, owner 2026-11-22: the passages were "big open hallways") stores along the bulkhead side too,
     # never beside one across the passage (4 m to walk), clear of the doors, the companionway, the pier ramp's foot
     ("shelves", 35.15, 35.75, -89.5, -85.5, HULL_A, 2.1), ("drums", 34.95, 35.75, -74.0, -71.0, HULL_A, 1.0),
     ("crates", 34.55, 35.75, -66.0, -63.5, HULL_A, 1.4), ("tool_cab", 35.15, 35.75, -28.5, -26.1, HULL_A, 1.6),
     ("shelves", 35.15, 35.75, -8.0, -4.0, HULL_A, 2.1), ("crates", 34.55, 35.75, 44.5, 47.0, HULL_A, 1.4),
-    ("shelves", 35.15, 35.75, 63.5, 67.5, HULL_A, 2.1),
     ("crates", 30.3, 31.5, -36.0, -33.5, HULL_A, 1.4), ("drums", 30.3, 31.1, -3.0, 0.0, HULL_A, 1.0),
     ("drums", 30.3, 31.1, 40.5, 43.5, HULL_A, 1.0),
     # the starboard (east) side passage
@@ -1856,7 +2040,7 @@ BELOW_PROPS = [
     ("console", 44.0, 50.0, 30.15, 31.05, HULL_B, 0.85), ("panel", 65.15, 65.75, 62.0, 68.0, HULL_B, 2.0),
     ("panel", 30.25, 30.85, 60.0, 66.0, HULL_B, 2.0), ("bench", 30.3, 31.1, 72.0, 77.0, HULL_B, 0.9),
     ("shelves", 30.3, 30.9, 84.0, 88.0, HULL_B, 2.1), ("generator", 38.0, 40.5, 92.0, 95.0, HULL_B, 1.6),
-    ("drums", 34.0, 34.8, 98.0, 100.4, HULL_B, 1.0), ("manifold", 47.6, 48.4, 50.0, 55.0, HULL_B, 1.3),
+    ("drums", 34.0, 34.8, 98.0, 100.4, HULL_B, 1.0), ("manifold", 34.0, 38.0, 54.0, 54.8, HULL_B, 1.3),
 ]
 
 
@@ -1868,7 +2052,7 @@ def below_props():
 def main_deck():
     # The main deck: the moon pool deckhouse, the derrick, cranes and containers, the forecastle
     hull_slab(DECK, "metal", z0=-90.0,
-         holes=[hole(MOON), hole(BOW_STAIRS), hole(TOWER_STAIRS)] + HATCHES + [(x0, x1, min(za, zb), max(za, zb)) for x0, x1, za, zb in COMPANIONS])
+         holes=[hole(MOON), hole(BOW_STAIRS), hole(TOWER_STAIRS)] + HATCHES + BLAST_DECK + [(x0, x1, min(za, zb), max(za, zb)) for x0, x1, za, zb in COMPANIONS])
     # (0.33.7, owner: more ways down a floor) companionways: a ramp down through the deck into each side passage of
     # the hold, railed on the open sides; and a hull door off each moored boat onto a landing with a ramp down
     for x0, x1, za, zb in COMPANIONS:
@@ -1905,8 +2089,8 @@ def main_deck():
         box(x0, DECK, z0, x1, DECK + 2.0, z1, "rust")
     for i, (x, z, along, high) in enumerate([(36, -80, "z", 2), (59, -82, "x", 1), (60, -62, "z", 2), (64, -56, "z", 1),
                                              (36, -46, "z", 1), (60, -48, "z", 2), (54, -32, "x", 2), (40, -22, "x", 1),
-                                             (63, -24, "x", 1), (40, 40, "z", 2), (56, 46, "x", 1), (44, 62, "x", 1),
-                                             (58, 66, "z", 2), (37, 60, "z", 2), (50, 36, "x", 2), (59, 54, "x", 1),
+                                             (63, -24, "x", 1), (40, 40, "z", 2), (56, 46, "x", 1), (50.4, 63, "z", 1),
+                                             (58, 66, "z", 2), (34, 70, "z", 2), (50, 36, "x", 2), (59, 54, "x", 1),
                                              (32.5, 46, "z", 1)]):
         container(x, DECK, z, along, ("container_b", "container_a", "container_c")[i % 3], high)
     for i, (x, z) in enumerate([(51, -70), (37, 36), (52, 58)]):
@@ -2008,7 +2192,7 @@ def bow_stairs():
 
 
 def _bow_stairs():
-    stairwell(BOW_STAIRS[0], BOW_STAIRS[2], [DECK, 0.0, HULL_A, HULL_B] + lab_flights(), {0: "W", 2: "W", 3: "W", 7: "S"})
+    stairwell(BOW_STAIRS[0], BOW_STAIRS[2], [DECK, 0.0, HULL_A, HULL_B] + lab_flights(), {0: "W", 2: "W", 3: "W", 5: "S", 7: "S"})
     # (0.35.33) at the bottom, the stairs open into Site Zero's intake hall (lab())
 
 
@@ -2078,7 +2262,7 @@ def tower():
     perches.append((40.0, ROOF, 77.0, -1, 0))
     # (A deck and the bridge land at the stairs' south end: their doors open south, onto the corridor)
     stairwell(TOWER_STAIRS[0], TOWER_STAIRS[2], [ROOF, DECK4, DECK3, DECK2, DECK, 0.0, HULL_A, HULL_B] + lab_flights(),
-              {0: "W", 1: "S", 2: "W", 3: "S", 4: "W", 6: "W", 7: "W", 11: "W"}, roof=True)
+              {0: "W", 1: "S", 2: "W", 3: "S", 4: "W", 6: "W", 7: "W", 9: "W", 11: "W"}, roof=True)
     # the outside ladder up the back, from the aft deck to the helideck
     ladder(58.0, DECK, TZ1 + 0.4, 0, ROOF - DECK, "Tower")
     # (0.38.7, owner: the ship's extract "could be higher up in the ship" with a switch that "takes some time to
@@ -2230,6 +2414,27 @@ def lab():
     wall("x", -74.0, BOW_STAIRS[1], l1, LAB2, H, "lab")
     wall("x", 100.0, l0, l1, LAB2, H, "lab")
 
+    # ---- (0.40.96) the upper deck fore and aft, closed until now: the stairs' halfway doors open onto it. Fore, over
+    # INTAKE, the SERVICE DECK (air plant and stores) leads to the offices' mezzanine; aft, over OPERATIONS, the STORES and a
+    # gallery up the hull's sea side lead to the OBSERVATION room.
+    h1 = HULL_B - SLAB_T - LAB1
+    wall("x", -74.0, l0, BOW_STAIRS[0], LAB1, h1, "lab")
+    wall("x", -74.0, BOW_STAIRS[1], l1, LAB1, h1, "lab")
+    wall("x", -57.0, l0, l1, LAB1, h1, "lab", [door(34.0), door(57.0)])
+    labels.append(("SERVICE DECK", 48, -60, 0))
+    wall("z", 36.0, 62.0, 100.0, LAB1, h1, "lab")
+    wall("x", 100.0, 36.0, 54.0, LAB1, h1, "lab")
+    wall("z", 54.0, 90.0, 100.0, LAB1, h1, "lab")
+    wall("x", 76.0, TOWER_STAIRS[1], l1, LAB1, h1, "lab")
+    wall("x", 80.0, 36.0, 54.0, LAB1, h1, "lab", [door(40.0)])
+    wall("x", 62.0, 60.0, l1, LAB1, h1, "lab", [door(64.4)])
+    wall("x", 45.0, 60.0, l1, LAB1, h1, "lab", [door(61.6)])
+    labels.append(("STORES", 45, 90, 0))
+    box(51.8, LAB1, 92.5, 53.3, LAB1 + 1.6, 94.0, "lab", kind="duck")            # (the biggest dose: riptide_breach.py)
+    for z in (-68.0, -52.5):                 # the air plant over the labs
+        box(38.5, LAB1, z - 1.75, 41.5, LAB1 + 3.0, z + 1.75, "metal", kind="air_handler")
+    box(59.5, LAB1, -69.0, 62.5, LAB1 + 3.0, -65.5, "metal", kind="air_handler")
+
     # ---- INTAKE (z -74..-46): the bow stairs' door (x 50) and the service tube come into the checkpoint hall
     labels.append(("INTAKE", 41, -67, 0))
     wall("z", WR, -74.0, -46.0, LAB2, H, "lab", [door(-62.0), door(-51.0)])   # the locker room (decon showers at its south end)
@@ -2267,7 +2472,8 @@ def lab():
     # hull, an instrument bay; the office mezzanine along the east hull (a ramp up, a ladder at its north end), the
     # director's office at its south end overlooking the floor
     HH = HULL_B - SLAB_T - LAB2
-    wall("x", -46.0, l0, l1, LAB2, HH, "lab", [door(wcx, cw - 0.6), door(48.0), door(ecx, cw - 0.6)])
+    wall("x", -46.0, l0, l1, LAB2, HH, "lab", [door(wcx, cw - 0.6), door(48.0), door(ecx, cw - 0.6),
+         (64.6, DOOR_W, LAB1 - LAB2, LAB1 - LAB2 + DOOR_H)])      # (the last: off the service deck onto the mezzanine)
     wall("x", -10.0, l0, WR, LAB2, H, "lab")
     wall("x", -10.0, WR, ER, LAB2, H, "lab", [(40.0, 5.0, 0.0, 3.6), (48.0, 4.0, 0.0, 3.6), (56.0, 5.0, 0.0, 3.6)])
     wall("x", -10.0, ER, l1, LAB2, H, "lab")
@@ -2320,7 +2526,8 @@ def lab():
     wall("x", -27.0, 55.1, mx, LAB1, 1.0, "rust", t=0.15)            # (0.40.55: this edge was open beside the ramp's rail)
     wall("z", mx, -42.0, -10.0, LAB1, 1.0, "rust", [(-25.5, 3.0, 0.0, 1.0)], t=0.15)
     wall("x", -42.0, mx, 61.0, LAB1, 1.0, "rust", t=0.15)
-    wall("x", -42.0, 63.0, l1, LAB1, 1.0, "rust", t=0.15)
+    slab(63.2, l1, -46.0, -42.0, LAB1, "metal")                      # (0.40.96: the way in from the service deck)
+    wall("z", 63.2, -45.85, -42.0, LAB1, 1.0, "rust", t=0.15)
     ladder(62.0, LAB2, -42.1, 180, LAB1 - LAB2, "Mezzanine")
     labels.append(("OFFICES (UPPER)", 62, -32, 0))
     for z in (-38.0, -31.0):                 # open-plan desks
@@ -2346,6 +2553,7 @@ def lab():
     box(EC + 0.4, LAB2, -0.8, ER - 0.4, LAB2 + 2.4, 0.8, "metal", kind="notice")    # cross the hub: their lines stop here
     low(41.5, 4.0, 43.5, 7.0, 1.0, kind="planter")                   # planters
     low(52.5, -7.0, 54.5, -4.0, 1.0, kind="planter")
+    box(53.3, LAB2 + 0.7, -5.7, 53.7, LAB2 + 3.4, -5.3, "lab", kind="plant_trunk")     # (one of them got some of the dose)
     labels.append(("WASHROOMS", 33, 0, 0))
     for z in (-8.0, -5.0, -2.0):             # stalls
         box(30.3, LAB2, z - 0.05, 32.5, LAB2 + 2.0, z + 0.05, "lab", kind="stall_wall")
@@ -2368,7 +2576,8 @@ def lab():
             wall("z", front, z0, z1, LAB2, 1.0, "lab", [door((z0 + z1) / 2, 2.2)], t=0.2)
             box(front - 0.1, LAB2 + 2.6, z0, front + 0.1, LAB2 + H, z1, "lab")
             mid = (z0 + z1) / 2                  # (art step 4) the glass: breakable, either side of the door
-            glaze("z", front, [(z0 + 0.15, mid - 1.1), (mid + 1.1, z1 - 0.15)], LAB2 + 1.0, LAB2 + 2.6)
+            if not (side == "e" and z1 == 32.0):    # (cell 09, NINE's: its glass went the night it walked out)
+                glaze("z", front, [(z0 + 0.15, mid - 1.1), (mid + 1.1, z1 - 0.15)], LAB2 + 1.0, LAB2 + 2.6)
             if z1 < 32.0:
                 wall("x", z1, cx0, cx1, LAB2, H, "lab")
             low(cx0 + 0.3 if side == "w" else cx1 - 1.2, z0 + 1.5, cx0 + 1.2 if side == "w" else cx1 - 0.3, z0 + 3.5, 0.6,
@@ -2404,19 +2613,33 @@ def lab():
     # plinths, a console in front of each; Raijin's own tank in the middle, broken open (a ring of low shards)
     for x, z in [(40.0, 44.0), (56.0, 44.0), (40.0, 56.0), (56.0, 56.0)]:
         box(x - 1.6, LAB2, z - 1.6, x + 1.6, LAB2 + 0.5, z + 1.6, "core", kind="tank_plinth")
-        box(x - 1.3, LAB2 + 0.5, z - 1.3, x + 1.3, LAB2 + 4.5, z + 1.3, "lab", kind="growth_tank")
-        box(x - 1.5, LAB2 + 4.5, z - 1.5, x + 1.5, LAB2 + 5.0, z + 1.5, "core", kind="tank_cap")
+        # (0.41, owner: "some of those like pods in the lab be like destroyed too, to show that the like science experiment
+        # went wrong") tank 1 (north-west) still runs, 3 (south-west) is cracked, 2 and 4 (the east side) burst: their
+        # broken glass is still over head height, 2.4 m, the cover it was
+        if x > 48:
+            box(x - 1.3, LAB2 + 0.5, z - 1.3, x + 1.3, LAB2 + 2.4, z + 1.3, "lab", kind="pod_burst")
+        else:
+            box(x - 1.3, LAB2 + 0.5, z - 1.3, x + 1.3, LAB2 + 4.5, z + 1.3, "lab", kind="growth_tank" if z < 50 else "pod_crack")
+            box(x - 1.5, LAB2 + 4.5, z - 1.5, x + 1.5, LAB2 + 5.0, z + 1.5, "core", kind="tank_cap")
         cx, cz = x + (2.6 if x < 48 else -2.6), z + (2.6 if z < 50 else -2.6)
         low(cx - 0.6, cz - 0.6, cx + 0.6, cz + 0.6, 1.1, "core", kind="tank_console")
+    # the ring's rows of small pods along the hull, most of them broken too
+    for x0, row in ((30.4, ((45.0, "_burst"), (48.0, ""), (51.0, "_dark"), (54.0, "_burst"), (57.0, "_dark"))),
+                    (64.2, ((39.0, "_dark"), (42.0, "_burst"), (45.0, "_burst"), (48.0, "")))):
+        for z, how in row:
+            box(x0, LAB2, z - 0.7, x0 + 1.4, LAB2 + (1.3 if how == "_burst" else 2.4), z + 0.7, "lab", kind="pod_small" + how)
     box(46.2, LAB2, 50.2, 49.8, LAB2 + 0.5, 53.8, "core", kind="tank_plinth")
     for x0, z0, x1, z1, h in ((46.2, 50.2, 49.8, 50.6, 1.3), (46.2, 53.4, 47.6, 53.8, 0.9), (48.6, 53.4, 49.8, 53.8, 1.6),
                               (46.2, 50.6, 46.6, 52.0, 1.0), (49.4, 51.6, 49.8, 53.4, 1.2)):
         box(x0, LAB2 + 0.5, z0, x1, LAB2 + 0.5 + h, z1, "lab", kind="shard")
+    # (0.40.96) what the blast brought down, under the bent deck: you land on it
+    for x0, z0, x1, z1, hh_ in ((45.4, 45.0, 50.6, 49.4, 0.6), (46.4, 45.8, 49.6, 49.0, 1.2)):
+        box(x0, LAB2, z0, x1, LAB2 + hh_, z1, "rust", kind="wreckage")
     add_loot("LabCore", "safe", 37.0, LAB2, 60.5, 180)
     add_loot("LabCore", "safe", 59.0, LAB2, 60.5, 180)
     add_loot("LabCore", "crate", 48.0, LAB2, 60.0)
     add_loot("LabCore", "crate", 48.0, LAB2, 40.5)
-    boss_starts.extend([(48.0, LAB2, 47.5), (44.0, LAB2, 54.0)])
+    boss_starts.extend([(52.6, LAB2, 49.9), (44.0, LAB2, 54.0)])
 
     # ---- OPERATIONS (z 68..100): the control room, the tower stairs' lobby, the server room, quarters, the power room
     wall("z", WC, 68.0, 100.0, LAB2, H, "lab", [door(72.0), door(88.0), door(96.0)])
@@ -2448,6 +2671,9 @@ def lab():
         box(43.0, LAB2, z - 0.4, 50.0, LAB2 + 2.2, z + 0.4, "core", kind="server_rack")
         box(52.5, LAB2, z - 0.4, 63.0, LAB2 + 2.2, z + 0.4, "core", kind="server_rack")
     add_loot("LabWing", "crate", 64.5, LAB2, 98.8, 180)
+    # (0.40.96: the service deck and the stores. Last: NINE's files go by a spot's number, item_db.gd SPECIAL_FINDS)
+    add_loot("LabWing", "crate", 64.6, LAB1, -72.5, -90)
+    add_loot("LabWing", "crate", 37.2, LAB1, 98.8, 180)
 
     # ---- upstairs (LAB1): the dock (the moon pool comes in from the north, the sub bay east, the freight ramp
     # west), and the observation room over the hall's north end
@@ -2465,7 +2691,7 @@ def lab():
     labels.append(("OBSERVATION", 48, 31, 0))
     wall("x", 27.0, hx0, hx1, LAB1, h1, "lab", [door(48.0, 2.4)])
     wall("z", hx0, 27.0, hz0, LAB1, h1, "lab")
-    wall("z", hx1, 27.0, hz0, LAB1, h1, "lab")
+    wall("z", hx1, 27.0, hz0, LAB1, h1, "lab", [door(32.0)])      # (0.40.96: from the gallery)
     for x in (40.0, 44.0, 52.0, 56.0):       # consoles at the hall's windows
         box(x - 1.2, LAB1, hz0 - 1.3, x + 1.2, LAB1 + 1.0, hz0 - 0.5, "core", kind="console")
     slab(46.0, 50.0, hz0, hz0 + 2.5, LAB1, "labfloor")           # the balcony, a ladder down into the hall
@@ -2508,6 +2734,20 @@ LAB_PROPS = [
     ("chair_s", 51.7, 52.3, 35.5, 36.1, LAB1, 0.9), ("chair_s", 55.7, 56.3, 35.5, 36.1, LAB1, 0.9),
     # the director's bookcase, the offices' filing cabinet
     ("lab_shelves", 65.1, 65.7, -21.0, -17.8, LAB1, 2.0), ("files", 65.1, 65.7, -29.5, -27.9, LAB1, 1.3),
+    ("freezer", 55.6, 58.0, -31.0, -29.8, LAB2, 2.0),      # (0.40.96: long views)
+    # (0.40.96) the service deck and the stores, upstairs
+    ("crates", 46.0, 49.0, -55.0, -53.4, LAB1, 1.4), ("shelves", 65.1, 65.7, -68.0, -62.0, LAB1, 2.1),
+    ("drums", 52.0, 54.4, -60.8, -60.0, LAB1, 1.0), ("shelves", 30.3, 30.9, -55.0, -49.0, LAB1, 2.1),
+    ("cylinders", 55.0, 57.5, -46.8, -46.2, LAB1, 1.6), ("crates", 30.4, 32.0, -72.0, -69.0, LAB1, 1.4),
+    ("shelves", 42.0, 48.0, 65.5, 66.3, LAB1, 2.1), ("shelves", 42.0, 48.0, 70.0, 70.8, LAB1, 2.1),
+    ("crates", 37.0, 39.0, 70.0, 73.0, LAB1, 1.4), ("shelves", 50.0, 53.0, 74.0, 74.8, LAB1, 2.1),
+    ("shelves", 44.0, 44.8, 84.0, 90.0, LAB1, 2.1), ("crates", 48.5, 51.0, 95.0, 97.0, LAB1, 1.4),
+    ("drums", 40.0, 42.4, 95.0, 95.8, LAB1, 1.0), ("crates", 63.0, 65.6, 52.5, 54.5, LAB1, 1.4),
+    ("drums", 60.4, 61.2, 66.0, 68.4, LAB1, 1.0), ("shelves", 38.0, 42.0, -73.7, -73.1, LAB1, 2.1),
+    ("shelves", 53.5, 58.5, -73.7, -73.1, LAB1, 2.1), ("generator", 33.0, 35.5, -65.0, -62.0, LAB1, 1.6),
+    ("tool_cab", 52.0, 54.4, -57.75, -57.15, LAB1, 1.6), ("bench", 42.0, 46.0, -46.85, -46.15, LAB1, 0.9),
+    ("crates", 50.5, 52.5, -52.0, -50.0, LAB1, 1.4), ("bench", 36.2, 37.0, 88.0, 93.0, LAB1, 0.9),
+    ("shelves", 40.0, 46.0, 62.2, 62.8, LAB1, 2.1), ("shelves", 65.1, 65.7, 33.0, 39.0, LAB1, 2.1),
 ]
 
 
@@ -2627,7 +2867,7 @@ ROOF_LADDERS = [
     (-124.0, -102.0, 8.0, 24.0, -122.8, 24.4, 0, 4.25), (-96.0, -80.0, 12.0, 30.0, -94.8, 30.4, 0, 5.25),
     (-112.0, -72.0, 64.0, 92.0, -110.8, 92.4, 0, 8.25), (-152.0, -120.0, 104.0, 128.0, -150.8, 128.4, 0, 12.25),
     (-104.0, -84.0, 106.0, 124.0, -102.8, 124.4, 0, 5.25), (-46.0, -32.0, 156.0, 170.0, -44.8, 170.4, 0, 4.75),
-    (-60.0, -42.0, -112.0, -72.0, -58.8, -71.6, 0, 7.25), (-60.0, -42.0, -64.0, -24.0, -58.8, -23.6, 0, 7.25),
+    (-60.0, -42.0, -112.0, -94.0, -55.8, -112.4, 180, 7.25), (-60.0, -42.0, -64.0, -24.0, -58.8, -23.6, 0, 7.25),
     (-62.0, -44.0, 64.0, 104.0, -60.8, 104.4, 0, 7.25), (-150.0, -136.0, -128.0, -118.0, -137.2, -117.6, 0, 4.25),
     (-116.0, -100.0, -122.0, -112.0, -99.6, -117.0, 90, 5.25), (-70.0, -58.0, -126.0, -114.0, -64.0, -113.6, 0, 4.75),
     (-152.0, -138.0, -44.0, -34.0, -150.8, -33.6, 0, 4.25), (-152.0, -136.0, 36.0, 56.0, -150.8, 56.4, 0, 6.25),
@@ -2868,6 +3108,7 @@ def main():
     grain()
     shipyard()
     transit_sheds()
+    war_shore()
     breakers()
     south_props()
     ship_rails()
