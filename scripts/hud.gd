@@ -117,6 +117,14 @@ func _ready() -> void:
 	bob_toggle.button_pressed = GameSettings.arm_bob
 	bob_toggle.toggled.connect(GameSettings.set_arm_bob)
 	damage_numbers_toggle.add_sibling(bob_toggle)
+	if GameSettings.has_window():
+		var full_toggle := lean_toggle.duplicate() as CheckBox
+		full_toggle.name = "FullscreenToggle"
+		full_toggle.text = "Full screen (F11)"
+		full_toggle.button_pressed = GameSettings.fullscreen
+		full_toggle.toggled.connect(GameSettings.set_fullscreen)
+		full_toggle.add_to_group("fullscreen_toggle")
+		bob_toggle.add_sibling(full_toggle)
 	_build_graphics_row()
 	_build_mix_rows()
 	# On press, not release: resumes the moment you click.

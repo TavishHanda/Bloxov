@@ -28,6 +28,9 @@ static var lean_toggle := false
 ## (sun shadows, how close buildings switch to their far mesh, render scale), never what you can see through:
 ## bushes, grass and fog are the same on every setting. Phones start on LOW, everything else on HIGH.
 static var graphics := HIGH
+## Computer builds only (0.41.12, owner 2026-12-23): the game fills the screen; off = a window. F11 or Alt+Enter and
+## OPTIONS > Full screen switch it. Browsers have their own F11.
+static var fullscreen := true
 ## Last server and name used to go online from the hideout.
 static var server_address := ""
 static var player_name := ""
@@ -57,6 +60,7 @@ static func load_settings() -> void:
 	if _loaded:
 		return
 	_loaded = true
+	_listen_for_window_keys()
 	var cfg := ConfigFile.new()
 	var web := _web_read()
 	var from_file := cfg.load(PATH) == OK
@@ -82,11 +86,14 @@ static func load_settings() -> void:
 			for action in cfg.get_section_keys("keys"):
 				codes[action] = cfg.get_value("keys", action)
 		Keybinds.load_saved(codes)
+	fullscreen = cfg.get_value("graphics", "fullscreen", fullscreen)
 	if not cfg.has_section_key("graphics", "quality"):
 		graphics = LOW if is_phone() else HIGH
 	else:
 		graphics = clampi(cfg.get_value("graphics", "quality", graphics), LOW, HIGH)
 	apply()
+	if OS.has_feature("template"):
+		apply_window()
 	# Saves from before the web copy (0.25.5) get one now, so a move to bloxov.com takes them along.
 	if from_file and web == "" and OS.has_feature("web"):
 		save()
@@ -102,8 +109,53 @@ static func reset_defaults() -> void:
 	arm_bob = true
 	lean_toggle = false
 	graphics = LOW if is_phone() else HIGH
+	set_fullscreen(true)
 	apply()
 	save()
+
+
+## True on Windows, Linux and Mac builds: there the game has a window of its own to size.
+static func has_window() -> bool:
+	return not OS.has_feature("web") and not OS.has_feature("mobile") and DisplayServer.get_name() != "headless"
+
+
+static func set_fullscreen(on: bool) -> void:
+	fullscreen = on
+	apply_window()
+	save()
+
+
+## F11 or Alt+Enter, anywhere in the game.
+static func is_fullscreen_key(event: InputEvent) -> bool:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return false
+	return key.physical_keycode == KEY_F11 or (key.alt_pressed and key.physical_keycode == KEY_ENTER)
+
+
+static func _listen_for_window_keys() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null and has_window() and not tree.root.window_input.is_connected(_window_key):
+		tree.root.window_input.connect(_window_key)
+
+
+static func _window_key(event: InputEvent) -> void:
+	if not is_fullscreen_key(event):
+		return
+	var tree := Engine.get_main_loop() as SceneTree
+	tree.root.set_input_as_handled()
+	set_fullscreen(not fullscreen)
+	# Any Full screen switch on screen follows.
+	tree.call_group("fullscreen_toggle", "set_pressed_no_signal", fullscreen)
+
+
+static func apply_window() -> void:
+	if not has_window():
+		return
+	var mode := DisplayServer.window_get_mode()
+	var is_full := mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+	if fullscreen != is_full:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
 
 
 static func set_volume(value: float) -> void:
@@ -284,6 +336,7 @@ static func _current() -> ConfigFile:
 	cfg.set_value("online", "server_address", server_address)
 	cfg.set_value("online", "player_name", player_name)
 	cfg.set_value("graphics", "quality", graphics)
+	cfg.set_value("graphics", "fullscreen", fullscreen)
 	var codes := Keybinds.saved()
 	for action: String in codes:
 		cfg.set_value("keys", action, codes[action])
