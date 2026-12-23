@@ -4,6 +4,8 @@ extends Node3D
 ## thing: asleep in a bunk, cooking at the stove, two playing cards in the mess, one fixing the generator, one with a
 ## coffee by the range. The ones awake look round at you when you come close. Looks only: nobody collides, nothing is
 ## sent online, and a headless run (the server, the tests) shows none of them unless `force_reacts` is set.
+## Since 0.41.16 they have names (CrewTalk), shown over their heads when you're close, and you can talk to the crew:
+## they stop, turn to you if they're on their feet, and say a line.
 ## Where they are comes from the hideout level: its seats, its Life node's metadata (make_hideout.py) and the range.
 
 const CHARACTER_MODEL := preload("res://assets/models/characters/trader.glb")   # (its own clean model, 2026-11-09)
@@ -22,6 +24,10 @@ const NEAR_WRENCH := 11.0
 const NAV := preload("res://assets/hideout/nav.res")
 const WALK_SPEED := 2.4
 const LIKES := 4.0           # how much more often they pick their favourite
+const TALK_REACH := 2.3      # metres: how close you have to be to talk to one
+const TALK_TIME := 7.0       # seconds they stay with you after a line
+const TALK_AWAY := 3.5       # walk this far off and they get back to it
+const NAME_REACH := 4.5      # metres: their name shows over their head nearer than this
 const STUCK_AFTER := 3.0     # seconds walking without getting closer: give up and pick something else
 const SETTLE := 0.6          # seconds to step into place once there
 ## Who lives here: their look (TraderLooks.CREW) and their favourite thing to do.
@@ -38,6 +44,10 @@ var _dice := RandomNumberGenerator.new()
 ## "time" (seconds, from-to), "seat" (a Seats marker or null), "by" (who's on it, or {})}.
 var acts: Array[Dictionary] = []
 var _nav_map := RID()
+## The one you're talking to ({} nobody) and how long they'll stay.
+var talking := {}
+var _talk_left := 0.0
+var _said := {}              # id -> the next line's number
 ## The TV in the mess corner (Life metadata "tv": its screen), where the console goes; INF if there's none.
 var _tv := Vector3.INF
 ## What each thing to do puts in their hands (_show_props).
@@ -99,6 +109,24 @@ func _add(id: String, at: Vector3, back: Vector3, look := {}) -> void:
 		"next": _dice.randf_range(1.0, 6.0), "nod": 0.0, "near": false})
 	if id.begins_with("trader_"):   # (0.36.40: their own idles, hands placed where they really are)
 		members[-1]["idle"] = TraderIdle.new(id.trim_prefix("trader_"), model, pose, _dice)
+	var tag := Marker3D.new()
+	tag.name = "NameTag"
+	tag.add_to_group(Effects.WORLD_LABELS)
+	tag.set_meta("label_kind", "crew")
+	tag.set_meta("label_text", "")
+	model.add_child(tag)
+	members[-1]["tag"] = tag
+
+
+## The hideout's walkable area (one, shared with the pet), made the first time it's asked for.
+static func walkable(world: Node) -> NavigationRegion3D:
+	var region := world.get_node_or_null("Walkable") as NavigationRegion3D
+	if region == null:
+		region = NavigationRegion3D.new()
+		region.name = "Walkable"
+		region.navigation_mesh = NAV
+		world.add_child(region)
+	return region
 
 
 ## The things to do (from the hideout level: its Life metadata, its seats, the stations, the range and the den), then
@@ -142,11 +170,7 @@ func _crew(level: Node3D) -> void:
 		_act("den", "stand", den.position, Vector3.BACK, Vector2(30, 70))
 	if acts.is_empty():
 		return
-	var region := NavigationRegion3D.new()
-	region.name = "Walkable"
-	region.navigation_mesh = NAV
-	add_child(region)
-	_nav_map = region.get_navigation_map()
+	_nav_map = walkable(get_parent()).get_navigation_map()
 	for row: Array in CREW:
 		var home := act_named(row[1])
 		if home.is_empty() or not home["by"].is_empty():
@@ -192,7 +216,7 @@ func _next(m: Dictionary) -> void:
 	var total := 0.0
 	var free: Array[Dictionary] = []
 	for a: Dictionary in acts:
-		if a != here and a["by"].is_empty() and not _seat_in_use(a):
+		if a != here and a["by"].is_empty() and not _seat_in_use(a):   # (nor the cat's seat)
 			free.append(a)
 			total += LIKES if a["name"] == m["likes"] else 1.0
 	var roll := _dice.randf() * total
@@ -220,7 +244,8 @@ func _next(m: Dictionary) -> void:
 ## True if you're sat on this one's seat.
 func _seat_in_use(a: Dictionary) -> bool:
 	var toys := get_parent().get_node_or_null("Toys") as HideoutToys
-	return a["seat"] != null and toys != null and toys.seat == a["seat"]
+	var seat: Node3D = a["seat"]
+	return seat != null and (seat.has_meta(&"cat") or (toys != null and toys.seat == seat))
 
 
 func _leave(m: Dictionary) -> void:
@@ -266,6 +291,11 @@ func _live(m: Dictionary, delta: float) -> void:
 	var model: Node3D = m["model"]
 	var a: Dictionary = m["act"]
 	pose.speed = 0.0
+	if is_same(m, talking):   # (stood still for you, facing you if they're on their feet)
+		if walker != null and (not (m["path"] as PackedVector3Array).is_empty() or not _sat(a)):
+			var to := walker.global_position - model.global_position
+			model.global_rotation.y = lerp_angle(model.global_rotation.y, atan2(-to.x, -to.z), minf(1.0, delta * 6.0))
+		return
 	if not (m["path"] as PackedVector3Array).is_empty():
 		pose.speed = _walk(m, delta)
 		var left := _left(model.position, m["path"])   # (stuck somewhere: give up and pick something else)
@@ -288,9 +318,87 @@ func _live(m: Dictionary, delta: float) -> void:
 		model.position = (m["from"] as Vector3).lerp(a["at"], t)
 		model.rotation.y = lerp_angle(float(m["from_turn"]), float(a["turn"]), t)
 		return
+	model.rotation.y = lerp_angle(model.rotation.y, float(a["turn"]), minf(1.0, delta * 6.0))   # (back round after a chat)
 	m["wait"] = float(m["wait"]) - delta
 	if float(m["wait"]) <= 0.0:
 		_next(m)
+
+
+## Sat or lying down at it (they stay as they are to talk).
+func _sat(a: Dictionary) -> bool:
+	return a["kind"] in ["sleep", "cards", "eat", "tv", "bar", "lounge"]
+
+
+## The one of the crew you're close to and looking at (or {}). The traders are talked to at their counters instead.
+func in_reach() -> Dictionary:
+	if walker == null:
+		return {}
+	var ahead: Vector3 = walker.call(&"facing") if walker.has_method(&"facing") else Vector3.FORWARD
+	var best := {}
+	var best_d := TALK_REACH
+	for m: Dictionary in members:
+		if not m.has("act"):
+			continue
+		var model: Node3D = m["model"]
+		var spot := model.global_position
+		if doing(m).get("kind", "") == "sleep":   # (lying: from their middle, not the foot of the bunk)
+			spot = model.to_global(Vector3(0, 0, 0.6))
+		var to := spot - walker.global_position
+		if absf(to.y) > 1.2:
+			continue
+		to.y = 0.0
+		var d := to.length()
+		if d < best_d and (d < 0.7 or ahead.dot(to / d) > 0.6):
+			best = m
+			best_d = d
+	return best
+
+
+## Talks to `m`: they stop and say their next line. Returns [name, line].
+func talk(m: Dictionary) -> Array:
+	if not is_same(m, talking):
+		stop_talking()
+		talking = m
+		if String((m["act"] as Dictionary)["kind"]) not in ["coffee", "cards", "eat", "tv", "bar", "lounge"]:
+			_show_props(m, "")
+	_talk_left = TALK_TIME
+	return line_of(String(m["id"]))
+
+
+## [name, the next of their lines] (each in turn, from a random start).
+func line_of(id: String) -> Array:
+	var lines: Array = CrewTalk.LINES[id]
+	var k: int = _said.get(id, _dice.randi() % lines.size())
+	_said[id] = k + 1
+	return [CrewTalk.name_of(id), lines[k % lines.size()]]
+
+
+## Back to what they were doing.
+func stop_talking() -> void:
+	if talking.is_empty():
+		return
+	var m := talking
+	talking = {}
+	m.erase("hands")
+	m["wait"] = maxf(float(m.get("wait", 0.0)), 2.0)
+	if (m["path"] as PackedVector3Array).is_empty() and float(m.get("settle", 1.0)) >= 1.0:
+		_show_props(m, (m["act"] as Dictionary)["kind"])
+
+
+## Names over heads: only close by, and not through walls.
+func _name_tags() -> void:
+	var space := get_world_3d().direct_space_state if is_inside_tree() else null
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	for m: Dictionary in members:
+		var tag: Marker3D = m["tag"]
+		var at := (m["pose"] as BodyPose).joint("Neck").global_position + Vector3.UP * 0.55
+		tag.global_position = at
+		var text := ""
+		if camera != null and space != null and camera.global_position.distance_to(at) < NAME_REACH:
+			var query := PhysicsRayQueryParameters3D.create(camera.global_position, at, 1)
+			if space.intersect_ray(query).is_empty():
+				text = CrewTalk.name_of(String(m["id"]))
+		tag.set_meta("label_text", text)
 
 
 ## How far they still have to walk along `path` from `at` (0.40.25: it was the straight line to the end, so a path
@@ -467,6 +575,11 @@ static func _elbows(p: Dictionary) -> Dictionary:
 
 func _process(delta: float) -> void:
 	_time += delta
+	if not talking.is_empty():
+		_talk_left -= delta
+		if _talk_left <= 0.0 or (walker != null and walker.global_position.distance_to((talking["model"] as Node3D).global_position) > TALK_AWAY):
+			stop_talking()
+	_name_tags()
 	for m: Dictionary in members:
 		if m.has("act"):
 			_live(m, delta)
@@ -496,6 +609,8 @@ func _pose(m: Dictionary, delta: float) -> void:
 	var kind := String(m["id"])   # (the traders: their own thing; the crew: what they're doing, or walking)
 	if m.has("act"):
 		kind = doing(m).get("kind", "walk")
+		if is_same(m, talking) and not _sat(m["act"]) and kind != "coffee":
+			kind = "talk"   # (up off their knee, guard down, one hand going)
 	match kind:
 		"sleep":   # on their back, one arm across the chest, head to one side, breathing slow
 			var breath := sin(t * TAU / SNORE_EVERY)
@@ -622,6 +737,11 @@ func _want(m: Dictionary, kind: String, t: float) -> Dictionary:
 			w["pole_r"] = Vector3(1, -0.4, 0.6)
 			w["spine"] = Vector3(-20.0 - 4.0 * point, 0, 0)
 			w["neck"] = Vector3(-22, 20.0 * sin(t * 0.2), 0)
+		"talk":   # talking to you: one hand going
+			var chat := sin(t * 3.1)
+			w["r"] = chest + Vector3(0.22 + 0.05 * chat, -0.34 + 0.07 * chat, -0.34)
+			w["pole_r"] = Vector3(1, -1, 0.4)
+			w["neck"] = Vector3(5.0 * sin(t * 2.0), 0, 0)
 		"stand":   # stood about: arms folded or hands on hips; talking with a hand if someone's there to talk to
 			if _company(m):
 				var talk := sin(t * 1.7)
