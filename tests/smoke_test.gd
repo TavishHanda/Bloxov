@@ -2854,6 +2854,27 @@ func _check_ground_items() -> void:
 	for item: Node in lying.call():
 		item.queue_free()
 	await physics_frame
+	# A big pile (0.41.6): every thing goes where growing the list a row at a time would have put it.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	var quick := GridInventory.new("quick", GroundList.WIDTH, GroundList.HEIGHT)
+	var slow := GridInventory.new("slow", GroundList.WIDTH, GroundList.HEIGHT)
+	var ids := ItemDB.ITEMS.keys()
+	var same := true
+	for i in 60:
+		var id: String = ids[rng.randi() % ids.size()]
+		var spot := GroundList.free_spot(quick, id)
+		var wanted := slow.find_spot(id)
+		while wanted.is_empty():
+			slow.height += 1
+			wanted = slow.find_spot(id)
+		same = same and spot == wanted
+		quick.height = maxi(quick.height, spot[1] + ItemDB.rotated_size(id, spot[2]).y)
+		for pair: Array in [[quick, spot], [slow, wanted]]:
+			var stack := ItemStack.new(id)
+			stack.set_spot(Vector2i(pair[1][0], pair[1][1]), pair[1][2])
+			(pair[0] as GridInventory).stacks.append(stack)
+	_check(same and quick.height == slow.height, "a big pile is listed where it always was (%d rows)" % quick.height)
 
 
 func _section_heal() -> void:

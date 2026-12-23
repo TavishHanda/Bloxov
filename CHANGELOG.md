@@ -38,6 +38,11 @@ over all of both maps, lay down at walls, threw grenades, and every container, s
 - The map shows THE WORKS when you're down in it, as it does for Riptide's decks.
 - Net version 62 (both maps' shapes).
 
+## 0.41.6 (Big piles)
+- **Opening your inventory beside a big pile of dropped items no longer stalls the game** (owner, 2026-12-23: check the speed
+  with lots of dropped items). Listing 60 of them took about 0.2 s on the test machine; it now takes a few thousandths.
+  Everything lands in the same place on the list, and the items on the ground look and loot as before.
+
 ## 0.41.5 (Man down)
 The last of three updates from the whole-AI review (owner, 2026-12-23). After this the AI is locked: only aim and burst numbers
 change unless the owner asks.
