@@ -269,6 +269,8 @@ def details(m):
     R.t_lamp(m, X(-94.0), SHORE + 5.0, Z(115.0))
     for x0, x1, z0, z1 in [BUILDINGS[k][0][0] for k in ("tshed1", "tshed2", "tshed3")]:
         for z in (z0 + 10.0, z1 - 10.0):
+            if z1 == -72.0 and z > -94.0:         # (shed 1's roof is gone there)
+                continue
             R.t_lamp(m, X((x0 + x1) / 2), SHORE + 7.0, Z(z), 1.6, 0.5)
     sign = N.sign
     sign(m, "n_GRAIN STORE", (0, 0, 1), 92.0 + 0.15, -100.0, SHORE + 6.4, 5.0)
@@ -314,6 +316,7 @@ def build_south(name="south_port"):
     mat_info["decals"] = (name + "_decals", False, False)
     mat_info["graffiti"] = (name + "_decals", True, False)
     m = Model(data, atlas)
+    m.b.land = (2.5, 58.0)                     # (the paving, up to 2 m from the quay's edge)
     m.rng = random.Random(name)
     P._M[0] = m
     R._against = P.against

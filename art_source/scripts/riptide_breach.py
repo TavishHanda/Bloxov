@@ -19,6 +19,7 @@ from make_riptide import cyl, flat, mat, t_item, t_part
 
 OX = 48.0
 LAB1, LAB2 = -12.25, -18.25
+CEIL0 = -8.25              # the hall's ceiling
 KINDS = ("pod_burst", "pod_crack", "pod_small", "pod_small_burst", "pod_small_dark", "duck", "plant_trunk")
 
 SIGNS = (("breach", "CONTAINMENT BREACH", "rh_red", "rw_light"), ("days", "0 DAYS SINCE LAST INCIDENT", "rw_light", "rh_red"),
@@ -79,6 +80,8 @@ def decals(a):
                 x, y = x + math.cos(ang), y + math.sin(ang)
                 if 0 <= x < c.w and 0 <= y < c.h:
                     c.put(int(x), int(y), "rx_black")
+                    if int(x) + 1 < c.w:                  # (a light edge: black alone was lost on the hall's black walls)
+                        c.put(int(x) + 1, int(y), "rx_iron_light")
         c.rect(c.w // 2 - 2, c.h // 2 - 2, c.w // 2 + 3, c.h // 2 + 3, "rx_black")
     a.add("crack", 60, 60, crack)
 
@@ -159,10 +162,9 @@ def prop(m, kind, x0, y0, z0, x1, y1, z1):
                   yaw=-math.degrees(ang), pitch=(4, -3, 6, -5)[k], cull=False)
         _spill(m, cx, cz, LAB2 + 0.009, 3.1)
         _bits(m, cx, cz, LAB2, 1.9, 3.9, 34, "bits%.0f%.0f" % (cx, cz))
-        top = LAB2 + 5.0                     # what's left of its pipes, hanging off the ceiling
-        for dx, L in ((-0.45, 1.3), (0.45, 0.7)):
-            cyl(b, (cx + dx, top + 4.0 - L / 2, cz), 0.12, L, "rip_pipe", sides=8)
-            m.box((cx + dx + 0.12, top + 4.0 - L - 0.2, cz), (0.05, 0.6, 0.05), mat("rip_iron"), pitch=25, cull=False)
+        for dx, L in ((-0.45, 2.3), (0.45, 1.7)):    # what's left of its pipes, hanging off the ceiling
+            cyl(b, (cx + dx, CEIL0 - L / 2, cz), 0.12, L, "rip_pipe", sides=8)
+            m.box((cx + dx + 0.08, CEIL0 - L - 0.2, cz), (0.05, 0.6, 0.05), mat("rip_iron"), pitch=25, cull=False)
     elif kind == "pod_crack":                # still standing, cracked, drained to its middle
         ym = y0 + (y1 - y0) * 0.42
         b.group = bake_light.GLOW
@@ -190,7 +192,10 @@ def prop(m, kind, x0, y0, z0, x1, y1, z1):
             _bits(m, cx, cz, LAB2, 0.95, 2.0, 14, "sb%.0f%.0f" % (cx, cz))
             hull = x0 if cx < 0 else x1      # its lid still hangs on the hull side
             s = 1 if cx < 0 else -1
+            wall = hull - s * 0.4
             m.box((hull + s * 0.3, y1 + 0.35, cz), (0.08, 0.9, 1.1), mat("rip_iron"), pitch=0, cull=False)
+            for dz in (-0.35, 0.35):         # (on its two arms)
+                m.box(((wall + hull + s * 0.3) / 2, y1 + 0.6, cz + dz), (0.7, 0.08, 0.08), mat("rip_iron"), cull=False)
         else:
             on = kind == "pod_small"
             b.group = bake_light.GLOW if on else None
@@ -243,6 +248,16 @@ TRAIL_BIG = [[(54.4, LAB2, 53.2), (57.5, LAB2, 50.8), (61.4, LAB2, 50.0), (61.0,
               (62.0, LAB1, -12.4)]]
 
 
+# door sills the trails cross (which way, where, from, to, the floor): higher than a print, so no print on them
+SILLS = (("x", 60.0, 48.0, 52.0, LAB2), ("x", 37.0, 27.0, 31.0, LAB2), ("x", 56.0, 15.0, 19.0, LAB1),
+         ("z", -10.0, 53.5, 58.5, LAB2), ("z", 32.0, 46.5, 49.5, LAB2), ("z", -22.0, 59.5, 62.5, LAB1))
+
+
+def _on_sill(x, z, y, reach):
+    return any(y == f and abs((x if way == "x" else z) - at) < 0.18 + reach and a < (z if way == "x" else x) < b
+               for way, at, a, b, f in SILLS)
+
+
 def trail(m, parts, size0, size1):
     """Footprints along the parts, left and right by turns, size0 metres long growing to size1."""
     total = sum(math.dist(a, b) for part in parts for a, b in zip(part, part[1:]))
@@ -257,6 +272,10 @@ def trail(m, parts, size0, size1):
                 size = size0 + (size1 - size0) * (gone + s) / total
                 side = 1 if k % 2 else -1
                 x, z = a[0] + ux * s - uz * side * size * 0.38, a[2] + uz * s + ux * side * size * 0.38
+                if _on_sill(x, z, a[1], size * 0.5):
+                    k += 1
+                    s += size * 2.3
+                    continue
                 w = size * 0.6
                 q = [(x - uz * -w / 2 * side - ux * size / 2, z + ux * -w / 2 * side - uz * size / 2),
                      (x - uz * w / 2 * side - ux * size / 2, z + ux * w / 2 * side - uz * size / 2),
@@ -287,7 +306,7 @@ def story(m):
         b.group = None
     # the hall: what each tank did; the alarm over every way in
     for name, x, z, n in (("tank_1", 40.0, 45.6, 1), ("tank_2", 56.0, 45.6, 1), ("tank_3", 40.0, 54.4, -1), ("tank_4", 56.0, 54.4, -1)):
-        on("x", z, n, x, LAB2 + 0.08, 1.7, name)
+        on("x", z, n, x, LAB2 + 0.08, 1.7, name, glow=True)
     on("x", 37.85, -1, 48.0, LAB2 + 4.5, 3.6, "breach", glow=True)
     on("z", 35.85, -1, 50.0, LAB2 + 3.2, 2.6, "breach", glow=True)
     on("z", 60.15, 1, 50.0, LAB2 + 3.2, 2.6, "breach", glow=True)
@@ -300,7 +319,7 @@ def story(m):
     for k, z in enumerate((13.65, 20.95, 28.3)):
         on("z", 46.1, 1, z, LAB2 + 2.8, 1.0, "cell_%d" % (4 + k))
         on("z", 49.9, -1, z, LAB2 + 2.8, 1.0, "cell_%d" % (7 + k))
-    on("z", 55.35, -1, 30.2, LAB2 + 1.2, 1.7, "tally")
+    on("z", 55.35, -1, 30.2, LAB2 + 1.5, 1.7, "tally")
     on("z", 55.35, -1, 27.6, LAB2 + 1.5, 1.7, "scratched")
     # the memos: on the hub's boards, the break room, the director's wall
     on("x", -4.006, -1, 38.75, LAB2 + 1.98, 2.2, "memo_dose")

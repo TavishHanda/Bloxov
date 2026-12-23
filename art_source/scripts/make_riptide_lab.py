@@ -1037,7 +1037,7 @@ def lamps(m, below_rows):
                 if p in STEEL:
                     t_lamp(m, xl, y, z, 0.8, 0.3)
                     for dz in (-0.18, 0.18):
-                        m.box((xl, y - 0.04, z + dz), (0.9, 0.05, 0.04), mat("rip_iron"), cull=False)
+                        m.box((xl, y - 0.04, z + dz), (0.9, 0.05, 0.04), lambda n, mid, q: None if n[1] > 0.7 else "rip_iron", cull=False)
                 else:
                     t_lamp(m, xl, y, z, 1.2, 0.6)
     # the hall: strip lamps along the walls, 1 m under the ceiling

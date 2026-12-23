@@ -1,4 +1,4 @@
-"""The war on Riptide's shore (0.40.99, owner: "war torn shore for riptide makes sense a lot"): draws the pieces that
+"""The war on Riptide's shore (0.41.0, owner: "war torn shore for riptide makes sense a lot"): draws the pieces that
 gen_riptide.py's war_shore(), Harbor Tower's shot-away corner and the shelled shed make (kinds "war_*"), for whichever
 of the shore's models they are in. The builders call `draw` first for every row; it says whether it drew it.
 
@@ -27,7 +27,7 @@ def draw(m, row):
      "war_stump": lambda: stump(m, row, rng), "war_leg": lambda: leg(m, row), "war_house": lambda: house(m, row, rng),
      "war_rim": lambda: rim(m, row, rng), "war_crater": lambda: crater(m, row, rng), "war_bags": lambda: bags(m, row, rng),
      "war_truck": lambda: burnt(m, row, rng), "war_cab": lambda: burnt_cab(m, row),
-     "war_rubble": lambda: rubble(m, row, rng), "war_beam": lambda: m.box(row["pos"], row["size"], mat("rip_iron"))}[kind]()
+     "war_rubble": lambda: rubble(m, row, rng), "war_heap": lambda: None, "war_beam": lambda: m.box(row["pos"], row["size"], mat("rip_iron"))}[kind]()
     return True
 
 
@@ -175,6 +175,7 @@ def bags(m, row, rng):
     """A wall of sandbags, laid like bricks, one or two slid off the top row."""
     at, (w, h, L) = _at(row), row["size"]
     rows = max(2, round(h / 0.22))
+    sack = lambda n, mid, q: None if n[1] < -0.7 else "rip_card"
     m.box(at(0, -h / rows / 2, 0), (w * 0.7, h * (1 - 1 / rows), L - 0.12), lambda n, mid, q: None if n[1] < -0.7 else "rip_iron", yaw=row["yaw"])   # (the dark between them)
     for k in range(rows):
         n = max(2, round(L / 0.62))
@@ -188,8 +189,9 @@ def bags(m, row, rng):
             deep, z = w * (1.0 - 0.1 * k / rows) - rng.uniform(0.0, 0.08), -L / 2 + (z0 + z1) / 2 * L / n
             turn, tall = rng.uniform(-5, 5), h / rows
             # a fat middle and thinner ends: it reads as a sack, not a brick
-            _part(m, row, at, 0, y - 0.01, z, deep, tall - 0.035, max(0.1, ln - 0.2), "rip_card", yaw=turn)
-            _part(m, row, at, 0, y - 0.02, z, deep - 0.12, tall - 0.08, ln - 0.045, "rip_card", yaw=turn)
+            # (no undersides: each lies on the one below)
+            _part(m, row, at, 0, y - 0.01, z, deep, tall - 0.035, max(0.1, ln - 0.2), sack, yaw=turn)
+            _part(m, row, at, 0, y - 0.02, z, deep - 0.12, tall - 0.08, ln - 0.045, sack, yaw=turn)
 
 
 def burnt(m, row, rng):
@@ -233,6 +235,7 @@ def rubble(m, row, rng):
     """A heap of broken concrete that fills its box: a stepped core, slabs and blocks tumbled over it, rods."""
     c, (w, h, d) = row["pos"], row["size"]
     y0 = c[1] - h / 2
+    h /= 0.45                                  # (the box is only its foot: gen_riptide.py's RUBBLE_FOOT; "war_heap" is the rest)
     for sx, sz, up, turn, mt in ((0.8, 0.66, 0.34, 14, "rq_conc"), (0.62, 0.84, 0.42, -11, "rq_quay"), (0.6, 0.52, 0.7, 27, "rq_conc"),
                                  (0.34, 0.4, 0.96, -20, "rq_quay")):
         m.box((c[0] + rng.uniform(-0.08, 0.08) * w, y0 + h * up / 2, c[2] + rng.uniform(-0.08, 0.08) * d), (w * sx, h * up, d * sz),
@@ -246,7 +249,7 @@ def rubble(m, row, rng):
         m.box((c[0] + x, y - 0.03, c[2] + z), (a, b, e), mat(rng.choice(("rq_conc", "rq_conc", "rq_quay", "rip_panel"))),
               yaw=rng.uniform(0, 90), pitch=rng.uniform(-22, 22), cull=False)
     for _ in range(5):
-        x, z = rng.uniform(-0.4, 0.4) * w, rng.uniform(-0.4, 0.4) * d
+        x, z = rng.uniform(-0.24, 0.24) * w, rng.uniform(-0.24, 0.24) * d    # (over the core: nearer the edge one hung in the air)
         m.box((c[0] + x, y0 + h * 0.8, c[2] + z), (0.04, 0.9, 0.04), mat("rip_iron"), yaw=rng.uniform(0, 90), pitch=rng.uniform(-50, 50), cull=False)
     m.b.group = None
 

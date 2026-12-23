@@ -278,6 +278,9 @@ def details(m):
         ceil = y + 3.5 - SLAB
         for z in (-25.25, -17.75, -12.5):
             for x in range(-120, -94, 6):
+                hole = {4: gen().TOWER_HOLE_5, 5: gen().TOWER_HOLE_R}.get(f)
+                if hole and hole[0] < x < hole[1] + 0.7 and hole[2] < z < hole[3]:
+                    continue                             # (the shell took this ceiling: its lamps hung in the sky)
                 R.t_lamp(m, X(x + 0.0), ceil, Z(z))
     for x in (-70.0, -62.0, -54.0):
         for z in (-8.0, 2.0, 12.0):
@@ -441,6 +444,7 @@ def build_plaza(name="harbor_plaza"):
     mat_info["decals"] = (name + "_decals", False, False)
     mat_info["graffiti"] = (name + "_decals", True, False)
     m = Model(data, atlas)
+    m.b.land = (2.5, 68.0)                     # (the paving, up to 2 m from the quay's edge)
     m.rng = random.Random(name)
     _M[0] = m
     R._against = against

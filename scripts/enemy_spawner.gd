@@ -28,7 +28,7 @@ extends Node3D
 ## AI zones (Scavs 2.0; a map sets these, the test map has none). Each is a Dictionary: "name", "center"
 ## (Vector3), "radius" (m), optional "avoid" (Vector3(x, radius, z) circles its AI keep out of) and "edge" (patrol
 ## stops sit at least this fraction of the radius out), "scavs" and "raiders" (how many start there), "trickle" (how likely later arrivals
-## come here; hot zones get the most). Markers with metadata `zone` = that name are its spawn spots. AI that
+## come here; hot zones get the most), "later_scavs" (later scavs come here though none starts here). Markers with metadata `zone` = that name are its spawn spots. AI that
 ## spawns in a zone patrols only that zone. With zones, initial_count is ignored and raider_times are only the
 ## later Raiders (the zones' own start at 0:00).
 @export var zones: Array = []
@@ -448,15 +448,17 @@ const RETRY_WAIT := 5.0
 var _next_raider_try := 0.0
 
 
-## A zone for a later arrival, picked by "trickle" weight among zones that start with that kind of AI.
+## A zone for a later arrival, picked by "trickle" weight among zones that start with that kind of AI (or have "later_" +
+## kind: the park's Hub, whose scav at the start went to The Works).
 func _trickle_zone(kind: String) -> Dictionary:
 	var total := 0.0
-	for zone in zones:
-		if int(zone.get(kind, 0)) > 0:
+	var gets := func(zone: Dictionary) -> bool: return int(zone.get(kind, 0)) > 0 or bool(zone.get("later_" + kind, false))
+	for zone: Dictionary in zones:
+		if gets.call(zone):
 			total += float(zone.get("trickle", 0.0))
 	var roll := randf() * total
 	for zone in zones:
-		if int(zone.get(kind, 0)) > 0 and float(zone.get("trickle", 0.0)) > 0.0:
+		if gets.call(zone) and float(zone.get("trickle", 0.0)) > 0.0:
 			roll -= float(zone.get("trickle", 0.0))
 			if roll <= 0.0:
 				return zone

@@ -637,7 +637,7 @@ def quay():
     with modeled("quay_front", -30.0, 0.0), kinded("quay_wall"):     # (shore art pass 1)
         box(-30.0, -10.0, -HALF, QUAY, SHORE, HALF, "concrete")
     gaps = [(-124.0, 12.0), (2.6, 10.0), (39.0, 3.0), (121.0, 6.0), (163.0, 14.0)]
-    gaps += [(crane_line(-29.7), 5.2)]                  # (0.40.99) the fallen crane broke through
+    gaps += [(crane_line(-29.7), 5.2)]                  # (0.41.0) the fallen crane broke through
     gaps += [(z, 2.0) for z in WATER_LADDERS_QUAY]      # (0.33.6) the ladders up out of the sea
     # the sea's edge (0.33.6, swimming): a low sea wall round the far water, so nobody swims off the map
     with modeled("south_port", -90.0, 110.0), kinded("seawall"):     # (art pass 5)
@@ -666,7 +666,7 @@ def quay():
     # quay cranes straddling the apron (legs every 40 m) and things parked across it, so the apron along the quay
     # never gives a clear line
     with modeled("quay_front", -30.0, 0.0):
-        for z in (-96.0, -16.0, 84.0, 140.0):       # (0.40.99: the one at -56 is down across the water, war_shore())
+        for z in (-96.0, -16.0, 84.0, 140.0):       # (0.41.0: the one at -56 is down across the water, war_shore())
             with kinded("crane_leg"):
                 for x in (-38.5, -31.5):
                     for dz in (-5.0, 5.0):
@@ -1126,7 +1126,7 @@ PLAZA_CHAIRS = [
 ]
 
 
-# (0.40.99, owner: "war torn shore for riptide makes sense a lot") A shell took the top two floors' south-west corner:
+# (0.41.0, owner: "war torn shore for riptide makes sense a lot") A shell took the top two floors' south-west corner:
 # floor -> (the south wall stands east of this x, the west wall north of this z, stubs of the south wall: x0, x1, height).
 # The holes (x0, x1, z0, z1) in the roof and in floor 5; the slabs that hang down through them are the way between the
 # roof, floor 5 and floor 4 that isn't a stairwell.
@@ -1176,7 +1176,7 @@ def plaza():
                 if f < 4:
                     room(tx0, tx1, tz0, tz1, y, h, "wall", n=n, s=s, w=[door(a_door), window(-24.0)],
                          e=[door(b_door), window(-17.0)])
-                else:       # (0.40.99) the two top floors' south-west corner is shot away: TOWER_HIT
+                else:       # (0.41.0) the two top floors' south-west corner is shot away: TOWER_HIT
                     wall("x", tz0, tx0, tx1, y, h, "wall", n)
                     wall("z", tx1, tz0, tz1, y, h, "wall", [door(b_door), window(-17.0)])
                     wall("x", tz1, TOWER_HIT[f][0], tx1, y, h, "wall", [o for o in s if o[0] - 1.5 > TOWER_HIT[f][0]])
@@ -1391,8 +1391,16 @@ def transit_sheds():
         add_loot("Depot", "crate", x1 - 1.5, SHORE, z1 - 1.5, table="field")
 
 
+def rubble(x, y, z, sx, sy, sz):
+    """A heap of broken concrete: wide at its foot, its full height only over its middle, as it's drawn (one box as high
+    as the heap was an invisible wall over its low corners)."""
+    low = sy * RUBBLE_FOOT
+    box(x - sx / 2, y, z - sz / 2, x + sx / 2, y + low, z + sz / 2, "concrete", kind="war_rubble")
+    box(x - sx * 0.36, y + low, z - sz * 0.36, x + sx * 0.36, y + sy, z + sz * 0.36, "concrete", kind="war_heap")
+
+
 def shelled_shed(x0, x1, z0, z1, zm, hw):
-    """(0.40.99) Shed 1 took a shell: the south half of its roof is gone but for a strip down the port side, the port wall
+    """(0.41.0) Shed 1 took a shell: the south half of its roof is gone but for a strip down the port side, the port wall
     is down at its south end and the quay wall between its gate and the end, so there's a way straight through it."""
     y, h, mid = SHORE, 7.0, (x0 + x1) / 2
     wall("x", z0, x0, x1, y, h, "wall", [gate(mid)])
@@ -1408,13 +1416,16 @@ def shelled_shed(x0, x1, z0, z1, zm, hw):
     slab(x1 - 4.0, x1, -94.0, -90.0, y + h + SLAB_T, "roof")
     slab(x1 - 3.0, x1, -78.0, z1, y + h + SLAB_T, "roof")
     footprints.append((x0, z0, x1, z1))
-    for z, sag in ((-88.0, 0.0), (-82.0, 0.0), (-76.5, 0.0)):           # the roof's beams, bare
-        box(x0 + 0.15, y + h - 0.45, z - 0.15, x1 - 0.15, y + h - 0.1, z + 0.15, "rust", kind="war_beam")
+    # the roof's beams, bare: one right across, two broken off short where the wall under their other end is gone
+    for z, bx0, bx1 in ((-88.15, x0, x1), (-83.15, x0, x0 + 4.6), (-76.5, x1 - 5.2, x1)):
+        box(bx0 + (0.15 if bx0 == x0 else 0.0), y + h - 0.45, z - 0.15, bx1 - (0.15 if bx1 == x1 else 0.0), y + h - 0.1, z + 0.15,
+            "rust", kind="war_beam")
     for bx, bz, sx, sy, sz in ((-53.5, -86.0, 2.6, 1.1, 2.4), (-58.6, -83.2, 2.0, 0.8, 1.8), (-46.3, -78.8, 2.6, 1.5, 2.4)):
-        box(bx - sx / 2, y, bz - sz / 2, bx + sx / 2, y + sy, bz + sz / 2, "concrete", kind="war_rubble")
+        rubble(bx, y, bz, sx, sy, sz)
 
 
 # ---------------------------------------------------------------------------------------------- the war on the shore
+RUBBLE_FOOT = 0.45     # how much of a rubble heap's height its foot has (riptide_war.py draws the whole heap from it)
 CRANE = ((-35.6, SHORE, -57.0), (-29.0, SHORE + 1.0, -58.4), (31.4, DECK + 0.01, -70.5))   # the fallen boom: its foot, the quay's edge, its tip on the deck
 CRANE_W = 3.6
 
@@ -1435,7 +1446,7 @@ def crater(x, z, turn, r=3.6):
 
 
 def war_shore():
-    """(0.40.99, owner: "the shore of riptide look more war torn ... makes sense a lot") What the shelling did to the
+    """(0.41.0, owner: "the shore of riptide look more war torn ... makes sense a lot") What the shelling did to the
     port besides Harbor Tower (plaza()) and shed 1: a quay crane down across the water (a fifth way onto the ship),
     craters, burnt lorries and sandbags on the open ground between the buildings. The art: riptide_war.py."""
     with modeled("quay_front", -30.0, 0.0):
@@ -1469,7 +1480,7 @@ def war_shore():
             obox(x, SHORE + 0.55, z, 0.8, 1.1, long, yaw, "sand", kind="war_bags")
         # what came down off Harbor Tower's corner
         for x, z, sx, sy, sz in ((-128.4, -12.6, 3.4, 1.6, 3.0), (-126.6, -6.6, 2.8, 1.1, 2.2), (-131.2, -7.6, 2.0, 0.7, 1.8)):
-            box(x - sx / 2, SHORE, z - sz / 2, x + sx / 2, SHORE + sy, z + sz / 2, "concrete", kind="war_rubble")
+            rubble(x, SHORE, z, sx, sy, sz)
 
 
 def quay_cover(n, z):
@@ -1597,7 +1608,7 @@ def breakers():
     while z < 176.0:
         if (not any(a - 3.5 < z < b + 3.5 for a, b in keep_clear) and not any(abs(z - l) < 4.5 for l in legs)
                 and not any(abs(z - a) < 5.0 for a in apron)):
-            if not -62.0 < z < -52.0:       # (0.40.99: under the fallen crane)
+            if not -62.0 < z < -52.0:       # (0.41.0: under the fallen crane)
                 quay_cover(n, z)
             n += 1
             z += 11.0
