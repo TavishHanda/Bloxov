@@ -330,8 +330,8 @@ so a gun store's lockers are mostly guns. Places not listed roll the plain table
 | Galley | Energy Drink 15, Canned Beans 30, Water Bottle 30, Ration Pack 10 |
 | EngineRoom | Bolts 15, Wires 10, Fuel Can 12 |
 | Workshop | Bolts 15, Wires 10, Powder Tin 6, Impound Key 1 |
-| LabWing | Med Parts 15, Medkit 10, Exion Orders 12, Military Chip 8, Hard Drive 8, Graphics Card 4, Processor 6, epic valuable 10 |
-| LabCore | Exion Orders 12, Military Chip 10, Exion Medal 6, Graphics Card 4, legendary valuable 25, epic valuable 35, Heavy Armor 8, Combat Helmet 8, Large Backpack 6, Lancer 4, 8x Scope 3, Suppressor 5, Tactical Grip 3, Heavy Suppressor 3, Drum Mag 3, Full Choke 2, Talon 1 |
+| LabWing | Med Parts 15, Medkit 10, Exion Orders 6, Military Chip 4, Hard Drive 8, Graphics Card 4, Processor 6, epic valuable 4 |
+| LabCore | Exion Orders 12, Military Chip 10, Exion Medal 6, Graphics Card 4, legendary valuable 10, epic valuable 25, Heavy Armor 8, Combat Helmet 8, Large Backpack 6, Lancer 4, 8x Scope 3, Suppressor 5, Tactical Grip 3, Heavy Suppressor 3, Drum Mag 3, Full Choke 2, Talon 1 |
 
 ## Crafting
 

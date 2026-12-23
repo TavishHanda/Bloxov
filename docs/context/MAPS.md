@@ -108,8 +108,8 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
 - `way_down()` is a stair's halfway door: a railed landing and a ladder to the ground.
 - The Drop Tower's stages (`_tower_core`): the AI needs each deck's doorway about as wide as the core (narrower ones fell out of the
   navigation bake), and old hitboxes stay in `park_shapes.json` until the model is redrawn: redraw before judging a route.
-- Loot containers (0.41.9): leave none 0.45-0.8 m from a wall (you get wedged there). `tools/loot_slots.gd -- map=<name>` lists them;
+- Loot containers (0.41.10): leave none 0.45-0.8 m from a wall (you get wedged there). `tools/loot_slots.gd -- map=<name>` lists them;
   move them with `LOOT_NUDGE` in the map's generator (applied when the scene is written, so the scatter doesn't reshuffle).
 - The edges of Riptide and the park go on up as `bars` (people only, never shots). Extracts under a roof get `EXTRACT_ROOM` (mast size).
   A `MapSwitch` draws its own post: its y is the floor + 1.1 (`MapSwitch.HEIGHT`).
-- `bridge_tower.glb` had been left un-rebuilt after a height change (0.41.9): after changing a level's height rebuild every model on it.
+- `bridge_tower.glb` had been left un-rebuilt after a height change (0.41.10): after changing a level's height rebuild every model on it.
