@@ -7,6 +7,14 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.41.2 (Don't go yet)
+The owner (2026-12-22): "make it vary but balanced but all them leave past 5 mins, 5 mins is minimum". Before, most AI PMCs were
+gone by 5:00, because they went home as soon as their route was walked or their pockets were full.
+- No AI PMC heads for an extract before 5:00, whatever happened to it.
+- When they leave is spread evenly from 5:00 to 85% of the raid (8:30 on Frontlines, 12:45 on Riptide, 10:12 on the Park): each
+  of a raid's AI PMCs gets its own share of that time, so they go one by one.
+- Done with its route before then, one takes another route nearby, to places it hasn't been to. Still at most 4 items each.
+
 ## 0.41.1 (Room to breathe)
 The owner (2026-12-22): are the "spawns on riptide ... too close"? Measured: the nearest other PMC started under 100 m away in
 58% of Riptide raids and 45% of Park raids (Frontlines: never). The owner picked starts at least 100 m apart and planned AI PMC

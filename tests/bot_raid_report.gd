@@ -31,10 +31,6 @@ func _initialize() -> void:
 		print("AI damage to bots x%.2f" % PmcAI.ai_damage_to_bot)
 	# BLOXOV=1: Bloxov is in every raid (0.40.60); a line per raid says how he did.
 	BotNames.bloxov_one_in = 1 if OS.get_environment("BLOXOV") == "1" else 0
-	if OS.get_environment("BOT_LEAVE") != "":
-		var w := OS.get_environment("BOT_LEAVE").split(",")
-		PmcAI.leave_window = Vector2(float(w[0]), float(w[1]))
-		print("bots leave at %.2f-%.2f of the raid" % [PmcAI.leave_window.x, PmcAI.leave_window.y])
 	if OS.get_environment("BOT_APART") == "0":
 		PmcAI.keep_apart = false
 		print("keep-apart steering off")
@@ -66,7 +62,7 @@ func _run() -> void:
 			raid_time = float(OS.get_environment("RAID_TIME"))
 		var st := {"bots": 0, "mid": 0, "end": 0, "left": 0, "dead": 0, "killed_by": _zero_kinds(), "ai_killed": _zero_kinds(),
 			"ai_end": 0, "places": 0, "searched": 0, "taken": 0, "fight": 0.0, "breaks": 0, "drops": 0, "bodies": 0, "body_value": 0,
-			"us_all": 0, "frames_all": 0, "us_early": 0, "frames_early": 0}
+			"us_all": 0, "frames_all": 0, "us_early": 0, "frames_early": 0, "left_at": []}
 		var done := 0
 		while done < _per_map:
 			var batch := mini(AT_ONCE, _per_map - done)
@@ -78,6 +74,8 @@ func _run() -> void:
 		lines.append("%s (%d s raids, %d bots):" % [entry[0], raid_time, st["bots"]])
 		lines.append("  bots in the raid at 5:00 %d (%.0f%%), at the end %d (%.0f%%); extracted %d; killed %d" % [
 			st["mid"], 100.0 * st["mid"] / b, st["end"], 100.0 * st["end"] / b, st["left"], st["dead"]])
+		(st["left_at"] as Array).sort()
+		lines.append("  left at (s): %s" % str(st["left_at"]))
 		lines.append("  bots killed by: %s" % _kinds_text(st["killed_by"]))
 		lines.append("  non-bot AI killed by bots per raid: %.1f (%s); non-bot AI alive at the end per raid: %.1f" % [
 			_kinds_total(st["ai_killed"]) / n, _kinds_text(st["ai_killed"], n), st["ai_end"] / n])
@@ -138,7 +136,7 @@ func _run_batch(path: String, raid_time: float, count: int, first: int, st: Dict
 		root.add_child(world)
 		worlds.append(world)
 		# (as the server does: in the frame the raid starts, before the spawner's own deferred start)
-		bots.append(world.spawn_bots(BOTS, 7000 + first + i, [], []))
+		bots.append(world.spawn_bots(BOTS, 7000 + first + i, [], [], raid_time))
 	# Per raid: instance id -> kind of every AI seen (killers may be gone by the time we look), a death hook on each, and
 	# a note per bot (updated each second while it is there).
 	var kinds: Array[Dictionary] = []
@@ -239,6 +237,8 @@ func _run_batch(path: String, raid_time: float, count: int, first: int, st: Dict
 		for id: int in notes[i]:
 			var note: Dictionary = notes[i][id]
 			st["places"] += note["places"]
+			if not dead_bot_ids.has(id) and float(note["alive"]) < raid_time - 2.0:
+				(st["left_at"] as Array).append(int(note["alive"]))
 			st["searched"] += note["searched"]
 			st["taken"] += note["taken"]
 			st["fight"] += note["fight"]

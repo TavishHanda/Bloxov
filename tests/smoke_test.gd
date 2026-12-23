@@ -8222,7 +8222,7 @@ func _section_online_bots() -> void:
 		unique[n] = true
 	_check(bot_names.all(func(n: String) -> bool: return BotNames.is_bot_name(n)) and not bot_names.has("Koda_77") and unique.size() == bot_names.size(),
 		"each bot has its own name, never the real player's (%s)" % ", ".join(bot_names))
-	_check(bots.all(func(b: Node) -> bool: return is_equal_approx(b.raid_length, float(raid["time"])) and b.leave_at >= raid["time"] * 0.5 and b.leave_at <= raid["time"] * 0.85),
+	_check(bots.all(func(b: Node) -> bool: return is_equal_approx(b.raid_length, float(raid["time"])) and b.leave_at >= PmcAI.STAY_MIN and b.leave_at <= raid["time"] * 0.85),
 		"each server bot knows the raid's length (%.0f s) and has rolled when it leaves (%s s)" % [raid["time"], str(bots.map(func(b: Node) -> int: return roundi(b.leave_at)))])
 	# Where they start: free player spawn points, the farthest ones from the real squad.
 	var points := world.raid.get_node("PlayerSpawns").get_children()
@@ -9904,7 +9904,12 @@ func _pmc_kit_checks() -> void:
 		bot.queue_free()
 	_check(wears["armor_light"] > wears[""] and wears[""] > 0 and wears["armor_heavy"] > 0 and wears["armor_light"] > wears["armor_heavy"],
 		"AI PMCs wear light armor most of the time, sometimes none or heavy (%s)" % [wears])
-	_check(helmets > 130 and helmets < 200, "about half of AI PMCs wear a helmet (0.39.29 kit levels: %d of 300)" % helmets)
+	# (0.41.2: the odds over fixed ids. The 300 above have ids in a row, whose rolls go together, so their share swings a lot.)
+	var hatted := 0
+	for i in 3000:
+		hatted += 1 if AILoadouts.pmc_helmet(i * 7919 + 13) != "" else 0
+	_check(helmets > 0 and helmets < 300 and hatted > 1500 and hatted < 1770,
+		"about half of AI PMCs wear a helmet (0.39.29 kit levels: %d of 3000)" % hatted)
 	_check(packs > 190 and packs < 260, "about 3 in 4 AI PMCs carry a backpack (0.39.29 kit levels: %d of 300)" % packs)
 	_check(matched, "an AI PMC's hat matches its helmet")
 	_check(AILoadouts.pmc_helmet(1234) == AILoadouts.pmc_helmet(1234), "a bot's helmet is decided by its id alone")
@@ -10336,9 +10341,12 @@ func _section_pmc_routes() -> void:
 	bot.global_position = Vector3(20, 0.1, 6)
 	_check(bot._route_next() and bot._route_i == 2 and bot._place_container == null, "searched: on to the next turn")
 	bot.global_position = Vector3(0, 0.1, 20)
-	var leave_before := bot.leave_at
-	_check(not bot._route_next() and bot.route.is_empty() and bot.leave_at <= bot._age + 0.01,
-		"route done and its extract isn't there: it leaves by the nearest one (leave time %.0f -> %.0f)" % [leave_before, bot.leave_at])
+	_check(bot._route_next() and bot.route.get("name", "") == "far" and bot._place_container == boxes[1] and not bot.wants_to_leave(),
+		"route done before its leave time: it goes on along another one (%s)" % bot.route.get("name", ""))
+	bot._age = bot.leave_at + 1.0
+	_check(not bot._route_next() and bot.route.is_empty() and bot.wants_to_leave(),
+		"time to leave and its route's extract isn't there: it leaves by the nearest one")
+	bot._age = 0.0
 	# The chase leash: against an AI it stays within CHASE_LEASH m of where the fight began; against a player, no leash.
 	var scav := _spawn(SCAV_SCENE, Vector3(0, 0.1, -40)) as Scav
 	await physics_frame
@@ -11308,7 +11316,7 @@ func _flat_dist(a: Vector3, b: Vector3) -> float:
 func _section_pmc_leave() -> void:
 	# AI PMCs take loot and extract (0.36.7, owner approved): a finished search opens the lid for good and takes the
 	# most valuable whole stack (4 a raid at most, never keys or special items, never from a locked box); at its
-	# leave time (50-85% of the raid's length) or hurt with no heals left it jogs to an open extract, stands in it
+	# leave time (5:00 to 85% of the raid's length) or hurt with no heals left it jogs to an open extract, stands in it
 	# for its extract_time and is gone with no body, no loot bag and no death.
 	for node in RaidScope.nodes(main, &"enemies"):
 		node.free()
@@ -11402,23 +11410,29 @@ func _section_pmc_leave() -> void:
 		if boss_body != null:
 			boss_body.free()
 
-	# Leave time: 50-85% of the raid's length, seeded; no known length counts as 600 s.
+	# Leave time (0.41.2, owner: "vary but balanced ... 5 mins is minimum"): 5:00 to 85% of the raid's length, seeded, each of
+	# a raid's bots in its own share of that; no known length counts as 600 s.
 	var bot := _blind_bot(Vector3(0, 0.1, 30))
 	await physics_frame
 	var lows := {600.0: INF, 900.0: INF, 0.0: INF}
 	var highs := {600.0: 0.0, 900.0: 0.0, 0.0: 0.0}
+	var in_order := true
+	bot.leave_slots = 5
 	for length: float in lows:
+		var latest := 0.85 * (length if length > 0.0 else 600.0)
 		for i in 300:
 			bot.leave_at = -1.0
 			bot.raid_length = length
 			bot.leave_seed = 1000 + i
+			bot.leave_slot = i % 5
 			bot._roll_leave_time()
 			lows[length] = minf(lows[length], bot.leave_at)
 			highs[length] = maxf(highs[length], bot.leave_at)
+			in_order = in_order and int((bot.leave_at - 300.0) / ((latest - 300.0) / 5.0) - 0.0001) == i % 5
 	_check(lows[600.0] >= 300.0 and highs[600.0] <= 510.0 and lows[600.0] < 320.0 and highs[600.0] > 490.0
-		and lows[900.0] >= 450.0 and highs[900.0] <= 765.0 and lows[900.0] < 480.0 and highs[900.0] > 735.0
-		and lows[0.0] >= 300.0 and highs[0.0] <= 510.0,
-		"leave time: 5:00-8:30 in a 600 s raid (%.0f-%.0f), 7:30-12:45 in a 900 s one (%.0f-%.0f), 600 s without a known length" % [lows[600.0], highs[600.0], lows[900.0], highs[900.0]])
+		and lows[900.0] >= 300.0 and highs[900.0] <= 765.0 and lows[900.0] < 330.0 and highs[900.0] > 735.0
+		and lows[0.0] >= 300.0 and highs[0.0] <= 510.0 and in_order,
+		"leave time: 5:00-8:30 in a 600 s raid (%.0f-%.0f), 5:00-12:45 in a 900 s one (%.0f-%.0f), five bots spread evenly over it" % [lows[600.0], highs[600.0], lows[900.0], highs[900.0]])
 	bot.leave_at = -1.0
 	bot.raid_length = 900.0
 	bot.leave_seed = 77
@@ -11432,8 +11446,8 @@ func _section_pmc_leave() -> void:
 	bot._age = 400.0
 	_check(bot.wants_to_leave(), "at its time it wants to go")
 
-	# Early leave: under 40% health with no heals left.
-	bot._age = 0.0
+	# Early leave: under 40% health with no heals left, but nothing sends it home before 5:00.
+	bot._age = PmcAI.STAY_MIN + 1.0
 	bot._heals_left = 1
 	bot.health.current = int(bot.health.max_health * 0.3)
 	var with_heals := bot.wants_to_leave()
@@ -11441,6 +11455,11 @@ func _section_pmc_leave() -> void:
 	var hurt_dry := bot.wants_to_leave()
 	bot.health.current = int(bot.health.max_health * 0.5)
 	var half := bot.wants_to_leave()
+	bot.health.current = int(bot.health.max_health * 0.3)
+	bot._age = PmcAI.STAY_MIN - 1.0
+	bot.leave_at = 0.0
+	_check(not bot.wants_to_leave(), "before 5:00 it stays, whatever happened to it")
+	bot.leave_at = 400.0
 	bot.health.current = bot.health.max_health
 	_check(not with_heals and hurt_dry and not half, "hurt (under 40%) with no heals left it wants to go; with a heal, or at half health, it doesn't")
 
@@ -11505,6 +11524,7 @@ func _section_pmc_leave() -> void:
 	var enemies_before := RaidScope.nodes(main, &"enemies").size()
 	var walker := _blind_bot(Vector3(0, 0.1, 30))
 	walker.leave_at = 0.0
+	walker._age = PmcAI.STAY_MIN
 	walker._plan_wait = 0.0
 	var way := PackedVector3Array([Vector3(0, 0.5, 30), Vector3(12, 0.5, 30)])
 	_check(walker._reaches(way, Vector3(12.5, 0, 30)) and not walker._reaches(way, Vector3(26, 0, 30)),
@@ -11536,6 +11556,7 @@ func _section_pmc_leave() -> void:
 	var open_far: ExtractZone = make_zone.call(Vector3(-30, 0, 30), 1.0)
 	var hurt := _blind_bot(Vector3(0, 0.1, 30))
 	hurt.leave_at = 99999.0
+	hurt._age = PmcAI.STAY_MIN
 	hurt._heals_left = 0
 	hurt.health.current = int(hurt.health.max_health * 0.3)
 	hurt._plan_wait = 0.0
