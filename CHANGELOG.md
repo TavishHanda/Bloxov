@@ -15,6 +15,7 @@ The owner (2026-12-23), from test pictures for the Steam page: picked the strong
 - Frontlines' thick fog is the sunset's colour now. How far you and the AI can see is the same (100 m), and the sky is
   exactly the fog's colour up past the rooftops, so nothing shows up behind it.
 - Rooms are as bright as before, and it runs as fast as before. The old looks are kept (`Look.current`, the maps' `look`).
+- The three loading pictures are redone in the new light (`tools/render_loading.gd`).
 - Looks only: nothing about how the game plays changed.
 
 ## 0.41.21 (Paws on the floor)
