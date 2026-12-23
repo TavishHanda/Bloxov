@@ -9904,7 +9904,12 @@ func _pmc_kit_checks() -> void:
 		bot.queue_free()
 	_check(wears["armor_light"] > wears[""] and wears[""] > 0 and wears["armor_heavy"] > 0 and wears["armor_light"] > wears["armor_heavy"],
 		"AI PMCs wear light armor most of the time, sometimes none or heavy (%s)" % [wears])
-	_check(helmets > 130 and helmets < 200, "about half of AI PMCs wear a helmet (0.39.29 kit levels: %d of 300)" % helmets)
+	# (0.41.2: the odds over fixed ids. The 300 above have ids in a row, whose rolls go together, so their share swings a lot.)
+	var hatted := 0
+	for i in 3000:
+		hatted += 1 if AILoadouts.pmc_helmet(i * 7919 + 13) != "" else 0
+	_check(helmets > 0 and helmets < 300 and hatted > 1500 and hatted < 1770,
+		"about half of AI PMCs wear a helmet (0.39.29 kit levels: %d of 3000)" % hatted)
 	_check(packs > 190 and packs < 260, "about 3 in 4 AI PMCs carry a backpack (0.39.29 kit levels: %d of 300)" % packs)
 	_check(matched, "an AI PMC's hat matches its helmet")
 	_check(AILoadouts.pmc_helmet(1234) == AILoadouts.pmc_helmet(1234), "a bot's helmet is decided by its id alone")

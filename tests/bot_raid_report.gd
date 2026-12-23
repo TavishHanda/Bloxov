@@ -136,7 +136,7 @@ func _run_batch(path: String, raid_time: float, count: int, first: int, st: Dict
 		root.add_child(world)
 		worlds.append(world)
 		# (as the server does: in the frame the raid starts, before the spawner's own deferred start)
-		bots.append(world.spawn_bots(BOTS, 7000 + first + i, [], []))
+		bots.append(world.spawn_bots(BOTS, 7000 + first + i, [], [], raid_time))
 	# Per raid: instance id -> kind of every AI seen (killers may be gone by the time we look), a death hook on each, and
 	# a note per bot (updated each second while it is there).
 	var kinds: Array[Dictionary] = []
