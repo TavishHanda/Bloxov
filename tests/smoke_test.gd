@@ -250,6 +250,22 @@ func _section_reload() -> void:
 	GameSettings.reset_defaults()
 	_check(is_equal_approx(GameSettings.volume, GameSettings.DEFAULT_VOLUME) and is_equal_approx(GameSettings.sensitivity, 1.0),
 		"RESET TO DEFAULTS puts the settings back")
+	# Full screen (0.41.12, computer builds): saved with the settings, on by default, F11 and Alt+Enter.
+	var f11 := InputEventKey.new()
+	f11.physical_keycode = KEY_F11
+	f11.pressed = true
+	var alt_enter := InputEventKey.new()
+	alt_enter.physical_keycode = KEY_ENTER
+	alt_enter.pressed = true
+	var plain_enter := alt_enter.duplicate() as InputEventKey
+	alt_enter.alt_pressed = true
+	_check(GameSettings.is_fullscreen_key(f11) and GameSettings.is_fullscreen_key(alt_enter)
+		and not GameSettings.is_fullscreen_key(plain_enter), "F11 and Alt+Enter switch full screen, Enter alone doesn't")
+	GameSettings.set_fullscreen(false)
+	var windowed := GameSettings.from_text(GameSettings.save_text())
+	GameSettings.reset_defaults()
+	_check(windowed.get_value("graphics", "fullscreen", true) == false and GameSettings.fullscreen,
+		"the full screen choice is saved and RESET TO DEFAULTS turns it back on")
 	var hand := gun.model.get_node("Hands/hound_L") as Node3D
 	var mag := gun.model.get_node("Art/Mag") as Node3D
 	var hand_rest := hand.position
@@ -501,7 +517,7 @@ func _section_ttk() -> void:
 			and head_hit.call("talon", "helmet_basic", metres) >= 100 and head_hit.call("talon", "helmet_good", metres) < 100
 			and head_hit.call("arclight", "helmet_good", metres) >= 100 and head_hit.call("arclight", "helmet_assault", metres) < 100,
 			"one-shot heads at %d m: Lancer no helmet, Talon Old Helmet, Arclight Combat Helmet" % int(metres))
-	# The Mutt's headshots (0.41.12, owner): 3 to a bare head, 4 through an Old Helmet, 5 through a Combat Helmet (worn down as hit).
+	# The Mutt's headshots (0.41.13, owner): 3 to a bare head, 4 through an Old Helmet, 5 through a Combat Helmet (worn down as hit).
 	for pair: Array in [["", 3], ["helmet_basic", 4], ["helmet_good", 5]]:
 		var head_health := Health.new()
 		head_health.max_health = 100

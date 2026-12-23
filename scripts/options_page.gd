@@ -36,6 +36,10 @@ static func build(body: VBoxContainer, on_replay := Callable()) -> void:
 				if other is Button:
 					(other as Button).button_pressed = other == button)
 		row.add_child(button)
+	if GameSettings.has_window():
+		var full := _toggle(body, "Full screen (F11)", GameSettings.fullscreen, GameSettings.set_fullscreen)
+		full.name = "Fullscreen"
+		full.add_to_group("fullscreen_toggle")
 	_toggle(body, "Damage numbers", GameSettings.damage_numbers, func(on: bool) -> void: GameSettings.set_damage_numbers(on))
 	_toggle(body, "Arm bob", GameSettings.arm_bob, func(on: bool) -> void: GameSettings.set_arm_bob(on))
 	_toggle(body, "Lean: tap to toggle (off: hold)", GameSettings.lean_toggle, func(on: bool) -> void: GameSettings.set_lean_toggle(on))
@@ -257,10 +261,11 @@ static func _slider(body: VBoxContainer, title: String, value: float, low: float
 		readout.text = shown % (v * show_scale))
 
 
-static func _toggle(body: VBoxContainer, title: String, on: bool, on_change: Callable) -> void:
+static func _toggle(body: VBoxContainer, title: String, on: bool, on_change: Callable) -> CheckButton:
 	var row := _row(body, title)
 	var box := CheckButton.new()
 	box.button_pressed = on
 	box.focus_mode = Control.FOCUS_NONE
 	box.toggled.connect(on_change)
 	row.add_child(box)
+	return box
