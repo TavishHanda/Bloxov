@@ -15,7 +15,8 @@ routes for both maps.
   three of the five on the west shore moved, one of them to the fuel depot in the north-east. The Park's go round its whole
   edge. New there: the north-west corner, the lake side by the studios, the Splash Zone.
 - **16 planned routes on each map** for the AI PMCs, two from each start, through 3-5 places to an extract they can walk to.
-  They wander less: on the Park they set off for half as many places and search as many containers.
+  In 5 whole raids a map they wandered less (Riptide 5.9 to 3.5 places set off for, the Park 8.0 to 6.7), searched as many
+  containers and spent about twice as long fighting.
 - `gen_park.py` keeps the old starts for its scatter (`SCATTER_STARTS`), so moving a start doesn't reshuffle the bushes.
 - Net version 61 (the starts).
 
