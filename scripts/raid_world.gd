@@ -517,6 +517,8 @@ func spawn_bots(count: int, seed_value: int, real_slots: Array, taken: Array, ra
 		bot.set("bot_name", BotNames.BLOXOV if is_bloxov else (names[i] if i < names.size() else "PMC"))
 		bot.set("raid_length", raid_length)
 		bot.set("leave_seed", seed_value * 31 + i + 1)   # (its own roll of when it leaves, seeded by the raid)
+		bot.set("leave_slot", posmod(seed_value + i, count))   # (each in its own share of the time, PmcAI.STAY_MIN)
+		bot.set("leave_slots", count)
 		raid.add_child(bot)
 		(bot as Node3D).global_position = spawner.call("on_floor", pos) if spawner != null else pos
 		(bot as Node3D).rotation.y = rng.randf() * TAU

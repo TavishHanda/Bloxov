@@ -132,6 +132,7 @@ const ROUTE_WAIT := 7.0   # (0.40.35, owner: was 20 s, often stood in the open)
 const ROUTE_HIDE := 12.0
 const ROUTE_TRIES := 3
 const ROUTE_STOP_REACHED := 6.0
+const NEXT_ROUTES := 3
 ## In a fight with another AI (not a player), it doesn't run after it more than CHASE_LEASH m from where the fight
 ## started: it fights from there, from cover (owner 2026-11-23: fight and kill them, but no runs across the open).
 const CHASE_LEASH := 15.0
@@ -148,14 +149,13 @@ const SHOT_MEMORY := 60.0
 const _PLACES_META := &"pmc_places"
 ## (0.36.7, owner approved) Looting: one whole stack per container, the most valuable one, at most this many a raid.
 const MAX_TAKEN := 4
-## Done looting (0.40.35): it leaves this many seconds later (a moment to patch up and look round first).
-const DONE_LEAVE := 20.0
-## (0.36.7, owner approved) Extracting: it leaves between these shares of the raid's full length (a raid without a
-## known length counts as DEFAULT_RAID_LENGTH s from its spawn), or early when under LEAVE_HURT of its health with no
-## heals left and not in a fight. It heads for the nearest open extract.
-const LEAVE_MIN := 0.50
+## Extracting (0.41.2, owner 2026-12-22: "make it vary but balanced but all them leave past 5 mins, 5 mins is minimum"):
+## nothing sends it home before STAY_MIN s. It leaves some time from then to LEAVE_MAX of the raid's length (a raid without
+## a known length counts as DEFAULT_RAID_LENGTH s); a raid's bots each roll in their own equal share of that time
+## (`leave_slot` of `leave_slots`), so they go one by one. Done looting before then, it takes another route. After STAY_MIN
+## it leaves early when under LEAVE_HURT of its health with no heals left and not in a fight.
+const STAY_MIN := 300.0
 const LEAVE_MAX := 0.85
-static var leave_window := Vector2(LEAVE_MIN, LEAVE_MAX)   # (the raid report tries others: BOT_LEAVE=min,max)
 const LEAVE_HURT := 0.4
 ## (0.36.15, pending the owner's OK) A raid this hot sends it home: after breaking off this many fights with AI it heads
 ## for an extract, as a player would (0 = off). The raid report tries values with BOT_BREAKS=n.
@@ -237,6 +237,9 @@ var _route_i := 0
 var _route_tries := 0
 var _route_extract: Node3D = null
 var _route_picked := false
+var _route_dice := RandomNumberGenerator.new()
+var _routes_done := {}   # (by name)
+var _places_done := {}   # (by id: every place it has started on)
 var _hide_spot := Vector3.INF
 var _route_blocked := false
 var _fight_at := Vector3.INF
@@ -245,6 +248,8 @@ var _fight_at := Vector3.INF
 var raid_length := 0.0
 var leave_seed := 0
 var leave_at := -1.0
+var leave_slot := 0
+var leave_slots := 1
 var _age := 0.0
 var _taken := 0
 var _exit_retry := 0.0
@@ -702,9 +707,31 @@ func _pick_route() -> void:
 		var d := _flat(Vector3(first[0], 0, first[1]) - global_position).length()
 		if d <= ROUTE_START_NEAR or d <= best_d + 1.0:
 			near.append(r)
-	var dice := RandomNumberGenerator.new()
-	dice.seed = hash(leave_seed if leave_seed != 0 else get_instance_id()) ^ 0x2007e
-	route = near[dice.randi_range(0, near.size() - 1)]
+	_route_dice.seed = hash(leave_seed if leave_seed != 0 else get_instance_id()) ^ 0x2007e
+	_take_route(near[_route_dice.randi_range(0, near.size() - 1)])
+
+
+## Its route is done and it isn't time to leave (0.41.2): another one, at random of the NEXT_ROUTES nearest it hasn't
+## walked, without the places it has been to. False when there's none left.
+func _pick_next_route() -> bool:
+	var left := PmcRoutes.for_map(_map_name).filter(func(r: Dictionary) -> bool: return not _routes_done.has(r["name"]))
+	var gap := func(r: Dictionary) -> float:
+		return _flat(Vector3(r["points"][1][0], 0, r["points"][1][1]) - global_position).length()
+	left.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return gap.call(a) < gap.call(b))
+	left = left.slice(0, NEXT_ROUTES)
+	while not left.is_empty():
+		_take_route(left.pop_at(_route_dice.randi_range(0, left.size() - 1)))
+		_route_stops = _route_stops.filter(func(s: Dictionary) -> bool:
+			return not s.has("place") or not _places_done.has(s["place"]["id"]))
+		if _route_stops.any(func(s: Dictionary) -> bool: return s.has("place")):
+			return true
+	return false
+
+
+func _take_route(picked: Dictionary) -> void:
+	route = picked
+	_routes_done[route.get("name", "")] = true
+	_route_extract = null
 	_route_stops.clear()
 	var all_places := places(self)
 	for i in range(1, (route["points"] as Array).size()):
@@ -734,7 +761,7 @@ func _pick_route() -> void:
 
 
 ## Its next leg along the route: the next turn, the next loot stop's containers, or at the end (or at its leave time)
-## the route's extract. False when the route has nothing left for it (it then plans as before).
+## the route's extract; done before its leave time, it goes on along another route. False when the route has nothing left for it (it then plans as before).
 func _route_next() -> bool:
 	if wants_to_leave():
 		_route_i = _route_stops.size()   # (time to go: straight to the route's extract)
@@ -762,6 +789,11 @@ func _route_next() -> bool:
 		_route_tries += 1
 		_go_to(stop["pos"], null)
 		return true
+	if not wants_to_leave():
+		if _pick_next_route():
+			return _route_next()
+		route = {}   # (walked them all: it plans its own way until its leave time)
+		return false
 	if is_instance_valid(_route_extract) and bool(_route_extract.get("is_open")) and _route_tries < ROUTE_TRIES:
 		_route_tries += 1
 		if _in_extract(_route_extract, global_position):
@@ -772,18 +804,12 @@ func _route_next() -> bool:
 			_go_exit(_route_extract, spot)
 			return true
 	route = {}   # (its extract is shut or out of reach: it carries on as before and finds another)
-	_leave_soon()
 	return false
 
 
 func _route_advance() -> void:
 	_route_i += 1
 	_route_tries = 0
-
-
-## At the end of its route it leaves (the old plan picks the nearest open extract).
-func _leave_soon() -> void:
-	leave_at = minf(leave_at, _age) if leave_at >= 0.0 else _age
 
 
 ## On a route, other AI near: it doesn't turn round and wander off; it waits in cover close by (ROUTE_HIDE) for up to
@@ -871,17 +897,17 @@ static func _takeable(id: String) -> bool:
 	return ItemDB.ITEMS.has(id) and ItemDB.kind(id) != "key" and not ItemDB.ITEMS[id].get("special", false)
 
 
-## Time to leave: its rolled leave time has come, or it is hurt (under LEAVE_HURT of its health) with no heals left.
+## Time to leave, never before STAY_MIN: its rolled leave time has come, or it is hurt (under LEAVE_HURT of its health) with no heals left.
 ## (Whether it is free to go, not in a fight, is the plan's business: it only asks when it is unaware.)
 func wants_to_leave() -> bool:
-	if puppet or state == State.DEAD:
+	if puppet or state == State.DEAD or _age < STAY_MIN:
 		return false
 	if _age >= leave_at or (leave_after_breaks > 0 and breaks >= leave_after_breaks):
 		return true
 	return health.current < health.max_health * LEAVE_HURT and _heals_left <= 0
 
 
-## Rolls the leave time: LEAVE_MIN to LEAVE_MAX of the raid's length, from the seed the server gave it.
+## Rolls the leave time in its share of STAY_MIN to LEAVE_MAX of the raid's length, from the seed the server gave it.
 func _roll_leave_time() -> void:
 	if leave_at >= 0.0:
 		return
@@ -890,7 +916,8 @@ func _roll_leave_time() -> void:
 		rng.seed = leave_seed
 	else:
 		rng.randomize()
-	leave_at = rng.randf_range(leave_window.x, leave_window.y) * (raid_length if raid_length > 0.0 else DEFAULT_RAID_LENGTH)
+	var latest := maxf((raid_length if raid_length > 0.0 else DEFAULT_RAID_LENGTH) * LEAVE_MAX, STAY_MIN)
+	leave_at = lerpf(STAY_MIN, latest, (leave_slot + rng.randf()) / maxi(leave_slots, 1))
 
 
 # ---- The raid plan ------------------------------------------------------------------------------------------------
@@ -940,10 +967,8 @@ func _wander(delta: float) -> Vector3:
 				_searched[_place_container.get_instance_id() if is_instance_valid(_place_container) else 0] = true
 				_on_search_done(_place_container)
 				_searches_left -= 1
-				if _taken >= MAX_TAKEN or (_places_left <= 0 and _searches_left <= 0):
-					# Done (0.40.35, owner): all its places searched, or its pockets full: it heads out soon,
-					# instead of going back round boxes it already emptied until its leave time.
-					leave_at = minf(leave_at, _age + DONE_LEAVE) if leave_at >= 0.0 else _age + DONE_LEAVE
+				if _places_left <= 0 and _searches_left <= 0:
+					_places_left = 1   # (0.41.2: on to somewhere it hasn't been, until its leave time)
 				_set_plan(Plan.HOLD, 0.5)
 			return Vector3.ZERO
 	# TRAVEL. (Stuck on the way, or the scav code dropped the leg: that spot is out and it plans again.)
@@ -1062,6 +1087,7 @@ func _try_place(p: Dictionary, others: Array, fresh := false) -> bool:
 			place = p
 			_searches_left = mini(randi_range(SEARCHES_MIN, SEARCHES_MAX), (p["containers"] as Array).size())
 			visited.append(String(p["name"]))
+			_places_done[p["id"]] = true
 			_places_left -= 1
 		_go_to(spot, c)
 		return true
