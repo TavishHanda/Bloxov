@@ -4764,7 +4764,7 @@ func _section_hideout() -> void:
 	hideout.open_trader("ming")
 	_check(hideout._trader_title.text == "MING" and hideout._trader_rows.get_child_count() == Traders.BOXES.size() * 2,
 		"Ming's tab shows each box with its odds")
-	# His own screen (0.41.6): a card per box with its picture, a line per entry of its odds, and the price.
+	# His own screen (0.41.7): a card per box with its picture, a line per entry of its odds, and the price.
 	hideout.open_trader_screen("ming")
 	for box: String in Traders.BOXES:
 		var card := hideout.find_child("BoxCard_" + box, true, false) as BoxCard

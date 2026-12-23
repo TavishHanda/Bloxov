@@ -1,5 +1,5 @@
 extends SceneTree
-## Pictures of Ming's boxes for his screen (0.41.6, owner: "add an actual gear box, like a drawing of it"): each box of
+## Pictures of Ming's boxes for his screen (0.41.7, owner: "add an actual gear box, like a drawing of it"): each box of
 ## Traders.BOXES shut, and with its lid lifted (shown while you point at the card). Made from the same models the
 ## opening plays, so re-run it after changing art_source/scripts/make_ming_boxes.py:
 ##   xvfb-run -a godot --rendering-driver opengl3 -s tools/render_box_pictures.gd
