@@ -14580,8 +14580,11 @@ func _section_boss_styles() -> void:
 	orbit.shot_damage = 0
 	orbit.melee_damage = 0
 	orbit._alert(player.global_position)
-	await _frames(60 * 6)
-	var off := orbit.global_position.distance_to(player.global_position)
+	# (The furthest he gets, not where he is at the end: now and then he's already walking to cover to reload by then.)
+	var off := 0.0
+	for i in 60 * 6:
+		await physics_frame
+		off = maxf(off, orbit.global_position.distance_to(player.global_position))
 	_check(off > 14.0 and off < 36.0, "10 m from you, Orbit backs off as he fights (%.0f m)" % off)
 	orbit.queue_free()
 	await physics_frame

@@ -12,6 +12,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
   down. They stay on the floor now.
 - The test that caught it failed at random, as it looked at one moment of a step. It checks every frame of two whole
   strides now, for every pet.
+- The test for Orbit backing off failed at random the same way (he may already be off to reload). It looks at the furthest he gets.
 
 ## 0.41.20 (Campfire cave)
 The owner (2026-12-23): the hideout looks good but something is off, maybe the stone cave; make it more creative, more fun
