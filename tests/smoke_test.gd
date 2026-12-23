@@ -10372,6 +10372,26 @@ func _section_pmc_routes() -> void:
 		"AI PMCs stay out of every boss's place (%s)" % [areas])
 	spawner.free()
 	PmcRoutes.test_routes = []
+	# 0.41.1 (owner: starts "too close"): on Riptide and the Park the starts are 100 m apart or more, and each has routes
+	# of its own to an extract the AI can walk to, open from the start (the Park's flume is a swim).
+	for m in [1, 2]:
+		var map := (load(String(RaidMap.MAPS[m][1])) as PackedScene).instantiate()
+		var its_name := String(map.get_meta("map_name"))
+		var its_routes := PmcRoutes.for_map(its_name)
+		var starts: Array = map.get_node("PlayerSpawns").get_children()
+		var closest_pair := INF
+		var fewest := 99
+		for one: Node3D in starts:
+			for other: Node3D in starts:
+				if other != one:
+					closest_pair = minf(closest_pair, Vector2(one.position.x - other.position.x, one.position.z - other.position.z).length())
+			fewest = mini(fewest, its_routes.filter(func(r: Dictionary) -> bool:
+				return Vector2(r["points"][0][0], r["points"][0][1]).distance_to(Vector2(one.position.x, one.position.z)) < 5.0).size())
+		_check(closest_pair >= 100.0 and fewest >= 2, "%s's starts: closest two %.0f m apart, at least %d routes from each" % [its_name, closest_pair, fewest])
+		_check(its_routes.all(func(r: Dictionary) -> bool:
+			return r["extract"] not in ["FlumeOut", "BowBoat", "Lifeboat", "SubBay", "Monorail"] and map.has_node("Extracts/" + String(r["extract"]))),
+			"%s's routes end at extracts the AI can walk to" % its_name)
+		map.free()
 	bot.free()
 	scav.free()
 	for b in boxes:

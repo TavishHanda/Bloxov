@@ -7,6 +7,19 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.41.1 (Room to breathe)
+The owner (2026-12-22): are the "spawns on riptide ... too close"? Measured: the nearest other PMC started under 100 m away in
+58% of Riptide raids and 45% of Park raids (Frontlines: never). The owner picked starts at least 100 m apart and planned AI PMC
+routes for both maps.
+- **Riptide and the Park: every two of a map's 8 starts are at least 100 m apart** (the closest were 68 and 70). On Riptide
+  three of the five on the west shore moved, one of them to the fuel depot in the north-east. The Park's go round its whole
+  edge. New there: the north-west corner, the lake side by the studios, the Splash Zone.
+- **16 planned routes on each map** for the AI PMCs, two from each start, through 3-5 places to an extract they can walk to.
+  In 5 whole raids a map they wandered less (Riptide 5.9 to 3.5 places set off for, the Park 8.0 to 6.7), searched as many
+  containers and spent about twice as long fighting.
+- `gen_park.py` keeps the old starts for its scatter (`SCATTER_STARTS`), so moving a start doesn't reshuffle the bushes.
+- Net version 61 (the starts).
+
 ## 0.41.0 (Shellfire)
 The owner (2026-12-23): "u can pack this as a big 0.41 update". The war reaches Riptide's shore, the lab shows what went wrong
 in it, and The Works under the park has its own enemies.

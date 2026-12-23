@@ -1436,13 +1436,13 @@ needs_power = "sub_bay"
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -172, 2.6, -150)
 
 [node name="Spawn2" type="Marker3D" parent="PlayerSpawns"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -172, 2.6, -70)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -172, 2.6, -48)
 
 [node name="Spawn3" type="Marker3D" parent="PlayerSpawns"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -172, 2.6, 22)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -172, 2.6, 56)
 
 [node name="Spawn4" type="Marker3D" parent="PlayerSpawns"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -172, 2.6, 90)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -62, 2.6, -137)
 
 [node name="Spawn5" type="Marker3D" parent="PlayerSpawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -150, 2.6, 172)

@@ -107,7 +107,7 @@ loot = []            # (name, kind, x, y, z, yaw, table, place)
 window_panes = []    # (0.36.23) glazed windows: x, y, z, width, height, yaw (BoxMap window_panes)
 ladders = []         # (x, y, z, yaw, height, place)
 extracts = []        # (node, title, x, y, z)
-player_spawns = []   # (x, y, z)
+player_spawns = []   # (x, y, z): every two at least 100 m apart (0.41.1, owner 2026-12-22)
 enemy_spawns = []    # (x, y, z, zone or "")
 boss_starts = []
 perches = []         # (x, y, z, face x, face z)
@@ -986,7 +986,7 @@ def terminal():
     labels.append(("CONTAINER TERMINAL", -105, -116, 0))
     for x, z in [(-130.0, -99.0), (-104.0, -71.0), (-80.0, -85.0), (-140.0, -57.0)]:
         add_loot("Depot", "crate", x, SHORE, z, table="field" if x < -120 else "crate")
-    player_spawns.append((-172.0, SHORE, -70.0))
+    player_spawns.append((-172.0, SHORE, -48.0))
 
 
 def _terminal():
@@ -1259,7 +1259,7 @@ def plaza():
         with kinded("shelter"):
             box(-110.0, SHORE, -4.0, -106.0, SHORE + 2.6, -2.0, "wall")        # the bus shelter
     labels.append(("HARBOR PLAZA", -100, 4, 0))
-    player_spawns.append((-172.0, SHORE, 22.0))
+    player_spawns.append((-172.0, SHORE, 56.0))
 
 
 def grain():
@@ -1273,7 +1273,7 @@ def grain():
     add_loot("Depot", "crate", -74.0, SHORE, 66.0, table="field")
     add_loot("Railyard", "crate", -96.0, SHORE, 59.0, table="field")
     labels.append(("GRAIN STORE", -92, 96, 0))
-    player_spawns.append((-172.0, SHORE, 90.0))
+    player_spawns.append((-62.0, SHORE, -137.0))
 
 
 def _grain():
