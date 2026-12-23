@@ -3519,6 +3519,52 @@ func _section_hideout_world() -> void:
 	Input.action_release("jump")
 	await physics_frame
 	_check(not walker.is_prone and not walker.is_crouching, "and jump stands you back up")
+	# The campfire (0.41.20): its sofas face it, and a body (0.35 m round) can walk from the war table round the fire,
+	# to each sofa and on into every tunnel without a piece of furniture in the way.
+	var glow := world.get_node("Level/Glow")
+	var pit: Vector3 = glow.fires[0]
+	var turned_away: Array[String] = []
+	for k in range(27, 33):
+		var sofa_seat: Node3D = world.get_node("Level/Seats/Seat%d" % k)
+		var to_fire := (pit - sofa_seat.position) * Vector3(1, 0, 1)
+		if to_fire.length() > 4.0 or (-sofa_seat.basis.z).dot(to_fire.normalized()) < 0.8:
+			turned_away.append(str(k))
+	_check(turned_away.is_empty() and glow.flames == null, "the six sofa seats look at the campfire %s, nothing drawn on a headless run" % str(turned_away))
+	var hall_map := NavigationServer3D.map_create()
+	NavigationServer3D.map_set_cell_size(hall_map, HideoutCrew.NAV.cell_size)
+	NavigationServer3D.map_set_cell_height(hall_map, HideoutCrew.NAV.cell_height)
+	NavigationServer3D.map_set_active(hall_map, true)
+	var hall_floor := NavigationServer3D.region_create()
+	NavigationServer3D.region_set_map(hall_floor, hall_map)
+	NavigationServer3D.region_set_navigation_mesh(hall_floor, HideoutCrew.NAV)
+	NavigationServer3D.map_force_update(hall_map)
+	var no_way: Array[String] = []
+	var space := world.get_world_3d().direct_space_state
+	var body_shape := SphereShape3D.new()
+	body_shape.radius = 0.3
+	var fire_ring: Array[Vector3] = []
+	for k in 8:
+		fire_ring.append(pit * Vector3(1, 0, 1) + Vector3(cos(k * TAU / 8.0), 0, sin(k * TAU / 8.0)) * 1.8)
+	var ways: Array[Vector3] = [Vector3(-14, 0, 0), Vector3(14, 0, 0), Vector3(0, 0, 14.5), Vector3(9.2, 0, -9.2)]
+	for to: Vector3 in fire_ring + ways:
+		var walk := NavigationServer3D.map_get_path(hall_map, spawn - world.global_position, to, true)
+		var ends := Vector3.INF if walk.is_empty() else walk[-1] - to
+		if Vector2(ends.x, ends.z).length() > 0.7:
+			no_way.append("%s %.1f" % [to, Vector2(ends.x, ends.z).length()])
+			continue
+		for i in range(1, walk.size()):   # (a ball at knee height rolled along it: nothing solid the floor map missed)
+			var roll := PhysicsShapeQueryParameters3D.new()
+			roll.shape = body_shape
+			roll.transform.origin = world.global_position + walk[i - 1] + Vector3.UP * 0.55
+			roll.motion = walk[i] - walk[i - 1]
+			roll.collision_mask = 1
+			roll.exclude = [walker.get_rid()]
+			if space.cast_motion(roll)[0] < 1.0:
+				no_way.append("%s bumps at %s" % [to, walk[i - 1]])
+				break
+	NavigationServer3D.free_rid(hall_floor)
+	NavigationServer3D.free_rid(hall_map)
+	_check(no_way.is_empty(), "you can walk round the campfire and on to every tunnel %s" % str(no_way))
 	# The corner pillars (0.28.3, owner: "i wanna make sure we can get behind them"): open floor behind each.
 	var behind_bad: Array[String] = []
 	for p: Vector2 in [Vector2(7.4, 7.4), Vector2(-8.4, -9.4)]:
@@ -4034,10 +4080,7 @@ func _section_hideout_world() -> void:
 	_check(JSON.stringify(Profile.loadout) == loadout_before and Profile.stash.stacks.size() == stash_before, "the range changes nothing in your loadout or stash")
 	# The toys (0.21.7): sit on the couch, darts, the radio, the bunks' lights.
 	var toys: HideoutToys = world.toys
-	var couch: Node3D = null
-	for node: Node3D in world.get_node("Level/Seats").get_children():
-		if node.position.x < -1.4 and (couch == null or node.position.z < couch.position.z):
-			couch = node
+	var couch: Node3D = world.get_node("Level/Seats/Seat12")   # (the TV couch: PetPaths.SEATS has the same names)
 	var by_couch := couch.global_position + Vector3(0, -couch.global_position.y + world.global_position.y + 0.05, -1.1)
 	walker.global_position = by_couch
 	walker.rotation = Vector3(0, PI, 0)   # (facing +z, at the couch)
