@@ -3032,6 +3032,7 @@ func _fill_trader() -> void:
 			_trader_rows.add_child(row)
 			var label := Label.new()
 			label.text = Traders.BOXES[box]["name"]
+			row.add_child(UiKit.picture(Traders.box_picture(box), Vector2(56, 40)))
 			HudStyle.style_label(label, 20, HudStyle.BRASS)
 			label.add_theme_font_override("font", HudStyle.spaced_font(20))
 			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
