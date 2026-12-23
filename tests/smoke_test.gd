@@ -9541,6 +9541,13 @@ func _section_old_bloxov() -> void:
 		and env.fog_depth_end == fog_end and env.fog_density == 1.0 and env.fog_sky_affect == 1.0
 		and (load(Look.current) as Look).environment.fog_mode != Environment.FOG_MODE_DEPTH,
 		"Frontlines: fog solid at %d m, sky too (the saved look stays clear)" % fog_end)
+	# (0.41.15) a piece of the map is drawn until all of it is behind the fog
+	var piece := MeshInstance3D.new()
+	piece.mesh = BoxMesh.new()
+	(piece.mesh as BoxMesh).size = Vector3(60, 0, 80)
+	main.add_child(piece)
+	_check(is_equal_approx(Look.fog_reach(fog_end, piece), fog_end + 51.0), "the fog hides a map piece only once all of it is behind it")
+	piece.free()
 	foggy.free()
 	var sniper: Scav = (load(SNIPER_SCENE) as PackedScene).instantiate()
 	var fogged_raid := SubViewport.new()

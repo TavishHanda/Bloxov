@@ -33,6 +33,7 @@ func _notification(what: int) -> void:
 		load_map(self, scene_path)
 		LoadingScreen.cover(self)
 	elif what == NOTIFICATION_READY:
+		Look.hide_behind_fog(self, get_node("Level"))
 		RaidPrep.release()   # (0.36.35: the raid has what was got ready for it now)
 	elif what == NOTIFICATION_EXIT_TREE:
 		RaidPrep.prepare_now(scene_path)   # (0.36.35: keep what this raid loaded for the next one)
