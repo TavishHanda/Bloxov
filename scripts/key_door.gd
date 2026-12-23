@@ -58,12 +58,13 @@ func _ready() -> void:
 		_swing = SWING
 	else:
 		_build_slab()
-	_face = CollisionShape3D.new()
-	var face_box := BoxShape3D.new()
-	face_box.size = Vector3(size.x, size.y, 0.4) if look == "vault" else Vector3(0.1, 0.1, 0.1)   # (the vault's collar)
-	_face.shape = face_box
-	_face.position = Vector3(0, size.y * 0.5, -0.26)
-	add_child(_face)
+	if look == "vault":        # (only its collar: a plain door had a little invisible block in front of it)
+		_face = CollisionShape3D.new()
+		var face_box := BoxShape3D.new()
+		face_box.size = Vector3(size.x, size.y, 0.4)
+		_face.shape = face_box
+		_face.position = Vector3(0, size.y * 0.5, -0.26)
+		add_child(_face)
 
 
 ## The vault door's frame and round door (on `_hinge`), drawn for a 2.4 m doorway and stretched to this one. False
@@ -152,7 +153,8 @@ func open() -> void:
 	if is_inside_tree() and not Engine.is_editor_hint():
 		WorldSounds.at(self, WorldSounds.HEAVY_DOOR, global_position + Vector3.UP, -2.0, 45.0)
 	_shape.set_deferred("disabled", true)
-	_face.set_deferred("disabled", true)
+	if _face != null:
+		_face.set_deferred("disabled", true)
 	collision_layer = 0
 	if is_inside_tree() and _hinge != null:
 		create_tween().tween_property(_hinge, "rotation:y", deg_to_rad(_swing), 1.4).set_trans(Tween.TRANS_SINE)

@@ -429,6 +429,8 @@ func _process(delta: float) -> void:
 			head.position.y = maxf(head.position.y, _swim_surface + SWIM_EYE_CLEAR - global_position.y)
 		# Prone, the eyes are in the lying body's head (0.25.26, owner): where others see it, ahead of your middle.
 		head.position.z = lerpf(head.position.z, prone_eye_z() if is_prone else 0.0, minf(delta * 10.0, 1.0))
+		if is_prone or is_vaulting():
+			_keep_eyes_inside()
 	_update_lean(delta)
 	if _meds_held >= 0.0:
 		if out_of_fight() or (_meds_by_key and not Input.is_action_pressed("hotbar_3")):
@@ -793,7 +795,7 @@ func throw_grenade(grid: GridInventory, stack: ItemStack) -> void:
 		return
 	_throw_cooldown_left = THROW_COOLDOWN
 	var forward := -camera.global_basis.z
-	var from := camera.global_position + forward * 0.5
+	var from := Grenade.hand_point(self, camera.global_position, camera.global_position + forward * 0.5)
 	var vel := forward * THROW_SPEED + Vector3.UP * THROW_LIFT + Vector3(velocity.x, 0, velocity.z) * 0.5
 	var online := Network.main.in_online_raid()
 	var grenade := Grenade.spawn(get_tree().current_scene, from, vel, not online)

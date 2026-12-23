@@ -36,6 +36,8 @@ var _cam_bob := Vector3.ZERO
 var _vault_tilt := 0.0
 
 var is_crouching := false
+## The room kept free round the camera by _keep_eyes_inside (m): its near plane's corners are 0.06 m from it.
+const EYE_ROOM := 0.1
 ## Lying prone (is_crouching stays true too, so everything quiet/steady about crouching applies).
 var is_prone := false
 ## Switching stance takes a moment, longer the more you spam it (0.40.84, owner picked it). Only what you press is
@@ -278,6 +280,24 @@ func add_kick(pitch_deg: float, yaw_deg: float) -> void:
 func _look(pitch: float, yaw: float) -> void:
 	rotate_y(yaw)
 	head.rotation.x = clampf(head.rotation.x + pitch, deg_to_rad(-89.0), deg_to_rad(89.0))
+
+
+## Lying down the eyes are ahead of your middle, and turning can swing them into a wall (you saw and shot out of its far
+## side); going over a ledge, a beam can hang lower than them. So they go no further from the body than a ball round the
+## camera gets (hitbox sweep, 2026-12-23).
+func _keep_eyes_inside() -> void:
+	var ball := SphereShape3D.new()
+	ball.radius = EYE_ROOM
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = ball
+	query.collision_mask = 1
+	query.exclude = [get_rid()]
+	var from := Vector3(0.0, minf(head.position.y, prone_eye_height if is_prone else 0.6), 0.0)
+	query.transform = Transform3D(Basis(), global_transform * from)
+	query.motion = global_basis * (head.position - from)
+	var free := get_world_3d().direct_space_state.cast_motion(query)[0]
+	if free < 1.0 and (is_prone or free > 0.0):   # (0 mid-vault: the ledge itself is beside your knees)
+		head.position = from.lerp(head.position, free)
 
 
 ## Screen shake. Amounts stack up to 1.0 and fade out.

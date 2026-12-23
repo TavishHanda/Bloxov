@@ -551,7 +551,8 @@ def lab_slab(m, row):
 
 
 def keel(m, row):
-    """The keel plate under the lab: only its bottom and ends are ever seen (from the sea)."""
+    """The keel plate under the lab: its bottom (from the sea) and, past the lab's own floors at the bow stairs and the
+    stern, its top: you walk on it there, and saw the sea bed through it (hitbox sweep, 2026-12-23)."""
     c, s = row["pos"], row["size"]
     if row.get("kind") == "deck_curve":
         import gen_riptide as G
@@ -559,8 +560,10 @@ def keel(m, row):
         bot = c[1] - s[1] / 2
         ha, hb = G.hull_half(za) - 0.25, G.hull_half(zb) - 0.25
         m.b.poly([(ha, bot, za), (hb, bot, zb), (-hb, bot, zb), (-ha, bot, za)], (0, -1, 0), "rip_hull_low", uv_world())
+        top = c[1] + s[1] / 2
+        m.b.poly([(-ha, top, za), (-hb, top, zb), (hb, top, zb), (ha, top, za)], (0, 1, 0), "rip_iron", uv_world())
         return
-    m.box(c, s, lambda n, mid, q: "rip_hull_low" if n[1] < -0.7 else None)
+    m.box(c, s, lambda n, mid, q: "rip_hull_low" if n[1] < -0.7 else ("rip_iron", uv_world(1.0)) if n[1] > 0.7 else None)
 
 
 def lining(m):

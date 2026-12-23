@@ -80,6 +80,14 @@ var on_hurt := Callable()
 var thrower: Node3D = null
 
 
+## Where a grenade leaves `body`'s hand: `at`, or just short of what's between the eyes and there (hitbox sweep,
+## 2026-12-23: thrown with your nose to a wall it started inside the wall, and its blast reached nobody).
+static func hand_point(body: CollisionObject3D, eyes: Vector3, at: Vector3) -> Vector3:
+	var hit := body.get_world_3d().direct_space_state.intersect_ray(
+		PhysicsRayQueryParameters3D.create(eyes, at, 1, [body.get_rid()]))
+	return at if hit.is_empty() else (hit.position as Vector3) - (at - eyes).normalized() * 0.1
+
+
 ## Throws a grenade into `world` from `from` at `vel`.
 static func spawn(world: Node, from: Vector3, vel: Vector3, real := true) -> Grenade:
 	var grenade := Grenade.new()

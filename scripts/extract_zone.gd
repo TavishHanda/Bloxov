@@ -9,6 +9,10 @@ signal extracted(zone: ExtractZone)
 @export var extract_time := 7.0
 ## Set: closed until the MapSwitch with this switch_id is thrown (Riptide's sub bay), never one of the random open ones.
 @export var needs_power := ""
+## Room over it (m) where there is a roof: the mast is made that much smaller (hitbox sweep, 2026-12-23: the staff
+## tunnel's stood up out of the paving above it). 0 = open sky.
+@export var headroom := 0.0
+const MAST_TOP := 5.95
 
 ## The dashed square painted round the zone, the mast's lamp (green open, red closed) and the beam from it.
 @onready var pad: Node3D = $Pad
@@ -26,6 +30,8 @@ static var _closed_material: StandardMaterial3D
 
 func _ready() -> void:
 	add_to_group("extracts")
+	if headroom > 0.0:
+		($Mast as Node3D).scale = Vector3.ONE * minf(headroom / MAST_TOP, 1.0)
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 

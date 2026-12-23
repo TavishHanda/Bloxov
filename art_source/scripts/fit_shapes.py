@@ -42,7 +42,7 @@ STRUCTURE = {
 }
 GROW = 0.3          # how far a piece's drawing may stand out of its box
 SOLID_FROM = 0.93   # the drawing stops this share of the lines through its box: solid all through
-ROUND = {"tank", "growth_tank", "pod_burst", "pod_crack", "pod_small", "pod_small_burst", "pod_small_dark", "duck", "tank_cap", "reel", "silo", "sub", "generator", "wagon", "canline", "cooker"}
+ROUND = {"engine", "cover7", "tank", "growth_tank", "pod_burst", "pod_crack", "pod_small", "pod_small_burst", "pod_small_dark", "duck", "tank_cap", "reel", "silo", "sub", "generator", "wagon", "canline", "cooker"}
 HEAD_ROOM = 2.1     # overhead() leaves out what hangs lower than this over a floor
 THICK_GLASS = {"pod_crack", "pod_small_dark"}     # (Site Zero's dead tanks: without it you walked and shot through them)
 SEE_MATS = ("glass", "water", "decal", "cloth", "rope", "cable", "wire", "chain")
@@ -205,7 +205,8 @@ def fit(name, cells):
     lo, hi = tris.min(1), tris.max(1)
     for r in rows:                            # (the ship's rails, engines and ballast tanks are plain "rust" boxes)
         if not r["kind"] and r["colour"] == "rust":
-            r["fit"] = "rust"
+            # (the big ones, hitbox sweep 2026-12-23: as "open" their boxes stopped people up to 0.7 m off the drawing)
+            r["fit"] = "engine" if min(r["size"]) > 2.0 else "rust"
         elif r["kind"] and r["kind"] not in STRUCTURE and not walked(r):
             r["fit"] = r["kind"]
     fitted = [i for i, r in enumerate(rows) if r["solid"] and r.get("fit")]

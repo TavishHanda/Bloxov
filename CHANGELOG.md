@@ -7,6 +7,37 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.41.8 (Solid ground)
+The owner (2026-12-22): "do a big sweep of those two maps for any hitboxes, any inconsistencies in the map ... I don't want you to
+check the same stuff". Five kinds of checks the older sweeps never did, on Riptide and the park: a real player walked, jumped and vaulted
+over all of both maps, lay down at walls, threw grenades, and every container, switch, door and extract was compared with its drawing.
+
+**Holes and ways out**
+- The park's staff tunnel had no floor under its stairs' top landing: you fell out of the world there.
+- Riptide's edge wall could be climbed from a container, and past it you fell off the map. An invisible wall goes on up, as in the park.
+- You walked on nothing at both ends of Riptide's lab (the sea bed showed through), and the bridge tower's lowest stairs were
+  drawn up to 0.9 m under where you walked. Both are drawn where they are solid now.
+
+**Getting stuck**
+- 35 crates, lockers and chests stood off a wall by less than a body's width: jump in and you were wedged, or put out on the
+  roof. They stand against the wall now (`LOOT_NUDGE`, checked by `tools/loot_slots.gd`), and getting unstuck looks for a floor on
+  your own level first (`BoxMap.free_spot`). The same for the hotel lobby's armchairs, a pipe stack on the quay and some drums.
+- The ship's engines and the cable drums on the quay stop you where they're drawn, not up to 0.7 m off.
+
+**Seeing and shooting**
+- Lying down and turning to a wall put your eyes in it: you saw, and shot, out of its far side. They stay on your side now.
+- Vaulting under a beam ducks your view under it instead of through it.
+- A grenade thrown with your nose to a wall went off inside the wall and hurt nobody. It starts on your side of it now.
+- Bullets fly on out of the park instead of leaving marks in the air at its edge. A small invisible block by the impound door is gone.
+
+**Looks and sound**
+- The power switches (sub bay, lifeboat, pilot boat, monorail) are a control box with a lever on a post, solid to players. They
+  were plain yellow blocks hanging in the air.
+- Extract masts fit under their roofs: the staff tunnel's stuck up out of the ground above it. The lifeboat's painted square is on its deck.
+- Steel decks, the lab and paving sound like metal and concrete on both maps, not earth. Chests' lids open clear of the wall.
+- The map shows THE WORKS when you're down in it, as it does for Riptide's decks.
+- Net version 62 (both maps' shapes).
+
 ## 0.41.5 (Man down)
 The last of three updates from the whole-AI review (owner, 2026-12-23). After this the AI is locked: only aim and burst numbers
 change unless the owner asks.

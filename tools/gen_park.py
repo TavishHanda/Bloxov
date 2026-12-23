@@ -434,6 +434,18 @@ def boxes_meta_kind(kind):
     box_meta[-1][1] = kind
 
 
+# (hitbox sweep, 2026-12-23) How far (x, z) these containers move when the scene is written: each stood 0.45-0.78 m off a wall,
+# a slot narrower than a body (0.8 m): jump into it and you were wedged, or put out on the roof. Found by
+# tools/loot_slots.gd (it prints none when they are all shut).
+LOOT_NUDGE = {
+    "Hotel_Crate55": (-0.48, 0.0), "Hotel_Locker56": (0.73, 0.0), "GiftShop_Crate1": (0.0, -0.73),
+    "Tunnel_Crate2": (-0.68, 0.0), "Saloon_Crate1": (0.0, -0.73), "Arcade_Crate1": (0.0, 0.73),
+    "Grocery_Crate1": (0.0, -0.53), "Theater_Crate3": (0.0, -0.73), "KiddieLand_Crate1": (-0.73, 0.0),
+    "MiniGolf_Crate1": (0.0, -0.73), "GunStore_Locker2": (0.0, 0.76), "SkyWheel_Locker1": (0.6, 0.0),
+    "Offices_Crate3": (0.58, 0.0), "Changing_Locker1": (0.0, 0.45),
+}
+
+
 def add_loot(place, kind, u, y, v, yaw=0.0, table=None, look=None):
     """A loot spot. `look` (park round 2, as Riptide's LOOT_LOOKS) names the container's model from
     LootContainer.LOOKS (filing, kitchen, toolbox...): its front faces -v at yaw 0 (back to a wall on its +v side),
@@ -609,9 +621,11 @@ def _stairwell(u0, v0, levels, doors, colour, roof, flip):
     # (park sweep, 2026-12-22, owner: "no textured place ... you can just walk through and there's nothing") the half of
     # the lowest storey no flight comes down in: under the ground it needs a floor of its own (the staff tunnel's hut
     # had none), and the top landing gets a rail where it ends over the open bay.
+    # (hitbox sweep, 2026-12-23) ...and right under the upper landing and the flight: that end had been left out, so you
+    # fell out of the world there.
     if levels[-1] < -0.5:
-        w0, w1 = (u0 + 4.2, u1) if len(levels) % 2 == 0 else (u0, u0 + 3.8)
-        box(w0, levels[-1] - SLAB_T, v0 + 3.0, w1, levels[-1], v1 - 3.0, "concrete", kind="landing")
+        w0, w1 = (v0, v1 - 3.0) if len(levels) % 2 == 0 else (v0 + 3.0, v1)
+        box(u0, levels[-1] - SLAB_T, w0, u1, levels[-1], w1, "concrete", kind="landing")
     box(u0 + 4.2, levels[0], v0 + 2.8, u1 - WALL_T / 2, levels[0] + 1.1, v0 + 3.0, "metal", kind="stair_rail")
     top, bottom = levels[0] + 3.2, levels[-1] - SLAB_T
     box(u0 + 3.8, bottom, v0 + 3.0, u0 + 4.2, top, v1 - 3.0, colour, kind="stair_core")
@@ -1347,9 +1361,9 @@ def _hotel_ground():
         furn("fu_armchair", chair_u, vm, 0.85, 0.85, 0.95, chair_yaw)
         furn("fu_lamp", cu - 1.6 if chair_yaw > 0 else cu + 1.6, vm - 1.6, 0.45, 0.45, 1.6)
     for cu in (5.0, 25.0):
-        furn("fu_armchair", cu, 180.45, 0.85, 0.85, 0.95, 180.0)
+        furn("fu_armchair", cu, 180.3, 0.85, 0.85, 0.95, 180.0)
         furn("fu_low_table", cu, 182.0, 0.7, 0.7, 0.5)
-        furn("fu_armchair", cu, 183.55, 0.85, 0.85, 0.95, 0.0)
+        furn("fu_armchair", cu, 183.7, 0.85, 0.85, 0.95, 0.0)
     for u, v in ((4.6, 157.6), (25.4, 157.6), (4.6, 192.4), (25.4, 192.4)):
         furn("fu_plant", u, v, 0.6, 0.6, 1.4)
     furn("fu_chandelier", 15.0, 175.0, 1.4, 1.4, 0.7, y=4.0 - SLAB_T - 0.7, solid=False)   # under the bridge (looks only)
@@ -3873,11 +3887,13 @@ def outside():
         for step in range(3):
             f = 1 - step * 0.3
             obox(hu, height * step / 3 + height / 6, hv, width * f, height / 3, 260 * f, yaw, "hill", solid=False, kind="hill")
-    # Keep players in: an invisible wall over the fence, up past anything they can climb (not drawn, flag 2).
+    # Keep players in: an invisible wall over the fence, up past anything they can climb (not drawn). It stops
+    # people only (`bars`; hitbox sweep, 2026-12-23): bullets hit it and left their marks hanging in the sky.
     for u0, v0, u1, v1 in ((-0.4, -0.4, 0.2, M + 0.4), (M - 0.2, -0.4, M + 0.4, M + 0.4),
                            (-0.4, -0.4, M + 0.4, 0.2), (-0.4, M - 0.2, M + 0.4, M + 0.4)):
         x, z = G((u0 + u1) / 2, (v0 + v1) / 2)
-        _add((x, (LAKE_BED + 80) / 2, z, u1 - u0, 80 - LAKE_BED, v1 - v0, 0.0, 0.0, C["fence"], 2), "boundary")
+        _add((x, (LAKE_BED + 80) / 2, z, u1 - u0, 80 - LAKE_BED, v1 - v0, 0.0, 0.0, C["fence"], 3), "boundary")
+        bars.append((*boxes[-1][:6], 0.0))
 
 
 def terrain():
@@ -4108,6 +4124,10 @@ def write_models(owner):
     return origins, built, shape_boxes(owner, origins, out)
 
 
+# The room over the extracts under a roof (m): their masts are made to fit (ExtractZone.headroom).
+EXTRACT_ROOM = {"StaffTunnel": 3.2, "Monorail": 3.3}
+
+
 def write_scene():
     origins, built, drawn = write_models(assign_models())
     shown = sorted(built)
@@ -4174,6 +4194,9 @@ def write_scene():
                 f"transform = {xform(x, y, z, yaw)}", f"height = {fmt(height)}", f'metadata/place = "{place}"', ""]
     out += ['[node name="Loot" type="Node3D" parent="."]', ""]
     for name, kind, x, y, z, yaw, table, place, look in loot:
+        x, z = x + LOOT_NUDGE.get(name, (0, 0))[0], z + LOOT_NUDGE.get(name, (0, 0))[1]
+        if look == "chest":      # (its open lid leans back 8 cm past its box, into the wall)
+            x, z = x - 0.1 * math.sin(math.radians(yaw)), z - 0.1 * math.cos(math.radians(yaw))
         out += [f'[node name="{name}" parent="Loot" instance=ExtResource("{ids[kind]}")]',
                 f"transform = {xform(x, y, z, yaw)}", f'metadata/place = "{place}"']
         out += ([f'metadata/look = "{look}"'] if look else [])
@@ -4182,6 +4205,7 @@ def write_scene():
     for name, title, x, y, z, *power in extracts:
         out += [f'[node name="{name}" parent="Extracts" instance=ExtResource("2_extract")]',
                 f"transform = {xform(x, y, z)}", f'extract_name = "{title}"']
+        out += [f"headroom = {fmt(EXTRACT_ROOM[name])}"] if name in EXTRACT_ROOM else []
         out += ([f'needs_power = "{power[0]}"'] if power else []) + [""]
     out += ['[node name="PlayerSpawns" type="Node3D" parent="."]', ""]
     for i, (x, y, z) in enumerate(player_spawns):

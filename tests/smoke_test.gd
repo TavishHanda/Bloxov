@@ -18,7 +18,7 @@ extends SceneTree
 ## Every section, in the order they run.
 const SECTIONS: Array[String] = [
 	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam",
-	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
+	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "map_holes", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
 	"sound", "sound_polish", "netlock", "web_packs", "web_engine", "raid_prep",
@@ -715,6 +715,71 @@ func _section_stealth() -> void:
 	await create_timer(player.stamina_regen_delay + 2.0).timeout
 	_check(player.stamina > 20.0, "stamina regenerates (%.0f)" % player.stamina)
 	player.noise_made.disconnect(on_noise)
+
+
+## The hitbox sweep of Riptide and the park (2026-12-23): the holes and see-through spots it found stay shut.
+func _section_map_holes() -> void:
+	var up := Vector3(0, 1000, 0)          # (each map's blocks alone, far over the test map)
+	for which: String in ["riptide", "park"]:
+		var map := (load("res://scenes/maps/%s.tscn" % which) as PackedScene).instantiate()
+		var blocks := map.get_node("Level/Blocks") as BoxMap
+		blocks.owner = null
+		blocks.get_parent().remove_child(blocks)
+		blocks.position += up
+		main.add_child(blocks)
+		await physics_frame
+		await physics_frame
+		var space := player.get_world_3d().direct_space_state
+		var ray := func(from: Vector3, to: Vector3, mask: int) -> Dictionary:
+			return space.intersect_ray(PhysicsRayQueryParameters3D.create(from + up, to + up, mask))
+		var held := 0
+		for y: float in [7.0, 20.0, 50.0]:
+			for out: Vector3 in [Vector3(-1, 0, 0), Vector3(0, 0, -1), Vector3(0, 0, 1)]:
+				var from := Vector3(-150, y, 0) if out.x != 0.0 else Vector3(-100, y, 178.0 * out.z)
+				held += 1 if not ray.call(from, from + out * 60.0, BoxMap.BARS_LAYER).is_empty() else 0
+		_check(held == 9, "%s: nobody gets over its edge from up high (%d of 9 lines stopped)" % [which, held])
+		if which == "park":
+			_check(ray.call(Vector3(-150, 60, 0), Vector3(-250, 60, 0), 1).is_empty(), "...and a shot flies on out of the park")
+			var solid := 0
+			for x: float in [-19.0, -16.0, -13.0]:
+				for z: float in [-33.0, -32.0, -31.2]:
+					var hit: Dictionary = ray.call(Vector3(x, -3.0, z), Vector3(x, -9.0, z), 1)
+					solid += 1 if not hit.is_empty() and absf(hit.position.y - 996.0) < 0.05 else 0
+			_check(solid == 9, "the staff tunnel's stairs have a floor right under the top landing (%d of 9)" % solid)
+		blocks.free()
+		map.free()
+	# A room of our own: floor, a wall 0.3 m thick, a roof, and a crate 0.7 m from a wall.
+	var room := BoxMap.new()
+	room.colors = PackedColorArray([Color.GRAY])
+	room.boxes = PackedFloat32Array([
+		0, 999.5, 0, 20, 1, 20, 0, 0, 0, 1, 0, 1001.5, -5, 20, 3, 0.3, 0, 0, 0, 1, 0, 1003.1, 0, 20, 0.2, 20, 0, 0, 0, 1,
+		-5, 1000.4, 3, 1, 0.8, 1, 0, 0, 0, 1, -5, 1001.5, 4.35, 20, 3, 0.3, 0, 0, 0, 1])
+	main.add_child(room)
+	await physics_frame
+	await physics_frame
+	var out := BoxMap.free_spot(player, Vector3(-5, 1000.1, 3.85), 0.4, 1.8)
+	_check(out.y < 1001.0 and out.z < 4.0, "wedged beside a crate you're put by it or on it, not on the roof (%s)" % out)
+	var eyes := Vector3(0, 1001.6, -4.45)
+	var hand := Grenade.hand_point(player, eyes, eyes + Vector3(0, 0, -0.5))
+	_check(hand.z > -4.85 and Grenade.hand_point(player, eyes, eyes + Vector3(0, 0, 0.5)).z > -4.0,
+		"a grenade thrown with your nose to a wall starts on your side of it (z %.2f)" % hand.z)
+	player.teleport_to(Vector3(0, 1000.02, -4.42))
+	player.rotation.y = PI * 0.5
+	await physics_frame
+	player.set_prone(true)
+	await create_timer(0.5).timeout
+	for i in 15:
+		player.look_by(0.0, -PI / 30.0)
+		await physics_frame
+	await create_timer(0.6).timeout
+	_check(player.is_prone and player.camera.global_position.z > -4.85,
+		"lying down and turning to a wall, your eyes stay on your side of it (z %.2f)" % player.camera.global_position.z)
+	player.set_prone(false)
+	player.set_crouching(false)
+	await create_timer(0.6).timeout
+	room.free()
+	player.teleport_to(START_SPOT)
+	await physics_frame
 
 
 ## Stuck inside something (0.19.4, owner: a friend vaulted into a dirt bank and couldn't get out): map collision is

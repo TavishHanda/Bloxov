@@ -29,6 +29,8 @@ const LAYERS := {
 		{"name": "ENGINE ROOM DECK", "rect": [210.0, 76.0, 246.0, 290.0], "y0": -10.0, "y1": -6.0},
 		{"name": "SITE ZERO", "rect": [210.0, 76.0, 246.0, 290.0], "y0": -60.0, "y1": -10.0},
 	],
+	# The park's underground (0.40.92; hitbox sweep, 2026-12-23): x -75..12, z -160..-20 in the world.
+	"The Park": [{"name": "THE WORKS", "rect": [105.0, 20.0, 192.0, 160.0], "y0": -12.0, "y1": -1.5}],
 }
 const LAYER_TINT := Color("c9b27a")
 ## Map metres shown when the raid has no map data (the test map).
