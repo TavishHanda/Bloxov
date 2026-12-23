@@ -9719,6 +9719,18 @@ func _section_old_bloxov() -> void:
 	var third := glass._pane_transform(2)
 	var hit_panes := BoxMap.break_window_along(glass, third.origin + third.basis.z * 0.3, third.origin - third.basis.z * 0.3, false)
 	_check(hit_panes == 2 and broken_sent == [1, 2], "a pane an AI's shot breaks is sent to the raid (%s)" % [broken_sent])
+	# A grenade smashes the pane it hits and flies on (0.41.11, owner), and the raid is told; a player's own copy, which
+	# only shows it, breaks theirs as well.
+	for real: bool in [true, false]:
+		var n := 3 if real else 4
+		var at := glass._pane_transform(n)
+		var frag := Grenade.spawn(world.raid, at.origin + at.basis.z * 0.3, -at.basis.z * 14.0, real)
+		for i in 4:
+			frag._physics_process(1.0 / 60.0)
+		var past := (frag.global_position - at.origin).dot(-at.basis.z)
+		frag.free()
+		_check(not glass.pane_whole(n) and past > 0.3 and broken_sent.back() == n,
+			"a grenade (%s) smashes a window and flies on in (%.2f m past it)" % ["the server's" if real else "a player's own copy", past])
 	# A shot in one window and out of another breaks both.
 	var two := BoxMap.new()
 	two.window_panes = PackedFloat32Array([0, 1, 0, 1, 1, 0, 0, 1, -4, 1, 1, 0])

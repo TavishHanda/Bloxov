@@ -113,6 +113,9 @@ func _physics_process(delta: float) -> void:
 	var step := velocity * delta
 	var space := get_world_3d().direct_space_state
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(global_position, global_position + step, 1))
+	# Window panes on the way smash and it flies on (owner, 2026-12-23). Every copy flies the same way and breaks its own
+	# game's pane; the server's tells the raid, so nothing's reported from here.
+	BoxMap.break_window_along(self, global_position, global_position + step if hit.is_empty() else hit.position, false)
 	if hit.is_empty():
 		global_position += step
 		rotate_x(delta * 9.0)

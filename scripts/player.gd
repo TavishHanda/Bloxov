@@ -796,6 +796,7 @@ func throw_grenade(grid: GridInventory, stack: ItemStack) -> void:
 	_throw_cooldown_left = THROW_COOLDOWN
 	var forward := -camera.global_basis.z
 	var from := Grenade.hand_point(self, camera.global_position, camera.global_position + forward * 0.5)
+	BoxMap.break_window_along(self, camera.global_position, from)   # (thrown with your nose to the glass)
 	var vel := forward * THROW_SPEED + Vector3.UP * THROW_LIFT + Vector3(velocity.x, 0, velocity.z) * 0.5
 	var online := Network.main.in_online_raid()
 	var grenade := Grenade.spawn(get_tree().current_scene, from, vel, not online)
