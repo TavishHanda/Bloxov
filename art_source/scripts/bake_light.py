@@ -116,6 +116,15 @@ def _grid_size(pts):
 SAME = 0.002        # light values closer than this count as equal (the colours are stored as 8-bit)
 
 
+def _num(v):
+    return np.array(v) if isinstance(v, tuple) else v
+
+
+def _far(d):
+    """How far apart two lights are (a light is one number, or r, g, b: the hideout's lamps have a colour)."""
+    return abs(d) if np.ndim(d) == 0 else float(np.abs(d).max())
+
+
 def _merge(pts, uvs, grid, light):
     """The cells of a cut quad joined back into bigger rectangles wherever the light doesn't change across them
     (2026-11-23, fewer triangles, same picture): a rectangle is kept whole when its light over the cells' corners is
@@ -126,13 +135,13 @@ def _merge(pts, uvs, grid, light):
 
     def at(arr, s, r):
         return tuple((arr[0] * (1 - s) * (1 - r) + arr[1] * s * (1 - r) + arr[2] * s * r + arr[3] * (1 - s) * r).tolist())
-    val = [[light(at(p, i / nu, j / nv)) for j in range(nv + 1)] for i in range(nu + 1)]
+    val = [[_num(light(at(p, i / nu, j / nv))) for j in range(nv + 1)] for i in range(nu + 1)]
 
     def flat(i0, i1, j0, j1):       # the light over vertices i0..i1 x j0..j1 is a plane (the GPU gives it exactly)
         base = val[i0][j0]
         du = (val[i1][j0] - base) / (i1 - i0) if i1 > i0 else 0.0
         dv = (val[i0][j1] - base) / (j1 - j0) if j1 > j0 else 0.0
-        return all(abs(val[a][b] - (base + du * (a - i0) + dv * (b - j0))) < SAME
+        return all(_far(val[a][b] - (base + du * (a - i0) + dv * (b - j0))) < SAME
                    for a in range(i0, i1 + 1) for b in range(j0, j1 + 1))
     used = [[False] * nv for _ in range(nu)]
     out = []
@@ -197,7 +206,7 @@ def bake(builder, rows):
     cut = []                                   # per face: its pieces, and (nu, nv) when cut into a grid
     for face, uv, m, n, g, keys in zip(builder.faces, builder.uvs, builder.mats, builder.normals, groups, corner_keys):
         pts = [builder.verts[i] for i in face]
-        if g is not None or min(cache[k] for k in keys) > 0.995:
+        if g is not None or min(np.min(cache[k]) for k in keys) > 0.995:
             cut.append(([(pts, uv)], None))
         else:
             pieces = _split(pts, uv)
@@ -223,7 +232,7 @@ def bake(builder, rows):
     _resolve(cache, lo, hi)
     builder.verts, builder.faces, builder.uvs, builder.mats, builder.normals = verts, faces, uvs, mats, normals
     builder.groups = gs
-    builder.colors = [[(cache[k],) * 3 for k in ks] for ks in keys]
+    builder.colors = [[cache[k] if isinstance(cache[k], tuple) else (cache[k],) * 3 for k in ks] for ks in keys]
 
 
 def _resolve(cache, lo, hi):

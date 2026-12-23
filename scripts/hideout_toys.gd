@@ -14,7 +14,7 @@ const SWITCH_CLACK := preload("res://audio/world/switch.wav")
 const DARTS_FOV := 45.0      # zoomed in a little at the line, so the board's easier to see
 const SEAT_REACH := 1.5
 const SEATED_EYE := 0.72       # how far above the seat your eyes are, sitting
-const LIGHTS_ON_ENERGY := 0.9  # (the hideout's ambient light, HideoutWorld._ready)
+const LIGHTS_ON_ENERGY := Look.HIDEOUT_LIGHT
 const LIGHTS_OFF_ENERGY := 0.12
 const LIGHTS_FADE := 2.5       # how quickly the bunks go dark (per second)
 
@@ -43,11 +43,13 @@ var flicker := 1.0   # (HideoutWar: the lights dip when a shell lands up top)
 var _glows: MultiMeshInstance3D
 var _tv_light: OmniLight3D
 var _bunk_light: OmniLight3D
+var _lamp_glow: Node   # (HideoutGlow, in the level)
 
 
 func setup(level: Node3D, who: HideoutWalker, env: Environment) -> void:
 	walker = who
 	environment = env
+	_lamp_glow = level.get_node_or_null("Glow")
 	var board := level.get_node_or_null("Dartboard") as Node3D
 	if board != null:
 		darts_game = DartsGame.new()
@@ -307,6 +309,8 @@ func _update_dark(delta: float) -> void:
 	_off = move_toward(_off, 0.0 if lights_on else 1.0, LIGHTS_FADE * delta)
 	if environment != null:
 		environment.ambient_light_energy = lerpf(LIGHTS_ON_ENERGY, LIGHTS_OFF_ENERGY, _off) * flicker
+	if _lamp_glow != null:   # (the glow round the bulbs goes with the lights; the campfire burns on)
+		_lamp_glow.call(&"set_lights", (1.0 - _off) * minf(flicker, 1.0) if _off > 0.0 or flicker != 1.0 else 1.0)
 	var on := _off > 0.01
 	if _glows != null:
 		_glows.visible = on
