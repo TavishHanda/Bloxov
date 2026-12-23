@@ -7,13 +7,13 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.41.7 (What's in the box?)
+## 0.41.9 (What's in the box?)
 Ming's boxes (owner, 2026-12-23: "add like an actual gearbox, like drawing of it" and an opening that is "more dopamine
 rewarding"; the odds are the owner's pick, "same value, less junk"). Prices are the same.
 - **New odds**: Gun Box 70% grey, 25% green, 5% blue (was 75/25/0), and every gun Ponta sells is in it: the Mutt, Viper, Hornet,
   Brawler, Jolt and Talon never were. Gear Box 75% green, 25% blue (as before). Loot Box 15/38/35/10/2, grey to gold (was
   30/30/25/12/3): half as much grey junk. Inside a rarity every item is equally likely, and new items join by themselves.
-  Boss guns and gear stay out. What comes out is worth about the same on average as before. Net version 62.
+  Boss guns and gear stay out. What comes out is worth about the same on average as before. Net version 63.
 - **Ming's screen shows the boxes**: a big picture of each (made from the same models that open), the lid lifts while you point
   at one, a bar split by how likely each rarity is, and every item or rarity that can be inside with its picture and chance.
   His boxes use the whole screen; the empty "sell to Ming" column is gone. Small pictures in the trader column beside the stash too.
@@ -23,6 +23,14 @@ rewarding"; the odds are the owner's pick, "same value, less junk"). Prices are 
 - About 2.6 s for a grey item and 3.8 s for a gold one before TAKE IT, and still one box at a time. No spinning reel, and the
   light never goes past what's really inside (STORE_RULES.md section 5). One soft flash, nothing strobes.
 - Tools: `tools/render_box_pictures.gd` (the pictures), `tools/make_box_sounds.py` (the sounds).
+
+## 0.41.8 (Leaner lab)
+- **Site Zero's lab holds less top loot** (owner, 2026-12-23, picked "trim the lab loot only"): one full lab run brought home
+  about $310k, over twice what Bon or Volt pay, and the halls alone about $92k without fighting Raijin. Raijin's room: legendary
+  valuables 25 -> 10, epic 35 -> 25. The lab halls: epic 10 -> 4, Exion Orders 12 -> 6, Military Chip 8 -> 4. A full run now
+  brings home about $277k and the halls about $73k (simulated, everything looted and got out alive).
+- The Formula ($100,000), Raijin's gear, NINE's files and every other place on every map are unchanged.
+- Net version up (loot changed).
 
 ## 0.41.6 (Big piles)
 - **Opening your inventory beside a big pile of dropped items no longer stalls the game** (owner, 2026-12-23: check the speed

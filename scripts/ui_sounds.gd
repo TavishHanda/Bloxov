@@ -7,7 +7,7 @@ const CLICK := preload("res://audio/ui/click.wav")
 const EQUIP := preload("res://audio/ui/equip.wav")
 const BUY := preload("res://audio/ui/buy.wav")
 const BOX := preload("res://audio/ui/box.wav")
-## Opening a box (0.41.7, tools/make_box_sounds.py): it lands, the light climbs a rarity, and what bursts out (by rarity).
+## Opening a box (0.41.9, tools/make_box_sounds.py): it lands, the light climbs a rarity, and what bursts out (by rarity).
 const BOX_DROP := preload("res://audio/ui/box_drop.wav")
 const BOX_STEP := preload("res://audio/ui/box_step.wav")
 const BOX_WINS: Array[AudioStream] = [preload("res://audio/ui/box_win_1.wav"), preload("res://audio/ui/box_win_2.wav"), preload("res://audio/ui/box_win_3.wav")]

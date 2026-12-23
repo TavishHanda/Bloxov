@@ -38,7 +38,7 @@ const LIST := {
 
 
 ## Ming's mystery boxes (0.16.2, owner): pay earned money, get one random item from the box, with every chance
-## shown before you buy (STORE_RULES.md section 5; never the premium currency). 0.41.7 (owner picked the odds): a box
+## shown before you buy (STORE_RULES.md section 5; never the premium currency). 0.41.9 (owner picked the odds): a box
 ## rolls a rarity from "tiers" (percent), then any item of its "kinds" in that rarity, all equally likely, so a new item
 ## joins its box by itself. Boss gear stays out: guns and gear have no "epic" tier, and "special" items never come from
 ## a box. "by_tier": the odds are listed per rarity instead of per item (the Loot Box has too many).

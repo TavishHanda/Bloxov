@@ -1,6 +1,6 @@
 class_name BoxCard
 extends PanelContainer
-## One of Ming's boxes on his screen (0.41.7, owner: "add an actual gear box, like a drawing of it"): its picture (the lid
+## One of Ming's boxes on his screen (0.41.9, owner: "add an actual gear box, like a drawing of it"): its picture (the lid
 ## lifts while you point at it), a bar split by how likely each rarity is, everything that can be inside with its
 ## chance, and the price. All of it is on the card, not behind a hover: phones have none, and the odds must show
 ## before you pay (STORE_RULES.md section 5).

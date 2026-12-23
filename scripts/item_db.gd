@@ -314,8 +314,8 @@ const PLACE_LOOT := {
 	"Galley": {"energy_drink": 15, "beans": 30, "water": 30, "ration": 10},
 	"EngineRoom": {"bolts": 15, "wires": 10, "fuel_can": 12},
 	"Workshop": {"bolts": 15, "wires": 10, "gunpowder": 6, "impound_key": 1},
-	"LabWing": {"med_supplies": 15, "medkit": 10, "intel_exion": 12, "mil_chip": 8, "hard_drive": 8, "gpu": 4, "cpu": 6, "epic": 10},
-	"LabCore": {"intel_exion": 12, "mil_chip": 10, "exion_medal": 6, "gpu": 4, "legendary": 25, "epic": 35, "armor_heavy": 8, "helmet_good": 8, "backpack_large": 6, "sniper": 4, "scope_8x": 3, "suppressor": 5, "tactical_grip": 3, "heavy_suppressor": 3, "drum_mag": 3,
+	"LabWing": {"med_supplies": 15, "medkit": 10, "intel_exion": 6, "mil_chip": 4, "hard_drive": 8, "gpu": 4, "cpu": 6, "epic": 4},
+	"LabCore": {"intel_exion": 12, "mil_chip": 10, "exion_medal": 6, "gpu": 4, "legendary": 10, "epic": 25, "armor_heavy": 8, "helmet_good": 8, "backpack_large": 6, "sniper": 4, "scope_8x": 3, "suppressor": 5, "tactical_grip": 3, "heavy_suppressor": 3, "drum_mag": 3,
 		"full_choke": 2, "talon": 1},   # (0.38.1, owner: the only place a Talon turns up in a raid, about 1 raid in 20)
 }
 

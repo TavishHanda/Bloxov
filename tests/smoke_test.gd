@@ -4741,7 +4741,7 @@ func _section_hideout() -> void:
 	_check(odds_ok and Traders.BOXES.keys().all(func(box: String) -> bool:
 		return Traders.BOXES[box]["tiers"].keys().all(func(rarity: String) -> bool: return not Traders.box_items(box, rarity).is_empty())),
 		"every Ming box has something in each of its rarities and its odds add up to 100%")
-	# 0.41.7 (owner): every gun Ponta sells is in the Gun Box, and nothing of a boss's is in any box.
+	# 0.41.9 (owner): every gun Ponta sells is in the Gun Box, and nothing of a boss's is in any box.
 	var in_guns: Array = Traders.box_odds("gun_box").map(func(entry: Array) -> String: return entry[2])
 	_check(Traders.stock("guns").all(func(entry: Array) -> bool: return ItemDB.kind(entry[0]) != "weapon" or entry[0] in in_guns)
 		and not "reaper" in in_guns and not "arclight" in in_guns, "the Gun Box holds every gun sold and no boss gun")
@@ -4791,7 +4791,7 @@ func _section_hideout() -> void:
 	hideout.open_trader("ming")
 	_check(hideout._trader_title.text == "MING" and hideout._trader_rows.get_child_count() == Traders.BOXES.size() * 2,
 		"Ming's tab shows each box with its odds")
-	# His own screen (0.41.7): a card per box with its picture, a line per entry of its odds, and the price.
+	# His own screen (0.41.9): a card per box with its picture, a line per entry of its odds, and the price.
 	hideout.open_trader_screen("ming")
 	for box: String in Traders.BOXES:
 		var card := hideout.find_child("BoxCard_" + box, true, false) as BoxCard

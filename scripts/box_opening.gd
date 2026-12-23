@@ -3,7 +3,7 @@ extends Control
 ## Opening one of Ming's boxes (0.40.87, owner: time between buys "to prevent spam and make it more natural"). Over the
 ## whole menu: the box drops in and rattles, the light inside climbs from grey to the rarity of what's in there (a note
 ## higher each step, so a rarer item takes longer and you hear it coming), then the lid flies open and it rises out,
-## then TAKE IT. (0.41.7, owner: "more dopamine rewarding": the drop, the climbing light, and a burst that gets bigger
+## then TAKE IT. (0.41.9, owner: "more dopamine rewarding": the drop, the climbing light, and a burst that gets bigger
 ## with the rarity.) About 2.6 s for a grey item and 3.8 s for a gold one, and no other box can be bought
 ## until it's taken. It only shows what already happened: the item is paid for and in your stash before the lid moves,
 ## so closing the game loses nothing.
