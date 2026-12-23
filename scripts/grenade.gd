@@ -20,8 +20,7 @@ const BOUNCE := 0.35
 ## AI within this many meters hear the blast.
 @export var noise_radius := 60.0
 
-## The nearest AI within radius x WARN_REACH shouts a warning this long before the blast (Sound update 0.20.4: a
-## sound only, they don't do anything different).
+## The nearest AI within radius x WARN_REACH shouts a warning this long before the blast (Sound update 0.20.4).
 const WARN_AT := 1.6
 const WARN_REACH := 1.6
 
@@ -117,6 +116,8 @@ func _physics_process(delta: float) -> void:
 	if speed > 1.5:
 		WorldSounds.at_soft(get_parent(), WorldSounds.GRENADE_BOUNCE, global_position,
 			WorldSounds.BOUNCE_DB - clampf((8.0 - speed) * 1.2, 0.0, 8.0), WorldSounds.BOUNCE_RANGE)
+	if deals_damage:
+		_tell_ai()
 	velocity = velocity.bounce(normal) * BOUNCE
 	if normal.y > 0.7 and velocity.length() < 1.2:
 		velocity = Vector3.ZERO
@@ -143,6 +144,18 @@ func explode() -> void:
 		_hurt_around(at)
 		RaidScope.call_all(self, &"enemies", &"hear_noise", [at, noise_radius])
 	queue_free()
+
+
+## Landed or bounced (0.41.3, owner): AI in its reach with nothing in between get away from it.
+func _tell_ai() -> void:
+	var space := get_world_3d().direct_space_state
+	var from := global_position + Vector3(0, 0.3, 0)
+	for node in RaidScope.nodes(self, &"enemies"):
+		if not node.has_method(&"notice_grenade"):
+			continue
+		var middle := (node as Node3D).global_position + Vector3(0, 0.9, 0)
+		if middle.distance_to(from) < radius + 1.0 and space.intersect_ray(PhysicsRayQueryParameters3D.create(from, middle, 1)).is_empty():
+			node.call(&"notice_grenade", self)
 
 
 func _warn() -> void:

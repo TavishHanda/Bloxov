@@ -17,7 +17,7 @@ extends SceneTree
 
 ## Every section, in the order they run.
 const SECTIONS: Array[String] = [
-	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam",
+	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam",
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
@@ -14109,6 +14109,181 @@ func _section_hurt() -> void:
 			break
 	_check(noticed, "a scav facing away hears your footsteps 5 m behind it, turns and spots you")
 	listener.queue_free()
+
+
+func _section_ai_reload() -> void:
+	# 0.41.3 (owner): AI run out of bullets: after a full magazine it stops about 2.5 s to reload, then fires again. Not
+	# bosses or snipers. In the open here (no cover close by).
+	player.teleport_to(Vector3(0, 0.1, -30))
+	player.health.heal(player.health.max_health)
+	var scav := _spawn(SCAV_SCENE, Vector3(0, 0.1, -14)) as Scav
+	_face_player(scav)
+	scav.shot_damage = 0
+	scav.never_cover = true
+	scav._alert(player.global_position)
+	scav._set_state(Scav.State.ENGAGE)
+	var shots := [0, 0]   # all, and while it reloads
+	scav.fired.connect(func(_end: Vector3) -> void:
+		shots[0] += 1
+		shots[1] += 1 if scav.is_reloading() else 0)
+	var mag := int(ItemDB.ITEMS.get(scav.carried_gun, {}).get("mag", 30))
+	var at_reload := -1
+	var reload_time := 0.0
+	var flagged := false
+	for i in 60 * 40:
+		await physics_frame
+		if scav.is_reloading():
+			if at_reload < 0:
+				at_reload = shots[0]
+			reload_time += 1.0 / 60.0
+			flagged = flagged or int(scav.net_capture()[2]) & Scav.NET_RELOAD != 0
+		elif at_reload >= 0 and shots[0] > at_reload:
+			break
+	_check(at_reload == mag, "a scav reloads after a full magazine (%d of %d shots)" % [at_reload, mag])
+	_check(absf(reload_time - Scav.RELOAD_TIME) < 0.2 and shots[1] == 0 and shots[0] > at_reload and flagged,
+		"for about 2.5 s without a shot (every screen is told), then it fires again (%.1f s)" % reload_time)
+	scav.queue_free()
+	for path: String in [BOSS_SCENE, SNIPER_SCENE, "res://scenes/boss_raijin.tscn", "res://scenes/boss_volt.tscn"]:
+		var foe := (load(path) as PackedScene).instantiate() as Scav
+		_check(not foe.reloads, "%s doesn't reload" % path.get_file())
+		foe.free()
+	# A sniper hit on its perch gets a shot off, then ducks and comes up somewhere else.
+	var sniper := _spawn(SNIPER_SCENE, Vector3(0, 0.1, 10)) as Scav
+	_face_player(sniper)
+	sniper.shot_damage = 0
+	sniper.home_center = sniper.global_position
+	sniper.home_radius = 3.0
+	sniper._alert(player.global_position)
+	await _frames(60)
+	sniper.health.take_damage(1, player.global_position)
+	var shown := sniper.global_position
+	var down := 0.0
+	var moved := 0.0
+	var strayed := 0.0
+	for i in 60 * 9:
+		await physics_frame
+		strayed = maxf(strayed, Vector2(sniper.global_position.x - sniper.home_center.x, sniper.global_position.z - sniper.home_center.z).length())
+		if sniper._cover_phase == Scav.Cover.HOLDING:
+			down += 1.0 / 60.0
+		elif down > 0.0 and sniper._cover_phase == Scav.Cover.NONE:
+			moved = Vector2(sniper.global_position.x - shown.x, sniper.global_position.z - shown.z).length()
+			break
+	_check(down >= 1.9 and down <= 4.1 and moved >= 1.0 and strayed <= 3.2,
+		"a sniper that's hit ducks for 2-4 s, then shows itself somewhere else on its perch (%.1f s, %.1f m)" % [down, moved])
+	sniper.queue_free()
+	await physics_frame
+
+
+func _section_ai_grenades() -> void:
+	# 0.41.3 (owner): AI run from a grenade that lands by them; a scav may freeze instead.
+	player.teleport_to(Vector3(0, 0.1, -40))
+	var runner := _spawn(RAIDER_SCENE, Vector3(0, 0.1, 5)) as Scav
+	var frozen := _spawn(SCAV_SCENE, Vector3(2, 0.1, 5)) as Scav
+	for ai: Scav in [runner, frozen]:
+		ai._wander_time = 99.0
+		ai._wander_dir = Vector3.ZERO
+	frozen.grenade_freeze = 1.0
+	_check(runner.grenade_freeze == 0.0 and runner.grenade_reaction < frozen.grenade_reaction, "Raiders react to a grenade faster than scavs and never freeze")
+	await _frames(3)
+	var from := runner.global_position
+	var stood := frozen.global_position
+	var grenade := Grenade.spawn(main, Vector3(1, 1.2, 5), Vector3(0, -2, 0))
+	var at := grenade.global_position
+	while is_instance_valid(grenade) and grenade.fuse > 0.1:
+		await physics_frame
+	var ran := runner.global_position.distance_to(from)
+	_check(ran > 3.0 and runner.global_position.distance_to(at) > 4.0, "a Raider runs from a grenade at its feet (%.1f m)" % ran)
+	_check(frozen.global_position.distance_to(stood) < 1.0, "a scav that freezes stays put")
+	await _frames(20)
+	_check(runner._grenade == null and runner.health.current > frozen.health.current, "the one that ran is hurt less, and both carry on")
+	runner.queue_free()
+	frozen.queue_free()
+	await physics_frame
+
+
+func _section_boss_styles() -> void:
+	# 0.41.4 (owner): Ace hunts (comes round your side), Orbit commands (keeps 20-35 m off), Bon and Raijin as they were.
+	# Same gun, health, damage and aim as before. Bloxov presses you up close and doesn't stay hidden long.
+	var got := {}
+	for who: String in ["boss", "boss_raijin", "boss_ace", "boss_orbit"]:
+		var b := (load("res://scenes/%s.tscn" % who) as PackedScene).instantiate() as Scav
+		got[who] = [b.circles, b.stand_off, [b.shot_damage, b.accuracy_near, b.accuracy_far, b.burst_size, b.loadout]]
+		b.free()
+	_check(got["boss_ace"][0] > 0.0 and got["boss_ace"][1] == Vector2.ZERO and got["boss_orbit"][0] == 0.0 and got["boss_orbit"][1] == Vector2(20, 35)
+		and ["boss", "boss_raijin"].all(func(w: String) -> bool: return got[w][0] == 0.0 and got[w][1] == Vector2.ZERO)
+		and got["boss_ace"][2] == got["boss"][2] and got["boss_orbit"][2] == got["boss"][2],
+		"Ace is the hunter, Orbit the commander, with Bon's gun, damage and aim")
+	player.teleport_to(Vector3(0, 0.1, -30))
+	var orbit := _spawn("res://scenes/boss_orbit.tscn", Vector3(0, 0.1, -20)) as Scav
+	_face_player(orbit)
+	orbit.shot_damage = 0
+	orbit.melee_damage = 0
+	orbit._alert(player.global_position)
+	await _frames(60 * 6)
+	var off := orbit.global_position.distance_to(player.global_position)
+	_check(off > 14.0 and off < 36.0, "10 m from you, Orbit backs off as he fights (%.0f m)" % off)
+	orbit.queue_free()
+	await physics_frame
+	var him := _spawn("res://scenes/bloxov_ai.tscn", Vector3(0, 0.1, -14)) as BloxovAI
+	him.shot_damage = 0
+	him._target = player
+	him._last_seen = player.global_position
+	him.state = Scav.State.ENGAGE
+	_check(him._presses(), "Bloxov presses a player close by like any AI PMC")
+	him._cover_phase = Scav.Cover.HOLDING
+	him._ambush_left = 9.0
+	him._unseen_time = BloxovAI.HIDE_MOST - 0.5
+	him._come_out()
+	var still_hid: bool = him._cover_phase == Scav.Cover.HOLDING and him._ambush_left > 0.0
+	him._unseen_time = BloxovAI.HIDE_MOST + 0.1
+	him._come_out()
+	_check(still_hid and him._cover_phase == Scav.Cover.NONE and him._ambush_left == 0.0, "and comes out after 4 s hidden")
+	him._cover_phase = Scav.Cover.HEALING
+	him._come_out()
+	_check(him._cover_phase == Scav.Cover.HEALING, "unless he's patching up")
+	him.queue_free()
+	await physics_frame
+
+
+func _section_ai_bodies() -> void:
+	# 0.41.5 (owner): a patrol that comes across one of its own dead stops, calls it out, looks around and is wary for 30 s,
+	# without learning where you are.
+	player.teleport_to(Vector3(0, 0.1, -60))
+	for node in main.get_tree().get_nodes_in_group(Scav.UNFOUND):
+		node.remove_from_group(Scav.UNFOUND)   # (bodies earlier tests left)
+	var dead := _spawn(SCAV_SCENE, Vector3(0, 0.1, 5)) as Scav
+	await _frames(3)
+	dead.health.take_damage(500, dead.global_position + Vector3(0, 0, 5))
+	await _frames(3)
+	_check(main.get_tree().get_nodes_in_group(Scav.UNFOUND).size() >= 1, "a scav that dies alone leaves a body nobody knows of")
+	var raider := _spawn(RAIDER_SCENE, Vector3(2, 0.1, -4)) as Scav
+	var scav := _spawn(SCAV_SCENE, Vector3(-2, 0.1, -4)) as Scav
+	var calls: Array[String] = []
+	scav.barked.connect(func(kind: String) -> void: calls.append(kind))
+	for ai: Scav in [raider, scav]:
+		ai._wander_time = 99.0
+		ai._wander_dir = Vector3.ZERO
+		ai.rotation.y = 0.0   # (their backs to it)
+	await _frames(60)
+	_check(scav.state == Scav.State.IDLE and calls.is_empty(), "with its back to the body it doesn't notice it")
+	for ai: Scav in [raider, scav]:
+		ai.rotation.y = PI
+	await _frames(45)
+	_check(scav.state == Scav.State.SEARCH and calls == ["man_down"] and scav._wary_left > 25.0,
+		"a scav that sees it stops, calls it out and is wary for 30 s (%s)" % [calls])
+	_check(raider.state == Scav.State.IDLE, "another side's body means nothing to a Raider")
+	for i in 60 * 8:
+		await physics_frame
+		if scav.state == Scav.State.IDLE:
+			break
+	await _frames(60)
+	_check(scav.state == Scav.State.IDLE and calls == ["man_down"], "it goes back to its patrol, and one body is found once")
+	raider.queue_free()
+	scav.queue_free()
+	for node in main.get_tree().get_nodes_in_group("loot_containers"):
+		if (node as Node3D).global_position.distance_to(Vector3(0, 0.1, 5)) < 2.0:
+			node.queue_free()
+	await physics_frame
 
 
 func _section_raiders() -> void:

@@ -191,6 +191,12 @@ enum State { IDLE, ALERT, ENGAGE, DEAD, INVESTIGATE, SEARCH }
 ## While it can see you it sends its men round your sides, one each way, every this many seconds.
 @export var orders_every := 0.0
 
+## (0.41.4, owner) The hunter, Ace: the chance that he comes round your side at the end of a rush instead of taking a break.
+@export_range(0.0, 1.0) var circles := 0.0
+## (0.41.4, owner) The commander, Orbit: stays between these distances from you (meters), backing off or coming on as he
+## fires, and leaves going in after you to his guards while he has any. 0 = off.
+@export var stand_off := Vector2.ZERO
+
 @export_group("Teamwork")
 ## Smarter fights (Scavs 2.0, owner: AI were "too dumb"). When it starts a fight it calls for help: unaware AI
 ## within this many meters jog over to where the fight is. 0 = never.
@@ -286,6 +292,19 @@ var shot_sound: AudioStream = GunSounds.DEFAULT_SHOT
 ## What the server tells players' games this is: which puppet scene they show (NetRaid.ENEMY_SCENES: 0 scav, 1 Raider,
 ## 2 sniper, 3 Bon, ...; each boss with a scene of its own has its own kind).
 @export var net_kind := 0
+
+@export_group("Bullets and grenades")
+## (0.41.3, owner) Stops to reload once its gun's magazine is empty (scav_fight.gd, RELOAD_TIME). Not bosses or snipers.
+@export var reloads := true
+## (0.41.3, owner) A sniper that ducks out of sight on its perch after a hit or two shots, and comes up somewhere else.
+@export var perch_ducks := false
+## (0.41.3, owner) How long it takes to react to a grenade landing by it (seconds), and the chance it freezes instead of
+## running. Scavs; Raiders, AI PMCs and bosses are quicker and never freeze.
+@export var grenade_reaction := 1.0
+@export_range(0.0, 1.0) var grenade_freeze := 0.33
+
+## (0.41.5, owner) On patrol it notices the body of one of its own (scav_senses.gd, _find_body). Not bosses, snipers or AI PMCs.
+@export var notices_bodies := true
 
 @export_group("Healing")
 ## Badly hurt (below this fraction of max health; scavs 30%, Raiders and Bon 40%) it plays safer: no pushing or

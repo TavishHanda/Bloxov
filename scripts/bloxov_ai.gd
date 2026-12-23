@@ -153,9 +153,23 @@ func _check_break_off() -> void:
 	pass
 
 
-## He has his own ways of using cover, ambushes and backing off, close up too.
-func _presses() -> bool:
-	return false
+## (0.41.4, owner: he hid from nearly every hit.) Close to a player he presses like any AI PMC: shoots back instead of
+## ducking from their shots, and doesn't stay out of sight longer than HIDE_MOST s (`_come_out`), ambushes included,
+## unless he's patching up.
+const HIDE_MOST := 4.0
+const OUT_FOR := 3.0
+
+
+func _come_out() -> void:
+	if (state != State.ENGAGE or _unseen_time < HIDE_MOST or _cover_phase == Cover.HEALING or _retreating or is_reloading()
+			or _nade_wind_up > 0.0 or not _presses()):
+		return
+	_ambush_left = 0.0
+	_ambush_rolled = true
+	if _cover_phase in [Cover.HOLDING, Cover.MOVING]:
+		_cover_phase = Cover.NONE
+		tactic = Tactic.NONE
+		_cover_cooldown_left = maxf(_cover_cooldown_left, OUT_FOR)
 
 
 ## He doesn't give up on someone he lost: the hunt is his job.
@@ -179,6 +193,7 @@ func _physics_process(delta: float) -> void:
 			_nade_wind_up = 0.0
 			_retreating = _retreating and _cover_phase == Cover.HEALING
 		_suit_distance()
+		_come_out()
 	super(delta)
 	if not puppet and state == State.SEARCH and _overlook != Vector3.INF:
 		var at := _overlook   # (there: watches the fight from here, then goes in)

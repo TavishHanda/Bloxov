@@ -558,6 +558,14 @@ func _try_flank(_to_target: Vector3, _dist: float, _side := 0.0, _longest := 30.
 	return false
 
 
+## A grenade up here (0.41.3): off to a lookout on another side.
+func notice_grenade(grenade: Grenade) -> void:
+	if tower_spots.is_empty():
+		super(grenade)
+	elif state != State.DEAD and not puppet and going_to == null:
+		_go_to(_lookout_away_from(grenade.global_position))
+
+
 func _on_damaged(amount: int, source_position: Vector3) -> void:
 	super(amount, source_position)
 	if puppet or health.is_dead:

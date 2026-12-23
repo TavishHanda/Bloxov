@@ -7,6 +7,39 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.41.5 (Man down)
+The last of three updates from the whole-AI review (owner, 2026-12-23). After this the AI is locked: only aim and burst numbers
+change unless the owner asks.
+- **Patrols notice bodies**: a scav, Raider, trooper or guard that comes across one of its own dead (18 m, in its view) stops,
+  calls it out, looks around, and is wary for 30 s, as are its friends close by (they spot you faster). It doesn't learn where
+  you are, and each body is found once. Bodies of ones that died beside friends in a fight don't count. Not bosses, sniper
+  scavs or AI PMCs.
+
+## 0.41.4 (Hunter and commander)
+The second of three updates from the whole-AI review (owner, 2026-12-23). No health, damage or aim changes.
+- **Ace is the hunter**: longer rushes, short breaks, and at the end of a rush he often comes round your side instead of pausing.
+- **Orbit is the commander**: stays 20 to 35 m off where there's room, backs away if you come closer, keeps firing at where you
+  ducked and sends his guards in more often. With no guards left he comes himself.
+- **Bloxov stops hiding so much**: within 35 m he shoots back instead of ducking from your shots, as AI PMCs have since 0.40.95,
+  and stays hidden 4 s at most unless he's healing. In 20 s test fights he's out of sight 8 s (was 15) and hurts you about as
+  much as an AI PMC (he hurt you less than a scav).
+- Test fights with their guards: Raijin is still the hardest, then Ace (as before), then Orbit, who hurts you about 40% less
+  than he did, from farther off.
+
+## 0.41.3 (Reloading!)
+The first of three updates from the whole-AI review (owner, 2026-12-23: "Everything here is good ... continue on with the
+plan"). No health, damage or aim changes.
+- **Sniper scavs duck.** Hit, one gets a shot off (within 1.5 s), then goes out of sight on its perch for 2-4 s and comes up
+  somewhere else; the same after two shots from one spot. No scope glint while it kneels. In 25 s of being shot at it's in view
+  about 12.5 s (was 22.8) and fires about 4 shots (was 7).
+- **Everyone runs from grenades** once one lands by them: out of its reach or behind a wall, then they fight on from there.
+  Raiders, AI PMCs and bosses react in about 0.5 s, scavs in about 1 s, and 1 scav in 3 freezes. Volt goes to the other side
+  of his tower. They used to only shout.
+- **Enemies reload** after a full magazine: about 2.5 s without a shot, behind cover if there's some a few steps away, with a
+  sound and the hand movement. They don't rush you with an empty gun. Not bosses or sniper scavs. In 20 s test fights Raiders
+  and AI PMCs hurt you about a quarter less (48 fights each, noisy).
+- Online the server tells screens about a reload in the AI's flags (`Scav.NET_RELOAD`); the net version stays the same.
+
 ## 0.41.2 (Don't go yet)
 The owner (2026-12-22): "make it vary but balanced but all them leave past 5 mins, 5 mins is minimum". Before, most AI PMCs were
 gone by 5:00, because they went home as soon as their route was walked or their pockets were full.
