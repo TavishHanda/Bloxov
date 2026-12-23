@@ -72,6 +72,9 @@ LOOKS = {
     "volt": (dict(TOOLS, wide=10.6, high=17), "navy_dk", "hi_vis", "hi_vis", "hi_vis", ["pocket", "bolt", "cable"]),
 }
 SHAPE = {}
+# How big they are in the raid next to the sizes above (owner: "too big?"; a duffel was 1.2 m long), and a boss's.
+SIZE, BOSS_SIZE = 0.8, 0.88
+BOSSES = ("bon", "raijin", "ace", "orbit", "volt")
 
 
 def full(x):
@@ -252,8 +255,12 @@ def make(look):
     colour_in()
     join(k.parts[:body], "Bag")
     ob = join(lid, "Lid")
+    size = BOSS_SIZE if look in BOSSES else SIZE
+    for o in bpy.data.objects:
+        if o.type == "MESH":
+            o.data.transform(Matrix.Scale(size, 4))
     # Hinged along the back of the opening.
-    at = k.CONV @ Matrix.Translation(round_at(0, down) * k.U) @ k.CONV.inverted()
+    at = k.CONV @ Matrix.Translation(round_at(0, down) * k.U * size) @ k.CONV.inverted()
     ob.data.transform(at.inverted())
     ob.matrix_world = at
     for a in sys.argv[1:]:

@@ -7,8 +7,8 @@ extends Node3D
 const LAYER_WORLD := 1
 const LAYER_PROPS := 512
 ## Half the bag's length, and how far from its middle its weight rests.
-const HALF := 0.65
-const REST := 0.45
+const HALF := 0.55
+const REST := 0.36
 const MAX_DROP := 3.0
 const MAX_TILT := 42.0
 
@@ -66,7 +66,7 @@ func lie_down() -> void:
 	transform = best
 	var shape := bag.get_node_or_null("CollisionShape3D") as CollisionShape3D
 	if shape != null:
-		shape.transform = best * Transform3D(Basis.IDENTITY, Vector3(0, 0.24, 0))
+		shape.transform = best * Transform3D(Basis.IDENTITY, Vector3(0, 0.2, 0))
 
 
 ## The bag turned `turn` more: [its place in the container's space, how badly it lies there (0 = flat and free)].
