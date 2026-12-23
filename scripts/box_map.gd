@@ -62,6 +62,11 @@ const SURFACE_BY_COLOUR := {
 	"keydoor": SURFACE_METAL,
 	"road": SURFACE_CONCRETE, "pavement": SURFACE_CONCRETE, "concrete": SURFACE_CONCRETE, "bunker": SURFACE_CONCRETE,
 	"stone": SURFACE_CONCRETE, "lot": SURFACE_CONCRETE,
+	# Riptide's and the park's (hitbox sweep, 2026-12-23: steel decks, the lab and the paving all sounded like earth)
+	"hull": SURFACE_METAL, "steel": SURFACE_METAL,
+	"container_a": SURFACE_METAL, "container_b": SURFACE_METAL, "container_c": SURFACE_METAL,
+	"lab": SURFACE_CONCRETE, "labfloor": SURFACE_CONCRETE, "core": SURFACE_CONCRETE,
+	"paving": SURFACE_CONCRETE, "path": SURFACE_CONCRETE, "asphalt": SURFACE_CONCRETE,
 }
 ## Colours nobody stands on (tree tops, bushes, water, the map's edge).
 const SURFACE_SKIP := ["leaves", "bush", "water", "boundary"]
@@ -709,18 +714,28 @@ static func free_spot(body: CollisionObject3D, feet: Vector3, radius: float, hei
 	fit.shape = capsule
 	fit.collision_mask = 1 | 2 | 4 | BARS_LAYER
 	fit.exclude = [body.get_rid()]
-	for ring: float in [0.0, 0.6, 1.2, 2.0, 3.0, 4.0, 5.0]:
-		var sides := 1 if ring == 0.0 else 16
-		for k in sides:
-			var at := feet + Vector3(cos(TAU * k / sides), 0.0, sin(TAU * k / sides)) * ring
-			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 6.0, at + Vector3.DOWN * 3.0, 1,
-				[body.get_rid()]))
-			if hit.is_empty() or (hit.normal as Vector3).y < 0.7 or hit_from_behind(hit, Vector3.DOWN):
-				continue
-			var spot: Vector3 = hit.position + Vector3.UP * 0.05
-			fit.transform = Transform3D(Basis(), spot + Vector3.UP * (height * 0.5 + 0.05))
-			if space.intersect_shape(fit, 1).is_empty() and not inside_solid(body, spot + Vector3.UP * 0.3):
-				return spot
+	# (hitbox sweep, 2026-12-23) First a floor on your own level that nothing stands between you and: looked for from 6 m
+	# up only, the way out of a slot beside a crate was the building's roof. Then, and for a body buried in something, what's on top.
+	var waist := feet + Vector3.UP * minf(1.0, height * 0.5)
+	var buried := inside_solid(body, waist)
+	for up: float in ([6.0] if buried else [1.0, 6.0]):
+		for ring: float in [0.0, 0.6, 1.2, 2.0, 3.0, 4.0, 5.0]:
+			var sides := 1 if ring == 0.0 else 16
+			for k in sides:
+				var at := feet + Vector3(cos(TAU * k / sides), 0.0, sin(TAU * k / sides)) * ring
+				if up < 6.0 and ring > 0.0:
+					var way := PhysicsRayQueryParameters3D.create(waist, at + Vector3.UP * (waist.y - feet.y), 1 | BARS_LAYER,
+						[body.get_rid()])
+					if not space.intersect_ray(way).is_empty():
+						continue
+				var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * up, at + Vector3.DOWN * 3.0, 1,
+					[body.get_rid()]))
+				if hit.is_empty() or (hit.normal as Vector3).y < 0.7 or hit_from_behind(hit, Vector3.DOWN):
+					continue
+				var spot: Vector3 = hit.position + Vector3.UP * 0.05
+				fit.transform = Transform3D(Basis(), spot + Vector3.UP * (height * 0.5 + 0.05))
+				if space.intersect_shape(fit, 1).is_empty() and not inside_solid(body, spot + Vector3.UP * 0.3):
+					return spot
 	return feet
 
 

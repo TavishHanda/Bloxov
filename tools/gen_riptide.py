@@ -403,6 +403,19 @@ LOOT_LOOKS = {
 }
 DEFAULT_LOOK = {"crate": "cargo_crate", "locker": "locker", "safe": "safe"}
 # name -> (x, z, yaw): where a container stands instead of where its room's code put it
+# (hitbox sweep, 2026-12-23) How far (x, z) these containers move when the scene is written: each stood 0.45-0.78 m off a wall,
+# a slot narrower than a body (0.8 m): jump into it and you were wedged, or put out on the roof. Found by
+# tools/loot_slots.gd (it prints none when they are all shut).
+LOOT_NUDGE = {
+    "Depot_Crate1": (-0.72, 0.0), "Offices_Crate2": (0.0, 0.58), "Offices_Crate5": (0.0, 0.58),
+    "Offices_Crate10": (0.58, 0.0), "Offices_Crate11": (-0.58, 0.0), "Garage_Crate1": (-0.43, 0.0),
+    "Shed_Crate1": (-0.68, 0.0), "Clinic_Crate2": (-0.73, 0.0), "Shed_Crate3": (0.0, -0.43),
+    "Shed_Crate4": (0.0, 0.43), "Garage_Crate2": (0.0, -0.43), "Shed_Crate5": (0.0, 0.43),
+    "Offices_Crate12": (0.0, -0.58), "EngineRoom_Locker2": (0.49, 0.0), "PumpRoom_Crate1": (0.39, 0.0),
+    "Workshop_Locker6": (0.49, 0.0), "Workshop_Crate7": (0.43, 0.0), "Officers_Crate2": (0.0, -0.58),
+    "Hold_Crate5": (0.12, 0.0), "Impound_Safe2": (-0.1, 0.0),
+    "Workshop_Crate4": (0.0, 0.43), "Shed_Crate2": (0.0, 0.43),
+}
 LOOT_SPOT = {
     "Depot_Crate1": (-140.55, -165.51, 180),
     "Offices_Locker1": (-141.53, -152.0, -90),
@@ -650,6 +663,10 @@ def quay():
         wall("z", -HALF + 0.5, -HALF, HALF, SHORE, 3.0, "concrete", t=0.6)
         for z in (-HALF + 0.5, HALF - 0.5):
             wall("x", z, -HALF, QUAY, SHORE, 3.0, "concrete", t=0.6)
+    # (hitbox sweep, 2026-12-23) the wall went up to y 5.5 only: from a container by it you could jump onto it and off
+    # the map. Nothing to see over it, so what goes on up stops people only (as the park's edge), never a shot.
+    for x0, z0, x1, z1 in ((-HALF, -HALF, -HALF + 0.8, HALF), (-HALF, -HALF, QUAY, -HALF + 0.8), (-HALF, HALF - 0.8, QUAY, HALF)):
+        bars.append(((x0 + x1) / 2, SHORE + 3.0 + 30.0, (z0 + z1) / 2, x1 - x0, 60.0, z1 - z0, 0.0))
     labels.append(("THE LANDING", -110, -2, 1))
     # the rail line inland: stopped freight trains (cover along the spawn side), a level crossing at the road
     with modeled("south_port", -90.0, 110.0), kinded("boxcar"):    # (art pass 4)
@@ -754,7 +771,7 @@ SOUTH_PROPS = [
     ("bench", -102.0, -98.8, 106.15, 106.85, 0.0, 0.9), ("tool_cab", -90.5, -88.5, 106.15, 106.85, 0.0, 1.8),
     ("shelves", -103.85, -103.25, 117.0, 121.0, 0.0, 2.1), ("drums", -88.0, -85.5, 122.4, 123.7, 0.0, 1.0),
     # the fab shed: racks of plate on the west wall, drums and crates in the east corners
-    ("shelves", -151.85, -151.25, 105.0, 109.5, 0.0, 2.1), ("drums", -123.0, -120.8, 104.3, 105.6, 0.0, 1.0),
+    ("shelves", -151.85, -151.25, 105.0, 109.5, 0.0, 2.1), ("drums", -122.3, -120.1, 104.3, 105.6, 0.0, 1.0),
     ("crates", -124.0, -121.5, 125.0, 127.5, 0.0, 1.4),
 ]
 SOUTH_CHAIRS = [("chair_w", -150.7, -40.5, 0.0), ("chair_w", -148.7, 75.0, 0.0), ("chair_n", -140.3, 73.2, 0.0),
@@ -1609,7 +1626,7 @@ def breakers():
         if (not any(a - 3.5 < z < b + 3.5 for a, b in keep_clear) and not any(abs(z - l) < 4.5 for l in legs)
                 and not any(abs(z - a) < 5.0 for a in apron)):
             if not -62.0 < z < -52.0:       # (0.41.0: under the fallen crane)
-                quay_cover(n, z)
+                quay_cover(n, z + (0.3 if n == 15 else 0.0))   # (n 15: 0.8 m from the next container, you got wedged)
             n += 1
             z += 11.0
         else:
@@ -2275,7 +2292,7 @@ def tower():
     wall("x", 84.0, TX1, SX1, DECK2, 1.0, "rust", t=0.12)
     wall("x", 99.0, TX1, SX1, DECK2, 1.0, "rust", t=0.12)
     box(SX1 + 0.4, DECK2 - 1.6, 86.5, SX1 + 3.2, DECK2 + 0.9, 96.5, "rust", kind="lifeboat", solid=False)
-    extracts.append(("Lifeboat", "LIFEBOAT", 64.0, DECK2, 91.5, "lifeboat"))
+    extracts.append(("Lifeboat", "LIFEBOAT", 63.7, DECK2, 91.5, "lifeboat"))
     switches.append(("LifeboatWinch", "lifeboat", "Lower the lifeboat", 65.3, DECK2 + 1.1, 97.6, 30.0))
     tower_props()
     # loot by room
@@ -2673,7 +2690,7 @@ def lab():
     add_loot("LabWing", "crate", 64.5, LAB2, 98.8, 180)
     # (0.40.96: the service deck and the stores. Last: NINE's files go by a spot's number, item_db.gd SPECIAL_FINDS)
     add_loot("LabWing", "crate", 64.6, LAB1, -72.5, -90)
-    add_loot("LabWing", "crate", 37.2, LAB1, 98.8, 180)
+    add_loot("LabWing", "crate", 36.65, LAB1, 99.46, 0)     # (in the corner; hitbox sweep: it faced the wall 0.8 m off)
 
     # ---- upstairs (LAB1): the dock (the moon pool comes in from the north, the sub bay east, the freight ramp
     # west), and the observation room over the hall's north end
@@ -2997,6 +3014,10 @@ def sea_planes():
 LOCKED_PLACES = {"Impound"}   # (loot behind a key door)
 
 
+# The room over the extracts under a roof (m): their masts are made to fit (ExtractZone.headroom).
+EXTRACT_ROOM = {"Boathouse": 4.3, "BowBoat": 1.9, "SubBay": 3.8}
+
+
 def write_scene():
     xs, zs, hs = terrain()
     subs, sea = sea_planes()
@@ -3045,6 +3066,8 @@ def write_scene():
             "shot_points = PackedVector3Array(" + ", ".join(v for p in shot_mesh[0] for v in p) + ")",
             "shot_indices = PackedInt32Array(" + ", ".join(str(i) for i in shot_mesh[1]) + ")",
             "colour_names = PackedStringArray(" + ", ".join(f'"{name}"' for name, _ in COLOURS) + ")",
+            # (the port's ground is drawn as paving: it sounds like it; 3 = BoxMap.SURFACE_CONCRETE)
+            f"floor_rects = PackedFloat32Array({fmt(-HALF)}, {fmt(-HALF)}, -29, {fmt(HALF)}, 3)",
             f"terrain_colour = {C['sand']}",
             'ground_material = ExtResource("12_ground")',
             "terrain_xs = PackedFloat32Array(" + ", ".join(fmt(x) for x in xs) + ")",
@@ -3068,6 +3091,7 @@ def write_scene():
     out += ['[node name="Loot" type="Node3D" parent="."]', ""]
     for name, kind, x, y, z, yaw, table, place in loot:
         x, z, yaw = LOOT_SPOT.get(name, (x, z, yaw))
+        x, z = x + LOOT_NUDGE.get(name, (0, 0))[0], z + LOOT_NUDGE.get(name, (0, 0))[1]
         look = LOOT_LOOKS[kind].get(place, DEFAULT_LOOK[kind])
         out += [f'[node name="{name}" parent="Loot" instance=ExtResource("{ids[kind]}")]',
                 f"transform = {xform(x, y, z, yaw)}", f'metadata/place = "{place}"', f'metadata/look = "{look}"']
@@ -3082,6 +3106,7 @@ def write_scene():
     for name, title, x, y, z, *power in extracts:
         out += [f'[node name="{name}" parent="Extracts" instance=ExtResource("2_extract")]',
                 f"transform = {xform(x, y, z)}", f'extract_name = "{title}"']
+        out += [f"headroom = {fmt(EXTRACT_ROOM[name])}"] if name in EXTRACT_ROOM else []
         out += ([f'needs_power = "{power[0]}"'] if power else []) + [""]
     out += ['[node name="PlayerSpawns" type="Node3D" parent="."]', ""]
     for i, (x, y, z) in enumerate(player_spawns):

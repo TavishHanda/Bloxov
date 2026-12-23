@@ -17,6 +17,8 @@ extends StaticBody3D
 @export var open_delay := 0.0
 
 const ALARM_GAP := 2.4
+## Its middle over the floor (m): the map generators put it there (tools/gen_riptide.py, gen_park.py `switches`).
+const HEIGHT := 1.1
 
 var used := false
 ## Seconds left until its extracts open (while open_delay runs).
@@ -24,20 +26,44 @@ var _wait_left := 0.0
 
 
 func _ready() -> void:
-	collision_layer = 8          # interactables
+	collision_layer = 8 | BoxMap.PROPS_LAYER   # interactables; solid to players, as furniture is
 	collision_mask = 0
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(0.5, 0.9, 0.7)
 	shape.shape = box
 	add_child(shape)
+	_draw()
+
+
+## The control box on its post (hitbox sweep, 2026-12-23: it was a plain yellow block hanging in the air). Its middle is
+## HEIGHT over the floor; a lever on both sides, since it is reached from either.
+func _draw() -> void:
+	const STEEL := Color(0.33, 0.35, 0.37)
+	const DARK := Color(0.16, 0.17, 0.18)
+	const YELLOW := Color(0.75, 0.6, 0.15)
+	const RED := Color(0.7, 0.16, 0.12)
+	_part(Vector3(0.44, 0.05, 0.6), Vector3(0, 0.025 - HEIGHT, 0), STEEL)      # the foot
+	_part(Vector3(0.16, HEIGHT - 0.4, 0.2), Vector3(0, (HEIGHT - 0.4) * 0.5 - HEIGHT, 0), STEEL)   # the post
+	_part(Vector3(0.44, 0.84, 0.64), Vector3.ZERO, YELLOW)                     # the box
+	_part(Vector3(0.5, 0.06, 0.7), Vector3(0, 0.42, 0), DARK)                  # its lid and bottom edge
+	_part(Vector3(0.5, 0.06, 0.7), Vector3(0, -0.42, 0), DARK)
+	for side: float in [-1.0, 1.0]:
+		_part(Vector3(0.02, 0.5, 0.4), Vector3(side * 0.225, 0.0, 0), DARK)    # the plate the lever turns on
+		_part(Vector3(0.025, 0.3, 0.05), Vector3(side * 0.24, 0.06, 0), STEEL)
+		_part(Vector3(0.03, 0.09, 0.14), Vector3(side * 0.237, 0.21, 0), RED)
+
+
+func _part(size: Vector3, at: Vector3, colour: Color) -> void:
 	var mesh := MeshInstance3D.new()
 	var bm := BoxMesh.new()
-	bm.size = box.size
+	bm.size = size
 	mesh.mesh = bm
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.75, 0.6, 0.15)
+	mat.albedo_color = colour
+	mat.roughness = 0.8
 	mesh.material_override = mat
+	mesh.position = at
 	add_child(mesh)
 
 

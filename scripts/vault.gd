@@ -98,6 +98,10 @@ static func _plan_at(body: CollisionObject3D, space: PhysicsDirectSpaceState3D, 
 			if not _fits(body, over, radius, radius * 2.0):
 				continue
 			duck = true
+		# (hitbox sweep, 2026-12-23: room to crouch over it isn't room for your eyes at standing height: they went
+		# through the beam over it, and you saw inside it)
+		elif not _fits(body, over, radius, stand_height):
+			duck = true
 		var move := _finish(body, space, feet, over, at, into, top, height, radius, stand_height, crouch_height, mantle_height)
 		if not move.is_empty():
 			move["duck"] = duck
