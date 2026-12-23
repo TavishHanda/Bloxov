@@ -9734,7 +9734,7 @@ func _section_old_bloxov() -> void:
 	var fog_end: float = RaidMap.FOG_END[MAP]
 	var env := (foggy.get_node("WorldEnvironment") as WorldEnvironment).environment
 	_check(foggy.get_meta(&"sight_fog", 0.0) == fog_end and env.fog_mode == Environment.FOG_MODE_DEPTH
-		and env.fog_depth_end == fog_end and env.fog_density == 1.0 and env.fog_sky_affect == 1.0
+		and env.fog_depth_end == fog_end and env.fog_density == 1.0 and _sky_hides_fog_edge(env)
 		and (load(Look.current) as Look).environment.fog_mode != Environment.FOG_MODE_DEPTH,
 		"Frontlines: fog solid at %d m, sky too (the saved look stays clear)" % fog_end)
 	# (0.41.16) a piece of the map is drawn until all of it is behind the fog
@@ -15355,6 +15355,15 @@ func _section_lost_close() -> void:
 	scav.queue_free()
 	wall.queue_free()
 	await physics_frame
+
+
+## Nothing out past the fog shows up against the sky: the fog covers the sky too, or the sky is painted the fog's colour up
+## past the rooftops (haze_sky.gdshader, 0.41.22).
+func _sky_hides_fog_edge(env: Environment) -> bool:
+	var painted := env.sky.sky_material as ShaderMaterial
+	if painted == null:
+		return env.fog_sky_affect == 1.0
+	return env.fog_sky_affect == 0.0 and env.fog_light_color.is_equal_approx(painted.get_shader_parameter("haze"))
 
 
 ## Look update (0.19): the raid wears the current look, and every saved look (the classic one included, the owner

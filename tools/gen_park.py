@@ -4157,7 +4157,7 @@ def write_scene():
             'metadata/map_name = "The Park"',
             spawner_meta(),
             'metadata/raid = {"raid_time": 720.0}',
-            'metadata/look = "res://assets/looks/late_afternoon.tres"',
+            'metadata/look = "res://assets/looks/sunset_park.tres"',
             minimap_meta(),
             "",
             '[node name="Level" type="Node3D" parent="."]', "",
