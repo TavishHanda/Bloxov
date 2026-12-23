@@ -97,13 +97,48 @@ func _place(item: GroundItem) -> void:
 				spot = [cell.x, cell.y, _spots[i][3]]
 			_spots.remove_at(i)
 			break
-	while spot.is_empty():
-		spot = grid.find_spot(stack.id)
-		if spot.is_empty():
-			grid.height += 1
+	if spot.is_empty():
+		spot = free_spot(grid, stack.id)
+		grid.height = maxi(grid.height, spot[1] + ItemDB.rotated_size(stack.id, spot[2]).y)
 	stack.set_spot(Vector2i(spot[0], spot[1]), spot[2])
 	grid.stacks.append(stack)
 	_items[stack] = item
+
+
+## Where `id` goes on the list, as [x, y, rotated]: the spot GridInventory.find_spot would give after growing the list
+## a row at a time until it gave one. Worked out in one go, because asking row by row stalled the game for a fifth of a
+## second when the inventory opened on a big pile (0.41.6).
+static func free_spot(list: GridInventory, id: String) -> Array:
+	var full := PackedInt32Array()   # one bit per taken cell, one number per row
+	for stack in list.stacks:
+		var rect := stack.rect()
+		while full.size() < rect.end.y:
+			full.append(0)
+		for y in range(rect.position.y, rect.end.y):
+			full[y] |= ((1 << rect.size.x) - 1) << rect.position.x
+	var best := []
+	var best_end := 0
+	for rotated: bool in [false, true]:
+		var spot := _first_free(full, list.width, ItemDB.rotated_size(id, rotated))
+		var end := spot.y + ItemDB.rotated_size(id, rotated).y
+		if end <= list.height:   # (it fits as the list is: the way up it is in the inventory wins)
+			return [spot.x, spot.y, rotated]
+		if best.is_empty() or end < best_end:
+			best = [spot.x, spot.y, rotated]
+			best_end = end
+	return best
+
+
+## The highest, then leftmost, place for a `size` thing in `width` columns, the rows below the last one being empty.
+static func _first_free(full: PackedInt32Array, width: int, size: Vector2i) -> Vector2i:
+	for y in full.size():
+		var taken := 0
+		for row in range(y, mini(y + size.y, full.size())):
+			taken |= full[row]
+		for x in width - size.x + 1:
+			if taken & (((1 << size.x) - 1) << x) == 0:
+				return Vector2i(x, y)
+	return Vector2i(0, full.size())
 
 
 ## Back down to its usual height once the extra rows are empty; the view is rebuilt when it changes.

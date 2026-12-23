@@ -5,7 +5,7 @@ extends PanelContainer
 ## chance, and the price. All of it is on the card, not behind a hover: phones have none, and the odds must show
 ## before you pay (STORE_RULES.md section 5).
 
-const PICTURE_HEIGHT := 165.0
+const PICTURE_HEIGHT := 148.0
 const ROW_HEIGHT := 24.0
 
 signal bought
