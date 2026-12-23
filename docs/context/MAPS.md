@@ -73,6 +73,11 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
   `bent_deck`) in `gen_riptide.py`; the torn edges and the soot are `art_source/scripts/riptide_blast.py`. Draw nothing
   across a gap people walk through, soot included: `fit_shapes.py` makes a sheet in the air a wall for the AI.
   `leviathan_hull`'s signs aren't repainted on a build: delete its `_decals.png` after adding one.
+- The war on the shore (0.41.0): `war_shore()`, `shelled_shed()`, `CRANE` and `TOWER_*` in `gen_riptide.py`, kinds
+  `war_*`, drawn by `art_source/scripts/riptide_war.py` in whichever model they are in (the builders ask it first).
+- The wrecked lab (0.41.0): the pods (kinds `pod_*`), ducks, signs and footprints are `art_source/scripts/riptide_breach.py`
+  (`story()` places the signs, `trail()` the prints). See-through things have no hitbox unless their kind is in
+  `fit_shapes.py`'s `THICK_GLASS`. `drop_inside()` in `make_riptide.py` leaves out faces hidden inside another box.
 - The Leviathan's outline (0.36.17): `BOW_LINE` / `STERN_LINE` in `gen_riptide.py` (the bow narrows from z -93.5 to a
   2.8 m stem, the stern's corners round off at r 5). The plate there is yawed boxes (kind `hull_curve`), the decks
   `hull_slab` strips (kind `deck_curve`); `make_riptide.py` draws both smooth along the line. The sea's surface in the
@@ -95,6 +100,8 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
   reaches underground sets `UNDERGROUND = True`. Things built later take a fixed `grouped(name, gid)` and signs go in
   `LATE_SIGNS`: a shifted group number renames booths and shops, a shifted sign sheet breaks every model not redrawn.
   `OLD_CLEAR` keeps the lawns' dressing where it was.
+  Its AI: zone `Works` (outer rooms: scavs, Raiders) and `Works Inner` (building "Machine Hall": Volt's troops only). Both have a
+  `height`, since they lie under the `Volt` zone. Their spots in `INDOOR_SPOTS` are picked by hand: re-check them if rooms move.
 - The hotel (0.40.93): `_hotel_floor()` lays out each upper floor (corridor cells `C`, the lobby's galleries `H`, a letter of its
   own per room), `_atrium()` the open lobby and its stair, `ceiling_lamps()` in `make_park_hotel.py` its lamps. A half wall that
   leaves under about 2 m of a corridor cuts the AI off: bend the corridor instead.

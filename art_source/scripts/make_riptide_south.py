@@ -22,6 +22,8 @@ import make_riptide_plaza as P    # noqa: E402  (walls, bands, frames; the rs_* 
 import make_riptide_north as N    # noqa: E402  (rs_clad and the sign helper)
 import make_building as mb        # noqa: E402
 import bake_light                 # noqa: E402
+import riptide_war as W           # noqa: E402
+import riptide_blast as B         # noqa: E402
 from make_building import Texture, uv_world   # noqa: E402
 from make_riptide import Model, mat, KIT   # noqa: E402
 
@@ -92,6 +94,7 @@ def south_decals(rng):
         a = R.tower_decals(rng)
     finally:
         R.Atlas = real
+    B.soot_decal(a)
     for name in SIGN_NAMES:
         w, h, p = R._sign(name, "rw_white", "rx_black", 3)
         a.add("n_" + name, w, h, p)
@@ -266,6 +269,8 @@ def details(m):
     R.t_lamp(m, X(-94.0), SHORE + 5.0, Z(115.0))
     for x0, x1, z0, z1 in [BUILDINGS[k][0][0] for k in ("tshed1", "tshed2", "tshed3")]:
         for z in (z0 + 10.0, z1 - 10.0):
+            if z1 == -72.0 and z > -94.0:         # (shed 1's roof is gone there)
+                continue
             R.t_lamp(m, X((x0 + x1) / 2), SHORE + 7.0, Z(z), 1.6, 0.5)
     sign = N.sign
     sign(m, "n_GRAIN STORE", (0, 0, 1), 92.0 + 0.15, -100.0, SHORE + 6.4, 5.0)
@@ -311,6 +316,7 @@ def build_south(name="south_port"):
     mat_info["decals"] = (name + "_decals", False, False)
     mat_info["graffiti"] = (name + "_decals", True, False)
     m = Model(data, atlas)
+    m.b.land = (2.5, 58.0)                     # (the paving, up to 2 m from the quay's edge)
     m.rng = random.Random(name)
     P._M[0] = m
     R._against = P.against
@@ -318,7 +324,9 @@ def build_south(name="south_port"):
     conts = 0
     for row in data["boxes"]:
         kind = row.get("kind") or ""
-        if kind == "pallets":
+        if W.draw(m, row):
+            pass
+        elif kind == "pallets":
             R.t_prop(m, dict(row, kind="crates"))
         elif kind == "silo":
             silo(m, row)
@@ -396,6 +404,7 @@ def build_south(name="south_port"):
             continue
         P.frame(m, o)
     details(m)
+    W.shed_hit(m, P.gen(), OX, OZ)
     b = m.b
     bake_light.CELL = 3.0
     bake_light.DARK = 0.6

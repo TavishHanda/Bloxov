@@ -650,10 +650,7 @@ def lamps(m, hull_rows):
             continue
         if not all(ceiling_at(src, x + dx, z + dz, top) for dx in (-0.8, 0.8) for dz in (-0.3, 0.3)):
             continue
-        y = top - SLAB
-        if top == DECK:
-            if abs(x) < HOLD_X and -92 < z < 74:
-                y -= 0.5        # (under the beams over the hold)
+        y = top - SLAB             # (between the hold's beams, never under one: half a metre lower they hung in the air)
         t_lamp(m, x, y, z, 0.8, 0.3)
         # the cage: two dark bars across the lamp
         for dz in (-0.18, 0.18):

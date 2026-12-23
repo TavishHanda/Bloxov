@@ -24,6 +24,7 @@ import make_riptide as R      # noqa: E402
 import make_building as mb    # noqa: E402
 import bake_light             # noqa: E402
 import riptide_blast          # noqa: E402
+import riptide_breach         # noqa: E402
 from make_building import Canvas, Texture, uv_world   # noqa: E402
 from make_riptide import Model, mat, flat, cyl, t_part, t_item, t_lamp, KIT   # noqa: E402
 
@@ -384,6 +385,7 @@ def lab_decals(rng):
                 c.rect(x + 1, y + 3 + k * 3, x + 8, y + 4 + k * 3, "rx_iron_light")
             c.put(x + 4, y + 1, "rh_red")
     a.add("notice", 64, 40, notice)
+    riptide_breach.decals(a)
 
     def plan(c):               # a "you are here" plan of the lab
         c.rect(0, 0, c.w, c.h, "rw_light")
@@ -588,7 +590,7 @@ def lining(m):
 LAB_KINDS = ("reception", "rail_low", "lockers", "bench_seat", "shower_wall", "cage", "air_handler", "lab_bench",
              "sequencer", "freezer", "lab_shelves", "lift", "notice", "planter", "stall_wall", "vending", "cell_bed",
              "tank_plinth", "growth_tank", "tank_cap", "tank_console", "shard", "wall_screens", "ups", "server_rack",
-             "sub", "sinks", "cylinders")
+             "sub", "sinks", "cylinders") + riptide_breach.KINDS
 
 
 _M = [None]
@@ -816,6 +818,8 @@ def l_prop(m, row):
         for pz in (z0 + 0.1, z1 - 0.15):
             px = x0 + 0.1 if cx + OX < 48 else x1 - 0.15
             t_part(m, px, y0, pz, px + 0.05, y0 + 0.4, pz + 0.05, "rip_bright")
+    elif kind in riptide_breach.KINDS:
+        riptide_breach.prop(m, kind, x0, y0, z0, x1, y1, z1)
     elif kind == "tank_plinth":              # a tank's dark steel plinth, bolts, a teal glow strip round it
         t_part(m, x0, y0, z0, x1, y1, z1, "rip_iron")
         t_part(m, x0 - 0.01, y1 - 0.12, z0 - 0.01, x1 + 0.01, y1 - 0.08, z1 + 0.01, "rip_teal")
@@ -1033,7 +1037,7 @@ def lamps(m, below_rows):
                 if p in STEEL:
                     t_lamp(m, xl, y, z, 0.8, 0.3)
                     for dz in (-0.18, 0.18):
-                        m.box((xl, y - 0.04, z + dz), (0.9, 0.05, 0.04), mat("rip_iron"), cull=False)
+                        m.box((xl, y - 0.04, z + dz), (0.9, 0.05, 0.04), lambda n, mid, q: None if n[1] > 0.7 else "rip_iron", cull=False)
                 else:
                     t_lamp(m, xl, y, z, 1.2, 0.6)
     # the hall: strip lamps along the walls, 1 m under the ceiling
@@ -1095,7 +1099,7 @@ def wall_art(m):
     R.t_sign(m, "x", -73.85, 1, 44.0 - OX, LAB2 + 2.6, "level", 1.6)
     # clocks in the control room and the break room
     for axis, at, n, a, y in (("z", 40.5 + 0.15 - OX, 1, 80.0, LAB2 + 2.8), ("z", 65.75 - 0.012 - OX, -1, 0.0, LAB2 + 2.3)):
-        flat(b, (n, 0, 0), at + n * 0.012, a - 0.2, a + 0.2, y, y + 0.4, "graffiti", m.d("clock"))
+        flat(b, (n, 0, 0), at + n * 0.012, a - 0.2, a + 0.2, y, y + 0.4, "graffiti", m.d("clock_309"))
 
 
 WC_IN = 40.5 + 0.15 - OX
@@ -1183,6 +1187,7 @@ def build_lab(name="site_zero"):
             door_signs(m, o)
     lamps(m, below_rows)
     wall_art(m)
+    riptide_breach.story(m)
     b = m.b
     # (the ship's white is its deckhouse plate, weathered: everything white down here is clean lab white)
     b.mat_names = ["rip_labwhite" if n == "rip_white" else n for n in b.mat_names]

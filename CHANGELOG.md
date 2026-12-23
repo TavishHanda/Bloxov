@@ -7,6 +7,42 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.41.0 (Shellfire)
+The owner (2026-12-23): "u can pack this as a big 0.41 update". The war reaches Riptide's shore, the lab shows what went wrong
+in it, and The Works under the park has its own enemies.
+
+**The shore.** The owner (2026-12-22): "make ... the shore of riptide look more war torn. I think war torn shore for riptide makes
+sense a lot", and picked all of the plan's pieces:
+- **A quay crane is down** across the water, its boom's tip on the ship's rail: a fifth way onto the Leviathan, out in the
+  open, with bent plates to stop behind. The stumps of its legs and its machinery house lie on the quay.
+- **Harbor Tower's corner is shot away** on the top two floors. The roof and floor 5 hang down into the floor below each, so
+  the roof, floor 5 and floor 4 have a way between them that isn't a stairwell, with a view over the port.
+- **Shed 1 took a shell**: half its roof and a piece of both long walls are gone, so you can cut straight through it.
+- Four shell craters with broken paving thrown up round them, two burnt-out lorries, six sandbag walls and heaps of rubble on
+  the port's open ground: cover where there was none.
+- The kiosk in front of Harbor Tower's front door moved over: the AI couldn't get in that way (it went 100 m round).
+- Burn marks no longer draw as long stripes on the ship's rail and decks.
+
+**The lab.** The owner (2026-12-22): "we should have some of those like pods in the lab be like destroyed too, to show that the like
+science experiment went wrong. Like we need to leave hella like signs and Easter eggs of that."
+- Two of the four big tanks have burst and one is cracked and drained. Small pods line the ring round the hall: some still
+  glow, some are dark, some are broken open from the inside.
+- Signs of it everywhere: a status board, breach warnings, memos, an empty cell with a tally on its wall, stopped clocks,
+  footprints to follow (two sets, and one of them grows), and ducks.
+
+**The Works.** The owner: "yeah we need enemies in the works for sure", "raiders and scavs more on outskirts and the volts troops
+more on inner part".
+- A scav and a raider start in its outer rooms and more come later; three of Volt's eight troops hold the machine hall (at the
+  start, 3:20 and 6:40). They were moved from the rest of the park: its total stays the same.
+- AI looking for a room to shelter in no longer picks one on another floor of its area.
+
+**Fixes and speed** (a sweep over the new shore, the blast and the lab)
+- The lab's dark pods and cracked tank stop people and shots, lamps no longer hang under missing roofs or in the hold's air,
+  and rubble no longer has an invisible wall over its low corners.
+- Riptide draws about an eighth fewer triangles: faces hidden inside other pieces are left out, and sandbag walls have simpler
+  hit shapes.
+- Net version 60 (Riptide's shape and routes).
+
 ## 0.40.99 (Smaller bags)
 The owner (2026-12-22): "do u think some of them are too big?" Yes: the bags dead enemies leave are a fifth smaller, bosses' an
 eighth (a duffel is 0.96 m long, was 1.2 m; a boss's 1.06 m). The box you aim at to search one fits the new size.

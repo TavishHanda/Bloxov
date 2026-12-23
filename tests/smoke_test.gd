@@ -8916,6 +8916,36 @@ func _section_riptide() -> void:
 		if walk.is_empty() or walk[-1].distance_to(way[2]) > 1.5:
 			cut_off.append(way[0])
 	_check(cut_off.is_empty(), "the ship's blast and its new ways through can all be walked (cut off: %s)" % [cut_off])
+	# The war on the shore (0.41.0, owner: "war torn shore for riptide makes sense a lot"): its ways through
+	cut_off.clear()
+	for way: Array in [["the fallen crane, quay to ship", Vector3(-40, 2.5, -46), Vector3(34, 4, -73), 110.0],
+			["Harbor Tower's roof to floor 5", Vector3(-100, 23.5, -14), Vector3(-113.5, 20, -12), 25.0],
+			["Harbor Tower's floor 5 to floor 4", Vector3(-110, 20, -12), Vector3(-122, 16.5, -14.3), 25.0],
+			["Harbor Tower's front door", Vector3(-119, 2.5, -2), Vector3(-119, 2.5, -12), 20.0],
+			["through the shelled shed", Vector3(-38, 2.5, -84), Vector3(-65, 2.5, -77), 40.0],
+			["along the quay past the fallen crane", Vector3(-39.5, 2.5, -44), Vector3(-39.5, 2.5, -72), 40.0]]:
+		var walk := NavigationServer3D.map_get_path(stair_nav.get_navigation_map(), way[1], way[2], true) if stair_nav != null else PackedVector3Array()
+		var far := 0.0
+		for i in range(1, walk.size()):
+			far += walk[i].distance_to(walk[i - 1])
+		if walk.is_empty() or walk[-1].distance_to(way[2]) > 1.5 or far > way[3]:
+			cut_off.append("%s, %.0f m" % [way[0], far])
+	_check(cut_off.is_empty(), "the shelled shore's ways through are open and short (cut off or a long way round: %s)" % [cut_off])
+	# The lab after the experiment (0.41.0, owner: "some of those like pods in the lab be like destroyed too"): its rooms can
+	# still be walked between the burst tanks and the pods, and the pods' thick glass stops people and shots
+	cut_off.clear()
+	for way: Array in [["the hall to its east door", Vector3(48, -18.25, 58), Vector3(61.5, -18.25, 50)],
+			["the ring, west side", Vector3(33.5, -18.25, 36), Vector3(33.5, -18.25, 66)],
+			["the ring, east side", Vector3(62, -18.25, 34), Vector3(62, -18.25, 66)],
+			["cell 09 to the corridor", Vector3(52.5, -18.25, 28.3), Vector3(48, -18.25, 33.5)],
+			["the stores", Vector3(45, -12.25, 90), Vector3(50.5, -12.25, 93)],
+			["the hub", Vector3(48, -18.25, -8), Vector3(55, -18.25, 8)]]:
+		var walk := NavigationServer3D.map_get_path(stair_nav.get_navigation_map(), way[1], way[2], true) if stair_nav != null else PackedVector3Array()
+		if walk.is_empty() or walk[-1].distance_to(way[2]) > 1.5:
+			cut_off.append(way[0])
+	_check(cut_off.is_empty(), "the wrecked lab can still be walked (cut off: %s)" % [cut_off])
+	for pod: Array in [["cracked tank", Vector3(40, -14.5, 52), Vector3(40, -14.5, 60)], ["dark pod", Vector3(31.1, -16.8, 48), Vector3(31.1, -16.8, 54)]]:
+		_check(not ship_space.intersect_ray(PhysicsRayQueryParameters3D.create(pod[1], pod[2], 1)).is_empty(), "nobody walks through the lab's %s" % pod[0])
 	# ... you drop into Raijin's hall through the last hole and there's no walking back up it, and it doesn't hurt
 	var fall := ship_space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(48, -12.0, 48.8), Vector3(48, -20, 48.8), 1))
 	_check(not fall.is_empty() and fall.position.y > -13.7 - 3.5 and fall.position.y < -13.7 - 2.0,
@@ -9157,12 +9187,58 @@ func _section_park() -> void:
 			insides[String(m.get_meta("building"))] = true
 		if m.has_meta("volt_guard"):
 			guard_posts[int(m.get_meta("volt_guard"))] = true
-	var posts: Array = spawner_meta["troops"][0]["posts"]
+	var posts: Array = []
+	for crew: Dictionary in spawner_meta["troops"]:
+		posts.append_array(crew["posts"])
 	_check(spawner_meta["shelter"] and float(spawner_meta["indoor_chance"]) >= 0.9 and insides.size() >= 20,
 		"the park's AI start and stay inside: %d buildings with spots for them" % insides.size())
 	_check(posts.size() == 8 and posts.filter(func(p: Array) -> bool: return int(p[0]) == 0).size() == 4
 		and posts.all(func(p: Array) -> bool: return insides.has(p[1])) and int(spawner_meta["scav_budget"]) == 23,
 		"Volt's 8 troops (4 at the start, 2 at 3:20, 2 at 6:40) come in for 8 of the park's scavs")
+	# The Works (owner, 2026-12-23): scavs and Raiders in the outer rooms, Volt's troops in the machine hall and round it,
+	# moved there from elsewhere: the park's totals stay the same.
+	var zones := {}
+	var starts := {"scavs": int(spawner_meta["roamers"]), "raiders": 0}
+	for z: Dictionary in spawner_meta["zones"]:
+		zones[String(z["name"])] = z
+		starts["scavs"] += int(z["scavs"])
+		starts["raiders"] += int(z["raiders"])
+	var works: Dictionary = zones.get("Works", {})
+	var inner: Dictionary = zones.get("Works Inner", {})
+	_check(int(works.get("scavs", 0)) == 1 and int(works.get("raiders", 0)) == 1 and float(works.get("trickle", 0.0)) > 0.0
+		and starts == {"scavs": 8, "raiders": 2} and int(spawner_meta["raider_budget"]) == 7 and int(spawner_meta["max_alive"]) == 32,
+		"The Works gets a scav, a Raider and later ones, out of the same totals (%s at the start)" % [starts])
+	var below: Array = posts.filter(func(p: Array) -> bool: return p[1] == "Machine Hall")
+	_check(below.map(func(p: Array) -> int: return int(p[0])) == [0, 200, 400] and ["Drop Tower", "Coaster Station", "Lift Hill"].all(
+		func(b: String) -> bool: return posts.any(func(p: Array) -> bool: return p[1] == b)),
+		"three of Volt's troops keep the machine hall, the rest his tower, the station and the lift hill")
+	var counts := {"Works": 0, "Works Inner": 0}
+	var misplaced := []
+	for m in map.get_node("EnemySpawns").get_children():
+		var where := String(m.get_meta("zone", ""))
+		var y := (m as Node3D).position.y
+		if counts.has(where):
+			counts[where] += 1
+			var z: Dictionary = zones[where]
+			var c: Vector3 = z["center"]
+			if absf(y - c.y) > float(z["height"]) or Vector2(m.position.x - c.x, m.position.z - c.z).length() > float(z["radius"]):
+				misplaced.append(m.name)
+			for start: Node3D in map.get_node("PlayerSpawns").get_children():
+				if Vector2(m.position.x - start.position.x, m.position.z - start.position.z).length() < 25.0:
+					misplaced.append(m.name)
+		elif y < -1.0:
+			misplaced.append(m.name)
+	_check(counts["Works"] >= 5 and counts["Works Inner"] >= 5 and misplaced.is_empty(),
+		"The Works' AI spots are under the ground and in their zone, nobody else's are, none near a player start (%s, odd %s)" % [counts, misplaced])
+	var trickler := EnemySpawner.new()
+	trickler.zones = spawner_meta["zones"]
+	var later := {}
+	for i in 600:
+		for kind: String in ["scavs", "raiders"]:
+			later[kind + " " + String(trickler._trickle_zone(kind)["name"])] = true
+	trickler.free()
+	_check(later.has("scavs Works") and later.has("raiders Works") and later.has("scavs Hub") and later.has("raiders Backlot")
+		and not later.has("scavs Works Inner") and not later.has("raiders Works Inner"), "later scavs and Raiders come to The Works too (%s)" % [later.keys()])
 	_check(volt_entry[0]["tower_guards"] == ["shotgun", "smg"] and guard_posts.size() == 2, "two guards on Volt's tower, a Mauler and a Wasp")
 	_check(map.find_children("*", "Area3D", true, false).any(func(a: Node) -> bool: return a is SwimZone),
 		"the park's lake is swimmable")
