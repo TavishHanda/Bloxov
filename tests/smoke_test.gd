@@ -7923,6 +7923,10 @@ func _section_anticheat() -> void:
 	_check(server._carried[id]["pistol_ammo"] == 0 and server.guard.strike_points(id, server._now()) > strikes_before + 5.0,
 		"a gun they don't carry, and a third shot from two rounds, are refused")
 	var crate := world.container("Crate0")
+	# (its loot is random: something big over the spot the made-up watch goes in, or a real watch, and there was nothing to undo)
+	var known := crate.net_data()
+	known[2] = [["bandage", 1, 0, 0, false, 0]]
+	crate.load_net_data(known)
 	var crate_before := crate.net_data()
 	var refused := []
 	c1.container_busy.connect(func(box: String) -> void: refused.append(box))
