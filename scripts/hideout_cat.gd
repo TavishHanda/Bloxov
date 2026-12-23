@@ -47,6 +47,8 @@ var look := PetLooks.FREE       # which pet it is (PetLooks.LOOKS)
 var _leg := 0.17                # its legs' length and half its body's height (PetLooks.BUILD)
 var _half := 0.09
 var _size := 1.15               # (the characters are big: a cat to match them)
+var _paw := 0.05                # half a paw's length, and half its tail's thickness
+var _thick := 0.04
 var _sit := 0.5                 # how far it leans back when it sits (radians)
 var _left := 2.0                # seconds left of what it's doing
 var _coming := false            # walking over to you
@@ -532,6 +534,11 @@ func wear(id: String) -> void:
 	head = made.head
 	legs = made.legs
 	tail = made.tail
+	var foot := legs[0].get_child(-1) as MeshInstance3D
+	_paw = (foot.mesh as BoxMesh).size.z * 0.5 - foot.position.z
+	_thick = 0.0
+	for piece in tail:
+		_thick = maxf(_thick, ((piece.get_child(0) as MeshInstance3D).mesh as BoxMesh).size.y * 0.5)
 	eyes_open = made.eyes_open
 	eyes_shut = made.eyes_shut
 
@@ -586,11 +593,13 @@ func _pose(delta: float) -> void:
 	body.rotation.x = lerp_angle(body.rotation.x, sitting * _sit, blend)
 	# Its height: standing on its legs, flat on its belly, or its rump on the floor when it sits.
 	var tilt := body.rotation.x
-	var stand := (_leg - 0.015) * cos(swing) - legs[0].position.y   # (its paws on the floor, mid-step too)
+	# Mid-step a paw comes down on its heel or toe, so its length counts too. Breathing stretches its legs a little.
+	var step := legs[0].rotation.x if state == "walk" or state == "hop" else 0.0
+	var stand := (_leg - 0.015) * cos(step) + _paw * absf(sin(step)) - legs[0].position.y
 	var height := lerpf(stand, _half + 0.005, lying)
 	if sitting > 0.0:
 		height = tail[0].position.z * sin(tilt) + _half * cos(tilt)
-	body.position.y = lerpf(body.position.y, height, blend)
+	body.position.y = lerpf(body.position.y, height * breathe, maxf(blend, 0.5) if state == "walk" else blend)
 	body.position.z = lerpf(body.position.z, sitting * 0.06, blend)
 	# Sat up: the back legs fold under, the front ones stay straight down (against the body's tilt).
 	for i in legs.size():
@@ -615,7 +624,7 @@ func _pose(delta: float) -> void:
 	eyes_open.visible = not (shut or blink)
 	eyes_shut.visible = not eyes_open.visible
 	# Tail: up and waving gently walking or petted, curled round when sat or lying, a flick at the tip now and then.
-	var drop := (_half + tail[0].position.y) * cos(body.rotation.x) - 0.04   # (from the tail's base to the floor)
+	var drop := (_half + tail[0].position.y) * cos(body.rotation.x) - _thick   # (from the tail's base to the floor)
 	var rest := asin(clampf(drop / (tail[1].position.z * 2.0), 0.0, 0.95))
 	for k in tail.size():
 		var up := lerpf(-0.35, -0.75 if k == 0 else 0.25, tail_up)   # (tail_up: the base rises, the rest follows)

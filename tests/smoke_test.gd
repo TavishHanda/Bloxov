@@ -4392,14 +4392,26 @@ func _section_hideout_world() -> void:
 		var level_ok := hcat.legs.size() == 4 and hcat.tail.size() == 4 and hcat.eyes_open != null and hcat.purr.stream != null
 		for pose: String in ["walk", "sit", "loaf"]:
 			hcat.state = pose
+			hcat._phase = 0.0
+			hcat._time = 0.0
 			for i in 60:
 				hcat._pose(0.1)
-			var low := INF
-			for part: MeshInstance3D in hcat.find_children("*", "MeshInstance3D", true, false):
-				low = minf(low, (hcat.global_transform.affine_inverse() * part.global_transform * part.mesh.get_aabb()).position.y)
-			level_ok = level_ok and absf(low) < 0.045
-			if absf(low) >= 0.045:
-				print("  %s %s: lowest %.3f" % [pet, pose, low])
+			# (Two whole strides and a breath at 30 frames a second: the lowest point of each frame, never one random moment.)
+			var deepest := INF
+			var highest := -INF
+			for i in 66:
+				hcat._time += 1.0 / 30.0
+				if pose == "walk":
+					hcat._phase += TAU * 2.0 / 66.0
+				hcat._pose(1.0 / 30.0)
+				var low := INF
+				for part: MeshInstance3D in hcat.find_children("*", "MeshInstance3D", true, false):
+					low = minf(low, (hcat.global_transform.affine_inverse() * part.global_transform * part.mesh.get_aabb()).position.y)
+				deepest = minf(deepest, low)
+				highest = maxf(highest, low)
+			if deepest < -0.025 or highest > 0.025:
+				level_ok = false
+				print("  %s %s: lowest %.3f to %.3f" % [pet, pose, deepest, highest])
 		if level_ok:
 			pets_ok.append(pet)
 	_check(pets_ok.size() == PetLooks.LOOKS.size(), "every pet stands, sits and lies on the floor (%s)" % [pets_ok])
