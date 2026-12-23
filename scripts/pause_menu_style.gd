@@ -40,8 +40,9 @@ static func apply(menu: PanelContainer) -> void:
 		title.add_theme_font_override("font", HudStyle.spaced_font(20))
 		HudStyle.style_label(row.get_node("Value"), 20)
 		style_slider(row.get_node("Slider"))
-	for check_name in ["DamageNumbers", "ArmBobToggle", "LeanToggle", "TipsToggle"]:
-		style_check(box.get_node(check_name))
+	for check_name in ["DamageNumbers", "ArmBobToggle", "LeanToggle", "TipsToggle", "FullscreenToggle"]:
+		if box.get_node_or_null(check_name) != null:   # (Full screen: computer builds only)
+			style_check(box.get_node(check_name))
 	var controls: Label = box.get_node("Controls")
 	controls.modulate = Color.WHITE
 	controls.add_theme_color_override("font_color", HudStyle.INK_DIM)
