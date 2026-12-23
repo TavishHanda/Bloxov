@@ -7,6 +7,24 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.41.16 (Names and naps)
+The owner (2026-12-23): give the cat more places to go with different paths picked at random, give everyone in the
+hideout a name, and let you talk to them.
+- **The cat gets about.** 19 different rounds of the hideout, picked at random: the traders, the stash, the garage, the
+  den, the gym, the generator and more. It hops up onto the couch, the booth, a mess bench, the war table or the end of
+  the bunk to nap. It gets off a seat if you or one of the crew sits there.
+- **Everyone has a name:** Dozer, Gus, Dutch, Ollie, Sparks, Hollis, Rook, Finch and Knuckles (the traders keep
+  theirs). It shows over their head when you're close.
+- **Talk to them.** Walk up and press USE: they stop, turn to you if they're on their feet, and say something in a box
+  at the bottom. Press again for more. A trader says hello when you come up to their counter.
+- Looks only, nothing sent online.
+
+## 0.41.15 (Behind the fog)
+The owner (2026-12-23), on Frontlines' FPS: "just use the fog to our advantage".
+- **Map pieces wholly behind Frontlines' fog aren't drawn.** The fog already cut off everything past a flat line 105 m ahead (about
+  14% fewer triangles than without it), but what lay further out to the sides was still drawn. That's another 6% fewer triangles
+  on average, and 196 compared views came out identical. How far you and the AI can see is the same.
+
 ## 0.41.14 (Lighter ladders)
 The owner (2026-12-23): a friend's FPS on Riptide halved since the night before, look at Riptide and the Park.
 - **Ladders are one piece each to draw.** Every rung was drawn on its own: Riptide's 53 ladders were 968 objects and 4 in 10 of

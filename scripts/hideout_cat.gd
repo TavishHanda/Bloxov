@@ -1,7 +1,9 @@
 class_name HideoutCat
 extends Node3D
 ## The hideout's cat (lively hideout, owner 2026-11-09: a pet, "do cat"). It lives by the stove: it wanders round the
-## bunker, sits and washes, loafs, naps by the fire, and now and then comes over to you. Walk up and press USE to pet
+## bunker, sits and washes, loafs, naps by the fire, and now and then comes over to you. Since 0.41.16 (owner: "move around in more
+## places... different paths, like a bunch") it also sets out on rounds of the whole hideout (PetPaths) over the crew's
+## walkable area, and hops up onto a free seat, the war table or the end of the bunk. Walk up and press USE to pet
 ## it: it shuts its eyes, lifts its tail and purrs (heard only up close). Looks only: it doesn't collide, nothing is
 ## sent online, and a headless run (the server, the tests) has no cat unless `force_reacts` is set.
 ## It finds its way with the hideout's own colliders: a straight line it can walk (rays at its height) and the floor
@@ -13,7 +15,8 @@ const WALK_SPEED := 0.55        # metres a second, strolling
 const TROT_SPEED := 1.1         # coming over to you
 const PET_REACH := 1.7          # metres: how close you have to be to pet it
 const PET_TIME := 4.5           # seconds it purrs after a pet
-const HOME_REACH := 14.0        # it heads back towards the stove when it's further than this
+const ROUTE_SPEED := 0.85       # on its rounds
+const HOP_TIME := 0.5           # seconds, up onto something or down
 const NEAR_PURR := 5.0
 const NEAR_MEOW := 10.0
 const STEP_UP := 0.3            # the most the floor may rise or drop in one go
@@ -46,6 +49,20 @@ var _time := 0.0
 var _floor := 0.0
 var _dice := RandomNumberGenerator.new()
 var _on := false
+## Its rounds (PetPaths): the places it can get to, what's left of this round, and what it does at the end of it.
+var places := {}                # name -> spot on the floor (hideout coordinates)
+var perches: Array[Dictionary] = []
+var route := ""                 # the round it's on, or the last one
+var perch := {}                 # what it's up on (or hopping onto), {} on the floor
+var _recent: Array[String] = []
+var _stops: Array[Vector3] = []
+var _path := PackedVector3Array()
+var _then := {}
+var _level: Node3D
+var _nav := RID()
+var _hop_from := Vector3.ZERO
+var _hop_to := Vector3.ZERO
+var _hop := 1.0
 
 
 func setup(level: Node3D, who: Node3D) -> void:
@@ -54,6 +71,8 @@ func setup(level: Node3D, who: Node3D) -> void:
 		return
 	_on = true
 	_dice.randomize()
+	_level = level
+	_nav = HideoutCrew.walkable(get_parent()).get_navigation_map()
 	var life := level.get_node_or_null("Life") as Node3D
 	if life != null and life.has_meta(&"fire"):
 		var fire: Vector3 = life.get_meta(&"fire")
@@ -99,7 +118,13 @@ func in_reach() -> bool:
 func pet() -> void:
 	if not _on:
 		return
+	if state == "hop":
+		return
 	pets += 1
+	_path = PackedVector3Array()
+	_stops.clear()
+	_then = {}
+	_coming = false
 	_face(walker.global_position)
 	_start("petted", PET_TIME)
 	if not purr.playing:
@@ -113,6 +138,10 @@ func _physics_process(delta: float) -> void:
 	_left -= delta
 	if state == "walk":
 		_walk(delta)
+	elif state == "hop":
+		_leap(delta)
+	elif not perch.is_empty() and not _free(perch):   # (someone's sitting down where it is)
+		_hop_down()
 	elif _left <= 0.0:
 		_next()
 	if state != "petted" and purr.playing:
@@ -126,26 +155,182 @@ func _physics_process(delta: float) -> void:
 
 ## What it does next, once it's done with this.
 func _next() -> void:
+	if state == "sit" and not _then.is_empty() and perch.is_empty():   # (a look about on the way: on it goes)
+		if not _next_leg():
+			_arrive()
+		return
 	var near_you := walker != null and walker.global_position.distance_to(global_position) < 7.0 \
 		and absf(walker.global_position.y - global_position.y) < 1.0
 	if state == "petted" and _dice.randf() < 0.5:
 		_start("loaf", _dice.randf_range(6.0, 14.0))   # (happy where it is for a bit)
 		return
+	if not perch.is_empty():
+		_hop_down()
+		return
 	var roll := _dice.randf()
 	var by_home := position.distance_to(home) < 1.5
-	if near_you and roll < 0.22 and _go_to(walker.position, true):
+	if near_you and roll < 0.18 and _go_to(walker.position, true):
 		return
-	if by_home and roll < 0.35:
+	if by_home and roll < 0.25:
 		_start("sleep", _dice.randf_range(25.0, 70.0))
-	elif roll < 0.6:
+	elif roll < 0.62 and set_out():
+		return
+	elif roll < 0.72:
 		if not _wander():
 			_start("sit", _dice.randf_range(2.0, 4.0))
-	elif roll < 0.75:
+	elif roll < 0.82:
 		_start("groom", _dice.randf_range(4.0, 8.0))
-	elif roll < 0.88:
+	elif roll < 0.92:
 		_start("sit", _dice.randf_range(4.0, 9.0))
 	else:
 		_start("loaf", _dice.randf_range(8.0, 18.0))
+
+
+## Sets off on one of its rounds (`which`, or one it hasn't done lately). False if there's none it can get on.
+func set_out(which := "") -> bool:
+	_find_places()
+	var round_ := PetPaths.pick(_dice, places, perches, _recent, which)
+	if round_.is_empty():
+		return false
+	_stops.clear()
+	for stop: String in round_["stops"]:
+		_stops.append(places[stop])
+	_then = round_
+	route = round_["name"]
+	_recent.append(route)
+	if _recent.size() > PetPaths.NOT_AGAIN:
+		_recent.pop_front()
+	return _next_leg()
+
+
+## The places it can get to, looked up once the walkable area's ready (from the level's markers, so they move with it).
+func _find_places() -> void:
+	if not places.is_empty() or _level == null or not _nav.is_valid() or NavigationServer3D.map_get_iteration_id(_nav) == 0:
+		return
+	places = PetPaths.spots(_level, _on_walkable)
+	perches = PetPaths.perches(_level, _on_walkable, _surface)
+
+
+## A spot on the floor at or near `spot` (on its level) that it can walk to from the stove, or INF. The walkable area
+## also covers table tops and closed-off corners, so a spot on furniture is looked for round it.
+func _on_walkable(spot: Vector3) -> Vector3:
+	var xf := (get_parent() as Node3D).global_transform
+	var back := xf.affine_inverse()
+	for reach: float in [0.0, 1.0, 1.8, 2.6]:
+		for k in (1 if reach == 0.0 else 8):
+			var probe := spot + Vector3.BACK.rotated(Vector3.UP, k * TAU / 8.0) * reach
+			var near := back * NavigationServer3D.map_get_closest_point(_nav, xf * probe)
+			if _flat_distance(near, probe) > 0.8 or absf(near.y - spot.y) > 0.4:
+				continue
+			var floor_y := _floor_at(near)
+			if not is_inf(floor_y):
+				near.y = floor_y
+			if _flat_distance(home, near) > 0.8 and _way(home, near).is_empty():
+				continue
+			return near
+	return Vector3.INF
+
+
+## The height of the top of whatever's under `spot` (hideout coordinates), looking down from `above` it, or INF.
+func _surface(spot: Vector3, above: float) -> float:
+	return _floor_at(spot + Vector3.UP * (above - 0.8))
+
+
+## A walkable way from `a` to `b`, or empty if it doesn't get there.
+func _way(a: Vector3, b: Vector3) -> PackedVector3Array:
+	var xf := (get_parent() as Node3D).global_transform
+	var path := NavigationServer3D.map_get_path(_nav, xf * a, xf * b, true)
+	var back := xf.affine_inverse()
+	for k in path.size():
+		path[k] = back * path[k]
+	if path.size() < 2 or _flat_distance(path[path.size() - 1], b) > 0.8:
+		return PackedVector3Array()
+	return path
+
+
+## Starts walking to the round's next stop. False (and the round's over) if there's no way there.
+func _next_leg() -> bool:
+	while not _stops.is_empty():
+		var path := _way(position, _stops.pop_front())
+		if path.is_empty():
+			continue
+		var length := 0.0
+		for k in range(1, path.size()):
+			length += path[k - 1].distance_to(path[k])
+		path.remove_at(0)
+		_path = path
+		target = path[0]
+		_coming = false
+		_start("walk", length / ROUTE_SPEED + 8.0)
+		return true
+	return false
+
+
+## At the end of its round: up onto its perch, or down to what it came here to do.
+func _arrive() -> void:
+	var round_ := _then
+	_then = {}
+	if round_.has("perch"):
+		var p: Dictionary = round_["perch"]
+		if _free(p) and _flat_distance(position, p["floor"]) < 0.6:
+			perch = p.duplicate()
+			perch["then"] = round_
+			if p["marker"] != null:
+				(p["marker"] as Node3D).set_meta(&"cat", true)
+			_leap_to(p["top"])
+			return
+		_start("sit", _dice.randf_range(3.0, 6.0))
+		return
+	_settle(round_)
+
+
+func _settle(round_: Dictionary) -> void:
+	if round_.is_empty():
+		_start("sit", 3.0)
+		return
+	var time: Vector2 = round_["time"]
+	_start(round_["then"], _dice.randf_range(time.x, time.y))
+
+
+## Nobody sat there (you or one of the crew).
+func _free(p: Dictionary) -> bool:
+	var marker: Node3D = p["marker"]
+	if marker == null:
+		return true
+	var toys := get_parent().get_node_or_null("Toys") as HideoutToys
+	return not marker.has_meta(&"taken") and (toys == null or toys.seat != marker)
+
+
+func _leap_to(spot: Vector3) -> void:
+	_hop_from = position
+	_hop_to = spot
+	_hop = 0.0
+	var to := spot - position
+	if Vector2(to.x, to.z).length() > 0.05:
+		rotation.y = atan2(to.x, to.z) + PI
+	_start("hop", HOP_TIME)
+
+
+func _hop_down() -> void:
+	var down: Vector3 = perch["floor"]
+	if perch["marker"] != null:
+		(perch["marker"] as Node3D).remove_meta(&"cat")
+	perch = {}
+	_leap_to(down)
+
+
+func _leap(delta: float) -> void:
+	_hop = minf(1.0, _hop + delta / HOP_TIME)
+	position = _hop_from.lerp(_hop_to, _hop) + Vector3.UP * sin(PI * _hop) * 0.3
+	if _hop < 1.0:
+		return
+	if not perch.is_empty() and perch.has("then"):
+		var round_: Dictionary = perch["then"]
+		perch.erase("then")
+		rotation.y = _dice.randf() * TAU
+		_settle(round_)
+	else:
+		_start("sit", _dice.randf_range(1.0, 3.0))
 
 
 func _start(what: String, seconds: float) -> void:
@@ -155,7 +340,7 @@ func _start(what: String, seconds: float) -> void:
 
 ## A stroll somewhere it can walk to: a few metres off, back towards the stove when it's wandered far.
 func _wander() -> bool:
-	var back := position.distance_to(home) > HOME_REACH or _dice.randf() < 0.15
+	var back := _dice.randf() < 0.15
 	for attempt in 16:
 		var dir := Vector3.FORWARD.rotated(Vector3.UP, _dice.randf() * TAU)
 		if back:
@@ -172,6 +357,7 @@ func _wander() -> bool:
 	if _came_from != Vector3.INF and _flat_distance(position, _came_from) > 0.4:
 		var back_to := _came_from
 		target = back_to
+		_path = PackedVector3Array()
 		_coming = false
 		_start("walk", _flat_distance(position, back_to) / WALK_SPEED + 3.0)
 		return true
@@ -201,6 +387,9 @@ func _go_to(spot: Vector3, coming: bool) -> bool:
 	if not _clear(position, end):
 		return false
 	target = end
+	_path = PackedVector3Array()
+	_stops.clear()
+	_then = {}
 	_came_from = position
 	_coming = coming
 	_start("walk", flat.length() / (TROT_SPEED if coming else WALK_SPEED) + 3.0)
@@ -247,7 +436,20 @@ func _walk(delta: float) -> void:
 	if _coming and walker != null:   # (you moved off: it gives up following once you're well away)
 		if walker.position.distance_to(position) < 1.0:
 			d = 0.0
-	if d < 0.08 or _left <= 0.0:
+	if not _path.is_empty():   # (on a round: corner to corner, then the next stop)
+		if d < 0.12:
+			_path.remove_at(0)
+			if not _path.is_empty():
+				target = _path[0]
+			elif not _stops.is_empty() and _dice.randf() < 0.3:
+				_start("sit", _dice.randf_range(1.5, 4.0))   # (a look about on the way; _next carries on)
+			elif not _next_leg():
+				_arrive()
+			return
+		if _left <= 0.0:
+			_end_round()
+			return
+	elif d < 0.08 or _left <= 0.0:
 		if _coming:
 			_face(walker.global_position)
 			_start("sit", _dice.randf_range(5.0, 10.0))
@@ -256,7 +458,7 @@ func _walk(delta: float) -> void:
 			_next()
 		_coming = false
 		return
-	var speed := TROT_SPEED if _coming else WALK_SPEED
+	var speed := TROT_SPEED if _coming else (ROUTE_SPEED if not _path.is_empty() else WALK_SPEED)
 	var step := minf(d, speed * delta)
 	var dir := to / d
 	var want := atan2(dir.x, dir.z) + PI   # (the model faces its -z)
@@ -264,13 +466,21 @@ func _walk(delta: float) -> void:
 	var next := position + dir * step
 	var floor_y := _floor_at(next)
 	if is_inf(floor_y) or absf(floor_y - position.y) > STEP_UP:
-		_start("sit", 2.0)   # (a drop or a step too high: it stops and thinks again)
-		_coming = false
+		_end_round()   # (a drop or a step too high: it stops and thinks again)
 		return
 	next.y = floor_y
 	position = next
 	walked += step
 	_phase += step / 0.16 * SIZE
+
+
+## Gives up on where it was going and sits.
+func _end_round() -> void:
+	_path = PackedVector3Array()
+	_stops.clear()
+	_then = {}
+	_coming = false
+	_start("sit", 2.0)
 
 
 ## It turns to face `at` (global).
@@ -314,6 +524,10 @@ func _pose(delta: float) -> void:
 	var shut := false
 	var swing := 0.0
 	match state:
+		"hop":
+			tail_up = 1.0
+			head_turn = 0.0
+			swing = 0.8
 		"walk":
 			swing = sin(_phase) * 0.55
 			tail_up = 0.75
@@ -358,7 +572,7 @@ func _pose(delta: float) -> void:
 	for i in legs.size():
 		var front := i < 2
 		var x := 0.0
-		if state == "walk":
+		if state == "walk" or state == "hop":
 			x = swing * (1.0 if (i == 0 or i == 3) else -1.0)
 		elif lying > 0.5:
 			x = 1.45   # (tucked under: front paws out in front, back legs folded beneath)

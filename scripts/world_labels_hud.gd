@@ -6,6 +6,7 @@ extends Control
 ##   headshots/backstabs bigger, yellow, with "!".
 ## - teammate name tags ("name"): small and bright green with a 1-px black edge
 ##   (no plate), visible through walls like before; red while that teammate is downed (0.9.2, go revive them).
+## - the hideout's people's names ("crew", 0.41.16): the same in cream (HideoutCrew only fills them in up close).
 
 const RISE := 42.0
 ## Teammates' names: a brighter green than the extract flag, so it pops over grass and sky.
@@ -74,7 +75,8 @@ func _draw_name(entry: Dictionary) -> void:
 		HudStyle.draw_centered(self, text, Rect2(rect.position + offset, rect.size), 20, Color(0, 0, 0, 0.6), f, false)
 	for offset in [Vector2(-1, -1), Vector2(0, -1), Vector2(1, -1), Vector2(-1, 0), Vector2(1, 0), Vector2(-1, 1), Vector2(0, 1), Vector2(1, 1)]:
 		HudStyle.draw_centered(self, text, Rect2(rect.position + offset, rect.size), 20, Color.BLACK, f, false)
-	HudStyle.draw_centered(self, text, rect, 20, HudStyle.BLOOD.lightened(0.15) if entry.get("downed", false) else TEAMMATE, f, false)
+	var color := HudStyle.INK if entry["kind"] == "crew" else TEAMMATE
+	HudStyle.draw_centered(self, text, rect, 20, HudStyle.BLOOD.lightened(0.15) if entry.get("downed", false) else color, f, false)
 
 
 ## Text with a hard 2-px dark edge on every side (pixel-crisp, no blur), so a number reads over sky and walls.
