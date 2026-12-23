@@ -4,7 +4,7 @@
 [ext_resource type="Script" path="res://scripts/kit_bag.gd" id="2_look"]
 
 [sub_resource type="BoxShape3D" id="Box"]
-size = Vector3(1.25, 0.48, 0.66)
+size = Vector3(1.02, 0.4, 0.56)
 
 [node name="KitBag" type="StaticBody3D"]
 collision_layer = 8
@@ -17,7 +17,7 @@ search_time = 0.0
 remove_when_empty = true
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.24, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
 shape = SubResource("Box")
 
 [node name="Look" type="Node3D" parent="."]
