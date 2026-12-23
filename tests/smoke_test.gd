@@ -4338,7 +4338,8 @@ func _section_hideout_world() -> void:
 			if hcat.state != "walk":
 				break
 		var floor_y := hcat._floor_at(hcat.position)
-		cat_ok = cat_ok and is_finite(floor_y) and absf(floor_y - hcat.position.y) < 0.05 and absf(hcat.position.y) < 2.0
+		# (on a floor, anywhere from the den's, 4.5 m down, to the hall's: its strolls may take it down the den's stairs)
+		cat_ok = cat_ok and is_finite(floor_y) and absf(floor_y - hcat.position.y) < 0.05 and hcat.position.y > -4.6 and hcat.position.y < 0.6
 	_check(cat_ok and cat_walks > 5 and hcat.walked > 5.0 and cat_home.distance_to(crew_level.get_node("Life").get_meta(&"fire")) < 2.5,
 		"the cat starts by the stove and walks round on the floor (%d strolls, %.1f m)" % [cat_walks, hcat.walked])
 	hcat._start("sit", 30.0)
