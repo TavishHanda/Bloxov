@@ -243,7 +243,7 @@ enum State { IDLE, ALERT, ENGAGE, DEAD, INVESTIGATE, SEARCH }
 ## the open with someone farther than that shooting or in sight it makes for cover or the nearest building.
 @export var shelter := false
 ## (0.41.17, owner: "Stairways should be something that they go to just like move around the map ... make sure they
-## don't chill near the stairway") The AI PMCs and Riptide's bosses with their guards: walks the map's stairs (Stairs)
+## don't chill near the stairway") The AI PMCs, Riptide's bosses with their guards and its Raiders (0.41.19): walks the map's stairs (Stairs)
 ## but never picks a spot to stop at on or right by them, and steps off if it ends up standing there.
 @export var keeps_off_stairs := false
 var shelter_buildings: Array = []
