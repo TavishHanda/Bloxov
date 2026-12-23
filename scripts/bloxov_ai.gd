@@ -247,7 +247,7 @@ func _angle_from(spot: Vector3) -> Vector3:
 	var best_walk := INF
 	for i in 12:
 		for r: float in [ANGLE_FROM, 3.0, ANGLE_TO]:
-			var at := AINav.closest(self, spot + Vector3(r, 0, 0).rotated(Vector3.UP, i * TAU / 12.0))
+			var at := _stop_spot(spot + Vector3(r, 0, 0).rotated(Vector3.UP, i * TAU / 12.0))
 			if at == Vector3.ZERO or absf(at.y - spot.y) > 1.0 or _was_used(at):
 				continue
 			var walk := _flat(at - spot).length()
@@ -414,7 +414,7 @@ func _ambush_spot() -> Vector3:
 	var best_score := -INF
 	for i in 16:
 		for r: float in [5.0, 9.0, AMBUSH_REACH]:
-			var spot := AINav.closest(self, global_position + Vector3(r, 0, 0).rotated(Vector3.UP, i * TAU / 16.0))
+			var spot := _stop_spot(global_position + Vector3(r, 0, 0).rotated(Vector3.UP, i * TAU / 16.0))
 			if spot == Vector3.ZERO or _was_used(spot):
 				continue
 			var side := _flat(spot - _last_seen)
@@ -477,7 +477,7 @@ func _overlook_fight(noise: Vector3) -> void:
 		return
 	var back := _flat(global_position - noise).normalized()
 	for turn: float in [0.0, 25.0, -25.0, 50.0, -50.0]:
-		var spot := AINav.closest(self, noise + back.rotated(Vector3.UP, deg_to_rad(turn)) * OVERLOOK_AT)
+		var spot := _stop_spot(noise + back.rotated(Vector3.UP, deg_to_rad(turn)) * OVERLOOK_AT)
 		if spot != Vector3.ZERO and _sees_from(spot, noise):
 			_goal = spot
 			_set_investigate_limit()

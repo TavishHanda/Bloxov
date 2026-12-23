@@ -611,7 +611,7 @@ func _cover_from(threat: Vector3) -> Vector3:
 		if hit.is_empty():
 			continue
 		var behind: Vector3 = hit.position + away * 0.9 - dir * 0.3
-		var spot := AINav.closest(self, Vector3(behind.x, global_position.y, behind.z))
+		var spot := _stop_spot(Vector3(behind.x, global_position.y, behind.z))
 		if spot == Vector3.ZERO or _flat(spot - behind).length() > 1.5:
 			continue
 		var hides := _hides_at(space, eyes, spot)
@@ -1076,7 +1076,7 @@ func _try_place(p: Dictionary, others: Array, fresh := false) -> bool:
 		return false
 	boxes.shuffle()
 	for c: Node3D in boxes.slice(0, 3):
-		var spot := AINav.closest(self, c.global_position)
+		var spot := _stop_spot(c.global_position)
 		if spot == Vector3.ZERO:
 			continue
 		var route := AINav.path(self, global_position, spot)
@@ -1275,7 +1275,7 @@ func _flee_spot(foes: Array[Scav]) -> Vector3:
 		for i in 16:
 			var dir := away.rotated(Vector3.UP, i * TAU / 16.0)
 			for r: float in [FLEE_MIN * 0.75, FLEE_MIN, (FLEE_MIN + FLEE_MAX) * 0.5]:
-				var spot := AINav.closest(self, global_position + dir * r)
+				var spot := _stop_spot(global_position + dir * r)
 				if spot == Vector3.ZERO:
 					continue
 				var near_foe := INF
@@ -1629,7 +1629,7 @@ func _away_spot(threat: Vector3, others: Array) -> Vector3:
 	var last_room := room_now + 8.0
 	for turn: float in [0.0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, PI]:
 		for reach: float in [randf_range(45.0, 70.0), 30.0, 100.0]:
-			var spot := AINav.closest(self, global_position + away.rotated(Vector3.UP, turn) * reach)
+			var spot := _stop_spot(global_position + away.rotated(Vector3.UP, turn) * reach)
 			if spot == Vector3.ZERO or _flat(spot - global_position).length() < 8.0:
 				continue
 			var route := AINav.path(self, global_position, spot)
@@ -1804,6 +1804,11 @@ func _walk_to_extract(delta: float) -> Vector3:
 	var move := _path_velocity(_wander_point, move_speed * jog_speed)
 	_face(move, delta, 4.0)
 	return move
+
+
+## Standing in an extract it stays put, wherever that is.
+func _step_off_stairs(delta: float, desired: Vector3) -> Vector3:
+	return desired if plan == Plan.EXTRACT and state == State.IDLE else super(delta, desired)
 
 
 ## Standing in the extract for its extract_time, then gone. Pushed out of it, it walks back in.

@@ -244,7 +244,7 @@ func _pick_hunt_point() -> Vector3:
 	var best_score := -INF
 	for i in 10:
 		var offset := Vector3(hunt_radius * sqrt(randf()), 0, 0).rotated(Vector3.UP, randf() * TAU)
-		var spot := AINav.closest(self, _last_seen + offset)
+		var spot := _stop_spot(_last_seen + offset)
 		if spot == Vector3.ZERO or _flat(spot - global_position).length() < 3.0:
 			continue
 		if stays_home and not _near_home(spot):
@@ -436,7 +436,7 @@ func _wander(delta: float) -> Vector3:
 		_follow_direct_left -= delta
 		if _follow_direct_left > 0.0:
 			spot = leader.global_position   # (stuck getting to its own spot: just follow the leader's steps)
-		if _flat(spot - global_position).length() < 1.5:
+		if _flat(spot - global_position).length() < 1.5 or _waits_off_stairs(spot):
 			_wander_dir = Vector3.ZERO
 			return Vector3.ZERO
 		_wander_dir = _flat(spot - global_position).normalized()
@@ -469,7 +469,7 @@ func _wander(delta: float) -> Vector3:
 		return Vector3.ZERO
 	# Leading guards (Bon): waits for one that's fallen far behind, a few seconds at most each time (0.12.36: on
 	# trips out of the town hall they trailed 50 m behind).
-	if _has_followers:
+	if _has_followers and not on_stairs():   # (0.41.17: on the stairs it walks on, and waits past them)
 		if not _follower_behind(14.0):
 			_waited = 0.0
 		elif _waited < 6.0:
@@ -493,6 +493,101 @@ func _wander(delta: float) -> Vector3:
 var _waited := 0.0
 var _lost_leader := false
 var _has_followers := false
+
+# --- Keeping off the stairs (0.41.17, `keeps_off_stairs`) ---
+
+## Standing on the stairs this long (s) with nobody in sight, it steps off them.
+const STAIRS_LINGER := 0.3
+## How often a patrol's next stop may be on another deck of its area: only then does it take the stairs.
+const OTHER_DECK := 0.25
+## The map's stairs (Stairs.of), looked up once; empty for the AI this isn't for.
+var _stairs := {}
+var _stairs_known := false
+## How long it has stood on them, where it's stepping off to (INF: nowhere), and when it may look for a way off again.
+var _stairs_time := 0.0
+var _stairs_exit := Vector3.INF
+var _stairs_retry := 0.0
+
+
+## Whether its map has stairs noted (always false for the AI that doesn't keep off them).
+func has_stairs() -> bool:
+	if not _stairs_known:
+		_stairs_known = true
+		_stairs = Stairs.of(self) if keeps_off_stairs else {}
+	return not _stairs.is_empty()
+
+
+func _on_stairs_at(at: Vector3) -> bool:
+	return has_stairs() and Stairs.covers(_stairs, at)
+
+
+## On or right by the map's stairs (always false for the AI that doesn't keep off them).
+func on_stairs() -> bool:
+	return _on_stairs_at(global_position)
+
+
+## The closest walkable point to `point`, for somewhere it means to stop: ZERO (none) when that's on the stairs.
+func _stop_spot(point: Vector3) -> Vector3:
+	var spot := AINav.closest(self, point)
+	return Vector3.ZERO if spot != Vector3.ZERO and _on_stairs_at(spot) else spot
+
+
+## The way to `spot` really gets there (one to the sea bed beside the lab ended up on the quay).
+func _walks_to(spot: Vector3) -> bool:
+	var way := AINav.path(self, global_position, spot)
+	return not way.is_empty() and way[-1].distance_to(spot) < 3.0
+
+
+## A guard whose place by its standing leader is on the stairs: it stays where it is, close by and off them.
+func _waits_off_stairs(place_by_leader: Vector3) -> bool:
+	return (keeps_off_stairs and leader._wander_dir == Vector3.ZERO and _flat(leader.global_position - global_position).length() < 8.0
+			and absf(leader.global_position.y - global_position.y) < ARRIVE_HEIGHT and _on_stairs_at(place_by_leader) and not on_stairs())
+
+
+## Runs after the brain: standing about on the stairs (`desired` is no move) with nobody in sight, it walks to the
+## nearest spot off them instead. Someone in sight, it fights as ever.
+func _step_off_stairs(delta: float, desired: Vector3) -> Vector3:
+	if not keeps_off_stairs:
+		return desired
+	if desired.length() > 0.5 or (_can_see and state in [State.ALERT, State.ENGAGE]) or not on_stairs():
+		_stairs_time = 0.0
+		_stairs_exit = Vector3.INF
+		return desired
+	_stairs_time += delta
+	_stairs_retry -= delta
+	if _stairs_time < STAIRS_LINGER:
+		return desired
+	if _stairs_exit == Vector3.INF:
+		if _stairs_retry > 0.0:
+			return desired
+		_stairs_retry = 2.0
+		_stairs_exit = _way_off_stairs()
+		if _stairs_exit == Vector3.INF:
+			return desired
+	var move := _path_velocity(_stairs_exit, move_speed * jog_speed)
+	_face(move, delta, 5.0)
+	return move
+
+
+## The nearest walkable spot off the stairs, by the walk there; in its own area if there is one. INF if none.
+func _way_off_stairs() -> Vector3:
+	var best := Vector3.INF
+	var best_walk := INF
+	for up: float in [0.0, -3.5, 3.5]:
+		for reach: float in [4.0, 7.0, 11.0]:
+			for i in 8:
+				var spot := _stop_spot(global_position + Vector3(reach, up, 0).rotated(Vector3.UP, i * TAU / 8.0))
+				if spot == Vector3.ZERO or global_position.distance_to(spot) >= best_walk:
+					continue
+				var way := AINav.path(self, global_position, spot)
+				if way.is_empty() or way[-1].distance_to(spot) > 0.5:
+					continue
+				var walk := AINav.path_length(way) + (0.0 if _in_home(spot) else 15.0)
+				if walk < best_walk:
+					best_walk = walk
+					best = spot
+	return best
+
 
 ## A follower of this one is more than `dist` meters away (not one that's in a fight or dead).
 func _follower_behind(dist: float) -> bool:
@@ -584,27 +679,37 @@ func _pick_patrol_point() -> Vector3:
 	# Open-ground stops prefer a spot next to a wall or other cover (0.12.7, owner: patrol behind cover, not out
 	# in the open where anyone on a hill can pick them off).
 	var fallback := Vector3.INF
-	for attempt in 8:
+	# (0.41.17: off the stairs for real: most stops are on the deck it's on, now and then one on another)
+	var this_deck := keeps_off_stairs and home_radius > 0.0 and has_stairs() and randf() >= OTHER_DECK
+	for attempt in 16 if this_deck else 8:
 		var spot: Vector3
 		_patrol_container = null
 		# (Loot spots, inside buildings, 45% of the time: 0.12.24, owner: patrol a lot, not go for loot.)
 		if not spots.is_empty() and randf() < 0.45:
 			_patrol_container = spots.pick_random() as Node3D
 			# Walk up next to it (the closest walkable point to the container).
-			spot = AINav.closest(self, _patrol_container.global_position)
+			spot = _stop_spot(_patrol_container.global_position)
 		elif home_radius > 0.0 and randf() < outside_patrol:
 			# Just outside its area (round its building): allowed though it's past the edge.
 			var out := Vector3(randf_range(home_radius, home_radius + 12.0), 0, 0).rotated(Vector3.UP, randf() * TAU)
-			spot = AINav.closest(self, home_center + out)
-			if spot != Vector3.ZERO and _flat(spot - global_position).length() > 6.0:
+			spot = _stop_spot(home_center + out)
+			if keeps_off_stairs and has_stairs() and (not _in_height(spot) or (this_deck and absf(spot.y - global_position.y) > ARRIVE_HEIGHT)):
+				continue   # (0.41.17: round its own decks; Raijin walked up all the stairs to the quay and back)
+			if spot != Vector3.ZERO and _flat(spot - global_position).length() > 6.0 and (not keeps_off_stairs or not has_stairs() or _walks_to(spot)):
 				return spot
 			continue
 		elif home_radius > 0.0:
 			var offset := Vector3(home_radius * lerpf(home_edge, 1.0, sqrt(randf())), 0, 0).rotated(Vector3.UP, randf() * TAU)
-			spot = AINav.closest(self, home_center + offset)
+			spot = _stop_spot(home_center + offset)
 		else:
 			spot = AINav.random_point(self)
+			if _on_stairs_at(spot):
+				continue
 		if spot != Vector3.ZERO and _flat(spot - global_position).length() > 6.0 and (home_radius <= 0.0 or _in_home(spot)):
+			if this_deck and absf(spot.y - global_position.y) > ARRIVE_HEIGHT:
+				continue
+			if keeps_off_stairs and has_stairs() and not _walks_to(spot):
+				continue
 			if (_patrol_container != null or _has_cover_at(spot)) and not _patrol_taken(spot):
 				return spot
 			if fallback == Vector3.INF:
@@ -667,7 +772,7 @@ func _pick_room(spots: Array[Node]) -> Vector3:
 			return indoor_rooms.any(func(r: Vector3) -> bool: return _flat(at - r).length() < 6.0 and absf(at.y - r.y) < 9.0))
 		if not inside.is_empty():
 			_patrol_container = inside.pick_random() as Node3D
-			var at := AINav.closest(self, _patrol_container.global_position)
+			var at := _stop_spot(_patrol_container.global_position)
 			if at != Vector3.ZERO:
 				return at
 			_patrol_container = null
@@ -676,11 +781,11 @@ func _pick_room(spots: Array[Node]) -> Vector3:
 	for room: Vector3 in rooms:
 		if _flat(room - global_position).length() < 3.0 or _room_taken(room):
 			continue
-		var at := AINav.closest(self, room)
+		var at := _stop_spot(room)
 		if at != Vector3.ZERO:
 			return at
 	# (one room, or the others taken: a few steps round this one)
-	var near := AINav.closest(self, rooms[0] + Vector3(randf_range(-2.0, 2.0), 0.0, randf_range(-2.0, 2.0)))
+	var near := _stop_spot(rooms[0] + Vector3(randf_range(-2.0, 2.0), 0.0, randf_range(-2.0, 2.0)))
 	return near if near != Vector3.ZERO and _flat(near - rooms[0]).length() < 3.0 else Vector3.ZERO
 
 
@@ -695,7 +800,7 @@ func _step_out() -> Vector3:
 	var reach := 0.0
 	for room in indoor_rooms:
 		reach = maxf(reach, _flat(room - middle).length())
-	var at := AINav.closest(self, middle + Vector3(reach + randf_range(6.0, 12.0), 0, 0).rotated(Vector3.UP, randf() * TAU))
+	var at := _stop_spot(middle + Vector3(reach + randf_range(6.0, 12.0), 0, 0).rotated(Vector3.UP, randf() * TAU))
 	return at if at != Vector3.ZERO and (home_radius <= 0.0 or _in_home(at)) else Vector3.ZERO
 
 
@@ -730,7 +835,7 @@ func _pick_trip(spots: Array[Node]) -> Vector3:
 		return Vector3.ZERO
 	var bank := away.filter(func(c: Node) -> bool: return c.get_meta("place", "") == "Bank")
 	_patrol_container = ((bank if not bank.is_empty() and randf() < 0.5 else away).pick_random()) as Node3D
-	return AINav.closest(self, _patrol_container.global_position)
+	return _stop_spot(_patrol_container.global_position)
 
 
 ## Something solid (a wall, crate, car) right next to `spot`, about chest high.
