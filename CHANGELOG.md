@@ -40,6 +40,14 @@ plan"). No health, damage or aim changes.
   and AI PMCs hurt you about a quarter less (48 fights each, noisy).
 - Online the server tells screens about a reload in the AI's flags (`Scav.NET_RELOAD`); the net version stays the same.
 
+## 0.41.2 (Don't go yet)
+The owner (2026-12-22): "make it vary but balanced but all them leave past 5 mins, 5 mins is minimum". Before, most AI PMCs were
+gone by 5:00, because they went home as soon as their route was walked or their pockets were full.
+- No AI PMC heads for an extract before 5:00, whatever happened to it.
+- When they leave is spread evenly from 5:00 to 85% of the raid (8:30 on Frontlines, 12:45 on Riptide, 10:12 on the Park): each
+  of a raid's AI PMCs gets its own share of that time, so they go one by one.
+- Done with its route before then, one takes another route nearby, to places it hasn't been to. Still at most 4 items each.
+
 ## 0.41.1 (Room to breathe)
 The owner (2026-12-22): are the "spawns on riptide ... too close"? Measured: the nearest other PMC started under 100 m away in
 58% of Riptide raids and 45% of Park raids (Frontlines: never). The owner picked starts at least 100 m apart and planned AI PMC
