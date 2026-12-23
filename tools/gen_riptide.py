@@ -3068,7 +3068,7 @@ def write_scene():
             'metadata/stairs = {"boxes": PackedFloat32Array(' + ", ".join(fmt(v) for b in stair_boxes for v in b)
             + '), "ramps": PackedFloat32Array(' + ", ".join(fmt(v) for r in stair_ramps for v in r) + ")}",
             f"metadata/kill_height = {fmt(SEABED - 16.0)}",   # (0.35.16: well under the lab and the sea bed)
-            'metadata/look = "res://assets/looks/storm.tres"',
+            'metadata/look = "res://assets/looks/storm_blue.tres"',
             'metadata/rain = true',
             'metadata/no_breath = true',   # (0.35.26, owner: no out-of-breath "woosh" on Riptide)
             minimap_meta(),

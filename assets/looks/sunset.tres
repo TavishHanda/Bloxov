@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="Look" format=3]
+
+[ext_resource type="Script" path="res://scripts/look.gd" id="1_look"]
+[ext_resource type="Shader" path="res://assets/looks/haze_sky.gdshader" id="2_sky"]
+
+[sub_resource type="ShaderMaterial" id="SkyMat"]
+shader = ExtResource("2_sky")
+shader_parameter/haze = Color(0.863, 0.584, 0.388, 1)
+shader_parameter/high = Color(0.416, 0.329, 0.439, 1)
+
+[sub_resource type="Sky" id="Sky"]
+sky_material = SubResource("SkyMat")
+
+[sub_resource type="Environment" id="Env"]
+background_mode = 2
+sky = SubResource("Sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.518, 0.565, 0.737, 1)
+ambient_light_energy = 1.25
+tonemap_mode = 2
+tonemap_white = 6.0
+fog_enabled = true
+fog_light_color = Color(0.851, 0.541, 0.361, 1)
+fog_sun_scatter = 0.25
+fog_density = 0.0007
+fog_sky_affect = 0.35
+adjustment_enabled = true
+adjustment_contrast = 1.1
+adjustment_saturation = 1.0
+
+[resource]
+script = ExtResource("1_look")
+title = "Sunset"
+environment = SubResource("Env")
+sun_transform = Transform3D(-0.866025, -0.137819, 0.480631, 0.000000, 0.961262, 0.275637, -0.500000, 0.238709, -0.832477, 0, 20, 0)
+sun_color = Color(1.000, 0.671, 0.384, 1)
+sun_energy = 2.2
+cloud_color = Color(1.000, 0.878, 0.769, 1)
+sight_fog_color = Color(0.863, 0.584, 0.388, 1)

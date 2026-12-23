@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="Look" format=3]
+
+[ext_resource type="Script" path="res://scripts/look.gd" id="1_look"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMat"]
+sky_top_color = Color(0.227, 0.275, 0.408, 1)
+sky_horizon_color = Color(1.000, 0.604, 0.322, 1)
+sky_curve = 0.12
+ground_bottom_color = Color(0.227, 0.275, 0.408, 1)
+ground_horizon_color = Color(1.000, 0.604, 0.322, 1)
+sun_angle_max = 12.0
+
+[sub_resource type="Sky" id="Sky"]
+sky_material = SubResource("SkyMat")
+
+[sub_resource type="Environment" id="Env"]
+background_mode = 2
+sky = SubResource("Sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.518, 0.565, 0.737, 1)
+ambient_light_energy = 1.25
+tonemap_mode = 2
+tonemap_white = 6.0
+fog_enabled = true
+fog_light_color = Color(0.851, 0.541, 0.361, 1)
+fog_sun_scatter = 0.25
+fog_density = 0.0007
+fog_sky_affect = 0.35
+adjustment_enabled = true
+adjustment_contrast = 1.1
+adjustment_saturation = 1.0
+
+[resource]
+script = ExtResource("1_look")
+title = "Sunset at the park"
+environment = SubResource("Env")
+sun_transform = Transform3D(0.342020, -0.259014, 0.903291, 0.000000, 0.961262, 0.275637, -0.939693, -0.094274, 0.328771, 0, 20, 0)
+sun_color = Color(1.000, 0.671, 0.384, 1)
+sun_energy = 2.2
+cloud_color = Color(1.000, 0.878, 0.769, 1)
