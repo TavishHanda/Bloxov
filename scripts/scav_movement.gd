@@ -262,6 +262,10 @@ func _pick_hunt_point() -> Vector3:
 	return best
 
 
+func _ducked() -> bool:
+	return _crouched
+
+
 ## Crouching behind low cover: it kneels, hitboxes fitted to the kneeling model (puppets follow the server's flag).
 func _update_crouch(delta: float) -> void:
 	var want := (_net_flags & NET_CROUCH) != 0 if puppet else _crouched

@@ -17,7 +17,7 @@ extends SceneTree
 
 ## Every section, in the order they run.
 const SECTIONS: Array[String] = [
-	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam",
+	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam",
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
@@ -14088,6 +14088,96 @@ func _section_hurt() -> void:
 			break
 	_check(noticed, "a scav facing away hears your footsteps 5 m behind it, turns and spots you")
 	listener.queue_free()
+
+
+func _section_ai_reload() -> void:
+	# 0.41.3 (owner): AI run out of bullets: after a full magazine it stops about 2.5 s to reload, then fires again. Not
+	# bosses or snipers. In the open here (no cover close by).
+	player.teleport_to(Vector3(0, 0.1, -30))
+	player.health.heal(player.health.max_health)
+	var scav := _spawn(SCAV_SCENE, Vector3(0, 0.1, -14)) as Scav
+	_face_player(scav)
+	scav.shot_damage = 0
+	scav.never_cover = true
+	scav._alert(player.global_position)
+	scav._set_state(Scav.State.ENGAGE)
+	var shots := [0, 0]   # all, and while it reloads
+	scav.fired.connect(func(_end: Vector3) -> void:
+		shots[0] += 1
+		shots[1] += 1 if scav.is_reloading() else 0)
+	var mag := int(ItemDB.ITEMS.get(scav.carried_gun, {}).get("mag", 30))
+	var at_reload := -1
+	var reload_time := 0.0
+	var flagged := false
+	for i in 60 * 40:
+		await physics_frame
+		if scav.is_reloading():
+			if at_reload < 0:
+				at_reload = shots[0]
+			reload_time += 1.0 / 60.0
+			flagged = flagged or int(scav.net_capture()[2]) & Scav.NET_RELOAD != 0
+		elif at_reload >= 0 and shots[0] > at_reload:
+			break
+	_check(at_reload == mag, "a scav reloads after a full magazine (%d of %d shots)" % [at_reload, mag])
+	_check(absf(reload_time - Scav.RELOAD_TIME) < 0.2 and shots[1] == 0 and shots[0] > at_reload and flagged,
+		"for about 2.5 s without a shot (every screen is told), then it fires again (%.1f s)" % reload_time)
+	scav.queue_free()
+	for path: String in [BOSS_SCENE, SNIPER_SCENE, "res://scenes/boss_raijin.tscn", "res://scenes/boss_volt.tscn"]:
+		var foe := (load(path) as PackedScene).instantiate() as Scav
+		_check(not foe.reloads, "%s doesn't reload" % path.get_file())
+		foe.free()
+	# A sniper hit on its perch gets a shot off, then ducks and comes up somewhere else.
+	var sniper := _spawn(SNIPER_SCENE, Vector3(0, 0.1, 10)) as Scav
+	_face_player(sniper)
+	sniper.shot_damage = 0
+	sniper.home_center = sniper.global_position
+	sniper.home_radius = 3.0
+	sniper._alert(player.global_position)
+	await _frames(60)
+	sniper.health.take_damage(1, player.global_position)
+	var shown := sniper.global_position
+	var down := 0.0
+	var moved := 0.0
+	var strayed := 0.0
+	for i in 60 * 9:
+		await physics_frame
+		strayed = maxf(strayed, Vector2(sniper.global_position.x - sniper.home_center.x, sniper.global_position.z - sniper.home_center.z).length())
+		if sniper._cover_phase == Scav.Cover.HOLDING:
+			down += 1.0 / 60.0
+		elif down > 0.0 and sniper._cover_phase == Scav.Cover.NONE:
+			moved = Vector2(sniper.global_position.x - shown.x, sniper.global_position.z - shown.z).length()
+			break
+	_check(down >= 1.9 and down <= 4.1 and moved >= 1.0 and strayed <= 3.2,
+		"a sniper that's hit ducks for 2-4 s, then shows itself somewhere else on its perch (%.1f s, %.1f m)" % [down, moved])
+	sniper.queue_free()
+	await physics_frame
+
+
+func _section_ai_grenades() -> void:
+	# 0.41.3 (owner): AI run from a grenade that lands by them; a scav may freeze instead.
+	player.teleport_to(Vector3(0, 0.1, -40))
+	var runner := _spawn(RAIDER_SCENE, Vector3(0, 0.1, 5)) as Scav
+	var frozen := _spawn(SCAV_SCENE, Vector3(2, 0.1, 5)) as Scav
+	for ai: Scav in [runner, frozen]:
+		ai._wander_time = 99.0
+		ai._wander_dir = Vector3.ZERO
+	frozen.grenade_freeze = 1.0
+	_check(runner.grenade_freeze == 0.0 and runner.grenade_reaction < frozen.grenade_reaction, "Raiders react to a grenade faster than scavs and never freeze")
+	await _frames(3)
+	var from := runner.global_position
+	var stood := frozen.global_position
+	var grenade := Grenade.spawn(main, Vector3(1, 1.2, 5), Vector3(0, -2, 0))
+	var at := grenade.global_position
+	while is_instance_valid(grenade) and grenade.fuse > 0.1:
+		await physics_frame
+	var ran := runner.global_position.distance_to(from)
+	_check(ran > 3.0 and runner.global_position.distance_to(at) > 4.0, "a Raider runs from a grenade at its feet (%.1f m)" % ran)
+	_check(frozen.global_position.distance_to(stood) < 1.0, "a scav that freezes stays put")
+	await _frames(20)
+	_check(runner._grenade == null and runner.health.current > frozen.health.current, "the one that ran is hurt less, and both carry on")
+	runner.queue_free()
+	frozen.queue_free()
+	await physics_frame
 
 
 func _section_raiders() -> void:

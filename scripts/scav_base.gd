@@ -287,6 +287,16 @@ var shot_sound: AudioStream = GunSounds.DEFAULT_SHOT
 ## 2 sniper, 3 Bon, ...; each boss with a scene of its own has its own kind).
 @export var net_kind := 0
 
+@export_group("Bullets and grenades")
+## (0.41.3, owner) Stops to reload once its gun's magazine is empty (scav_fight.gd, RELOAD_TIME). Not bosses or snipers.
+@export var reloads := true
+## (0.41.3, owner) A sniper that ducks out of sight on its perch after a hit or two shots, and comes up somewhere else.
+@export var perch_ducks := false
+## (0.41.3, owner) How long it takes to react to a grenade landing by it (seconds), and the chance it freezes instead of
+## running. Scavs; Raiders, AI PMCs and bosses are quicker and never freeze.
+@export var grenade_reaction := 1.0
+@export_range(0.0, 1.0) var grenade_freeze := 0.33
+
 @export_group("Healing")
 ## Badly hurt (below this fraction of max health; scavs 30%, Raiders and Bon 40%) it plays safer: no pushing or
 ## flanking, cover whenever it can. It doesn't run away (0.12.32, owner: "reposition and fight"); it patches up once

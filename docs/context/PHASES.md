@@ -56,3 +56,7 @@ Phases so far: 0.5 guns, 0.6 scavs, 0.7 multiplayer (to 0.7.11), 0.8 HUD & inven
   ones near you as one grid in `LootUI`; it holds the items' own stacks, and `sync` compares each with what the server last
   said (`GroundItem.synced`) and sends the change (`Network.change_ground`, refused if someone was quicker, then `undo`).
   A new item (not a gun) needs a line in `REST` in `art_source/scripts/make_ground_items.py`; the smoke test says so.
+  **Final AI, update 1** (0.41.3, owner 2026-12-23; not a phase): in `scav_fight.gd`, "Reloading" (`reloads`, `RELOAD_TIME`,
+  `_count_bullet`), "Grenades" (`Grenade._tell_ai` -> `notice_grenade`, `grenade_reaction`, `grenade_freeze`, `_dodge_grenade`)
+  and "A sniper on its perch" (`perch_ducks`, `_duck_on_perch`, reusing the cover phases). Smoke sections `ai_reload`,
+  `ai_grenades`. Still to come: Ace, Orbit and Bloxov (2), noticing bodies (3); then the AI is locked again.

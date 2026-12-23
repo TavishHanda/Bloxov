@@ -478,8 +478,8 @@ func _make_glint() -> void:
 ## How bright its scope glint looks from `eye` (0 = none): full while it aims your way, a faint flicker as its
 ## scan sweeps past you, nothing when it faces away or you're right next to it.
 func glint_strength(eye: Vector3) -> float:
-	if not glint or state == State.DEAD:
-		return 0.0
+	if not glint or state == State.DEAD or (_net_flags & 32 != 0 if puppet else _ducked()):
+		return 0.0   # (0.41.3: nor while it kneels out of sight; 32 = NET_CROUCH)
 	var to_eye := _flat(eye - global_position)
 	if to_eye.length() < 12.0:
 		return 0.0
@@ -489,6 +489,11 @@ func glint_strength(eye: Vector3) -> float:
 	if aiming:
 		return clampf((40.0 - angle) / 15.0, 0.0, 1.0)
 	return clampf((14.0 - angle) / 8.0, 0.0, 1.0) * 0.5
+
+
+## Kneeling behind something (set further down the chain, scav_movement.gd).
+func _ducked() -> bool:
+	return false
 
 
 func _update_glint() -> void:

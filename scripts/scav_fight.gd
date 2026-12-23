@@ -21,6 +21,8 @@ var _unseen_time := 0.0
 var _windup_left := 0.0
 var _lunge_left := 0.0
 var _muzzle_flash_time := 0.0
+## Times it has been hit (sent to puppets so they flash when it goes up).
+var hits_taken := 0
 
 ## Online (0.7.8): the AI runs on the server; each player sees a puppet copy that only shows what the server's
 ## scav does (moved by net_push, no thinking of its own). The server sends net_capture() and these events.
@@ -33,6 +35,8 @@ signal bash_started
 func _set_state(new_state: State) -> void:
 	if new_state != State.ENGAGE:
 		_windup_left = 0.0
+	if new_state == State.IDLE and _reload_left <= 0.0:
+		_mag_left = -1   # (calm again: its gun is topped up)
 	super(new_state)
 
 
@@ -187,6 +191,8 @@ func _fight(delta: float, sees: bool, to_target: Vector3, dist: float) -> Vector
 		_spot = 0.0
 		_corner_done = false
 		_give_orders(delta)
+	if perch_ducks and _duck_on_perch(delta, sees, to_target, dist):
+		return _perch_move
 	# The cover plans (cover + peeking, flanking, falling back to heal) run their own steps until they end.
 	# (0.40.28: what it saw is noted above first, so it never pins down a spot it saw you leave long ago.)
 	if _cover_phase != Cover.NONE:
@@ -526,13 +532,13 @@ func _side_step(to_target: Vector3) -> Vector3:
 
 ## You're reloading or healing and it's not hurt: worth rushing you.
 func _can_push(dist: float) -> bool:
-	return (_target_busy() and not holds_position and not is_hurt() and dist > min_distance + 2.0
+	return (_target_busy() and _reload_left <= 0.0 and not holds_position and not is_hurt() and dist > min_distance + 2.0
 		and not _leashed_from_target())
 
 
 ## Close enough to really hurt you, and fit and free to come after you.
 func _can_chase(dist: float) -> bool:
-	return dist <= chase_range and not holds_position and not is_hurt() and not _leashed_from_target()
+	return dist <= chase_range and _reload_left <= 0.0 and not holds_position and not is_hurt() and not _leashed_from_target()
 
 
 ## Bon out at the end of his guard leash with you farther on (0.21.18): he holds there instead of coming after you.
@@ -992,7 +998,7 @@ func _update_cover(delta: float, sees: bool, to_target: Vector3, dist: float) ->
 				_run_and_gun = true
 		# Or, on the runs it shoots on (0.40.50, owner), a burst at a time, running properly in between.
 		var bursting := _update_run_burst(delta, sees, dist)
-		if (bursting or _strafe_to_cover or _fires_on_cover_runs()) and sees and dist <= shoot_range:
+		if (bursting or _strafe_to_cover or _fires_on_cover_runs()) and _reload_left <= 0.0 and sees and dist <= shoot_range:
 			if _run_and_gun and _fight_instead(sees, dist) and _flat(_cover_point - global_position).length() > 2.0:
 				_cover_phase = Cover.NONE   # (you came at it: it stops and fights, as on any cover run, 0.14.11)
 				_cover_cooldown_left = cover_cooldown
@@ -1052,7 +1058,7 @@ func _update_cover(delta: float, sees: bool, to_target: Vector3, dist: float) ->
 		_shelter_try_at = 0.0
 		if _run_to_shelter(true, dist):
 			return Vector3.ZERO
-	if _target_busy():
+	if _target_busy() and _reload_left <= 0.0:
 		_cover_hold_left = 0.0   # you're reloading or healing: come out now
 	_face(_flat(_last_seen - global_position), delta)
 	_hold_fire()
@@ -1126,6 +1132,9 @@ func _hold_fire() -> void:
 
 
 func _update_shooting(delta: float, dist: float, suppressing := false) -> void:
+	if _reload_left > 0.0:
+		_hold_fire()
+		return
 	_fire_timer -= delta
 	if _prep_left > 0.0:
 		return   # still lining the shot up after a fresh sighting (a quick pass behind a window isn't a free kill)
@@ -1143,6 +1152,268 @@ func _update_shooting(delta: float, dist: float, suppressing := false) -> void:
 		_fire_timer = burst_interval
 	else:
 		_fire_timer = randf_range(burst_cooldown_min, burst_cooldown_max)
+	_count_bullet()
+
+
+# --- Reloading (0.41.3, owner: "they run out of bullets") ---
+
+## How long it stops to reload, whatever the gun (seconds).
+const RELOAD_TIME := 2.5
+## Bullets left in its gun (-1: a full magazine) and time left on the reload.
+var _mag_left := -1
+var _reload_left := 0.0
+
+
+func is_reloading() -> bool:
+	return _reload_left > 0.0
+
+
+func _count_bullet() -> void:
+	if not reloads:
+		return
+	if _mag_left < 0:
+		_mag_left = int(ItemDB.ITEMS.get(carried_gun, {}).get("mag", 30))
+	_mag_left -= 1
+	if _mag_left <= 0:
+		_start_reload()
+
+
+## Empty: it reloads behind cover if there's some a few steps away, otherwise where it is, stepping aside.
+func _start_reload() -> void:
+	_reload_left = RELOAD_TIME
+	_suppress_left = 0.0
+	_hold_fire()
+	if _cover_phase == Cover.PEEKING:
+		_peek_left = 0.0   # (ducks back in)
+	if _cover_phase != Cover.NONE or state != State.ENGAGE or never_cover or holds_position or not _can_see or not is_instance_valid(_target):
+		return
+	var dist := global_position.distance_to(_target.global_position)
+	_try_take_cover(close_cover_radius if dist < close_fight_range else HIT_COVER_RADIUS)
+	_runs_shooting = false
+	if _cover_phase != Cover.NONE:
+		tactic = Tactic.COVER
+		return
+	tactic = Tactic.STAND
+	_tactic_time = 0.0
+	_stand_time = RELOAD_TIME
+	_reposition_to = _side_step(_target.global_position - global_position)
+
+
+func _tick_reload(delta: float) -> void:
+	if _reload_left <= 0.0 or _cover_phase == Cover.HEALING:
+		return
+	_reload_left -= delta
+	if _cover_phase == Cover.HOLDING:
+		_cover_hold_left = maxf(_cover_hold_left, minf(_reload_left, 0.2))   # (stays down till it's done)
+	if _reload_left <= 0.0:
+		_mag_left = -1
+
+
+# --- Grenades (0.41.3, owner: "everyone runs from grenades") ---
+
+const GRENADE_RUN := 1.25
+## It runs to this far past the blast's reach, or behind a wall.
+const GRENADE_CLEAR := 1.0
+var _grenade: Grenade = null
+var _grenade_wait := 0.0
+var _grenade_frozen := false
+var _grenade_to := Vector3.INF
+var _grenade_going := false
+
+
+## A grenade landed close by with nothing in between (Grenade._tell_ai).
+func notice_grenade(grenade: Grenade) -> void:
+	if state == State.DEAD or puppet or is_instance_valid(_grenade):
+		return
+	_grenade = grenade
+	_grenade_going = false
+	_grenade_wait = grenade_reaction * randf_range(0.8, 1.2)
+	_grenade_frozen = randf() < grenade_freeze
+
+
+## Getting away from a grenade: how it moves this frame, or INF when there's none (or it hasn't reacted yet).
+func _dodge_grenade(delta: float) -> Vector3:
+	if _grenade == null:
+		return Vector3.INF
+	if not is_instance_valid(_grenade) or _grenade.exploded:
+		_grenade = null
+		return Vector3.INF
+	_grenade_wait -= delta
+	if _grenade_wait > 0.0:
+		return Vector3.INF
+	if not _grenade_going:
+		_grenade_going = true
+		_cover_phase = Cover.NONE
+		tactic = Tactic.NONE
+		_windup_left = 0.0
+		_suppress_left = 0.0
+		_grenade_to = Vector3.INF if _grenade_frozen else _spot_from_grenade(_grenade.global_position, _grenade.radius)
+	var to_it := _flat(_grenade.global_position - global_position)
+	if _grenade_frozen:
+		_hold_fire()
+		_face(to_it, delta)
+		return Vector3.ZERO
+	if _grenade_to != Vector3.INF and _flat(_grenade_to - global_position).length() < 0.5:
+		# Safe: fights on from here until it has gone off.
+		if state == State.ENGAGE and _can_see and _target != null:
+			_face(_flat(_target.global_position - global_position), delta)
+			_update_shooting(delta, global_position.distance_to(_target.global_position))
+		return Vector3.ZERO
+	_hold_fire()
+	var speed := move_speed * GRENADE_RUN
+	var move := _path_velocity(_grenade_to, speed) if _grenade_to != Vector3.INF else _clear_of_walls(-to_it.normalized() * speed)
+	_face(move, delta)
+	return move
+
+
+## The nearest spot the blast at `at` can't reach: far enough, or behind something; else the farthest from it. INF if
+## there's nowhere to go.
+func _spot_from_grenade(at: Vector3, reach: float) -> Vector3:
+	var space := get_world_3d().direct_space_state
+	var best := Vector3.INF
+	var best_walk := INF
+	var farthest := Vector3.INF
+	var farthest_off := _flat(global_position - at).length()
+	for r: float in [2.5, 5.0, 8.0]:
+		for i in 12:
+			var spot := AINav.closest(self, global_position + Vector3(r, 0, 0).rotated(Vector3.UP, i * TAU / 12.0))
+			if spot == Vector3.ZERO or (holds_position and not _on_perch(spot)):
+				continue
+			var walk := AINav.path_length(AINav.path(self, global_position, spot))
+			if walk > r * 1.6 or walk >= best_walk:
+				continue
+			var off := spot.distance_to(at)
+			if off > reach + GRENADE_CLEAR or not space.intersect_ray(
+					PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.3, 0), spot + Vector3(0, 0.9, 0), 1)).is_empty():
+				best = spot
+				best_walk = walk
+			elif off > farthest_off:
+				farthest = spot
+				farthest_off = off
+		if best != Vector3.INF:
+			return best
+	return farthest
+
+
+# --- A sniper on its perch (0.41.3, owner: it stood in plain view while being shot) ---
+
+const DUCK_MIN := 2.0
+const DUCK_MAX := 4.0
+const DUCK_SHOTS := 2
+const DUCK_LATE := 1.5
+## Another spot on its perch: at least this far from the one it was just seen at (meters).
+const PERCH_STEP := 1.5
+## Longest walk to a spot on the perch before it makes do with where it is (seconds).
+const PERCH_WALK := 2.5
+var _duck_hits := 0
+var _duck_shots := 0
+var _duck_walk := 0.0
+var _duck_late := 0.0
+var _shown_at := Vector3.INF
+
+
+## A spot on its perch it can stand at (a bit in from the edge of its area, where it's stopped).
+func _on_perch(spot: Vector3) -> bool:
+	return absf(spot.y - global_position.y) < 0.8 and (home_radius <= 0.0 or _flat(spot - home_center).length() <= home_radius - 0.4)
+
+
+func _perch_spots() -> Array[Vector3]:
+	var spots: Array[Vector3] = [global_position]
+	for r: float in [1.2, 2.4]:
+		for i in 12:
+			var spot := AINav.closest(self, home_center + Vector3(r, 0, 0).rotated(Vector3.UP, i * TAU / 12.0))
+			if spot != Vector3.ZERO and _on_perch(spot) and AINav.path_length(AINav.path(self, global_position, spot)) < home_radius * 2.5:
+				spots.append(spot)
+	return spots
+
+
+## Hit, or two shots fired from one spot: out of sight, a few seconds down, up again somewhere else. True while it's at
+## that (`_perch_move` is how it moves).
+var _perch_move := Vector3.ZERO
+func _duck_on_perch(delta: float, sees: bool, to_target: Vector3, dist: float) -> bool:
+	_perch_move = Vector3.ZERO
+	if dist < close_fight_range:   # (someone up there with it: it fights)
+		_cover_phase = Cover.NONE
+		_duck_hits = hits_taken
+		_duck_shots = 0
+		return false
+	if _cover_phase == Cover.NONE:
+		# (Hit, it gets one shot off from there first, if it can within DUCK_LATE s.)
+		_duck_late = _duck_late + delta if hits_taken != _duck_hits else 0.0
+		if _duck_shots < DUCK_SHOTS and (hits_taken == _duck_hits or (_duck_shots < 1 and _duck_late < DUCK_LATE)):
+			return false
+		_duck_down()
+	_duck_walk += delta
+	if _cover_phase != Cover.PEEKING:
+		_fire_timer -= delta   # (the bolt's worked while it's down; then a full aim again, _hold_fire)
+	match _cover_phase:
+		Cover.MOVING:
+			_hold_fire()
+			_perch_move = _path_velocity(_cover_point, move_speed)
+			_face(_perch_move, delta)
+			if _flat(_cover_point - global_position).length() < 0.35 or _duck_walk > PERCH_WALK:
+				_cover_phase = Cover.HOLDING
+				_cover_hold_left = randf_range(DUCK_MIN, DUCK_MAX)
+		Cover.HOLDING:
+			_hold_fire()
+			_face(_flat(_last_seen - global_position), delta)
+			_cover_hold_left -= delta
+			if _cover_hold_left <= 0.0:
+				_come_up()
+		Cover.PEEKING:
+			# (Lines the shot up as soon as it can see you, on its way too.)
+			_perch_move = _path_velocity(_peek_point, move_speed * 0.8)
+			if sees:
+				_face(to_target, delta)
+				if dist <= shoot_range:
+					_update_shooting(delta, dist)
+			else:
+				_face(_flat(_last_seen - global_position), delta)
+			if _flat(_peek_point - global_position).length() < 0.35 or _duck_walk > PERCH_WALK:
+				_cover_phase = Cover.NONE
+				tactic = Tactic.NONE
+				_lost_sight_time = 0.0
+	return true
+
+
+## The nearest spot on the perch the target can't see, standing or kneeling; with none, it kneels as far back as it can.
+func _duck_down() -> void:
+	_duck_hits = hits_taken
+	_duck_shots = 0
+	_duck_walk = 0.0
+	_shown_at = global_position
+	_cover_phase = Cover.MOVING
+	_cover_point = global_position
+	_cover_low = true
+	var space := get_world_3d().direct_space_state
+	var eyes: Vector3 = _target.eye_position()
+	var best_walk := INF
+	var back := 0.0
+	for spot in _perch_spots():
+		var walk := _flat(spot - global_position).length()
+		var hides := _hides_at(space, eyes, spot)
+		if hides > 0 and walk < best_walk:
+			best_walk = walk
+			_cover_point = spot
+			_cover_low = hides == 1
+		elif best_walk == INF and _flat(spot - eyes).length() - _flat(global_position - eyes).length() > back:
+			back = _flat(spot - eyes).length() - _flat(global_position - eyes).length()
+			_cover_point = spot
+
+
+## Up again: at a spot with a line to where it last saw you, away from the one it was seen at.
+func _come_up() -> void:
+	_cover_phase = Cover.PEEKING
+	_duck_walk = 0.0
+	_duck_hits = hits_taken
+	_peek_point = _shown_at
+	var good: Array[Vector3] = []
+	for spot in _perch_spots():
+		if _flat(spot - _shown_at).length() >= PERCH_STEP and get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
+				spot + Vector3(0, 1.65, 0), _last_seen + Vector3(0, 1.5, 0), 1, [get_rid()])).is_empty():
+			good.append(spot)
+	if not good.is_empty():
+		_peek_point = good.pick_random()
 
 
 ## Its first burst at someone in a fight (0.21.18, owner: "a raider should not be able to kill you instantly without
@@ -1154,6 +1425,7 @@ var _opening_burst := 0
 
 
 func _start_burst() -> void:
+	_duck_shots += 1
 	_opening_burst = 0
 	# (An AI it fights gets no such mercy, 0.36.10, owner: that's for real players.)
 	if _opened_on != _target and not opening_can_kill and not (leader != null and is_instance_valid(leader) and leader.opening_can_kill) \

@@ -25,8 +25,8 @@ const NET_LUNGE := 4
 ## Patching itself up (0.40.73: apart from searching a container, NET_LEAN_IN), and off the ground. (1 << 10 is Volt's.)
 const NET_HEAL := 128
 const NET_AIR := 256
-## Times it has been hit (sent to puppets so they flash when it goes up).
-var hits_taken := 0
+## Reloading (0.41.3).
+const NET_RELOAD := 512
 ## Puppet only: [arrival seconds, state] buffer, drawn RemotePlayer.INTERP_DELAY in the past like other players.
 var _net_buffer: Array = []
 var _net_hits := 0
@@ -157,8 +157,13 @@ func _physics_process(delta: float) -> void:
 		_wander_time = 0.0
 		_home_return_left = 6.0
 
+	_tick_reload(delta)
 	var desired := Vector3.ZERO
-	match state:
+	var dodge := _dodge_grenade(delta)
+	var dodging := dodge != Vector3.INF
+	if dodging:
+		desired = dodge
+	match -1 if dodging else state:   # (a grenade at its feet comes before whatever it was doing)
 		State.IDLE:
 			desired = _scan(delta) if holds_position else _wander(delta)
 			if _home_return_left <= 0.0 and _spotting(delta, to_target, dist, spot_suspicious_mult if _wary_left > 0.0 else 1.0):
@@ -217,7 +222,7 @@ func _physics_process(delta: float) -> void:
 	if _cover_phase == Cover.HEALING and state != State.ENGAGE:
 		desired = Vector3.ZERO
 		_tick_heal(delta)
-	elif _quiet_enough_to_heal():
+	elif not dodging and _quiet_enough_to_heal():
 		_start_heal()
 	if holds_position and home_radius > 0.0 and not _in_home(global_position + desired * delta * 4.0):
 		desired = Vector3.ZERO   # the edge of its perch
@@ -284,7 +289,8 @@ func _process(delta: float) -> void:
 	# (0.40.73: the hands do what it's doing, the legs step the way it goes, the gun is up only when it's alert)
 	var going := global_basis.inverse() * velocity
 	body_pose.move = Vector2(going.x, -going.z)
-	body_pose.act = "kit" if healing else ("search" if searching else "")
+	_show_reload(delta)
+	body_pose.act = "kit" if healing else (_reload_act() if _reload_shown > 0.0 else ("search" if searching else ""))
 	body_pose.aim = move_toward(body_pose.aim, 1.0 if _gun_up() else 0.0, delta * 5.0)
 	body_pose.sprint = move_toward(body_pose.sprint, 1.0 if speed > SPRINT_LOOK and not _gun_up() else 0.0, delta * 4.0)
 	var in_air := _net_flags & NET_AIR != 0 if puppet else _off_floor()
@@ -303,6 +309,38 @@ func _process(delta: float) -> void:
 var _home_return_left := 0.0
 ## From this fast an AI that isn't fighting runs like a sprinting player, gun low (m/s).
 const SPRINT_LOOK := 4.6
+
+
+## The reload as you see and hear it (0.41.3; puppets: the server's flag): the magazine out as it starts and in near the
+## end, loud enough to hear from across a street.
+const RELOAD_IN := preload("res://audio/mag_in.wav")
+const SHELL_IN := preload("res://audio/shell_in.wav")
+const RELOAD_IN_AT := 1.7
+var _reload_shown := 0.0
+
+
+func _show_reload(delta: float) -> void:
+	if not (_net_flags & NET_RELOAD != 0 if puppet else is_reloading()):
+		_reload_shown = 0.0
+		return
+	var before := _reload_shown
+	_reload_shown += delta
+	if before == 0.0:
+		_reload_sound(HEAL_SOUND)
+	elif before < RELOAD_IN_AT and _reload_shown >= RELOAD_IN_AT:
+		_reload_sound(SHELL_IN if ItemDB.ITEMS.get(carried_gun, {}).get("load_one", false) else RELOAD_IN)
+
+
+func _reload_sound(stream: AudioStream) -> void:
+	Effects.sound_at(get_tree().current_scene, stream, global_position, 2.0, 0.05, 1.0, 8.0, 35.0)
+
+
+func _reload_act() -> String:
+	if ItemDB.ITEMS.get(carried_gun, {}).get("load_one", false):
+		body_pose.act_t = fposmod(_reload_shown, 0.5) / 0.5   # (one shell after another)
+		return "shells"
+	body_pose.act_t = clampf(_reload_shown / RELOAD_TIME, 0.0, 1.0)
+	return "reload"
 
 
 ## Alert or fighting: gun at the shoulder.
@@ -568,6 +606,8 @@ func net_capture() -> Array:
 		flags |= NET_HEAL
 	if _off_floor():
 		flags |= NET_AIR
+	if is_reloading():
+		flags |= NET_RELOAD
 	if _windup_left > 0.0:
 		flags |= NET_WINDUP
 	if _lunge_left > 0.0:
