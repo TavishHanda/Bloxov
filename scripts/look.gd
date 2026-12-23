@@ -104,6 +104,9 @@ static func fog_reach(end: float, piece: MeshInstance3D) -> float:
 	return end + 1.0 + (piece.global_transform * piece.get_aabb()).size.length() * 0.5
 
 
+const HIDEOUT_LIGHT := 1.15   # how bright the hideout is with its lights on (HideoutToys fades it)
+
+
 ## The hideout's light (0.30.8, moved here from HideoutWorld): underground, no sun. ShaderWarm builds the hideout's
 ## shaders under the same light, so keep the two the same.
 static func hideout_environment() -> Environment:
@@ -111,7 +114,7 @@ static func hideout_environment() -> Environment:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color.BLACK
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(1.0, 0.86, 0.68)
-	env.ambient_light_energy = 0.9
+	env.ambient_light_color = Color(1.0, 0.92, 0.84)   # (0.41.20: the lamps' own colour is baked in now)
+	env.ambient_light_energy = HIDEOUT_LIGHT
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	return env
