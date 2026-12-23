@@ -135,7 +135,7 @@ static var last_raid := {}
 
 ## A new state: no starter picked yet (VEGA stands in until the player picks, `pick_starter`).
 static func fresh() -> Dictionary:
-	return {"selected": "vega", "unlocked": ["vega"], "picked": false, "skins": {}, "gun_skins": {}, "chars": {}, "points_v": POINTS_VERSION}
+	return {"selected": "vega", "unlocked": ["vega"], "picked": false, "skins": {}, "gun_skins": {}, "pet": PetLooks.FREE, "chars": {}, "points_v": POINTS_VERSION}
 
 
 static func _num(value: Variant) -> bool:
@@ -173,6 +173,7 @@ static func clean(data: Variant) -> Dictionary:
 			if id is String and SKINS.has(id) and (SKINS[id] as Array).has(data["skins"][id]):
 				out["skins"][id] = data["skins"][id]
 	out["gun_skins"] = GunSkins.clean(data.get("gun_skins"))
+	out["pet"] = PetLooks.clean(data.get("pet"))
 	var pick: Variant = data.get("selected")
 	out["selected"] = pick if pick is String and unlocked.has(pick) else str(unlocked[0])
 	# 0.37.0-0.38.1 kept expedition points for the whole account; since 0.38.2 each character has its own (owner).

@@ -1,4 +1,4 @@
-65
+66
 rpc 3049f19e94e2
 scripts/item_db.gd fdbc3737ad3e
 scripts/online_profile.gd 654a7354e2fc
@@ -9,4 +9,4 @@ scripts/traders.gd d423d56d3dc2
 scripts/quests.gd 296f19882a3e
 scripts/crafting.gd 77f770e8bdab
 scripts/health.gd c1583874aca9
-scripts/wallet_rules.gd a77a794cfb8d
+scripts/wallet_rules.gd 146c921fd5f3

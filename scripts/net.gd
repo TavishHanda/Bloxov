@@ -2308,6 +2308,8 @@ func _hideout_look(data: Dictionary) -> void:
 	if var_to_bytes(data).size() > 4096:
 		_caught(peer, "bad_data", "hideout_look")
 		return
+	if data.has("pet"):   # (0.41.18: a shop pet they don't own shows as the free cat)
+		data["pet"] = PetLooks.allowed(data["pet"], accounts.owned_skins(peer) if accounts != null else [])
 	var party := matchmaker.party_of(peer)
 	for member: int in party["members"]:
 		if member != peer and matchmaker.players.has(member) and matchmaker.players[member]["raid"] == 0 and _peer_open(member):

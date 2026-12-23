@@ -1,7 +1,7 @@
 extends SceneTree
 ## Screenshots of the hideout's SHOP tabs with a made-up wallet (0.40.27), to check the look without an account:
 ##   xvfb-run -a godot --rendering-driver opengl3 --resolution 1920x1080 -s tools/shop_view.gd -- [out=/tmp/shop_]
-## Writes <out>pass.png, <out>skins.png, <out>guns.png, <out>gems.png, <out>stash.png, <out>stash_screen.png (the hideout's stash),
+## Writes <out>pass.png, <out>skins.png, <out>guns.png, <out>pets.png, <out>gems.png, <out>stash.png, <out>stash_screen.png (the hideout's stash),
 ## <out>characters.png and <out>traders.png.
 
 
@@ -23,9 +23,10 @@ func _initialize() -> void:
 		print("FIT need ", hideout.screen.fit_need(), " factor ", hideout.screen._fit_factor)
 		for c: Control in (hideout.screen._center.get_child(0) as Control).get_children():
 			print("  col ", c.get_class(), " min ", c.get_combined_minimum_size())
-	Characters.set_owned(["gun:ak/wildwood", "gun:smg/dust"])
+	Characters.set_owned(["gun:ak/wildwood", "gun:smg/dust", "pet:fox", "pet:smoke"])
+	Profile.characters["pet"] = "fox"
 	GunSkins.wear(Profile.characters, "ak", "wildwood")
-	Network.main.wallet = {"tokens": 640, "gems": 1250, "owned": ["skin:vega/storm", "gun:ak/wildwood", "gun:smg/dust"],
+	Network.main.wallet = {"tokens": 640, "gems": 1250, "owned": ["skin:vega/storm", "gun:ak/wildwood", "gun:smg/dust", "pet:fox", "pet:smoke"],
 		"pass": {"season": WalletRules.SEASON["id"], "xp": 3420, "paid": false, "free": [1, 2], "paid_got": []}}
 	hideout.show_screen("shop")
 	var shop: ShopScreen = hideout.shop_screen

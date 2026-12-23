@@ -70,6 +70,17 @@ const ICONS := {
 		"kk..kRRkkSSk....",
 		"....kRk..kkk....",
 		"....kkk........."],
+	"paw": [
+		"....kk.kk....",
+		"...kRRkRRk...",
+		".kkkRRkRRkkk.",
+		"kRRkRRkRRkRRk",
+		"kRRkkkkkkkRRk",
+		".kkkRRRRRkkk.",
+		"..kRRRRRRRk..",
+		"..kRRRRRRRk..",
+		"..kRRRkRRRk..",
+		"...kkk.kkk..."],
 	"shirt": [
 		"..kkk.kkk..",
 		".kRRkkkRRk.",

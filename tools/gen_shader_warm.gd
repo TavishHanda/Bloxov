@@ -42,6 +42,8 @@ func _run() -> void:
 	var hideout: Node = (load("res://scenes/hideout_world.tscn") as PackedScene).instantiate()
 	root.add_child(hideout)
 	current_scene = hideout
+	for pet: String in PetLooks.LOOKS:   # (any of them can live there, 0.41.18: some glow)
+		PetLooks.make(hideout, pet)
 	await process_frame
 	await process_frame
 	var in_hideout := _collect(hideout)

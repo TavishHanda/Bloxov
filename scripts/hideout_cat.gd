@@ -9,8 +9,15 @@ extends Node3D
 ## It finds its way with the hideout's own colliders: a straight line it can walk (rays at its height) and the floor
 ## under it (a ray down), so it never walks through a wall or off a ledge.
 
-const PURR := preload("res://audio/world/purr.wav")
-const MEOW := preload("res://audio/world/meow.wav")
+## Each kind of pet's sounds (PetLooks.BUILD): `hello` when it comes over to you, `happy` while you pet it (a loop).
+const SOUNDS := {
+	"cat": {"hello": preload("res://audio/world/meow.wav"), "happy": preload("res://audio/world/purr.wav")},
+	"dog": {"hello": preload("res://audio/world/pet_bark.wav"), "happy": preload("res://audio/world/pet_pant.wav")},
+	"fox": {"hello": preload("res://audio/world/pet_yip.wav"), "happy": preload("res://audio/world/pet_churr.wav")},
+	"raccoon": {"hello": preload("res://audio/world/pet_chitter.wav"), "happy": preload("res://audio/world/pet_churr.wav")},
+	"rat": {"hello": preload("res://audio/world/pet_squeak.wav"), "happy": preload("res://audio/world/pet_squeaks.wav")},
+	"robot": {"hello": preload("res://audio/world/pet_beep.wav"), "happy": preload("res://audio/world/pet_hum.wav")},
+}
 const WALK_SPEED := 0.55        # metres a second, strolling
 const TROT_SPEED := 1.1         # coming over to you
 const PET_REACH := 1.7          # metres: how close you have to be to pet it
@@ -21,7 +28,6 @@ const NEAR_PURR := 5.0
 const NEAR_MEOW := 10.0
 const STEP_UP := 0.3            # the most the floor may rise or drop in one go
 const WALLS := 1 | 512          # what it can't walk through: the world and the props (BoxMap.PROPS_LAYER)
-const SIZE := 1.15              # (the characters are big: a cat to match them)
 
 ## What it's doing: "walk", "sit", "groom", "loaf", "sleep", "petted".
 var state := "sit"
@@ -37,6 +43,11 @@ var tail: Array[Node3D] = []
 var legs: Array[Node3D] = []    # front left, front right, back left, back right
 var eyes_open: Node3D
 var eyes_shut: Node3D
+var look := PetLooks.FREE       # which pet it is (PetLooks.LOOKS)
+var _leg := 0.17                # its legs' length and half its body's height (PetLooks.BUILD)
+var _half := 0.09
+var _size := 1.15               # (the characters are big: a cat to match them)
+var _sit := 0.5                 # how far it leans back when it sits (radians)
 var _left := 2.0                # seconds left of what it's doing
 var _coming := false            # walking over to you
 var _came_from := Vector3.INF   # where its last walk started: a way out it knows is clear
@@ -78,10 +89,10 @@ func setup(level: Node3D, who: Node3D) -> void:
 		home = (level.get_node("Spawn") as Node3D).position if level.has_node("Spawn") else Vector3.ZERO
 	position = home
 	rotation.y = _dice.randf() * TAU
-	_build()
+	wear(look)
 	purr = AudioStreamPlayer3D.new()
 	purr.name = "Purr"
-	purr.stream = Ambience.looped(PURR)
+	purr.stream = Ambience.looped(SOUNDS[_kind()]["happy"])
 	purr.volume_db = -12.0
 	purr.unit_size = 1.2
 	purr.max_distance = NEAR_PURR
@@ -449,7 +460,7 @@ func _walk(delta: float) -> void:
 		if _coming:
 			_face(walker.global_position)
 			_start("sit", _dice.randf_range(5.0, 10.0))
-			WorldSounds.at_soft(self, MEOW, global_position + Vector3.UP * 0.3, -14.0, NEAR_MEOW, _dice.randf_range(0.95, 1.15))
+			WorldSounds.at_soft(self, SOUNDS[_kind()]["hello"], global_position + Vector3.UP * 0.3, -14.0, NEAR_MEOW, _dice.randf_range(0.95, 1.15))
 		else:
 			_next()
 		_coming = false
@@ -467,7 +478,7 @@ func _walk(delta: float) -> void:
 	next.y = floor_y
 	position = next
 	walked += step
-	_phase += step / 0.16 * SIZE
+	_phase += step / (_leg * _size * 0.82)   # (long legs take longer steps)
 
 
 ## Gives up on where it was going and sits.
@@ -489,96 +500,40 @@ func _face(at: Vector3) -> void:
 
 # --- The model and its poses ---------------------------------------------------------------------------------------
 
-const ORANGE := Color(0.86, 0.47, 0.18)
-const STRIPE := Color(0.62, 0.29, 0.1)
-const WHITE := Color(0.95, 0.92, 0.86)
-const PINK := Color(0.93, 0.56, 0.6)
-const EYE := Color(0.55, 0.78, 0.25)
-const DARK := Color(0.09, 0.08, 0.07)
-const LEG := 0.17               # leg length (before SIZE)
-var _materials := {}
+## The pet picked in the SHOP (or the party leader's while visiting) in place of the one that's here, if it's another.
+func refresh() -> void:
+	if look != HostView.pet():
+		wear(HostView.pet())
 
 
-func _material(colour: Color) -> StandardMaterial3D:
-	if not _materials.has(colour):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = colour
-		m.roughness = 0.95
-		_materials[colour] = m
-	return _materials[colour]
+func _kind() -> String:
+	return PetLooks.LOOKS[look]["kind"]
 
 
-func _box(parent: Node3D, size: Vector3, at: Vector3, colour: Color, name_ := "") -> MeshInstance3D:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	var box := MeshInstance3D.new()
-	if name_ != "":
-		box.name = name_
-	box.mesh = mesh
-	box.material_override = _material(colour)
-	box.position = at
-	box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(box)
-	return box
-
-
-func _joint(parent: Node3D, at: Vector3, name_: String) -> Node3D:
-	var j := Node3D.new()
-	j.name = name_
-	j.position = at
-	parent.add_child(j)
-	return j
-
-
-## A ginger tabby with a white chest and socks, green eyes and a pink nose, out of boxes like everything else.
-func _build() -> void:
-	var root := _joint(self, Vector3.ZERO, "Model")
-	root.scale = Vector3.ONE * SIZE
-	body = _joint(root, Vector3(0.0, LEG + 0.09, 0.0), "Body")
-	_box(body, Vector3(0.19, 0.18, 0.46), Vector3.ZERO, ORANGE, "Torso")
-	_box(body, Vector3(0.15, 0.1, 0.05), Vector3(0.0, -0.035, -0.215), WHITE)          # (white chest)
-	_box(body, Vector3(0.13, 0.03, 0.3), Vector3(0.0, -0.08, -0.03), WHITE)            # (and belly)
-	for k in 4:   # (tabby stripes over the back)
-		_box(body, Vector3(0.196, 0.05, 0.035), Vector3(0.0, 0.07, -0.12 + k * 0.09), STRIPE)
-	_box(body, Vector3(0.05, 0.186, 0.05), Vector3(0.0, 0.0, 0.2), STRIPE)             # (a dark patch at the rump)
-	# Legs: pivots at the body, the leg hanging down, a white sock.
-	for spot: Vector3 in [Vector3(-0.06, -0.05, -0.17), Vector3(0.06, -0.05, -0.17),
-			Vector3(-0.06, -0.05, 0.17), Vector3(0.06, -0.05, 0.17)]:
-		var leg := _joint(body, spot, "Leg%d" % legs.size())
-		_box(leg, Vector3(0.06, LEG, 0.06), Vector3(0.0, -LEG * 0.5 + 0.02, 0.0), ORANGE)
-		_box(leg, Vector3(0.066, 0.04, 0.075), Vector3(0.0, -LEG + 0.035, -0.006), WHITE)
-		legs.append(leg)
-	# Head: on a neck pivot at the front of the body.
-	head = _joint(body, Vector3(0.0, 0.08, -0.23), "Head")
-	_box(head, Vector3(0.17, 0.14, 0.14), Vector3(0.0, 0.05, -0.05), ORANGE)
-	_box(head, Vector3(0.17, 0.035, 0.141), Vector3(0.0, 0.1, -0.05), STRIPE)          # (a darker brow band)
-	_box(head, Vector3(0.09, 0.055, 0.05), Vector3(0.0, 0.0, -0.13), WHITE)            # (muzzle)
-	_box(head, Vector3(0.03, 0.022, 0.02), Vector3(0.0, 0.025, -0.155), PINK)          # (nose)
-	for s: float in [-1.0, 1.0]:
-		var ear := _joint(head, Vector3(s * 0.055, 0.12, -0.04), "Ear")
-		ear.rotation.z = s * -0.18
-		_box(ear, Vector3(0.06, 0.03, 0.03), Vector3(0.0, 0.015, 0.0), ORANGE)         # (a wide base, stepping in
-		_box(ear, Vector3(0.04, 0.022, 0.026), Vector3(s * -0.006, 0.04, 0.0), ORANGE) # to a point: a triangle in boxes)
-		_box(ear, Vector3(0.018, 0.016, 0.022), Vector3(s * -0.012, 0.058, 0.0), ORANGE)
-		_box(ear, Vector3(0.032, 0.03, 0.01), Vector3(s * -0.004, 0.022, -0.012), PINK)
-		for w in 2:   # (whiskers)
-			_box(head, Vector3(0.09, 0.004, 0.004), Vector3(s * 0.08, 0.005 - w * 0.018, -0.14), WHITE)
-	eyes_open = _joint(head, Vector3.ZERO, "EyesOpen")
-	eyes_shut = _joint(head, Vector3.ZERO, "EyesShut")
-	for s: float in [-1.0, 1.0]:
-		_box(eyes_open, Vector3(0.04, 0.035, 0.01), Vector3(s * 0.042, 0.06, -0.121), EYE)
-		_box(eyes_open, Vector3(0.012, 0.03, 0.012), Vector3(s * 0.042, 0.06, -0.122), DARK)
-		_box(eyes_shut, Vector3(0.04, 0.008, 0.01), Vector3(s * 0.042, 0.055, -0.121), STRIPE)
-	eyes_shut.visible = false
-	# Tail: four pieces from the rump, each on its own pivot so it can curl.
-	var parent := body
-	var at := Vector3(0.0, 0.05, 0.23)
-	for k in 4:
-		var piece := _joint(parent, at, "Tail%d" % k)
-		_box(piece, Vector3(0.045, 0.045, 0.1), Vector3(0.0, 0.0, 0.05), STRIPE if k == 3 else ORANGE)
-		tail.append(piece)
-		parent = piece
-		at = Vector3(0.0, 0.0, 0.095)
+## Puts on `id`, one of PetLooks.LOOKS (the ginger cat to start with).
+func wear(id: String) -> void:
+	look = id if PetLooks.LOOKS.has(id) else "ginger"
+	if not _on:   # (a headless run: no pet to see)
+		return
+	var old := get_node_or_null("Model")
+	if old != null:
+		remove_child(old)
+		old.free()
+	var made := PetLooks.make(self, look)
+	var shape := PetLooks.build_of(look)
+	_leg = shape["leg"]
+	_half = shape["half"]
+	_sit = shape["sit"]
+	_size = shape["size"]
+	if purr != null:
+		purr.stop()
+		purr.stream = Ambience.looped(SOUNDS[_kind()]["happy"])
+	body = made.body
+	head = made.head
+	legs = made.legs
+	tail = made.tail
+	eyes_open = made.eyes_open
+	eyes_shut = made.eyes_shut
 
 
 ## Sets the body, legs, head and tail for what it's doing (and blinks, breathes, flicks its tail).
@@ -626,11 +581,16 @@ func _pose(delta: float) -> void:
 			head_turn = sin(_time * 1.3) * 0.2
 			shut = true
 	var blend := minf(1.0, delta * 5.0)
-	var lie := lerpf(body.position.y, lerpf(LEG + 0.09, 0.095, lying), blend)
 	var breathe := 1.0 + sin(_time * (1.6 if state == "sleep" else 3.0)) * 0.03
-	body.position.y = lie
 	body.scale = Vector3(breathe, breathe, 1.0)
-	body.rotation.x = lerp_angle(body.rotation.x, sitting * 0.62, blend)
+	body.rotation.x = lerp_angle(body.rotation.x, sitting * _sit, blend)
+	# Its height: standing on its legs, flat on its belly, or its rump on the floor when it sits.
+	var tilt := body.rotation.x
+	var stand := (_leg - 0.015) * cos(swing) - legs[0].position.y   # (its paws on the floor, mid-step too)
+	var height := lerpf(stand, _half + 0.005, lying)
+	if sitting > 0.0:
+		height = tail[0].position.z * sin(tilt) + _half * cos(tilt)
+	body.position.y = lerpf(body.position.y, height, blend)
 	body.position.z = lerpf(body.position.z, sitting * 0.06, blend)
 	# Sat up: the back legs fold under, the front ones stay straight down (against the body's tilt).
 	for i in legs.size():
@@ -642,17 +602,26 @@ func _pose(delta: float) -> void:
 			x = 1.45   # (tucked under: front paws out in front, back legs folded beneath)
 		elif sitting > 0.0:
 			x = -body.rotation.x if front else 1.2
-		legs[i].rotation.x = lerp_angle(legs[i].rotation.x, x, blend * 2.0)
+		legs[i].rotation.x = lerp_angle(legs[i].rotation.x, x, minf(1.0, blend * 2.0))
+		# Sat up, the front legs straighten out until the paws are on the floor.
+		var reach := 1.0
+		if front and sitting > 0.0:
+			var hip := body.position.y - legs[i].position.z * sin(tilt) + legs[i].position.y * cos(tilt)
+			reach = maxf(1.0, hip / (_leg - 0.015))
+		legs[i].scale.y = lerpf(legs[i].scale.y, reach, blend)
 	head.rotation.x = lerp_angle(head.rotation.x, -body.rotation.x * 0.8 - head_pitch, blend)   # (head_pitch: + looks down)
 	head.rotation.y = lerp_angle(head.rotation.y, head_turn, blend)
 	var blink := fmod(_time, 4.3) < 0.12
 	eyes_open.visible = not (shut or blink)
 	eyes_shut.visible = not eyes_open.visible
 	# Tail: up and waving gently walking or petted, curled round when sat or lying, a flick at the tip now and then.
+	var drop := (_half + tail[0].position.y) * cos(body.rotation.x) - 0.04   # (from the tail's base to the floor)
+	var rest := asin(clampf(drop / (tail[1].position.z * 2.0), 0.0, 0.95))
 	for k in tail.size():
 		var up := lerpf(-0.35, -0.75 if k == 0 else 0.25, tail_up)   # (tail_up: the base rises, the rest follows)
 		var curl := tail_curl * 0.55 + sin(_time * 1.7 + k * 0.8) * (0.1 + 0.08 * k) * (1.0 - tail_curl * 0.6)
-		if k == 0 and tail_up < 0.5:
-			up = lerpf(0.6, 0.9, tail_curl)   # (hanging down off the rump)
-		tail[k].rotation.x = lerp_angle(tail[k].rotation.x, up if k == 0 else up * 0.4 + (0.25 if tail_up > 0.5 and k == 3 else 0.0), blend)
+		var bend := up if k == 0 else up * 0.4 + (0.25 if tail_up > 0.5 and k == 3 else 0.0)
+		if tail_up < 0.5:   # (down off the rump over two pieces, then flat along the floor)
+			bend = [rest - body.rotation.x, 0.0, -rest, 0.0][k]
+		tail[k].rotation.x = lerp_angle(tail[k].rotation.x, bend, blend)
 		tail[k].rotation.y = lerp_angle(tail[k].rotation.y, curl, blend)
