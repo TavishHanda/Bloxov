@@ -517,6 +517,21 @@ func _section_ttk() -> void:
 			and head_hit.call("talon", "helmet_basic", metres) >= 100 and head_hit.call("talon", "helmet_good", metres) < 100
 			and head_hit.call("arclight", "helmet_good", metres) >= 100 and head_hit.call("arclight", "helmet_assault", metres) < 100,
 			"one-shot heads at %d m: Lancer no helmet, Talon Old Helmet, Arclight Combat Helmet" % int(metres))
+	# The Mutt's headshots (0.41.13, owner): 3 to a bare head, 4 through an Old Helmet, 5 through a Combat Helmet (worn down as hit).
+	for pair: Array in [["", 3], ["helmet_basic", 4], ["helmet_good", 5]]:
+		var head_health := Health.new()
+		head_health.max_health = 100
+		head_health.current = 100
+		var worn: ItemStack = ItemStack.new(pair[0]) if pair[0] != "" else null
+		var shots := 0
+		while not head_health.is_dead and shots < 20:
+			head_health.head_multiplier = 1.0 - ItemDB.reduction(worn)
+			head_health.take_damage(36, Vector3.ZERO, false, true)
+			if worn != null:
+				ItemDB.wear(worn, 36)
+			shots += 1
+		_check(shots == pair[1], "the Mutt: %d headshots with %s (got %d)" % [pair[1], pair[0] if pair[0] != "" else "no helmet", shots])
+		head_health.free()
 	_check(int(ItemDB.item("arclight")["damage"]) < 100, "no sniper kills a full-health player in one body shot")
 	# SMGs (0.40.66, owner: their drop-off starts closer): faster than the Hound to 10 m, slower from 20 m.
 	var kill_time := func(gun_id: String, metres: float) -> float:
@@ -527,8 +542,8 @@ func _section_ttk() -> void:
 	# The Mutt (0.40.78, owner): the cheap starter rifle. Loses to the Wasp in a room, beats it from about 30 m, never beats the Hound.
 	_check(kill_time.call("mutt", 10.0) > kill_time.call("smg", 10.0) and kill_time.call("mutt", 30.0) < kill_time.call("smg", 30.0)
 		and kill_time.call("mutt", 10.0) > kill_time.call("ak", 10.0) and kill_time.call("mutt", 30.0) > kill_time.call("ak", 30.0)
-		and not ItemDB.item("mutt")["auto"] and roundi(ItemDB.item("mutt")["damage"] * ItemDB.item("mutt")["head"]) == 60,
-		"the Mutt: one shot per click, 60 to the head, behind the Wasp indoors and ahead of it at 30 m")
+		and not ItemDB.item("mutt")["auto"] and roundi(ItemDB.item("mutt")["damage"] * ItemDB.item("mutt")["head"]) == 36,
+		"the Mutt: one shot per click, 36 to the head, behind the Wasp indoors and ahead of it at 30 m")
 	_check(raider_probe.armor == "armor_light" and raider_probe.helmet == "helmet_basic"
 		and hits_to_kill.call(raider_health.max_health, ak_damage * (1.0 - ItemDB.item(raider_probe.armor)["reduction"])) == 5,
 		"Raiders wear light armor and an old helmet: 5 AK body shots")
