@@ -1,7 +1,7 @@
 class_name HostView
 ## Hideout visits, part 2 (0.39.0): in a PvP party, everyone walks round the LEADER's hideout. What makes one
-## hideout look different from another is small: the corner's decor, the trophy shelf (from the record), and the
-## truck in the garage. The leader's game sends that as a little snapshot (of_profile) through the server to the
+## hideout look different from another is small: the corner's decor, the trophy shelf (from the record), the
+## pet, and the truck in the garage. The leader's game sends that as a little snapshot (of_profile) through the server to the
 ## party (Network.send_hideout_look); the others show it while they're visiting (`host`), and their own when they
 ## aren't. Looks only: data from the profile, no text anyone writes. HideoutDecor, HideoutTrophies and HideoutGarage
 ## read through here instead of Profile. Data only (no scenes, no game scripts).
@@ -36,6 +36,7 @@ static func of_profile() -> Dictionary:
 		"traders": traders,
 		"bench_top": Profile.bench_level >= Crafting.max_level(),
 		"truck": Profile.truck.duplicate(),
+		"pet": PetLooks.allowed(Profile.characters.get("pet"), Characters.owned_skins()),
 	}
 
 
@@ -44,7 +45,7 @@ static func clean(data: Variant) -> Dictionary:
 	if not data is Dictionary:
 		return {}
 	var given: Dictionary = data
-	var out := {"decor": Decor.clean(given.get("decor")), "traders": {}, "truck": []}
+	var out := {"decor": Decor.clean(given.get("decor")), "traders": {}, "truck": [], "pet": PetLooks.clean(given.get("pet"))}
 	for key in ["raids", "extracts", "earned", "jobs"]:
 		var n = given.get(key)
 		out[key] = clampi(int(n), 0, 1_000_000_000) if n is int or n is float else 0
@@ -91,6 +92,13 @@ static func trader_level(id: String) -> int:
 
 static func bench_top() -> bool:
 	return host.get("bench_top") == true if active() else Profile.bench_level >= Crafting.max_level()
+
+
+## The pet walking about (PetLooks.LOOKS).
+static func pet() -> String:
+	if active():
+		return PetLooks.clean(host.get("pet"))
+	return PetLooks.allowed(Profile.characters.get("pet"), Characters.owned_skins())
 
 
 static func truck() -> Array:

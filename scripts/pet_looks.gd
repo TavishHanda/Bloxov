@@ -2,7 +2,11 @@ class_name PetLooks
 extends RefCounted
 ## What the hideout's pet can look like: the cat's coats and the other animals. Each look is put together out of boxes
 ## on the same joints (body, head, four legs, a tail in four pieces, open and shut eyes), so every pet walks, sits,
-## naps and gets petted with HideoutCat's own moves. "ginger" is the cat everyone has.
+## naps and gets petted with HideoutCat's own moves. "ginger" is the cat everyone has; the rest are sold in the SHOP
+## (owner 2026-12-23, WalletRules.SHOP ids "pet:<look>") and belong to the account for good. Which one you have out is
+## "pet" in the characters' state (Profile.characters). The server uses the rules at the top, so no game scripts here.
+
+const FREE := "ginger"
 
 ## Look id -> its kind of animal and its colours. `fur` is the coat, `mark` its stripes and patches, `pale` the chest,
 ## muzzle and paws, `inner` the nose and inside the ears, `eye` the eyes.
@@ -34,14 +38,14 @@ const LOOKS := {
 		"pale": Color(0.93, 0.6, 0.12), "inner": Color(0.13, 0.14, 0.16), "eye": Color(0.25, 0.9, 1.0)},
 }
 ## How big each kind is made: `leg` its legs' length, `half` half its body's height, `size` the whole
-## model's scale, `sit` how far it leans back when it sits (radians).
+## model's scale, `sit` how far it leans back when it sits (radians), `animal` its name.
 const BUILD := {
-	"cat": {"leg": 0.17, "half": 0.09, "size": 1.15, "tail": 0.095, "sit": 0.5},
-	"rat": {"leg": 0.07, "half": 0.075, "size": 0.85, "tail": 0.11, "sit": 0.1},
-	"dog": {"leg": 0.24, "half": 0.115, "size": 1.45, "tail": 0.09, "sit": 0.5},
-	"fox": {"leg": 0.19, "half": 0.09, "size": 1.25, "tail": 0.11, "sit": 0.5},
-	"raccoon": {"leg": 0.13, "half": 0.115, "size": 1.25, "tail": 0.095, "sit": 0.3},
-	"robot": {"leg": 0.24, "half": 0.1, "size": 1.4, "tail": 0.07, "sit": 0.5},
+	"cat": {"leg": 0.17, "half": 0.09, "size": 1.15, "tail": 0.095, "sit": 0.5, "animal": "cat"},
+	"rat": {"leg": 0.07, "half": 0.075, "size": 0.85, "tail": 0.11, "sit": 0.1, "animal": "rat"},
+	"dog": {"leg": 0.24, "half": 0.115, "size": 1.45, "tail": 0.09, "sit": 0.5, "animal": "dog"},
+	"fox": {"leg": 0.19, "half": 0.09, "size": 1.25, "tail": 0.11, "sit": 0.5, "animal": "fox"},
+	"raccoon": {"leg": 0.13, "half": 0.115, "size": 1.25, "tail": 0.095, "sit": 0.3, "animal": "raccoon"},
+	"robot": {"leg": 0.24, "half": 0.1, "size": 1.4, "tail": 0.07, "sit": 0.5, "animal": "robot dog"},
 }
 const PUPIL := Color(0.09, 0.08, 0.07)
 const WHITE := Color(0.95, 0.92, 0.86)
@@ -94,6 +98,27 @@ class Model:
 				m.emission_energy_multiplier = glow
 			_materials[key] = m
 		return _materials[key]
+
+
+## The shop's id for a look.
+static func id_of(look: String) -> String:
+	return "pet:" + look
+
+
+## The "pet" part of a characters state from anything (a save, the network): a real look or "ginger".
+static func clean(data: Variant) -> String:
+	return data if data is String and LOOKS.has(data) else FREE
+
+
+## The look `data` stands for if an account owning `owned` may have it out, else the free one.
+static func allowed(data: Variant, owned: Array) -> String:
+	var look := clean(data)
+	return look if look == FREE or owned.has(id_of(look)) else FREE
+
+
+## What to call it ("Pet the fox").
+static func animal(look: String) -> String:
+	return str(BUILD[LOOKS[look]["kind"]]["animal"])
 
 
 static func build_of(look: String) -> Dictionary:

@@ -50,3 +50,11 @@ or `server/migrations/0003_wallet.sql`. The owner's plan: project file `money/pl
 - A new one: `art_source/scripts/make_gun_skins.py`, the END of its gun's list in `GunSkins.SKINS`, `WalletRules.SHOP`,
   then `tools/gen_gun_skin_pictures.gd`. New guns go on the end of `GunSkins.ORDER`. All of these need a net version raise.
 - Not done: inventory pictures still show the plain gun. Next guns (owner): Stinger, then Mauler.
+
+## Pets (0.41.18)
+- Owner's picks and prices (2026-12-23): the same as gun skins, by rarity (`WalletRules.GUN_PRICES`). The ginger cat is free. Shop
+  ids are `pet:<look>`; the one you have out is `pet` in the characters' state, read through `HostView.pet()` (the party
+  leader's while visiting; the server shows a pet they don't own as the ginger cat).
+- `scripts/pet_looks.gd` builds every look out of boxes on the same joints, and `HideoutCat` moves them all. A new one: `LOOKS`
+  (and `BUILD`, a builder and `HideoutCat.SOUNDS` for a new kind of animal), `WalletRules.SHOP`, `tools/gen_pet_pictures.gd`,
+  `tools/gen_shader_warm.gd`, and a net version raise. `tools/pet_view.gd` shows them in the hideout.

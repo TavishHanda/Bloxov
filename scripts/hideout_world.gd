@@ -123,6 +123,7 @@ func _ready() -> void:
 	crew.setup(level, walker)        # (the crew living here: asleep, cooking, playing cards, fixing, a coffee)
 	cat = HideoutCat.new()
 	cat.name = "Cat"
+	cat.look = HostView.pet()
 	add_child(cat)
 	cat.setup(level, walker)         # (the hideout's cat: wanders, naps by the stove, you can pet it)
 	_build_hud()
@@ -339,7 +340,7 @@ func _process(_delta: float) -> void:
 	elif not person.is_empty():
 		_prompt.text = use_key() + "   Talk to " + CrewTalk.name_of(person["id"])
 	elif cat_near:
-		_prompt.text = use_key() + "   Pet the cat"
+		_prompt.text = use_key() + "   Pet the " + PetLooks.animal(cat.look)
 	elif decor_near:
 		_prompt.text = use_key() + "   Decorate your corner"
 	elif seat != null:
@@ -486,6 +487,7 @@ func close_menu() -> void:
 	menu.save_now()
 	fill_boards()
 	garage.refresh()
+	cat.refresh()
 
 
 func use_station() -> void:

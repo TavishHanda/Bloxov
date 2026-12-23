@@ -1489,6 +1489,126 @@ def main_raid_air():
     write("ambience/raid_air.wav", raid_air())
 
 
+def _voice(seconds, pitch, bright=0.5, harmonics=8, rough=0.0):
+    """An animal's voice: a buzz whose pitch (Hz) follows pitch(t), t from 0 to 1; `rough` makes it raspy."""
+    n = length(seconds)
+    out, phase, nz = [], 0.0, noise(n, 0.7)
+    for i in range(n):
+        t = i / n
+        phase += 2 * math.pi * pitch(t) * (1 + rough * nz[i]) / RATE
+        out.append(sum(math.sin(phase * h) * bright ** (h - 1) for h in range(1, harmonics + 1)))
+    return out
+
+
+def _shaped(xs, attack=0.08, fall=1.5):
+    return [x * min(1.0, i / len(xs) / attack) * (1 - i / len(xs)) ** fall for i, x in enumerate(xs)]
+
+
+def pet_bark():
+    """The dog says hello: two short, deep woofs through an open mouth."""
+    random.seed(4101)
+    out = silence(0.75)
+    for at, pitch in ((0.0, 1.0), (0.32, 1.12)):
+        voice = _voice(0.2, lambda t: pitch * (190 + 190 * math.sin(math.pi * min(1, t * 1.3)) - 60 * t), 0.75, 10, 0.25)
+        breath = noise(len(voice), 0.5)
+        woof = _shaped([v * 0.35 + b * 0.5 for v, b in zip(voice, breath)], 0.06, 1.8)
+        out = _mix(out, _mix(_resonate(woof, 620, 1.6), _resonate(woof, 1300, 2.0), 0.0, 0.5), at)
+    return out
+
+
+def pet_pant():
+    """A happy dog: quick panting, in and out (a seamless loop)."""
+    random.seed(4102)
+    out = silence(1.8)
+    for k in range(6):
+        for at, freq, loud in ((0.0, 1500, 1.0), (0.15, 1000, 0.7)):
+            puff = [x * math.sin(math.pi * i / length(0.13)) ** 1.5 for i, x in enumerate(noise(length(0.13), 0.2))]
+            out = _mix(out, _resonate(puff, freq * random.uniform(0.94, 1.06), 1.4), k * 0.3 + at, loud)
+    return out[:length(1.8)]
+
+
+def pet_yip():
+    """The fox says hello: three thin, high yips."""
+    random.seed(4103)
+    out = silence(0.8)
+    for k in range(3):
+        yip = _voice(0.13, lambda t: (780 + 520 * math.sin(math.pi * t)) * (1 + 0.06 * k), 0.45, 6, 0.12)
+        out = _mix(out, _shaped(yip, 0.1, 1.2), k * 0.21, 0.4 + 0.1 * k)
+    return _lowpass(out, 0.2)
+
+
+def pet_chitter():
+    """The raccoon says hello: a rolling, chattering trill."""
+    random.seed(4104)
+    out = silence(0.8)
+    for k in range(11):
+        tut = _voice(0.05, lambda t: 620 + 40 * math.sin(k * 0.9) + 160 * (1 - t), 0.6, 7, 0.3)
+        out = _mix(out, _shaped(tut, 0.15, 1.0), k * 0.06, 0.4 * math.sin(math.pi * (k + 1.5) / 13))
+    return _lowpass(out, 0.25)
+
+
+def pet_churr():
+    """A happy fox or raccoon: a soft, low, rolling churr that swells as it breathes (a seamless loop)."""
+    random.seed(4105)
+    n = length(2.4)
+    voice = _voice(2.4, lambda t: 230 + 25 * math.sin(2 * math.pi * 2 * t), 0.55, 6, 0.2)
+    rolled = [v * max(0.0, math.sin(2 * math.pi * 15 * i / RATE)) ** 1.5 * (0.6 + 0.4 * math.sin(2 * math.pi * 2 * i / n))
+              for i, v in enumerate(voice)]
+    return _seamless(_centred(_lowpass(rolled, 0.5)), 0.2)
+
+
+def _squeak(seconds, freq, loud):
+    n, out, phase = length(seconds), [], 0.0
+    for i in range(n):
+        t = i / n
+        phase += 2 * math.pi * freq * (1 + 0.22 * math.sin(math.pi * t)) / RATE
+        out.append((math.sin(phase) + 0.2 * math.sin(phase * 2)) * math.sin(math.pi * t) ** 0.8 * loud)
+    return out
+
+
+def pet_squeak():
+    """The rat says hello: two small squeaks."""
+    return _mix(_mix(silence(0.4), _squeak(0.1, 2500, 0.4)), _squeak(0.14, 2900, 0.4), 0.17)
+
+
+def pet_squeaks():
+    """A happy rat: soft little squeaks and tooth-chatter (a seamless loop)."""
+    random.seed(4106)
+    out = silence(2.4)
+    for k in range(7):
+        out = _mix(out, _squeak(random.uniform(0.05, 0.1), random.uniform(2100, 2900), random.uniform(0.15, 0.3)), 0.05 + k * 0.32)
+    for k in range(34):
+        tick = [x * math.exp(-i / 22) * 0.12 for i, x in enumerate(_highpass(noise(80, 0.2), 0.6))]
+        out = _mix(out, tick, 0.02 + k * 0.069)
+    return out[:length(2.4)]
+
+
+def pet_beep():
+    """The robot dog says hello: a rising chirp of three notes."""
+    out = silence(0.5)
+    for k, f in enumerate((660, 880, 1320)):
+        note = [(math.sin(2 * math.pi * f * i / RATE) + 0.3 * math.sin(2 * math.pi * 3 * f * i / RATE)) * 0.3
+                for i in range(length(0.11))]
+        out = _mix(out, _shaped(note, 0.05, 0.6), k * 0.12)
+    return out
+
+
+def pet_hum():
+    """A happy robot dog: a warm motor hum with small soft blips over it (a seamless loop)."""
+    n = length(2.0)                                       # (whole turns of every wave, so the ends meet)
+    out = [(math.sin(2 * math.pi * 120 * i / RATE) + 0.5 * math.sin(2 * math.pi * 240 * i / RATE)
+            + 0.25 * math.sin(2 * math.pi * 480 * i / RATE)) * (0.24 + 0.08 * math.sin(2 * math.pi * 2 * i / n)) for i in range(n)]
+    for k, f in enumerate((880, 990, 880, 1175)):
+        out = _mix(out, _shaped([math.sin(2 * math.pi * f * i / RATE) * 0.16 for i in range(length(0.12))], 0.1, 1.0), 0.1 + k * 0.5)
+    return out[:n]
+
+
+def main_pets():
+    """(0.41.18) The shop's pets: what each says when it comes over, and a loop while it's petted."""
+    for fn in (pet_bark, pet_pant, pet_yip, pet_chitter, pet_churr, pet_squeak, pet_squeaks, pet_beep, pet_hum):
+        write(f"world/{fn.__name__}.wav", fn())
+
+
 if __name__ == "__main__":
     main()
     main_sound_update()
@@ -1501,3 +1621,4 @@ if __name__ == "__main__":
     main_riptide()
     main_meds()
     main_raid_air()
+    main_pets()

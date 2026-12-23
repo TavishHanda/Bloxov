@@ -4342,6 +4342,25 @@ func _section_hideout_world() -> void:
 		cat_ok = cat_ok and is_finite(floor_y) and absf(floor_y - hcat.position.y) < 0.05 and hcat.position.y > -4.6 and hcat.position.y < 0.6
 	_check(cat_ok and cat_walks > 5 and hcat.walked > 5.0 and cat_home.distance_to(crew_level.get_node("Life").get_meta(&"fire")) < 2.5,
 		"the cat starts by the stove and walks round on the floor (%d strolls, %.1f m)" % [cat_walks, hcat.walked])
+	# (0.41.18) Every pet from the SHOP on the cat's moves: all its joints, and its paws and belly on the floor.
+	var pets_ok: Array[String] = []
+	for pet: String in PetLooks.LOOKS:
+		hcat.wear(pet)
+		var level_ok := hcat.legs.size() == 4 and hcat.tail.size() == 4 and hcat.eyes_open != null and hcat.purr.stream != null
+		for pose: String in ["walk", "sit", "loaf"]:
+			hcat.state = pose
+			for i in 60:
+				hcat._pose(0.1)
+			var low := INF
+			for part: MeshInstance3D in hcat.find_children("*", "MeshInstance3D", true, false):
+				low = minf(low, (hcat.global_transform.affine_inverse() * part.global_transform * part.mesh.get_aabb()).position.y)
+			level_ok = level_ok and absf(low) < 0.045
+			if absf(low) >= 0.045:
+				print("  %s %s: lowest %.3f" % [pet, pose, low])
+		if level_ok:
+			pets_ok.append(pet)
+	_check(pets_ok.size() == PetLooks.LOOKS.size(), "every pet stands, sits and lies on the floor (%s)" % [pets_ok])
+	hcat.wear(PetLooks.FREE)
 	hcat._start("sit", 30.0)
 	# (Back by the stove for the petting check: a stroll could end beside the sink, whose own prompt then wins.)
 	hcat.position = cat_home
@@ -5710,11 +5729,13 @@ func _section_net() -> void:
 	# Part 2: the party leader's hideout look goes to the party; anyone else's is dropped.
 	var host_look := HostView.of_profile()
 	host_look["truck"] = ["frame"]
+	host_look["pet"] = "robot"   # (one Alpha never bought)
 	c2.send_hideout_look({"raids": 999})
 	c1.send_hideout_look(host_look)
 	await _until(func() -> bool: return c2.hideout_host.size() == 3)
 	_check(c2.hideout_host.size() == 3 and c2.hideout_host[0] == "Alpha" and c1.hideout_host.is_empty()
 		and HostView.clean(c2.hideout_host[1])["truck"] == ["frame"], "the leader's hideout look reaches the party (a non-leader's doesn't)")
+	_check(c2.hideout_host[1]["pet"] == "ginger", "a shop pet the leader doesn't own shows as the ginger cat")
 	var cleaned := HostView.clean({"decor": {"poster": "nova", "flag": "made_up"}, "raids": -5, "traders": {"guns": 99}, "truck": ["frame", "rocket"], "note": "hi"})
 	_check(cleaned["decor"] == {"poster": "nova"} and cleaned["raids"] == 0 and cleaned["traders"]["guns"] == 9 and cleaned["truck"] == ["frame"]
 		and not cleaned.has("note"), "a hideout look from the network is cleaned (known decor and parts, sane numbers, nothing else)")
@@ -6726,7 +6747,7 @@ func _section_wallet() -> void:
 		"the next PvP stash upgrade for 150 gems: 30 rows")
 	_check((await answer.call("shop_buy", {"id": "skin:nobody/none"})).get("error") == "bad_item", "the shop sells only what it lists")
 	# Shop skins (0.40.14): locked until owned; the server only lets an owner wear one; AI PMCs wear free skins.
-	_check(WalletRules.SHOP.size() == 29 and WalletRules.price_of("skin:vega/storm") == {"tokens": 300}
+	_check(WalletRules.SHOP.size() == 40 and WalletRules.price_of("skin:vega/storm") == {"tokens": 300}
 		and WalletRules.price_of("skin:vega/polar") == {"gems": 900} and WalletRules.price_of("skin:nine/starfall") == {"gems": 1500},
 		"17 launch skins (and 12 gun skins): uncommon 300 and rare 600 tokens, epic 900 and legendary 1,500 gems")
 	var ai_free := true
@@ -6778,6 +6799,20 @@ func _section_wallet() -> void:
 		"a bought gun skin reaches others, next to the character's own skin")
 	_check(GunSkins.worn({"gun_skins": {"ak": "wildwood", "sniper": "night"}}, Characters.owned_skins()) == {"ak": "wildwood"},
 		"only owned gun skins are worn")
+	# Pets (0.41.18): priced like gun skins, bought once, and one you don't own is the ginger cat, for you and for visitors.
+	_check(WalletRules.price_of("pet:smoke") == {"tokens": 200} and WalletRules.price_of("pet:rat") == {"tokens": 400}
+		and WalletRules.price_of("pet:fox") == {"gems": 600} and WalletRules.price_of("pet:robot") == {"gems": 1000}
+		and PetLooks.LOOKS.keys().all(func(k: String) -> bool: return WalletRules.SHOP.has(PetLooks.id_of(k)) != (k == PetLooks.FREE)),
+		"pets: every one but the ginger cat is sold, for 200 / 400 tokens or 600 / 1,000 gems")
+	_check(PetLooks.clean("dragon") == "ginger" and PetLooks.clean(7) == "ginger" and Characters.clean({"pet": "fox"})["pet"] == "fox"
+		and PetLooks.allowed("fox", []) == "ginger" and PetLooks.allowed("fox", ["pet:fox"]) == "fox", "a pet you don't own is the ginger cat")
+	await answer.call("test_gems")
+	got = await answer.call("shop_buy", {"id": "pet:fox"})
+	_check(got.get("wallet", {}).get("owned", []).has("pet:fox") and Characters.owned.has("pet:fox"), "buying the fox for gems")
+	Profile.characters["pet"] = "fox"
+	_check(HostView.pet() == "fox" and HostView.of_profile()["pet"] == "fox" and HostView.clean({"pet": "nope"})["pet"] == "ginger",
+		"the pet you picked lives in your hideout, and visitors hear of it")
+	Profile.characters["pet"] = PetLooks.FREE
 	_check(WalletRules.reward("paid", WalletRules.TIERS).get("own") == "skin:nine/starfall", "the paid pass's last tier gives NINE STARFALL")
 	var rich := a.online_profile.duplicate(true)
 	rich["stash_size"] = [8, 50]
@@ -6793,7 +6828,8 @@ func _section_wallet() -> void:
 	# (0.40.27, look B) Tabs: the pass as reward tiles, skins as cards with pictures, gem packs shown but not on sale.
 	_check(ShopScreen.TABS.all(func(t: String) -> bool: return shop.find_child("Tab_" + t, true, false) != null), "the SHOP has its tabs")
 	_check(shop._track.get_child_count() == 2 * (ShopScreen.PAGE + 1), "the pass shows a page of free and paid reward tiles")
-	var cards := shop._shop.find_children("Card_*", "", true, false) + shop._gun_shop.find_children("Card_*", "", true, false)
+	var cards := shop._shop.find_children("Card_*", "", true, false) + shop._gun_shop.find_children("Card_*", "", true, false) \
+		+ shop._pet_shop.find_children("Card_*", "", true, false)
 	_check(cards.size() == WalletRules.SHOP.size() and cards.all(func(c: Node) -> bool:
 		return (c.find_children("*", "TextureRect", true, false) as Array).any(func(r: TextureRect) -> bool: return r.texture is CompressedTexture2D)),
 		"every shop skin has a card with its picture (%d)" % cards.size())

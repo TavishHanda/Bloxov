@@ -9,8 +9,15 @@ extends Node3D
 ## It finds its way with the hideout's own colliders: a straight line it can walk (rays at its height) and the floor
 ## under it (a ray down), so it never walks through a wall or off a ledge.
 
-const PURR := preload("res://audio/world/purr.wav")
-const MEOW := preload("res://audio/world/meow.wav")
+## Each kind of pet's sounds (PetLooks.BUILD): `hello` when it comes over to you, `happy` while you pet it (a loop).
+const SOUNDS := {
+	"cat": {"hello": preload("res://audio/world/meow.wav"), "happy": preload("res://audio/world/purr.wav")},
+	"dog": {"hello": preload("res://audio/world/pet_bark.wav"), "happy": preload("res://audio/world/pet_pant.wav")},
+	"fox": {"hello": preload("res://audio/world/pet_yip.wav"), "happy": preload("res://audio/world/pet_churr.wav")},
+	"raccoon": {"hello": preload("res://audio/world/pet_chitter.wav"), "happy": preload("res://audio/world/pet_churr.wav")},
+	"rat": {"hello": preload("res://audio/world/pet_squeak.wav"), "happy": preload("res://audio/world/pet_squeaks.wav")},
+	"robot": {"hello": preload("res://audio/world/pet_beep.wav"), "happy": preload("res://audio/world/pet_hum.wav")},
+}
 const WALK_SPEED := 0.55        # metres a second, strolling
 const TROT_SPEED := 1.1         # coming over to you
 const PET_REACH := 1.7          # metres: how close you have to be to pet it
@@ -21,7 +28,6 @@ const NEAR_PURR := 5.0
 const NEAR_MEOW := 10.0
 const STEP_UP := 0.3            # the most the floor may rise or drop in one go
 const WALLS := 1 | 512          # what it can't walk through: the world and the props (BoxMap.PROPS_LAYER)
-const SIZE := 1.15              # (the characters are big: a cat to match them)
 
 ## What it's doing: "walk", "sit", "groom", "loaf", "sleep", "petted".
 var state := "sit"
@@ -37,9 +43,10 @@ var tail: Array[Node3D] = []
 var legs: Array[Node3D] = []    # front left, front right, back left, back right
 var eyes_open: Node3D
 var eyes_shut: Node3D
-var look := "ginger"           # which pet it is (PetLooks.LOOKS)
+var look := PetLooks.FREE       # which pet it is (PetLooks.LOOKS)
 var _leg := 0.17                # its legs' length and half its body's height (PetLooks.BUILD)
 var _half := 0.09
+var _size := 1.15               # (the characters are big: a cat to match them)
 var _sit := 0.5                 # how far it leans back when it sits (radians)
 var _left := 2.0                # seconds left of what it's doing
 var _coming := false            # walking over to you
@@ -85,7 +92,7 @@ func setup(level: Node3D, who: Node3D) -> void:
 	wear(look)
 	purr = AudioStreamPlayer3D.new()
 	purr.name = "Purr"
-	purr.stream = Ambience.looped(PURR)
+	purr.stream = Ambience.looped(SOUNDS[_kind()]["happy"])
 	purr.volume_db = -12.0
 	purr.unit_size = 1.2
 	purr.max_distance = NEAR_PURR
@@ -453,7 +460,7 @@ func _walk(delta: float) -> void:
 		if _coming:
 			_face(walker.global_position)
 			_start("sit", _dice.randf_range(5.0, 10.0))
-			WorldSounds.at_soft(self, MEOW, global_position + Vector3.UP * 0.3, -14.0, NEAR_MEOW, _dice.randf_range(0.95, 1.15))
+			WorldSounds.at_soft(self, SOUNDS[_kind()]["hello"], global_position + Vector3.UP * 0.3, -14.0, NEAR_MEOW, _dice.randf_range(0.95, 1.15))
 		else:
 			_next()
 		_coming = false
@@ -471,7 +478,7 @@ func _walk(delta: float) -> void:
 	next.y = floor_y
 	position = next
 	walked += step
-	_phase += step / 0.16 * SIZE
+	_phase += step / (_leg * _size * 0.82)   # (long legs take longer steps)
 
 
 ## Gives up on where it was going and sits.
@@ -493,9 +500,21 @@ func _face(at: Vector3) -> void:
 
 # --- The model and its poses ---------------------------------------------------------------------------------------
 
+## The pet picked in the SHOP (or the party leader's while visiting) in place of the one that's here, if it's another.
+func refresh() -> void:
+	if look != HostView.pet():
+		wear(HostView.pet())
+
+
+func _kind() -> String:
+	return PetLooks.LOOKS[look]["kind"]
+
+
 ## Puts on `id`, one of PetLooks.LOOKS (the ginger cat to start with).
 func wear(id: String) -> void:
 	look = id if PetLooks.LOOKS.has(id) else "ginger"
+	if not _on:   # (a headless run: no pet to see)
+		return
 	var old := get_node_or_null("Model")
 	if old != null:
 		remove_child(old)
@@ -505,6 +524,10 @@ func wear(id: String) -> void:
 	_leg = shape["leg"]
 	_half = shape["half"]
 	_sit = shape["sit"]
+	_size = shape["size"]
+	if purr != null:
+		purr.stop()
+		purr.stream = Ambience.looped(SOUNDS[_kind()]["happy"])
 	body = made.body
 	head = made.head
 	legs = made.legs
@@ -563,7 +586,8 @@ func _pose(delta: float) -> void:
 	body.rotation.x = lerp_angle(body.rotation.x, sitting * _sit, blend)
 	# Its height: standing on its legs, flat on its belly, or its rump on the floor when it sits.
 	var tilt := body.rotation.x
-	var height := lerpf(_leg + _half, _half + 0.005, lying)
+	var stand := (_leg - 0.015) * cos(swing) - legs[0].position.y   # (its paws on the floor, mid-step too)
+	var height := lerpf(stand, _half + 0.005, lying)
 	if sitting > 0.0:
 		height = tail[0].position.z * sin(tilt) + _half * cos(tilt)
 	body.position.y = lerpf(body.position.y, height, blend)
@@ -583,7 +607,7 @@ func _pose(delta: float) -> void:
 		var reach := 1.0
 		if front and sitting > 0.0:
 			var hip := body.position.y - legs[i].position.z * sin(tilt) + legs[i].position.y * cos(tilt)
-			reach = maxf(1.0, hip / (_leg - 0.02))
+			reach = maxf(1.0, hip / (_leg - 0.015))
 		legs[i].scale.y = lerpf(legs[i].scale.y, reach, blend)
 	head.rotation.x = lerp_angle(head.rotation.x, -body.rotation.x * 0.8 - head_pitch, blend)   # (head_pitch: + looks down)
 	head.rotation.y = lerp_angle(head.rotation.y, head_turn, blend)

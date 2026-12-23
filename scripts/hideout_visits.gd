@@ -131,7 +131,7 @@ func show_host(who: String, data: Dictionary) -> void:
 	HostView.host_name = who if not data.is_empty() else ""
 	if world == null:
 		return
-	for part in ["decor", "trophies", "garage"]:
+	for part in ["decor", "trophies", "garage", "cat"]:
 		var node: Node = world.get(part)
 		if node != null:
 			node.call("refresh")

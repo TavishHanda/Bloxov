@@ -38,7 +38,8 @@ const RARITY := {
 	"epic": {"name": "EPIC", "color": Color(0.74, 0.45, 0.92), "gems": 900},
 	"legendary": {"name": "LEGENDARY", "color": Color(0.95, 0.75, 0.3), "gems": 1500},
 }
-## A gun skin costs about a third less than a character skin of its rarity (owner OK, 2026-12-22).
+## A gun skin costs about a third less than a character skin of its rarity (owner OK, 2026-12-22); a pet costs the same
+## as a gun skin (owner OK, 2026-12-23).
 const GUN_PRICES := {"uncommon": {"tokens": 200}, "rare": {"tokens": 400}, "epic": {"gems": 600}, "legendary": {"gems": 1000}}
 ## The shop: skin id -> {name, char, skin, rarity}. The launch skins (0.40.14); every season adds some. Skins stay for
 ## good. The first three skins of each character are free for everyone (Characters.SKINS).
@@ -73,6 +74,18 @@ const SHOP := {
 	"gun:sniper/autumn": {"name": "LANCER AUTUMN", "gun": "sniper", "skin": "autumn", "rarity": "rare"},
 	"gun:sniper/polar": {"name": "LANCER POLAR", "gun": "sniper", "skin": "polar", "rarity": "epic"},
 	"gun:sniper/dragon": {"name": "LANCER DRAGON", "gun": "sniper", "skin": "dragon", "rarity": "legendary"},
+	# The hideout's pet (0.41.18, PetLooks): cat colours and other animals. The ginger cat is free.
+	"pet:smoke": {"name": "SMOKE", "pet": "smoke", "rarity": "uncommon"},
+	"pet:midnight": {"name": "MIDNIGHT", "pet": "midnight", "rarity": "uncommon"},
+	"pet:snow": {"name": "SNOW", "pet": "snow", "rarity": "uncommon"},
+	"pet:calico": {"name": "CALICO", "pet": "calico", "rarity": "rare"},
+	"pet:siamese": {"name": "SIAMESE", "pet": "siamese", "rarity": "rare"},
+	"pet:rat": {"name": "BUNKER RAT", "pet": "rat", "rarity": "rare"},
+	"pet:raccoon": {"name": "RACCOON", "pet": "raccoon", "rarity": "epic"},
+	"pet:fox": {"name": "FOX", "pet": "fox", "rarity": "epic"},
+	"pet:shepherd": {"name": "SHEPHERD", "pet": "shepherd", "rarity": "epic"},
+	"pet:starfall": {"name": "STARFALL CAT", "pet": "starfall", "rarity": "legendary"},
+	"pet:robot": {"name": "ROBOT DOG", "pet": "robot", "rarity": "legendary"},
 }
 ## The paid pass's last tier also gives this legendary (owner: one legendary is the top pass reward).
 const PASS_TOP_SKIN := "skin:nine/starfall"
@@ -81,7 +94,7 @@ const PASS_TOP_SKIN := "skin:nine/starfall"
 ## A shop item's price: {"tokens": n} or {"gems": n}.
 static func price_of(id: String) -> Dictionary:
 	var item: Dictionary = SHOP.get(id, {})
-	var rarity: Dictionary = (GUN_PRICES if item.has("gun") else RARITY).get(item.get("rarity", ""), {})
+	var rarity: Dictionary = (GUN_PRICES if item.has("gun") or item.has("pet") else RARITY).get(item.get("rarity", ""), {})
 	return {"tokens": int(rarity["tokens"])} if rarity.has("tokens") else {"gems": int(rarity.get("gems", 0))}
 ## Gem packs: [gems, price in US cents]. Shown, not sold yet. Same price on every platform (owner).
 const GEM_PACKS := [[500, 499], [1100, 999], [2400, 1999], [6500, 4999]]
