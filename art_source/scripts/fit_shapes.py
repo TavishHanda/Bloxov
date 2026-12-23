@@ -42,7 +42,7 @@ STRUCTURE = {
 }
 GROW = 0.3          # how far a piece's drawing may stand out of its box
 SOLID_FROM = 0.93   # the drawing stops this share of the lines through its box: solid all through
-ROUND = {"tank", "growth_tank", "tank_cap", "reel", "silo", "sub", "generator", "wagon", "canline", "cooker"}
+ROUND = {"tank", "growth_tank", "pod_burst", "pod_crack", "pod_small", "pod_small_burst", "pod_small_dark", "duck", "tank_cap", "reel", "silo", "sub", "generator", "wagon", "canline", "cooker"}
 HEAD_ROOM = 2.1     # overhead() leaves out what hangs lower than this over a floor
 SEE_MATS = ("glass", "water", "decal", "cloth", "rope", "cable", "wire", "chain")
 

@@ -2419,6 +2419,7 @@ def lab():
     wall("x", 62.0, 60.0, l1, LAB1, h1, "lab", [door(64.4)])
     wall("x", 45.0, 60.0, l1, LAB1, h1, "lab", [door(61.6)])
     labels.append(("STORES", 45, 90, 0))
+    box(51.8, LAB1, 92.5, 53.3, LAB1 + 1.6, 94.0, "lab", kind="duck")            # (the biggest dose: riptide_breach.py)
     for z in (-68.0, -52.5):                 # the air plant over the labs
         box(38.5, LAB1, z - 1.75, 41.5, LAB1 + 3.0, z + 1.75, "metal", kind="air_handler")
     box(59.5, LAB1, -69.0, 62.5, LAB1 + 3.0, -65.5, "metal", kind="air_handler")
@@ -2541,6 +2542,7 @@ def lab():
     box(EC + 0.4, LAB2, -0.8, ER - 0.4, LAB2 + 2.4, 0.8, "metal", kind="notice")    # cross the hub: their lines stop here
     low(41.5, 4.0, 43.5, 7.0, 1.0, kind="planter")                   # planters
     low(52.5, -7.0, 54.5, -4.0, 1.0, kind="planter")
+    box(53.3, LAB2 + 0.7, -5.7, 53.7, LAB2 + 3.4, -5.3, "lab", kind="plant_trunk")     # (one of them got some of the dose)
     labels.append(("WASHROOMS", 33, 0, 0))
     for z in (-8.0, -5.0, -2.0):             # stalls
         box(30.3, LAB2, z - 0.05, 32.5, LAB2 + 2.0, z + 0.05, "lab", kind="stall_wall")
@@ -2563,7 +2565,8 @@ def lab():
             wall("z", front, z0, z1, LAB2, 1.0, "lab", [door((z0 + z1) / 2, 2.2)], t=0.2)
             box(front - 0.1, LAB2 + 2.6, z0, front + 0.1, LAB2 + H, z1, "lab")
             mid = (z0 + z1) / 2                  # (art step 4) the glass: breakable, either side of the door
-            glaze("z", front, [(z0 + 0.15, mid - 1.1), (mid + 1.1, z1 - 0.15)], LAB2 + 1.0, LAB2 + 2.6)
+            if not (side == "e" and z1 == 32.0):    # (cell 09, NINE's: its glass went the night it walked out)
+                glaze("z", front, [(z0 + 0.15, mid - 1.1), (mid + 1.1, z1 - 0.15)], LAB2 + 1.0, LAB2 + 2.6)
             if z1 < 32.0:
                 wall("x", z1, cx0, cx1, LAB2, H, "lab")
             low(cx0 + 0.3 if side == "w" else cx1 - 1.2, z0 + 1.5, cx0 + 1.2 if side == "w" else cx1 - 0.3, z0 + 3.5, 0.6,
@@ -2599,10 +2602,21 @@ def lab():
     # plinths, a console in front of each; Raijin's own tank in the middle, broken open (a ring of low shards)
     for x, z in [(40.0, 44.0), (56.0, 44.0), (40.0, 56.0), (56.0, 56.0)]:
         box(x - 1.6, LAB2, z - 1.6, x + 1.6, LAB2 + 0.5, z + 1.6, "core", kind="tank_plinth")
-        box(x - 1.3, LAB2 + 0.5, z - 1.3, x + 1.3, LAB2 + 4.5, z + 1.3, "lab", kind="growth_tank")
-        box(x - 1.5, LAB2 + 4.5, z - 1.5, x + 1.5, LAB2 + 5.0, z + 1.5, "core", kind="tank_cap")
+        # (0.41, owner: "some of those like pods in the lab be like destroyed too, to show that the like science experiment
+        # went wrong") tank 1 (north-west) still runs, 3 (south-west) is cracked, 2 and 4 (the east side) burst: their
+        # broken glass is still over head height, 2.4 m, the cover it was
+        if x > 48:
+            box(x - 1.3, LAB2 + 0.5, z - 1.3, x + 1.3, LAB2 + 2.4, z + 1.3, "lab", kind="pod_burst")
+        else:
+            box(x - 1.3, LAB2 + 0.5, z - 1.3, x + 1.3, LAB2 + 4.5, z + 1.3, "lab", kind="growth_tank" if z < 50 else "pod_crack")
+            box(x - 1.5, LAB2 + 4.5, z - 1.5, x + 1.5, LAB2 + 5.0, z + 1.5, "core", kind="tank_cap")
         cx, cz = x + (2.6 if x < 48 else -2.6), z + (2.6 if z < 50 else -2.6)
         low(cx - 0.6, cz - 0.6, cx + 0.6, cz + 0.6, 1.1, "core", kind="tank_console")
+    # the ring's rows of small pods along the hull, most of them broken too
+    for x0, row in ((30.4, ((45.0, "_burst"), (48.0, ""), (51.0, "_dark"), (54.0, "_burst"), (57.0, "_dark"))),
+                    (64.2, ((39.0, "_dark"), (42.0, "_burst"), (45.0, "_burst"), (48.0, "")))):
+        for z, how in row:
+            box(x0, LAB2, z - 0.7, x0 + 1.4, LAB2 + (1.3 if how == "_burst" else 2.4), z + 0.7, "lab", kind="pod_small" + how)
     box(46.2, LAB2, 50.2, 49.8, LAB2 + 0.5, 53.8, "core", kind="tank_plinth")
     for x0, z0, x1, z1, h in ((46.2, 50.2, 49.8, 50.6, 1.3), (46.2, 53.4, 47.6, 53.8, 0.9), (48.6, 53.4, 49.8, 53.8, 1.6),
                               (46.2, 50.6, 46.6, 52.0, 1.0), (49.4, 51.6, 49.8, 53.4, 1.2)):
