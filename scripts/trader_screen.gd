@@ -22,6 +22,8 @@ var _quests: VBoxContainer
 var _cards: GridContainer
 var _sell_rows: VBoxContainer
 var _sell_title: Label
+var _sell_panel: Control
+var _details: Control
 var _detail_name: Label
 var _detail_line: Label
 var _detail_desc: Label
@@ -175,18 +177,27 @@ func _build_stock() -> Control:
 	scroll.add_child(_cards)
 	# As many cards across as fit between the side columns (from the screen's width: the grid's own width would
 	# only ever grow).
-	resized.connect(func() -> void:
-		var room := size.x - 20.0 - 2.0 * (SIDE_WIDTH + 10.0) - 28.0 - 14.0
-		_cards.columns = maxi(1, int((room + 8.0) / (CARD_SIZE.x + 8.0)))
-		_card_width = maxf(CARD_SIZE.x, (room - 8.0 * (_cards.columns - 1)) / _cards.columns)
-		for card: Control in _cards.get_children():
-			card.custom_minimum_size.x = _card_width)
+	resized.connect(_fit_cards)
 	return parts[0]
+
+
+## Ming buys nothing, so his boxes get the sell column's room and the details strip's, one box beside the other.
+func _fit_cards() -> void:
+	var boxes := trader == "ming"
+	_sell_panel.visible = not boxes
+	_details.visible = not boxes
+	var room := size.x - 20.0 - (1.0 if boxes else 2.0) * (SIDE_WIDTH + 10.0) - 28.0 - 14.0
+	_cards.columns = Traders.BOXES.size() if boxes else maxi(1, int((room + 8.0) / (CARD_SIZE.x + 8.0)))
+	_card_width = maxf(CARD_SIZE.x, (room - 8.0 * (_cards.columns - 1)) / _cards.columns)
+	_cards.size_flags_vertical = Control.SIZE_EXPAND_FILL if boxes else Control.SIZE_FILL
+	for card: Control in _cards.get_children():
+		card.custom_minimum_size.x = _card_width
 
 
 ## Details of the card under the mouse (or last tapped), across the bottom like the stash screen's.
 func _build_details(root: VBoxContainer) -> void:
 	var details := VBoxContainer.new()
+	_details = details
 	details.custom_minimum_size = Vector2(0, 80)
 	details.add_theme_constant_override("separation", 0)
 	root.add_child(details)
@@ -209,6 +220,7 @@ func _build_details(root: VBoxContainer) -> void:
 func _build_sell() -> Control:
 	var parts := _panel(SIDE_WIDTH)
 	var box: VBoxContainer = parts[1]
+	_sell_panel = parts[0]
 	_sell_title = Label.new()
 	HudStyle.style_label(_sell_title, 20, HudStyle.BRASS)
 	box.add_child(_sell_title)
@@ -255,6 +267,7 @@ func refresh() -> void:
 
 
 func _fill_cards(lv: int) -> void:
+	_fit_cards()
 	for child in _cards.get_children():
 		_cards.remove_child(child)
 		child.queue_free()
@@ -282,25 +295,12 @@ func _fill_cards(lv: int) -> void:
 	# Ming's boxes, odds on the card (shown before you buy: STORE_RULES.md section 5).
 	if trader == "ming":
 		for box: String in Traders.BOXES:
-			var card := _card(null, Traders.BOXES[box]["name"], HudStyle.BRASS, ItemDB.money(int(Traders.BOXES[box]["price"])), true)
-			var parts: Array[String] = []
-			for odds: Array in Traders.box_odds(box):
-				parts.append("%s %s%%" % [odds[0], str(snappedf(odds[1], 0.1)).trim_suffix(".0")])
-			# (on the card itself, not only on hover: phones have no hover, and the odds must show before you pay)
-			var odds := _small("Odds: " + ", ".join(parts))
-			odds.add_theme_font_size_override("font_size", 11)
-			odds.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			var card_box := (card[0] as Control).get_child(0)
-			card_box.add_child(odds)
-			card_box.move_child(odds, 2)
-			card[0].custom_minimum_size.y = 230
-			card[0].mouse_entered.connect(func() -> void:
-				_show_details(null)
-				_detail_name.text = Traders.BOXES[box]["name"]
-				_detail_line.text = "Odds: " + ", ".join(parts))
-			(card[1] as Button).pressed.connect(func() -> void:
+			var card := BoxCard.new(box)
+			card.custom_minimum_size.x = _card_width
+			card.bought.connect(func() -> void:
 				hideout.open_box(box)
 				refresh())
+			_cards.add_child(card)
 	if trader == "supplies":
 		var cost := Profile.next_stash_cost()
 		var card := _card(null, "Stash upgrade (+10 rows)" if cost > 0 else "Stash: max size", Color.WHITE,

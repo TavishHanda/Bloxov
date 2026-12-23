@@ -38,6 +38,23 @@ over all of both maps, lay down at walls, threw grenades, and every container, s
 - The map shows THE WORKS when you're down in it, as it does for Riptide's decks.
 - Net version 64 (both maps' shapes).
 
+## 0.41.9 (What's in the box?)
+Ming's boxes (owner, 2026-12-23: "add like an actual gearbox, like drawing of it" and an opening that is "more dopamine
+rewarding"; the odds are the owner's pick, "same value, less junk"). Prices are the same.
+- **New odds**: Gun Box 70% grey, 25% green, 5% blue (was 75/25/0), and every gun Ponta sells is in it: the Mutt, Viper, Hornet,
+  Brawler, Jolt and Talon never were. Gear Box 75% green, 25% blue (as before). Loot Box 15/38/35/10/2, grey to gold (was
+  30/30/25/12/3): half as much grey junk. Inside a rarity every item is equally likely, and new items join by themselves.
+  Boss guns and gear stay out. What comes out is worth about the same on average as before. Net version 63.
+- **Ming's screen shows the boxes**: a big picture of each (made from the same models that open), the lid lifts while you point
+  at one, a bar split by how likely each rarity is, and every item or rarity that can be inside with its picture and chance.
+  His boxes use the whole screen; the empty "sell to Ming" column is gone. Small pictures in the trader column beside the stash too.
+- **A better opening**: the box drops in with a thud and rattles, then the light inside climbs from grey to the rarity of
+  what's in there, a note higher each step, so a rarer item takes longer and you hear it coming. Then a burst that gets bigger
+  with the rarity, confetti for purple and gold, the rarity on a tag and the worth counting up. Five new sounds.
+- About 2.6 s for a grey item and 3.8 s for a gold one before TAKE IT, and still one box at a time. No spinning reel, and the
+  light never goes past what's really inside (STORE_RULES.md section 5). One soft flash, nothing strobes.
+- Tools: `tools/render_box_pictures.gd` (the pictures), `tools/make_box_sounds.py` (the sounds).
+
 ## 0.41.8 (Leaner lab)
 - **Site Zero's lab holds less top loot** (owner, 2026-12-23, picked "trim the lab loot only"): one full lab run brought home
   about $310k, over twice what Bon or Volt pay, and the halls alone about $92k without fighting Raijin. Raijin's room: legendary
