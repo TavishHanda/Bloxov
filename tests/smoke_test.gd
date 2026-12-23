@@ -1228,6 +1228,9 @@ func _section_ladder() -> void:
 	ladder.height = 4.0
 	main.add_child(ladder)
 	ladder.global_position = spot
+	# (0.41.14) One mesh to draw, not one for every rung, and shared by ladders of a size.
+	_check(ladder._look().get_surface_count() == 1 and ladder._look() == ladder._look()
+		and is_equal_approx(ladder._look().get_aabb().size.y, ladder.height + 0.6), "a ladder is drawn as one piece")
 	player.teleport_to(spot + Vector3(0, 0.1, 1.2))
 	player.rotation.y = 0.0   # facing -Z, at the ladder
 	await create_timer(0.3).timeout

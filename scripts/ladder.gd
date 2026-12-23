@@ -22,6 +22,10 @@ const RUNG_GAP := 0.35
 ## How far out from the ladder's foot line the rungs are (toward the climber).
 const RUNG_OUT := 0.06
 
+## [width, height] -> the ladder's mesh, and the one material they share.
+static var _looks := {}
+static var _material: StandardMaterial3D
+
 
 func _ready() -> void:
 	add_to_group(GROUP)
@@ -83,20 +87,33 @@ func _build() -> void:
 	add_child(top_collider)
 	if DisplayServer.get_name() == "headless" and not Engine.is_editor_hint():
 		return
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.42, 0.3, 0.2)
-	material.roughness = 1.0
-	for side in [-1.0, 1.0]:
-		_bar(Vector3(side * width * 0.5, (height + 0.6) * 0.5, RUNG_OUT), Vector3(0.07, height + 0.6, 0.07), material)
+	var look := MeshInstance3D.new()
+	look.name = "Look"
+	look.mesh = _look()
+	add_child(look)
+
+
+## The whole ladder as one mesh, shared by every ladder of its size (0.41.14: every rung and side was drawn on its own,
+## and Riptide's 53 ladders came to 4 in 10 of all its draw calls).
+func _look() -> Mesh:
+	var key := Vector2(width, height)
+	if _looks.has(key):
+		return _looks[key]
+	if _material == null:
+		_material = StandardMaterial3D.new()
+		_material.albedo_color = Color(0.42, 0.3, 0.2)
+		_material.roughness = 1.0
+	var tool := SurfaceTool.new()
+	for side: float in [-1.0, 1.0]:
+		_bar(tool, Vector3(side * width * 0.5, (height + 0.6) * 0.5, RUNG_OUT), Vector3(0.07, height + 0.6, 0.07))
 	for i in rung_count():
-		_bar(Vector3(0, FIRST_RUNG + i * RUNG_GAP, RUNG_OUT), Vector3(width, 0.05, 0.05), material)
+		_bar(tool, Vector3(0, FIRST_RUNG + i * RUNG_GAP, RUNG_OUT), Vector3(width, 0.05, 0.05))
+	tool.set_material(_material)
+	_looks[key] = tool.commit()
+	return _looks[key]
 
 
-func _bar(pos: Vector3, size: Vector3, material: Material) -> void:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	mesh.material = material
-	var part := MeshInstance3D.new()
-	part.mesh = mesh
-	part.position = pos
-	add_child(part)
+func _bar(tool: SurfaceTool, pos: Vector3, size: Vector3) -> void:
+	var box := BoxMesh.new()
+	box.size = size
+	tool.append_from(box, 0, Transform3D(Basis.IDENTITY, pos))
