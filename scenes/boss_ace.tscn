@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" path="res://assets/models/characters/pmc.glb" id="2_model"]
 
 [node name="Boss" instance=ExtResource("1_boss")]
+keeps_off_stairs = true
 net_kind = 11
 voice_pitch = 1.05
 voice_set = ""

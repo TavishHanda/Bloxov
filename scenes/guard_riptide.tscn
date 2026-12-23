@@ -3,6 +3,7 @@
 [ext_resource type="PackedScene" path="res://scenes/trooper.tscn" id="1_trooper"]
 
 [node name="Trooper" instance=ExtResource("1_trooper")]
+keeps_off_stairs = true
 heals = 1
 burst_size = 3
 shotgun_damage = 0

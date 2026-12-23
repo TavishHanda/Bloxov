@@ -545,7 +545,7 @@ func _side_step(to_target: Vector3) -> Vector3:
 	var forward := _flat(to_target).normalized()
 	var side := forward.cross(Vector3.UP) * (1.0 if randf() < 0.5 else -1.0)
 	for s in [side, -side]:
-		var spot := AINav.closest(self, global_position + s * 4.0 + forward * 1.0)
+		var spot := _stop_spot(global_position + s * 4.0 + forward * 1.0)
 		if spot != Vector3.ZERO and _flat(spot - global_position).length() > 2.0:
 			return spot
 	return Vector3.INF
@@ -627,7 +627,7 @@ func _find_advance_cover(goal: Vector3) -> Vector3:
 	for radius in [8.0, 13.0, 18.0]:
 		for i in 7:
 			var dir := forward.rotated(Vector3.UP, deg_to_rad(-60.0 + i * 20.0))
-			var spot := AINav.closest(self, global_position + dir * radius)
+			var spot := _stop_spot(global_position + dir * radius)
 			if spot == Vector3.ZERO:
 				continue
 			var left := _flat(goal - spot).length()
@@ -731,7 +731,7 @@ func _peek_by(spot: Vector3) -> Vector3:
 	var eyes: Vector3 = _target.eye_position()
 	for reach: float in [1.2, 2.2]:
 		for i in 8:
-			var at := AINav.closest(self, spot + Vector3(reach, 0, 0).rotated(Vector3.UP, i * TAU / 8.0))
+			var at := _stop_spot(spot + Vector3(reach, 0, 0).rotated(Vector3.UP, i * TAU / 8.0))
 			if at != Vector3.ZERO and _flat(at - spot).length() < 3.0 \
 					and space.intersect_ray(PhysicsRayQueryParameters3D.create(eyes, at + Vector3(0, 1.6, 0), 1)).is_empty():
 				return at
@@ -755,7 +755,7 @@ func _try_flank(to_target: Vector3, dist: float, side := 0.0, longest := 30.0) -
 	var first := side if side != 0.0 else (1.0 if randf() < 0.5 else -1.0)
 	for side_sign: float in [first, -first]:
 		for angle: float in [70.0, 50.0, 90.0]:
-			var spot := AINav.closest(self, center + back.rotated(Vector3.UP, deg_to_rad(angle) * side_sign) * radius)
+			var spot := _stop_spot(center + back.rotated(Vector3.UP, deg_to_rad(angle) * side_sign) * radius)
 			if spot == Vector3.ZERO or _flat(spot - global_position).length() < 4.0:
 				continue
 			if space.intersect_ray(PhysicsRayQueryParameters3D.create(spot + Vector3.UP * 1.5, eyes, 1)).is_empty():
@@ -886,7 +886,7 @@ func _find_cover(radius := -1.0, farther := 0.0) -> Vector3:
 		if hit.is_empty():
 			continue
 		var behind: Vector3 = hit.position + away * 0.9 - dir * 0.3
-		var spot := AINav.closest(self, Vector3(behind.x, global_position.y, behind.z))
+		var spot := _stop_spot(Vector3(behind.x, global_position.y, behind.z))
 		if spot == Vector3.ZERO or _flat(spot - behind).length() > 1.5:
 			continue
 		var hides := _hides_at(space, eyes, spot)
@@ -908,7 +908,7 @@ func _find_cover(radius := -1.0, farther := 0.0) -> Vector3:
 	for ring: float in [3.0, 5.0, radius]:
 		for i in 12:
 			var dir := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 12.0)
-			var spot := AINav.closest(self, global_position + dir * ring)
+			var spot := _stop_spot(global_position + dir * ring)
 			if spot == Vector3.ZERO or _flat(spot - global_position).length() > ring + 1.0:
 				continue
 			if _hides_at(space, eyes, spot) != 2 or _spot_taken(spot) or _flat(spot - _target.global_position).length() < my_dist + farther:
