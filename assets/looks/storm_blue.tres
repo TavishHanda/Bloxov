@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="Look" format=3]
+
+[ext_resource type="Script" path="res://scripts/look.gd" id="1_look"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMat"]
+sky_top_color = Color(0.086, 0.125, 0.180, 1)
+sky_horizon_color = Color(0.416, 0.514, 0.588, 1)
+sky_curve = 0.12
+ground_bottom_color = Color(0.086, 0.125, 0.180, 1)
+ground_horizon_color = Color(0.416, 0.514, 0.588, 1)
+sun_angle_max = 12.0
+
+[sub_resource type="Sky" id="Sky"]
+sky_material = SubResource("SkyMat")
+
+[sub_resource type="Environment" id="Env"]
+background_mode = 2
+sky = SubResource("Sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.478, 0.565, 0.706, 1)
+ambient_light_energy = 1.3
+tonemap_mode = 2
+tonemap_white = 6.0
+fog_enabled = true
+fog_light_color = Color(0.290, 0.376, 0.463, 1)
+fog_sun_scatter = 0.05
+fog_density = 0.0035
+fog_sky_affect = 0.45
+adjustment_enabled = true
+adjustment_contrast = 1.1
+adjustment_saturation = 0.95
+
+[resource]
+script = ExtResource("1_look")
+title = "Storm"
+environment = SubResource("Env")
+sun_transform = Transform3D(-0.939693, 0.196175, -0.280166, 0.000000, 0.819152, 0.573576, 0.342020, 0.538986, -0.769751, 0, 20, 0)
+sun_color = Color(0.722, 0.831, 1.000, 1)
+sun_energy = 1.15
+cloud_color = Color(0.302, 0.349, 0.404, 1)

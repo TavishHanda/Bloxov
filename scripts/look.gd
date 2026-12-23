@@ -6,12 +6,14 @@ extends Resource
 ## `classic.tres` is the look up to 0.18 (the owner asked to keep it, so it can always be put back: point `current`
 ## at CLASSIC). 0.19.1: `late_afternoon.tres` (the owner picked option C: low warm sun, light haze, less saturated).
 ## 0.20.10: its tonemap is Filmic (was ACES) with a bit more ambient light, so dark colours indoors aren't crushed to black.
+## 0.41.22: the owner picked sunset light for Frontlines and the park and a bluer storm for Riptide (Steam screenshots,
+## 2026-12-23): `sunset.tres`, `sunset_park.tres` (the sun from another side), `storm_blue.tres`. The old ones are kept.
 ## Looks only: nothing here changes what the AI or players can see through.
 
 const CLASSIC := "res://assets/looks/classic.tres"
 
 ## The look every raid uses.
-static var current := "res://assets/looks/late_afternoon.tres"
+static var current := "res://assets/looks/sunset.tres"
 
 @export var title := ""
 @export var environment: Environment
@@ -19,6 +21,8 @@ static var current := "res://assets/looks/late_afternoon.tres"
 @export var sun_color := Color.WHITE
 @export var sun_energy := 1.0
 @export var cloud_color := Color(0.97, 0.98, 1.0)
+## The thick fog's colour on a map that has it (add_fog).
+@export var sight_fog_color := Color(0.74, 0.69, 0.61)
 
 
 ## Puts the look at `path` on `raid`'s WorldEnvironment, Sun and Clouds (whichever it has).
@@ -40,6 +44,7 @@ static func apply(raid: Node, path: String = current) -> void:
 	var clouds := raid.get_node_or_null("Clouds")
 	if clouds != null:
 		clouds.set("color", look.cloud_color)
+	raid.set_meta(&"sight_fog_color", look.sight_fog_color)
 
 
 ## (Fog, owner 2026-12-22: "so you can't just kill ppl from anywhere") Thick distance fog on `raid`: clear up close,
@@ -47,7 +52,6 @@ static func apply(raid: Node, path: String = current) -> void:
 ## Measured from the eye, so a scope doesn't cut through, and it's the same on every graphics setting. The raid keeps
 ## `end` as its `sight_fog` metadata: the AI sees no further.
 const FOG_FROM := 0.35
-const FOG_COLOR := Color(0.74, 0.69, 0.61)
 
 
 static func add_fog(raid: Node, end: float) -> void:
@@ -63,9 +67,10 @@ static func add_fog(raid: Node, end: float) -> void:
 	env.fog_depth_end = end
 	env.fog_depth_curve = 1.0
 	env.fog_density = 1.0
-	env.fog_light_color = FOG_COLOR
+	env.fog_light_color = raid.get_meta(&"sight_fog_color", env.fog_light_color)
 	env.fog_sun_scatter = 0.0
-	env.fog_sky_affect = 1.0
+	# The sky is all fog, unless the look's own sky is painted for it (haze_sky.gdshader: the fog's colour up past the roofs).
+	env.fog_sky_affect = 0.0 if env.sky != null and env.sky.sky_material is ShaderMaterial else 1.0
 	world.environment = env
 
 

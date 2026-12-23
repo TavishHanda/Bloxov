@@ -10,6 +10,16 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 ## 0.41.23 (Lanterns the right way round)
 The owner (2026-12-23), about the lantern post by the mess tables: "this light in the hideout is like backwards".
 - **The hideout's lantern posts reach out over the floor.** They all pointed the same way before, so some hung over the wall.
+## 0.41.22 (Golden hour)
+The owner (2026-12-23), from test pictures for the Steam page: picked the stronger light and to have it in the game.
+- **Frontlines and the park are at sunset:** a low orange sun, long shadows, cool shade and an orange-to-purple sky
+  (`assets/looks/sunset.tres`, `sunset_park.tres`).
+- **Riptide's storm is bluer**, with a darker sky and a cold light that picks out the ship and the cranes (`storm_blue.tres`).
+- Frontlines' thick fog is the sunset's colour now. How far you and the AI can see is the same (100 m), and the sky is
+  exactly the fog's colour up past the rooftops, so nothing shows up behind it.
+- Rooms are as bright as before, and it runs as fast as before. The old looks are kept (`Look.current`, the maps' `look`).
+- The three loading pictures are redone in the new light (`tools/render_loading.gd`).
+- Looks only: nothing about how the game plays changed.
 
 ## 0.41.21 (Paws on the floor)
 - Bug fix: the pets' paws dipped up to 5 cm into the floor mid-step (the shepherd most), and the fox's tail sank in when it lay
