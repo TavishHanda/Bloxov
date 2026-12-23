@@ -14562,15 +14562,24 @@ func _section_boss_styles() -> void:
 		and ["boss", "boss_raijin"].all(func(w: String) -> bool: return got[w][0] == 0.0 and got[w][1] == Vector2.ZERO)
 		and got["boss_ace"][2] == got["boss"][2] and got["boss_orbit"][2] == got["boss"][2],
 		"Ace is the hunter, Orbit the commander, with Bon's gun, damage and aim")
+	# (the practice dummy stands right behind him: out of his way for this)
+	var dummy_at := dummy.position
+	dummy.position.x += 30.0
 	player.teleport_to(Vector3(0, 0.1, -30))
 	var orbit := _spawn("res://scenes/boss_orbit.tscn", Vector3(0, 0.1, -20)) as Scav
 	_face_player(orbit)
 	orbit.shot_damage = 0
 	orbit.melee_damage = 0
 	orbit._alert(player.global_position)
-	await _frames(60 * 6)
-	var off := orbit.global_position.distance_to(player.global_position)
+	# How far he gets while he stands and fights: he may set off round your side after a few seconds, which brings
+	# him closer again.
+	var off := 0.0
+	for i in 60 * 6:
+		await physics_frame
+		if orbit.tactic == Scav.Tactic.STAND:
+			off = maxf(off, orbit.global_position.distance_to(player.global_position))
 	_check(off > 14.0 and off < 36.0, "10 m from you, Orbit backs off as he fights (%.0f m)" % off)
+	dummy.position = dummy_at
 	orbit.queue_free()
 	await physics_frame
 	var him := _spawn("res://scenes/bloxov_ai.tscn", Vector3(0, 0.1, -14)) as BloxovAI
