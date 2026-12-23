@@ -168,6 +168,8 @@ func _physics_process(delta: float) -> void:
 			desired = _scan(delta) if holds_position else _wander(delta)
 			if _home_return_left <= 0.0 and _spotting(delta, to_target, dist, spot_suspicious_mult if _wary_left > 0.0 else 1.0):
 				_alert(_target.global_position)
+			elif _looting_left <= 0.0:
+				_find_body(delta)
 		State.INVESTIGATE:
 			# Walk over to where the sound was, looking that way.
 			if holds_position:   # look toward the noise from the perch
@@ -591,7 +593,10 @@ func _on_died() -> void:
 			(drop as ItemStack).mark_found()   # (its gun, the gun's attachments and worn gear are found in raid, 0.16.13)
 	# Into the raid it died in (on the server, that's one of several raids, and there's no current scene).
 	# (Scavs: their body shows as the backpack they wore, LootContainer.BACKPACK_BODIES, 0.17.12.)
-	LootContainer.spawn_bag(get_parent(), global_position, title, drops, 1.0, true, in_pack)
+	var bag := LootContainer.spawn_bag(get_parent(), global_position, title, drops, 1.0, true, in_pack)
+	if not _someone_knows():
+		bag.set_meta("side", faction)
+		bag.add_to_group(UNFOUND)
 	queue_free()
 
 

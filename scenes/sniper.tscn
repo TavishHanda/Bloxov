@@ -42,6 +42,7 @@ accuracy_long = 0.5
 min_distance = 0.0
 cover_cooldown = 9999.0
 reloads = false
+notices_bodies = false
 perch_ducks = true
 heals = 0
 holds_position = true

@@ -43,6 +43,7 @@ cover_cooldown = 9999.0
 grenade_reaction = 0.5
 grenade_freeze = 0.0
 reloads = false
+notices_bodies = false
 heals = 1
 hurt_fraction = 0.4
 reaction_time = 0.5

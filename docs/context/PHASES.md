@@ -60,4 +60,4 @@ Phases so far: 0.5 guns, 0.6 scavs, 0.7 multiplayer (to 0.7.11), 0.8 HUD & inven
   `_count_bullet`), "Grenades" (`Grenade._tell_ai` -> `notice_grenade`, `grenade_reaction`, `grenade_freeze`, `_dodge_grenade`)
   and "A sniper on its perch" (`perch_ducks`, `_duck_on_perch`, reusing the cover phases). Smoke sections `ai_reload`,
   `ai_grenades`. **Update 2** (0.41.4): `circles` (Ace), `stand_off` (Orbit), `BloxovAI._come_out`; section `boss_styles`.
-  Still to come: noticing bodies (3); then the AI is locked again.
+  **Update 3** (0.41.5): `notices_bodies`, `_find_body`; section `ai_bodies`. The AI is locked again (aim and bursts only).

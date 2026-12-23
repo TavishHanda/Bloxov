@@ -303,6 +303,9 @@ var shot_sound: AudioStream = GunSounds.DEFAULT_SHOT
 @export var grenade_reaction := 1.0
 @export_range(0.0, 1.0) var grenade_freeze := 0.33
 
+## (0.41.5, owner) On patrol it notices the body of one of its own (scav_senses.gd, _find_body). Not bosses, snipers or AI PMCs.
+@export var notices_bodies := true
+
 @export_group("Healing")
 ## Badly hurt (below this fraction of max health; scavs 30%, Raiders and Bon 40%) it plays safer: no pushing or
 ## flanking, cover whenever it can. It doesn't run away (0.12.32, owner: "reposition and fight"); it patches up once

@@ -17,7 +17,7 @@ extends SceneTree
 
 ## Every section, in the order they run.
 const SECTIONS: Array[String] = [
-	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam",
+	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam",
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
@@ -14221,6 +14221,47 @@ func _section_boss_styles() -> void:
 	him._come_out()
 	_check(him._cover_phase == Scav.Cover.HEALING, "unless he's patching up")
 	him.queue_free()
+	await physics_frame
+
+
+func _section_ai_bodies() -> void:
+	# 0.41.5 (owner): a patrol that comes across one of its own dead stops, calls it out, looks around and is wary for 30 s,
+	# without learning where you are.
+	player.teleport_to(Vector3(0, 0.1, -60))
+	for node in main.get_tree().get_nodes_in_group(Scav.UNFOUND):
+		node.remove_from_group(Scav.UNFOUND)   # (bodies earlier tests left)
+	var dead := _spawn(SCAV_SCENE, Vector3(0, 0.1, 5)) as Scav
+	await _frames(3)
+	dead.health.take_damage(500, dead.global_position + Vector3(0, 0, 5))
+	await _frames(3)
+	_check(main.get_tree().get_nodes_in_group(Scav.UNFOUND).size() >= 1, "a scav that dies alone leaves a body nobody knows of")
+	var raider := _spawn(RAIDER_SCENE, Vector3(2, 0.1, -4)) as Scav
+	var scav := _spawn(SCAV_SCENE, Vector3(-2, 0.1, -4)) as Scav
+	var calls: Array[String] = []
+	scav.barked.connect(func(kind: String) -> void: calls.append(kind))
+	for ai: Scav in [raider, scav]:
+		ai._wander_time = 99.0
+		ai._wander_dir = Vector3.ZERO
+		ai.rotation.y = 0.0   # (their backs to it)
+	await _frames(60)
+	_check(scav.state == Scav.State.IDLE and calls.is_empty(), "with its back to the body it doesn't notice it")
+	for ai: Scav in [raider, scav]:
+		ai.rotation.y = PI
+	await _frames(45)
+	_check(scav.state == Scav.State.SEARCH and calls == ["man_down"] and scav._wary_left > 25.0,
+		"a scav that sees it stops, calls it out and is wary for 30 s (%s)" % [calls])
+	_check(raider.state == Scav.State.IDLE, "another side's body means nothing to a Raider")
+	for i in 60 * 8:
+		await physics_frame
+		if scav.state == Scav.State.IDLE:
+			break
+	await _frames(60)
+	_check(scav.state == Scav.State.IDLE and calls == ["man_down"], "it goes back to its patrol, and one body is found once")
+	raider.queue_free()
+	scav.queue_free()
+	for node in main.get_tree().get_nodes_in_group("loot_containers"):
+		if (node as Node3D).global_position.distance_to(Vector3(0, 0.1, 5)) < 2.0:
+			node.queue_free()
 	await physics_frame
 
 

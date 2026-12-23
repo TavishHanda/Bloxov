@@ -545,6 +545,53 @@ func _warn_friends() -> void:
 			friend._bark("man_down")
 
 
+# --- Finding a body (0.41.5, owner: "a friend only reacts at the moment someone dies nearby") ---
+
+## Bodies of the AI nobody of their side knows about yet (LootContainers, meta "side").
+const UNFOUND := &"unfound_bodies"
+const BODY_SIGHT := 18.0
+const BODY_CHECK := 0.5
+var _body_check_left := randf() * BODY_CHECK
+
+
+## One of its own was near enough to know it died (fighting beside it, or told by _warn_friends).
+func _someone_knows() -> bool:
+	for node in RaidScope.nodes(self, &"enemies"):
+		var friend := node as Scav
+		if friend != null and friend != self and friend.faction == faction and friend.state in [State.ALERT, State.ENGAGE] \
+				and friend.global_position.distance_to(global_position) < buddy_see_radius:
+			return true
+	return false
+
+
+## On patrol: a body of its own side in view. It stops, calls it out and looks around, and it and its friends close by are
+## wary for a while. Only the first to come by does; it doesn't learn where the shooter is.
+func _find_body(delta: float) -> void:
+	_body_check_left -= delta
+	if not notices_bodies or _body_check_left > 0.0:
+		return
+	_body_check_left = BODY_CHECK
+	for node in RaidScope.nodes(self, UNFOUND):
+		var body := node as Node3D
+		var to_body := body.global_position - global_position
+		if body.get_meta("side", &"") != faction or to_body.length() > BODY_SIGHT or not _in_view(_flat(to_body)):
+			continue
+		var query := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.65, 0), body.global_position + Vector3(0, 0.6, 0),
+			1 | Door.LAYER | BoxMap.LEAVES_LAYER, [get_rid()])
+		if not get_world_3d().direct_space_state.intersect_ray(query).is_empty():
+			continue
+		body.remove_from_group(UNFOUND)
+		_set_state(State.SEARCH)
+		_look_toward(body.global_position, PI)
+		_bark("man_down")
+		_wary_left = wary_time
+		for other in RaidScope.nodes(self, &"enemies"):
+			var friend := other as Scav
+			if friend != null and friend.faction == faction and friend.global_position.distance_to(global_position) < buddy_hear_radius:
+				friend._wary_left = friend.wary_time
+		return
+
+
 ## Says a callout (`chance` of it, at most one per bark_cooldown); online the server passes it on to players.
 func _bark(kind: String, chance := 1.0) -> void:
 	if puppet or silent or _bark_left > 0.0 or randf() > chance:
