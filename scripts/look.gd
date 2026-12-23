@@ -83,6 +83,27 @@ static func limit_camera(camera: Camera3D, spare := 5.0) -> void:
 		camera.far = limit + spare
 
 
+## The map's standing pieces behind the fog aren't drawn at all. The camera's own limit is a flat plane, so past it to the
+## sides, and in any big piece that only pokes through it, there was still plenty to draw that nobody could see (0.41.15).
+## Each piece goes once all of it is behind the fog: the engine measures to its middle, so half its size is added.
+static func hide_behind_fog(raid: Node, level: Node) -> void:
+	if DisplayServer.get_name() == "headless" or not raid.has_meta(&"sight_fog"):
+		return
+	for node in level.find_children("*", "MeshInstance3D", true, false):
+		var piece := node as MeshInstance3D
+		if piece.mesh == null:
+			continue
+		var reach := fog_reach(float(raid.get_meta(&"sight_fog")), piece)
+		if piece.visibility_range_end <= 0.0 or piece.visibility_range_end > reach:
+			piece.visibility_range_end = reach
+			piece.visibility_range_end_margin = 0.0
+
+
+## How far from its middle `piece` can still show through fog that is solid at `end` metres (and a metre to spare).
+static func fog_reach(end: float, piece: MeshInstance3D) -> float:
+	return end + 1.0 + (piece.global_transform * piece.get_aabb()).size.length() * 0.5
+
+
 ## The hideout's light (0.30.8, moved here from HideoutWorld): underground, no sun. ShaderWarm builds the hideout's
 ## shaders under the same light, so keep the two the same.
 static func hideout_environment() -> Environment:
