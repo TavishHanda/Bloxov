@@ -113,7 +113,7 @@ func _row(entry: Array) -> Control:
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(label)
 	if not single:
-		for id in Traders.box_items(key):
+		for id in Traders.box_items(box, key):
 			row.add_child(UiKit.item_picture(id, Vector2(19, ROW_HEIGHT)))
 	var chance := UiKit.note(percent(entry[1]), HudStyle.INK)
 	chance.mouse_filter = Control.MOUSE_FILTER_IGNORE

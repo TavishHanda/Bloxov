@@ -38,51 +38,57 @@ const LIST := {
 
 
 ## Ming's mystery boxes (0.16.2, owner): pay earned money, get one random item from the box, with every chance
-## shown before you buy (STORE_RULES.md section 5; never the premium currency). A rarity key ("rare") means a random
-## valuable of that rarity. Each box pays back about 80% of its price on average, so it's a money sink
-## (tools/economy_sim.gd prints the numbers).
+## shown before you buy (STORE_RULES.md section 5; never the premium currency). 0.41.7 (owner picked the odds): a box
+## rolls a rarity from "tiers" (percent), then any item of its "kinds" in that rarity, all equally likely, so a new item
+## joins its box by itself. Boss gear stays out: guns and gear have no "epic" tier, and "special" items never come from
+## a box. "by_tier": the odds are listed per rarity instead of per item (the Loot Box has too many).
+## On average what comes out sells for about half of a Gun or Gear Box's price and three quarters of a Loot Box's, so
+## they're a money sink (tools/economy_sim.gd prints the numbers).
 const BOXES := {
-	"gun_box": {"name": "Gun Box", "price": 12000,
-		"odds": {"pistol": 30, "smg": 25, "shotgun": 20, "ak": 15, "sniper": 10}},
-	"gear_box": {"name": "Gear Box", "price": 10000,
-		"odds": {"armor_light": 30, "helmet_basic": 25, "backpack_medium": 20, "backpack_large": 9, "armor_heavy": 8, "helmet_good": 8}},
-	"loot_box": {"name": "Loot Box", "price": 3500,
-		"odds": {"common": 30, "uncommon": 30, "rare": 25, "epic": 12, "legendary": 3}},
+	"gun_box": {"name": "Gun Box", "price": 12000, "kinds": ["weapon"],
+		"tiers": {"common": 70, "uncommon": 25, "rare": 5}},
+	"gear_box": {"name": "Gear Box", "price": 10000, "kinds": ["armor", "helmet", "backpack"],
+		"tiers": {"uncommon": 75, "rare": 25}},
+	"loot_box": {"name": "Loot Box", "price": 3500, "kinds": ["valuable"], "by_tier": true,
+		"tiers": {"common": 15, "uncommon": 38, "rare": 35, "epic": 10, "legendary": 2}},
 }
+
+
+## Everything of this rarity that can come out of a box.
+static func box_items(box: String, rarity: String) -> Array[String]:
+	return ItemDB.of_rarity(BOXES[box]["kinds"], rarity)
 
 
 ## Rolls one of Ming's boxes: an item id.
 static func open_box(box: String) -> String:
-	var odds: Dictionary = BOXES[box]["odds"]
+	var tiers: Dictionary = BOXES[box]["tiers"]
 	var total := 0
-	for weight: int in odds.values():
+	for weight: int in tiers.values():
 		total += weight
 	var pick := randi() % total
-	for key: String in odds:
-		pick -= odds[key]
+	for rarity: String in tiers:
+		pick -= tiers[rarity]
 		if pick < 0:
-			return key if ItemDB.ITEMS.has(key) else ItemDB._random_valuable(key)
-	return odds.keys()[0]
+			return box_items(box, rarity).pick_random()
+	return box_items(box, tiers.keys()[0])[0]
 
 
 ## [[label, percent, key], ...] for showing a box's odds (key: an item id, or a rarity).
 static func box_odds(box: String) -> Array:
-	var odds: Dictionary = BOXES[box]["odds"]
+	var tiers: Dictionary = BOXES[box]["tiers"]
 	var total := 0
-	for weight: int in odds.values():
+	for weight: int in tiers.values():
 		total += weight
 	var out := []
-	for key: String in odds:
-		var label := ItemDB.display_name(key) if ItemDB.ITEMS.has(key) else "%s valuable" % key.capitalize()
-		out.append([label, 100.0 * odds[key] / total, key])
+	for rarity: String in tiers:
+		var chance: float = 100.0 * tiers[rarity] / total
+		if BOXES[box].get("by_tier", false):
+			out.append(["%s valuable" % rarity.capitalize(), chance, rarity])
+			continue
+		var items := box_items(box, rarity)
+		for id in items:
+			out.append([ItemDB.display_name(id), chance / items.size(), id])
 	return out
-
-
-## The items one entry of a box's odds stands for: itself, or every valuable of that rarity.
-static func box_items(key: String) -> Array[String]:
-	if ItemDB.ITEMS.has(key):
-		return [key]
-	return ItemDB.valuables(key)
 
 
 ## A box's picture (tools/render_box_pictures.gd); `lifted`: with its lid up.

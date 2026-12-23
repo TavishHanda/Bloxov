@@ -9,7 +9,11 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 
 ## 0.41.7 (What's in the box?)
 Ming's boxes (owner, 2026-12-23: "add like an actual gearbox, like drawing of it" and an opening that is "more dopamine
-rewarding"). Prices and odds are the same as before.
+rewarding"; the odds are the owner's pick, "same value, less junk"). Prices are the same.
+- **New odds**: Gun Box 70% grey, 25% green, 5% blue (was 75/25/0), and every gun Ponta sells is in it: the Mutt, Viper, Hornet,
+  Brawler, Jolt and Talon never were. Gear Box 75% green, 25% blue (as before). Loot Box 15/38/35/10/2, grey to gold (was
+  30/30/25/12/3): half as much grey junk. Inside a rarity every item is equally likely, and new items join by themselves.
+  Boss guns and gear stay out. What comes out is worth about the same on average as before. Net version 62.
 - **Ming's screen shows the boxes**: a big picture of each (made from the same models that open), the lid lifts while you point
   at one, a bar split by how likely each rarity is, and every item or rarity that can be inside with its picture and chance.
   His boxes use the whole screen; the empty "sell to Ming" column is gone. Small pictures in the trader column beside the stash too.

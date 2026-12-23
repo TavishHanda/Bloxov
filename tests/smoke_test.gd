@@ -4718,14 +4718,20 @@ func _section_hideout() -> void:
 			sum += entry[1]
 		return absf(sum - 100.0) < 0.01)
 	_check(odds_ok and Traders.BOXES.keys().all(func(box: String) -> bool:
-		return Traders.BOXES[box]["odds"].keys().all(func(key: String) -> bool:
-			return ItemDB.ITEMS.has(key) or key in ["common", "uncommon", "rare", "epic", "legendary"])),
-		"every Ming box lists real items and its odds add up to 100%")
+		return Traders.BOXES[box]["tiers"].keys().all(func(rarity: String) -> bool: return not Traders.box_items(box, rarity).is_empty())),
+		"every Ming box has something in each of its rarities and its odds add up to 100%")
+	# 0.41.7 (owner): every gun Ponta sells is in the Gun Box, and nothing of a boss's is in any box.
+	var in_guns: Array = Traders.box_odds("gun_box").map(func(entry: Array) -> String: return entry[2])
+	_check(Traders.stock("guns").all(func(entry: Array) -> bool: return ItemDB.kind(entry[0]) != "weapon" or entry[0] in in_guns)
+		and not "reaper" in in_guns and not "arclight" in in_guns, "the Gun Box holds every gun sold and no boss gun")
+	var in_gear: Array = Traders.box_odds("gear_box").map(func(entry: Array) -> String: return entry[2])
+	_check("armor_heavy" in in_gear and not "armor_assault" in in_gear and not "helmet_assault" in in_gear and not "backpack_raid" in in_gear,
+		"no boss gear in the Gear Box")
 	Profile.money = 50000
 	money = Profile.money
 	var stash_count := Profile.stash.stacks.size()
 	var won: String = hideout.open_box("gun_box")
-	_check(won in Traders.BOXES["gun_box"]["odds"] and Profile.money == money - int(Traders.BOXES["gun_box"]["price"])
+	_check(won in in_guns and Profile.money == money - int(Traders.BOXES["gun_box"]["price"])
 		and Profile.stash.stacks.size() == stash_count + 1, "a Ming gun box takes its price and puts a gun in the stash (%s)" % won)
 	var won_stack := _find_stack(Profile.stash.stacks, won)
 	_check(won_stack != null and not won_stack.found, "a gambled gun isn't found in raid (0.17.13: no quest hand-ins)")

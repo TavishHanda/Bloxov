@@ -513,14 +513,14 @@ static func roll(table: String, place := "") -> String:
 
 
 static func _random_valuable(rarity: String) -> String:
-	return valuables(rarity).pick_random()
+	return of_rarity(["valuable"], rarity).pick_random()
 
 
-## Every valuable of this rarity a random roll can give (no "special" ones).
-static func valuables(rarity: String) -> Array[String]:
+## Every item of these kinds and this rarity a random roll can give (no "special" ones).
+static func of_rarity(kinds: Array, rarity: String) -> Array[String]:
 	var options: Array[String] = []
 	for id in ITEMS:
-		if ITEMS[id]["kind"] == "valuable" and ITEMS[id]["rarity"] == rarity and not ITEMS[id].get("special", false):
+		if ITEMS[id]["kind"] in kinds and ITEMS[id]["rarity"] == rarity and not ITEMS[id].get("special", false):
 			options.append(id)
 	return options
 
