@@ -21,6 +21,15 @@ and picked all of the plan's pieces:
 - Burn marks no longer draw as long stripes on the ship's rail and decks.
 - Net version 60 (the map's shape and routes).
 
+## 0.40.98 (Everybody's bag)
+The owner (2026-12-22): "make sure we do a bag type for each type of enemy, theres a lot like depending on the maps".
+- **Fifteen bags, one for each kind of enemy**, in what they wear. PMCs: the green camo duffel; Bloxov: black and gold.
+  Frontlines: Raider (black and olive, a red band), Sniper (burlap with leaves, was a scav's backpack), Bon (grey camo, red belts).
+  Riptide: Deckhand (an orange dry bag, its mouth rolled up), Trooper (slate, boxy), Guard (black, steel corners), Raijin (purple,
+  a bolt), Ace (sand and leather, a gold star), Orbit (black and camo, a ring).
+  The park: Volt's Trooper (blue tool bag), Guard (black and yellow), Spotter (low and olive, blue clips), Volt (yellow, a bolt).
+- Scavs still leave their backpack. None of the bags shows what's in it.
+
 ## 0.40.97 (Bagged up)
 The owner (2026-12-22): a dead body "needs to be a bag. It doesn't make sense being a pile of loot": you see a rifle and a vest
 lying there, "you think that's what you're getting, and then you just get beans".

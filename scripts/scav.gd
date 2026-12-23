@@ -552,7 +552,7 @@ func _on_died() -> void:
 		if drop is ItemStack:
 			(drop as ItemStack).mark_found()   # (its gun, the gun's attachments and worn gear are found in raid, 0.16.13)
 	# Into the raid it died in (on the server, that's one of several raids, and there's no current scene).
-	# (Scavs and snipers: their body shows as the backpack they wore, LootContainer.BACKPACK_BODIES, 0.17.12.)
+	# (Scavs: their body shows as the backpack they wore, LootContainer.BACKPACK_BODIES, 0.17.12.)
 	LootContainer.spawn_bag(get_parent(), global_position, title, drops, 1.0, true, in_pack)
 	queue_free()
 

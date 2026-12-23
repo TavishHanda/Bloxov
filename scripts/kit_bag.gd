@@ -1,6 +1,6 @@
 class_name KitBag
 extends Node3D
-## The kit bag a dead PMC, raider, guard or boss leaves on the ground (LootContainer.KIT_BAGS): its model, and how it
+## The bag anyone dead but a scav leaves on the ground (LootContainer.KIT_BAGS): its model, and how it
 ## lies: along the slope or the stairs under it, turned so neither end is in a wall. Looks only, every screen for itself;
 ## the box you search moves with it. Models: art_source/scripts/make_kit_bag.py.
 
@@ -21,7 +21,7 @@ var _model: Node3D
 ## A bag's model, its colours on.
 static func build(look: String) -> Node3D:
 	if not _scenes.has(look):
-		_scenes[look] = load("res://assets/models/loot/%s.glb" % look)
+		_scenes[look] = load("res://assets/models/loot/kit_bag_%s.glb" % look)
 	var built: Node3D = (_scenes[look] as PackedScene).instantiate()
 	for mesh: MeshInstance3D in built.find_children("*", "MeshInstance3D", true, false):
 		for i in mesh.mesh.get_surface_count():
@@ -33,7 +33,7 @@ static func build(look: String) -> Node3D:
 func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	_model = build(String(get_parent().get_meta("kit_bag", "kit_bag")))
+	_model = build(String(get_parent().get_meta("kit_bag", "pmc")))
 	_model.name = "Model"
 	add_child(_model)
 	_settle()
@@ -66,7 +66,7 @@ func lie_down() -> void:
 	transform = best
 	var shape := bag.get_node_or_null("CollisionShape3D") as CollisionShape3D
 	if shape != null:
-		shape.transform = best * Transform3D(Basis.IDENTITY, Vector3(0, 0.2, 0))
+		shape.transform = best * Transform3D(Basis.IDENTITY, Vector3(0, 0.24, 0))
 
 
 ## The bag turned `turn` more: [its place in the container's space, how badly it lies there (0 = flat and free)].
