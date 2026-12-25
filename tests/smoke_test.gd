@@ -10632,6 +10632,84 @@ func _plan_box(pos: Vector3, place: String, table := "crate", locked := false) -
 	return box
 
 
+## 0.41.34 (owner): with you in range it only goes to cover it's almost at; otherwise it shoots on the move. Cover that
+## stopped hiding it is no cover.
+func _check_near_cover() -> void:
+	player.teleport_to(START_SPOT)
+	var shooter := _spawn(RAIDER_SCENE, player.global_position + Vector3(0, 0, 25)) as Scav
+	_face_player(shooter)
+	shooter.shot_damage = 0
+	await physics_frame
+	shooter._target = player
+	shooter._can_see = true
+	shooter._set_state(Scav.State.ENGAGE)
+	shooter._opening = false
+	shooter.chase_range = 0.0
+	shooter.flank_chance = 0.0
+	var far_wall := _block(shooter.global_position + Vector3(8.0, 1.5, 1.0), Vector3(3, 3, 0.4))
+	await physics_frame
+	shooter._try_take_cover()
+	_check(shooter._cover_phase == Scav.Cover.NONE, "a wall 8 m off: it doesn't run for it with you in range")
+	var shots := [0]
+	shooter.fired.connect(func(_end: Vector3) -> void: shots[0] += 1)
+	shooter._stood_last = true
+	shooter.health.current = int(shooter.health.max_health * 0.3)
+	shooter.heals = 0
+	var from := shooter.global_position
+	var went := 0.0
+	for i in 60 * 5:
+		await physics_frame
+		went = maxf(went, shooter.global_position.distance_to(from))
+	_check(shots[0] > 3 and went > 1.5, "badly hurt with no cover near, it keeps shooting on the move (%d shots, %.1f m)" % [shots[0], went])
+	far_wall.queue_free()
+	var near_wall := _block(shooter.global_position + Vector3(0, 1.5, -1.5), Vector3(4, 3, 0.4))
+	await physics_frame
+	shooter._cover_phase = Scav.Cover.NONE
+	shooter._cover_point = shooter.global_position
+	_check(shooter._cover_still_hides(), "cover beside it hides it")
+	near_wall.queue_free()
+	await physics_frame
+	await physics_frame
+	_check(not shooter._cover_still_hides(), "...and it notices when that spot is in your view")
+	shooter._cover_phase = Scav.Cover.HOLDING
+	shooter._cover_low = false
+	shooter._cover_hold_left = 5.0
+	await _frames(60)
+	_check(shooter._cover_phase != Scav.Cover.HOLDING, "seen where it's holding, it fights instead of sitting it out")
+	shooter.queue_free()
+	await physics_frame
+
+
+## 0.41.34 (owner: "pushed by like 3 people back to back to back"): they come at you one at a time, with a gap.
+func _check_push_turns() -> void:
+	PushTurns.reset(player)
+	var men: Array[Scav] = []
+	for x: float in [-3.0, 0.0, 3.0]:
+		var man := _spawn(RAIDER_SCENE, player.global_position + Vector3(x, 0, 20)) as Scav
+		man._target = player
+		men.append(man)
+	var boss := _spawn(BOSS_SCENE, player.global_position + Vector3(6, 0, 20)) as Scav
+	boss._target = player
+	for man: Scav in men + [boss]:
+		man.set_physics_process(false)   # (asked only: nobody shoots at you)
+	_check(men.all(func(m: Scav) -> bool: return m._can_chase(20.0)), "nobody pushing: any of them may")
+	men[0]._take_turn()
+	_check(men[0]._can_chase(20.0) and not men[1]._can_chase(20.0) and not men[2]._can_chase(20.0), "one coming at you: the others hold")
+	_check(boss._can_chase(20.0), "...but a boss doesn't wait his turn")
+	men[0]._target = null   # (its push is over)
+	await _frames(int(60 * (PushTurns.GAP.x - 0.5)))
+	_check(not men[1]._can_chase(20.0), "a breather before the next one")
+	await _frames(int(60 * (PushTurns.GAP.y - PushTurns.GAP.x + 1.0)))
+	_check(men[1]._can_chase(20.0) and men[2]._can_chase(20.0), "...then the next one may")
+	men[2]._take_turn()
+	_check(not men[1]._can_chase(20.0), "...one of them")
+	for man in men:
+		man.queue_free()
+	boss.queue_free()
+	PushTurns.reset(player)
+	await physics_frame
+
+
 func _section_ai_cleanup() -> void:
 	# The 0.40.28 AI bug fixes: each restores what the AI was meant to do (no behaviour or numbers changed).
 	for node in RaidScope.nodes(main, &"enemies"):
@@ -10721,6 +10799,7 @@ func _section_ai_cleanup() -> void:
 	runner._cover_point = runner.global_position + Vector3(25, 0, 10)
 	runner._cover_phase = Scav.Cover.MOVING
 	runner._note_move_start()
+	var run_wall := _block(runner._cover_point + Vector3(-1.0, 1.5, -1.5), Vector3(6, 3, 0.4))   # (something to hide behind there)
 	await _frames(60 * 2)
 	_check(runner._run_and_gun and run_shots[0] > 0,
 		"a cover run with the cover far off and you in view fires back on the way (%d shots)" % run_shots[0])
@@ -10731,6 +10810,7 @@ func _section_ai_cleanup() -> void:
 	await _frames(12)
 	_check(runner._cover_phase != Scav.Cover.HOLDING, "holding in cover, it fights when you walk up close")
 	runner.queue_free()
+	run_wall.queue_free()
 	# 0.40.54 (owner: Raijin stood there taking shots from high up): a boss shot from farther than he spots people
 	# (60 m) but inside his gun's range (80 m) sees the shooter and fires back. Unaware, he still doesn't notice you there.
 	var floor_far := _block(player.global_position + Vector3(0, 11.5, 70), Vector3(8, 1, 8))   # (up over the yard's wall)
@@ -10799,6 +10879,7 @@ func _section_ai_cleanup() -> void:
 	burster._cover_point = burster.global_position + Vector3(5.5, 0, 2)
 	burster._cover_phase = Scav.Cover.MOVING
 	burster._note_move_start()
+	var burst_wall := _block(burster._cover_point + Vector3(0, 1.5, -1.2), Vector3(3, 3, 0.4))
 	var ran_facing_away := 0
 	for i in 60 * 3:
 		await physics_frame
@@ -10810,7 +10891,10 @@ func _section_ai_cleanup() -> void:
 	_check(burst_shots[0] > 0 and burst_shots[0] <= 10, "a short cover run fires quick bursts too (%d shots)" % burst_shots[0])
 	_check(ran_facing_away > 10, "...and faces where it runs in between (%d frames)" % ran_facing_away)
 	burster.queue_free()
+	burst_wall.queue_free()
 	player.teleport_to(START_SPOT)
+	await _check_near_cover()
+	await _check_push_turns()
 	# Looking round a spot: a sweep either side with pauses, never a full spin.
 	var looker := _spawn(SCAV_SCENE, START_SPOT + Vector3(0, 0, 60)) as Scav
 	await physics_frame
@@ -12418,6 +12502,7 @@ func _section_senses() -> void:
 	# 0.12.14: it hunts around that spot (30 s in the game; shortened here), checking places, then patrols, wary.
 	_check(hunter._hunting, "...and hunts for you around there")
 	hunter.hunt_time = 5.0
+	hunter.notices_bodies = false   # (one left by an earlier section would start it searching again)
 	var start_spot := hunter.global_position
 	var roamed := 0.0
 	for i in int((hunter.hunt_time + 0.5) * 60):
@@ -14389,14 +14474,15 @@ func _section_cover() -> void:
 	for i in 60 * 10:
 		await physics_frame
 	var sniped_to := sniped.global_position.distance_to(player.global_position)
-	_check(sniped._fled_left > 0.0 and sniped_to > sniped_from + 3.0,
-		"sniped from out of its range, it runs off and hides (%.0f m -> %.0f m)" % [sniped_from, sniped_to])
+	_check(sniped._fled_left > 0.0 and sniped._hides_at(sniped.get_world_3d().direct_space_state, player.eye_position(), sniped.global_position) > 0,
+		"sniped from out of its range, it gets into the nearest cover and lies low (%.0f m -> %.0f m)" % [sniped_from, sniped_to])
 	sniped.queue_free()
 	await physics_frame
 	# Fighting comes first; in a break (nobody shooting at it for a bit) a scav ducks behind something nearby,
 	# holds a moment, then comes back out to fight. Next to the police station (walls x -20..-10, z -20..-10).
 	player.teleport_to(Vector3(-15, 0.1, 0))
-	var scav := _spawn(SCAV_SCENE, Vector3(-8, 0.1, -8)) as Scav
+	# (0.41.34: only cover a few steps away, so it starts by the corner.)
+	var scav := _spawn(SCAV_SCENE, Vector3(-8, 0.1, -10.5)) as Scav
 	_face_player(scav)
 	scav.shot_damage = 0  # watching it move, not dying
 	scav.flank_chance = 0.0  # (scavs flank sometimes since 0.12.3; this checks cover)
@@ -14433,7 +14519,7 @@ func _section_cover() -> void:
 	for s in pair:
 		s._target = player
 		s._set_state(Scav.State.ENGAGE)
-		s._try_take_cover()
+		s._try_take_cover(s.cover_search_radius)
 	_check(pair[0]._cover_phase == Scav.Cover.MOVING and pair[1]._cover_phase == Scav.Cover.MOVING
 		and pair[1]._spot_taken(pair[0]._cover_point) and pair[0]._cover_point.distance_to(pair[1]._cover_point) >= 2.0,
 		"two scavs side by side head for different cover spots (%.1f m apart)" % pair[0]._cover_point.distance_to(pair[1]._cover_point))
@@ -14441,7 +14527,7 @@ func _section_cover() -> void:
 		s.queue_free()
 	# Fights from cover (0.12.6, owner): even while you keep shooting, between its bursts it gets to cover, then
 	# peeks out to shoot from where it could see you, and ducks back in.
-	var fighter := _spawn(SCAV_SCENE, Vector3(-8, 0.1, -8)) as Scav
+	var fighter := _spawn(SCAV_SCENE, Vector3(-8, 0.1, -10.5)) as Scav   # (cover a few steps away, 0.41.34)
 	_face_player(fighter)
 	fighter.shot_damage = 0
 	fighter.flank_chance = 0.0
@@ -14803,7 +14889,6 @@ func _section_ai_reload() -> void:
 	sniper._alert(player.global_position)
 	await _frames(60)
 	sniper.health.take_damage(1, player.global_position)
-	var shown := sniper.global_position
 	var down := 0.0
 	var moved := 0.0
 	var strayed := 0.0
@@ -14813,6 +14898,7 @@ func _section_ai_reload() -> void:
 		if sniper._cover_phase == Scav.Cover.HOLDING:
 			down += 1.0 / 60.0
 		elif down > 0.0 and sniper._cover_phase == Scav.Cover.NONE:
+			var shown := sniper._shown_at   # (where it ducked: the hit knocks it back a step first)
 			moved = Vector2(sniper.global_position.x - shown.x, sniper.global_position.z - shown.z).length()
 			break
 	_check(down >= 1.9 and down <= 4.1 and moved >= 1.0 and strayed <= 3.2,

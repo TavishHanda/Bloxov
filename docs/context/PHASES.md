@@ -65,3 +65,6 @@ Phases so far: 0.5 guns, 0.6 scavs, 0.7 multiplayer (to 0.7.11), 0.8 HUD & inven
   and "A sniper on its perch" (`perch_ducks`, `_duck_on_perch`, reusing the cover phases). Smoke sections `ai_reload`,
   `ai_grenades`. **Update 2** (0.41.4): `circles` (Ace), `stand_off` (Orbit), `BloxovAI._come_out`; section `boss_styles`.
   **Update 3** (0.41.5): `notices_bodies`, `_find_body`; section `ai_bodies`. The AI is locked again (aim and bursts only).
+  **One at a time** (0.41.34, owner 2026-12-24; not a phase): `scripts/push_turns.gd` (one enemy at a time may chase, rush or go
+  round the corner after a player, `_my_turn`/`_take_turn`; bosses exempt), cover only within `HIT_COVER_RADIUS` while it could
+  shoot back, else STAND with `_side_step` moves at `move_accuracy`, `_cover_still_hides`. Checks: smoke `ai_cleanup`.

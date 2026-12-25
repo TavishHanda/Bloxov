@@ -249,6 +249,7 @@ func _fight(delta: float, sees: bool, to_target: Vector3, dist: float) -> Vector
 		Tactic.PUSH:
 			# (0.40.28: like CHASE, where the path bends it faces where it's going and holds fire: no sideways or
 			# backwards walking across your view, 0.12.28.)
+			_take_turn()
 			var push_move := _path_velocity(_target.global_position, move_speed * push_speed)
 			if push_move.length() > 0.1 and _flat(push_move).normalized().dot(_flat(to_target).normalized()) < 0.5:
 				_face(push_move, delta)
@@ -261,6 +262,7 @@ func _fight(delta: float, sees: bool, to_target: Vector3, dist: float) -> Vector
 		Tactic.CHASE:
 			# Walks straight at you shooting. Where the path bends round something it faces where it's going and
 			# holds fire for those steps, so it never walks sideways across your view.
+			_take_turn()
 			var chase_move := _path_velocity(_target.global_position, move_speed * push_speed)
 			if chase_move.length() > 0.1 and _flat(chase_move).normalized().dot(_flat(to_target).normalized()) < 0.5:
 				_face(chase_move, delta)
@@ -312,6 +314,9 @@ func _fight(delta: float, sees: bool, to_target: Vector3, dist: float) -> Vector
 				return _wait_for_target(delta)
 			if _flat(_last_seen - global_position).length() > shoot_range:
 				return _close_in(delta, _last_seen, _flat(_last_seen - global_position))
+			if not _my_turn():
+				return _wait_for_target(delta)   # (someone else is going in after you: it covers that corner)
+			_take_turn()
 			var move := _path_velocity(_last_seen, move_speed)
 			_face(move, delta)
 			return move
@@ -441,7 +446,9 @@ func _decide(sees: bool, to_target: Vector3, dist: float) -> void:
 				_bark("push")
 				return
 		if was_hit and _target != null and dist > shoot_range and not holds_position:
-			var away := _find_cover(cover_search_radius * 2.0, 0.0 if boss else 8.0)
+			var away := _find_cover(HIT_COVER_RADIUS) if not boss else Vector3.INF   # (0.41.34: right beside it first)
+			if away == Vector3.INF:
+				away = _find_cover(cover_search_radius * 2.0, 0.0 if boss else 8.0)
 			if away == Vector3.INF and boss:
 				away = _find_cover(BOSS_HIDE_RADIUS)
 			if away != Vector3.INF:
@@ -536,17 +543,38 @@ func _decide(sees: bool, to_target: Vector3, dist: float) -> void:
 			tactic = Tactic.FLANK if _cover_phase == Cover.FLANKING else Tactic.COVER
 			_strafe_to_cover = from_the_open and _cover_phase == Cover.MOVING
 			return
+	# No cover within a few steps (0.41.34, owner: "if theres no cover near them it just makes them run away and dumb"):
+	# it keeps shooting, on the move from spot to spot.
 	tactic = Tactic.STAND
 	_stand_time = randf_range(2.0, 3.0) * (0.5 if is_hurt() else 1.0)   # badly hurt: looks for cover again sooner
+	if not holds_position and not never_cover and _reload_left <= 0.0:
+		_reposition_to = _side_step(to_target)
+
+
+## Moving from spot to spot shooting, it stays about this near where it began (meters).
+const STEP_ROOM := 5.0
+var _step_side := 1.0 if randf() < 0.5 else -1.0
+var _step_home := Vector3.INF
+var _stepped_at := -INF
 
 
 ## A spot a few meters to one side (and a little closer) it can walk to while firing, or INF if there's none.
 func _side_step(to_target: Vector3) -> Vector3:
 	var forward := _flat(to_target).normalized()
-	var side := forward.cross(Vector3.UP) * (1.0 if randf() < 0.5 else -1.0)
-	for s in [side, -side]:
-		var spot := _stop_spot(global_position + s * 4.0 + forward * 1.0)
+	var right := forward.cross(Vector3.UP)
+	if never_cover:
+		_step_side = 1.0 if randf() < 0.5 else -1.0
+	else:
+		# (0.41.34: on the same way for a step or two, then back: not a new side every time, and it doesn't wander off.)
+		if _alive_time - _stepped_at > 6.0 or _flat(global_position - _step_home).length() > STEP_ROOM * 2.0:
+			_step_home = global_position
+		_stepped_at = _alive_time
+		if _flat(global_position + right * _step_side * 4.0 - _step_home).length() > STEP_ROOM:
+			_step_side = -_step_side
+	for s: float in [_step_side, -_step_side]:
+		var spot := _stop_spot(global_position + right * s * 4.0 + forward * (0.0 if is_hurt() and not never_cover else 1.0))
 		if spot != Vector3.ZERO and _flat(spot - global_position).length() > 2.0:
+			_step_side = s
 			return spot
 	return Vector3.INF
 
@@ -554,12 +582,23 @@ func _side_step(to_target: Vector3) -> Vector3:
 ## You're reloading or healing and it's not hurt: worth rushing you.
 func _can_push(dist: float) -> bool:
 	return (_target_busy() and dist > stand_off.y and _reload_left <= 0.0 and not holds_position and not is_hurt() and dist > min_distance + 2.0
-		and not _leashed_from_target())
+		and not _leashed_from_target() and _my_turn())
 
 
 ## Close enough to really hurt you, and fit and free to come after you.
 func _can_chase(dist: float) -> bool:
-	return dist <= chase_range and dist > stand_off.y and _reload_left <= 0.0 and not holds_position and not is_hurt() and not _leashed_from_target()
+	return dist <= chase_range and dist > stand_off.y and _reload_left <= 0.0 and not holds_position and not is_hurt() and not _leashed_from_target() and _my_turn()
+
+
+## Only one enemy at a time comes at a player, with a breather in between (0.41.34, PushTurns). Bosses come when they
+## like, and against another AI there are no turns.
+func _my_turn() -> bool:
+	return never_cover or not _target is Player or PushTurns.free_for(self, _target)
+
+
+func _take_turn() -> void:
+	if not never_cover and _target is Player:
+		PushTurns.take(self, _target)
 
 
 ## Bon out at the end of his guard leash with you farther on (0.21.18): he holds there instead of coming after you.
@@ -636,7 +675,8 @@ func _find_advance_cover(goal: Vector3) -> Vector3:
 			var query := PhysicsRayQueryParameters3D.create(eyes, spot + Vector3(0, 1.3, 0), 1)
 			if space.intersect_ray(query).is_empty():
 				continue  # it would be in view there
-			if AINav.path_length(AINav.path(self, global_position, spot)) > radius * 1.6:
+			var way := AINav.path(self, global_position, spot)
+			if AINav.path_length(way) > radius * 1.6 or not _gets_to(way, spot):
 				continue
 			best = spot
 			best_left = left
@@ -647,13 +687,18 @@ func _find_advance_cover(goal: Vector3) -> Vector3:
 func _try_take_cover(radius := -1.0) -> void:
 	_strafe_to_cover = false
 	_run_and_gun = false
+	_to_room = false
 	_run_check_left = RUN_CHECK
 	_runs_shooting = run_fire > 0.0 and randf() < run_fire
 	_run_burst_left = 0.0
 	_run_quiet_left = randf_range(0.2, 0.5) if _runs_shooting else 0.0
 	_cover_cooldown_left = cover_cooldown
-	if never_cover:
+	if never_cover or _target == null:
 		return
+	# Where it could shoot back instead, only cover it's almost at (0.41.34, owner: "only make them go back behind cover
+	# if they are like very close to it").
+	if radius < 0.0 and _target != null and global_position.distance_to(_target.global_position) <= shoot_range:
+		radius = HIT_COVER_RADIUS
 	var spot := _find_cover(radius)
 	if spot != Vector3.INF:
 		_cover_point = spot
@@ -675,31 +720,42 @@ func _try_take_cover(radius := -1.0) -> void:
 ## shorter way, cover or the nearest building, shooting on the way as on any cover run. True if it's going.
 const SHELTER_COVER := 16.0
 const SHELTER_WALK := 60.0
+## With whoever it is in range of its gun (0.41.34): only a roof about this near, or cover a few steps away.
+const SHELTER_WALK_FIGHTING := 25.0
 var _shelter_try_at := 0.0
 var _cover_failed := false
+## It's off to a building, not to cover: what counts is the roof, not whether you can see that spot.
+var _to_room := false
 func _run_to_shelter(noticed: bool, dist: float) -> bool:
 	if (not shelter or not noticed or holds_position or never_cover or dist <= SHELTER_RANGE or _target == null
 			or _alive_time < _shelter_try_at or not _in_the_open()):
 		return false
 	_shelter_try_at = _alive_time + 1.5
-	var cover := _find_cover(SHELTER_COVER, -SHELTER_COVER * 0.6) if not _cover_failed else Vector3.INF
+	var fights := _can_see and dist <= shoot_range
+	var cover := _find_cover(HIT_COVER_RADIUS if fights else SHELTER_COVER, -SHELTER_COVER * 0.6) if not _cover_failed else Vector3.INF
 	var low := _found_low
 	var way := AINav.path(self, global_position, cover) if cover != Vector3.INF else PackedVector3Array()
 	if cover != Vector3.INF and not _gets_to(way, cover):
 		cover = Vector3.INF
 	var way_to_cover := AINav.path_length(way) if cover != Vector3.INF else INF
 	_cover_failed = false
-	var room := _nearest_room(minf(way_to_cover * 1.5, SHELTER_WALK))   # (inside is worth a few more steps)
+	var room := _nearest_room(minf(way_to_cover * 1.5, SHELTER_WALK_FIGHTING if fights else SHELTER_WALK))   # (inside is worth a few more steps)
 	if cover == Vector3.INF and room == Vector3.INF:
+		return false
+	# (0.41.34: it's as good as there already, half under the edge of a roof: it fights from here. It used to pick the
+	# same spot again every other frame while you shot it, twitching on the spot and never firing.)
+	if _flat((room if room != Vector3.INF else cover) - global_position).length() < 1.5:
 		return false
 	_strafe_to_cover = false
 	_run_and_gun = false
+	_to_room = false
 	_run_check_left = RUN_CHECK
 	_runs_shooting = run_fire > 0.0 and randf() < run_fire
 	_run_burst_left = 0.0
 	_run_quiet_left = randf_range(0.2, 0.5) if _runs_shooting else 0.0
 	_cover_cooldown_left = cover_cooldown
 	_cover_point = room if room != Vector3.INF else cover
+	_to_room = room != Vector3.INF
 	_cover_low = low and room == Vector3.INF
 	_cover_phase = Cover.MOVING
 	_note_move_start()
@@ -720,7 +776,10 @@ func _nearest_room(longest: float) -> Vector3:
 		return a.distance_squared_to(global_position) < b.distance_squared_to(global_position))
 	for room in near.slice(0, 4):
 		var at := AINav.closest(self, room)
-		if at != Vector3.ZERO and not _spot_taken(at) and AINav.path_length(AINav.path(self, global_position, at)) <= longest:
+		if at == Vector3.ZERO or _spot_taken(at):
+			continue
+		var way := AINav.path(self, global_position, at)
+		if AINav.path_length(way) <= longest and _gets_to(way, at):   # (0.41.34: a way that stops short looked like the shortest)
 			return at
 	return Vector3.INF
 
@@ -897,7 +956,7 @@ func _find_cover(radius := -1.0, farther := 0.0) -> Vector3:
 			continue   # (can't beat the best so far even in a straight line: no path worked out, 0.40.28)
 		var way := AINav.path(self, global_position, spot)
 		var walk := AINav.path_length(way)
-		if never_cover and not _gets_to(way, spot):
+		if not _gets_to(way, spot):
 			continue
 		if walk <= radius * 1.6 and walk + (3.0 if hides == 1 else 0.0) < best_walk:
 			best = spot
@@ -918,7 +977,7 @@ func _find_cover(radius := -1.0, farther := 0.0) -> Vector3:
 				continue
 			var way := AINav.path(self, global_position, spot)
 			var walk := AINav.path_length(way)
-			if never_cover and not _gets_to(way, spot):
+			if not _gets_to(way, spot):
 				continue
 			if walk <= ring * 1.6 and walk < best_walk:
 				best = spot
@@ -929,6 +988,8 @@ func _find_cover(radius := -1.0, farther := 0.0) -> Vector3:
 
 
 ## Whether the path `way` really ends at `spot` (one to the top of a crate stops beside it, in plain view).
+## (0.41.34: asked of everyone's cover, not just the bosses'. A way that stops short is a short one, so spots it could
+## never get to looked the nearest of all, and it stood there in view "in cover".)
 func _gets_to(way: PackedVector3Array, spot: Vector3) -> bool:
 	return not way.is_empty() and way[-1].distance_to(spot) < 0.5
 
@@ -1013,6 +1074,9 @@ func _update_cover(delta: float, sees: bool, to_target: Vector3, dist: float) ->
 		_run_check_left -= delta
 		if _run_check_left <= 0.0:
 			_run_check_left = RUN_CHECK
+			if sees and dist <= shoot_range and not _to_room and not _cover_still_hides():
+				_drop_cover()
+				return Vector3.ZERO
 			if (not _strafe_to_cover and not _runs_shooting and not (shelter and dist > SHELTER_RANGE) and sees and dist <= shoot_range
 					and _flat(_cover_point - global_position).length() > run_speed * RUN_FAR_TIME):
 				_strafe_to_cover = true
@@ -1072,14 +1136,20 @@ func _update_cover(delta: float, sees: bool, to_target: Vector3, dist: float) ->
 		_cover_phase = Cover.NONE
 		_cover_cooldown_left = cover_cooldown
 		return Vector3.ZERO
+	# You've moved and can see it there: it fights instead of sitting out the hold in plain view (0.41.34).
+	_seen_holding = _seen_holding + delta if sees and dist <= shoot_range and _reload_left <= 0.0 else 0.0
+	if _seen_holding > SEEN_IN_COVER and not _cover_still_hides():
+		_drop_cover()
+		return Vector3.ZERO
 	if shelter and dist > SHELTER_RANGE and (_hit_since_decide or (sees and not _cover_low)) and _in_the_open():
 		# (That cover doesn't hide it, or it couldn't get all the way in: on to a building.)
 		_cover_phase = Cover.NONE
 		_cover_failed = true
 		_shelter_try_at = 0.0
+		_hit_since_decide = false
 		if _run_to_shelter(true, dist):
 			return Vector3.ZERO
-	if _target_busy() and _reload_left <= 0.0:
+	if _target_busy() and _reload_left <= 0.0 and _my_turn():
 		_cover_hold_left = 0.0   # you're reloading or healing: come out now
 	_face(_flat(_last_seen - global_position), delta)
 	_hold_fire()
@@ -1122,8 +1192,27 @@ func _update_peek(delta: float, sees: bool, to_target: Vector3, dist: float) -> 
 		# Last peek with you in chase range: it comes straight out after you instead of ducking back in.
 		_cover_phase = Cover.NONE if _peeks_left <= 0 and _can_chase(dist) and _flinch_left <= 0.0 else Cover.MOVING
 		if _cover_phase == Cover.MOVING:
+			if not _cover_still_hides():
+				_drop_cover()   # (you've moved round: that spot is no cover from there)
+				return Vector3.ZERO
 			_note_move_start()
 	return move
+
+
+## Cover is only cover from where you were when it picked the spot (0.41.34, owner: "they kind of tweak out at finding
+## cover based on where they're getting shot at"): it checks again on the way there, sitting there and ducking back.
+const SEEN_IN_COVER := 0.4
+var _seen_holding := 0.0
+
+
+func _cover_still_hides() -> bool:
+	return _hides_at(get_world_3d().direct_space_state, _target.eye_position(), _cover_point) != 0
+
+
+func _drop_cover() -> void:
+	_cover_phase = Cover.NONE
+	_cover_cooldown_left = cover_cooldown
+	_seen_holding = 0.0
 
 
 ## Setting off to cover or round a flank: remembers where you were (see _fight_instead).
@@ -1514,6 +1603,8 @@ func _fire_at_target(dist: float) -> void:
 		chance -= flinch_accuracy_penalty
 	if _run_and_gun and _cover_phase == Cover.MOVING:
 		chance *= RUN_AND_GUN_ACCURACY   # (0.40.35: firing back on the move to cover is rushed)
+	if _reposition_to != Vector3.INF and tactic == Tactic.STAND and _cover_phase == Cover.NONE:
+		chance *= move_accuracy
 	chance *= _settling_in()
 	var hit := randf() < chance
 
