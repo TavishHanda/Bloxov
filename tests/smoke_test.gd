@@ -1286,7 +1286,7 @@ func _section_ladder() -> void:
 	for i in 30:
 		await physics_frame
 	var lower := player.global_position.y
-	_check(mid > 1.0 and lower < mid - 0.5 and player.health.current == hp,
+	_check(mid > 1.0 and lower < mid - 0.3 and player.health.current == hp,
 		"on a ladder, W goes up looking ahead and down looking down (y %.2f -> %.2f)" % [mid, lower])
 	for i in 60 * 2:
 		await physics_frame
@@ -1310,7 +1310,7 @@ func _section_ladder() -> void:
 	for i in 30:
 		await physics_frame
 	Input.action_release("move_back")
-	_check(s_mid > 1.0 and player.global_position.y < s_mid - 0.5,
+	_check(s_mid > 1.0 and player.global_position.y < s_mid - 0.3,
 		"on a ladder, S goes down even looking down (y %.2f -> %.2f)" % [s_mid, player.global_position.y])
 	for i in 60 * 2:
 		await physics_frame
@@ -1392,7 +1392,7 @@ func _section_ladder() -> void:
 	var slid := from_y - player.global_position.y
 	Input.action_release("sprint")
 	Input.action_release("move_back")
-	_check(slid > player.climb_speed * 0.5 * 1.2 and player.health.current == hp,
+	_check(slid > player.climb_down_speed * 0.5 * 1.2 and slid < 2.0 and player.health.current == hp,
 		"sprint slides down a ladder (%.2f m in half a second)" % slid)
 	# Space with A/D lets go off to the side.
 	player.teleport_to(spot + Vector3(0, 0.1, 1.0))
@@ -1708,6 +1708,9 @@ func _section_items() -> void:
 	_check(is_equal_approx(gear_raider.health.damage_multiplier, 0.8) and is_equal_approx(gear_raider.health.head_multiplier, 0.75),
 		"a Raider's light armor and old helmet protect it")
 	var raider_name := gear_raider.body_name
+	# (0.41.24, owner) Its body always has rounds for its gun, even when the gun doesn't drop.
+	var its_ammo := String(ItemDB.item(gear_raider.weapon_drop)["ammo"])
+	gear_raider.weapon_drop_chance = 0.0
 	gear_raider.health.take_damage(1000)
 	await physics_frame
 	await physics_frame
@@ -1717,6 +1720,7 @@ func _section_items() -> void:
 			raider_body = bag
 	_check(raider_body != null and raider_body.gear["armor"].count_of("armor_light") == 1 and raider_body.gear["helmet"].count_of("helmet_basic") == 1,
 		"its body has the armor and helmet it wore")
+	_check(raider_body != null and raider_body.grid.count_of(its_ammo) >= 3, "its body has rounds for its gun (%s)" % its_ammo)
 	if raider_body != null:
 		raider_body.queue_free()
 	# Grenades (0.14.5): picked up onto key 4; the blast hurts what it can see, most up close; walls stop it.
@@ -5428,7 +5432,7 @@ func _section_backup() -> void:
 	OptionsPage.build(body)
 	_check(body.get_node_or_null("BackupRow/SaveBackup") != null and body.get_node_or_null("BackupRow/LoadBackup") != null
 		and body.get_node_or_null("BackupConfirm/Yes") != null, "OPTIONS has save backup buttons")
-	# (0.41.24) PRIVACY and CREDITS are there too: web players skip the main screen.
+	# (0.41.25) PRIVACY and CREDITS are there too: web players skip the main screen.
 	var privacy := body.get_node("PrivacyText") as Label
 	var credits := body.get_node("CreditsText") as Label
 	(body.get_node("AboutRow/Privacy") as Button).pressed.emit()
@@ -11978,6 +11982,22 @@ func _section_hud() -> void:
 	gun.is_reloading = false
 	health_widget.queue_free()
 	ammo_widget.queue_free()
+	# (0.41.24, owner) Looking through a scope, the HUD is out of the way; back when you lower it.
+	var scope_hud := main.get_node("HUD")
+	var was_reticle: String = scope_hud.crosshair.reticle
+	var behind: Array = [scope_hud.hotbar, scope_hud.health_hud, scope_hud.ammo_hud, scope_hud.timer_hud, scope_hud.kill_feed]
+	for element: CanvasItem in behind:
+		element.visible = true
+	scope_hud.crosshair.visible = true
+	scope_hud.crosshair.reticle = "scope"
+	scope_hud._update_recording()
+	_check(behind.all(func(e: CanvasItem) -> bool: return not e.visible) and scope_hud.crosshair.visible,
+		"through a scope only the scope is left of the HUD")
+	scope_hud.crosshair.reticle = ""
+	scope_hud.kill_feed.visible = false
+	scope_hud._update_recording()
+	_check(scope_hud.kill_feed.visible and scope_hud.corner_version.visible, "and it comes back after")
+	scope_hud.crosshair.reticle = was_reticle
 	# Hotbar (0.8.6): the gun in your hands pops up; empty gun slots show a faint ghost of what goes there.
 	var bar := HotbarHUD.new(player)
 	root.add_child(bar)

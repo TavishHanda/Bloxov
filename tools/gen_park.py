@@ -2407,6 +2407,13 @@ def coaster():
 
 def _coaster_station():
     room(98, 122, 127, 143, 0, 3.75, "wall", w=[door(138)], e=[door(138)], s=[door(110)], roof=None)
+    # (0.41.24, owner: "that roof is like disconnected, so you could see inside the building") The platform is half a
+    # metre over the walls: close that slit (west, east, south up to the stairwell), and the one under its north edge.
+    top = 4.5 - SLAB_T
+    for u in (98, 122):
+        wall("v", u, 133, 143, 3.75, top - 3.75, "wall")
+    wall("u", 143, 98, 114, 3.75, top - 3.75, "wall")
+    wall("u", 133.15, 98, 122, 3.65, top - 3.65, "wall")
     box(98, 3.65, 127, 122, 3.9, 133, "concrete", kind="floor")
     box(98, 4.5 - SLAB_T, 133, 122, 4.5, 143, "concrete", kind="platform")
     for v in (135.5, 138, 140.5):

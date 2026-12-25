@@ -19,7 +19,7 @@ extends Node3D
 ## the bottom says how long each part took (StartupTimes) and how close the raid is to ready.
 ## 0.40.22 (owner: "things need to be instant... maybe you load right into the hideout"): the web page shows its own
 ## PLAY while the game downloads; pressing it skips this screen and goes straight into the hideout.
-## 0.41.24 (owner: "do we even need that" PLAY button): on the web there's no PLAY to press any more. The page keeps its
+## 0.41.25 (owner: "do we even need that" PLAY button): on the web there's no PLAY to press any more. The page keeps its
 ## loading picture up (web/seo/intro.html) and this goes straight into the hideout, so web players never see this
 ## screen; the Steam and phone versions still open on it.
 
@@ -120,7 +120,7 @@ func _ready() -> void:
 		ResourceLoader.load_threaded_request(HIDEOUT)
 		_hideout_requested = true
 	_show_ready(false)
-	# (0.41.24) On the web, straight into the hideout behind the page's loading picture: this screen is never seen.
+	# (0.41.25) On the web, straight into the hideout behind the page's loading picture: this screen is never seen.
 	if OS.has_feature("web"):
 		Profile.load_profile()   # (asks which tab plays now, so the answer is in by the time you're in the hideout)
 		play.call_deferred()
@@ -357,7 +357,7 @@ func _text(text: String) -> void:
 	_page_body.add_child(page_text(text))
 
 
-## A page's words (PRIVACY, CREDITS) as a label that wraps; OPTIONS in the hideout shows them too (0.41.24).
+## A page's words (PRIVACY, CREDITS) as a label that wraps; OPTIONS in the hideout shows them too (0.41.25).
 static func page_text(text: String) -> Label:
 	var label := Label.new()
 	label.text = text.replace("\n\n", " ").replace("\n", " ").replace(" ", "\n\n")

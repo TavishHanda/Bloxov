@@ -557,6 +557,13 @@ func _on_died() -> void:
 	for id in ItemDB.TABLE_CHANCES.get(loot_table, {}):
 		if randf() < ItemDB.TABLE_CHANCES[loot_table][id]:
 			drops.append([id, 1])
+	# (0.41.24, owner: "if a scav's using a pistol, make it drop pistol ammo") Rounds for every gun it carried are always
+	# on its body, whether or not the gun is. AI PMCs already have theirs (pmc_extras below).
+	if kit != "pmc":
+		for gun: String in [weapon_drop] + Array(extra_drops):
+			var ammo: String = ItemDB.ITEMS.get(gun, {}).get("ammo", "")
+			if ammo != "":
+				drops.append([ammo, ItemDB.roll_count(ammo)])
 	for hit: Array in _held_wear:
 		if hit[0].durability > 0:
 			ItemDB.wear(hit[0], hit[1])

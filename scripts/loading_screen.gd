@@ -25,7 +25,7 @@ const SPIKE_MS := 45.0
 ## The hideout's curtain (0.30.8): the title picture, darkened, over its first frames.
 const CURTAIN_PICTURE := "res://assets/textures/title_dusk.jpg"
 const CURTAIN_FADE := 0.35
-## (0.41.24) The longest it stays up (seconds): on a first visit, small things may still be building after that.
+## (0.41.25) The longest it stays up (seconds): on a first visit, small things may still be building after that.
 const CURTAIN_MAX := 5.0
 ## Gameplay tips (true for desktop and phones alike: no keys named).
 const TIPS := [
@@ -233,7 +233,7 @@ static func settle(tree: SceneTree, at_least := 0.0, at_most := SETTLE_MAX) -> v
 			return
 
 
-## (0.41.24) The hideout is drawn: the web page fades out its loading picture (web/seo/intro.html). Nothing elsewhere.
+## (0.41.25) The hideout is drawn: the web page fades out its loading picture (web/seo/intro.html). Nothing elsewhere.
 static func page_done() -> void:
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("window.BLOXOV_IN && window.BLOXOV_IN()", true)

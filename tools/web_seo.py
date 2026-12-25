@@ -15,7 +15,7 @@ Godot's page is just a canvas, so search engines see almost nothing on it. This 
      the browser stretches back up, so its lettering went soft. The page shows the full-size poster with the
      lettering painted out (web/brand/splash.jpg) and the lettering as a vector picture over it
      (web/brand/splash_text.svg), fitted the same way so they line up; both from tools/make_web_branding.py.
-  8. (0.41.24) keeps the loading screen up until the hideout is drawn, not just until the game starts (intro.html).
+  8. (0.41.25) keeps the loading screen up until the hideout is drawn, not just until the game starts (intro.html).
 
 Usage: python3 tools/web_seo.py build/web
 """

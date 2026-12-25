@@ -66,7 +66,7 @@ static func build(body: VBoxContainer, on_replay := Callable()) -> void:
 	_about_rows(body)
 
 
-## (0.41.24) PRIVACY and CREDITS: web players skip the main screen, and the stores want the privacy page reachable in
+## (0.41.25) PRIVACY and CREDITS: web players skip the main screen, and the stores want the privacy page reachable in
 ## the game (docs/STORE_RULES.md). Each opens its words under the row; pressing it again closes them.
 static func _about_rows(body: VBoxContainer) -> void:
 	var row := _row(body, "About")

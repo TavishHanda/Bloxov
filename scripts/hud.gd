@@ -454,11 +454,17 @@ func show_note(text: String, seconds := 2.5) -> void:
 func _update_recording() -> void:
 	var clean := hud_hidden or free_cam.active
 	var hide := hud_hidden
+	# (0.41.24, owner) Looking through a scope, only the scope (and where you're being shot from, and touch buttons).
+	var scoped := crosshair.reticle == "scope"
 	# Hidden: nothing of ours on screen but the first-person view (the menus and inventory still open when asked for).
 	for element: CanvasItem in [health_hud, ammo_hud, hotbar, crosshair, prompt_hud, extract_hud, world_labels,
 			downed_hud, tips, timer_hud, kill_feed, corner_version]:
-		if hide:
+		if hide or (scoped and element != crosshair):
 			element.visible = false
+	# (nothing else turns these back on)
+	kill_feed.visible = not hide and not scoped
+	corner_version.visible = not hide and not scoped
+	teammate_alert.visible = teammate_alert.visible and not scoped
 	damage_indicator.visible = not clean
 	if clean:
 		timer_hud.visible = timer_hud.visible and not free_cam.active
