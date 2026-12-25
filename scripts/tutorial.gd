@@ -1,7 +1,7 @@
 class_name Tutorial
 extends CanvasLayer
 ## The new-player tutorial (0.24.0, owner: "hideout, then first-raid hints"). A first walk round the hideout, one
-## step at a time on a card at the top of the screen: walk, shoot at the range, open your gear, visit a trader, then
+## step at a time on a card at the top of the screen (0.41.33: seven short ones): walk, shoot at the range, open your gear, visit a trader, then
 ## the war table and START RAID. A marker over the next place shows where to go. SKIP TUTORIAL ends it any time;
 ## OPTIONS on the main screen has REPLAY TUTORIAL and the raid tips switch.
 ## In the first raids, short one-time tips (RaidTips) come up the first time each thing happens.
@@ -13,43 +13,25 @@ extends CanvasLayer
 const DONE := Profile.TUTORIAL_DONE
 ## The walk round. "at": the station the marker points to; the text is filled in with the keys (keys()).
 const STEPS: Array[Dictionary] = [
-	{"id": "walk", "text": "Welcome to your hideout. Walk with {move}, look round with the mouse, hold {sprint} to sprint."},
-	{"id": "range", "at": "range", "text": "Head to the shooting range and press {use} at the bench."},
-	{"id": "shoot", "text": "Pick a gun and hit the targets. Hold {aim} to aim down the sights, {reload} reloads."},
-	{"id": "leave_range", "text": "Nice shooting. Press {tab} to leave the range."},
-	{"id": "gear", "at": "stash", "text": "Open your gear: press {tab} anywhere, or {use} at the stash."},
-	{"id": "gear_info", "text": "Your loadout is what you take into a raid. Die there and you lose it (all but the secure pocket). Your stash stays safe at home. Drag items between them. {tab} to close."},
-	{"id": "trader", "at": "guns", "text": "Traders sell guns, armor and meds, and buy your loot. Walk up to a counter and press {use}."},
-	{"id": "trader_info", "text": "Buy and sell here. Spending money and finishing a trader's quests levels them up for better stock. {tab} to close."},
-	{"id": "quests", "at": "quests", "text": "The quest board lists each trader's jobs and your progress. Press {use} at it to see them and hand in what they ask for. Finishing a trader's quests levels them up."},
-	{"id": "quests_info", "text": "Quests also show on the tracker in a raid, so you know what to look for. Hand them in here for money and levels. {tab} to close."},
-	{"id": "workbench", "at": "workbench", "text": "The workbench turns materials into upgrades. Press {use} at it to craft, and your materials locker holds what you've collected."},
-	{"id": "workbench_info", "text": "Materials found in raids go to the locker and are spent on crafting here. {tab} to close."},
-	{"id": "garage", "at": "garage", "text": "The expedition truck in the garage grows as you build its parts. Press {use} at it to see what it needs."},
-	{"id": "garage_info", "text": "Send in the parts it asks for to upgrade the truck. {tab} to close."},
-	{"id": "raid", "at": "war_table", "text": "You're ready. Press {use} at the war table, then START RAID. Grab loot and get out at an extract before time runs out."},
+	{"id": "walk", "text": "Welcome to your hideout. Walk with {move}, look with the mouse, hold {sprint} to sprint."},
+	{"id": "range", "at": "range", "text": "Go to the shooting range and press {use} at the bench."},
+	{"id": "shoot", "text": "Pick a gun and hit some targets. {aim} aims, {reload} reloads. {tab} leaves the range."},
+	{"id": "gear", "at": "stash", "text": "Press {tab} anywhere to open your gear."},
+	{"id": "gear_info", "text": "Your loadout goes with you into a raid. Die there and it's gone, except the secure pocket. Your stash always stays safe. {tab} to close."},
+	{"id": "trader", "at": "guns", "text": "Traders sell gear and buy your loot. Press {use} at a counter for a look, {tab} to close."},
+	{"id": "raid", "at": "war_table", "text": "You're ready. Press {use} at the war table, then START RAID. Grab loot and leave by an extract before time runs out."},
 ]
 ## The same steps worded for the touch controls (0.29.9 raid, 0.29.10 hideout), where they differ.
 const TOUCH_STEPS := {
-	"walk": "Welcome to your hideout. Move with your left thumb, drag on the right side of the screen to look round. Push the stick far forward to sprint.",
-	"range": "Head to the shooting range and tap USE at the bench.",
-	"shoot": "Pick a gun and hit the targets. Hold FIRE to shoot, AIM aims down the sights, RELOAD reloads.",
-	"shoot_auto_ads": "Pick a gun and hit the targets. Hold FIRE to shoot (it aims down the sights too), RELOAD reloads.",
-	"leave_range": "Nice shooting. Tap the pause button (top right), then LEAVE THE RANGE.",
-	"gear": "Open your gear: tap MENU (top right), or USE at the stash.",
-	"gear_info": "Your loadout is what you take into a raid. Die there and you lose it (all but the secure pocket). Your stash stays safe at home. Drag items between them. < HIDEOUT to close.",
-	"trader": "Traders sell guns, armor and meds, and buy your loot. Walk up to a counter and tap USE.",
-	"trader_info": "Buy and sell here. Spending money and finishing a trader's quests levels them up for better stock. < HIDEOUT to close.",
-	"quests": "The quest board lists each trader's jobs and your progress. Tap USE at it to see them and hand in what they ask for. Finishing a trader's quests levels them up.",
-	"quests_info": "Quests also show on the tracker in a raid, so you know what to look for. Hand them in here for money and levels. < HIDEOUT to close.",
-	"workbench": "The workbench turns materials into upgrades. Tap USE at it to craft, and your materials locker holds what you've collected.",
-	"workbench_info": "Materials found in raids go to the locker and are spent on crafting here. < HIDEOUT to close.",
-	"garage": "The expedition truck in the garage grows as you build its parts. Tap USE at it to see what it needs.",
-	"garage_info": "Send in the parts it asks for to upgrade the truck. < HIDEOUT to close.",
-	"raid": "You're ready. Tap USE at the war table, then START RAID. Grab loot and get out at an extract before time runs out.",
+	"walk": "Welcome to your hideout. Move with your left thumb, drag on the right side to look. Push the stick far forward to sprint.",
+	"range": "Go to the shooting range and tap USE at the bench.",
+	"shoot": "Pick a gun and hit some targets. FIRE shoots, AIM aims, RELOAD reloads. Pause (top right), then LEAVE THE RANGE.",
+	"shoot_auto_ads": "Pick a gun and hit some targets. FIRE aims and shoots, RELOAD reloads. Pause (top right), then LEAVE THE RANGE.",
+	"gear": "Tap MENU (top right) to open your gear.",
+	"gear_info": "Your loadout goes with you into a raid. Die there and it's gone, except the secure pocket. Your stash always stays safe. < HIDEOUT to close.",
+	"trader": "Traders sell gear and buy your loot. Tap USE at a counter for a look, < HIDEOUT to close.",
+	"raid": "You're ready. Tap USE at the war table, then START RAID. Grab loot and leave by an extract before time runs out.",
 }
-## Hits on the range's targets that finish the shooting step.
-const HITS := 3
 
 var world: HideoutWorld
 var _card: PanelContainer
@@ -59,7 +41,8 @@ var _skip: Button
 var _marker: Control
 var _at := 0
 var _start := Vector3.ZERO
-var _hits := 0
+## A trader's screen was opened during the trader step.
+var _saw_trader := false
 ## The wording on the card is for the touch controls.
 var _touch := false
 
@@ -104,7 +87,6 @@ func _init(owner_world: HideoutWorld) -> void:
 func _ready() -> void:
 	_at = clampi(int(Profile.tutorial["step"]), 0, STEPS.size() - 1)
 	_start = world.walker.global_position
-	world.target_hit.connect(func() -> void: _hits += 1)
 	_card = PanelContainer.new()
 	_card.name = "Card"
 	_card.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -187,19 +169,14 @@ func _is_done(id: String) -> bool:
 		"range":
 			return world.in_range()
 		"shoot":
-			return _hits >= HITS or not world.in_range()
-		"leave_range":
 			return not world.in_range()
 		"gear":
 			return world.menu_open()
-		"gear_info", "trader_info":
+		"gear_info":
 			return not world.menu_open()
 		"trader":
-			return world.menu_open() and world.menu.trader_screen.visible
-		"quests", "workbench", "garage":
-			return world.menu_open()
-		"quests_info", "workbench_info", "garage_info":
-			return not world.menu_open()
+			_saw_trader = _saw_trader or (world.menu_open() and world.menu.trader_screen.visible)
+			return _saw_trader and not world.menu_open()
 	return false
 
 

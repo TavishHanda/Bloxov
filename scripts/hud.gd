@@ -26,6 +26,7 @@ extends CanvasLayer
 
 var loot_ui: LootUI
 var end_screen: RaidEndScreen
+var death_cause: DeathCause
 ## The raid HUD's widgets (0.8.4+ "Ammo Can" look, see HudStyle): health + stamina, ammo, hotbar, crosshair,
 ## raid timer, the [F] prompt, extract list/status.
 var hotbar: HotbarHUD
@@ -202,6 +203,7 @@ func _ready() -> void:
 	Network.main.kill_feed.connect(func(killer: String, victim: String, mine: bool, ours: bool) -> void:
 		kill_feed.add_kill(KillFeedHUD.display_name(killer, true) if killer != "" else "",
 			KillFeedHUD.display_name(victim, true), mine, ours))
+	death_cause = DeathCause.new(player)
 	raid.ended.connect(_on_raid_ended)
 
 
@@ -822,6 +824,7 @@ func _on_raid_ended(_result: String) -> void:
 	loot_ui.close()
 	if touch.editing:
 		touch.stop_edit()   # (the button editor would stay up over the end screen and take its taps)
+	end_screen.death_text = death_cause.text()
 	end_screen.show_result(player.kills)
 
 
