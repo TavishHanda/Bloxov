@@ -442,7 +442,7 @@ func _update_climb(delta: float) -> bool:
 	if input_dir.y < 0.0 and head.rotation.x < LADDER_LOOK_DOWN:
 		up = -up   # (only W follows the look; S always climbs down, 0.35.9)
 	var feet := global_position.y
-	var target := up * climb_speed
+	var target := up * (climb_speed if up > 0.0 else climb_down_speed)
 	var sliding := up < 0.0 and takes_input() and Input.is_action_pressed("sprint")
 	if sliding:
 		target = -slide_speed
