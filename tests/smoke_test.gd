@@ -21,7 +21,7 @@ const SECTIONS: Array[String] = [
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "map_holes", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
-	"sound", "sound_polish", "netlock", "web_packs", "web_engine", "draw_calls", "raid_prep",
+	"sound", "sound_polish", "netlock", "mapmodels", "web_packs", "web_engine", "draw_calls", "raid_prep",
 ]
 ## Sections that build on what an earlier one left behind. Running one also runs these (recursively).
 const NEEDS := {
@@ -16291,6 +16291,14 @@ func _section_netlock() -> void:
 	var lock := load("res://tools/net_lock_core.gd")
 	var problems: PackedStringArray = lock.problems()
 	_check(problems.is_empty(), ("The online contract changed: %s. Raise config/net_version in project.godot if old games would break, then re-record with `godot --headless -s tools/net_lock.gd`. If old games still work, just re-record." % "; ".join(problems)) if not problems.is_empty() else "the online contract matches tests/net_lock.txt")
+
+
+## A map model that wasn't redrawn after its generator moved things shows cover where it isn't solid (the park in 0.41.37).
+func _section_mapmodels() -> void:
+	var built: GDScript = load("res://tools/built_from.gd")
+	var stale: PackedStringArray = built.stale()
+	_check(stale.is_empty(), "every park and Riptide model is drawn from the map as it is now" if stale.is_empty() else
+		"redraw these map models (make_park.py / make_riptide.py <model>, then the map's generator again): %s" % ", ".join(stale))
 
 
 ## Web packs (0.36.30, faster first load): the web build starts without the map models (tools/split_pck.py LATE) and
