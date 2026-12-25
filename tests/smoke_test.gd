@@ -672,14 +672,14 @@ func _section_movement() -> void:
 	await create_timer(1.0).timeout
 	var sprint := player.horizontal_speed()
 	_check(player.is_sprinting() and absf(sprint - player.sprint_speed) < 0.3, "sprint speed ~%.1f (got %.2f)" % [player.sprint_speed, sprint])
-	_check(not gun.is_ready_to_table(), "can't fire while sprinting")
+	_check(not gun.is_ready_to_fire(), "can't fire while sprinting")
 	Input.action_release("sprint")
 	Input.action_release("move_forward")
 	await physics_frame
 	await physics_frame
-	_check(not gun.is_ready_to_table(), "gun needs a moment to come up after sprinting")
+	_check(not gun.is_ready_to_fire(), "gun needs a moment to come up after sprinting")
 	await create_timer(gun.raise_time + 0.15).timeout
-	_check(gun.is_ready_to_table(), "gun is ready %.2fs after sprinting" % gun.raise_time)
+	_check(gun.is_ready_to_fire(), "gun is ready %.2fs after sprinting" % gun.raise_time)
 	await create_timer(0.8).timeout
 	_check(player.horizontal_speed() < 0.1, "player comes to a stop")
 	# Sprint only works forwards.
@@ -1794,7 +1794,7 @@ func _section_items() -> void:
 	var flying: Array = main.get_children().filter(func(n: Node) -> bool: return n is Grenade)
 	_check(inv.count_of("grenade") == count_before - 1 and flying.size() == 1 and (flying[0] as Grenade).velocity.length() > 10.0,
 		"a click throws it (%d left)" % inv.count_of("grenade"))
-	_check(player.is_throwing() and not player.gun.is_ready_to_table(), "you can't shoot while throwing")
+	_check(player.is_throwing() and not player.gun.is_ready_to_fire(), "you can't shoot while throwing")
 	player.interactor.blocked = true
 	Input.action_press("aim")
 	_check(not player.gun.wants_aim(), "right-click with the inventory open doesn't aim")
