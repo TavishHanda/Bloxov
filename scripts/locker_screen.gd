@@ -1,6 +1,6 @@
 class_name LockerScreen
 extends Control
-## The materials locker (0.38.7, owner 2026-11-21; see MaterialLocker): free for 10 of each (0.41.25), and bought once for $150,000 it keeps up to 50 of
+## The materials locker (0.38.7, owner 2026-11-21; see MaterialLocker): free for 10 of each (0.41.27), and bought once for $150,000 it keeps up to 50 of
 ## each crafting material out of the stash. (0.40.87, in the workbench's new look) Left: what it is, BUY (until bought),
 ## STORE ALL and WORKBENCH. Right: a tile per material with how full it is, how many are in the stash, STORE, TAKE 1
 ## and TAKE ALL. Opened from the workbench's LOCKER button (phones: the CRAFT tab, then LOCKER); everything goes through the

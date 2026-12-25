@@ -7216,7 +7216,7 @@ func _section_crafting() -> void:
 	(hideout.craft_screen.find_child("LockerButton", true, false) as Button).pressed.emit()
 	_check(hideout.current_screen() == "locker", "the workbench's MATERIALS LOCKER button opens the locker")
 	_check(not hideout.buy_locker() and not Profile.locker.owned, "it can't be bought short of the money")
-	# (0.41.25, owner's pick) 10 of each for free, stored from the workbench itself
+	# (0.41.27, owner's pick) 10 of each for free, stored from the workbench itself
 	Profile.stash.add("bolts", 30)
 	hideout.open_craft()
 	(hideout.craft_screen.find_child("StoreButton", true, false) as Button).pressed.emit()
