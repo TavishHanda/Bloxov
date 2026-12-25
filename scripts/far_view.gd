@@ -9,7 +9,7 @@ class_name FarView
 ## GameSettings.FAR_SCALE). The switch is measured to the model's middle, so each model adds half its width.
 const NEAR := 30.0
 const FROM := 70.0      # (the most any building switches at, on HIGH)
-## (0.41.34) The full model is cut into chunks (tools/mesh_cutter.gd), each with its own middle, so they don't measure the
+## (0.41.35) The full model is cut into chunks (tools/mesh_cutter.gd), each with its own middle, so they don't measure the
 ## distance themselves: the far mesh does, and is their `visibility_parent` (they're drawn exactly while it isn't). The
 ## far mesh is the full one's own outside triangles, so nothing changes on screen at the switch.
 const MODELS := "res://assets/models/buildings/"

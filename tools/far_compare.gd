@@ -49,7 +49,7 @@ func _run() -> void:
 	main.add_child(camera)
 	camera.make_current()
 	var total := [0, 0]
-	for n: GeometryInstance3D in get_nodes_in_group(&"far_view_full"):   # (0.41.34: drawn whatever the far mesh does)
+	for n: GeometryInstance3D in get_nodes_in_group(&"far_view_full"):   # (0.41.35: drawn whatever the far mesh does)
 		for part: GeometryInstance3D in [n] + n.find_children("*", "GeometryInstance3D", false, false):
 			part.visibility_parent = NodePath()
 			part.visibility_range_end = 0.0
