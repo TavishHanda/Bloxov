@@ -65,6 +65,8 @@ const FALLBACK_SIZE := 140.0
 
 var player: Player
 var raid: Raid
+## Your and your teammates' pings (set by the HUD).
+var pings: PingHUD
 ## The map's drawing data (see the generator): size/offset (metres), buildings, yards, woods, roads, water, rail,
 ## labels, relief (ground heights on a grid, 0.11.17 hills).
 var data := {}
@@ -341,6 +343,12 @@ func _draw_markers(rect: Rect2, mine: Dictionary, world_to_screen: Callable) -> 
 		draw_circle(at, 3.0, colour)
 		HudStyle.draw_label(self, String(spot.get_meta("label_text", "")), (at + Vector2(6, 3)).round(), colour)
 		_draw_hint(at + Vector2(0, 0), vertical_hint(feet.y, my_y), colour)
+	# Pings: the same shapes as in the raid, small.
+	if pings != null:
+		for mark in pings.marks:
+			var pos: Vector3 = mark["pos"]
+			var at: Vector2 = world_to_screen.call(Vector2(pos.x, pos.z))
+			PingHUD.draw_shape(self, mark["kind"], at.clamp(rect.position + Vector2(8, 8), rect.end - Vector2(8, 8)), 5.0, PingHUD.COLOURS[mark["kind"]])
 	# You: an arrow pointing where you look.
 	if is_instance_valid(player) and player.is_inside_tree():
 		var at: Vector2 = world_to_screen.call(Vector2(player.global_position.x, player.global_position.z))

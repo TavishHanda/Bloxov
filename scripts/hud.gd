@@ -40,6 +40,7 @@ var prompt_hud: PromptHUD
 var extract_hud: ExtractHUD
 var map_hud: MapHUD
 var world_labels: WorldLabelsHUD
+var pings: PingHUD
 var downed_hud: DownedHUD
 var spectator: Spectator
 ## On-screen controls for touch screens (0.29.9; hidden until the screen is touched, always on phones).
@@ -167,7 +168,10 @@ func _ready() -> void:
 	damage_indicator.add_child(DamageArrowHUD.new())
 	world_labels = WorldLabelsHUD.new()
 	add_child(world_labels)
+	pings = PingHUD.new(player, raid)
+	add_child(pings)
 	map_hud = MapHUD.new(player, raid)
+	map_hud.pings = pings
 	add_child(map_hud)
 	move_child(teammate_alert, -1)   # (over the map)
 	loot_ui = LootUI.new(player)
@@ -243,6 +247,12 @@ func _input(event: InputEvent) -> void:
 		map_hud.toggle()
 	elif event.is_action_pressed("extracts"):
 		extract_hud.toggle_list()
+	elif event.is_action_pressed("ping") and TouchInput.playing() and not loot_ui.visible and not end_screen.visible \
+			and not player.controls_locked() and not player.camera_away:
+		if PingHUD.available():
+			pings.press()
+		else:
+			show_note("Pings are for teammates in an online raid")
 	elif event.is_action_pressed("hide_hud"):
 		toggle_hud()
 		get_viewport().set_input_as_handled()
@@ -312,15 +322,16 @@ func _process(delta: float) -> void:
 
 	# The inventory screen gets the whole view: only the raid timer stays (owner, 0.8.2).
 	# The end-of-raid screen hides all of it (the raid is over, 0.8.10).
-	for element: CanvasItem in [health_hud, ammo_hud, hotbar, crosshair, prompt_hud, extract_hud, world_labels, downed_hud, tips]:
+	for element: CanvasItem in [health_hud, ammo_hud, hotbar, crosshair, prompt_hud, extract_hud, world_labels, pings, downed_hud, tips]:
 		element.visible = not loot_ui.visible and not end_screen.visible and not spectator.visible and not free_cam.active
 	tips.visible = tips.visible and not touch.editing
 	teammate_alert.visible = not end_screen.visible and not free_cam.active
 	# (under a tip, or the SPECTATING plate and its buttons, not on top of them)
 	teammate_alert.top = maxf(TeammateAlertHUD.TOP, maxf(tips.card_bottom(), spectator.plate_bottom()) + 10.0)
 	_scale_for_phone()
-	# Spectating a teammate: their name tag stays.
+	# Spectating a teammate: their name tag and pings stay.
 	world_labels.visible = world_labels.visible or spectator.visible
+	pings.visible = pings.visible or spectator.visible
 	timer_hud.visible = not end_screen.visible
 	timer_hud.set_aside(loot_ui.visible)
 	_update_recording()
@@ -459,7 +470,7 @@ func _update_recording() -> void:
 	# (0.41.24, owner) Looking through a scope, only the scope (and where you're being shot from, and touch buttons).
 	var scoped := crosshair.reticle == "scope"
 	# Hidden: nothing of ours on screen but the first-person view (the menus and inventory still open when asked for).
-	for element: CanvasItem in [health_hud, ammo_hud, hotbar, crosshair, prompt_hud, extract_hud, world_labels,
+	for element: CanvasItem in [health_hud, ammo_hud, hotbar, crosshair, prompt_hud, extract_hud, world_labels, pings,
 			downed_hud, tips, timer_hud, kill_feed, corner_version]:
 		if hide or (scoped and element != crosshair):
 			element.visible = false
@@ -863,5 +874,5 @@ static func controls_text() -> String:
 	var line2 := "%s sprint · %s jump · %s crouch · %s prone · %s/%s lean · %s search/loot · %s backpack" % [
 		k.call("sprint"), k.call("jump"), k.call("crouch"), k.call("prone"), k.call("lean_left"), k.call("lean_right"),
 		k.call("interact"), k.call("inventory")]
-	var line3 := "%s heal · %s map · %s extracts · Esc menu" % [k.call("heal"), k.call("map"), k.call("extracts")]
+	var line3 := "%s heal · %s map · %s extracts · %s ping · Esc menu" % [k.call("heal"), k.call("map"), k.call("extracts"), k.call("ping")]
 	return "\n".join([line1, line2, line3, "Find loot, then get to an open extract (green beam) before the timer runs out."])

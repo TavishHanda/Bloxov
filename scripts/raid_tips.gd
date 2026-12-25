@@ -12,6 +12,7 @@ const TIPS := {
 	"hurt": "You're hit. Get behind cover and press {heal} to heal.",
 	"ladder": "Walk into a ladder to climb. {sprint} slides down, {jump} lets go.",
 	"moves": "{jump} climbs low walls and ledges. {crouch} or {prone} makes you harder to see.",
+	"ping": "{ping} pings what you look at for your teammate. Press twice for 'enemy here'.",
 	"extract": "Stay here until the timer runs out and it's all yours.",
 }
 ## The same tips worded for the touch controls (0.29.9), where they differ.
@@ -19,12 +20,15 @@ const TOUCH_TIPS := {
 	"start": "Find loot, then leave by an extract (green beam) before time runs out. MAP shows them.",
 	"search": "Hold USE to search. BAG opens your bag.",
 	"moves": "JUMP climbs low walls and ledges. CROUCH (hold it for prone) makes you harder to see.",
+	"ping": "PING marks what you look at for your teammate. Tap twice for 'enemy here'.",
 	"ladder": "Walk into a ladder to climb. JUMP lets go.",
 	"hurt": "You're hit. Get behind cover, then tap ITEM and pick a bandage.",
 }
 const SHOW_TIME := 7.0
 ## When the movement tip comes up (seconds into the raid), if nothing else is showing.
 const MOVES_AT := 60.0
+## The same for the ping tip (only with a teammate).
+const PING_AT := 25.0
 
 var player: Player
 var hud_extracts: ExtractHUD
@@ -110,6 +114,8 @@ func _process(delta: float) -> void:
 		want("ladder")
 	if not hud_extracts.status().is_empty():
 		want("extract")
+	if _raid_time > PING_AT and PingHUD.available():
+		want("ping")
 	if _raid_time > MOVES_AT:
 		want("moves")
 	_left -= delta
