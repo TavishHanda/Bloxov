@@ -88,6 +88,9 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
 - The park (map 3) is built in this order after any change: `python3 tools/gen_park.py`, `art_source/scripts/make_park.py
   <model>` for each model that changed, `gen_park.py` again, `godot --headless --import`, `tools/nav_bake.gd`. The first
   run writes what each model has to draw; the second picks up the shapes the models were drawn with.
+- Moving anything big in the park can reshuffle its lawn furniture all over the map, so redraw EVERY model whose json changed, not only
+  the one you worked on (0.41.37 didn't, and cover was drawn in one place and solid in another). The smoke test's `mapmodels`
+  section names the models that need it, on the park and Riptide (`art_source/scripts/built_from.py`).
 - The park's hitboxes are its models' own triangles (2026-12-22): `art_source/scripts/park_shapes.py` turns every drawn piece
   into `art_source/park_shapes.json` while make_park.py runs. SOLID pieces stop everything; OPEN ones (railings, tables,
   frames) stop people with their box and shots with their drawing; OVERHEAD ones are roofs and awnings that used to have no

@@ -38,6 +38,7 @@ import make_building as mb   # noqa: E402
 import bake_light            # noqa: E402
 import park_kit as K         # noqa: E402
 import park_themes as T      # noqa: E402  (the themed ground and room looks: registers their kit textures)
+import built_from            # noqa: E402  (which gray box each model was drawn from, for the smoke test)
 import park_props            # noqa: E402  (the generic props everywhere: rockwork, vehicles, fences...)
 from make_building import Builder, uv_fit, dot, cross, v_sub, v_add, v_scale, norm, rot   # noqa: E402
 from make_riptide import drop_buried   # noqa: E402
@@ -996,6 +997,7 @@ def build(name):
     mb.write_glb(out, b, {}, {}, atlas=cells, atlas_name="park_atlas", parts=parts)
     mb.set_import_script(out)
     hit = park_shapes.save(name)
+    built_from.save(name)
     print(f"{name}: {tris} triangles, {hit} in hitboxes -> {os.path.relpath(out, ROOT)}")
     return tris
 
