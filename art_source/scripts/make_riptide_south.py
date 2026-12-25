@@ -51,7 +51,7 @@ BUILDINGS = {
     "signalhut": ([(-2.0, 8.0, -129.2, -124.0)], "rs_block_grey", "rip_panel", "rq_conc", "rip_ceiling", None),
     "wheelhouse": ([(61.5, 67.5, -123.0, -117.0)], "rip_white", "rip_panel", "rip_wood", "rip_ceiling", None),
     # (art pass 5) the bosun's hut on the forecastle
-    "bosun": ([(44.0, 52.0, -102.0, -95.0)], "rip_white", "rip_steel_in", "rip_deck", "rip_steel_in", None),
+    "bosun": ([(44.0, 52.0, -99.0, -92.0)], "rip_white", "rip_steel_in", "rip_deck", "rip_steel_in", None),
 }
 TOPS = {"grainstore": SHORE + 8.0, "headhouse": 34.0, "fabshed": SHORE + 12.0, "workshop": SHORE + 5.0,
         "tshed1": SHORE + 7.0, "tshed2": SHORE + 7.0, "tshed3": SHORE + 7.0, "weighbridge": SHORE + 4.0,

@@ -9085,7 +9085,7 @@ func _section_riptide() -> void:
 	var unknown := map.get_node("Loot").get_children().filter(func(c: Node) -> bool:
 		var place: String = c.get_meta("place", "")
 		return not ItemDB.PLACE_LOOT.has(place) and place not in ["Shore", "Boathouse", "Barges", "PumpRoom", "Hold",
-			"Deck", "BowStore", "Crew", "Officers", "LabDock"])
+			"Deck", "BowStore", "Crew", "Officers", "LabDock", "Lighthouse"])
 	_check(map.get_node("Loot").get_child_count() > 40 and unknown.is_empty(),
 		"Riptide's loot spots are tagged by place (%s unknown)" % [unknown.map(func(c: Node) -> String: return c.name)])
 	var ladders := map.find_child("Ladders", true, false)
@@ -9222,7 +9222,10 @@ func _section_riptide() -> void:
 	var cut_off := []
 	for stair: Array in [["gangway", Vector3(17, 1.5, 0), Vector3(35, 4, 0)], ["customs hall", Vector3(-72, 2.5, -4), Vector3(-54, 7, 0)],
 			["cannery", Vector3(-128, 2.5, -135), Vector3(-137, 7, -148)], ["boat door", Vector3(62, -4, -60), Vector3(62, 1, -84)],
-			["pilot boat", Vector3(50, 2.5, -121), Vector3(64, 2.5, -120)], ["pier", Vector3(-27, 2.5, 3), Vector3(0, 1.5, 1.6)]]:   # (0.40.76)
+			["pilot boat", Vector3(50, 2.5, -121), Vector3(64, 2.5, -120)], ["pier", Vector3(-27, 2.5, 3), Vector3(0, 1.5, 1.6)],   # (0.40.76)
+			# (the map design pass) every room of the lighthouse off its winding stairs, up to the watch room
+			["lighthouse, room 2", Vector3(-60, 2.5, -154), Vector3(-61.8, 9.5, -163.8)], ["lighthouse, balcony room", Vector3(-60, 2.5, -154), Vector3(-61.8, 16.5, -163.8)],
+			["lighthouse, room 4", Vector3(-60, 2.5, -154), Vector3(-61.8, 23.5, -161)], ["lighthouse, watch room", Vector3(-60, 2.5, -154), Vector3(-58, 30.5, -161)]]:
 		var way_up := NavigationServer3D.map_get_path(stair_nav.get_navigation_map(), stair[1], stair[2], true) if stair_nav != null else PackedVector3Array()
 		if way_up.is_empty() or way_up[-1].distance_to(stair[2]) > 1.5:
 			cut_off.append(stair[0])

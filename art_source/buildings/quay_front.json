@@ -109,7 +109,7 @@
 {"pos": [-7.0, 5.1, -86.0], "size": [6.0, 5.2, 2.4], "yaw": 0.0, "pitch": 0.0, "colour": "container_b", "solid": true, "kind": null},
 {"pos": [-3.6, 3.8, -66.0], "size": [6.0, 2.6, 2.4], "yaw": 0.0, "pitch": 0.0, "colour": "container_c", "solid": true, "kind": null},
 {"pos": [-7.0, 5.1, -40.0], "size": [6.0, 5.2, 2.4], "yaw": 0.0, "pitch": 0.0, "colour": "container_a", "solid": true, "kind": null},
-{"pos": [-3.6, 3.8, 22.0], "size": [6.0, 2.6, 2.4], "yaw": 0.0, "pitch": 0.0, "colour": "container_b", "solid": true, "kind": null},
+{"pos": [-7.0, 3.8, 22.0], "size": [6.0, 2.6, 2.4], "yaw": 0.0, "pitch": 0.0, "colour": "container_b", "solid": true, "kind": null},
 {"pos": [-7.0, 5.1, 70.0], "size": [6.0, 5.2, 2.4], "yaw": 0.0, "pitch": 0.0, "colour": "container_c", "solid": true, "kind": null},
 {"pos": [-3.6, 3.8, 96.0], "size": [6.0, 2.6, 2.4], "yaw": 0.0, "pitch": 0.0, "colour": "container_a", "solid": true, "kind": null},
 {"pos": [-7.0, 5.1, 108.0], "size": [6.0, 5.2, 2.4], "yaw": 0.0, "pitch": 0.0, "colour": "container_b", "solid": true, "kind": null},

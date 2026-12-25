@@ -929,7 +929,7 @@ def deck_style(m, row, top="rip_deck", under="rip_steel_in"):
     return style
 
 
-def stair_flight(m, row, tread="rip_deck", riser="rip_steel_in", stringers=True):
+def stair_flight(m, row, tread="rip_deck", riser="rip_steel_in", stringers=True, under="rip_iron"):
     """A gray-box ramp drawn as a flight of stairs, as Frontlines does (0.40.55, owner: "a lot more of the ramps ...
     textured as stairs ... keep them as a smooth movement"). People still walk the smooth ramp: each tread sits where
     the ramp passes through its middle, so feet are never more than half a step off. Yellow nosings, paler risers, a
@@ -958,7 +958,7 @@ def stair_flight(m, row, tread="rip_deck", riser="rip_steel_in", stringers=True)
         quad((a0, y), (a0 + nose, y), (0.0, 1.0, 0.0), "rip_yellow")
         quad((a0 + nose, y), (a0 + tread_d, y), (0.0, 1.0, 0.0), tread)
     # the underside, along the slope
-    m.box(c, s, lambda nn, mid, q: "rip_iron" if nn[1] < -0.5 else None, yaw=yaw, pitch=pitch)
+    m.box(c, s, lambda nn, mid, q: under if nn[1] < -0.5 else None, yaw=yaw, pitch=pitch)
     for side in (-1, 1):
         at = [v_add(c, mb.rot((side * (s[0] / 2 - 0.03), 0.3, t * s[2]), yaw, pitch)) for t in (-0.3, 0.0, 0.3)]
         if not stringers or all(m.inside(p) for p in at):         # (up against a wall: nothing to see)

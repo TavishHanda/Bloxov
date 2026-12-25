@@ -720,7 +720,7 @@ def quay():
                 box(-39.5, SHORE + 24.0, z - 4.5, -32.5, SHORE + 26.6, z + 4.5, "rust")
                 box(-32.5, SHORE + 19.5, z + 1.3, -30.3, SHORE + 22.0, z + 3.7, "rust")    # the operator's cab
         for i, z in enumerate((-138.0, -86.0, -66.0, -40.0, 22.0, 70.0, 96.0, 108.0, 134.0, 150.0)):
-            x = -37.0 if i % 2 else -33.6
+            x = -37.0 if i % 2 or z in WATER_LADDERS_QUAY else -33.6    # (back from the edge where a sea ladder comes up)
             container(x, SHORE, z, "x", ("container_a", "container_b", "container_c")[i % 3], 1 + i % 2)
 
 
@@ -861,16 +861,51 @@ def south_props():
 LH_TOP = SHORE + 28.0     # (0.38.5) the lighthouse's watch room floor
 
 
-def octagon_walls(cx, cz, r, y0, h, t, colour, kind, skip=()):
+def octagon_walls(cx, cz, r, y0, h, t, colour, kind, skip=(), gaps=None):
     """Eight wall panels round (cx, cz), r to the outside of the flats, panel k facing k * 45 degrees (k 2: south, +z),
-    the panels in `skip` left out. Each panel is a little wider than its flat, so the corners close."""
+    the panels in `skip` left out. Each panel is a little wider than its flat, so the corners close.
+    gaps: {k: [(width, bottom, top), ...]}: doors and windows in the middle of that panel, bottom up, heights above y0."""
     w = 2.0 * r * math.tan(math.radians(22.5)) + 0.04
     for k in range(8):
         if k in skip:
             continue
-        a = math.radians(k * 45.0)
-        obox(cx + math.cos(a) * (r - t / 2), y0 + h / 2, cz + math.sin(a) * (r - t / 2), w, h, t, 90.0 - k * 45.0,
-             colour, kind=kind)
+        a, yaw = math.radians(k * 45.0), 90.0 - k * 45.0
+        px, pz = cx + math.cos(a) * (r - t / 2), cz + math.sin(a) * (r - t / 2)
+        holes = (gaps or {}).get(k, [])
+        if not holes:
+            obox(px, y0 + h / 2, pz, w, h, t, yaw, colour, kind=kind)
+            continue
+        gw = max(g[0] for g in holes)
+        tx, tz = math.cos(math.radians(yaw)), -math.sin(math.radians(yaw))      # (along the panel)
+        for side in (-1, 1):
+            off = side * (w + gw) / 4
+            obox(px + tx * off, y0 + h / 2, pz + tz * off, (w - gw) / 2, h, t, yaw, colour, kind=kind)
+        y = 0.0
+        for _, lo, hi in sorted(holes, key=lambda g: g[1]) + [(0, h, h)]:
+            if lo - y > 0.01:
+                obox(px, y0 + (y + lo) / 2, pz, gw, lo - y, t, yaw, colour, kind=kind)
+            y = hi
+
+
+def octagon_floor(cx, cz, ap, top, only=None, holes=(), kind=None):
+    """A floor filling an octagon room (`ap`: the middle to the inside of its flats), cut to the rectangle `only` and round
+    the `holes` (x0, x1, z0, z1, from the middle). Its slanted sides are strips that end inside the walls."""
+    ox0, ox1, oz0, oz1 = only or (-ap, ap, -ap, ap)
+    b = ap * math.tan(math.radians(22.5))
+    n = math.ceil((ap - b) / 0.4)
+    edges = {b + (ap - b) * i / n for i in range(n + 1)}
+    zs = sorted({round(v, 3) for v in edges | {-v for v in edges} | {oz0, oz1} | {v for h in holes for v in h[2:]}
+                 if oz0 - 0.001 <= v <= oz1 + 0.001})
+    for z0, z1 in zip(zs, zs[1:]):
+        near = 0.0 if z0 < 0.0 < z1 else min(abs(z0), abs(z1))
+        half = min(ap, ap * math.sqrt(2.0) - near)
+        x, end = max(ox0, -half), min(ox1, half)
+        for h in sorted(h for h in holes if h[2] < (z0 + z1) / 2 < h[3]):
+            if h[0] > x:
+                box(cx + x, top - SLAB_T, cz + z0, cx + min(h[0], end), top, cz + z1, "concrete", kind=kind)
+            x = max(x, h[1])
+        if end > x:
+            box(cx + x, top - SLAB_T, cz + z0, cx + end, top, cz + z1, "concrete", kind=kind)
 
 
 def octagon_disc(cx, cz, r, top, t, colour, kind):
@@ -879,49 +914,117 @@ def octagon_disc(cx, cz, r, top, t, colour, kind):
         obox(cx, top - t / 2, cz, 2 * r, t, 2 * r * math.tan(math.radians(22.5)), yaw, colour, kind=kind)
 
 
+LH_ROOM = 7.0      # one lighthouse room to the next
+LH_X, LH_Z = -60.0, -162.5
+
+
 def lighthouse(lx, lz):
-    LM, LH = SHORE + 14.0, LH_TOP
-    R1, R2, RW, RG, T = 4.0, 3.4, 3.0, 4.4, 0.3
-    door_w = 1.6
+    """(the map design pass, Tavish 2026-12-24: "it's just one big ass ladder right now") Five rooms, 7 m apart, in an
+    eight-sided tower 12 m across the flats, stepping in to 11 m at the balcony 14 m up. The stairs wind up round the walls,
+    three flights a room, each room's on from where the last one's ended; the shaft down the middle (the lamp's weights hung
+    in it) is cover on every floor. Ways in: the south door, the keeper's house on the west side, and the house's roof with a
+    ladder up to the balcony. The watch room on top is still the sniper's."""
+    LM, LH = SHORE + 2 * LH_ROOM, LH_TOP
+    R1, R2, RB, RG, T = 6.0, 5.6, 7.0, 6.9, 0.3
+    A1, A2 = R1 - T, R2 - T                                   # (the middle to the inside of the walls)
+    B1, B2 = (v * math.tan(math.radians(22.5)) for v in (A1, A2))      # (half a flat's length inside)
+    W = 2.5                                                   # the stairs' width
+    # The AI's floor is worked out in patches, and a patch that winds up over itself is lost (the whole stairs with it). Wide
+    # landings between narrower flights end a patch at each turn. After changing any of these four, see that the smoke
+    # test still walks to the top.
+    TURN, OPEN, BACK = 1.1, 2.0, 0.7      # a landing's step in, the parapet's gap at the top step, a next flight's later start
+    door_gap = (DOOR_W, 0.0, DOOR_H)
+    slit = lambda room: (0.9, room * LH_ROOM + 1.0, room * LH_ROOM + 1.9)     # noqa: E731
+    step = LH_ROOM / 3
     with kinded("lh"):
-        # the foot: a stage 4 m across the flats, the door on its south flat (an axis-aligned panel, so it's cut by
-        # plain boxes), then a ledge and the upper stage
-        octagon_walls(lx, lz, R1, SHORE, LM - SHORE, T, "wall", "lh", skip=(2,))
-        fw = 2.0 * R1 * math.tan(math.radians(22.5)) + 0.04
-        zs = lz + R1 - T
-        box(lx - fw / 2, SHORE, zs, lx - door_w / 2, LM, zs + T, "wall")
-        box(lx + door_w / 2, SHORE, zs, lx + fw / 2, LM, zs + T, "wall")
-        box(lx - door_w / 2, SHORE + DOOR_H, zs, lx + door_w / 2, LM, zs + T, "wall")
-        octagon_walls(lx, lz, R1 + 0.25, LM - 0.3, 0.3, R1 + 0.25 - R2 + T, "wall", "lh_ledge")
-        octagon_walls(lx, lz, R2, LM, LH - LM, T, "wall", "lh")
-        # the watch room's floor: a square with the ladder's hatch, filled out to the octagon on its four flats; the
-        # gallery round it
-        q = 2.1
-        slab(lx - q, lx + q, lz - q, lz + q, LH, "concrete", holes=[(lx - 1.8, lx - 0.6, lz + 0.6, lz + 2.0)])
-        ap = R2 - T
-        for sx, sz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            wdt = 2 * ap * math.tan(math.radians(22.5))
-            if sx:
-                box(min(lx + sx * q, lx + sx * ap), LH - SLAB_T, lz - wdt / 2, max(lx + sx * q, lx + sx * ap), LH, lz + wdt / 2, "concrete")
+        octagon_walls(lx, lz, R1, SHORE, LM - SHORE, T, "wall", "lh",
+                      gaps={2: [door_gap], 4: [door_gap], 3: [slit(1)], 7: [slit(1)]})
+        octagon_walls(lx, lz, R2, LM, LH - LM, T, "wall", "lh",
+                      gaps={4: [door_gap], 1: [slit(0)], 5: [slit(0)], 3: [slit(1)], 7: [slit(1)]})
+        # the balcony: the step in the tower, with a gap in its rail where the ladder comes up
+        octagon_walls(lx, lz, RB, LM - 0.3, 0.3, RB - R2 + T, "wall", "lh_ledge")
+        octagon_walls(lx, lz, RB, LM, 1.1, 0.12, "metal", "lh_rail", gaps={4: [(1.2, 0.0, 1.1)]})
+
+        def flight(side, y, a, b, w, end=None, start=None):
+            """One flight up clockwise along the wall on `side`."""
+            m, e, f = a - w / 2, end or b, start or b
+            p, q = {"N": ((-f, -m), (e, -m)), "E": ((m, -f), (m, e)), "S": ((f, m), (-e, m)), "W": ((-m, f), (-m, -e))}[side]
+            with kinded("lh_stair"):
+                ramp((lx + p[0], y, lz + p[1]), (lx + q[0], y + step, lz + q[1]), w, "concrete")
+
+        def corner(side, y, a, b):
+            """The landing in the corner where the flight on `side` ends."""
+            octagon_floor(lx, lz, a, y, {"N": (b, a, -a, -b), "E": (b, a, b, a), "S": (-a, -b, b, a), "W": (-a, -b, -a, -b)}[side],
+                          kind="lh_floor")
+            # (a step further in at the turn: the AI keeps 0.75 m from the edge)
+            sx, sz = {"N": (1, -1), "E": (1, 1), "S": (-1, 1), "W": (-1, -1)}[side]
+            box(lx + sx * (b - TURN), y - SLAB_T, lz + sz * (b - TURN), lx + sx * b, y, lz + sz * b, "concrete", kind="lh_floor")
+
+        # up from the ground: north, east, south, and so on round
+        y = SHORE
+        for sides, a, b, w in (("NES", A1, B1, W), ("WNE", A1, B1, W), ("SWN", A2, B2, W), ("ESW", A2, B2, W)):
+            for i, side in enumerate(sides):
+                if sides == "WNE" and side == "E":       # (in under the narrower tower; the wall is thicker behind it)
+                    flight(side, y, A2, B1, W, end=B2)
+                    box(lx + A2, SHORE + LH_ROOM, lz - B1, lx + A1, LM - 0.3, lz + B1, "concrete", kind="lh")
+                else:
+                    flight(side, y, a, b, w, start=b - (0.0 if i or y == SHORE else BACK))
+                y += step
+                if i < 2:
+                    corner(side, y, a, b)
+        # the floors, each with the stairs' hole and a parapet along it (stopping short of the top step: room to turn)
+        for top, a, hole, end in (
+                (SHORE + LH_ROOM, A1, (-B1, A1, A1 - W, A1), "x0"), (LM, A2, (A2 - W, A2, -A2, B2), "z1"),
+                (LM + LH_ROOM, A2, (-A2, B2, -A2, -A2 + W), "x1"), (LH, A2, (-A2, -A2 + W, -B2, A2), "z0")):
+            octagon_floor(lx, lz, a, top, holes=[hole], kind="lh_floor")
+            x0, x1, z0, z1 = hole
+            far = lambda at: a * math.sqrt(2.0) - abs(at)       # (where a line at `at` meets the slanted wall)  # noqa: E731,B023
+            if end[0] == "x":
+                at = z0 if z0 > 0 else z1
+                p0, p1 = (x0 + OPEN, far(at)) if end == "x0" else (-far(at), x1 - OPEN)
+                box(lx + p0, top, lz + at - 0.1, lx + p1, top + 1.0, lz + at + 0.1, "concrete", kind="lh_parapet")
             else:
-                box(lx - wdt / 2, LH - SLAB_T, min(lz + sz * q, lz + sz * ap), lx + wdt / 2, LH, max(lz + sz * q, lz + sz * ap), "concrete")
-        octagon_walls(lx, lz, RG, LH - SLAB_T, SLAB_T, RG - RW + 0.3, "concrete", "lh_gallery")
+                at = x0 if x0 > 0 else x1
+                p0, p1 = (z0 + OPEN, far(at)) if end == "z0" else (-far(at), z1 - OPEN)
+                box(lx + at - 0.1, top, lz + p0, lx + at + 0.1, top + 1.0, lz + p1, "concrete", kind="lh_parapet")
+        box(lx - 0.6, SHORE, lz - 0.6, lx + 0.6, LM, lz + 0.6, "concrete", kind="lh_shaft")
+        box(lx - 0.35, LM, lz - 0.35, lx + 0.35, LH - SLAB_T, lz + 0.35, "concrete", kind="lh_shaft")
+        # the watch room: a low wall, open from 1.0 to 2.3 (you shoot through it), a band over it, posts at the corners;
+        # the way onto the gallery on the south flat
+        octagon_walls(lx, lz, RG, LH - SLAB_T, SLAB_T, RG - R2 + 0.3, "concrete", "lh_gallery")
         octagon_walls(lx, lz, RG, LH, 1.1, 0.12, "metal", "lh_rail")
-        # the watch room: a low wall, glass from 1.0 to 2.3 (open: you shoot through it), a band over it, posts at
-        # the corners; the door onto the gallery on the south flat
-        ww = 2.0 * RW * math.tan(math.radians(22.5))
+        octagon_walls(lx, lz, R2, LH, 1.0, 0.2, "wall", "lh_watch", skip=(2,))
+        octagon_walls(lx, lz, R2, LH + 2.3, 0.7, 0.2, "wall", "lh_watch")
         for k in range(8):
-            a = math.radians(k * 45.0)
-            px, pz = lx + math.cos(a) * (RW - 0.1), lz + math.sin(a) * (RW - 0.1)
-            if k != 2:
-                obox(px, LH + 0.5, pz, ww + 0.04, 1.0, 0.2, 90.0 - k * 45.0, "wall", kind="lh_watch")
-            obox(px, LH + 2.65, pz, ww + 0.04, 0.7, 0.2, 90.0 - k * 45.0, "wall", kind="lh_watch")
             c = math.radians(k * 45.0 + 22.5)
-            rc = RW / math.cos(math.radians(22.5)) - 0.15
+            rc = R2 / math.cos(math.radians(22.5)) - 0.15
             obox(lx + math.cos(c) * rc, LH + 1.65, lz + math.sin(c) * rc, 0.25, 1.3, 0.25, 90.0 - k * 45.0 - 22.5, "wall",
                  kind="lh_watch")
-        octagon_disc(lx, lz, RW, LH + 3.0 + SLAB_T, SLAB_T, "concrete", "lh_roof")
+        octagon_disc(lx, lz, R2, LH + 3.0 + SLAB_T, SLAB_T, "concrete", "lh_roof")
         box(lx - 1.1, LH + 3.0 + SLAB_T, lz - 1.1, lx + 1.1, LH + 6.0, lz + 1.1, "metal", kind="lantern")
+    # the keeper's house, its roof the second way up
+    hx0, hx1, hz0, hz1 = lx - R1 - 8.0, lx - R1, lz - 3.0, lz + 2.5
+    with kinded("keeper"):
+        room(hx0, hx1, hz0, hz1, SHORE, 3.0, "wall", w=[door(lz)], e=[door(lz)], n=[window(hx0 + 4.0)], s=[window(hx0 + 5.5)],
+             roof="roof")
+    top = SHORE + 3.0 + SLAB_T
+    ladder(hx0 + 1.5, SHORE, hz1 + 0.4, 0, top - SHORE, "Lighthouse")
+    ladder(lx - RB - 0.4, top, lz, -90, LM - top, "Lighthouse")
+    # what's in the rooms: (kind, x0, x1, z0, z1 from the middle, floor, height)
+    for kind, x0, x1, z0, z1, f, h in LIGHTHOUSE_PROPS:
+        y0 = SHORE + f * LH_ROOM
+        box(lx + x0, y0, lz + z0, lx + x1, y0 + h, lz + z1, "metal" if kind in ("drums", "tool_cab") else "wood", kind=kind)
+    add_loot("Lighthouse", "safe", lx, SHORE + 3 * LH_ROOM, lz + A2 - 0.45, 180.0)
+
+
+LIGHTHOUSE_PROPS = [
+    ("drums", 4.4, 5.6, -1.6, 0.8, 0, 1.0), ("crates", 2.9, 4.2, 2.7, 3.8, 0, 1.3),          # the oil store
+    ("sick_bed", -1.8, 0.4, -5.65, -4.65, 1, 0.6), ("counter", 4.5, 5.15, -1.6, 1.4, 1, 0.92),  # bunk and kitchen
+    ("radio", -1.7, 1.1, -5.15, -4.45, 2, 0.8),                                              # the radio room
+    ("shelves", -5.15, -4.5, -1.2, 1.4, 3, 2.1), ("tool_cab", 1.0, 1.7, 4.5, 5.15, 3, 1.2),   # the service room
+    ("sick_bed", -13.7, -11.5, -2.8, -1.8, 0, 0.6), ("counter", -10.5, -8.5, 1.65, 2.3, 0, 0.92),   # the keeper's house
+    ("desk", -8.7, -6.9, -2.8, -2.1, 0, 0.76),
+]
 
 
 def north_point():
@@ -929,7 +1032,7 @@ def north_point():
     fuel depot, the sheds on the north street."""
     with modeled("north_point", -110.0, -145.0):
         _north_point()
-    labels.append(("LIGHTHOUSE", -62.0, -166.0, 0))
+    labels.append(("LIGHTHOUSE", LH_X, LH_Z - 8.0, 0))
     labels.append(("CANNERY", -119, -170, 0))
     labels.append(("FUEL DEPOT", -80, -124, 0))
     extracts.append(("Cove", "COVE", -40.0, SHORE, -170.0))
@@ -943,19 +1046,13 @@ def _north_point():
                                      (-84, -168, 7, 9, 3.5, 10), (-36, -158, 5, 4, 1.6, 0), (-120, -174, 9, 5, 2.8, 30),
                                      (-150, -170, 6, 5, 2.4, 15)]:
             obox(x, SHORE + h / 2 - 0.3, z, sx, h + 0.6, sz, yaw, "rock")
-    lx, lz = -62.0, -158.0
-    # (0.38.5, owner: "lighthouse should for sure be taller ... a really cool sniper spot ... but also could cuck you by
-    # being easily camped"; then "make the lighthouse lighthouse shaped, its toooo square, also ... a bit taller") an
-    # eight-sided tower in two stages, 4 m across the flats at the foot stepping in to 3.4 m at 14 m up, 28 m to the
-    # watch room: one long ladder up the inside, the watch room glazed all round, a gallery round it, the lantern on top.
-    lighthouse(lx, lz)
-    ladder(lx - 1.2, SHORE, lz + 0.6, 0, LH_TOP - SHORE, "Lighthouse")
-    perches.append((lx, LH_TOP, lz, 1, 0))
+    lighthouse(LH_X, LH_Z)
+    perches.append((LH_X + 1.2, LH_TOP, LH_Z, 1, 0))
     # (0.33.2, owner: extracts too easy to camp) the cove is a nook in the rocks: tall outcrops round it, the ways in
     # bent so nobody sees the zone from far off
     with kinded("rock"):
         for x, z, sx, sz, h, yaw in [(-47.0, -170.0, 3.0, 9.0, 3.6, 5), (-41.0, -163.0, 8.0, 3.0, 3.4, -8),
-                                     (-33.5, -166.0, 3.0, 5.0, 3.2, 20), (-52.0, -160.0, 5.0, 4.0, 3.0, 30),
+                                     (-33.5, -166.0, 3.0, 5.0, 3.2, 20), (-50.4, -160.0, 5.0, 4.0, 3.0, 30),
                                      (-36.0, -152.0, 4.0, 3.0, 2.6, -15)]:
             obox(x, SHORE + h / 2 - 0.3, z, sx, h + 0.6, sz, yaw, "rock")
     # the cannery: a tall hall, machine rows, an office deck along the west end (a ramp up)
@@ -1653,9 +1750,10 @@ def breakers():
         for x in (40.0, 56.0):      # (0.36.17: 2 m in from the shaped bow's sides; were x 38 / 58)
             box(x - 1.5, FORECASTLE, -100.0, x + 1.5, FORECASTLE + 1.6, -96.0, "rust", kind="windlass")
         with kinded("bosun"):
-            room(44.0, 52.0, -102.0, -95.0, FORECASTLE, 2.6, "wall", s=[door(48.0)], e=[window(-98.5)], w=[window(-98.5)],
-                 roof="roof")
-        box(47.5, FORECASTLE + 2.85, -99.0, 48.5, FORECASTLE + 12.0, -98.0, "rust", kind="mast")
+            # (3 m back from the bow ladder, and a door on its side: a playtester climbed up into the store's blank wall)
+            room(44.0, 52.0, -99.0, -92.0, FORECASTLE, 2.6, "wall", n=[door(46.0)], s=[door(50.0)], e=[window(-95.5)],
+                 w=[window(-95.5)], roof="roof")
+        box(47.5, FORECASTLE + 2.85, -96.0, 48.5, FORECASTLE + 12.0, -95.0, "rust", kind="mast")
 
 
 # ---------------------------------------------------------------------------------------------- the ways across
@@ -2816,7 +2914,7 @@ ZONE_SPOTS = {
                 (-110.0, SHORE, 0.0), (-62.0, SHORE, 0.0), (-80.0, SHORE, 104.0), (-112.0, SHORE, 104.0),
                 (-74.0, SHORE, 130.0), (-51.0, SHORE, 84.0)],
     "Deck": [(40.0, DECK, -58.0), (56.0, DECK, -40.0), (36.0, DECK, -6.0), (60.0, DECK, 6.0), (44.0, DECK, 52.0),
-             (54.0, DECK, 71.0), (48.0, FORECASTLE, -98.0), (48.0, DRILL, -10.0)],
+             (54.0, DECK, 71.0), (48.0, FORECASTLE, -95.5), (48.0, DRILL, -10.0)],
     "Tower": [(38.5, DECK2, 88.0), (48.0, DECK2, 102.0), (39.0, DECK3, 102.5), (48.0, DECK4, 78.0), (44.0, DECK, 102.0)],
     "Hold": [(48.0, HULL_A, -60.0), (33.0, HULL_A, -30.0), (63.0, HULL_A, 10.0), (48.0, HULL_A, 40.0),
              (40.0, HULL_B, 50.0), (56.0, HULL_B, -80.0), (48.0, HULL_B, -20.0), (40.0, HULL_A, 86.0)],
