@@ -7,8 +7,8 @@
 [node name="Boss" instance=ExtResource("1_boss")]
 keeps_off_stairs = true
 net_kind = 10
-voice_pitch = 0.85
-voice_set = ""
+voice_pitch = 1.0
+voice_set = "raijin"
 body_model = ExtResource("2_model")
 kneel_model = ExtResource("3_kneel")
 fixed_outfit = {"Boots": "raijin", "Gloves": "raijin", "Hat": "raijin", "Head": "raijin", "Pants": "raijin", "Top": "raijin", "Vest": "raijin"}

@@ -30,7 +30,7 @@ use(items)
 k.C.update(charcoal="74787f", charcoal_dk="5a5d64", slate="8b9bad", slate_dk="687686", navy="5873a6", navy_dk="465a84", hi_vis="ffdc3c",
     orange="f79a3c", orange_dk="c96a24", rubber="4a4e52", burlap="cdb482", burlap_dk="a08a58", leaf="8db44c", leaf_dk="66883a",
     leather="b07446", leather_dk="744a2c", sand="dcc796", sand_dk="b89f6c", band="d04438", bone="f0ebdc", lens="7fdcf4", amber="ffcf40",
-    drab="98a764", drab_dk="6f7c48")
+    drab="98a764", drab_dk="6f7c48", trooper="6f9455", trooper_dk="4d6a3a", ace="d5443a", ace_dk="4f5664", cream="e9deb8", eye="4fe070")
 
 # The shapes. `wide`, `high`: half its depth and its height (1/32 m); `square`: 1 = round, towards 0 = a box; `narrow`: how much
 # narrower its top is; `open`: how far down its top opens (degrees from the top) and between which x; `full`: x, and how full it
@@ -60,11 +60,11 @@ LOOKS = {
     "bon": (BIG, "urban", "charcoal_dk", "band", "steel", ["pocket", "plates", "strap"]),
     # Riptide
     "deckhand": (DRY, "orange", "orange_dk", "rubber", "hi_vis", ["neck_roll", "reflect"]),
-    "trooper": (BOX, "slate", "slate_dk", "black", "steel", ["pocket", "strap"]),
-    "guard": (BOX, "charcoal_dk", "charcoal", "band", "steel", ["pouches", "plates"]),
+    "trooper": (BOX, "trooper", "trooper_dk", "black", "amber", ["pocket", "strap"]),
+    "guard": (BOX, "charcoal_dk", "bone", "bone", "steel", ["pouches", "plates"]),
     "raijin": (BIG, "raijin", "purple_dk", "purple", "gold", ["pocket", "bolt", "strap"]),
-    "ace": (BIG, "sand", "leather", "leather_dk", "gold", ["pocket", "star", "strap"]),
-    "orbit": (BIG, "charcoal_dk", "wood", "olive_lt", "steel", ["pocket", "ring", "strap"]),
+    "ace": (BIG, "ace", "ace_dk", "bone", "bone", ["pocket", "spade", "strap"]),
+    "orbit": (BIG, "cream", "charcoal_dk", "leather_dk", "steel", ["pocket", "ring", "strap"]),
     # The park
     "volt_trooper": (TOOLS, "navy", "navy_dk", "hi_vis", "steel", ["pouches", "strap"]),
     "volt_guard": (TOOLS, "charcoal_dk", "amber", "amber", "hi_vis", ["pouches", "stripes"]),
@@ -138,6 +138,7 @@ def front(x, y):
 PATCHES = {   # (pixels on the pocket, or the front)
     "bolt": ["...###", "..###.", ".#####", "...##.", "..##..", ".##...", ".#...."],
     "star": ["....#....", "...###...", "#########", ".#######.", "..#####..", ".###.###.", ".#.....#."],
+    "spade": ["....#....", "...###...", "..#####..", ".#######.", "#########", "###.#.###", "...###..."],
     "ring": ["..####..", ".#....#.", "#......#", "#..##..#", "#..##..#", "#......#", ".#....#.", "..####.."],
 }
 
@@ -185,7 +186,7 @@ def make(look):
     for name, rows in PATCHES.items():
         if name in extra:
             size = high * 0.34 / len(rows)
-            k.pixels(rows, {"#": "bone" if name == "ring" else metal}, 0, high * 0.33, face - 0.3, size, 0.6)
+            k.pixels(rows, {"#": "eye" if name == "ring" else metal}, 0, high * 0.33, face - 0.3, size, 0.6)
     if "stripes" in extra:   # (slanting ones, on its ends)
         for x in (xs[1], xs[-2]):
             s = math.copysign(1, x)

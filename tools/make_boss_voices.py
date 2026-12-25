@@ -2,8 +2,8 @@
 gibberish, never real words (owner, 0.12.27), but each one is made its own way, so you know who's shouting before you
 see them:
   raijin   the storm: very low and slow, a growl an octave under it, a big drum on the beat, a hall's echo
-  ace      the show-off: quick, high, swooping, laughs a lot, signs off with a two-note whistle
-  orbit    mission control: flat and calm through a radio, a beep to open the channel and a lower one to close it
+  ace      the show-off: quick, high, swooping, laughs a lot
+  orbit    mission control: flat and calm through a radio, a tick of static as the channel closes
   soldier  the Troopers and the bosses' guards: short barks inside a gas mask, with a breath through the filter
 Each callout keeps the shape players know (scav_senses.gd VOICE; gen_voice_placeholders.py KINDS): spotted rises, hurt
 yelps, lost asks. Three takes each, loudness matched to the everyday voice so nobody carries further than before.

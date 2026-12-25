@@ -13,6 +13,7 @@ shotgun_damage = 0
 accuracy_near = 0.6
 accuracy_far = 0.27
 accuracy_long = 0.16
+net_kind = 14
 body_name = "Guard"
 armor = "armor_light"
 helmet = "helmet_basic"

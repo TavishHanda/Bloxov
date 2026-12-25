@@ -233,12 +233,18 @@ class Atlas:
         return px
 
 
+# How many pixels a face keeps from its tile's edge. 0 lets the next tile's colour show as dashes along the edges of blocks
+# (antialiasing samples a little past a face); the bodies in SETTLED are built with 1.
+UV_INSET = 0
+
+
 class Part:
     """Blocks that become one mesh node, in body space (Blender axes); the writer moves them onto their joint."""
 
     def __init__(self, atlas):
         self.atlas = atlas
         self.quads = []   # (4 corners, normal, 4 uvs)
+        self.skins = []   # each quad's
 
     def box(self, a, b, skin):
         lo = [min(a[i], b[i]) for i in range(3)]
@@ -266,12 +272,13 @@ class Part:
                     corners.reverse()
                 uvs = []
                 for c in corners:
-                    u = ox + min(max((c[u_ax] - lo[u_ax]) * PX_PER_M, 0.0), TILE)
+                    u = ox + min(max((c[u_ax] - lo[u_ax]) * PX_PER_M + UV_INSET, 0.0), TILE - UV_INSET)
                     # v from the top of the block down, so a "sole" row lands at the bottom
-                    w = oy + min(max((hi[v_ax] - c[v_ax]) * PX_PER_M, 0.0), TILE) if v_ax == 2 else \
-                        oy + min(max((c[v_ax] - lo[v_ax]) * PX_PER_M, 0.0), TILE)
+                    w = oy + min(max((hi[v_ax] - c[v_ax]) * PX_PER_M + UV_INSET, 0.0), TILE - UV_INSET) if v_ax == 2 else \
+                        oy + min(max((c[v_ax] - lo[v_ax]) * PX_PER_M + UV_INSET, 0.0), TILE - UV_INSET)
                     uvs.append((u / ATLAS, w / ATLAS))
                 self.quads.append((corners, n, uvs))
+                self.skins.append(skin)
         return self
 
     def tris(self):
@@ -719,7 +726,7 @@ for _name, _base, _dark in (("c_knit_black", "t_black", "t_black_dk"), ("c_knit_
     SKINS[_name] = {"base": _base, "noise": [(_dark, 0.07)]}
 
 
-def c_legs(b, pants, boots):
+def c_legs(b, pants, boots, belt="t_leather_dk"):
     """pants: {option: (skin, dark, extras)}: 'belt' (belt and buckle), 'cord' (a drawstring), 'pockets' (cargo),
     'pads' (knee pads), 'stripe' (down the side), 'cuff' (turned-up hems). boots: {option: (upper, sole, lace)}."""
     w = LEG_W / 2
@@ -728,7 +735,7 @@ def c_legs(b, pants, boots):
         p = b.part()
         if "belt" in extras:
             p.box((-sx0 + 0.005, -sy0 + 0.005, sz0), (sx0 - 0.005, sy0 - 0.015, sz1 - 0.05), skin)
-            p.box((-sx0, -sy0, sz1 - 0.05), (sx0, sy0 - 0.01, sz1), "t_leather_dk")
+            p.box((-sx0, -sy0, sz1 - 0.05), (sx0, sy0 - 0.01, sz1), belt)
             p.box((-0.045, sy0 - 0.01, sz1 - 0.045), (0.045, sy0, sz1 - 0.005), "t_brass")
         else:
             p.box((-sx0, -sy0, sz0), (sx0, sy0 - 0.01, sz1), skin)
@@ -852,9 +859,10 @@ def c_eyes(p, front, lid=None):
             p.box((sx * 0.045, front, HEAD_Z + HEAD * 0.65), (sx * 0.14, front + 0.012, HEAD_Z + HEAD * 0.69), lid)
 
 
-def c_heads(b, options):
+def c_heads(b, options, tuck=0.0):
     """options: {option: (kind, skin, hair)}. kinds: 'face', 'beard', 'balaclava' (skin = knit, hair = the eyes' skin
-    tone), 'skull' (hair = mask), 'gasmask' (hair = filter). Each fits inside the old head block."""
+    tone), 'skull' (hair = mask), 'gasmask' (hair = filter). Each fits inside the old head block.
+    `tuck`: the hair at the back this much flatter, to go under a hat."""
     h = HEAD / 2
     z0, z1 = HEAD_Z, HEAD_Z + HEAD
     f = h
@@ -899,7 +907,7 @@ def c_heads(b, options):
             for sx in (-1, 1):
                 p.box((sx * h, -0.05, at(0.38)), (sx * (h + 0.01), 0.05, at(0.6)), skin)               # ears
             p.box((-h - 0.01, -h - 0.01, at(0.86)), (h + 0.01, h - 0.03, z1 + 0.04), hair)              # hair
-            p.box((-h - 0.01, -h - 0.02, at(0.4)), (h + 0.01, -h + 0.04, z1 + 0.04), hair)
+            p.box((-h - 0.01, -h - 0.02 + tuck, at(0.4)), (h + 0.01, -h + 0.04, z1 + 0.04), hair)
             for sx in (-1, 1):
                 p.box((sx * h, -h + 0.04, at(0.62)), (sx * (h + 0.01), 0.04, at(0.86)), hair)          # sides
             p.box((-h - 0.01, h - 0.03, at(0.85)), (0.06, f + 0.015, at(0.95)), hair)                    # fringe
@@ -921,12 +929,12 @@ def c_headset(p):
         p.box((sx * (HEAD / 2 + 0.05), -0.035, HEAD_Z + 0.185), (sx * (HEAD / 2 + 0.06), 0.035, HEAD_Z + 0.295), "t_black_dk")
 
 
-def c_cap(b, name, skin, dark, h, headset=False, peak=0.0):
+def c_cap(b, name, skin, dark, h, headset=False, peak=0.0, brow=0.0):
     """A peaked cap; with a headset under it (the PMC's), a band over the top too. `peak`: the crown's front and the
-    peak this much farther out (the scavs' caps always were)."""
-    p = b.part().box((-h - 0.015, -h - 0.015, HEAD_Z + HEAD * 0.8), (h + 0.015, h - 0.02 + peak, HEAD_Z + HEAD + 0.045), skin)
+    peak this much farther out (the scavs' caps always were). `brow`: the crown's front alone, to cover a fringe."""
+    p = b.part().box((-h - 0.015, -h - 0.015, HEAD_Z + HEAD * 0.8), (h + 0.015, h - 0.02 + peak + brow, HEAD_Z + HEAD + 0.045), skin)
     p.box((-0.03, -0.03, HEAD_Z + HEAD + 0.045), (0.03, 0.03, HEAD_Z + HEAD + 0.06), dark)                # button
-    p.box((-h - 0.015, -h - 0.015, HEAD_Z + HEAD * 0.8), (h + 0.015, h - 0.02 + peak, HEAD_Z + HEAD * 0.85), dark)  # band
+    p.box((-h - 0.015, -h - 0.015, HEAD_Z + HEAD * 0.8), (h + 0.015, h - 0.02 + peak + brow, HEAD_Z + HEAD * 0.85), dark)  # band
     p.box((-0.15, h - 0.02 + peak, HEAD_Z + HEAD * 0.8), (0.15, h + 0.11 + peak, HEAD_Z + HEAD * 0.8 + 0.025), dark)  # peak
     if headset:
         p.box((-h - 0.03, -0.035, HEAD_Z + HEAD * 0.7), (h + 0.03, 0.035, HEAD_Z + HEAD + 0.07), "t_black")
@@ -1151,10 +1159,10 @@ def build_deckhand(b):
         "pale": ("face", "t_skin_pale", "t_hair_dark"), "tan_beard": ("beard", "t_skin_tan", "t_hair_brown"),
         "dark": ("face", "t_skin_dark", "t_hair_black"), "pale_beard": ("beard", "t_skin_pale", "t_hair_brown"),
         "dark_beard": ("beard", "t_skin_dark", "t_hair_black"),
-    })
+    }, tuck=0.008)
     h = HEAD / 2
-    c_cap(b, "hardhat_yellow", "c_hardhat_yellow", "c_hardhat_yellow_dk", h, peak=0.015)
-    c_cap(b, "hardhat_white", "c_hardhat_white", "c_hardhat_white_dk", h, peak=0.015)
+    c_cap(b, "hardhat_yellow", "c_hardhat_yellow", "c_hardhat_yellow_dk", h, peak=0.015, brow=0.023)
+    c_cap(b, "hardhat_white", "c_hardhat_white", "c_hardhat_white_dk", h, peak=0.015, brow=0.023)
     for option, skin, dark in (("beanie_black", "c_knit_black", "t_black_dk"), ("beanie_orange", "c_overall_orange", "c_overall_orange_dk")):
         p = b.part().box((-h - 0.015, -h - 0.015, HEAD_Z + HEAD * 0.8), (h + 0.015, h + 0.015, HEAD_Z + HEAD + 0.05), skin)
         p.box((-h - 0.02, -h - 0.02, HEAD_Z + HEAD * 0.72), (h + 0.02, h + 0.02, HEAD_Z + HEAD * 0.82), skin)   # turn-up
@@ -1172,7 +1180,7 @@ def build_trooper(b):
     chest, and amber lenses on every one (2026-12-25: near-black, they looked like Raijin and the guards)."""
     pads = ("belt", "pads")
     c_legs(b, {"black": ("c_trooper", "c_trooper_dk", pads), "grey": ("c_trooper_lt", "c_trooper_dk", pads + ("pockets",))},
-           {"black": ("t_boot_black", "t_sole", "t_black_dk")})
+           {"black": ("t_boot_black", "t_sole", "t_black_dk")}, belt="t_black_dk")
     c_tops(b, {"black": ("c_trooper", "c_trooper_dk", ("xmark", "collar", "zip", "cuffs")),
                "grey": ("c_trooper_lt", "c_trooper_dk", ("xmark", "zip", "patch", "cuffs"))})
     c_gloves(b, {"black": ("t_black", "t_black_dk")})
@@ -2166,7 +2174,7 @@ def build_raijin(b):
     def at(t):
         return HEAD_Z + t * HEAD
 
-    c_legs(b, {"raijin": ("r_black", "r_black_dk", ("belt", "pads"))}, {"raijin": ("t_boot_black", "r_purple_dk", "r_purple")})
+    c_legs(b, {"raijin": ("r_black", "r_black_dk", ("belt", "pads"))}, {"raijin": ("t_boot_black", "r_purple_dk", "r_purple")}, belt="r_black_dk")
     c_tops(b, {"raijin": ("r_black", "r_black_dk", ("collar", "cuffs"))})
     c_gloves(b, {"raijin": ("r_purple", "r_purple_dk")})
     p = b.part().box((-h, -h, at(0)), (h, h, at(1)), "r_black")
@@ -2190,14 +2198,14 @@ def build_raijin(b):
     b.finish(p, "Hat__raijin", "Neck")
     p = b.part()                                                                                         # gold horns
     for sx in (-1, 1):
-        p.box((sx * 0.11, h - 0.1, at(0.98)), (sx * 0.2, h + 0.0, at(1.16)), "r_gold")
-        p.box((sx * 0.15, h - 0.085, at(1.16)), (sx * 0.225, h - 0.015, at(1.3)), "r_gold")
-        p.box((sx * 0.19, h - 0.07, at(1.3)), (sx * 0.235, h - 0.03, at(1.42)), "r_bone")
+        p.box((sx * 0.13, h - 0.1, at(0.98)), (sx * 0.21, h + 0.0, at(1.16)), "r_gold")
+        p.box((sx * 0.16, h - 0.085, at(1.16)), (sx * 0.225, h - 0.015, at(1.3)), "r_gold")
+        p.box((sx * 0.19, h - 0.07, at(1.3)), (sx * 0.235, h - 0.03, at(1.36)), "r_bone")
     b.finish(p, "ExtraHorns", "Neck")
     raider_vests(b, (("raijin", "r_black", "r_purple"),))
     # The storm drums: an arc of five behind his shoulders and head, on a steel hoop.
     p = b.part()
-    cy, cz, reach = -d - 0.14, SHOULDER_Z - 0.04, 0.53
+    cy, cz, reach = -d - 0.2, SHOULDER_Z - 0.04, 0.53
     p.box((-0.07, cy - 0.03, CHEST_Z + 0.1), (0.07, -d, SHOULDER_Z), "t_steel_dk")                          # the mount
     for k in range(33):
         t = math.pi * k / 32
@@ -2221,7 +2229,7 @@ def build_ace(b):
     def at(t):
         return HEAD_Z + t * HEAD
 
-    c_legs(b, {"ace": ("r_pilot", "r_pilot_dk", ("belt", "pockets"))}, {"ace": ("t_boot_brown", "t_sole", "t_leather_dk")})
+    c_legs(b, {"ace": ("r_pilot", "r_pilot_dk", ("belt",))}, {"ace": ("t_boot_brown", "t_sole", "t_leather_dk")})
     c_tops(b, {"ace": ("r_red", "r_red_dk", ("zip", "cuffs"))})
     c_gloves(b, {"ace": ("t_leather", "t_leather_dk")})
     c_heads(b, {"ace": ("face", "t_skin_tan", "t_hair_brown")})
@@ -2247,24 +2255,25 @@ def build_ace(b):
     for sx in (-1, 1):
         p.box((sx * 0.13, 0.0, SHOULDER_Z - 0.05), (sx * 0.28, d + 0.03, NECK_Z + 0.06), "t_fur")
         p.box((sx * 0.21, d - 0.01, WAIST_Z), (sx * 0.27, d + 0.02, SHOULDER_Z - 0.05), "t_tan_dk")
-        p.box((sx * 0.21, -d - 0.02, WAIST_Z), (sx * 0.27, -d, SHOULDER_Z - 0.05), "t_tan_dk")
+        p.box((sx * 0.21, -d - 0.055, WAIST_Z), (sx * 0.27, -d, SHOULDER_Z - 0.05), "t_tan_dk")
     p.box((-TORSO_W / 2 - 0.006, -d - 0.006, CHEST_Z + 0.4), (TORSO_W / 2 + 0.006, d + 0.003, SHOULDER_Z + 0.004), "r_pilot")   # leather yoke
     p.box((-0.27, d - 0.01, CHEST_Z + 0.2), (0.27, d + 0.022, CHEST_Z + 0.26), "t_tan_dk")
     p.box((-0.05, d + 0.022, CHEST_Z + 0.185), (0.05, d + 0.04, CHEST_Z + 0.275), "t_steel")
     b.finish(p, "Vest__ace", "Spine")
     p = b.part()                                                                                         # a spade, chest and back
-    for y, sign, cx, z, s in ((d - 0.01, 1, 0.12, CHEST_Z + 0.32, 0.022), (-d, -1, 0.16, WAIST_Z + 0.06, 0.042)):
+    p.box((-0.3, -d - 0.045, WAIST_Z + 0.02), (0.3, -d, CHEST_Z + 0.3), "r_red")                              # (a back panel: his thighs came through, kneeling)
+    for y, sign, cx, z, s in ((d - 0.01, 1, 0.12, CHEST_Z + 0.32, 0.022), (-d - 0.045, -1, 0.05, WAIST_Z + 0.06, 0.042)):
         for row, half in enumerate((1.5, 0.5, 3.5, 3.5, 2.5, 1.5, 0.5)):
             p.box((cx - half * s, y, z + row * s), (cx + half * s, y + 0.01 * sign, z + (row + 1) * s), "r_white")
     b.finish(p, "ExtraSpade", "Spine")
     # The scarf: wound round his neck over the collar, two long ends blown out behind him.
     p = b.part().box((-0.285, -0.27, NECK_Z - 0.02), (0.285, d + 0.05, NECK_Z + 0.055), "r_white")
     p.box((-0.29, d + 0.04, NECK_Z - 0.035), (-0.12, d + 0.07, NECK_Z + 0.045), "r_white_dk")                # the knot
-    for (x0, x1, drop, out) in ((-0.27, -0.14, 0.010, 0.09), (-0.11, 0.02, 0.018, 0.055)):
-        for k in range(7):
+    for (x0, x1, drop, out) in ((-0.27, -0.14, 0.020, 0.062), (-0.11, 0.02, 0.026, 0.045)):
+        for k in range(6):
             y, z = -0.26 - k * out, NECK_Z + 0.045 - k * 0.02 - k * k * drop
             thick = 0.05 + (2 * k + 1) * drop
-            p.box((x0 - k * 0.012, y - out, z - thick), (x1 - k * 0.012, y, z), "r_pilot_dk" if k in (4, 6) else "r_white")
+            p.box((x0 - k * 0.012, y - out, z - thick), (x1 - k * 0.012, y, z), "r_pilot_dk" if k in (3, 5) else "r_white")
     b.finish(p, "ExtraScarf", "Spine")
 
 
@@ -2274,7 +2283,7 @@ def build_orbit(b):
     def at(t):
         return HEAD_Z + t * HEAD
 
-    c_legs(b, {"orbit": ("r_black", "r_black_dk", ("belt",))}, {"orbit": ("t_boot_black", "t_sole", "t_black_dk")})
+    c_legs(b, {"orbit": ("r_black", "r_black_dk", ("belt",))}, {"orbit": ("t_boot_black", "t_sole", "t_black_dk")}, belt="r_black_dk")
     c_tops(b, {"orbit": ("r_coat", "r_coat_dk", ("collar", "cuffs"))})
     c_gloves(b, {"orbit": ("t_black", "t_black_dk")})
     p = b.part().box((-h, -h, at(0)), (h, h, at(1)), "r_black")
@@ -2304,7 +2313,7 @@ def build_orbit(b):
     b.finish(p, "Vest__orbit", "Spine")
     for side, sx in (("L", -1), ("R", 1)):                                                                # the coat's skirt
         cx, w = sx * LEG_X, LEG_W / 2
-        p = b.part().box((cx - sx * (w - 0.005), -w - 0.02, KNEE_Z - 0.0), (cx + sx * (w + 0.02), w + 0.012, HIP_Z + 0.03), "r_coat")
+        p = b.part().box((cx - sx * (w - 0.005), -w - 0.012, KNEE_Z - 0.0), (cx + sx * (w + 0.02), w + 0.012, HIP_Z - 0.01), "r_coat")
         p.box((cx - sx * (w - 0.005), -w - 0.024, KNEE_Z - 0.03), (cx + sx * (w + 0.024), w + 0.016, KNEE_Z + 0.02), "r_coat_dk")
         b.finish(p, "Vest__orbit__Leg" + side, "Leg" + side)
         p = b.part().box((sx * ARM_X - 0.1, -0.1, ARM_Z + ARM_W / 2 + 0.005), (sx * ARM_X + 0.1, 0.1, ARM_Z + ARM_W / 2 + 0.03), "r_green_dk")
@@ -2328,6 +2337,7 @@ def build_orbit(b):
         p.box((cx - a * 0.72, -d - 0.07, cz - c * 0.72), (cx + a * 0.72, -d - 0.064, cz + c * 0.72), "r_white_dk")
     p.box((cx - 0.015, -d - 0.07, cz - 0.015), (cx + 0.015, -d + 0.03, cz + 0.015), "t_steel_dk")
     p.box((cx - 0.03, -d + 0.03, cz - 0.03), (cx + 0.03, -d + 0.07, cz + 0.03), "r_green")
+    p.box((-0.3, -d - 0.045, WAIST_Z + 0.075), (0.3, -d, CHEST_Z + 0.1), "r_coat")                          # the coat's back (his thighs came through, kneeling)
     b.finish(p, "ExtraRadio", "Spine")
 
 
@@ -2337,7 +2347,7 @@ def build_exion_guard(b):
     def at(t):
         return HEAD_Z + t * HEAD
 
-    c_legs(b, {"black": ("c_exion", "c_exion_dk", ("belt", "pads"))}, {"black": ("t_boot_black", "t_sole", "t_white")})
+    c_legs(b, {"black": ("c_exion", "c_exion_dk", ("belt", "pads"))}, {"black": ("t_boot_black", "t_sole", "t_white")}, belt="c_exion_dk")
     c_tops(b, {"black": ("c_exion", "c_exion_dk", ("collar", "cuffs"))})
     c_gloves(b, {"white": ("r_white", "r_white_dk")})
     c_heads(b, {"pale": ("balaclava", "c_knit_black", "t_skin_pale"), "dark": ("balaclava", "c_knit_black", "t_skin_dark")})
@@ -2355,6 +2365,36 @@ def build_exion_guard(b):
     _x1(p, 0.0, d + 0.04, CHEST_Z + 0.2, 0.045, "r_black")
     _x1(p, 0.0, -d - 0.04, CHEST_Z + 0.2, 0.045, "r_black", -1)
     b.finish(p, "Vest__white", "Spine")
+
+
+SETTLED = ("raijin", "ace", "orbit", "exion_guard", "trooper", "deckhand")   # (2026-12-25; the rest were built without it)
+
+
+def settle(b):
+    """Two colours on the same plane flicker as you move (z-fighting). Wherever faces of one body share a plane and
+    overlap, all but the top one sink 2 mm into it: a hat or vest stays over the head or top, a small detail over a big
+    block. Only ever inward, so no body or hitbox grows."""
+    LAYER, STEP = {"Extra": 0, "Hat": 0, "Vest": 1, "Gloves": 1, "Boots": 1}, 0.002
+    faces = []
+    for name, _joint, part in b.parts:
+        if part is None:
+            continue
+        slot = "Extra" if "__" not in name else name.split("__")[0]
+        option = name.split("__")[1] if "__" in name else ""
+        for q, skin in zip(part.quads, part.skins):
+            axis = max(range(3), key=lambda i: abs(q[1][i]))
+            u = [i for i in range(3) if i != axis]
+            lo = [min(c[i] for c in q[0]) for i in u]
+            hi = [max(c[i] for c in q[0]) for i in u]
+            faces.append((LAYER.get(slot, 2), (hi[0] - lo[0]) * (hi[1] - lo[1]), -len(faces), slot, option, skin, axis, q[1][axis], lo, hi, q[0]))
+    groups = {}
+    for f in sorted(faces, key=lambda f: f[:3]):
+        placed = groups.setdefault((f[6], f[7]), [])
+        while any(abs(f[10][0][f[6]] - g[10][0][f[6]]) < STEP * 0.75 and f[5] != g[5] and (f[3] != g[3] or f[4] == g[4])
+                  and all(min(f[9][i], g[9][i]) - max(f[8][i], g[8][i]) > 0.001 for i in (0, 1)) for g in placed):
+            for c in f[10]:
+                c[f[6]] -= f[7] * STEP
+        placed.append(f)
 
 
 BUILDERS = {"scav": build_scav, "pmc": build_pmc, "raider": build_raider, "trader": build_trader,
@@ -2464,13 +2504,16 @@ def main(out_dir=None):
     for a in sys.argv[1:]:
         if a.startswith("out="):
             out_dir = a[4:]
-    global PX_PER_M, TILE, ATLAS, COLS
+    global PX_PER_M, TILE, ATLAS, COLS, UV_INSET
     for name in names:
         # Every character is drawn at twice the pixels (clean, 2026-11-09: the traders first, then the raid's).
         PX_PER_M, TILE, ATLAS = 32, 32, 256
         COLS = ATLAS // TILE
+        UV_INSET = 1 if name in SETTLED else 0
         body = Body(name)
         BUILDERS[name](body)
+        if name in SETTLED:
+            settle(body)
         tex = os.path.join(ROOT, "art_source", "textures", name + ".png")
         px = body.atlas.paint()
         rows = list(reversed(px))   # write_png takes rows bottom-first
