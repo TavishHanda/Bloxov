@@ -7,6 +7,14 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.41.42 (Quest cards)
+The owner (2026-12-25): the record and quests screen "looks super ugly... make it a bit nicer, like the other ones".
+- **Today's three quests are big picture cards** with an EASY, MEDIUM or HARD tag, a progress bar and the pay. Green once done.
+- **Each trader's quests are cards too,** under the trader's face, with a picture of what it's about: the gun, the enemy,
+  the boss, the item or the map.
+- **Your record** shows your character with their level, your numbers in boxes and your trader levels as bars.
+- For devs: faces come from `tools/gen_face_portraits.gd`, screenshots from `tools/record_view.gd`.
+
 ## 0.41.41 (Bloxov's own sounds)
 The owner (2026-12-24): some sounds were "default sounds", make custom Bloxov ones and "let me hear it". These are the 25
 picked (2026-12-25) after three rounds of old against new; eight more are being remade.
@@ -185,6 +193,7 @@ The owner (2026-12-24), four things from playing.
 ## 0.41.23 (Lanterns the right way round)
 The owner (2026-12-23), about the lantern post by the mess tables: "this light in the hideout is like backwards".
 - **The hideout's lantern posts reach out over the floor.** They all pointed the same way before, so some hung over the wall.
+
 ## 0.41.22 (Golden hour)
 The owner (2026-12-23), from test pictures for the Steam page: picked the stronger light and to have it in the game.
 - **Frontlines and the park are at sunset:** a low orange sun, long shadows, cool shade and an orange-to-purple sky
