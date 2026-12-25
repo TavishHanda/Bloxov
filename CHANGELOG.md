@@ -7,13 +7,139 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.41.29 (Bloxov's own sounds)
-The owner (2026-12-24): some sounds were "default sounds", make custom Bloxov ones and "let me hear it". These are the 14
-picked (2026-12-25) after hearing them next to the old ones; 19 more are being remade.
-- **In a raid:** headshots (a steel helmet ringing), armor breaking, a teammate going down (a radio and a hand whistle),
-  grenades bouncing, a key snapping, a locked door, unlocking a door, Riptide's alarm and power switch.
-- **In the hideout:** repairs, START RAID, Ming's box landing, and the robot dog (hello and happy).
+## 0.41.40 (Bloxov's own sounds)
+The owner (2026-12-24): some sounds were "default sounds", make custom Bloxov ones and "let me hear it". These are the 25
+picked (2026-12-25) after three rounds of old against new; eight more are being remade.
+- **Fights:** an empty gun, armor stopping a bullet, armor breaking, bullets hitting metal, grenades bouncing.
+- **Raids:** START RAID, making it out, dying, the result stamp, picking up a valuable, a key snapping, unlocking a door,
+  Riptide's alarm and power switch.
+- **Hideout:** equipping, buying, selling, repairs, Ming's boxes (landing, the light climbing, all three wins), and the
+  robot dog's hello.
+- **Healing has its own sound** (a breath and two drops). It used to borrow the magazine coming out.
 - As loud as the sounds they replace, so nothing is heard from further away.
+
+## 0.41.37 (New Ground)
+The owner asked for an expert look at all three maps' layouts and picked every change from it (2026-12-25, "All seven", plus the
+car park).
+- **Riptide's lighthouse has floors** (owner: "It's just one big ass ladder right now"): five rooms seven metres apart with a
+  stair round the walls, cover in each, a keeper's house beside it and a ladder outside to the balcony.
+- **The park's Drop Tower climbs inside and outside by turns** (owner: "all the fights on there happen on the stairwell and
+  there's not much cover"). Two of the four stages are stairs on the outside; what was stairwell is now a winch hall and a
+  control room. A second way in from beside the coaster, the stuck seats can be walked round, and there's cover on every deck.
+- **Two new ways out of Riptide**, the Harbor Launch and the Freight Line: five of the eight starts always got the same two.
+- **Fairer starts:** the ship's armory is up on B deck and the sick bay down where it was (the tug start was 13 s from it, now
+  26), the tug start has a screen, and Frontlines' west start is 45 m further north, away from the waterfall's safes.
+- **No more dead ends:** second ways up to the ship tower's B deck, the customs hall's roof and the coaster's Lift Hill.
+- **Cover in the park's open north-west** (derailed coaster cars, queue shelters, ticket huts) and at the Main Gate and Flume
+  exits. Two loot crates moved from the staff yard to a broken-down tour bus and some left cars in the empty south car park.
+- **Fixed:** the ladder at the ship's bow came up against a store, and one on the quay behind a container (a playtester).
+- `config/net_version` 71: the maps changed.
+
+## 0.41.36 (Pings)
+The owner (2026-12-25): "pinging for your teammates, I think that's really, really good". Net version 70.
+- **Ping what you're looking at** with the middle mouse button (PING on touch screens, and it can be changed in OPTIONS).
+  Your teammates see it on their screen with your name and how far it is, hear it, and find it on the map.
+- **It knows what you mean:** a place is a blue diamond, loot a yellow square with its name, an enemy a red triangle.
+- **Two quick presses always mean "enemy here"**, for the one who just ran behind that house.
+- **Press on your own ping to take it away.** Places and loot stay 20 seconds, enemies 6.
+- **Fair:** an enemy's ping stays where they were and doesn't follow them, only teammates get it, and pinging a bush looks
+  the same whether someone is in it or not. It works while you're downed too.
+- A new raid tip explains it the first time you have a teammate.
+
+## 0.41.35 (Steady frames)
+The owner (2026-12-24), from a playtester on the park: "when you look on the outside of the map, he gets up to 160 FPS. But
+when he looks at the drop tower... it goes all the way down to 30", and "make the lows higher". Then: Frontlines too.
+- **Only what's in view gets drawn.** The buildings were huge single pieces (up to 200 m), drawn whole if any corner was in
+  view, and again for their shadows. They're cut into chunks when they're imported (`tools/mesh_cutter.gd`), on all three
+  maps, and Frontlines' ground is drawn in squares.
+- **Enemies' guns and backpacks, loot boxes and doors are drawn in one piece per part** instead of up to 11
+  (`scripts/layered.gd`, `tools/gen_layered.gd`), and an extract's dashes and mast in one.
+- Measured at 48 views a map, worst view: the park 801 -> 503 draw calls and 1.40M -> 0.79M triangles, Riptide 758 -> 449 and
+  0.87M -> 0.58M, Frontlines 1,654 -> 743 and 1.12M -> 0.90M.
+- Looks the same (compared picture by picture). Loose bits under half a metre on buildings stop drawing 80 m away.
+  Nothing about how the game plays changed, and enemies stay where they were.
+
+## 0.41.34 (One at a time)
+The owner (2026-12-24): "if theres no cover near them it just makes them run away and dumb", "they kind of tweak out at finding
+cover based on where they're getting shot at", and "if you get pushed by like 3 people back to back to back, it seems too trash".
+- **Cover only when it's close.** With you in range, an enemy goes to cover only if it's about 6 m away or less. With none that
+  close it keeps shooting, moving a few steps between bursts (before, it could run 10 to 20 m away).
+- **Scavs and deckhands miss a lot more while doing that** (45% of their normal hit chance; other enemies 65%).
+- **They come at you one at a time.** While one enemy pushes you the others shoot, hold their corner or flank. When that push is
+  over, the next one waits 4 to 6 seconds. Bosses don't wait, and AI PMCs fighting other AI aren't affected.
+- **Cover has to hide them from where you are now:** they check on the way, while sitting there, and before ducking back in.
+- Under steady fire they sidestep one way, instead of jittering left and right.
+- In the park, an enemy caught in the open goes for a building only if it's within about 25 m when it could shoot you instead.
+- Bug fix: an enemy at the edge of a roof in the park could twitch on the spot without firing while you shot it.
+- Bug fix: enemies picked cover and rooms they couldn't walk to, and stood in the open "in cover".
+
+## 0.41.33 (What killed you)
+From comparing the game with other shooters, with the numbers the owner said yes to (2026-12-25). Net version 69.
+- **The end screen says what killed you:** "Killed by Raider, Reaper, 43 m away." Offline and online.
+- **It also shows your best find** when you get out, and the quest you finished or are closest to finishing.
+- **After your first deaths** it says your stash is safe and that there's a free kit for every raid.
+- **The tutorial is 7 short steps** (was 15): walk, range, gear, trader, war table. The quest board, workbench and truck
+  explain themselves when you open them.
+- **Raid tips are shorter,** and the healing tip shows the moment you're hit instead of waiting its turn.
+- **A downed teammate's name tag says DOWN,** not only in red.
+- **COPY next to your party code,** to send it to a friend.
+- **Viper fires faster:** 240 a minute (was 200). **Mauler:** 15 damage a pellet (was 14).
+- **Crafting makes more ammo:** 30 sniper rounds (was 20), 120 SMG (was 90), 45 shells (was 30).
+- **Season 1 ends April 18, 2027** for now (was March 21); it moves with the Steam launch.
+
+## 0.41.31 (Fair fights online)
+The owner (2026-12-25): "online fairness, that's the most important thing we can do". Net version 68.
+- **What you see is what you hit.** Other players and the AI are drawn at the server's exact time and your shots and knife
+  swings are checked at that same moment. Before, both were a guess that slipped when updates came unevenly.
+- **Other players move smoothly on a shaky connection:** the game waits a little longer (0.1 s, up to 0.25 s) when updates
+  come unevenly, instead of everyone stopping and jumping.
+- **Your ping is shown** next to the player count, and it says "weak connection" when that could cost you a fight.
+- **Nobody can shoot from the far side of a wall** with a changed game: the server checks where a shot starts.
+- **Only your party sees your name.** Strangers in a raid see a call sign from the game's own list (AI PMCs use the same
+  list). The app stores need this unless there are reports and blocks.
+- **Field of view slider** in OPTIONS and the pause menu: 90 to 112 degrees. 112 is what everyone had, so nobody can see
+  more than before, and aiming zooms the same for everyone.
+
+## 0.41.29 (War table)
+The owner (2026-12-24), on the menus and the maps.
+- **The war table is remade** ("it looks like a prototype version"): a painted chart of the region with a photo of each
+  map pinned to its place, and the picked map's file beside it: picture, danger, raid time, players and its bosses.
+- **Queue straight from it.** Online its big button is QUEUE (LEAVE QUEUE with the time waited while you're in it); in PvE
+  it's START RAID.
+- **The raid map shows underground places.** In The Works it only showed the outside map with a rectangle on it. Now it
+  turns into that place's floor plan, with its rooms' names and the stairs up. The same for Riptide's cargo hold, engine
+  room deck and both decks of Site Zero, and Frontlines' bunker (`tools/gen_floor_plans.gd` draws them from the map itself).
+- **The top bar's order makes sense:** MENU, money and SHOP on the left, TRADERS and your character in the middle, and the
+  raid on the right (free kit, PvE/PvP, account, MAP, START RAID).
+- **BUY on skins:** trying on a skin you don't have lights the character up in its rarity's colour and shows its name,
+  price and BUY, which opens the SHOP right at that skin.
+- **Skip box openings:** click, tap, Space, Enter or Escape goes straight to what was inside, on all of Ming's boxes.
+- **Store in the workbench:** a button there puts your stash's materials in it: 10 of each for free, 50 of each with the
+  $150,000 locker (the owner's pick).
+
+## 0.41.28 (Snappier controls and comfort options)
+From comparing the game with other shooters (2026-12-25). The owner said yes to the first line; nothing here changes damage,
+fire rates or how fast you move.
+- **Clicking while you sprint stops the sprint and shoots,** as soon as the gun is up. Before, the click did nothing. Hold
+  sprint and you're running again after the shot.
+- **A click just before the gun is ready counts** (up to 0.12 s early, single-shot guns): fast clicking no longer loses
+  shots. No gun fires faster than its fire rate.
+- **New in OPTIONS, and on the pause menu's CONTROLS page:** aim sensitivity, invert up and down, tap to aim, tap to sprint,
+  and camera shake and head bob off. All start as the game was.
+- **On the computer version: vsync and an FPS limit** (60, 120, 144, 240 or none).
+- **Your game and the server swap positions a steady 20 times a second.** At 60 FPS it was really about 15.
+
+## 0.41.26 (Living room)
+The owner (2026-12-25): "change the hideout to layout C, that living room layout", keeping its lighting, with the lights'
+design from the lantern market, and different carpets and rugs.
+- **The hideout is a living room now** (it was the campfire of 0.41.20): cream plaster and stone over a teal band, terracotta
+  tiles, a tent of cloth over the hall, bookshelves, plants, bunting, and three sofas and two floor cushions round a low table.
+- **Paper lanterns** in six colours on ropes across the hall, down the traders' tunnel, over the mess and on the lamp posts.
+  They glow in their own colours; the room's light stays warm white.
+- **Six new rugs**, each after a real kind: a round braided one by the sofas, a Turkish medallion where you start, a faded blue
+  one under the war table, cream Moroccan ones by the TV and the pillar, striped runners past the traders, green under the mess.
+- **Lights off:** the lanterns go dark, except the one on the low table, which lights the sofas.
+- The campfire and its crackle are gone. Looks only: rooms, traders and stations are where they were.
 
 ## 0.41.25 (Straight in)
 The owner (2026-12-23), about the PLAY button on the web page's loading screen: "do we even need that if we are going to

@@ -44,6 +44,22 @@ func _initialize() -> void:
 			await process_frame
 		root.get_viewport().get_texture().get_image().save_png(out + screen + ".png")
 		print("saved ", out + screen + ".png")
+	# (0.41.24) a locked skin tried on, and BUY taking you to it.
+	hideout.show_screen("characters")
+	Profile.characters["picked"] = true
+	hideout.character_screen.look_at_character("vega")
+	for option: String in Characters.SKINS["vega"]:
+		if WalletRules.skin_locked("vega", option, Characters.owned_skins()):
+			hideout.character_screen.pick_skin(option)
+	for i in 60:
+		await process_frame
+	root.get_viewport().get_texture().get_image().save_png(out + "try_on.png")
+	(hideout.character_screen.find_child("BuySkin", true, false) as Button).pressed.emit()
+	shop._cover.visible = false
+	for i in 130:
+		await process_frame
+	shop._cover.visible = false
+	root.get_viewport().get_texture().get_image().save_png(out + "buy_skin.png")
 	# (0.40.33) each character's showroom picture, after it has idled a moment.
 	hideout.show_screen("characters")
 	var chars := hideout.find_children("*", "CharacterScreen", true, false)

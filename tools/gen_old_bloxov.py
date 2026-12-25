@@ -756,6 +756,10 @@ def glazed(m):
 loot = []        # (name, scene, x, y, z, yaw, table, place)
 extracts = []    # (node name, display name, x, z)
 player_spawns = []
+# Spawns moved after the map was dressed (the map design pass, 2026-12-25, owner approved: Spawn3 was 11 s from the
+# waterfall's safes, everyone else 20 or more). The trees, props and ground are still laid out round the old spot, so
+# nothing else on the map shifts: check by eye that the new one is clear.
+SPAWN_MOVES = {"Spawn3": (8, 145)}
 enemy_spawns = []
 NO_INDOOR_SPAWNS = {"Grocery"}   # rooms full of shelves
 indoor_spawns = []   # (name, x, z, zone, building): AI spawn spots inside buildings, in the middle of ground-floor rooms
@@ -5680,7 +5684,7 @@ def terrain():
     for name, _, x, z in extracts:
         ground_y["extract", name] = ter.lift(x, z)
     for name, x, z in player_spawns:
-        ground_y["player", name] = ter.lift(x, z)
+        ground_y["player", name] = ter.lift(*SPAWN_MOVES.get(name, (x, z)))
     for name, x, z in enemy_spawns:
         ground_y["enemy", name] = ter.lift(x, z)
     for k, m in enumerate(markers):
@@ -7827,6 +7831,7 @@ def write_scene(ter):
                 f"transform = {xform(x, ground_y['extract', name], z)}", f'extract_name = "{title}"', ""]
     out += ['[node name="PlayerSpawns" type="Node3D" parent="."]', ""]
     for name, x, z in player_spawns:
+        x, z = SPAWN_MOVES.get(name, (x, z))
         out += [f'[node name="{name}" type="Marker3D" parent="PlayerSpawns"]',
                 f"transform = {xform(x, ground_y['player', name] + 0.1, z)}", ""]
     out += ['[node name="EnemySpawns" type="Node3D" parent="."]', ""]

@@ -166,6 +166,7 @@ def main():
         "shot_lancer": gun("shot_lancer.wav", 5005, 1.7, .50, .34, .15, 3.0, .10, 700, .03),
         "explosion": explosion(),
         "hit": marker("hit.wav", [1600], [0.0], [60], 5040),
+        "headshot": marker("headshot.wav", [2200], [0.0], [22], 5041),
         "kill": marker("kill.wav", [880, 1320], [0.0, 0.09], [28, 15], 5042),
         "hurt": hurt(), "glass": glass(),
     }

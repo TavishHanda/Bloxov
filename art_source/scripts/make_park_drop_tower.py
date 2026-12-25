@@ -1,8 +1,8 @@
 """The Drop Tower (map 3 art step 2, set-piece): the park's tallest ride and Volt's lookout, seen from everywhere.
 
 A panelled steel column (faded white panels on a concrete plinth, red corner posts, a red ring girder in every stage),
-open decks at 10.5, 21, 31.5 and 42 m on brackets with real rails (0.40.82: the stairs stop at each), four guide rails
-outside the decks and the seat carriage parked on them at 26 m (a yellow frame with shoulder-harness seats all round
+open decks at 10.5, 21, 31.5 and 42 m on brackets with real rails, stairs inside the core and outside it by turns, four
+guide rails outside the decks and the seat carriage stuck on them at 24.5 m (a yellow frame with shoulder-harness seats all round
 its outside, footrests under them, rollers on the rails), the hat at 46 m (a red crown with a hipped top, a beacon mast,
 a row of bulbs round its fascia and a bulb ceiling over the deck, held by four struts from the core's top), and the
 name: a tall DROP ZONE sign on the south and north faces between the decks, boards on the decks' rails and one over the
@@ -92,8 +92,19 @@ def guide_rail(m, row):
     return True
 
 
+def seat_deck(m, row):
+    m.box(row["pos"], row["size"], lambda n, mid, q: "pk_deck_steel" if n[1] > 0.7 else ("pk_steel_grey" if n[1] < -0.7 else "pk_ride_yellow"))
+    return True
+
+
+def lounge_wall(m, row):
+    m.box(row["pos"], row["size"], lambda n, mid, q: "pk_deck_steel" if n[1] > 0.7 else "pk_ride_red")
+    return True
+
+
 STYLES = dict(park_works.STYLES)
-STYLES |= {"guide_rail": guide_rail, "deck": deck_row, "rail": rail_row, "seat_ring": seat_ring, "drop_hat": hat, "drop_base": drop_base}
+STYLES |= {"guide_rail": guide_rail, "deck": deck_row, "rail": rail_row, "seat_ring": seat_ring, "seat_deck": seat_deck, "lounge_wall": lounge_wall,
+           "platform": deck_row, "drop_hat": hat, "drop_base": drop_base}
 
 
 def _wall_hook(m, row):
@@ -133,8 +144,8 @@ def girders(m):
 
 
 def carriage(m):
-    """Seats all round the parked carriage (the seat ring, 26 - 27.2 m): back, pan, shoulder harness, footrest."""
-    y0 = 26.0
+    """Seats all round the stuck carriage (the seat ring, a walkway behind it at 24.5 m): back, pan, shoulder harness, footrest."""
+    y0 = 24.32
     ox, oz = 9.3, 12.0         # the ring's outside
     sides = [((1, 0, 0), ox, (0, 0, 1), oz), ((-1, 0, 0), ox, (0, 0, 1), oz),
              ((0, 0, 1), oz, (1, 0, 0), ox), ((0, 0, -1), oz, (1, 0, 0), ox)]
@@ -155,9 +166,9 @@ def carriage(m):
         # the carriage's top frame: a yellow cap on the ring with a light row; its rollers either side of the rail
         q = (n[0] * (at + 0.02), y0 + 1.32, n[2] * (at + 0.02))
         m.box(q, (0.06, 0.24, 2 * hw) if n[0] else (2 * hw, 0.24, 0.06), mat("pk_bulbs"))
-        inner = at - (1.2 if n[0] else 1.1)
+        inner = at - (1.7 if n[0] else 1.5)
         for e in (-0.32, 0.32):
-            for y in (0.25, 0.95):
+            for y in (-0.25,):
                 m.box((n[0] * (inner - 0.1) + a[0] * e, y0 + y, n[2] * (inner - 0.1) + a[2] * e), (0.24, 0.3, 0.24), mat("pk_iron"))
 
 

@@ -27,7 +27,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bake_light                                  # noqa: E402
-import hideout_campfire as campfire                 # noqa: E402
+import hideout_living_room as living_room           # noqa: E402
 import make_building as mb                         # noqa: E402
 
 NAME = "hideout"
@@ -204,7 +204,7 @@ def paint_bk_ground(rng):
 
 
 mb.KIT["bk_ground"] = paint_bk_ground
-campfire.paint(mb)                                 # (0.41.20: the campfire look paints the rock, floor and concrete)
+living_room.paint(mb)                              # (0.41.26: the living room look paints the rock, floor and concrete)
 
 
 # The hangout's lounge (0.25.23, owner: "I like the colour but it looks so flat"): painted corrugated tin, worn
@@ -2224,7 +2224,7 @@ def quarters(ctx):
                 b.box((x + rng.uniform(-0.4, 0.4), 0.784 + c * 0.001, z + rng.uniform(-0.1, 0.1)), (0.06, 0.004, 0.09),
                       yaw=rng.uniform(0, 180), style=mb._solid("bone"))
             KICKS.append((x - 0.6, 0.78, z, 0.0, 3, KICK_COLOURS["green"]))
-    # The corner: a couch facing an old TV on crates against the wall, a crate for a table (its rug: hideout_campfire.py).
+    # The corner: a couch facing an old TV on crates against the wall, a crate for a table (its rug: hideout_living_room.py).
     zc = mz + 5.2
     cx = -1.5
     b.box((cx, 0.22, zc), (0.85, 0.44, 2.1), style=mb._nb("hd_canvas"))                # seat
@@ -2851,15 +2851,19 @@ def string_lights(b, a, c, sag=0.6, every=1.4, strength=0.4, reach=2.6):
         prev = p
 
 
-def work_lamp(b, x, z, strength=1.1, reach=3.0, y0=0.0):
+def work_lamp(ctx, x, z, strength=1.1, reach=3.0, y0=0.0, k=0):
     """A lantern on a post (0.41.20: they were yellow work lamps on tripods)."""
-    campfire.lantern_post(sys.modules[__name__], b, x, z, strength, reach, y0)
+    living_room.lantern_post(sys.modules[__name__], ctx, x, z, strength, reach, y0, k)
 
 
 def lamps(ctx):
     b = ctx.b
     for a0, a1, y in LAY.strings:                                      # strings of bulbs across the hall
-        string_lights(b, wall_at(y, math.radians(a0)), wall_at(y, math.radians(a1)), sag=1.0, every=1.8, strength=0.3)
+        ends = wall_at(y, math.radians(a0)), wall_at(y, math.radians(a1))
+        if SHAPE == "mix":                                             # (0.41.26: paper lanterns hang there instead)
+            living_room.string_light(sys.modules[__name__], *ends, sag=1.0, every=1.8, strength=0.3)
+        else:
+            string_lights(b, *ends, sag=1.0, every=1.8, strength=0.3)
     for bid, o, t, n, w, depth, y0, kind in LAY.bays:                  # a bare bulb over every bay
         F = Frame(o, t, n, y0)
         p = F.P(depth * 0.55, 2.45, 0.0)                               # (0.22.0: low enough to head when you jump)
@@ -2876,8 +2880,8 @@ def lamps(ctx):
         pipe(b, (tx, 7.5, tz), (tx, LAY.crown + 0.5, tz), "bk_cable", 0.025)
     if SHAPE != "cave":
         LIFE["dust"] = (LAY.war_table[0], 3.0, LAY.war_table[1])     # (0.28.5: dust drifting in the lamps' light)
-    for x, z, s, r in LAY.work_lamps:
-        work_lamp(b, x, z, s, r, base_y(x, z))
+    for k, (x, z, s, r) in enumerate(LAY.work_lamps):
+        work_lamp(ctx, x, z, s, r, base_y(x, z), k)
     for t in LAY.tunnels:                                              # bulbs down each tunnel's crown
         every = 7.0 if t.name == "range" else 4.6
         a = t.a0 + 2.0
@@ -2892,6 +2896,9 @@ def lamps(ctx):
 def dress(ctx):
     L = LAY
     LAMPS.clear()
+    living_room.forget()
+    if SHAPE == "mix":
+        L.mats = ("bk_band", "bk_rock", 2.2, "bk_ground")              # (0.41.26: the teal band runs round the hall too)
     LIFE.clear()
     TRADER_SPOTS.clear()
     HANG_SIGNS.clear()
@@ -2922,7 +2929,7 @@ def dress(ctx):
         hangout(ctx)
     lamps(ctx)
     if SHAPE == "mix":
-        campfire.dress(sys.modules[__name__], ctx)
+        living_room.dress(sys.modules[__name__], ctx)
 
 
 def decals(rng):
@@ -2987,8 +2994,7 @@ def decals(rng):
     a.add("neon_bar", 36, 10, neon_bar)
     a.add("dartboard", 96, 96, dartboard)
     a.add("map", 92, 56, bloxov_map)
-    for name, cols in campfire.RUGS.items():
-        a.add(name, 64, 64, campfire.rug_painter(*cols))
+    living_room.add_decals(a)
     return a
 
 
@@ -2998,7 +3004,7 @@ def lamp_light(points, normals, lo, hi):
     L = np.array([l[:3] for l in LAMPS])
     S = np.array([l[3] for l in LAMPS])
     R = np.array([l[4] for l in LAMPS])
-    C = campfire.lamp_colours(LAMPS)
+    C = living_room.lamp_colours(LAMPS)
     out = np.zeros((len(points), 3))
     for k, (p, n) in enumerate(zip(points, normals)):
         o = np.array(p) + np.array(n) * 0.03
@@ -3021,7 +3027,7 @@ def lamp_light(points, normals, lo, hi):
 
 
 def lamp_shade(v):
-    return campfire.shade(v)
+    return living_room.shade(v)
 
 
 # ------------------------------------------------------------------------------------------------ output
@@ -3085,7 +3091,7 @@ def seats():
         for x, y, z, yaw in H.seat_list:
             p = H.w((x, y, z))
             out.append((p[0], round(p[1], 3), p[2], yaw + H.turn))
-    return out + campfire.seat_rows()                                   # (last: PetPaths names the seats by number)
+    return out + living_room.seat_rows()                                   # (last: PetPaths names the seats by number)
 
 
 def cloth_rows():
@@ -3212,11 +3218,11 @@ def write_level(rows):
             f.write('\n[node name="Life" type="Node3D" parent="."]\nscript = ExtResource("7_life")\n')
             for key in sorted(LIFE):
                 f.write('metadata/%s = Vector3(%g, %g, %g)\n' % ((key,) + tuple(round(v, 3) for v in LIFE[key])))
-        if campfire.FIRES:
+        if living_room.LANTERNS:
             f.write('\n[node name="Glow" type="Node3D" parent="."]\nscript = ExtResource("9_glow")\n'
-                    'data = PackedFloat32Array(%s)\nfires = PackedVector3Array(%s)\n'
-                    % (", ".join("%g" % round(v, 3) for row in campfire.glow_rows(sys.modules[__name__], DARK_GLOWS) for v in row),
-                       ", ".join("%g, %g, %g" % tuple(round(v, 3) for v in p) for p in campfire.FIRES)))
+                    'data = PackedFloat32Array(%s)\nstay_lit = PackedVector3Array(%s)\n'
+                    % (", ".join("%g" % round(v, 3) for row in living_room.glow_rows(sys.modules[__name__], DARK_GLOWS) for v in row),
+                       ", ".join("%g, %g, %g" % tuple(round(v, 3) for v in p) for p in living_room.TABLES)))
         if LAY.hang:
             jx, jz = LAY.hang.jukebox
             f.write('\n[node name="Hangout" type="Marker3D" parent="."]\n'

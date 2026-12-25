@@ -929,7 +929,7 @@ def deck_style(m, row, top="rip_deck", under="rip_steel_in"):
     return style
 
 
-def stair_flight(m, row, tread="rip_deck", riser="rip_steel_in", stringers=True):
+def stair_flight(m, row, tread="rip_deck", riser="rip_steel_in", stringers=True, under="rip_iron"):
     """A gray-box ramp drawn as a flight of stairs, as Frontlines does (0.40.55, owner: "a lot more of the ramps ...
     textured as stairs ... keep them as a smooth movement"). People still walk the smooth ramp: each tread sits where
     the ramp passes through its middle, so feet are never more than half a step off. Yellow nosings, paler risers, a
@@ -958,7 +958,7 @@ def stair_flight(m, row, tread="rip_deck", riser="rip_steel_in", stringers=True)
         quad((a0, y), (a0 + nose, y), (0.0, 1.0, 0.0), "rip_yellow")
         quad((a0 + nose, y), (a0 + tread_d, y), (0.0, 1.0, 0.0), tread)
     # the underside, along the slope
-    m.box(c, s, lambda nn, mid, q: "rip_iron" if nn[1] < -0.5 else None, yaw=yaw, pitch=pitch)
+    m.box(c, s, lambda nn, mid, q: under if nn[1] < -0.5 else None, yaw=yaw, pitch=pitch)
     for side in (-1, 1):
         at = [v_add(c, mb.rot((side * (s[0] / 2 - 0.03), 0.3, t * s[2]), yaw, pitch)) for t in (-0.3, 0.0, 0.3)]
         if not stringers or all(m.inside(p) for p in at):         # (up against a wall: nothing to see)
@@ -1678,9 +1678,9 @@ T_STAIR = (6.0, 14.0, -14.0, 0.0)
 # (0.36.19 layout) The rooms of each floor: north-west, north-east, the hall down from the stairs (main deck and
 # B deck), and south of the corridor: south-west, the middle, south-east. Signs over the doors read these.
 ROOM_NAMES = [
-    {"nw": "STORES", "ne": "ARMORY", "hall": "STAIRS", "sw": "WORKSHOP", "sm": "WORKSHOP", "se": "BOSUN"},
+    {"nw": "STORES", "ne": "SICK BAY", "hall": "STAIRS", "sw": "WORKSHOP", "sm": "WORKSHOP", "se": "BOSUN"},
     {"nw": "MESS", "ne": "GALLEY", "sw": "BUNK ROOM", "sm": "LOUNGE", "se": "WASHROOM"},
-    {"nw": "SICK BAY", "ne": "OFFICE", "hall": "STAIRS", "sw": "CHIEF", "sm": "CAPTAIN", "se": "MEETING ROOM"},
+    {"nw": "ARMORY", "ne": "OFFICE", "hall": "STAIRS", "sw": "CHIEF", "sm": "CAPTAIN", "se": "MEETING ROOM"},
     {"nw": "BRIDGE", "ne": "BRIDGE", "sw": "CHART ROOM", "sm": "RADIO ROOM", "se": "SWITCHBOARD"},
 ]
 T_HALL_FLOORS = (0, 2)                  # (the floors whose stairs land at their north end: a hall x 3..6 down to the corridor)
@@ -1718,10 +1718,10 @@ def t_room(x, z, f=None):
 def t_wall_mat(f, room):
     if room == "out":
         return "rip_white" if f >= 0 else "rip_steel_in"
-    if room == "stair" or f <= 0 or f == 4:
-        return "rip_steel_in"
-    if f == 2 and room == "nw":
+    if f == 0 and room == "ne":             # (the sick bay)
         return "rip_panel_g"
+    if room == "stair" or f <= 0 or f == 4 or (f == 2 and room == "nw"):
+        return "rip_steel_in"
     return "rip_panel"
 
 

@@ -51,7 +51,7 @@ BUILDINGS = {
     "signalhut": ([(-2.0, 8.0, -129.2, -124.0)], "rs_block_grey", "rip_panel", "rq_conc", "rip_ceiling", None),
     "wheelhouse": ([(61.5, 67.5, -123.0, -117.0)], "rip_white", "rip_panel", "rip_wood", "rip_ceiling", None),
     # (art pass 5) the bosun's hut on the forecastle
-    "bosun": ([(44.0, 52.0, -102.0, -95.0)], "rip_white", "rip_steel_in", "rip_deck", "rip_steel_in", None),
+    "bosun": ([(44.0, 52.0, -99.0, -92.0)], "rip_white", "rip_steel_in", "rip_deck", "rip_steel_in", None),
 }
 TOPS = {"grainstore": SHORE + 8.0, "headhouse": 34.0, "fabshed": SHORE + 12.0, "workshop": SHORE + 5.0,
         "tshed1": SHORE + 7.0, "tshed2": SHORE + 7.0, "tshed3": SHORE + 7.0, "weighbridge": SHORE + 4.0,
@@ -214,6 +214,11 @@ def boat_piece(m, row):
     y0 = c[1] - s[1] / 2
     if kind == "tug_house":
         m.box(c, s, lambda n, mid, q: None if n[1] < -0.7 else ("rip_roof" if n[1] > 0.7 else "rip_white"))
+        for f in (-0.31, 0.0, 0.31):             # dark panes along each long side, two at each end
+            for sg in (-1, 1):
+                m.box((c[0] + f * s[0], y0 + s[1] * 0.68, c[2] + sg * (s[2] / 2 + 0.01)), (s[0] * 0.24, 0.6, 0.02), mat("rip_boot"), cull=False)
+                if f:
+                    m.box((c[0] + sg * (s[0] / 2 + 0.01), y0 + s[1] * 0.68, c[2] + f * 0.8 * s[2]), (0.02, 0.6, s[2] * 0.36), mat("rip_boot"), cull=False)
         return
     if kind == "canopy":
         m.box(c, s, lambda n, mid, q: "rip_roof" if n[1] > 0.7 else "rip_iron")

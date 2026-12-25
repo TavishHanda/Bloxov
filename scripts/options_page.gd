@@ -21,6 +21,7 @@ static func build(body: VBoxContainer, on_replay := Callable()) -> void:
 		_slider(body, GameSettings.MIX_NAMES[key], float(GameSettings.mix[key]), 0.0, 1.0,
 			func(v: float) -> void: GameSettings.set_mix(key, v), "%d%%", 100.0)
 	_slider(body, "Mouse sensitivity", GameSettings.sensitivity, 0.1, 3.0, func(v: float) -> void: GameSettings.set_sensitivity(v), "%.2fx", 1.0)
+	build_comfort(body)
 	var row := _row(body, "Graphics")
 	for quality in GameSettings.GRAPHICS_NAMES.size():
 		var button := Button.new()
@@ -40,6 +41,12 @@ static func build(body: VBoxContainer, on_replay := Callable()) -> void:
 		var full := _toggle(body, "Full screen (F11)", GameSettings.fullscreen, GameSettings.set_fullscreen)
 		full.name = "Fullscreen"
 		full.add_to_group("fullscreen_toggle")
+		_toggle(body, "Vsync (no tearing)", GameSettings.vsync, func(on: bool) -> void: GameSettings.set_vsync(on))
+		var limit := _small_button(_row(body, "FPS limit"), "MaxFps", _fps_text())
+		limit.pressed.connect(func() -> void:
+			var at := GameSettings.MAX_FPS_CHOICES.find(GameSettings.max_fps)
+			GameSettings.set_max_fps(GameSettings.MAX_FPS_CHOICES[(at + 1) % GameSettings.MAX_FPS_CHOICES.size()])
+			limit.text = _fps_text())
 	_toggle(body, "Damage numbers", GameSettings.damage_numbers, func(on: bool) -> void: GameSettings.set_damage_numbers(on))
 	_toggle(body, "Arm bob", GameSettings.arm_bob, func(on: bool) -> void: GameSettings.set_arm_bob(on))
 	_toggle(body, "Lean: tap to toggle (off: hold)", GameSettings.lean_toggle, func(on: bool) -> void: GameSettings.set_lean_toggle(on))
@@ -81,6 +88,21 @@ static func _about_rows(body: VBoxContainer) -> void:
 			var opening := not words.visible
 			for other: Label in pages.values():
 				other.visible = other == words and opening)
+
+
+## Comfort and control options (0.41.28): in OPTIONS, and on the pause menu's CONTROLS page so they can be tried in a raid.
+static func build_comfort(body: VBoxContainer) -> void:
+	_slider(body, "Aim sensitivity", GameSettings.aim_sensitivity, 0.1, 3.0, func(v: float) -> void: GameSettings.set_aim_sensitivity(v), "%.2fx", 1.0)
+	_slider(body, "Field of view", GameSettings.fov, GameSettings.FOV_MIN, GameSettings.FOV_MAX, func(v: float) -> void: GameSettings.set_fov(v), "%.0f°", 1.0)
+	_toggle(body, "Invert up and down", GameSettings.invert_y, func(on: bool) -> void: GameSettings.set_invert_y(on))
+	if not GameSettings.is_phone():
+		_toggle(body, "Aim: tap to toggle (off: hold)", GameSettings.aim_toggle, func(on: bool) -> void: GameSettings.set_aim_toggle(on)).name = "AimToggle"
+		_toggle(body, "Sprint: tap to toggle (off: hold)", GameSettings.sprint_toggle, func(on: bool) -> void: GameSettings.set_sprint_toggle(on)).name = "SprintToggle"
+	_toggle(body, "Camera shake and head bob", GameSettings.camera_motion, func(on: bool) -> void: GameSettings.set_camera_motion(on)).name = "CameraMotion"
+
+
+static func _fps_text() -> String:
+	return "NO LIMIT" if GameSettings.max_fps <= 0 else "%d FPS" % GameSettings.max_fps
 
 
 ## Save backup (0.25.5): SAVE TO FILE downloads the whole save; LOAD FROM FILE reads one, says what's in it and asks
@@ -135,8 +157,9 @@ static func _backup_rows(body: VBoxContainer) -> void:
 		show_note.call(""))
 
 
-## Just the key list (the raid's pause menu opens it with its KEYS button).
+## The control options and the key list (the raid's pause menu opens it with its CONTROLS button).
 static func build_keys(body: VBoxContainer) -> void:
+	build_comfort(body)
 	_key_rows(body)
 
 

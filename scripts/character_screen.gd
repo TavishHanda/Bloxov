@@ -32,6 +32,12 @@ var _skins_title: Label
 ## A shop skin being tried on (not owned), or "".
 var _preview_skin := ""
 var _needs: VBoxContainer
+## (0.41.24, owner: "a little buy option that takes you to the shop") The skin being tried on: its rarity's light behind
+## the character, and a card under the picture with its name, its price and BUY.
+var _stage: PanelContainer
+var _stage_glow: PanelContainer
+var _offer: PanelContainer
+var _offer_box: VBoxContainer
 ## The upgrade points' own menu (SkillTree), over this screen.
 var tree: SkillTree
 
@@ -103,11 +109,27 @@ func _init(menu: Node) -> void:
 	middle.add_child(top)
 	var stage := PanelContainer.new()
 	stage.add_theme_stylebox_override("panel", UiKit.box(Color("15171a"), Color.BLACK, 3, 3))
-	stage.add_child(UiKit.glow(HudStyle.BRASS, 0.3, Vector2(0.5, 0.6)))
+	_stage_glow = PanelContainer.new()
+	_stage_glow.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	_stage_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(_stage_glow)
 	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	preview = CharacterPreview.new()
-	preview.custom_minimum_size = Vector2(240, 280)
-	stage.add_child(preview)
+	preview.custom_minimum_size = Vector2(240, 228)
+	preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	# (the BUY card under the picture, not over it: you see the whole skin)
+	var shown := VBoxContainer.new()
+	shown.add_theme_constant_override("separation", 0)
+	shown.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(shown)
+	shown.add_child(preview)
+	_stage = stage
+	_offer = PanelContainer.new()
+	_offer.name = "Offer"
+	_offer.visible = false
+	shown.add_child(_offer)
+	_offer_box = UiKit.margin(_offer, 8)
+	_offer_box.add_theme_constant_override("separation", 5)
 	# (0.40.33) the left column: the character big, then their skins (or what unlocking them needs) under it.
 	var showroom := VBoxContainer.new()
 	showroom.custom_minimum_size = Vector2(270, 0)
@@ -324,6 +346,7 @@ func refresh() -> void:
 	_banner.visible = not picked
 	var skin := Characters.skin_of(state, showing)
 	preview.show_character(showing, _preview_skin if _preview_skin != "" else skin)
+	_fill_offer()
 	for child in _skins.get_children():
 		child.queue_free()
 	for option: String in Characters.SKINS[showing]:
@@ -483,19 +506,64 @@ func _held() -> Dictionary:
 func pick_skin(skin: String) -> void:
 	if not _unlocked(showing):
 		return
-	var id := WalletRules.skin_id(showing, skin)
 	if WalletRules.skin_locked(showing, skin, Characters.owned_skins()):
-		# A shop skin not owned: shown on the model to try on, with where to get it.
+		# A shop skin not owned: shown on the model to try on, with a BUY card.
 		_preview_skin = skin
 		refresh()
-		var item: Dictionary = WalletRules.SHOP[id]
-		var price := WalletRules.price_of(id)
-		_status.text = "%s %s: %s in the SHOP" % [WalletRules.RARITY[item["rarity"]]["name"], item["name"],
-			"%d tokens" % int(price["tokens"]) if price.has("tokens") else "%d gems" % int(price["gems"])]
+		UISounds.play(self, UISounds.BOX_STEP, -14.0)
+		_show_off()
 		return
 	_preview_skin = ""
 	Profile.characters.get_or_add("skins", {})[showing] = skin
 	_changed()
+
+
+## The light behind the character, and the BUY card while a skin that isn't owned is tried on.
+func _fill_offer() -> void:
+	UiKit.clear(_stage_glow)
+	_offer.visible = _preview_skin != ""
+	_stage.custom_minimum_size.y = 318.0 if _unlocked(showing) else 280.0   # (room for the card, so nothing jumps when it shows)
+	if _preview_skin == "":
+		_stage_glow.add_child(UiKit.glow(HudStyle.BRASS, 0.3, Vector2(0.5, 0.6)))
+		return
+	var id := WalletRules.skin_id(showing, _preview_skin)
+	var item: Dictionary = WalletRules.SHOP[id]
+	var rarity: Dictionary = WalletRules.RARITY[item["rarity"]]
+	var color: Color = rarity["color"]
+	_stage_glow.add_child(UiKit.glow(color, 0.75, Vector2(0.5, 0.5)))
+	_offer.add_theme_stylebox_override("panel", UiKit.box(Color(0.06, 0.065, 0.075, 0.94), color, 2, 2))
+	UiKit.clear(_offer_box)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	_offer_box.add_child(head)
+	var title := UiKit.note(str(item["name"]).to_upper(), HudStyle.INK)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	head.add_child(UiKit.tag(str(rarity["name"]), color))
+	var price := WalletRules.price_of(id)
+	var gems := price.has("gems")
+	var buy := UiKit.icon_button("BUY  %d" % int(price["gems"] if gems else price["tokens"]), "gem" if gems else "token",
+		UiKit.GEM_BRIGHT if gems else UiKit.TOKEN_TEAL, 30, 2)
+	buy.name = "BuySkin"
+	buy.tooltip_text = "Open it in the SHOP (%s)" % ("gems" if gems else "tokens")
+	buy.pressed.connect(func() -> void: buy_skin(id))
+	_offer_box.add_child(buy)
+
+
+## Trying one on: the character pops, a shine runs over them and the card slides up. Once, not on a loop.
+func _show_off() -> void:
+	preview.pivot_offset = preview.size * Vector2(0.5, 0.7)
+	var tween := create_tween().set_parallel()
+	tween.tween_property(preview, "scale", Vector2.ONE, 0.35).from(Vector2.ONE * 0.9).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(preview, "modulate", Color.WHITE, 0.4).from(Color(1.9, 1.9, 1.9))
+	tween.tween_property(_stage_glow, "modulate", Color.WHITE, 0.7).from(Color(2.2, 2.2, 2.2))
+	tween.tween_property(_offer, "modulate:a", 1.0, 0.25).from(0.0)
+
+
+## BUY: the shop, with this skin in view.
+func buy_skin(id: String) -> void:
+	hideout.show_screen("shop")
+	hideout.shop_screen.open_skin(id)
 
 
 func spend(key: String) -> void:

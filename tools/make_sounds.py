@@ -13,11 +13,12 @@ OUT = Path(__file__).resolve().parent.parent / "audio"
 # Remade at full quality (0.40.42): tools/make_hifi_sounds.py owns these files now, so this script writes its versions to
 # art_source/sounds/, which the remakes are built on.
 REMADE = {"shot.wav", "shot_pistol.wav", "shot_wasp.wav", "shot_mauler.wav", "shot_lancer.wav", "explosion.wav",
-          "glass.wav", "hurt.wav", "hit.wav", "kill.wav"}
-# Replaced by Bloxov's own (0.41.29): tools/make_bloxov_sounds.py owns these, so this script leaves them alone.
-CUSTOM = {"headshot.wav", "alert.wav", "ui/repair.wav", "ui/start.wav", "world/gear_break.wav", "world/key_break.wav",
-          "world/grenade_bounce.wav", "world/locked.wav", "world/unlock.wav", "world/alarm.wav", "world/power_on.wav",
-          "world/pet_beep.wav", "world/pet_hum.wav"}
+          "glass.wav", "hurt.wav", "hit.wav", "headshot.wav", "kill.wav"}
+# Replaced by Bloxov's own (0.41.40): tools/make_bloxov_sounds.py owns these files, so this script leaves them alone.
+CUSTOM = {"empty.wav", "sell.wav", "ui/equip.wav", "ui/buy.wav", "ui/box.wav", "ui/start.wav", "ui/extracted.wav",
+          "ui/died.wav", "ui/repair.wav", "world/armor_hit.wav", "world/gear_break.wav", "world/key_break.wav",
+          "world/grenade_bounce.wav", "world/impact_metal.wav", "world/unlock.wav", "world/alarm.wav", "world/power_on.wav",
+          "world/pet_beep.wav"}
 BEFORE = OUT.parent / "art_source" / "sounds"
 random.seed(1)
 
@@ -1385,32 +1386,6 @@ def bag_hit():
     return _lowpass(_mix(thump, rattle, 0.03), 0.45)
 
 
-def campfire():
-    """The hideout's campfire (0.41.20): a low soft roar with snaps and pops at random, a 9 s loop."""
-    n = length(9.5)
-    low, air = noise(n, 0.96), _highpass(noise(n, 0.7), 0.7)
-    out = []
-    for i in range(n):
-        t = i / RATE
-        breath = 0.75 + 0.15 * math.sin(2 * math.pi * t / 4.5) + 0.10 * math.sin(2 * math.pi * t / 1.8 + 1.0)
-        out.append((low[i] * 1.6 + air[i] * 0.05) * breath)
-    t = 0.05
-    while t < 9.3:
-        big = random.random() < 0.18
-        snap_ = _highpass(noise(length(0.05 if big else 0.018), 0.15), 0.6)
-        at, gain = int(t * RATE), random.uniform(0.55, 0.95) if big else random.uniform(0.1, 0.4)
-        for i, v in enumerate(snap_):
-            if at + i < n:
-                out[at + i] += v * gain * math.exp(-i / RATE * (70 if big else 220))
-        t += random.expovariate(9.0)
-    return _seamless(out, 0.5)
-
-
-def main_campfire():
-    (OUT / "world").mkdir(exist_ok=True)
-    write("world/campfire.wav", campfire())
-
-
 def main_lively():
     (OUT / "world").mkdir(exist_ok=True)
     for name, fn in (("shell_far", shell_far), ("grit", grit), ("pipe_knock", pipe_knock), ("generator", generator),
@@ -1654,4 +1629,3 @@ if __name__ == "__main__":
     main_meds()
     main_raid_air()
     main_pets()
-    main_campfire()

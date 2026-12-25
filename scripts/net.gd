@@ -68,6 +68,8 @@ signal door_state(id: String, state: int)
 signal lid_moved(id: String, open: bool)
 ## Someone else in the raid threw a grenade (0.14.5): show it (the server's copy does the damage).
 signal grenade_seen(from: Vector3, vel: Vector3)
+## A teammate pinged something (PingHUD.Kind; `target`: a container's id, or "").
+signal marked(peer: int, kind: int, pos: Vector3, target: String)
 ## Someone else in the raid fired (0.15.28): play their shot and show the tracer (`end`: where it stopped).
 signal player_fired(peer: int, from: Vector3, end: Vector3, weapon: String, suppressed: bool)
 ## Downed (0.9.2): a teammate started or stopped holding F on us; they finished (we're back up).
@@ -208,10 +210,26 @@ var hideout_acts := []
 ## How often our hideout position goes out while a party mate could see it (a walk round needs far fewer than a raid).
 const HIDEOUT_SEND_RATE := 10.0
 var states_msec := 0
-## Server clock (seconds) of the last states update, and our clock when it arrived: lets shots say what moment
-## of the raid we were looking at when we fired (the server checks hits against that moment).
-var _server_time := 0.0
-var _server_time_at := 0.0
+## The moment of the raid (server clock) we're looking at: everyone is drawn there, and shots say it, so the server checks
+## hits against what we saw.
+var _clock := NetClock.new()
+## The server time of the last update, and of each player's own state in it (peer -> seconds).
+var states_time := 0.0
+var state_times := {}
+## Round trip to the server in ms (-1 = not measured yet), and when we ask next.
+var ping_ms := -1
+var _ping_left := 0.0
+const PING_EVERY := 2.0
+## Teammates' pings (PingHUD, which this file can't name): how many kinds there are, and how far off one can be (m).
+const MARK_KINDS := 4
+const MARK_REACH := 330.0
+## Shown as a weak connection: a ping over this (ms), updates this uneven (s), or none for this long (s).
+const WEAK_PING := 200
+const WEAK_LATE := 0.15
+const WEAK_SILENCE := 1.0
+## Server: when each player's state came in, and the pings they've told us in this raid (peer -> [how many, sum, worst]).
+var _state_times := {}
+var _pings := {}
 ## In a raid: every living scav/Raider as the server last sent them (RaidWorld.enemy_states), and when.
 var enemies: Array = []
 var enemies_msec := 0
@@ -569,6 +587,7 @@ func _state(state: Array) -> void:
 		_died_loading.erase(peer)
 		_forced_dead.rpc_id(peer)
 	_player_states[peer] = state
+	_state_times[peer] = _now()
 	if not state[4] & Hitbox.FLAG_DEAD:
 		_player_kills.erase(peer)
 	if accounts != null:
@@ -577,7 +596,6 @@ func _state(state: Array) -> void:
 		elif state[4] & Hitbox.FLAG_EXTRACTED and not old_flags & Hitbox.FLAG_EXTRACTED:
 			accounts.extracted(peer, String(_in_extract.get(peer, [""])[0]))
 	if world != null:
-		world.record(peer, state, _now())
 		world.update_proxy(peer, state)
 	if state[4] & Hitbox.FLAG_DEAD and not was_dead:
 		# (downed first: they bleed out for up to 30 s)
@@ -751,7 +769,7 @@ func _shot(from: Vector3, dirs: PackedVector3Array, weapon: String, view_time: f
 		return
 	if (world == null or me[4] & OUT_OF_FIGHT or stats.get("kind") != "weapon"
 			or from.distance_to(me[0] + Vector3(0, 1.4, 0)) > 2.5 or dirs.is_empty() or dirs.size() > int(stats.get("pellets", 1))
-			or not _spend_shot(peer, float(stats.get("rpm", 600)))):
+			or not world.can_shoot_from(me, from) or not _spend_shot(peer, float(stats.get("rpm", 600)))):
 		return
 	# Only a gun they carry, and only with rounds they have (0.25.1).
 	var carried: Dictionary = _carried.get(peer, {})
@@ -870,10 +888,28 @@ func _player_gear(peer: int, worn: Array) -> void:
 ## Tells everyone in raid `raid_id` that `victim` died, and who killed them (0 = nobody got the credit).
 ## An AI PMC (0.36.2) is named instead: `bot_killer` killed them, or the victim was the bot `bot_victim` (victim 0).
 func _tell_kill_feed(raid_id: int, killer: int, victim: int, bot_killer := "", bot_victim := "") -> void:
-	var killer_name: String = matchmaker.players[killer]["name"] if matchmaker.players.has(killer) else bot_killer
-	var victim_name: String = bot_victim if bot_victim != "" else (matchmaker.players[victim]["name"] if matchmaker.players.has(victim) else "PMC")
+	var raid: Dictionary = matchmaker.raids.get(raid_id, {})
 	for peer in _raid_peers(raid_id):
+		var killer_name: String = _name_for(raid, peer, killer) if matchmaker.players.has(killer) else bot_killer
+		var victim_name: String = bot_victim if bot_victim != "" else (_name_for(raid, peer, victim) if matchmaker.players.has(victim) else "PMC")
 		_kill_feed_line.rpc_id(peer, killer_name, victim_name, peer == killer, peer == victim)
+
+
+## What `viewer` sees `peer` called in their raid: the real name for themselves and their team, the raid's call sign for
+## anyone else (names are written by players: showing them to strangers would need reports and blocks, docs/STORE_RULES.md).
+func _name_for(raid: Dictionary, viewer: int, peer: int) -> String:
+	var teams: Dictionary = raid.get("teams", {})
+	if peer == viewer or (teams.has(peer) and teams.get(viewer) == teams[peer]):
+		return matchmaker.players[peer]["name"]
+	return String((raid.get("signs", {}) as Dictionary).get(peer, "PMC"))
+
+
+## Everyone's name in `raid` as `viewer` sees them: peer -> name.
+func _names_for(raid: Dictionary, viewer: int) -> Dictionary:
+	var out := {}
+	for peer in raid["players"]:
+		out[peer] = _name_for(raid, viewer, peer)
+	return out
 
 
 ## True if another player killed `peer` (the body can be sent before or after the state that says they died).
@@ -899,21 +935,21 @@ func _spend_shot(peer: int, rpm: float) -> bool:
 
 
 ## Melee: the server checks what the knife reached (the same small fan of rays as on the player's screen).
-## 45 damage; from behind it always kills (armor or not).
+## 45 damage; from behind it always kills (armor or not). Like a shot, it's checked at the moment they were seeing.
 @rpc("any_peer", "call_remote", "reliable")
-func _knife(from: Vector3, dir: Vector3) -> void:
+func _knife(from: Vector3, dir: Vector3, view_time: float) -> void:
 	var peer := _sender("knife")
 	if peer == 0 or not _player_states.has(peer):
 		return
 	var world: RaidWorld = _worlds.get(matchmaker.players[peer]["raid"])
 	var me: Array = _player_states[peer]
-	if (world == null or me[4] & OUT_OF_FIGHT or not from.is_finite() or not dir.is_finite()
+	if (world == null or me[4] & OUT_OF_FIGHT or not from.is_finite() or not dir.is_finite() or not is_finite(view_time)
 			or from.distance_to(me[0] + Vector3(0, 1.4, 0)) > 2.5 or _now() - _last_shot.get(peer, -1.0) < 0.3):
 		return
 	_last_shot[peer] = _now()
 	world.shot_noise(from, from, 4.0, me[0], false)
 	for angle in [0.0, 0.25, -0.25]:
-		var hit := world.trace_shot(peer, from, dir.normalized().rotated(Vector3.UP, angle), 2.2, client_view_time_of(peer), _now())
+		var hit := world.trace_shot(peer, from, dir.normalized().rotated(Vector3.UP, angle), 2.2, view_time, _now())
 		if not (hit.has("peer") or hit.has("enemy")):
 			continue
 		var facing := Vector3.ZERO
@@ -1248,11 +1284,6 @@ func _world_of(peer: int) -> RaidWorld:
 	return _worlds.get(matchmaker.players[peer]["raid"])
 
 
-## For knife hits: the knife is right in front, so players are checked where they are now.
-func client_view_time_of(_peer: int) -> float:
-	return _now()
-
-
 ## Applies a hit the server decided on: to a player (their game applies it, through their armor) or a scav.
 ## `head_part`: how much of `amount` hit the head (a shotgun blast can hit both), -1 = all of it (Health.take_damage).
 func _damage(attacker: int, hit: Dictionary, amount: int, attacker_pos: Vector3, weapon := "", quiet := false, head_part := -1) -> void:
@@ -1446,7 +1477,8 @@ func rejoin(old: int, new: int, fresh := false) -> void:
 		_worlds[raid].forget(old)
 		if _player_states.has(new):   # (still standing there, to be seen and shot, until their game is in)
 			_worlds[raid].update_proxy(new, _player_states[new])
-			_worlds[raid].record(new, _player_states[new], _now())
+			_state_times[new] = _now()
+			_worlds[raid].record(new, _player_states[new], _state_times[new])
 	if fresh and _absent.has(new):
 		_absent[new]["fresh"] = true
 	_log("%s came back to raid %d (peer %d)" % [matchmaker.players[new]["name"], raid, new])
@@ -1456,10 +1488,8 @@ func rejoin(old: int, new: int, fresh := false) -> void:
 ## The raid's names, looks and teams again (someone came back on a new connection); `back` gets the raid itself.
 func _send_roster(id: int, back: int, fresh := false) -> void:
 	var raid: Dictionary = matchmaker.raids[id]
-	var raid_names := {}
 	var raid_looks := {}
 	for peer in raid["players"]:
-		raid_names[peer] = matchmaker.players[peer]["name"]
 		raid_looks[peer] = matchmaker.players[peer].get("look", "")
 	for peer in raid["players"]:
 		if not _peer_open(peer):
@@ -1468,6 +1498,7 @@ func _send_roster(id: int, back: int, fresh := false) -> void:
 		for other in raid["players"]:
 			if other != peer and raid["teams"].get(other) == raid["teams"].get(peer):
 				team.append(other)
+		var raid_names := _names_for(raid, peer)
 		if peer == back and fresh:
 			_send_return(peer)
 			_raid_start.rpc_id(peer, raid["seed"], matchmaker.raid_time_left(id), raid_names, team, raid["spawns"].get(peer, []), raid_looks, int(raid.get("map", 0)))
@@ -1550,6 +1581,8 @@ func _drop(peer: int) -> void:
 
 ## What the server remembers of a player only for the raid they were in: a new raid (or going) starts it over.
 func _forget_raid(peer: int) -> void:
+	_log_ping(peer)
+	_state_times.erase(peer)
 	for table: Dictionary in [_last_attacker, _player_kills, _tagged, _settled, _hits_out, _last_shot, _last_noise, _shot_budget,
 			_live, _absent, _died_loading]:
 		table.erase(peer)
@@ -1646,10 +1679,14 @@ func _send_raid_start(id: int) -> void:
 	world.lid_moved.connect(func(box: String, open: bool) -> void:
 		for peer in _raid_peers(id):
 			_lid_moved.rpc_id(peer, box, open))
-	var raid_names := {}
+	var real_names := raid["players"].map(func(peer: int) -> String: return matchmaker.players[peer]["name"]) as Array
+	# Strangers never see each other's names (_names_for): each player gets a call sign from the game's own list too.
+	var signs := BotNames.pick(raid["players"].size(), int(raid["seed"]) + 1, real_names)
+	raid["signs"] = {}
+	for i in raid["players"].size():
+		raid["signs"][raid["players"][i]] = signs[i] if i < signs.size() else "PMC"
 	var raid_looks := {}
 	for peer in raid["players"]:
-		raid_names[peer] = matchmaker.players[peer]["name"]
 		raid_looks[peer] = matchmaker.players[peer].get("look", "")
 		_not_back[peer] = true
 		_player_states.erase(peer)
@@ -1660,13 +1697,13 @@ func _send_raid_start(id: int) -> void:
 		_in_extract.erase(peer)
 		_health.erase(peer)
 		guard.reset_moves(peer)
-	_log("raid %d started: %s (map ready in %.1f s)" % [id, ", ".join(raid_names.values()), world_ms / 1000.0])
+	_log("raid %d started: %s (map ready in %.1f s)" % [id, ", ".join(real_names), world_ms / 1000.0])
 	# (0.38.10) the AI keeps away from where the squads start: it comes in before any of them is in the raid world
 	world.set_player_starts(raid["spawns"].values().map(func(spawn: Array) -> int: return int(spawn[0])), int(raid["seed"]))
 	# AI PMCs (0.36.2; Matchmaker.bots is 0 unless the map has bots on): at the spawn points the real squads didn't take.
 	if int(raid.get("bots", 0)) > 0:
 		var slots: Array = raid["spawns"].values().map(func(spawn: Array) -> int: return int(spawn[0]))
-		var made := world.spawn_bots(int(raid["bots"]), int(raid["seed"]), slots, raid_names.values(), float(raid.get("time", matchmaker.raid_time)))
+		var made := world.spawn_bots(int(raid["bots"]), int(raid["seed"]), slots, real_names + Array(signs), float(raid.get("time", matchmaker.raid_time)))
 		_log("raid %d: %d AI PMCs (%s)" % [id, made.size(), ", ".join(made.map(func(bot: Node) -> String: return String(bot.get("bot_name"))))])
 	for peer in raid["players"]:
 		var team: Array[int] = []
@@ -1681,7 +1718,7 @@ func _send_raid_start(id: int) -> void:
 			continue   # (closing as it starts)
 		if not kit.is_empty():
 			_kit_issued.rpc_id(peer, kit)
-		_raid_start.rpc_id(peer, raid["seed"], matchmaker.raid_time_left(id), raid_names, team, raid["spawns"].get(peer, []), raid_looks, int(raid.get("map", 0)))
+		_raid_start.rpc_id(peer, raid["seed"], matchmaker.raid_time_left(id), _names_for(raid, peer), team, raid["spawns"].get(peer, []), raid_looks, int(raid.get("map", 0)))
 
 
 ## Server: posts the player counts (Matchmaker.stats_data, plus the version) to STATS_URL, every STATS_EVERY even
@@ -1716,6 +1753,11 @@ func _process(delta: float) -> void:
 			go_online(_address, _player_name)
 	if not _save_waiting.is_empty():
 		_send_save()
+	if in_online_raid():
+		_ping_left -= delta
+		if _ping_left <= 0.0:
+			_ping_left = PING_EVERY
+			_ping.rpc_id(1, Time.get_ticks_msec(), ping_ms)
 	if mode != Mode.SERVER:
 		return
 	# (0.39.1) how the server keeps up: slow frames make everyone's raid stutter at once.
@@ -1762,19 +1804,25 @@ func _process(delta: float) -> void:
 	_send_left -= delta
 	if _send_left > 0.0:
 		return
-	_send_left = 1.0 / SEND_RATE
+	_send_left = maxf(_send_left + 1.0 / SEND_RATE, 0.0)   # (0.41.28: keeps the leftover, or 60 FPS sends 15 a second, not 20)
 	for id in matchmaker.raids:
 		# Players who haven't sent a state yet (still loading the raid) aren't shown.
 		var shown := {}
+		var times := {}
+		var now := _now()
 		for peer in matchmaker.raids[id]["players"]:
 			if _player_states.has(peer):
 				shown[peer] = _player_states[peer]
+				times[peer] = _state_times.get(peer, now)
+				# (remembered as it goes out: shots are checked between the very states the shooter's screen moves between)
+				if _worlds.has(id):
+					_worlds[id].record(peer, shown[peer], times[peer])
 		var enemy_list: Array = _worlds[id].enemy_states() if _worlds.has(id) else []
 		if _worlds.has(id):
-			_worlds[id].record_enemies(_now())
+			_worlds[id].record_enemies(now)
 		for peer in matchmaker.raids[id]["players"]:
 			if _peer_open(peer):
-				_states.rpc_id(peer, shown, _now(), enemy_list)
+				_states.rpc_id(peer, shown, times, now, enemy_list)
 
 
 # --- Client --------------------------------------------------------------------------
@@ -1988,16 +2036,80 @@ func send_revive(target: int) -> void:
 		_revive.rpc_id(1, target)
 
 
+## We pinged something for our teammates (PingHUD).
+func send_mark(kind: int, pos: Vector3, target: String) -> void:
+	if in_online_raid():
+		_mark.rpc_id(1, kind, pos, target)
+
+
+## A player's ping: passed on to their teammates in the raid, nobody else. `kind` is a PingHUD.Kind (0 to MARK_KINDS - 1).
+@rpc("any_peer", "call_remote", "reliable")
+func _mark(kind: int, pos: Vector3, target: String) -> void:
+	var peer := _sender("mark")
+	var world := _world_of(peer)
+	if world == null or not _up(peer):
+		return
+	if kind < 0 or kind >= MARK_KINDS or not pos.is_finite() or target.length() > 64:
+		_caught(peer, "bad_data", "a ping that can't be")
+		return
+	if (_player_states[peer][0] as Vector3).distance_to(pos) > MARK_REACH:
+		return
+	if target != "" and world.container(target) == null:
+		target = ""
+	var raid_id: int = matchmaker.players[peer]["raid"]
+	var teams: Dictionary = matchmaker.raids[raid_id]["teams"]
+	for other: int in _raid_peers(raid_id):
+		if other != peer and teams.get(other) == teams.get(peer):
+			_marked.rpc_id(other, peer, kind, pos, target)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _marked(peer: int, kind: int, pos: Vector3, target: String) -> void:
+	if in_online_raid() and teammates.has(peer):
+		marked.emit(peer, kind, pos, target)
+
+
 ## Tells the server we swung the knife (it decides what it hit).
 func send_knife(from: Vector3, dir: Vector3) -> void:
 	if in_online_raid():
-		_knife.rpc_id(1, from, dir)
+		_knife.rpc_id(1, from, dir, client_view_time())
 
 
-## The moment of the raid (server clock) we're seeing right now: other players are drawn RemotePlayer's
-## INTERP_DELAY behind the latest update.
+## The moment of the raid (server clock) we're seeing right now: other players and the AI are drawn there (NetClock).
 func client_view_time() -> float:
-	return _server_time + (Time.get_ticks_msec() / 1000.0 - _server_time_at) - 0.1
+	return _clock.view_time(_now())
+
+
+## Our connection is bad enough to matter in a fight.
+func connection_weak() -> bool:
+	return in_online_raid() and (ping_ms > WEAK_PING or _clock.lateness > WEAK_LATE
+		or (_clock.ready() and _now() - _clock.last_arrival > WEAK_SILENCE))
+
+
+## Client: asks how long the way to the server and back takes, and says what it was last time (for the server's log).
+@rpc("any_peer", "call_remote", "reliable")
+func _ping(asked: int, last: int) -> void:
+	var peer := _sender("ping")
+	if peer == 0:
+		return
+	if last >= 0 and _player_states.has(peer):
+		var sums: Array = _pings.get_or_add(peer, [0, 0, 0])
+		sums[0] += 1
+		sums[1] += mini(last, 5000)
+		sums[2] = maxi(sums[2], mini(last, 5000))
+	_pong.rpc_id(peer, asked)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _pong(asked: int) -> void:
+	ping_ms = maxi(Time.get_ticks_msec() - asked, 0)
+
+
+## Server: how good the connections in a raid were, for tuning (numbers only, no names).
+func _log_ping(peer: int) -> void:
+	if _pings.has(peer):
+		_log("ping in a raid: %d ms on average, %d ms at worst" % [_pings[peer][1] / maxi(_pings[peer][0], 1), _pings[peer][2]])
+		_pings.erase(peer)
 
 
 func _on_connected(player_name: String) -> void:
@@ -2388,6 +2500,7 @@ func _raid_start(seed_value: int, time_left: float, raid_names: Dictionary, team
 	names = raid_names
 	teammates = team
 	states.clear()
+	_clock = NetClock.new()
 	enemies = []   # (the last raid's)
 	remote_parts.clear()
 	remote_gear.clear()
@@ -2406,6 +2519,7 @@ func _raid_rejoined(time_left: float, raid_names: Dictionary, team: Array[int], 
 	teammates = team
 	looks = raid_looks
 	states.clear()
+	_clock = NetClock.new()
 	remote_parts.clear()
 	remote_gear.clear()
 	_sent_gear = []
@@ -2612,13 +2726,14 @@ func _enemy_event(id: int, kind: String, pos: Vector3) -> void:
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
-func _states(all: Dictionary, server_time: float, enemy_list: Array) -> void:
+func _states(all: Dictionary, times: Dictionary, server_time: float, enemy_list: Array) -> void:
 	if not in_online_raid():
 		return
 	enemies = enemy_list
 	enemies_msec = Time.get_ticks_msec()
-	_server_time = server_time
-	_server_time_at = Time.get_ticks_msec() / 1000.0
+	_clock.got(server_time, _now())
+	states_time = server_time
+	state_times = times
 	states = all.duplicate()
 	states.erase(multiplayer.get_unique_id())
 	states_msec = Time.get_ticks_msec()

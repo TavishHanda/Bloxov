@@ -745,19 +745,24 @@ func _update_camera_motion(delta: float, shake: float) -> void:
 		vault_target = sin(clampf(_vault_t, 0.0, 1.0) * PI)
 	_vault_tilt = lerpf(_vault_tilt, vault_target, minf(delta * 14.0, 1.0))
 	bob.y -= _vault_tilt * 0.08
+	if not GameSettings.camera_motion:   # (0.41.28, OPTIONS: "Camera shake and head bob")
+		bob = Vector3.ZERO
 	_cam_bob = _cam_bob.lerp(bob, minf(delta * 12.0, 1.0))
 	_step_ease = clampf(_step_ease, -0.7, 0.7)
 	_step_ease = move_toward(_step_ease, 0.0, delta * maxf(absf(_step_ease) * 9.0, 0.6))
 	camera.position = _cam_bob - Vector3(0.0, _step_ease, 0.0)
 
 	var tilt := deg_to_rad(-_move_input.x * strafe_tilt) + deg_to_rad(4.0) * _vault_tilt
+	if not GameSettings.camera_motion:
+		tilt = 0.0
 	_roll = lerpf(_roll, tilt, minf(delta * 8.0, 1.0))
 	camera.rotation.z = _roll - deg_to_rad(lean_angle_deg) * lean + randf_range(-1.0, 1.0) * 0.05 * shake
 
 	# Sprint FOV eases in and out; aim zoom follows the gun's aim amount (already smoothed).
-	var sprint_target := sprint_fov_boost if _sprinting and speed > walk_speed else 0.0
+	var sprint_target := sprint_fov_boost if _sprinting and speed > walk_speed and GameSettings.camera_motion else 0.0
 	_sprint_fov = lerpf(_sprint_fov, sprint_target, minf(delta * 6.0, 1.0))
-	camera.fov = lerpf(base_fov + _sprint_fov, gun.ads_fov, gun.aim)
+	var view := GameSettings.camera_fov(base_fov)
+	camera.fov = lerpf(view + _sprint_fov, minf(gun.ads_fov, view), gun.aim)   # (aimed in, everyone's zoom is the same)
 
 
 ## Which way the player wants to lean right now (-1, 0, 1).

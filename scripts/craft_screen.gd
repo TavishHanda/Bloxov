@@ -30,6 +30,9 @@ var _minus: Button
 var _plus: Button
 var _most: Button
 var _craft: Button
+## (0.41.24, owner: store things in the workbench from the stash) the stash's materials into the bench (MaterialLocker), from here.
+var _store: Button
+var _store_note: Label
 
 
 func _init(menu: Node) -> void:
@@ -68,6 +71,13 @@ func _build_bench(box: VBoxContainer) -> void:
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(spacer)
+	_store_note = UiKit.note("", HudStyle.INK_DIM, true)
+	box.add_child(_store_note)
+	_store = UiKit.menu_button("STORE MATERIALS", func() -> void:
+		hideout.store_materials()
+		refresh(), HudStyle.BRASS)
+	_store.name = "StoreButton"
+	box.add_child(_store)
 	# (0.38.7) the materials locker, and (0.38.0, Expeditions) the truck: its parts are built here too.
 	box.add_child(_way("LockerButton", UiKit.picture(PixelIcons.texture("crate", 3), Vector2(58, 0)), "LOCKER", "Materials, out of your stash",
 		func() -> void: hideout.open_locker()))
@@ -263,7 +273,18 @@ func refresh() -> void:
 		_upgrade.modulate.a = 1.0 if ready else 0.5
 	for recipe: String in Crafting.RECIPES:
 		_fill_tile(recipe)
+	_fill_store()
 	_fill_pick()
+
+
+## The store button: how many loose materials the stash has that would fit in the bench.
+func _fill_store() -> void:
+	var fits := 0
+	for id: String in MaterialLocker.ITEMS:
+		fits += mini(Crafting.have(Profile.stash, id), Profile.locker.room(id))
+	_store.disabled = fits == 0
+	_store.text = "STORE %d FROM STASH" % fits if fits > 0 else "NOTHING TO STORE"
+	_store_note.text = "%d materials in the bench (up to %d of each)" % [Profile.locker.total(), Profile.locker.most()]
 
 
 ## What a level opens, by name ("Frag Grenade, Foregrip...").

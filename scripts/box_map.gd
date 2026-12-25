@@ -263,8 +263,7 @@ func _ready() -> void:
 		if ribbons:
 			_road_tool().commit(mesh)
 		if not ground.is_empty():
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ground)
-			mesh.surface_set_material(mesh.get_surface_count() - 1, ground_material if ground_material else material)
+			_add_ground(ground, ground_material if ground_material else material)
 		for line in [[water_points, water_width], [stream_points, stream_width]]:
 			if (line[0] as PackedVector3Array).size() >= 2:
 				mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _water_arrays(line[0], line[1]))
@@ -288,6 +287,51 @@ func _ready() -> void:
 	if not hole_glass.is_empty() and DisplayServer.get_name() != "headless":
 		add_to_group(Reacts.GROUP)   # (on_shot: bullet holes in the shelters' glass)
 	_index_surfaces()
+
+
+## Metres along a side of the squares the ground is drawn in.
+const GROUND_TILE := 45.0
+
+
+## Draws the ground in squares (0.41.35): as one mesh the whole map's ground was drawn from everywhere, and twice more
+## for the sun's shadow, even the part behind you.
+func _add_ground(ground: Array, look: Material) -> void:
+	var index: PackedInt32Array = ground[Mesh.ARRAY_INDEX]
+	var points: PackedVector3Array = ground[Mesh.ARRAY_VERTEX]
+	var tiles := {}   # square -> its triangles' corners
+	for t in range(0, index.size(), 3):
+		var at := points[index[t]] / GROUND_TILE
+		var tile := Vector2i(floori(at.x), floori(at.z))
+		if not tiles.has(tile):
+			tiles[tile] = []
+		(tiles[tile] as Array).append_array([index[t], index[t + 1], index[t + 2]])
+	for tile: Vector2i in tiles:
+		var moved := {}
+		var own := PackedInt32Array()
+		for v: int in tiles[tile]:
+			own.append(moved.get_or_add(v, moved.size()))
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		for a in Mesh.ARRAY_INDEX:
+			if ground[a] == null:
+				continue
+			var each: int = ground[a].size() / points.size()
+			var list: Variant = ground[a].duplicate()
+			list.resize(moved.size() * each)
+			var i := 0
+			for v: int in moved:
+				for k in each:
+					list[i] = ground[a][v * each + k]
+					i += 1
+			arrays[a] = list
+		arrays[Mesh.ARRAY_INDEX] = own
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		mesh.surface_set_material(0, look)
+		var node := MeshInstance3D.new()
+		node.name = "Ground_%d_%d" % [tile.x, tile.y]
+		node.mesh = mesh
+		add_child(node)
 
 
 ## The map's collision triangles: every solid box (12 triangles each, in box order; roads drawn as ribbons have

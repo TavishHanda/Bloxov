@@ -559,8 +559,8 @@ func store_materials(id := "") -> int:
 		_message("Stored %d in the locker" % moved)
 		_queue_save()
 		_fill_trader()
-	elif Profile.locker.owned:
-		_message("Nothing to store (the locker holds %d of each)" % MaterialLocker.MAX_EACH)
+	else:
+		_message("Nothing to store (it holds %d of each%s)" % [Profile.locker.most(), "" if Profile.locker.owned else ", %d with the locker" % MaterialLocker.MAX_EACH])
 	return moved
 
 
@@ -1513,6 +1513,7 @@ func _build_top_bar() -> void:
 	map_select.name = "MapSelect"
 	map_select.visible = false
 	map_select.picked.connect(pick_map)
+	map_select.go.connect(press_map_go)
 	add_child(map_select)
 	_raid_button = Button.new()
 	_raid_button.name = "RaidButton"
@@ -1522,10 +1523,34 @@ func _build_top_bar() -> void:
 	LootUI.style_button(_raid_button, 30, HudStyle.HAZARD)
 	_raid_button.pressed.connect(press_start_raid)
 	row.add_child(_raid_button)
+	_order_top_bar(row)
 	for item: Node in row.get_children():
 		if item is Button:
 			_slim(item)
 	_update_raid_button()
+
+
+## The bar's order (0.41.24, owner: it "doesn't make sense where they are"). Three groups with a gap between them, read
+## left to right: where you can go and what you own (MENU, money, SHOP), getting ready (TRADERS, who you raid as), then
+## the raid (the free kit, PvE or PvP and its account, the map, START RAID last).
+func _order_top_bar(row: HBoxContainer) -> void:
+	var second := Control.new()
+	second.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	second.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(second)
+	var gap: Control = null
+	for child: Node in row.get_children():
+		if not child is Button and not child is Label and child != second:
+			gap = child
+	var order: Array = [_menu_button, _money_label, _shop_button, gap, _traders_button, character_button, second, _free_kit_button,
+		mode_button, _account_button, _online_button, _map_button, _raid_button]
+	var at := 0
+	for item: Control in order:
+		if item != null:
+			row.move_child(item, at)
+			at += 1
+			if item is Button:
+				item.size_flags_vertical = Control.SIZE_FILL   # (all as tall as each other)
 
 
 ## Less padding on a top bar button, so the whole bar fits 1280 wide with TRADERS on it (0.40.44).
@@ -1619,6 +1644,43 @@ func open_map_select() -> void:
 	UISounds.play(self, UISounds.CLICK, -12.0)
 	var note := _map_note()
 	map_select.open(map_index(), note == "", note)
+	_update_map_go()
+
+
+## What the war table's big button does right now: START RAID solo, the queue online.
+func _update_map_go() -> void:
+	if map_select == null or not map_select.visible:
+		return
+	var net := Network.main
+	var pvp := GameSettings.pvp_stash_on() and Profile.mode == Profile.ONLINE
+	if not pvp and not net.is_client():
+		map_select.set_go("START RAID", "Solo, against the AI", true)
+	elif not net.is_client() or (pvp and not net.signed_in()):
+		map_select.set_go("SIGN IN TO QUEUE", "PvP raids need your account", true)
+	elif not net.is_leader:
+		map_select.set_go("IN QUEUE" if net.queued else "WAITING", "Your party's leader starts the queue.", false)
+	elif net.queued:
+		var waited := int((Time.get_ticks_msec() - _queue_since_msec) / 1000.0)
+		map_select.set_go("LEAVE QUEUE", "Finding a raid... %d:%02d" % [waited / 60, waited % 60], true, true)
+	else:
+		map_select.set_go("QUEUE", "%d player%s in the queue right now" % [net.queue_waiting, "" if net.queue_waiting == 1 else "s"], true)
+
+
+## The war table's big button (0.41.24, owner: "queue straight from there"). The map stays up while you're in the queue.
+func press_map_go() -> void:
+	var net := Network.main
+	if not net.is_client() or (GameSettings.pvp_stash_on() and not net.signed_in()):
+		press_start_raid()   # (solo: "are you sure?" first; PvP: the sign-in panel)
+		if signin_panel != null and signin_panel.visible:
+			map_select.close()
+			signin_panel.move_to_front()
+	elif not net.is_leader:
+		return
+	elif net.queued:
+		net.set_queued(false)
+	else:
+		_send_map()
+		check_gear(net.set_queued.bind(true))
 
 
 ## Why the map can't be changed right now ("" = it can).
@@ -2400,6 +2462,9 @@ func _refresh_online() -> void:
 	if map_select != null and map_select.visible:   # (offline too: dropped from a party, the map is yours again)
 		map_select.open(map_index(), _map_note() == "", _map_note())
 	_refresh()   # (the free kit button reads TAKE FREE KIT while online)
+	if not net.queued:
+		_queue_since_msec = Time.get_ticks_msec()
+	_update_map_go()
 	_offline_box.visible = not online
 	_online_box.visible = online
 	_connect_button.disabled = net.is_online() and not online
@@ -2417,8 +2482,6 @@ func _refresh_online() -> void:
 	# PvP (owner, 2026-11-06): no raids alone, queue into other players.
 	_start_now_button.visible = net.is_leader and not net.signed_in()
 	_queue_button.text = "CANCEL QUEUE" if net.queued else "QUEUE"
-	if not net.queued:
-		_queue_since_msec = Time.get_ticks_msec()
 	if not net.is_leader:
 		_queue_info.text = "Your party leader starts the queue." + (" Queued..." if net.queued else "")
 	elif net.queued:
@@ -2479,7 +2542,21 @@ func _build_online_panel() -> void:
 	_party_label = Label.new()
 	HudStyle.style_label(_party_label, 20)
 	_party_label.add_theme_font_override("font", HudStyle.spaced_font(20))
-	_online_box.add_child(_party_label)
+	var code_row := HBoxContainer.new()
+	code_row.add_theme_constant_override("separation", 8)
+	_online_box.add_child(code_row)
+	_party_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	code_row.add_child(_party_label)
+	var copy := Button.new()   # (0.41.33)
+	copy.name = "CopyCode"
+	copy.text = "COPY"
+	copy.focus_mode = Control.FOCUS_NONE
+	copy.custom_minimum_size = Vector2(110, 44)
+	LootUI.style_button(copy, 20)
+	copy.pressed.connect(func() -> void:
+		DisplayServer.clipboard_set(Network.main.party_code)
+		_message("Party code %s copied: send it to a friend" % Network.main.party_code))
+	code_row.add_child(copy)
 	_party_members = Label.new()
 	HudStyle.style_label(_party_members, 20, HudStyle.INK_DIM)
 	_party_members.add_theme_font_override("font", HudStyle.spaced_font(20))

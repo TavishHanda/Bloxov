@@ -17,11 +17,11 @@ extends SceneTree
 
 ## Every section, in the order they run.
 const SECTIONS: Array[String] = [
-	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam",
+	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam", "comfort", "pings",
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "map_holes", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
-	"sound", "sound_polish", "netlock", "web_packs", "web_engine", "raid_prep",
+	"sound", "sound_polish", "netlock", "web_packs", "web_engine", "draw_calls", "raid_prep",
 ]
 ## Sections that build on what an earlier one left behind. Running one also runs these (recursively).
 const NEEDS := {
@@ -3523,17 +3523,17 @@ func _section_hideout_world() -> void:
 	Input.action_release("jump")
 	await physics_frame
 	_check(not walker.is_prone and not walker.is_crouching, "and jump stands you back up")
-	# The campfire (0.41.20): its sofas face it, and a body (0.35 m round) can walk from the war table round the fire,
+	# The lounge (0.41.26): its sofas face the low table, and a body (0.35 m round) can walk from the war table round it,
 	# to each sofa and on into every tunnel without a piece of furniture in the way.
 	var glow := world.get_node("Level/Glow")
-	var pit: Vector3 = glow.fires[0]
+	var low_table: Vector3 = glow.stay_lit[0]
 	var turned_away: Array[String] = []
 	for k in range(27, 33):
 		var sofa_seat: Node3D = world.get_node("Level/Seats/Seat%d" % k)
-		var to_fire := (pit - sofa_seat.position) * Vector3(1, 0, 1)
-		if to_fire.length() > 4.0 or (-sofa_seat.basis.z).dot(to_fire.normalized()) < 0.8:
+		var to_table := (low_table - sofa_seat.position) * Vector3(1, 0, 1)
+		if to_table.length() > 4.0 or (-sofa_seat.basis.z).dot(to_table.normalized()) < 0.8:
 			turned_away.append(str(k))
-	_check(turned_away.is_empty() and glow.flames == null, "the six sofa seats look at the campfire %s, nothing drawn on a headless run" % str(turned_away))
+	_check(turned_away.is_empty() and glow.get_child_count() == 0, "the six sofa seats look at the low table %s, nothing drawn on a headless run" % str(turned_away))
 	var hall_map := NavigationServer3D.map_create()
 	NavigationServer3D.map_set_cell_size(hall_map, HideoutCrew.NAV.cell_size)
 	NavigationServer3D.map_set_cell_height(hall_map, HideoutCrew.NAV.cell_height)
@@ -3546,11 +3546,11 @@ func _section_hideout_world() -> void:
 	var space := world.get_world_3d().direct_space_state
 	var body_shape := SphereShape3D.new()
 	body_shape.radius = 0.3
-	var fire_ring: Array[Vector3] = []
+	var table_ring: Array[Vector3] = []
 	for k in 8:
-		fire_ring.append(pit * Vector3(1, 0, 1) + Vector3(cos(k * TAU / 8.0), 0, sin(k * TAU / 8.0)) * 1.8)
+		table_ring.append(low_table * Vector3(1, 0, 1) + Vector3(cos(k * TAU / 8.0), 0, sin(k * TAU / 8.0)) * 1.8)
 	var ways: Array[Vector3] = [Vector3(-14, 0, 0), Vector3(14, 0, 0), Vector3(0, 0, 14.5), Vector3(9.2, 0, -9.2)]
-	for to: Vector3 in fire_ring + ways:
+	for to: Vector3 in table_ring + ways:
 		var walk := NavigationServer3D.map_get_path(hall_map, spawn - world.global_position, to, true)
 		var ends := Vector3.INF if walk.is_empty() else walk[-1] - to
 		if Vector2(ends.x, ends.z).length() > 0.7:
@@ -3568,7 +3568,7 @@ func _section_hideout_world() -> void:
 				break
 	NavigationServer3D.free_rid(hall_floor)
 	NavigationServer3D.free_rid(hall_map)
-	_check(no_way.is_empty(), "you can walk round the campfire and on to every tunnel %s" % str(no_way))
+	_check(no_way.is_empty(), "you can walk round the low table and on to every tunnel %s" % str(no_way))
 	# The corner pillars (0.28.3, owner: "i wanna make sure we can get behind them"): open floor behind each.
 	var behind_bad: Array[String] = []
 	for p: Vector2 in [Vector2(7.4, 7.4), Vector2(-8.4, -9.4)]:
@@ -3743,8 +3743,14 @@ func _section_hideout_world() -> void:
 	_check(not shop.visible and world.menu_open(), "STASH & GEAR goes to the stash screen")
 	_check(world.menu._top_row.get_child(0).name == "BackToHideout", "the way back to the hideout is first on the top bar")
 	var top: HBoxContainer = world.menu._top_row
-	_check((top.get_child(top.get_child_count() - 1) as Button).text == "START RAID" and top.get_child(1).name == "Money",
-		"the top bar: back, money ... START RAID last")
+	_check((top.get_child(top.get_child_count() - 1) as Button).text == "START RAID", "START RAID is last on the top bar")
+	var bar_order: Array[int] = []
+	for part: Control in [world.menu._menu_button, world.menu._money_label, world.menu._shop_button, world.menu._traders_button,
+			world.menu.character_button, world.menu._free_kit_button, world.menu._map_button, world.menu._raid_button]:
+		bar_order.append(part.get_index())
+	var in_order := bar_order.duplicate()
+	in_order.sort()
+	_check(bar_order == in_order, "the top bar: menu, money, shop, then traders and character, then the raid's buttons %s" % [bar_order])
 	_check(world.menu.screen.find_child("Worth", true, false) != null, "the stash shows what it's worth")
 	# Phones (0.21.10): every screen you'd walk to has a tab on the menu.
 	var menu_node = world.menu
@@ -3942,6 +3948,16 @@ func _section_hideout_world() -> void:
 	var who := Characters.character_of_look(sent, Operators.SLOTS.size())
 	_check(who == [playing, second_skin] and sent.ends_with(Characters.net_tag(Profile.characters)),
 		"your character and skin go online in your look's tag (%s)" % sent)
+	_check(not char_screen._offer.visible, "no BUY card on a skin you own")
+	for option: String in Characters.SKINS[playing]:   # (0.41.24: a shop skin tried on has BUY, which opens the shop at it)
+		if WalletRules.skin_locked(playing, option, Characters.owned_skins()):
+			char_screen.pick_skin(option)
+			_check(char_screen._offer.visible and Characters.skin_of(Profile.characters, playing) != option, "a locked skin is only tried on, with a BUY card")
+			var shop_was: Node = char_screen.hideout
+			(char_screen.find_child("BuySkin", true, false) as Button).pressed.emit()
+			_check(shop_was.shop_screen.visible and shop_was.shop_screen.tab == "skins", "BUY goes to the SHOP's skins")
+			shop_was.show_screen("characters")
+			break
 	char_screen.pick_skin(Characters.SKINS[playing][0])
 	world.menu.change_look(look_before)
 	world.close_menu()
@@ -4580,8 +4596,8 @@ func _section_hideout() -> void:
 	# 0.40.72 (owner: the SHOP apart from the game buttons): money and SHOP, the gap, then everything about playing.
 	var top: Node = hideout._traders_button.get_parent()
 	var gap_at := 0
-	for item: Node in top.get_children():
-		if item is Control and (item as Control).size_flags_horizontal == Control.SIZE_EXPAND_FILL:
+	for item: Node in top.get_children():   # (the first of its two gaps since 0.41.24)
+		if gap_at == 0 and item is Control and (item as Control).size_flags_horizontal == Control.SIZE_EXPAND_FILL:
 			gap_at = item.get_index()
 	_check(hideout._shop_button.get_index() < gap_at and hideout._traders_button.get_index() > gap_at
 		and hideout._raid_button.get_index() > gap_at, "SHOP sits with the money, the game buttons across the gap")
@@ -5029,6 +5045,27 @@ func _section_hideout() -> void:
 	_check(Profile.stash.stacks.all(func(s: ItemStack) -> bool: return s.id != won or not s.found), "a gambled valuable isn't found in raid")
 	hideout.box_opening.close()
 	# Online the box rattles until the server answers: an answer opens it, a refusal closes it, silence gives up.
+	# (0.41.24) a press skips to the prize; not the second half of the double click that bought it
+	hideout.box_opening.start("gun_box", "ak")
+	hideout.box_opening.skip()
+	_check(hideout.box_opening._open_time < 0.0, "a press right as the box comes up doesn't skip it")
+	hideout.box_opening._process(BoxOpening.SKIP_FROM + 0.01)
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	hideout.box_opening._gui_input(press)
+	hideout.box_opening._process(BoxOpening.RISE_AT + 0.01)
+	_check(hideout.box_opening._words.visible and hideout.box_opening._name.text == ItemDB.display_name("ak"), "a second press skips to what was inside")
+	hideout.box_opening.close()
+	hideout.box_opening.start("loot_box")
+	hideout.box_opening._process(BoxOpening.SKIP_FROM + 0.01)
+	hideout.box_opening.skip()
+	hideout.box_opening._process(0.01)
+	_check(hideout.box_opening._open_time < 0.0, "a PvP box can't be skipped open before the server answers")
+	hideout.box_opening.reveal("scrap")
+	hideout.box_opening._process(0.01)
+	_check(hideout.box_opening._open_time >= 0.0, "...but then it opens at once")
+	hideout.box_opening.close()
 	hideout.box_opening.start("gun_box")
 	hideout.box_opening._process(BoxOpening.RATTLE + 0.5)
 	_check(hideout.box_opening._open_time < 0.0, "a PvP box stays shut until the server says what was in it")
@@ -5102,27 +5139,15 @@ func _section_tutorial() -> void:
 	await walk.call(func() -> void: world.enter_range())
 	await walk.call(func() -> void: world.pick_gun("loadout"))
 	_check(guide.step_id() == "shoot", "at the range: shoot")
-	await walk.call(func() -> void:
-		for i in Tutorial.HITS:
-			world.target_hit.emit())
-	_check(guide.step_id() == "leave_range", "three hits: leave the range")
 	await walk.call(func() -> void: world.leave_range())
 	_check(guide.step_id() == "gear", "then open your gear")
 	await walk.call(func() -> void: world.open_menu())
 	_check(guide.step_id() == "gear_info" and guide._card.visible, "gear open: what the loadout and stash are (card over the menu)")
 	await walk.call(func() -> void: world.close_menu())
 	await walk.call(func() -> void: world.open_menu("guns"))
-	_check(guide.step_id() == "trader_info", "a trader's screen: what traders do")
+	_check(guide.step_id() == "trader", "a trader's screen open: the trader step stays up while you look")
 	await walk.call(func() -> void: world.close_menu())
-	# Polish: the quest board, the workbench + materials locker and the expedition truck get steps too (real stations).
-	for pair: Array in [["quests", "Guns"], ["workbench", "workbench"], ["garage", "garage"]]:
-		var at: String = pair[0]
-		_check(guide.step_id() == at and guide.target() != null and guide.target().name == at, "tutorial: the %s step points at its station" % at)
-		await walk.call(func() -> void: world.open_menu(String(pair[1]).to_lower() if at != "quests" else world.quest_trader()))
-		_check(guide.step_id() == at + "_info", "tutorial: %s open, its info card" % at)
-		await walk.call(func() -> void: world.close_menu())
-	_check(not Tutorial.STEPS.any(func(e: Dictionary) -> bool: return String(e["text"]).contains("doing a trader")) and not Tutorial.TOUCH_STEPS["trader_info"].contains("doing a trader"),
-		"tutorial: trader levels are worded as quests")
+	_check(Tutorial.STEPS.size() == 7, "seven steps, no more")
 	_check(guide.step_id() == "raid" and Profile.tutorial["step"] == Tutorial.DONE and not guide._skip.visible,
 		"last step, the war table: the tutorial counts as done")
 	world.queue_free()
@@ -5169,7 +5194,27 @@ func _section_tutorial() -> void:
 	tips.want("start")
 	_check(not tips._queue.has("start"), "a tip comes up only once")
 	player.health.damaged.emit(5, Vector3.ZERO)
-	_check(tips._queue.has("hurt"), "getting hit queues the healing tip")
+	tips._process(0.0)
+	_check(tips.showing() == "hurt", "getting hit shows the healing tip at once, over whatever was up")
+	# What killed you (0.41.33): who, with what, how far; a fall; nothing after a while.
+	var cause := DeathCause.new(player)
+	var shooter := _spawn(RAIDER_SCENE, player.global_position + Vector3(0, 0, -30)) as Scav
+	shooter.carried_gun = "reaper"
+	cause._on_hurt(10, shooter.global_position)
+	var by_raider := cause.text()
+	cause._on_hurt(10, player.global_position + Vector3(0, 0, 60))
+	var by_blast := cause.text()
+	cause._on_hurt(10, player.global_position)
+	var by_fall := cause.text()
+	cause._at -= DeathCause.MEMORY + 1.0
+	_check(by_raider == "Killed by Raider, %s, 30 m away." % ItemDB.display_name(shooter.carried_gun) and by_blast == "Killed by an explosion."
+		and by_fall == "Killed by a fall." and cause.text() == "", "the end screen can say what killed you (%s)" % by_raider)
+	shooter.queue_free()
+	Quests.just_finished = ["zeroing_in"]
+	var done_line := RaidEndScreen.goals_text()
+	Quests.just_finished = []
+	_check(done_line == "DONE  Zeroing In, $2,000" and RaidEndScreen.goals_text().begins_with("NEXT  "),
+		"and which quest you finished or are nearest to (%s, %s)" % [done_line, RaidEndScreen.goals_text()])
 	Tutorial.set_tips(false)
 	tips._process(0.0)
 	_check(not tips._card.visible and tips._queue.is_empty(), "tips off: none show")
@@ -5334,6 +5379,24 @@ func _section_stash_modes() -> void:
 		"picking Riptide on it sets the raid's map, and START RAID shows it (%s)" % hideout._raid_button.text)
 	(hideout.map_select.get_node("Map0") as Button).pressed.emit()
 	_check(hideout._raid_button.text.ends_with(": FRONTLINES"), "and back to Frontlines")
+	# (0.41.24) the war table's own button: signed out in PvP it says so, solo it starts a raid (asking first)
+	var war: MapSelect = hideout.map_select
+	_check(war._go.text == "SIGN IN TO QUEUE" and war._go.pressed.get_connections().size() > 0, "the war table has a queue button, which needs signing in (%s)" % war._go.text)
+	hideout.signin_panel.visible = false
+	war._go.pressed.emit()
+	_check(hideout.signin_panel.visible and not war.visible, "pressing it signed out opens the sign-in panel")
+	hideout.open_map_select()
+	Profile.mode = Profile.SOLO
+	hideout._update_map_go()
+	_check(war._go.text == "START RAID" and not war._go.disabled, "in PvE it says START RAID")
+	war._go.pressed.emit()
+	_check(hideout.gear_warning.visible and hideout.gear_warning.get_index() > war.get_index(), "and it asks before leaving, over the map")
+	hideout.close_gear_warning()
+	Profile.mode = Profile.ONLINE
+	for info: Dictionary in MapSelect.INFO:
+		for boss: Array in info["bosses"]:
+			_check(ResourceLoader.exists(MapSelect.PORTRAIT % boss[1]), "%s has a picture on the war table" % boss[0])
+	_check(MapSelect.INFO.size() == RaidMap.MAPS.size(), "every raid map has its file on the war table")
 	hideout._signin_note.text = "Connecting..."
 	hideout._on_connect_failed("Couldn't reach the server.")
 	_check(hideout._signin_note.text == "Couldn't reach the server.", "signing in with the server away says so on the sign-in panel")
@@ -5833,7 +5896,9 @@ func _section_net() -> void:
 	var c2_id: int = c2.multiplayer.get_unique_id()
 	_check(server._party_not_back(c1_id) != "" and server._not_back.size() == 3,
 		"nobody's party can start another raid until everyone's game says they're back (even after the server closes the raid)")
-	_check(c1.teammates == [c2_id] and c3.teammates.is_empty() and c3.names.get(c1_id) == "Alpha", "Alpha and Bravo are teammates; Charlie knows their names")
+	_check(c1.teammates == [c2_id] and c3.teammates.is_empty() and c1.names.get(c2_id) == "Bravo"
+		and BotNames.is_bot_name(c3.names.get(c1_id)) and c3.names.get(c1_id) != c3.names.get(c2_id) and not c3.names.values().has("Alpha"),
+		"Alpha and Bravo are teammates and see each other's names; to Charlie, a stranger, they're %s" % [c3.names])
 	_check(c3.looks.get(c1_id) == ghost_text and c3.looks.has(c2_id), "everyone in the raid gets Alpha's look from the wardrobe")
 	_check(c1.raid_spawn.size() == 2 and c1.raid_spawn[0] == c2.raid_spawn[0] and c1.raid_spawn[1] != c2.raid_spawn[1]
 		and c3.raid_spawn[0] != c1.raid_spawn[0], "squads spawn together, other squads elsewhere (%s %s %s)" % [c1.raid_spawn, c2.raid_spawn, c3.raid_spawn])
@@ -5874,6 +5939,23 @@ func _section_net() -> void:
 	await _until(func() -> bool: return revive_log.size() >= 2)
 	_check(revive_log == [true, "up"], "the downed player sees the revive start, then gets back up (%s)" % str(revive_log))
 	c1.send_state(sent)
+
+	# Pings (PingHUD) go through the server to teammates only; one that can't be is dropped.
+	var pinged := {c1: [], c2: [], c3: []}
+	for c: Network in pinged:
+		c.marked.connect(func(peer: int, kind: int, pos: Vector3, target: String) -> void: pinged[c].append([peer, kind, pos, target]))
+	c1.send_mark(PingHUD.Kind.ENEMY, Vector3(10, 1, -20), "")
+	c1.send_mark(PingHUD.Kind.LOOT, Vector3(5, 1, -9), "NoSuchCrate")
+	c1.send_mark(PingHUD.Kind.SPOT, Vector3(5000, 1, 0), "")
+	c1.send_mark(99, Vector3(1, 1, 1), "")
+	c1.send_mark(PingHUD.Kind.SPOT, Vector3(NAN, 1, 1), "")
+	c1.send_mark(PingHUD.Kind.CLEAR, Vector3(10, 1, -20), "")
+	await _until(func() -> bool: return pinged[c2].size() >= 3)
+	_check(pinged[c2] == [[c1_id, PingHUD.Kind.ENEMY, Vector3(10, 1, -20), ""], [c1_id, PingHUD.Kind.LOOT, Vector3(5, 1, -9), ""],
+		[c1_id, PingHUD.Kind.CLEAR, Vector3(10, 1, -20), ""]],
+		"Bravo gets Alpha's pings; ones too far off, of no kind or nowhere are dropped, and made-up loot has no name (%s)" % [pinged[c2]])
+	_check(pinged[c3].is_empty() and pinged[c1].is_empty(), "a stranger in the raid never gets them, nor does Alpha get their own back")
+	_check(PingHUD.Kind.size() == Network.MARK_KINDS and PingHUD.REACH < Network.MARK_REACH, "the server knows every kind of ping and how far they reach")
 
 	# The raid shows other players as bodies, drawn smoothly between updates, and removes them when they leave.
 	var net_raid := main.get_node("NetRaid") as NetRaid
@@ -6614,7 +6696,7 @@ func _section_pvp_accounts() -> void:
 		"coming back on a new connection carries on in the same raid, with the same kit counted")
 	await _until(func() -> bool: return a.names.has(b_id))
 	_check(not server._hits_out.has(b_id), "hits sent to the old connection don't wait for a report that never comes")
-	_check(a.names.get(b_id) == "Bravo" and not a.names.has(b_old), "the others see them under their new connection")
+	_check(BotNames.is_bot_name(a.names.get(b_id, "")) and not a.names.has(b_old), "the others see them under their new connection, by their call sign")
 	b.send_kit([GridInventory.stack_data(ItemStack.new("gold_watch", 9))])
 	await _frames(5)
 	_check(not server._carried[b_id].has("gold_watch"), "a PvP player's own kit list doesn't count (the server's does)")
@@ -7169,8 +7251,18 @@ func _section_crafting() -> void:
 	hideout.open_craft()
 	(hideout.craft_screen.find_child("LockerButton", true, false) as Button).pressed.emit()
 	_check(hideout.current_screen() == "locker", "the workbench's MATERIALS LOCKER button opens the locker")
-	_check(hideout.store_materials() == 0 and not hideout.buy_locker() and not Profile.locker.owned,
-		"nothing goes in before it's bought, and it can't be bought short of the money")
+	_check(not hideout.buy_locker() and not Profile.locker.owned, "it can't be bought short of the money")
+	# (0.41.29, owner's pick) 10 of each for free, stored from the workbench itself
+	Profile.stash.add("bolts", 30)
+	hideout.open_craft()
+	(hideout.craft_screen.find_child("StoreButton", true, false) as Button).pressed.emit()
+	_check(Profile.locker.count("bolts") == MaterialLocker.FREE_EACH and Profile.stash.count_of("bolts") == held_bolts + 30 - MaterialLocker.FREE_EACH,
+		"the workbench stores %d of each for free (%d)" % [MaterialLocker.FREE_EACH, Profile.locker.count("bolts")])
+	_check(MaterialLocker.from_data(Profile.locker.to_data()).count("bolts") == MaterialLocker.FREE_EACH, "and they're saved without the locker")
+	for id: String in MaterialLocker.ITEMS:
+		hideout.take_material(id, MaterialLocker.MAX_EACH)
+	Profile.stash.take("bolts", 30)
+	hideout.open_locker()
 	Profile.money = MaterialLocker.PRICE + 5
 	(hideout.locker_screen.find_child("BuyButton", true, false) as Button).pressed.emit()
 	_check(Profile.locker.owned and Profile.money == 5, "BUY takes $150,000")
@@ -7196,8 +7288,8 @@ func _section_crafting() -> void:
 	var again := MaterialLocker.from_data(saved.get("locker"))
 	_check(again.owned and again.count("bolts") == MaterialLocker.MAX_EACH - 2, "the locker is saved")
 	_check(MaterialLocker.from_data({"owned": true, "items": [{"id": "bolts", "count": 999}, {"id": "gold_bar", "count": 1}]}).count("bolts") == MaterialLocker.MAX_EACH
-		and MaterialLocker.from_data({"owned": false, "items": [{"id": "bolts", "count": 5}]}).total() == 0,
-		"a saved locker is cleaned: %d of each at most, materials only, empty until bought" % MaterialLocker.MAX_EACH)
+		and MaterialLocker.from_data({"owned": false, "items": [{"id": "bolts", "count": 25}]}).total() == MaterialLocker.FREE_EACH,
+		"a saved locker is cleaned: %d of each at most, materials only, 10 of each until bought" % MaterialLocker.MAX_EACH)
 	hideout.take_material("bolts", MaterialLocker.MAX_EACH)
 	_check(Profile.locker.count("bolts") == 0 and Profile.stash.count_of("bolts") == MaterialLocker.MAX_EACH - 2, "TAKE ALL puts them back in the stash")
 	var found_locker := MaterialLocker.new()
@@ -7611,6 +7703,43 @@ func _until(condition: Callable, seconds := 0.0) -> void:
 		await process_frame
 
 
+## The online view's clock (NetClock, 0.41.31): steady updates keep the short delay, uneven ones get a longer one, time
+## never runs backwards, and the view always has a newer update to move toward.
+func _test_net_clock() -> void:
+	var worst := {}
+	for uneven: float in [0.0, 0.12]:
+		var clock := NetClock.new()
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 5
+		var coming := []   # [arrival, server time]
+		var last_in := 0.0
+		for i in 400:
+			# (in order: a late one holds up those behind it, like a web connection)
+			last_in = maxf(last_in, i * 0.05 + 0.04 + (rng.randf() * uneven))
+			coming.append([last_in, 100.0 + i * 0.05])
+		var newest := 0.0
+		var before := 0.0
+		var back := false
+		var dry := 0
+		for frame in 60 * 19:
+			var t := frame / 60.0
+			while not coming.is_empty() and coming[0][0] <= t:
+				newest = coming[0][1]
+				clock.got(newest, t)
+				coming.pop_front()
+			if not clock.ready():
+				continue
+			var view := clock.view_time(t)
+			back = back or view < before
+			before = view
+			if t > 5.0 and view > newest:
+				dry += 1
+		worst[uneven] = 19.0 + 100.0 - before
+		_check(not back and dry < 12, "online view, updates up to %d ms late: time never runs backwards, %d frames of 840 without a newer update" % [roundi(uneven * 1000), dry])
+	_check(worst[0.0] < 0.17 and worst[0.12] > worst[0.0] + 0.04 and worst[0.12] < 0.32,
+		"a steady connection sees others %d ms ago, an uneven one %d ms" % [roundi(worst[0.0] * 1000), roundi(worst[0.12] * 1000)])
+
+
 func _section_pvp() -> void:
 	# Shooting each other (0.7.7): the server checks every shot against its own copy of the map and the other
 	# players where the shooter saw them (lag compensation); damage comes from the weapon, armor on the victim.
@@ -7701,12 +7830,49 @@ func _section_pvp() -> void:
 
 	# Lag compensation: a shot counts where the target was on the shooter's screen.
 	var now: float = server._now()
+	_test_net_clock()
+	# A shot can't start on the far side of a wall (0.41.31).
+	var wall := StaticBody3D.new()
+	var wall_shape := CollisionShape3D.new()
+	wall_shape.shape = BoxShape3D.new()
+	(wall_shape.shape as BoxShape3D).size = Vector3(4, 4, 0.3)
+	wall.add_child(wall_shape)
+	world.add_child(wall)
+	wall.global_position = Vector3(10, 302, 0)
+	await _frames(2)
+	var beside := [Vector3(10, 300, 1), 0.0, 0.0, 0.0, 0]
+	_check(world.can_shoot_from(beside, Vector3(10.4, 301.6, 0.8)) and not world.can_shoot_from(beside, Vector3(10, 301.6, -0.8)),
+		"a shot has to start on your side of a wall")
+	wall.queue_free()
 	world.record(901, [Vector3(10, 0.1, 0), 0.0, 0.0, 0.0, 0], now - 0.3)
 	world.record(901, [Vector3(14, 0.1, 0), 0.0, 0.0, 0.0, 0], now)
 	var at_then := world.trace_shot(c1_id, Vector3(10, 1.0, 6), Vector3(0, 0, -1), 50.0, now - 0.3, now)
 	var at_now := world.trace_shot(c1_id, Vector3(10, 1.0, 6), Vector3(0, 0, -1), 50.0, now, now)
 	_check(at_then.get("peer") == 901 and not at_now.has("peer"), "shots are checked against where the target was when you fired")
 	world.forget(901)
+
+	# What you see is what the server checks (0.41.31): a player running past is drawn on the shooter's screen where the
+	# server looks for them when that shot comes in.
+	var seen_body := (load("res://scenes/remote_player.tscn") as PackedScene).instantiate() as RemotePlayer
+	seen_body.clocked = true
+	main.add_child(seen_body)
+	seen_body.set_process(false)
+	var off := 0.0
+	var ran := 0.0
+	for k in 40:
+		c2.send_state([Vector3(-4 + 0.2 * k, 0.1, -10), 0.0, 0.0, 0.0, 0])
+		for f in 2:
+			OS.delay_msec(12)
+			await process_frame
+			if c1.states.has(c2_id):
+				seen_body.push_state(c1.states[c2_id], c1.state_times[c2_id])
+				var moment := c1.client_view_time()
+				seen_body.update_view(moment, 0.012)
+				if k > 15:
+					off = maxf(off, seen_body.global_position.distance_to(world.state_at(c2_id, moment)[0]))
+					ran = maxf(ran, seen_body.global_position.x)
+	seen_body.queue_free()
+	_check(off < 0.02 and ran > 0.0, "a running player is on your screen exactly where the server checks your shot (%.3f m off)" % off)
 
 	# Dying credits the last attacker; the victim's own armor applies to hits.
 	await stand.call(c2, Vector3(0, 0.1, -10))
@@ -7736,15 +7902,15 @@ func _section_pvp() -> void:
 	too_many.resize(8)
 	c1.send_shot(Vector3(0, 1.5, -4), too_many, "shotgun")
 	await _until(func() -> bool: return got["hits"].size() >= 7)
-	_check(got["hits"].size() == 7 and got["hits"][6] == [8 * 14, false], "8 shotgun pellets up close: one hit of 112 (%s)" % str(got["hits"]))
+	_check(got["hits"].size() == 7 and got["hits"][6] == [8 * 15, false], "8 shotgun pellets up close: one hit of 120 (%s)" % str(got["hits"]))
 	# (0.40.63) two of the pellets in the head: still one hit, and it says how much of it the head took.
 	too_many[0] = head_dir
 	too_many[1] = head_dir
 	OS.delay_msec(900)   # (the Mauler's pump: the shots above used up the slack)
 	c1.send_shot(Vector3(0, 1.5, -4), too_many, "shotgun")
 	await _until(func() -> bool: return got["hits"].size() >= 8)
-	_check(got["hits"].size() == 8 and got["hits"][7] == [6 * 14 + 42, true] and got["head_part"] == 42,
-		"6 pellets on the body, 2 on the head: 84 for the armor, 42 for the helmet (%s, %s)" % [str(got["hits"].slice(7)), str(got["head_part"])])
+	_check(got["hits"].size() == 8 and got["hits"][7] == [6 * 15 + 45, true] and got["head_part"] == 45,
+		"6 pellets on the body, 2 on the head: 90 for the armor, 45 for the helmet (%s, %s)" % [str(got["hits"].slice(7)), str(got["head_part"])])
 	# The parts on a player's gun (0.40.x): the server keeps them, tells the rest of the raid, and a shot's noise comes
 	# from them exactly like solo's (a Muzzle Brake is louder; a Heavy Suppressor counts only when it's fitted).
 	var bare_noise := float(ItemDB.weapon_stats(ItemStack.new("ak"))["noise"])
@@ -7783,7 +7949,10 @@ func _section_pvp() -> void:
 	# The kill feed (0.18.9): everyone in the raid is told who killed whom, each from their own side.
 	await _until(func() -> bool: return got["feed"].size() >= 2)
 	var feed_lines: Array = got["feed"]
-	_check(feed_lines.size() == 2 and feed_lines[0][0] == "Shooter>Target" and feed_lines[0][1] != feed_lines[1][1]
+	# (0.41.31: strangers are named by the raid's call signs, never the name they typed)
+	var signs: Dictionary = server.matchmaker.raids[server.matchmaker.players[c1_id]["raid"]]["signs"]
+	_check(feed_lines.size() == 2 and feed_lines.any(func(l: Array) -> bool: return l[0] == "Shooter>" + signs[c2_id])
+		and feed_lines.any(func(l: Array) -> bool: return l[0] == signs[c1_id] + ">Target") and feed_lines[0][1] != feed_lines[1][1]
 		and feed_lines[0][2] != feed_lines[1][2],
 		"the kill feed goes to the whole raid, marked for the killer and the one who died (%s)" % [feed_lines])
 	# Grenades online: a kill counts for the thrower, player or AI, and their game knows it was the grenade.
@@ -7815,14 +7984,14 @@ func _section_pvp() -> void:
 		"a player your grenade hurts is your kill if they die of it (you're never your own)")
 	c2.send_state([Vector3(0, 0.1, -10), 0.0, 0.0, 0.0, RemotePlayer.FLAG_DEAD])
 	await _until(func() -> bool: return got["feed"].size() >= 2)
-	_check(got["feed"].has(["Shooter>Target", true, false]), "and the feed says so (%s)" % [got["feed"]])
+	_check(got["feed"].has(["Shooter>" + signs[c2_id], true, false]), "and the feed says so (%s)" % [got["feed"]])
 	# Nobody to credit (a scav, a fall): the raid still hears of the death.
 	server._player_states[c2_id][4] = 0
 	got["feed"].clear()
 	await stand.call(c2, Vector3(0, 0.1, -10))
 	c2.send_state([Vector3(0, 0.1, -10), 0.0, 0.0, 0.0, RemotePlayer.FLAG_DEAD])
 	await _until(func() -> bool: return got["feed"].size() >= 2)
-	_check(got["feed"].size() == 2 and got["feed"][0][0] == ">Target", "a death nobody gets the credit for is in the feed too (%s)" % [got["feed"]])
+	_check(got["feed"].size() == 2 and got["feed"].any(func(l: Array) -> bool: return l[0] == ">Target"), "a death nobody gets the credit for is in the feed too (%s)" % [got["feed"]])
 	var net_raid := main.get_node("NetRaid") as NetRaid
 	var raid_kills_were: Array = Quests.raid_kills.duplicate()
 	var kills_were := player.kills
@@ -9073,8 +9242,8 @@ func _section_riptide() -> void:
 	_check(RaidMap.MAPS.any(func(m: Array) -> bool: return m[1] == MAP) and RaidMap.MAPS[0][1] == RaidMap.FRONTLINES,
 		"Riptide is in the map list, Frontlines first")
 	var map := (load(MAP) as PackedScene).instantiate()
-	_check(map.get_meta("map_name", "") == "Riptide" and map.get_node("Extracts").get_child_count() == 6
-		and map.get_node("PlayerSpawns").get_child_count() == 8, "Riptide: 6 extracts and 8 player spawns")
+	_check(map.get_meta("map_name", "") == "Riptide" and map.get_node("Extracts").get_child_count() == 8
+		and map.get_node("PlayerSpawns").get_child_count() == 8, "Riptide: 8 extracts and 8 player spawns")
 	var short := []
 	for spawn: Node3D in map.get_node("PlayerSpawns").get_children():
 		var far := map.get_node("Extracts").get_children().filter(func(e: Node3D) -> bool:
@@ -9082,10 +9251,18 @@ func _section_riptide() -> void:
 		if far.size() < 3:
 			short.append(spawn.name)
 	_check(short.is_empty(), "every Riptide spawn has 3+ extracts far enough away to be open for it (%s)" % [short])
+	# (the map design pass) the same without the ones a switch opens: with only two left, a spawn got the same two every raid
+	short.clear()
+	for spawn: Node3D in map.get_node("PlayerSpawns").get_children():
+		var picks := map.get_node("Extracts").get_children().filter(func(e: Node3D) -> bool:
+			return String(e.get("needs_power")) == "" and Vector2(e.position.x - spawn.position.x, e.position.z - spawn.position.z).length() >= Raid.CLOSED_NEAR_SPAWN)
+		if picks.size() < 3:
+			short.append([spawn.name, picks.size()])
+	_check(short.is_empty(), "every Riptide spawn's two open extracts come out of 3 or more (%s)" % [short])
 	var unknown := map.get_node("Loot").get_children().filter(func(c: Node) -> bool:
 		var place: String = c.get_meta("place", "")
 		return not ItemDB.PLACE_LOOT.has(place) and place not in ["Shore", "Boathouse", "Barges", "PumpRoom", "Hold",
-			"Deck", "BowStore", "Crew", "Officers", "LabDock"])
+			"Deck", "BowStore", "Crew", "Officers", "LabDock", "Lighthouse"])
 	_check(map.get_node("Loot").get_child_count() > 40 and unknown.is_empty(),
 		"Riptide's loot spots are tagged by place (%s unknown)" % [unknown.map(func(c: Node) -> String: return c.name)])
 	var ladders := map.find_child("Ladders", true, false)
@@ -9222,7 +9399,11 @@ func _section_riptide() -> void:
 	var cut_off := []
 	for stair: Array in [["gangway", Vector3(17, 1.5, 0), Vector3(35, 4, 0)], ["customs hall", Vector3(-72, 2.5, -4), Vector3(-54, 7, 0)],
 			["cannery", Vector3(-128, 2.5, -135), Vector3(-137, 7, -148)], ["boat door", Vector3(62, -4, -60), Vector3(62, 1, -84)],
-			["pilot boat", Vector3(50, 2.5, -121), Vector3(64, 2.5, -120)], ["pier", Vector3(-27, 2.5, 3), Vector3(0, 1.5, 1.6)]]:   # (0.40.76)
+			["pilot boat", Vector3(50, 2.5, -121), Vector3(64, 2.5, -120)], ["pier", Vector3(-27, 2.5, 3), Vector3(0, 1.5, 1.6)],   # (0.40.76)
+			["freight line", Vector3(-160, 2.5, 90), Vector3(-172.5, 2.5, 104)],
+			# (the map design pass) every room of the lighthouse off its winding stairs, up to the watch room
+			["lighthouse, room 2", Vector3(-60, 2.5, -154), Vector3(-61.8, 9.5, -163.8)], ["lighthouse, balcony room", Vector3(-60, 2.5, -154), Vector3(-61.8, 16.5, -163.8)],
+			["lighthouse, room 4", Vector3(-60, 2.5, -154), Vector3(-61.8, 23.5, -161)], ["lighthouse, watch room", Vector3(-60, 2.5, -154), Vector3(-58, 30.5, -161)]]:
 		var way_up := NavigationServer3D.map_get_path(stair_nav.get_navigation_map(), stair[1], stair[2], true) if stair_nav != null else PackedVector3Array()
 		if way_up.is_empty() or way_up[-1].distance_to(stair[2]) > 1.5:
 			cut_off.append(stair[0])
@@ -9473,7 +9654,7 @@ func _section_riptide() -> void:
 	var rip: RaidWorld = server._worlds.values()[0]
 	var sub_zone := rip.raid.get_node("Extracts/SubBay") as Node3D
 	var rip_switch := rip.switches().filter(func(n: Node) -> bool: return n.get("switch_id") == "sub_bay")[0] as Node3D
-	_check(c1.raid_map == 1 and RaidMap.scene_path == MAP and rip.raid.get_node("Extracts").get_child_count() == 6
+	_check(c1.raid_map == 1 and RaidMap.scene_path == MAP and rip.raid.get_node("Extracts").get_child_count() == 8
 		and is_equal_approx(c1.raid_time_left, Network.PLAYTEST_RAID_TIME if Network.PLAYTEST_RAID_TIME > 0.0 else 900.0), "the server runs the raid on Riptide, for 15 minutes, and tells the players")
 	RaidMap.scene_path = ""
 	_check(rip.extract_at(sub_zone.global_position).is_empty() and not rip.extract_at(rip.raid.get_node("Extracts/Cove").global_position).is_empty(),
@@ -9671,7 +9852,10 @@ func _section_park() -> void:
 			["the first gallery to the second", Vector3(-173, 4, -5), Vector3(-165, 7.5, -21)],
 			["the second gallery to the third", Vector3(-165, 7.5, -21), Vector3(-165, 11, 11)],
 			["the hotel's top corridor, end to end", Vector3(-164, 11, -88), Vector3(-164, 11, 78)],
-			["the Lift Hill's catwalk", Vector3(-134, 0, -132.5), Vector3(-126.5, 10.5, -105)],
+			["the Lift Hill's catwalk", Vector3(-134, 0, -132.5), Vector3(-129, 10.5, -105)],
+			["the Lift Hill's stair beside the track", Vector3(-129, 10.5, -101.5), Vector3(-120, 21, -130)],
+			["the Drop Tower's catwalk", Vector3(-12.6, 0, -80), Vector3(-12.6, 10.5, -101)],
+			["the Drop Tower's stuck seats", Vector3(6.2, 21, -102.5), Vector3(2, 24.5, -108.4)],
 			["the Sky Wheel tower's landing", Vector3(106, 0, -17.5), Vector3(113, 12, -3.5)],
 			["the clock tower's landing", Vector3(4, 0, 129.5), Vector3(10, 8, 132.5)]]:
 		var query := NavigationPathQueryParameters3D.new()
@@ -10480,6 +10664,84 @@ func _plan_box(pos: Vector3, place: String, table := "crate", locked := false) -
 	return box
 
 
+## 0.41.34 (owner): with you in range it only goes to cover it's almost at; otherwise it shoots on the move. Cover that
+## stopped hiding it is no cover.
+func _check_near_cover() -> void:
+	player.teleport_to(START_SPOT)
+	var shooter := _spawn(RAIDER_SCENE, player.global_position + Vector3(0, 0, 25)) as Scav
+	_face_player(shooter)
+	shooter.shot_damage = 0
+	await physics_frame
+	shooter._target = player
+	shooter._can_see = true
+	shooter._set_state(Scav.State.ENGAGE)
+	shooter._opening = false
+	shooter.chase_range = 0.0
+	shooter.flank_chance = 0.0
+	var far_wall := _block(shooter.global_position + Vector3(8.0, 1.5, 1.0), Vector3(3, 3, 0.4))
+	await physics_frame
+	shooter._try_take_cover()
+	_check(shooter._cover_phase == Scav.Cover.NONE, "a wall 8 m off: it doesn't run for it with you in range")
+	var shots := [0]
+	shooter.fired.connect(func(_end: Vector3) -> void: shots[0] += 1)
+	shooter._stood_last = true
+	shooter.health.current = int(shooter.health.max_health * 0.3)
+	shooter.heals = 0
+	var from := shooter.global_position
+	var went := 0.0
+	for i in 60 * 5:
+		await physics_frame
+		went = maxf(went, shooter.global_position.distance_to(from))
+	_check(shots[0] > 3 and went > 1.5, "badly hurt with no cover near, it keeps shooting on the move (%d shots, %.1f m)" % [shots[0], went])
+	far_wall.queue_free()
+	var near_wall := _block(shooter.global_position + Vector3(0, 1.5, -1.5), Vector3(4, 3, 0.4))
+	await physics_frame
+	shooter._cover_phase = Scav.Cover.NONE
+	shooter._cover_point = shooter.global_position
+	_check(shooter._cover_still_hides(), "cover beside it hides it")
+	near_wall.queue_free()
+	await physics_frame
+	await physics_frame
+	_check(not shooter._cover_still_hides(), "...and it notices when that spot is in your view")
+	shooter._cover_phase = Scav.Cover.HOLDING
+	shooter._cover_low = false
+	shooter._cover_hold_left = 5.0
+	await _frames(60)
+	_check(shooter._cover_phase != Scav.Cover.HOLDING, "seen where it's holding, it fights instead of sitting it out")
+	shooter.queue_free()
+	await physics_frame
+
+
+## 0.41.34 (owner: "pushed by like 3 people back to back to back"): they come at you one at a time, with a gap.
+func _check_push_turns() -> void:
+	PushTurns.reset(player)
+	var men: Array[Scav] = []
+	for x: float in [-3.0, 0.0, 3.0]:
+		var man := _spawn(RAIDER_SCENE, player.global_position + Vector3(x, 0, 20)) as Scav
+		man._target = player
+		men.append(man)
+	var boss := _spawn(BOSS_SCENE, player.global_position + Vector3(6, 0, 20)) as Scav
+	boss._target = player
+	for man: Scav in men + [boss]:
+		man.set_physics_process(false)   # (asked only: nobody shoots at you)
+	_check(men.all(func(m: Scav) -> bool: return m._can_chase(20.0)), "nobody pushing: any of them may")
+	men[0]._take_turn()
+	_check(men[0]._can_chase(20.0) and not men[1]._can_chase(20.0) and not men[2]._can_chase(20.0), "one coming at you: the others hold")
+	_check(boss._can_chase(20.0), "...but a boss doesn't wait his turn")
+	men[0]._target = null   # (its push is over)
+	await _frames(int(60 * (PushTurns.GAP.x - 0.5)))
+	_check(not men[1]._can_chase(20.0), "a breather before the next one")
+	await _frames(int(60 * (PushTurns.GAP.y - PushTurns.GAP.x + 1.0)))
+	_check(men[1]._can_chase(20.0) and men[2]._can_chase(20.0), "...then the next one may")
+	men[2]._take_turn()
+	_check(not men[1]._can_chase(20.0), "...one of them")
+	for man in men:
+		man.queue_free()
+	boss.queue_free()
+	PushTurns.reset(player)
+	await physics_frame
+
+
 func _section_ai_cleanup() -> void:
 	# The 0.40.28 AI bug fixes: each restores what the AI was meant to do (no behaviour or numbers changed).
 	for node in RaidScope.nodes(main, &"enemies"):
@@ -10569,6 +10831,7 @@ func _section_ai_cleanup() -> void:
 	runner._cover_point = runner.global_position + Vector3(25, 0, 10)
 	runner._cover_phase = Scav.Cover.MOVING
 	runner._note_move_start()
+	var run_wall := _block(runner._cover_point + Vector3(-1.0, 1.5, -1.5), Vector3(6, 3, 0.4))   # (something to hide behind there)
 	await _frames(60 * 2)
 	_check(runner._run_and_gun and run_shots[0] > 0,
 		"a cover run with the cover far off and you in view fires back on the way (%d shots)" % run_shots[0])
@@ -10579,6 +10842,7 @@ func _section_ai_cleanup() -> void:
 	await _frames(12)
 	_check(runner._cover_phase != Scav.Cover.HOLDING, "holding in cover, it fights when you walk up close")
 	runner.queue_free()
+	run_wall.queue_free()
 	# 0.40.54 (owner: Raijin stood there taking shots from high up): a boss shot from farther than he spots people
 	# (60 m) but inside his gun's range (80 m) sees the shooter and fires back. Unaware, he still doesn't notice you there.
 	var floor_far := _block(player.global_position + Vector3(0, 11.5, 70), Vector3(8, 1, 8))   # (up over the yard's wall)
@@ -10647,6 +10911,7 @@ func _section_ai_cleanup() -> void:
 	burster._cover_point = burster.global_position + Vector3(5.5, 0, 2)
 	burster._cover_phase = Scav.Cover.MOVING
 	burster._note_move_start()
+	var burst_wall := _block(burster._cover_point + Vector3(0, 1.5, -1.2), Vector3(3, 3, 0.4))
 	var ran_facing_away := 0
 	for i in 60 * 3:
 		await physics_frame
@@ -10658,7 +10923,10 @@ func _section_ai_cleanup() -> void:
 	_check(burst_shots[0] > 0 and burst_shots[0] <= 10, "a short cover run fires quick bursts too (%d shots)" % burst_shots[0])
 	_check(ran_facing_away > 10, "...and faces where it runs in between (%d frames)" % ran_facing_away)
 	burster.queue_free()
+	burst_wall.queue_free()
 	player.teleport_to(START_SPOT)
+	await _check_near_cover()
+	await _check_push_turns()
 	# Looking round a spot: a sweep either side with pauses, never a full spin.
 	var looker := _spawn(SCAV_SCENE, START_SPOT + Vector3(0, 0, 60)) as Scav
 	await physics_frame
@@ -12087,6 +12355,15 @@ func _section_hud() -> void:
 		and map_hud.layer_at(Vector3(48, -18, 0)).get("name") == "SITE ZERO" and map_hud.layer_at(Vector3(48, 4, 0)).is_empty()
 		and map_hud.layer_at(Vector3(-20, -4, 0)).is_empty(), "Riptide: the hold, the engine deck and Site Zero are found by where and how deep you are")
 	map_hud.data = {"offset": -175.0, "size": 350.0, "layers": MapHUD.LAYERS["Bloxov Frontlines"]}
+	for place: String in MapHUD.LAYERS:   # (0.41.24: each has a floor plan, and its names and stairs are inside it)
+		for layer: Dictionary in MapHUD.LAYERS[place]:
+			var r: Array = layer["rect"]
+			var plan := load(MapHUD.PLANS % MapHUD.plan_id(layer)) as Texture2D
+			_check(plan != null and plan.get_size() == Vector2(r[2] - r[0], r[3] - r[1]) * 4.0, "%s has its floor plan" % layer["name"])
+			for spot: Array in layer["labels"] + layer["ups"]:
+				_check(spot[1] > r[0] and spot[1] < r[2] and spot[2] > r[1] and spot[2] < r[3], "%s: %s is on the plan" % [layer["name"], spot[0]])
+	_check(map_hud.view_rect({}).size.x == map_hud._size() and map_hud.view_rect(MapHUD.LAYERS["The Park"][0]).size.x < 160.0,
+		"the map closes in on the underground place you're in")
 	_check(map_hud.layer_at(Vector3(-75, -3.5, -20)).get("name") == "BUNKER" and map_hud.layer_at(Vector3(-75, 0, -20)).is_empty(),
 		"Frontlines: the bunker under the town hall, not the hall above it")
 	var was_at := player.global_position
@@ -12257,6 +12534,7 @@ func _section_senses() -> void:
 	# 0.12.14: it hunts around that spot (30 s in the game; shortened here), checking places, then patrols, wary.
 	_check(hunter._hunting, "...and hunts for you around there")
 	hunter.hunt_time = 5.0
+	hunter.notices_bodies = false   # (one left by an earlier section would start it searching again)
 	var start_spot := hunter.global_position
 	var roamed := 0.0
 	for i in int((hunter.hunt_time + 0.5) * 60):
@@ -14228,14 +14506,15 @@ func _section_cover() -> void:
 	for i in 60 * 10:
 		await physics_frame
 	var sniped_to := sniped.global_position.distance_to(player.global_position)
-	_check(sniped._fled_left > 0.0 and sniped_to > sniped_from + 3.0,
-		"sniped from out of its range, it runs off and hides (%.0f m -> %.0f m)" % [sniped_from, sniped_to])
+	_check(sniped._fled_left > 0.0 and sniped._hides_at(sniped.get_world_3d().direct_space_state, player.eye_position(), sniped.global_position) > 0,
+		"sniped from out of its range, it gets into the nearest cover and lies low (%.0f m -> %.0f m)" % [sniped_from, sniped_to])
 	sniped.queue_free()
 	await physics_frame
 	# Fighting comes first; in a break (nobody shooting at it for a bit) a scav ducks behind something nearby,
 	# holds a moment, then comes back out to fight. Next to the police station (walls x -20..-10, z -20..-10).
 	player.teleport_to(Vector3(-15, 0.1, 0))
-	var scav := _spawn(SCAV_SCENE, Vector3(-8, 0.1, -8)) as Scav
+	# (0.41.34: only cover a few steps away, so it starts by the corner.)
+	var scav := _spawn(SCAV_SCENE, Vector3(-8, 0.1, -10.5)) as Scav
 	_face_player(scav)
 	scav.shot_damage = 0  # watching it move, not dying
 	scav.flank_chance = 0.0  # (scavs flank sometimes since 0.12.3; this checks cover)
@@ -14272,7 +14551,7 @@ func _section_cover() -> void:
 	for s in pair:
 		s._target = player
 		s._set_state(Scav.State.ENGAGE)
-		s._try_take_cover()
+		s._try_take_cover(s.cover_search_radius)
 	_check(pair[0]._cover_phase == Scav.Cover.MOVING and pair[1]._cover_phase == Scav.Cover.MOVING
 		and pair[1]._spot_taken(pair[0]._cover_point) and pair[0]._cover_point.distance_to(pair[1]._cover_point) >= 2.0,
 		"two scavs side by side head for different cover spots (%.1f m apart)" % pair[0]._cover_point.distance_to(pair[1]._cover_point))
@@ -14280,7 +14559,7 @@ func _section_cover() -> void:
 		s.queue_free()
 	# Fights from cover (0.12.6, owner): even while you keep shooting, between its bursts it gets to cover, then
 	# peeks out to shoot from where it could see you, and ducks back in.
-	var fighter := _spawn(SCAV_SCENE, Vector3(-8, 0.1, -8)) as Scav
+	var fighter := _spawn(SCAV_SCENE, Vector3(-8, 0.1, -10.5)) as Scav   # (cover a few steps away, 0.41.34)
 	_face_player(fighter)
 	fighter.shot_damage = 0
 	fighter.flank_chance = 0.0
@@ -14326,6 +14605,102 @@ func _section_cover() -> void:
 	_check(chased and chase_shots[0] > 0 and closest < 3.5,
 		"in range it chases you while shooting, all the way in (%d shots, got to %.1f m)" % [chase_shots[0], closest])
 	chaser.queue_free()
+
+
+func _section_comfort() -> void:
+	# Comfort and control options (0.41.28): each does what it says, and off is how the game always was.
+	var gun := player.gun
+	player.teleport_to(START_SPOT)
+	player.rotation.y = PI
+	gun.in_mag = gun.mag_size
+	await create_timer(0.8).timeout
+	_check(is_equal_approx(player.look_speed(), GameSettings.sensitivity), "from the hip the look speed is the sensitivity")
+	GameSettings.aim_sensitivity = 0.5
+	gun.aim = 1.0
+	# Field of view (0.41.31): narrower if you like, never wider than the game's own; aimed in, nothing changes.
+	_check(is_equal_approx(GameSettings.camera_fov(80.0), 80.0), "the view starts as wide as it always was")
+	GameSettings.fov = 90.0
+	_check(absf(GameSettings.camera_fov(80.0) - 58.7) < 0.2, "a 90 degree view is narrower")
+	GameSettings.set_fov(150.0)
+	_check(is_equal_approx(GameSettings.camera_fov(80.0), 80.0), "it can't be made wider than the game's own")
+	_check(is_equal_approx(player.look_speed(), GameSettings.sensitivity * 0.5 * player.camera.fov / player.base_fov), "aimed, the aim sensitivity counts too")
+	gun.aim = 0.0
+	GameSettings.aim_sensitivity = 1.0
+	GameSettings.invert_y = true
+	_check(Player.look_up_sign() < 0.0, "inverted, up looks down")
+	GameSettings.invert_y = false
+	# Tap to sprint: one tap keeps you sprinting until you stop going forward.
+	GameSettings.sprint_toggle = true
+	Input.action_press("move_forward")
+	await create_timer(0.2).timeout
+	await _press_physics("sprint")
+	await create_timer(0.4).timeout
+	_check(player.is_sprinting(), "tap to sprint: one tap keeps sprinting")
+	_check(player._sprint_fov > 0.5, "the view widens while sprinting")
+	GameSettings.camera_motion = false
+	await create_timer(1.2).timeout
+	_check(player.is_sprinting() and player._sprint_fov < 0.2 and player._cam_bob.length() < 0.002, "camera motion off: no wider view and no head bob")
+	GameSettings.camera_motion = true
+	Input.action_release("move_forward")
+	await create_timer(0.2).timeout
+	Input.action_press("move_forward")
+	await create_timer(0.2).timeout
+	_check(not player.is_sprinting(), "stopping ends the sprint")
+	GameSettings.sprint_toggle = false
+	# Firing wins over a held sprint (owner OK'd 2026-12-25), after the usual raise.
+	player.teleport_to(START_SPOT)
+	Input.action_press("sprint")
+	await create_timer(0.4).timeout
+	_check(player.is_sprinting(), "sprinting with the key held")
+	TouchInput.test_playing = true
+	await _frames(3)
+	var before := gun.in_mag
+	Input.action_press("shoot")
+	await create_timer(0.1).timeout
+	_check(not player.is_sprinting() and gun.in_mag == before, "firing stops the sprint, and the gun comes up first")
+	await create_timer(gun.raise_time + 0.25).timeout
+	_check(gun.in_mag < before, "then it shoots")
+	Input.action_release("shoot")
+	await create_timer(0.3).timeout
+	_check(player.is_sprinting(), "letting go, the sprint picks up again")
+	Input.action_release("sprint")
+	Input.action_release("move_forward")
+	await create_timer(0.5).timeout
+	# An early click with a semi-auto counts once the gun is ready, and only once.
+	var was_auto := gun.auto
+	gun.auto = false
+	gun._cooldown = 0.08
+	var loaded := gun.in_mag
+	await _press("shoot")
+	_check(gun.in_mag == loaded, "an early click doesn't beat the gun's rate")
+	await create_timer(0.4).timeout
+	_check(gun.in_mag == loaded - 1, "the early click fires once when the gun is ready")
+	gun._cooldown = 0.5
+	await _press("shoot")
+	await create_timer(0.7).timeout
+	_check(gun.in_mag == loaded - 1, "a click far too early is forgotten")
+	gun.auto = was_auto
+	# Tap to aim.
+	GameSettings.aim_toggle = true
+	await _press("aim")
+	await create_timer(0.3).timeout
+	_check(gun.wants_aim(), "tap to aim: one tap stays aimed")
+	await _press("aim")
+	await create_timer(0.1).timeout
+	_check(not gun.wants_aim(), "a second tap stops")
+	GameSettings.aim_toggle = false
+	TouchInput.test_playing = false
+	gun.in_mag = gun.mag_size
+	player.teleport_to(START_SPOT)
+	player.rotation.y = 0.0
+
+
+## Taps an action long enough for the physics step to see it.
+func _press_physics(action: String) -> void:
+	Input.action_press(action)
+	await physics_frame
+	await physics_frame
+	Input.action_release(action)
 
 
 func _section_lean() -> void:
@@ -14546,7 +14921,6 @@ func _section_ai_reload() -> void:
 	sniper._alert(player.global_position)
 	await _frames(60)
 	sniper.health.take_damage(1, player.global_position)
-	var shown := sniper.global_position
 	var down := 0.0
 	var moved := 0.0
 	var strayed := 0.0
@@ -14556,6 +14930,7 @@ func _section_ai_reload() -> void:
 		if sniper._cover_phase == Scav.Cover.HOLDING:
 			down += 1.0 / 60.0
 		elif down > 0.0 and sniper._cover_phase == Scav.Cover.NONE:
+			var shown := sniper._shown_at   # (where it ducked: the hit knocks it back a step first)
 			moved = Vector2(sniper.global_position.x - shown.x, sniper.global_position.z - shown.z).length()
 			break
 	_check(down >= 1.9 and down <= 4.1 and moved >= 1.0 and strayed <= 3.2,
@@ -15564,6 +15939,115 @@ func _section_free_cam() -> void:
 	touch.process_mode = Node.PROCESS_MODE_INHERIT
 
 
+func _section_pings() -> void:
+	# Pinging for teammates (PingHUD): what a press marks, two presses, taking one away, how many and how long.
+	var hud: Node = main.get_node("HUD")
+	var pings: PingHUD = hud.pings
+	var was := [player.global_transform, player.camera.global_transform]
+	pings.marks.clear()
+	_check(not PingHUD.available(), "solo: nobody to ping for")
+	# Out in the open, high above the map: a wall ahead, then things in front of it.
+	var spot := Vector3(400, 200, 400)
+	var solid := func(at: Vector3, box: Vector3, layer: int) -> StaticBody3D:
+		var body := StaticBody3D.new()
+		body.collision_layer = layer
+		var shape := CollisionShape3D.new()
+		shape.shape = BoxShape3D.new()
+		(shape.shape as BoxShape3D).size = box
+		body.add_child(shape)
+		main.add_child(body)
+		body.global_position = at
+		return body
+	var wall: StaticBody3D = solid.call(spot + Vector3(0, 0, -20), Vector3(12, 12, 1), 1)
+	player.set_physics_process(false)
+	player.camera.global_transform = Transform3D(Basis.IDENTITY, spot)
+	await physics_frame
+	await physics_frame
+	player.camera.global_transform = Transform3D(Basis.IDENTITY, spot)
+	var seen := pings.look()
+	_check(seen.get("kind") == PingHUD.Kind.SPOT and absf(seen["pos"].z - (spot.z - 19.5)) < 0.05, "looking at a wall pings that spot (%s)" % seen)
+	var scav := _spawn(SCAV_SCENE, spot + Vector3(0, -1.0, -10)) as Scav
+	scav.set_physics_process(false)
+	scav.shot_damage = 0
+	scav.global_position = spot + Vector3(0, -1.0, -10)
+	await physics_frame
+	await physics_frame
+	player.camera.global_transform = Transform3D(Basis.IDENTITY, spot)
+	seen = pings.look()
+	_check(seen.get("kind") == PingHUD.Kind.ENEMY and seen["pos"].z > spot.z - 11.0, "looking at an enemy pings an enemy (%s)" % seen)
+	var bush: StaticBody3D = solid.call(spot + Vector3(0, 0, -5), Vector3(4, 4, 1), BoxMap.BUSH_LAYER)
+	await physics_frame
+	await physics_frame
+	player.camera.global_transform = Transform3D(Basis.IDENTITY, spot)
+	seen = pings.look()
+	_check(seen.get("kind") == PingHUD.Kind.SPOT and absf(seen["pos"].z - (spot.z - 19.5)) < 0.05,
+		"an enemy in a bush isn't given away: the same ping as with nobody there (%s)" % seen)
+	bush.free()
+	scav.free()
+	var item := GroundItem.lay(main, spot + Vector3(0.3, -0.2, -19.2), ItemStack.new("medkit"), 0.0)
+	await physics_frame
+	await physics_frame
+	player.camera.global_transform = Transform3D(Basis.IDENTITY, spot)
+	seen = pings.look()
+	_check(seen.get("kind") == PingHUD.Kind.LOOT and seen["target"] == String(item.name), "looking right by an item pings the item (%s)" % seen)
+	pings.press()
+	_check(pings.marks.size() == 1 and pings.marks[0]["label"] == item.display_name.to_upper(), "the ping says what it is (%s)" % pings.marks[0]["label"])
+	item.free()
+	pings.marks.clear()
+	pings._last_press = -10.0
+	# One press, then a second right after: an enemy there instead.
+	pings.press()
+	var first: int = pings.marks[0]["kind"]
+	pings.press()
+	_check(first == PingHUD.Kind.SPOT and pings.marks.size() == 1 and pings.marks[0]["kind"] == PingHUD.Kind.ENEMY, "two quick presses: enemy here")
+	pings.marks[0]["born"] -= PingHUD.ENEMY_TIME
+	pings._process(0.016)
+	_check(pings.marks.is_empty(), "an enemy ping goes after %d s" % int(PingHUD.ENEMY_TIME))
+	wall.free()
+	# Everyone keeps to their own: one spot each, three enemies; CLEAR takes only that player's.
+	pings._tokens = PingHUD.BURST
+	pings.add(0, PingHUD.Kind.SPOT, Vector3(0, 0, 0))
+	pings.add(0, PingHUD.Kind.SPOT, Vector3(9, 0, 0))
+	for i in 5:
+		pings.add(78, PingHUD.Kind.ENEMY, Vector3(20 + i * 3, 0, 0))
+	_check(pings.marks.size() == 4 and pings.marks[0]["pos"] == Vector3(9, 0, 0), "a new spot replaces your last, and only the last three enemies stay")
+	pings.add(78, PingHUD.Kind.CLEAR, Vector3(9, 0, 0))
+	pings.add(78, PingHUD.Kind.CLEAR, Vector3(32, 0, 0))
+	_check(pings.marks.size() == 3 and pings.marks[0]["peer"] == 0, "taking a ping away only takes your own")
+	pings.marks.clear()
+	for i in 20:
+		pings._put(PingHUD.Kind.ENEMY, Vector3(i * 5, 0, 0), "")
+	_check(pings._tokens < 1.0 and pings._tokens >= 0.0 and PingHUD.BURST < NetGuard.RATES["mark"][1] and PingHUD.REFILL < NetGuard.RATES["mark"][0],
+		"pinging can't be spammed, and stays under the server's limit")
+	pings.marks.clear()
+	pings._tokens = PingHUD.BURST
+	# On screen: at the edge when it's out of view, whichever way it is.
+	var cam := get_root().get_viewport().get_camera_3d()
+	var ahead := pings.place(cam.global_transform * Vector3(0, 0, -30))
+	var behind := pings.place(cam.global_transform * Vector3(0, 0, 30))
+	var right := pings.place(cam.global_transform * Vector3(60, 0, 1))
+	_check(not ahead["edge"] and behind["edge"] and behind["at"].y > 500.0 and right["edge"] and right["at"].x > 1200.0,
+		"a ping out of view waits at the edge of the screen (%s, %s, %s)" % [ahead["at"], behind["at"], right["at"]])
+	# Pressing it while looking at your own takes it away.
+	pings.add(0, PingHUD.Kind.SPOT, cam.global_transform * Vector3(0, 0, -30))
+	_check(not pings._own_mark_looked_at().is_empty(), "looking at your own ping picks it")
+	pings.marks.clear()
+	# A player who already has something on the middle mouse button keeps it; pinging goes on a spare key.
+	var mmb := "mouse:%d" % MOUSE_BUTTON_MIDDLE
+	Keybinds.reset_all()
+	_check(Keybinds.name_of("ping") == "Middle mouse", "ping is on the middle mouse button")
+	var old_save := Keybinds.saved()
+	old_save.erase("ping")
+	old_save["melee"] = mmb
+	Keybinds.load_saved(old_save)
+	_check(Keybinds.code("melee") == mmb and Keybinds.name_of("ping") == "G", "an older save with the knife there: ping goes on G")
+	Keybinds.reset_all()
+	player.set_physics_process(true)
+	player.global_transform = was[0]
+	player.camera.global_transform = was[1]
+	await _frames(2)
+
+
 func _section_touch() -> void:
 	# Touch controls (0.29.9): off until the screen is touched, then a stick, look drag and buttons that send the
 	# same actions the keys do. Desktop play doesn't change.
@@ -15815,6 +16299,37 @@ func _web_late(path: String) -> bool:
 		if path.begins_with(folder):
 			return true
 	return false
+
+
+## Fewer, smaller things to draw (0.41.35, owner: "160 FPS... it goes all the way down to 30"): the big building models
+## are cut into chunks as they're imported, and the loot, doors and guns have a joined-up mesh made from today's models.
+func _section_draw_calls() -> void:
+	for name in ["park_hotel", "site_zero", "town_hall"]:
+		var model: Node = (load("res://assets/models/buildings/%s.glb" % name) as PackedScene).instantiate()
+		var chunks := 0
+		var too_big := []
+		for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			if not (String(mesh.name).begins_with("Chunk_") or String(mesh.name).begins_with("Bits_")):
+				continue
+			chunks += 1
+			if (mesh.mesh as ArrayMesh).surface_get_array_index_len(0) / 3 > 5000 and mesh.mesh.get_aabb().get_longest_axis_size() > 40.0:
+				too_big.append(mesh.name)
+		_check(chunks >= 5 and too_big.is_empty(), "%s is drawn in chunks (%d, too big %s)" % [name, chunks, too_big])
+		model.free()
+	var joined := load(Layered.MESHES)
+	var hashes: Dictionary = joined.get_meta(&"hashes")
+	var stale := hashes.keys().filter(func(path: String) -> bool:
+		return not FileAccess.file_exists(path) or FileAccess.get_md5(path) != hashes[path])
+	for look: String in LootContainer.LOOKS:
+		var path := "res://assets/models/loot/%s.glb" % look
+		if ResourceLoader.exists(path) and not hashes.has(path) and not look.begins_with("kit_bag"):
+			stale.append(path)
+	_check(stale.is_empty(), "the joined-up loot, door and gun meshes are up to date (else run tools/gen_layered.gd: %s)" % [stale])
+	var gun := HeldGun.scene("ak").instantiate()
+	var body := gun.get_node("Body") as MeshInstance3D
+	var one: Mesh = joined.get_meta(&"meshes").get(Layered.key(body))
+	_check(one != null and one.get_surface_count() == 1 and body.mesh.get_surface_count() > 1, "a held gun's body is one draw call")
+	gun.free()
 
 
 ## The slim web engine (0.36.34, tools/web_engine): the web build's engine leaves out classes and modules Bloxov

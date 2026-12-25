@@ -22,6 +22,26 @@ static var sensitivity := 1.0
 static var damage_numbers := false
 ## First-person arms and gun swing as you walk and sprint (ArmBob); off keeps them nearly still.
 static var arm_bob := true
+## Comfort and control options (0.41.28, from the comparison with other shooters). Each starts as the game always was.
+## Look speed while aiming, on top of `sensitivity` (which already slows down with the zoom).
+static var aim_sensitivity := 1.0
+## Field of view, degrees across at 16:9 like most shooters show it. FOV_MAX is the game's own (80 up and down), so
+## nobody sees more than anyone else.
+const FOV_MIN := 90.0
+const FOV_MAX := 112.0
+static var fov := FOV_MAX
+## Moving the mouse up looks down.
+static var invert_y := false
+## Aim / sprint: tap to switch on and off instead of holding (keyboard and mouse only: touch has its own).
+static var aim_toggle := false
+static var sprint_toggle := false
+## Head bob, camera shake, strafe tilt, landing dip and the wider view while sprinting. Off never changes recoil or
+## the aim kick from being hit: those are part of the fight.
+static var camera_motion := true
+## Computer versions only: the most frames a second (0 = no limit) and vsync.
+static var max_fps := 0
+static var vsync := true
+const MAX_FPS_CHOICES: Array[int] = [0, 60, 120, 144, 240]
 ## Lean: hold Q/E (false) or tap to toggle (true; planned default for touch screens).
 static var lean_toggle := false
 ## Graphics (Look update 0.19, for phones and weak laptops): LOW, MEDIUM or HIGH. Changes how things are drawn
@@ -74,6 +94,14 @@ static func load_settings() -> void:
 		damage_numbers = cfg.get_value("gameplay", "damage_numbers", damage_numbers)
 		arm_bob = cfg.get_value("gameplay", "arm_bob", arm_bob)
 		lean_toggle = cfg.get_value("controls", "lean_toggle", lean_toggle)
+		fov = clampf(float(cfg.get_value("controls", "fov", fov)), FOV_MIN, FOV_MAX)
+		aim_sensitivity = clampf(float(cfg.get_value("controls", "aim_sensitivity", aim_sensitivity)), 0.1, 3.0)
+		invert_y = cfg.get_value("controls", "invert_y", invert_y)
+		aim_toggle = cfg.get_value("controls", "aim_toggle", aim_toggle)
+		sprint_toggle = cfg.get_value("controls", "sprint_toggle", sprint_toggle)
+		camera_motion = cfg.get_value("gameplay", "camera_motion", camera_motion)
+		max_fps = int(cfg.get_value("graphics", "max_fps", max_fps))
+		vsync = cfg.get_value("graphics", "vsync", vsync)
 		# Touch controls (0.29.9).
 		TouchInput.auto_ads = cfg.get_value("touch", "auto_ads", TouchInput.auto_ads)
 		TouchInput.lean = clampi(int(cfg.get_value("touch", "lean", TouchInput.lean)), 0, 2) as TouchInput.Lean
@@ -94,6 +122,7 @@ static func load_settings() -> void:
 	apply()
 	if OS.has_feature("template"):
 		apply_window()
+		apply_frames()
 	# Saves from before the web copy (0.25.5) get one now, so a move to bloxov.com takes them along.
 	if from_file and web == "" and OS.has_feature("web"):
 		save()
@@ -108,6 +137,15 @@ static func reset_defaults() -> void:
 	damage_numbers = false
 	arm_bob = true
 	lean_toggle = false
+	aim_sensitivity = 1.0
+	fov = FOV_MAX
+	invert_y = false
+	aim_toggle = false
+	sprint_toggle = false
+	camera_motion = true
+	max_fps = 0
+	vsync = true
+	apply_frames()
 	graphics = LOW if is_phone() else HIGH
 	set_fullscreen(true)
 	apply()
@@ -156,6 +194,63 @@ static func apply_window() -> void:
 	var is_full := mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
 	if fullscreen != is_full:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+## The FPS limit and vsync (browsers and phones pace themselves).
+static func apply_frames() -> void:
+	if not has_window():
+		return
+	Engine.max_fps = max_fps if MAX_FPS_CHOICES.has(max_fps) else 0
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
+
+
+static func set_max_fps(value: int) -> void:
+	max_fps = value
+	apply_frames()
+	save()
+
+
+static func set_vsync(on: bool) -> void:
+	vsync = on
+	apply_frames()
+	save()
+
+
+static func set_fov(value: float) -> void:
+	fov = clampf(value, FOV_MIN, FOV_MAX)
+	save()
+
+
+## The camera's (up and down) field of view when the game's own is `widest`.
+static func camera_fov(widest: float) -> float:
+	if fov >= FOV_MAX:
+		return widest
+	return minf(rad_to_deg(2.0 * atan(tan(deg_to_rad(fov) * 0.5) * 9.0 / 16.0)), widest)
+
+
+static func set_aim_sensitivity(value: float) -> void:
+	aim_sensitivity = clampf(value, 0.1, 3.0)
+	save()
+
+
+static func set_invert_y(on: bool) -> void:
+	invert_y = on
+	save()
+
+
+static func set_aim_toggle(on: bool) -> void:
+	aim_toggle = on
+	save()
+
+
+static func set_sprint_toggle(on: bool) -> void:
+	sprint_toggle = on
+	save()
+
+
+static func set_camera_motion(on: bool) -> void:
+	camera_motion = on
+	save()
 
 
 static func set_volume(value: float) -> void:
@@ -329,6 +424,14 @@ static func _current() -> ConfigFile:
 	cfg.set_value("controls", "sensitivity", sensitivity)
 	cfg.set_value("gameplay", "damage_numbers", damage_numbers)
 	cfg.set_value("gameplay", "arm_bob", arm_bob)
+	cfg.set_value("gameplay", "camera_motion", camera_motion)
+	cfg.set_value("controls", "aim_sensitivity", aim_sensitivity)
+	cfg.set_value("controls", "fov", fov)
+	cfg.set_value("controls", "invert_y", invert_y)
+	cfg.set_value("controls", "aim_toggle", aim_toggle)
+	cfg.set_value("controls", "sprint_toggle", sprint_toggle)
+	cfg.set_value("graphics", "max_fps", max_fps)
+	cfg.set_value("graphics", "vsync", vsync)
 	cfg.set_value("controls", "lean_toggle", lean_toggle)
 	cfg.set_value("touch", "auto_ads", TouchInput.auto_ads)
 	cfg.set_value("touch", "lean", int(TouchInput.lean))
