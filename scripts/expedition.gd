@@ -111,7 +111,7 @@ static func wiped(profile: Dictionary, fresh: Dictionary) -> Dictionary:
 		return {}
 	var out := fresh.duplicate(true)
 	if profile.get("stats") is Dictionary:
-		out["stats"] = (profile["stats"] as Dictionary).duplicate()
+		out["stats"] = TrophyList.keep(profile)   # (the record, and the best of what's wiped: trophies stay)
 	out["expeditions"] = trips_of(profile) + 1
 	out["truck"] = []
 	# The characters stay (unlocks, points); the one who went goes back to level 1 and the pool earns its points.

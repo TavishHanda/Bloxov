@@ -56,10 +56,17 @@ const SPOTS := {
 		["leopard", "Leopard", ["extracts", 40]],
 		["gold", "Gold", ["earned", 1000000]],
 	],
+	"trophies": [      # (0.41.47: the trophy case's look, HideoutTrophies builds it, all free)
+		["red", "Red curtain", ["free", 0]],
+		["blue", "Blue curtain", ["free", 0]],
+		["green", "Green curtain", ["free", 0]],
+		["walnut", "Walnut case", ["free", 0]],
+		["steel", "Steel locker", ["free", 0]],
+	],
 }
 ## What each spot is called in the picker.
 const SPOT_NAMES := {"poster": "POSTER", "flag": "FLAG", "rug": "RUG", "lamp": "LAMP", "plant": "PLANT",
-	"blanket": "BLANKET"}
+	"blanket": "BLANKET", "trophies": "TROPHIES"}
 
 
 ## A saved corner, made safe: only known spots and options (anything else is dropped).

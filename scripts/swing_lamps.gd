@@ -5,6 +5,9 @@ extends Node3D
 ## MultiMeshes (cables, bulbs, shades): three draw calls however many lamps. The generator (make_hideout.py) leaves
 ## these lamps out of the model and lists them here.
 
+## Lamp `i`'s bulb is at `at` now (0.41.46: the glow drawn round it goes along, HideoutGlow).
+signal swung(i: int, at: Vector3)
+
 const STRIDE := 5          # top x, y, z (where the cable hangs from), cable length, look (0 bare bulb, 1 shaded)
 const BULB := Vector3(0.08, 0.1, 0.08)
 const SHADE := Vector3(0.3, 0.07, 0.3)
@@ -153,3 +156,4 @@ func _place(i: int) -> void:
 	_bulbs.set_instance_transform(i, Transform3D(turn, _top[i] + turn * Vector3(0.0, -length - 0.06, 0.0)))
 	if _shaded[i] >= 0:
 		_shades.set_instance_transform(_shaded[i], Transform3D(turn, _top[i] + turn * Vector3(0.0, -length + 0.06, 0.0)))
+	swung.emit(i, bulb_at(i))

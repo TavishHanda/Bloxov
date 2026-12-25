@@ -1,3 +1,4 @@
+class_name HideoutDoors
 extends Node3D
 ## The hangout's sliding doors (0.25.34, owner: "add doors? custom nice doors they can open... make sure textures
 ## don't glitch"): a pair of painted steel leaves on a track over each doorway, hung a few centimetres in front of the
@@ -5,10 +6,13 @@ extends Node3D
 ## They stop you only while they're shut. Hideout only: nothing is sent online. make_hideout.py places them (data).
 ## 0.25.35 (owner: "a door that kinda blends in that auto opens, to make it more hidden"): the way in from the armory
 ## is a single thick leaf painted like the concrete wall round it, sliding aside the same way.
+## 0.41.46 (owner: "the hidden door doesnt actually open for the npcs, they just walk through it"): they open for the
+## crew and the pet too (group PEOPLE), so watching someone go through the armory's wall gives the hidden door away.
 
 ## doorway middle x, floor y, z, width, height, yaw (degrees: local x along the wall), side (which face it hangs on),
 ## leaves (2: a pair parting; 1 or -1: one leaf sliding that way along x), look (0 the tin doors, 1 the concrete one)
 const STRIDE := 9
+const PEOPLE := &"hideout_people"   # the crew's and the pet's nodes: they open doors but knock into nothing (Reacts.MOVER does)
 const THICK := [0.04, 0.12]
 const AHEAD := [0.1, 0.1]    # how far in front of the wall's middle the leaves hang (from its face: 4 cm or more)
 const OPEN_NEAR := 2.3       # metres from the doorway: open
@@ -129,7 +133,7 @@ func _physics_process(delta: float) -> void:
 	# The mover list is looked up a few times a second, not every frame (doors take a moment to slide anyway).
 	_mover_age -= 1
 	if _mover_age <= 0:
-		_movers = get_tree().get_nodes_in_group(Reacts.MOVER)
+		_movers = get_tree().get_nodes_in_group(Reacts.MOVER) + get_tree().get_nodes_in_group(PEOPLE)
 		_mover_age = MOVER_REFRESH
 	var movers := _movers.filter(func(n: Node) -> bool: return is_instance_valid(n))
 	for i in amount.size():

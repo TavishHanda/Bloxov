@@ -14,10 +14,11 @@ import numpy as np
 SHADOW = (0.27, 0.215, 0.18)        # what a spot no lamp reaches still gets
 BULB = (1.0, 0.85, 0.66)            # the lamps' colour
 GAIN = 1.15
-LOUNGE = (-6.6, 6.4)                # the low table's middle (x, z)
+LOUNGE = (-6.1, 6.4)                # the low table's middle (x, z)
 SOFAS = []                          # (x, z, yaw, width): the lounge's sofas and the one by the pillar, for the seats
 TABLES = []                         # (x, y, z) of the low table's lantern: it stays lit with the lights off
 LANTERNS = []                       # (x, y, z, size, r, g, b): the paper lanterns' glow
+STANDING = []                       # (what, x, y, z, how far it reaches): lanterns and plants, for the buried check
 UNSEEN = set()                      # lamps with no bulb of their own to glow (the light the hall's old bulb strings gave)
 PAPER = (("red", "ff6a4a", (1.0, 0.36, 0.24)), ("yellow", "ffcf5a", (1.0, 0.78, 0.32)), ("teal", "57d0c4", (0.32, 0.85, 0.8)),
          ("orange", "ff9d3c", (1.0, 0.55, 0.2)), ("pink", "ff8fb0", (1.0, 0.5, 0.66)), ("violet", "b08cff", (0.62, 0.5, 1.0)))
@@ -229,6 +230,7 @@ def add_decals(a):
         a.add(name, w, h, painter)
     for name, _, _ in PAPER:
         a.add("paper_" + name, SWATCH, SWATCH, lambda c, col="lp_" + name: c.rect(0, 0, c.w, c.h, col))
+    a.add("soil", SWATCH, SWATCH, lambda c: c.rect(0, 0, c.w, c.h, "cz_soil"))
 
 
 def paint(mb):
@@ -241,7 +243,7 @@ def paint(mb):
         "cz_mustard": "c9952f", "cz_mustard2": "b5842a", "cz_brick": "a8492f", "cz_brick2": "8f3c27",
         "cz_teal": "2f6f70", "cz_teal2": "285f60", "cz_cream": "e4d6b8", "cz_cream2": "d6c6a4",
         "cz_navy": "33415f", "cz_navy2": "2a3650", "cz_rose": "c46a5c", "cz_rose2": "b25b4e",
-        "cz_leaf": "5f8a3a", "cz_leaf2": "4a7030",
+        "cz_soil": "4a3527", "cz_leaf": "5f8a3a", "cz_leaf2": "4a7030",
         "rg_ivory": "e0d2b4", "rg_cream": "e9dfc9", "rg_oat": "d6c5a2", "rg_oat_d": "bfab86", "rg_oat2": "c8b48e", "rg_oat2_d": "b29d78",
         "rg_rust": "a9624a", "rg_rust_d": "93523d", "rg_gold": "c2984f", "rg_gold_d": "aa8340", "rg_sage": "77896f", "rg_sage_d": "66775f",
         "rg_blue": "4f6780", "rg_blue_d": "435870", "rg_mist": "8196a3", "rg_bark": "5c4a3e"})
@@ -346,14 +348,25 @@ class Room:
 
     def plant(self, x, z, y=0.0, h=1.3, pot="cz_brick", leaves=11):
         solid = self.mb._solid
+        STANDING.append(("plant", x, y + 0.5, z, 0.21))
         self.b.box((x, y + 0.17, z), (0.36, 0.34, 0.36), style=solid(pot))
         self.b.box((x, y + 0.35, z), (0.42, 0.06, 0.42), style=solid(pot))
-        self.b.box((x, y + 0.375, z), (0.34, 0.03, 0.34), style=solid("hd_log"))
+        u0, v0, u1, v1 = self.ctx.decals.regions["soil"]
+        soil = ((u0 + u1) / 2, (v0 + v1) / 2)
+        self.b.box((x, y + 0.375, z), (0.34, 0.03, 0.34), style=lambda n, m, q: ("decals", lambda ps, nn: [soil] * len(ps)))
+        # (0.41.46, owner: "what in the plant": the leaves hung in the air round the pot. Each one grows out of the
+        # soil now: up its stalk, then bent over outwards.)
+        foot = y + 0.37
         for k in range(leaves):
-            a, t = math.radians(k * 137.5), 0.35 + 0.65 * self.rng.random()
-            r = 0.10 + 0.26 * t
-            self.b.box((x + math.sin(a) * r, y + 0.4 + h * 0.55 * t, z + math.cos(a) * r), (0.11, 0.05, 0.55 * (0.6 + 0.5 * t)),
-                       yaw=k * 137.5, pitch=-self.rng.uniform(25, 60), style=solid(("cz_leaf", "cz_leaf2")[k % 2]))
+            a, t = k * 137.5, 0.35 + 0.65 * self.rng.random()
+            mat = solid(("cz_leaf", "cz_leaf2")[k % 2])
+            lean, at = self.rng.uniform(58, 78), (x, foot, z)
+            for part, (ln, wide) in enumerate(((h * 0.42 * t, 0.07), (h * 0.3 * t, 0.11))):
+                d = self.mb.rot((0.0, 0.0, 1.0), a, -lean)
+                mid = tuple(at[i] + d[i] * ln / 2 for i in range(3))
+                self.b.box(mid, (wide, 0.035, ln + 0.03), yaw=a, pitch=-lean, style=mat)
+                at = tuple(at[i] + d[i] * ln for i in range(3))
+                lean -= self.rng.uniform(28, 48)
         if y == 0.0:
             self.mh.block(x, 0.0, z, 0.42, 0.45, 0.42)
 
@@ -447,13 +460,14 @@ def lantern_post(mh, ctx, x, z, strength=1.1, reach=3.0, y0=0.0, k=0):
     b.box((x, y0 + 0.05, z), (0.4, 0.1, 0.4), yaw=-math.degrees(math.atan2(dz, dx)), style=mb._solid("bk_iron"))
     paper(mh, ctx.decals, b, lx, y0 + 1.62, lz, k, 0.34)
     lamp = (lx, y0 + 1.62, lz, strength, reach)
+    STANDING.extend([("lantern post", x, y0 + 0.5, z, 0.2), ("lantern", lx, y0 + 1.62, lz, 0.17)])
     mh.LAMPS.append(lamp)
     UNSEEN.add(lamp)
 
 
 def forget():
     """Before a build: nothing placed yet."""
-    for kept in (SOFAS, TABLES, LANTERNS, UNSEEN):
+    for kept in (SOFAS, TABLES, LANTERNS, STANDING, UNSEEN):
         kept.clear()
 
 
@@ -480,23 +494,30 @@ def dress(mh, ctx):
         return px + math.cos(a) * r, pz + math.sin(a) * r
     c.round_rug(px, pz, 2.75, "rug_braided")
     c.low_table(px, pz)
-    for deg, mat, cushions, throw in ((100, "cz_teal", ("cz_cream", "cz_patch"), True), (180, "cz_mustard", ("cz_cream", "cz_brick"), False),
+    # (0.41.46, owner: "couch and da bookshelf in the wall": the tunnel mouths' concrete stands 2.4 m out from the rock
+    # here, and the yellow sofa and both shelves were in it. mh.buried() says so when something is.)
+    for deg, mat, cushions, throw in ((118, "cz_teal", ("cz_cream", "cz_patch"), True), (180, "cz_mustard", ("cz_cream", "cz_brick"), False),
                                       (255, "cz_rose", ("cz_cream", "cz_patch"), True)):
         x, z = round_table(deg, 2.72 if deg == 180 else 3.0)          # (the wall's right behind that one)
         c.sofa(x, z, facing(x, z, px, pz), mat, cushions, throw=throw)
     for deg, mat in ((320, "cz_brick"), (25, "cz_mustard")):
         c.pouf(*round_table(deg, 2.4), mat)
-    lantern_post(mh, ctx, px - 1.2, pz + 3.2, 1.5, 3.6, k=1)
-    lantern_post(mh, ctx, px - 2.1, pz - 2.6, 1.3, 3.2, k=0)
-    for deg in (158, 112):
-        a = wall(1.0, deg)
-        c.shelf(a[0] * 0.93, a[2] * 0.93, facing(a[0], a[2], 0, 0))
+    lantern_post(mh, ctx, px - 3.2, pz + 1.95, 1.5, 3.6, k=1)
+    lantern_post(mh, ctx, px - 2.6, pz - 2.7, 1.3, 3.2, k=0)
+    mess, market = mh.LAY.tunnels[3], mh.LAY.tunnels[1]
+    c.shelf(-5.4, mess.a0 - mess.lip - 0.19, 180.0, w=1.6)
+    # A reading corner on the other side of the market's mouth, where the stats board stood.
+    rx = -(market.a0 - market.lip)
+    c.shelf(rx + 0.19, -6.2, 90.0)
+    c.rug(rx + 1.5, -6.2, 2.6, 1.95, "rug_beni", 90.0)
+    c.sofa(rx + 2.6, -7.3, facing(rx + 2.6, -7.3, rx + 1.2, -5.6), "cz_navy", ("cz_mustard", "cz_cream"), w=1.5)
+    lantern_post(mh, ctx, rx + 0.45, -7.7, 1.3, 3.2, k=1)
     c.rug(mh.LAY.war_table[0], mh.LAY.war_table[1], 8.0, 6.0, "rug_overdyed")
     c.rug(0.0, 6.6, 3.0, 4.5, "rug_oushak")
     c.sofa(9.6, 4.2, 250.0, "cz_brick", ("cz_mustard", "cz_cream"), throw=True)
     c.rug(8.4, 3.8, 3.0, 2.25, "rug_beni", 70.0)
-    lantern_post(mh, ctx, 10.2, 5.9, 1.3, 3.2, k=2)
-    for k, (x, z) in enumerate(((-3.2, 9.8), (4.0, 10.6), (-10.9, 3.4), (-10.6, -4.4), (11.0, -4.6), (4.0, -10.0), (-3.9, -10.0),
+    lantern_post(mh, ctx, 9.45, 6.3, 1.3, 3.2, k=2)
+    for k, (x, z) in enumerate(((-3.2, 9.8), (4.0, 10.6), (-10.9, 3.4), (-10.6, -4.4), (9.6, -4.8), (5.95, -10.75), (-5.95, -10.75),
                                 (3.9, 14.3), (-3.9, 21.6), (3.9, 17.4))):
         c.plant(x, z, pot=("cz_brick", "cz_cream", "cz_teal")[k % 3])
     # A tent of cloth under the rock.
@@ -525,6 +546,13 @@ def dress(mh, ctx):
     for z in (15.2, 17.9, 20.9, 23.9):
         for i, x in enumerate((-1.8, 1.8)):
             c.hung(x, 3.5, z, int(z) + i * 2, 0.4)
+    # (0.41.46: the armory had none of this and felt like a corridor: lanterns down it, towards the hidden door)
+    for x in (14.6, 19.2, 23.8, 28.4):
+        for i, z in enumerate((-1.6, 1.6)):
+            c.hung(x, 3.7, z, int(x) + i * 2, 0.4)
+    for k in range(3):
+        c.rug(15.4 + k * 4.9, 0.0, 4.6, 2.0, "rug_runner")
+    your_room(mh, c)
     for x in (-13.6, -22.1, -31.3):
         c.bunting((x, 4.5, -4.2), (x, 4.5, 4.2))
     # Runners down the traders' tunnel, and rugs under the mess tables and by the TV.
@@ -533,6 +561,43 @@ def dress(mh, ctx):
     for x, z in mh.mess_tables():
         c.rug(x, z, 4.0, 2.4, "rug_bordered")
     c.rug(-2.4, 24.75, 3.4, 2.7, "rug_beni")
+
+
+def your_room(mh, c):
+    """Your room's front, unlike any other door down here (0.41.46): a red frame, a sign with your name on it
+    (scripts/hideout_decor.gd writes it), a lantern and a plant each side and a mat. Inside, in the half that was added:
+    a desk with a lantern on it, a stool, a bookshelf, a lamp."""
+    mb, b, solid = mh.mb, c.b, mh.mb._solid
+    x, (d0, d1), out = mh.ROOM_E, mh.ROOM_DOOR, mh.ROOM_E + 0.06
+    for z in (d0 - 0.07, d1 + 0.07):
+        b.box((x, 1.13, z), (0.2, 2.26, 0.14), style=solid("cz_brick"))
+        mh.block(x, 0.0, z, 0.2, 2.26, 0.14)
+    b.box((x, 2.3, (d0 + d1) / 2), (0.22, 0.14, d1 - d0 + 0.36), style=solid("cz_brick"))
+    b.box((out + 0.02, 2.58, (d0 + d1) / 2), (0.04, 0.34, 1.7), style=solid("cz_brick"))              # the name's board
+    for z0, z1 in ((mh.ROOM_N - 0.06, d0 - 0.14), (d1 + 0.14, 32.34)):                                # a painted band
+        b.box((out + 0.006, 0.6, (z0 + z1) / 2), (0.012, 1.2, z1 - z0), style=solid("bk_band"))
+    for k, z in enumerate((d0 - 0.45, d1 + 0.45)):
+        mh.pipe(b, (out, 2.15, z), (out + 0.32, 2.15, z), "bk_iron", 0.035)
+        c.paper(out + 0.3, 1.9, z, 1, 0.3)
+        c.lamp(out + 0.3, 1.9, z, 0.5, 2.2)
+        UNSEEN.add(mh.LAMPS[-1])
+        c.plant(out + 0.3, z, pot=("cz_teal", "cz_cream")[k], h=1.0)
+    c.round_rug(out + 0.75, (d0 + d1) / 2, 0.6, "rug_braided", sides=20)
+    zn = mh.ROOM_N + 0.06
+    b.box((-3.4, 0.76, zn + 0.36), (1.5, 0.05, 0.66), style=solid("hd_steel"))                        # the desk
+    for sx in (-0.68, 0.68):
+        for sz in (0.08, 0.62):
+            mh.pipe(b, (-3.4 + sx, 0.0, zn + sz), (-3.4 + sx, 0.735, zn + sz), "bk_iron", 0.05)
+    mh.block(-3.4, 0.0, zn + 0.36, 1.5, 0.8, 0.66)
+    c.paper(-3.95, 0.92, zn + 0.25, 3, 0.22)
+    b.box((-3.3, 0.79, zn + 0.42), (0.42, 0.01, 0.3), yaw=6.0, style=solid("bone"))                   # papers, a mug, books
+    b.box((-3.05, 0.795, zn + 0.38), (0.3, 0.01, 0.22), yaw=-14.0, style=solid("cz_cream"))
+    b.box((-2.8, 0.835, zn + 0.5), (0.09, 0.1, 0.09), style=solid("cz_teal"))
+    for k, mat in enumerate(("cz_brick", "cz_navy", "cz_mustard")):
+        b.box((-2.85, 0.805 + k * 0.045, zn + 0.18), (0.26, 0.04, 0.19), yaw=k * 9.0 - 8.0, style=solid(mat))
+    c.pouf(-3.4, zn + 1.05, "cz_brick", r=0.26, h=0.44)
+    c.shelf(-1.95, zn + 0.18, 0.0, w=1.0)
+    mh.hang((-2.9, 2.45, 27.75), 1.0, 0.7, 2.8, shaded=True)
 
 
 def in_concrete(mh, p):

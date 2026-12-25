@@ -1,5 +1,6 @@
 """The remade sounds (0.40.42): full-quality (48 kHz) versions of the oldest placeholder sounds, picked by the owner
-(2026-12-21) after hearing old and new side by side. The reload, pump, bolt and footsteps stay as they were (owner).
+(2026-12-21) after hearing old and new side by side. The reload, pump, bolt and footsteps stay as they were (owner). Hit, headshot and kill are Bloxov's own since 0.41.44
+(tools/make_bloxov_sounds.py).
 
 Each one starts from the sound it replaces (kept in art_source/sounds/) and adds what that couldn't hold: the crisp top
 end, moving metal, early echoes and a natural tail. Loudness is matched to the old file, so nothing gets louder or
@@ -110,18 +111,6 @@ def explosion():
     return x
 
 
-def marker(name, freqs, starts, decays, seed):
-    """Hit ticks stay clean and in tune (they are game feedback); they get a soft contact and lose the test-tone edge."""
-    rng = np.random.default_rng(seed)
-    x = np.concatenate([before(name), np.zeros(n_of(0.1))]) * 0.5
-    for f, at, d in zip(freqs, starts, decays):
-        m = n_of(0.28)
-        place(x, partials(m, [f, f * 2.01, f * 2.76, f * 4.1], [d, d * 1.5, d * 2.2, d * 3], [1, .45, .25, .12], rng)
-              * np.minimum(1, times(m) / 0.0012), at, 0.35)
-        place(x, hiss(rng, n_of(0.02), 2500, 12000, 380), at, 0.22)
-    return x
-
-
 def hurt():
     rng = np.random.default_rng(5050)
     x = np.concatenate([before("hurt.wav"), np.zeros(n_of(0.06))])
@@ -165,9 +154,6 @@ def main():
         "shot_mauler": gun("shot_mauler.wav", 5004, 1.1, .34, .45, .14, 5.0, .09, 500, .04),
         "shot_lancer": gun("shot_lancer.wav", 5005, 1.7, .50, .34, .15, 3.0, .10, 700, .03),
         "explosion": explosion(),
-        "hit": marker("hit.wav", [1600], [0.0], [60], 5040),
-        "headshot": marker("headshot.wav", [2200], [0.0], [22], 5041),
-        "kill": marker("kill.wav", [880, 1320], [0.0, 0.09], [28, 15], 5042),
         "hurt": hurt(), "glass": glass(),
     }
     for name, x in made.items():

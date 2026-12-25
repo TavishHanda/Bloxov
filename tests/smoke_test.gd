@@ -3715,7 +3715,7 @@ func _section_hideout_world() -> void:
 	walker.rotation = Vector3.ZERO   # (facing north, at the counter: the market's north side)
 	for i in 3:
 		await process_frame
-	_check(world.station != null and world.station.name == "guns" and world._use_button.visible, "at Ponta's counter: USE shows (%s)" % (world.station.name if world.station else "nothing"))
+	_check(world.station != null and world.station.name == "guns" and world._prompt.visible and world._prompt.key != "", "at Ponta's counter: USE shows (%s)" % (world.station.name if world.station else "nothing"))
 	world.use_station()
 	_check(world.menu_open() and walker.locked and world.menu._trader_tab == "guns", "USE opens the hideout menu on Ponta (guns)")
 	# The trader's own screen (0.21.4, owner): stock as cards, buy and sell there, STASH & GEAR goes to the stash.
@@ -3938,17 +3938,18 @@ func _section_hideout_world() -> void:
 	var bar_need := top.get_combined_minimum_size().x + 32.0
 	_check(bar_need <= 1280.0, "the top bar fits 1280 wide at its fullest (%d)" % bar_need)
 	kit.text = "TAKE FREE KIT"
-	var mode_was: String = world.menu.mode_button.text if world.menu.mode_button != null else ""
-	if world.menu.mode_button != null:
+	if world.menu.online_badge != null:
 		var account: Button = world.menu._account_button
 		var account_was := [account.visible, account.text]
-		world.menu.mode_button.text = "PvP \u00b7 ONLINE"
+		world.menu.online_badge.set_process(false)
+		(world.menu.online_badge._title as Label).text = "NOT SIGNED IN"   # (its longest words)
 		account.visible = true
 		account.text = "ACCOUNT"
 		await process_frame
 		bar_need = top.get_combined_minimum_size().x + 32.0
 		_check(bar_need <= 1280.0, "and in PvP with the account button (%d)" % bar_need)
-		world.menu.mode_button.text = mode_was
+		world.menu.online_badge.state = ""
+		world.menu.online_badge.set_process(true)
 		account.visible = account_was[0]
 		account.text = account_was[1]
 	kit.visible = kit_was[0]
@@ -4389,7 +4390,83 @@ func _section_hideout_world() -> void:
 	_check(talk_box.visible and talk_box.who.text == "Rook" and talk_box.line.text == "Hello.", "what they say shows in a text box")
 	talk_box._process(TalkBox.SHOWN + 0.1)
 	_check(not talk_box.visible, "and goes away by itself")
+	# (0.41.46) Their words show only while you look at them: a trader's hello waits for you to look, goes when you look
+	# away and is the same one when you look back.
+	var own_crew: HideoutCrew = world.crew
+	world.crew = hcrew
+	var ponta: Node3D = hcrew.members.filter(func(m: Dictionary) -> bool: return m["id"] == "trader_guns")[0]["model"]
+	var ponta_counter := crew_level.get_node("Stations/guns") as Node3D
+	walker.global_position = ponta_counter.global_position
+	walker.velocity = Vector3.ZERO
+	var at_ponta := ponta.global_position - walker.global_position
+	var toward := atan2(-at_ponta.x, -at_ponta.z)
+	walker.camera.rotation.x = 0.0
+	world.station = ponta_counter
+	world._greeted = ""
+	var box_seen: Array = []
+	for turn: float in [1.3, 0.0, 1.3, 0.0]:
+		walker.rotation.y = toward + turn
+		walker.force_update_transform()
+		world._greet()
+		box_seen.append(talk_box.line.text if talk_box.visible else "")
+	_check(box_seen[0] == "" and box_seen[1] in CrewTalk.LINES["trader_guns"] and box_seen[2] == "" and box_seen[3] == box_seen[1],
+		"a trader's words show only while you look at them (%s)" % [box_seen])
+	world.station = null
+	walker.global_position += Vector3(0.0, 0.0, 12.0)
+	world._greet()
+	_check(world._greeted == "" and not talk_box.visible, "leave the counter: next time they say something new")
+	world.crew = own_crew
+	# (0.41.46) They wander: the same walk goes different routes, some of them with a stop or two, always ending there.
+	var wander: Dictionary = crew_only[0]
+	(wander["model"] as Node3D).position = den_act["at"]
+	var straight := hcrew.route(den_act["at"], war_act["at"])
+	var routes := {}
+	var astray := 0
+	for i in 20:
+		wander["halts"] = []
+		var way := hcrew._round_by(wander, straight)
+		routes[snappedf(HideoutCrew._left(way[0], way), 0.1)] = true
+		astray += 1 if way[way.size() - 1].distance_to(straight[straight.size() - 1]) > 0.3 or (way.size() != straight.size() and (wander["halts"] as Array).is_empty()) else 0
+	_check(routes.size() >= 6 and astray == 0, "the crew take different ways to the same place (%d of 20 walks, %d astray)" % [routes.size(), astray])
+	# ...and the hidden door opens for them (owner: "they just walk through it").
+	var secret := world.get_node("Level/Doors") as HideoutDoors
+	walker.global_position = Vector3(0.0, 0.05, 3.0)
+	for m: Dictionary in hcrew.members:
+		(m["model"] as Node3D).position = Vector3(0.0, -40.0, 0.0)
+	hcrew.set_process(false)
+	for i in 80:
+		await physics_frame
+	var was_shut := secret.amount[2] == 0.0
+	var visitor: Node3D = wander["model"]
+	visitor.position = Vector3(31.0 - HideoutDoors.OPEN_NEAR - 0.3, 0.0, 0.0)
+	var reached := 0.0
+	for i in 60:
+		visitor.position.x += HideoutCrew.WALK_SPEED / 60.0
+		await physics_frame
+		if visitor.position.x < 30.6:
+			reached = secret.amount[2]
+	_check(was_shut and reached > 0.6, "the hidden door slides open for the crew before they walk into it (%.2f open)" % reached)
 	hcrew.queue_free()
+	# (0.41.46) A knocked lamp takes its glow along, and it comes back to rest with it.
+	var rig := Node3D.new()
+	world.add_child(rig)
+	var rig_lamps := (load("res://scripts/swing_lamps.gd") as GDScript).new() as Node3D
+	rig_lamps.name = "Swings"
+	rig_lamps.set(&"data", PackedFloat32Array([0.0, 3.0, 0.0, 1.0, 0.0]))
+	var rig_glow := (load("res://scripts/hideout_glow.gd") as GDScript).new() as Node3D
+	rig_glow.set(&"data", PackedFloat32Array([5.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 1.9, 0.0, 1.0, 1.0, 1.0, 1.0, 0.0]))
+	for n: Node3D in [rig_lamps, rig_glow]:
+		n.set_meta(&"force_reacts", true)
+		rig.add_child(n)
+	rig_lamps.call(&"knock", 0, Vector3(1.6, 0.0, 0.0))
+	for i in 20:
+		await physics_frame
+	var bulb_now: Vector3 = rig_lamps.call(&"bulb_at", 0)
+	var glow_now: Vector3 = rig_glow.get(&"at_now").get(1, Vector3.INF)
+	_check(absf(bulb_now.x) > 0.1 and glow_now.distance_to(bulb_now) < 0.1 and not (rig_glow.get(&"at_now") as Dictionary).has(0),
+		"a swinging lamp's glow goes with its bulb (%s, bulb %s)" % [glow_now, bulb_now])
+	rig.queue_free()
+	_check(HideoutDecor.sign_text("") == "YOUR ROOM" and HideoutDecor.sign_text("Dana") == "DANA'S ROOM", "your name is over your door")
 	# The cat (lively hideout): none on a headless run; shown, it starts by the stove, walks round without leaving the
 	# floor or going through walls, comes to USE when you're by it and facing it, purrs when petted, and never collides.
 	var hcat: HideoutCat = world.cat
@@ -4444,6 +4521,10 @@ func _section_hideout_world() -> void:
 				print("  %s %s: lowest %.3f to %.3f" % [pet, pose, deepest, highest])
 		if level_ok:
 			pets_ok.append(pet)
+	var flickers: Array[String] = []   # (0.41.46, owner: "glitched textures on the top of its ears")
+	for pet: String in PetLooks.LOOKS:
+		flickers.append_array(_same_faces(pet))
+	_check(flickers.is_empty(), "no two boxes of a pet have a face in the same place (%s)" % ", ".join(flickers))
 	_check(pets_ok.size() == PetLooks.LOOKS.size(), "every pet stands, sits and lies on the floor (%s)" % [pets_ok])
 	hcat.wear(PetLooks.FREE)
 	hcat._start("sit", 30.0)
@@ -4510,40 +4591,69 @@ func _section_hideout_world() -> void:
 	if sofa != null:
 		sofa.remove_meta(&"taken")
 	hcat.queue_free()
-	# The trophy shelf (lively hideout): none on a headless run; shown, it's empty for a new profile and fills from
-	# what the profile already keeps, looking at a trophy says what it's for, and nothing on it collides.
-	_check(world.trophies != null and world.trophies.cabinet == null, "no trophy shelf on a headless run")
+	# The trophy case (lively hideout, 0.41.42): none on a headless run; shown, a new profile has every place dark, and
+	# they fill from what the profile keeps.
+	_check(world.trophies != null and world.trophies.cabinet == null, "no trophy case on a headless run")
 	var saved_trophy_state := [Profile.stats.duplicate(), Profile.trader_levels.duplicate(), Profile.quests_done.duplicate(),
-		Profile.quest_progress.duplicate(), Profile.bench_level]
+		Profile.quest_progress.duplicate(), Profile.bench_level, Profile.characters, Profile.expeditions]
 	Profile.stats = Profile.DEFAULT_STATS.duplicate()
 	Profile.trader_levels = {}
 	Profile.quests_done.clear()
 	Profile.quest_progress = {}
 	Profile.bench_level = 1
+	Profile.characters = Characters.fresh()
+	Profile.expeditions = 0
 	var shelf := HideoutTrophies.new()
 	shelf.set_meta(&"force_reacts", true)
 	world.add_child(shelf)
 	shelf.setup(crew_level)
-	var empty_count := shelf.trophies.size()
+	shelf._seen = {}   # (what an earlier run looked at)
+	var got := func() -> Array: return shelf.trophies.filter(func(t: Dictionary) -> bool: return t["tier"] > 0).map(func(t: Dictionary) -> String: return t["id"])
+	var empty_count: int = got.call().size()
+	var locked_node: Node3D = shelf.get_node("Case/boss_volt")
+	var locked_eye := locked_node.global_position + locked_node.global_basis.z * 1.5 + Vector3.UP * 0.2
+	var locked := shelf.looked_at(locked_eye, (locked_node.global_position + Vector3.UP * 0.14 - locked_eye).normalized())
 	Profile.stats["raids"] = 12
 	Profile.stats["extracts"] = 10
 	Profile.stats["earned"] = 30000
 	Profile.trader_levels = {"guns": 3}
 	Profile.quests_done.assign(["big_game", "a", "b"])
+	TrophyList.count_raid(Profile.stats, [["boss_volt", "ak", []], ["player", "ak", ["bloxov"]], ["scav", "ak", []]], 1, 5)
 	shelf.refresh()
-	var labels: Array = shelf.trophies.map(func(t: Dictionary) -> String: return t["label"])
-	var mask_node: Node3D = shelf.get_node("Shelf/BonMask")
-	var trophy_eye := mask_node.global_position + mask_node.global_basis.z * -1.5 + Vector3.UP * 0.2
-	var seen := shelf.looked_at(trophy_eye, (mask_node.global_position - trophy_eye).normalized())
-	_check(empty_count == 0 and labels.size() == 7 and seen.begins_with("Bon's mask")
-		and not shelf.find_children("*", "CollisionObject3D", true, false)
-		and shelf.board_near(crew_level),
-		"the trophy shelf: empty at first, then Bon's mask, a token, 2 medals, cash, the jar and folders (%s); looking at one says it (%s)" % [", ".join(labels), seen])
+	var have: Array = got.call()
+	var mask_node: Node3D = shelf.get_node("Case/boss_bon")
+	var trophy_eye := mask_node.global_position + mask_node.global_basis.z * 1.5 + Vector3.UP * 0.2
+	var is_new: bool = shelf._fresh.has("boss_bon")
+	var seen := shelf.looked_at(trophy_eye, (mask_node.global_position + Vector3.UP * 0.14 - trophy_eye).normalized())
+	_check(empty_count == 0 and locked.begins_with("Volt's cap  (not yet)") and shelf.trophies.size() == TrophyList.LIST.size()
+		and have == ["boss_volt", "boss_bloxov", "boss_bon", "map_riptide", "dailies", "medal_0", "medal_1", "token_guns", "jar", "folders", "cash"],
+		"the trophy case: nothing earned at first and a missing one says how (%s), then what this profile has done (%s)" % [locked, have])
+	_check(is_new and not shelf._fresh.has("boss_bon") and seen.begins_with("Bon's hood"), "a new trophy lands once you look at it (%s)" % seen)
+	var clear := true
+	for look: Array in Decor.SPOTS["trophies"]:   # (every look you can pick for it)
+		Profile.decor["trophies"] = look[0]
+		shelf.refresh()
+		clear = clear and shelf.look == look[0] and shelf.board_near(crew_level) and shelf.trophies.size() == TrophyList.LIST.size()
+	Profile.decor.erase("trophies")
+	_check(clear, "the trophy case stands clear of the walls and props in all its looks")
+	# An expedition wipes trader levels, jobs and the bench, not the trophies (0.41.42).
+	Profile.bench_level = Crafting.max_level()
+	var before_trip := HostView.trophies()
+	Profile.stats = TrophyList.keep({"stats": Profile.stats, "trader_levels": Profile.trader_levels, "quests_done": Profile.quests_done,
+		"characters": Profile.characters, "bench_level": Profile.bench_level})
+	Profile.trader_levels = {}
+	Profile.quests_done.clear()
+	Profile.bench_level = 1
+	_check(HostView.trophies() == before_trip and int(before_trip["wrench"]) == 1, "an expedition keeps every trophy")
+	_check(TrophyList.clean({"jar": 7, "cash": -4, "made_up": 9, "truck": "x"}).size() == TrophyList.LIST.size()
+		and TrophyList.clean({"jar": 7})["jar"] == 7 and TrophyList.clean({"cash": -4})["cash"] == 0, "trophy counts from the network are cleaned")
 	Profile.stats = saved_trophy_state[0]
 	Profile.trader_levels = saved_trophy_state[1]
 	Profile.quests_done.assign(saved_trophy_state[2])
 	Profile.quest_progress = saved_trophy_state[3]
 	Profile.bench_level = saved_trophy_state[4]
+	Profile.characters = saved_trophy_state[5]
+	Profile.expeditions = saved_trophy_state[6]
 	shelf.queue_free()
 	# Your corner (lively hideout): none on a headless run; a saved corner keeps only real spots and options; a locked
 	# option can't be picked and shows the spot's first one; an unlocked one goes in, is saved with the profile (and
@@ -4565,7 +4675,7 @@ func _section_hideout_world() -> void:
 	world.add_child(corner)
 	corner.setup(crew_level, walker)
 	_check(cleaned == {"poster": "nova"} and locked_refused and locked_shows_first and picked_ok and saved_has
-		and corner.spots.size() == Decor.SPOTS.size() and corner.spots["poster"].get_child_count() > 2
+		and corner.spots.size() == Decor.SPOTS.size() - 1 and corner.spots["poster"].get_child_count() > 2
 		and not corner.find_children("*", "CollisionObject3D", true, false),
 		"your corner: saves clean, locked options stay locked, an unlocked one goes up and is saved, nothing collides")
 	var headless_decor: HideoutDecor = world.decor
@@ -4935,6 +5045,27 @@ func _section_hideout() -> void:
 		and Profile.money == money - cost, "buy a stash upgrade")
 	Profile.money = 0
 	_check(not hideout.upgrade_stash() and Profile.stash.height == Profile.STASH_ROWS[1], "no stash upgrade without the money")
+	# 0.41.45 (owner: "i dont want people double purchasing"): the button asks, BUY buys one, and a double click no more than one.
+	var receipt: PurchaseCard = hideout.purchase
+	_check(receipt.step == PurchaseCard.Step.DONE, "a stash upgrade ends on PURCHASE COMPLETE")
+	receipt.close()
+	hideout.ask_stash_upgrade()
+	_check(receipt.step == PurchaseCard.Step.ASK and receipt.find_child("Buy", true, false) == null, "short of the money there's no BUY on the card")
+	receipt.close()
+	var purse := Profile.money
+	Profile.money = 10000000
+	hideout.ask_stash_upgrade()
+	var buy_it := receipt.find_child("Buy", true, false) as Button
+	buy_it.pressed.emit()
+	_check(receipt.step == PurchaseCard.Step.ASK and Profile.money == 10000000, "the second half of a double click can't answer the card")
+	receipt._shown_at -= 1000
+	buy_it.pressed.emit()
+	buy_it.pressed.emit()
+	_check(Profile.stash.height == Profile.STASH_ROWS[2] and Profile.money == 10000000 - Profile.STASH_UPGRADE_COST[2] and receipt.step == PurchaseCard.Step.DONE,
+		"BUY twice buys one stash upgrade (%d rows)" % Profile.stash.height)
+	receipt.close()
+	Profile.stash.height = Profile.STASH_ROWS[1]
+	Profile.money = purse
 	Profile.money = 1000000
 	while Profile.next_stash_cost() > 0:
 		hideout.upgrade_stash()
@@ -5319,7 +5450,7 @@ func _section_stash_modes() -> void:
 	var hideout = (load("res://scenes/hideout.tscn") as PackedScene).instantiate()
 	root.add_child(hideout)
 	await process_frame
-	_check(hideout.mode_button == null and hideout.signin_panel == null and hideout.raid_allowed(false) and hideout.raid_allowed(true),
+	_check(hideout.online_badge == null and hideout.signin_panel == null and hideout.raid_allowed(false) and hideout.raid_allowed(true),
 		"without the flag the hideout has no switch and both raids use today's one stash")
 	hideout.queue_free()
 	await process_frame
@@ -5364,14 +5495,14 @@ func _section_stash_modes() -> void:
 	hideout = (load("res://scenes/hideout.tscn") as PackedScene).instantiate()
 	root.add_child(hideout)
 	await process_frame
-	_check(hideout.mode_button != null and hideout.mode_button.text == "PvE · SOLO" and hideout.raid_allowed(false),
-		"PvE: the switch shows SOLO, solo raids yes")
+	_check(hideout.online_badge.text() == "OFFLINE · PvE solo" and hideout._account_button.text == "SIGN IN" and hideout.raid_allowed(false),
+		"PvE: the bar says OFFLINE beside SIGN IN, solo raids yes")
 	SessionStore.clear()
 	# ONLINE from PvE (owner, 2026-11-06): it goes to the PvP stash and asks to sign in.
 	_check(not hideout.raid_allowed(true) and Profile.mode == Profile.ONLINE and hideout.signin_panel.visible,
 		"ONLINE from PvE switches to PvP and asks to sign in")
 	await process_frame
-	_check(Profile.mode == Profile.ONLINE and hideout.mode_button.text == "PvP · ONLINE" and hideout.screen.stash == Profile.stash
+	_check(Profile.mode == Profile.ONLINE and hideout.online_badge.text() == "NOT SIGNED IN · PvP" and hideout.screen.stash == Profile.stash
 		and hideout.inventory.equipped("armor") != null and not hideout.raid_allowed(false),
 		"switching to PvP shows the PvP stash and loadout; no solo raids from it")
 	_check(not hideout.raid_allowed(true) and hideout.signin_panel.visible, "PvP raids need signing in first (the sign-in panel opens)")
@@ -5417,7 +5548,7 @@ func _section_stash_modes() -> void:
 	_check(hideout._pvp_cover.visible and hideout._pvp_cover.mouse_filter == Control.MOUSE_FILTER_STOP,
 		"PvP before signing in: the stash, loadout and traders are covered (nothing to move or sell)")
 	_check(hideout._account_button.visible and hideout._account_button.text == "SIGN IN",
-		"in PvP a SIGN IN / ACCOUNT button sits by the switch")
+		"in PvP a SIGN IN / ACCOUNT button sits by the badge")
 	hideout.signin_panel.visible = false
 	hideout._account_button.pressed.emit()
 	_check(hideout.signin_panel.visible, "...and opens the account panel")
@@ -5453,7 +5584,16 @@ func _section_stash_modes() -> void:
 	await process_frame
 	_check(Profile.mode == Profile.SOLO and Profile.money == solo_money and hideout.screen.stash == Profile.stash
 		and Profile.stash.count_of("gold_watch") == solo_watches, "switching back shows the PvE stash")
-	_check(not hideout._account_button.visible and not hideout._pvp_cover.visible, "no account button or cover in PvE")
+	_check(hideout.online_badge.state == "offline" and not hideout._pvp_cover.visible, "back in PvE: OFFLINE, no cover")
+	# 0.41.45: SIGN IN is the way online, PLAY OFFLINE the way back; a device that remembers you says GO ONLINE.
+	hideout._account_button.pressed.emit()
+	_check(Profile.mode == Profile.ONLINE and hideout.signin_panel.visible, "SIGN IN from PvE goes online and asks who you are")
+	(hideout.signin_panel.find_child("Offline", true, false) as Button).pressed.emit()
+	_check(Profile.mode == Profile.SOLO and not hideout.signin_panel.visible and Profile.money == solo_money, "PLAY OFFLINE on the sign-in panel goes back to PvE")
+	SessionStore.save("test_token", "tester_1")
+	hideout._update_account_button()
+	_check(hideout._account_button.text == "GO ONLINE", "a remembered account: GO ONLINE")
+	SessionStore.clear()
 	hideout.queue_free()
 	GameSettings.pvp_stash_forced = false
 	await process_frame
@@ -6717,6 +6857,8 @@ func _section_pvp_accounts() -> void:
 	var strikes_before: float = server.guard.strike_points(b_id, server._now())
 	server.accounts.raid_kill(b_id, "scav", "ak")   # (as net.gd's _damage reports a kill)
 	server.accounts.raid_kill(b_id, "scav", "")
+	server.accounts.raid_kill(b_id, "boss_volt", "ak")
+	server.accounts.raid_kill(b_id, "player", "ak", [TrophyList.BLOXOV_TAG])
 	var flushed := [0]
 	b.items_leaving.connect(func() -> void: flushed[0] += 1)
 	b.send_final_kit(out)
@@ -6729,11 +6871,13 @@ func _section_pvp_accounts() -> void:
 	await _frames(5)
 	_check(server._settled.has(b_id) and b_world.bags().size() == settled_bags,
 		"once their game has said what they came out with, it can't also be dropped for a friend")
-	server.accounts.extracted(b_id)
+	server.accounts.extracted(b_id, "", 2)
 	await _until(func() -> bool: return b.online_profile.get("stats", {}).get("extracts", 0) == 1)
 	_check(int(b.online_profile["stats"]["extracts"]) == 1 and fake.profiles[server.accounts.by_peer[b_id]["account_id"]]["raid"]["state"] == "idle"
 		and OnlineProfile.count(b.online_profile["loadout"]).get("gold_watch", 0) == 1 and fake.results[-1]["result"] == "extracted",
 		"extracting saves what came out and sends the result back")
+	_check(int(b.online_profile["stats"].get("k_volt", 0)) == 1 and int(b.online_profile["stats"].get("k_bloxov", 0)) == 1
+		and int(b.online_profile["stats"].get("x_park", 0)) == 1, "the server counts PvP trophies: bosses, Bloxov and the map")
 	_check(int(b.online_profile.get("quest_progress", {}).get("zeroing_in", 0)) == 2,
 		"the server moves PvP kill quests from the kills it counted (%s)" % b.online_profile.get("quest_progress"))
 	_check(server.guard.strike_points(b_id, server._now()) > strikes_before + 2.0, "coming out with more than the server counted is a strike")
@@ -6981,7 +7125,8 @@ func _section_wallet() -> void:
 	await _until(func() -> bool: return said.any(func(e: Array) -> bool: return e[0] == "notice") or int(record["profile"]["stash_size"][1]) != 30, 1.0)
 	_check(int(record["profile"]["stash_size"][1]) == 30, "the game can't grow the stash on its own")
 	# The SHOP screen: covered until signed in.
-	var stand_in := Control.new()
+	var stand_in := ShopStandIn.new()
+	root.add_child(stand_in.purchase)
 	var shop := ShopScreen.new(stand_in)
 	root.add_child(shop)
 	shop.open()
@@ -7000,6 +7145,20 @@ func _section_wallet() -> void:
 		"GET GEMS shows the gem packs, not for sale until real purchases exist")
 	shop.show_tab("gems")
 	_check(shop.find_child("GemsPage", true, false).visible and not shop.find_child("PassPage", true, false).visible, "a tab shows only its page")
+	# 0.41.45: a buy the server confirms ends on PURCHASE COMPLETE, a refused one on NOT BOUGHT.
+	var receipt: PurchaseCard = stand_in.purchase
+	var offer := shop._offer("gun:smg/dust")
+	shop._offered = offer
+	shop._buying = "shop_buy"
+	receipt.item = offer
+	receipt.waiting()
+	_check(receipt.find_child("Close", true, false) == null and receipt.find_child("Buy", true, false) == null and receipt.escape() and receipt.visible,
+		"while the server answers there's nothing to press")
+	shop._on_result("shop_buy", true, {})
+	_check(receipt.step == PurchaseCard.Step.DONE and shop._buying == "" and receipt.find_child("Use", true, false) != null, "a bought skin says PURCHASE COMPLETE and can be put on")
+	shop._on_result("shop_buy", false, {"error": "not_enough"})
+	_check(receipt.step == PurchaseCard.Step.FAILED, "a refused one says NOT BOUGHT")
+	receipt.queue_free()
 	shop.queue_free()
 	stand_in.free()
 	a.go_offline()
@@ -7252,6 +7411,7 @@ func _section_crafting() -> void:
 	_check(Profile.stash.count_of("bandage") == bandages + 2 and int(Profile.crafted.get("bandage", 0)) >= 1,
 		"CRAFT makes two bandages and counts the craft")
 	(hideout.craft_screen.find_child("UpgradeButton", true, false) as Button).pressed.emit()
+	_confirm_buy(hideout.purchase)
 	_check(Profile.bench_level == 2 and Profile.money == 10000, "UPGRADE takes the money and parts to level 2")
 	_check(not (hideout.craft_screen.find_child("UpgradeButton", true, false) as Button).visible, "level 2 is the top for now")
 	hideout.craft_screen.set_times(5)
@@ -7276,6 +7436,7 @@ func _section_crafting() -> void:
 	hideout.open_locker()
 	Profile.money = MaterialLocker.PRICE + 5
 	(hideout.locker_screen.find_child("BuyButton", true, false) as Button).pressed.emit()
+	_confirm_buy(hideout.purchase)
 	_check(Profile.locker.owned and Profile.money == 5, "BUY takes $150,000")
 	Profile.stash.add("bolts", 60)
 	var watches := Profile.stash.count_of("gold_watch")
@@ -16648,3 +16809,66 @@ func _check_backpack_swap(main: Node, player: Node, loot_ui: LootUI, inv: Invent
 	inv.backpack.remove(my_stuff)   # (the rest of the test expects the kit as it was)
 	if not had_bag:
 		inv.unequip("backpack")
+
+
+## The boxes of a pet with faces that flicker: same way round, a face in the same plane facing the same way, overlapping,
+## a different colour, and not buried in the rest of it.
+func _same_faces(pet: String) -> Array[String]:
+	var out: Array[String] = []
+	var holder := Node3D.new()
+	root.add_child(holder)
+	PetLooks.make(holder, pet)
+	var boxes := holder.find_children("*", "MeshInstance3D", true, false).filter(func(b: MeshInstance3D) -> bool: return b.is_visible_in_tree() and b.mesh is BoxMesh)
+	for i in boxes.size():
+		var a: MeshInstance3D = boxes[i]
+		var half := (a.mesh as BoxMesh).size * 0.5
+		for k in range(i + 1, boxes.size()):
+			var b: MeshInstance3D = boxes[k]
+			var rel := a.global_transform.affine_inverse() * b.global_transform
+			if a.get_parent() != b.get_parent() or not rel.basis.is_equal_approx(Basis.IDENTITY) or _box_colour(a) == _box_colour(b):
+				continue
+			var other := (b.mesh as BoxMesh).size * 0.5
+			for axis in 3:
+				var u := (axis + 1) % 3
+				var v := (axis + 2) % 3
+				if absf(rel.origin[u]) > half[u] + other[u] - 0.001 or absf(rel.origin[v]) > half[v] + other[v] - 0.001:
+					continue
+				for side: float in [-1.0, 1.0]:
+					if absf(rel.origin[axis] + side * other[axis] - side * half[axis]) < 0.0008 and _seen_face(boxes, a, rel.origin, other, axis, side):
+						out.append("%s: %s at %s and %s" % [pet, a.get_parent().name, a.position, b.position])
+	holder.free()
+	return out
+
+
+## Is any of the patch where the two faces lie together out in the open (not inside another of the boxes)?
+func _seen_face(boxes: Array, a: MeshInstance3D, at: Vector3, other: Vector3, axis: int, side: float) -> bool:
+	var half := (a.mesh as BoxMesh).size * 0.5
+	var low := (-half).max(at - other)
+	var high := half.min(at + other)
+	for i in 25:
+		var share := Vector3.ONE * 0.5
+		share[(axis + 1) % 3] = 0.05 + 0.225 * (i % 5)
+		share[(axis + 2) % 3] = 0.05 + 0.225 * (i / 5)
+		var spot := low + (high - low) * share
+		spot[axis] = side * (half[axis] + 0.001)
+		var there := a.global_transform * spot
+		if not boxes.any(func(b: MeshInstance3D) -> bool: return b.mesh.get_aabb().has_point(b.global_transform.affine_inverse() * there)):
+			return true
+	return false
+
+
+func _box_colour(b: MeshInstance3D) -> Color:
+	var m := b.get_active_material(0) as BaseMaterial3D
+	return m.albedo_color if m != null else Color.WHITE
+
+
+## Presses BUY on the purchase card, once it takes presses.
+func _confirm_buy(card: PurchaseCard) -> void:
+	card._shown_at -= 1000
+	(card.find_child("Buy", true, false) as Button).pressed.emit()
+	card.close()
+
+
+## The hideout menu as far as the SHOP needs it.
+class ShopStandIn extends Control:
+	var purchase := PurchaseCard.new()

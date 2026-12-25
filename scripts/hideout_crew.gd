@@ -6,6 +6,8 @@ extends Node3D
 ## sent online, and a headless run (the server, the tests) shows none of them unless `force_reacts` is set.
 ## Since 0.41.16 they have names (CrewTalk), shown over their heads when you're close, and you can talk to the crew:
 ## they stop, turn to you if they're on their feet, and say a line.
+## Since 0.41.46 they wander like the cat (owner: "make sure" they all "have randomized pathing"): most walks go round by
+## a place or two picked at random, where they stop and look about, and the hideout's doors open for them.
 ## Where they are comes from the hideout level: its seats, its Life node's metadata (make_hideout.py) and the range.
 
 const CHARACTER_MODEL := preload("res://assets/models/characters/trader.glb")   # (its own clean model, 2026-11-09)
@@ -29,6 +31,9 @@ const TALK_TIME := 7.0       # seconds they stay with you after a line
 const TALK_AWAY := 3.5       # walk this far off and they get back to it
 const NAME_REACH := 4.5      # metres: their name shows over their head nearer than this
 const STUCK_AFTER := 3.0     # seconds walking without getting closer: give up and pick something else
+const ROUNDABOUT := 0.7      # how often a walk goes round by somewhere else first
+const DETOUR_MOST := 60.0    # metres further than the straight way that's allowed to be
+const HALT := Vector2(2.0, 6.0)   # seconds they stop and look about there
 const SETTLE := 0.6          # seconds to step into place once there
 ## Who lives here: their look (TraderLooks.CREW) and their favourite thing to do.
 const CREW := [["sleeper", "sleep"], ["cook", "cook"], ["cards_a", "cards_a"], ["cards_b", "cards_b"],
@@ -44,6 +49,7 @@ var _dice := RandomNumberGenerator.new()
 ## "time" (seconds, from-to), "seat" (a Seats marker or null), "by" (who's on it, or {})}.
 var acts: Array[Dictionary] = []
 var _nav_map := RID()
+var _by := PackedVector3Array()   # places a walk may go round by (the stations and the things to do)
 ## The one you're talking to ({} nobody) and how long they'll stay.
 var talking := {}
 var _talk_left := 0.0
@@ -100,6 +106,7 @@ func _add(id: String, at: Vector3, back: Vector3, look := {}) -> void:
 	(model as PixelModel).pick_outfit(look if not look.is_empty() else TraderLooks.CREW[id])
 	model.position = at
 	model.rotation.y = atan2(back.x, back.z)
+	model.add_to_group(HideoutDoors.PEOPLE)   # (doors open for them)
 	var gun := model.get_node_or_null("Gun") as Node3D
 	if gun != null:
 		gun.visible = false
@@ -146,7 +153,7 @@ func _crew(level: Node3D) -> void:
 	if seats != null:   # (a seat's marker looks the way you face; they sit 0.46 m under it)
 		for row: Array in [["cards_a", "cards", "Seat0"], ["cards_b", "cards", "Seat2"], ["eat_a", "eat", "Seat5"],
 				["eat_b", "eat", "Seat11"], ["tv_a", "tv", "Seat12"], ["tv_b", "tv", "Seat13"], ["booth", "lounge", "Seat19"],
-				["bar_a", "bar", "Seat15"], ["bar_b", "bar", "Seat17"]]:
+				["bar_a", "bar", "Seat15"], ["bar_b", "bar", "Seat17"], ["sofa_a", "lounge", "Seat28"], ["sofa_b", "lounge", "Seat31"]]:
 			var seat := seats.get_node_or_null(row[2] as String) as Node3D
 			if seat != null:
 				_act(row[0], row[1], seat.position - Vector3.UP * 0.46, seat.basis.z, Vector2(35, 90))
@@ -171,6 +178,12 @@ func _crew(level: Node3D) -> void:
 	if acts.is_empty():
 		return
 	_nav_map = walkable(get_parent()).get_navigation_map()
+	for a: Dictionary in acts:
+		_by.append(a["at"])
+	var stations := level.get_node_or_null("Stations")
+	if stations != null:
+		for station: Node in stations.get_children():
+			_by.append((station as Node3D).position)
 	for row: Array in CREW:
 		var home := act_named(row[1])
 		if home.is_empty() or not home["by"].is_empty():
@@ -227,6 +240,9 @@ func _next(m: Dictionary) -> void:
 		var path := route(model.position, a["at"])
 		if path.size() < 2 or path[path.size() - 1].distance_to(a["at"]) > 1.6:
 			break   # (can't get there from here: try again in a bit)
+		m["halts"] = []
+		if _dice.randf() < ROUNDABOUT:
+			path = _round_by(m, path)
 		_leave(m)
 		a["by"] = m
 		m["act"] = a
@@ -239,6 +255,36 @@ func _next(m: Dictionary) -> void:
 		_show_props(m, "")
 		return
 	m["wait"] = _dice.randf_range(3.0, 8.0)
+
+
+## `path` going round by a place or two picked at random (or as it was, if that's too far). m["halts"] gets how many
+## points are left to walk at each of them: that's where they stop for a moment.
+func _round_by(m: Dictionary, path: PackedVector3Array) -> PackedVector3Array:
+	var from := path[0]
+	var to := path[path.size() - 1]
+	var legs: Array[PackedVector3Array] = []
+	var length := 0.0
+	for k in _dice.randi_range(1, 2):
+		var aside := Vector3.FORWARD.rotated(Vector3.UP, _dice.randf() * TAU) * _dice.randf_range(0.6, 1.8)
+		var leg := route(from, _by[_dice.randi() % _by.size()] + aside)
+		if leg.size() < 2:
+			continue
+		legs.append(leg)
+		length += _left(leg[0], leg)
+		from = leg[leg.size() - 1]
+	var last := route(from, to)
+	if legs.is_empty() or last.size() < 2 or last[last.size() - 1].distance_to(to) > 0.3 \
+			or length + _left(last[0], last) > _left(path[0], path) + DETOUR_MOST:
+		return path
+	legs.append(last)
+	var whole := PackedVector3Array()
+	var ends: Array[int] = []
+	for leg in legs:
+		whole.append_array(leg)
+		ends.append(whole.size())
+	ends.pop_back()   # (the end of the last leg is where they're going)
+	m["halts"] = ends.map(func(n: int) -> int: return whole.size() - n)
+	return whole
 
 
 ## True if you're sat on this one's seat.
@@ -296,6 +342,10 @@ func _live(m: Dictionary, delta: float) -> void:
 			var to := walker.global_position - model.global_position
 			model.global_rotation.y = lerp_angle(model.global_rotation.y, atan2(-to.x, -to.z), minf(1.0, delta * 6.0))
 		return
+	if float(m.get("halt", 0.0)) > 0.0:   # (stopped on the way: a look about)
+		m["halt"] = float(m["halt"]) - delta
+		model.rotation.y = lerp_angle(model.rotation.y, float(m["halt_turn"]), minf(1.0, delta * 3.0))
+		return
 	if not (m["path"] as PackedVector3Array).is_empty():
 		pose.speed = _walk(m, delta)
 		var left := _left(model.position, m["path"])   # (stuck somewhere: give up and pick something else)
@@ -307,6 +357,7 @@ func _live(m: Dictionary, delta: float) -> void:
 		if float(m["stuck"]) > STUCK_AFTER:   # (held up somewhere: find the way again, then just step on over)
 			m["stuck"] = 0.0
 			m["tries"] = int(m.get("tries", 0)) + 1
+			m["halts"] = []
 			var again := route(model.position, a["at"]) if int(m["tries"]) < 2 else PackedVector3Array()
 			m["path"] = again
 			if again.is_empty():
@@ -352,6 +403,20 @@ func in_reach() -> Dictionary:
 			best = m
 			best_d = d
 	return best
+
+
+## Are you looking at `id` (0.41.46, owner: the talk boxes "only show up when u look at them")? Your view passes within
+## `wide` metres of them, somewhere from the knees to over the head.
+func looked_at(id: String, camera: Camera3D, wide := 0.6) -> bool:
+	for m: Dictionary in members:
+		if m["id"] != id:
+			continue
+		var feet := (m["model"] as Node3D).global_position
+		var eye := camera.global_position
+		var ahead := -camera.global_basis.z
+		var near := Geometry3D.get_closest_points_between_segments(eye, eye + ahead * 6.0, feet + Vector3.UP * 0.4, feet + Vector3.UP * 1.9)
+		return near[0].distance_to(near[1]) < wide
+	return false
 
 
 ## Talks to `m`: they stop and say their next line. Returns [name, line].
@@ -428,6 +493,12 @@ func _walk(m: Dictionary, delta: float) -> float:
 			model.position = goal
 			step -= flat
 			path.remove_at(0)
+			var halts: Array = m.get("halts", [])
+			if not halts.is_empty() and path.size() <= int(halts[0]):
+				halts.pop_front()
+				m["halt"] = _dice.randf_range(HALT.x, HALT.y)
+				m["halt_turn"] = model.rotation.y + _dice.randf_range(-1.6, 1.6)
+				break
 			continue
 		model.position += to / maxf(to.length(), 0.001) * step
 		step = 0.0

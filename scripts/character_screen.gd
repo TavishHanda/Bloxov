@@ -195,7 +195,7 @@ func _init(menu: Node) -> void:
 	_action.focus_mode = Control.FOCUS_NONE
 	_action.custom_minimum_size = Vector2(0, 52)
 	LootUI.style_button(_action, 30, HudStyle.HAZARD)
-	_action.pressed.connect(_on_action)
+	_action.pressed.connect(_press_action)
 	middle.add_child(_action)
 	_status = UiKit.note("", HudStyle.INK_DIM, true)
 	middle.add_child(_status)
@@ -462,6 +462,22 @@ func open_tree() -> void:
 	tree.open()
 
 
+## Unlocking costs money, so it asks first (0.41.45); playing as someone doesn't.
+func _press_action() -> void:
+	var price := int(Characters.LIST[showing]["price"])
+	if not Profile.characters.get("picked", true) or _unlocked(showing) or price <= 0:
+		_on_action()
+		return
+	var what := _receipt(price)
+	what["have"] = Profile.money
+	hideout.purchase.ask(what, _on_action)
+
+
+func _receipt(price: int) -> Dictionary:
+	return {"name": str(Characters.LIST[showing]["name"]), "price": price, "detail": "New character",
+		"texture": UiKit.portrait_texture(showing, Characters.skin_of(Characters.clean(Profile.characters), showing))}
+
+
 func _on_action() -> void:
 	var state := Profile.characters
 	if not state.get("picked", true):
@@ -489,7 +505,10 @@ func _on_action() -> void:
 				if Profile.stash.take(file, 1) == 0:
 					(hideout.inventory as Inventory).take(file, 1)
 		(state["unlocked"] as Array).append(showing)
-		hideout.show_message("%s unlocked." % Characters.LIST[showing]["name"])
+		var got := _receipt(int(Characters.LIST[showing]["price"]))
+		got["detail"] = "Character unlocked"
+		got["use"] = ["PLAY AS %s" % got["name"], _on_action]
+		hideout.purchase.done(Profile.money, got)
 	_changed()
 
 
@@ -586,6 +605,7 @@ func reset_points() -> void:
 		refresh()
 		return
 	Profile.money -= Characters.RESET_COST
+	hideout.show_message("Points reset for %s: spend them again" % ItemDB.money(Characters.RESET_COST), true)
 	_changed()
 
 

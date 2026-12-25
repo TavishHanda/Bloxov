@@ -34,7 +34,8 @@ static func of_profile() -> Dictionary:
 		"jobs": Profile.quests_done.size(),
 		"bon": Profile.quests_done.has("big_game") or int(Profile.quest_progress.get("big_game", 0)) >= 1,
 		"traders": traders,
-		"bench_top": Profile.bench_level >= Crafting.max_level(),
+		"bench_top": Profile.bench_level >= Crafting.max_level(),   # (jobs, bon, traders, this: visitors before 0.41.47)
+		"trophies": _own_trophies(),
 		"truck": Profile.truck.duplicate(),
 		"pet": PetLooks.allowed(Profile.characters.get("pet"), Characters.owned_skins()),
 	}
@@ -51,6 +52,7 @@ static func clean(data: Variant) -> Dictionary:
 		out[key] = clampi(int(n), 0, 1_000_000_000) if n is int or n is float else 0
 	out["bon"] = given.get("bon") == true
 	out["bench_top"] = given.get("bench_top") == true
+	out["trophies"] = TrophyList.clean(given.get("trophies"))
 	var traders = given.get("traders")
 	for id: String in TRADERS:
 		var lv = traders.get(id) if traders is Dictionary else null
@@ -76,22 +78,14 @@ static func stat(key: String) -> int:
 	return int(host.get(key, 0)) if active() else int(Profile.stats.get(key, 0))
 
 
-static func jobs_done() -> int:
-	return int(host.get("jobs", 0)) if active() else Profile.quests_done.size()
+## Every trophy's count (TrophyList).
+static func trophies() -> Dictionary:
+	return host.get("trophies", TrophyList.clean({})) if active() else _own_trophies()
 
 
-static func killed_bon() -> bool:
-	if active():
-		return host.get("bon") == true
-	return Profile.quests_done.has("big_game") or int(Profile.quest_progress.get("big_game", 0)) >= 1
-
-
-static func trader_level(id: String) -> int:
-	return int(host["traders"].get(id, 1)) if active() else int(Profile.trader_levels.get(id, 1))
-
-
-static func bench_top() -> bool:
-	return host.get("bench_top") == true if active() else Profile.bench_level >= Crafting.max_level()
+static func _own_trophies() -> Dictionary:
+	return TrophyList.counts({"stats": Profile.stats, "trader_levels": Profile.trader_levels, "quests_done": Profile.quests_done,
+		"characters": Profile.characters, "bench_level": Profile.bench_level, "expeditions": Profile.expeditions})
 
 
 ## The pet walking about (PetLooks.LOOKS).

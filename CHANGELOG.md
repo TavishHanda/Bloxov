@@ -23,6 +23,58 @@ voices first ("The new people look good"), then "make sure the models are polish
 - For devs: `make_character.py` `settle` and `UV_INSET` stop flickering faces and coloured dashes along edges (only the six
   models in `SETTLED`); `Scav.kneel_model`; `tools/enemy_pose_sheet.gd`, `riptide_crew_view.gd`, `gen_boss_portraits.gd`.
 
+## 0.41.47 (The trophy case)
+The owner (2026-12-25): "The trophies case looks outdated. I also want to add like new trophies for all the new stuff we
+added. Make sure people get rewarded when looking at that." The owner picked the look ("Build D I love that or make options for
+customization?") and the trophy list. No net version change: the server counts new things, nothing it says changed.
+- **A new trophy case:** steps up to a red curtain with a sign that counts your trophies. Press USE at it to change the look:
+  red, blue or green curtain, a walnut case or a steel locker, all free.
+- **16 new trophies:** Volt's, Raijin's, Ace's and Orbit's headgear, Bloxov's gold helmet, a model of each map (bronze, silver,
+  gold at 1, 10, 25 extracts), a toy soldier for each character you've unlocked (gold base at level 20), the expedition truck
+  and a calendar for daily quests (5, 25, 100). The old ones are redrawn; Bon's is now the hood he really wears.
+- **Missing trophies stand there as dark shapes:** look at one to see how it's earned and how far you are. A new one waits
+  with a NEW tag and lands with a sound when you look at it.
+- **Trophies are for good:** an expedition no longer takes away Bon's, the traders' or the workbench's.
+- Supreme's and Ming's tokens are gone from the list: those traders have one level, so they could never be earned.
+- Boss kills, extracts by map and daily quests are counted from this version on (a Bon, Volt or Raijin quest you've done counts).
+
+## 0.41.46 (Hideout tidy-up)
+The owner (2026-12-25): "make sure hideout is in tip top shape for release".
+- **Nothing stands in a wall any more:** the couch, both bookshelves, two footlockers, a plant and a lantern were partly
+  inside the concrete. The standing lights moved back to the walls.
+- **The quest and stats boards hang on the wall** either side of the shooting range, lit, straight ahead of where you start.
+- **Your room is yours:** a red door with your name over it, lanterns, plants and a mat outside, a desk and a shelf inside,
+  and about 40% more room.
+- **The hidden door opens for the crew,** so you can spot it by watching them. They take a different way each time too,
+  stopping here and there, and sit on the lounge sofas.
+- **Traders' words show only while you look at them.**
+- **A knocked lamp takes its glow along.**
+- **Pets:** the robot dog's flickering ears are fixed, and the same on the calico, rat, shepherd, fox and raccoon.
+- The plants grow out of their pots, the armory has lanterns and rugs, and the rows of black specks on the floor are gone.
+- For devs: `make_hideout.py` prints "IN A WALL" for anything it puts in a wall; the smoke test finds flickering faces on pets.
+
+## 0.41.45 (Paid in full)
+The owner (2026-12-25): nothing confirms a purchase, "i dont want people double purchasing"; the PvE / PvP button is "just
+weird"; the hideout's MENU (Tab) box "bothers me".
+- **Purchases say so.** Everything in the SHOP, stash space, unlocking a character, the workbench and the materials locker
+  now go through one card: what it is, the price and what you'll have left, then BUYING..., then a green PURCHASE COMPLETE
+  (or a red NOT BOUGHT with why). A bought skin or pet can be put on from there.
+- **No double purchases:** nothing can be pressed while the server answers, and a double click buys one thing at most.
+  Before, the stash upgrade's button turned into the next, dearer upgrade the moment you bought one.
+- **Trader goods** you buy one after another keep their quick buy; their message is green now.
+- **ONLINE / OFFLINE** is written on the top bar and in the hideout's corner, with a light. The PvE / PvP button is gone:
+  SIGN IN (GO ONLINE when this device remembers you) takes you online, and PLAY OFFLINE is under ACCOUNT.
+- **The way to the menu** in the hideout is a yellow key cap with MENU and what's in it, instead of the grey box. On touch
+  it's a yellow MENU button. **USE** matches: the key is a yellow cap by the words in the middle, and the grey box in the
+  corner is gone (touch keeps a yellow USE button).
+
+## 0.41.44 (Field radio)
+The last custom sounds, picked by the owner by ear (2026-12-25) and cut from real recordings (`tools/bloxov_sound_recordings.py`).
+- **Hits, headshots, kills and the extract countdown** keep their notes but are made of new things: a hit is a small block
+  popping loose; headshots, kills and the countdown are blips of a field radio. Headshots and kills are a little quieter.
+- **A teammate going down, a locked door and the happy robot dog:** a walkie-talkie's call tone, a heavy latch that won't
+  give, and a dog panting.
+
 ## 0.41.43 (Fresh Paint)
 The owner's notes on how the maps look (2026-12-24): "I think we just need to add a little bit more variety if possible to like
 some places where the color scheme is like too similar."
