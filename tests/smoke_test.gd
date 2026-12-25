@@ -14881,7 +14881,6 @@ func _section_ai_reload() -> void:
 	sniper._alert(player.global_position)
 	await _frames(60)
 	sniper.health.take_damage(1, player.global_position)
-	var shown := sniper.global_position
 	var down := 0.0
 	var moved := 0.0
 	var strayed := 0.0
@@ -14891,6 +14890,7 @@ func _section_ai_reload() -> void:
 		if sniper._cover_phase == Scav.Cover.HOLDING:
 			down += 1.0 / 60.0
 		elif down > 0.0 and sniper._cover_phase == Scav.Cover.NONE:
+			var shown := sniper._shown_at   # (where it ducked: the hit knocks it back a step first)
 			moved = Vector2(sniper.global_position.x - shown.x, sniper.global_position.z - shown.z).length()
 			break
 	_check(down >= 1.9 and down <= 4.1 and moved >= 1.0 and strayed <= 3.2,
