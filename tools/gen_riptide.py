@@ -1014,7 +1014,7 @@ def lighthouse(lx, lz):
     for kind, x0, x1, z0, z1, f, h in LIGHTHOUSE_PROPS:
         y0 = SHORE + f * LH_ROOM
         box(lx + x0, y0, lz + z0, lx + x1, y0 + h, lz + z1, "metal" if kind in ("drums", "tool_cab") else "wood", kind=kind)
-    add_loot("Lighthouse", "safe", lx, SHORE + 3 * LH_ROOM, lz + A2 - 0.45, 180.0)
+    add_loot("Lighthouse", "safe", lx - 0.35, SHORE + 3 * LH_ROOM, lz + A2 - 0.45, 180.0)
 
 
 LIGHTHOUSE_PROPS = [

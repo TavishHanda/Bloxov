@@ -8,7 +8,7 @@ extends RefCounted
 
 const ROUTES := {
 	"Bloxov Frontlines": [
-		{"name": "West edge", "points": [[-161, 15], [-165, 40, "Waterfall"], [-160, 0], [-149, -43, "Shops"], [-150, -80],
+		{"name": "West edge", "points": [[-167, -30], [-160, 0], [-165, 40, "Waterfall"], [-160, 0], [-149, -43, "Shops"], [-150, -80],
 			[-155, -112, "School"]], "extract": "TownRoad"},
 		{"name": "Big houses", "points": [[-161, -161], [-136, -147, "BigHouse1"], [-118, -150], [-99, -133, "BigHouse2"],
 			[-80, -150], [-64, -136, "BigHouse3"]], "extract": "MillLane"},

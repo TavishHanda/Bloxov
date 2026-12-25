@@ -932,7 +932,7 @@ metadata/place = "Roof"
 [node name="Loot" type="Node3D" parent="."]
 
 [node name="Lighthouse_Safe1" parent="Loot" instance=ExtResource("5_safe")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -60, 23.5, -157.65)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -60.35, 23.5, -157.65)
 metadata/place = "Lighthouse"
 metadata/look = "safe"
 
