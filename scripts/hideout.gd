@@ -2542,7 +2542,21 @@ func _build_online_panel() -> void:
 	_party_label = Label.new()
 	HudStyle.style_label(_party_label, 20)
 	_party_label.add_theme_font_override("font", HudStyle.spaced_font(20))
-	_online_box.add_child(_party_label)
+	var code_row := HBoxContainer.new()
+	code_row.add_theme_constant_override("separation", 8)
+	_online_box.add_child(code_row)
+	_party_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	code_row.add_child(_party_label)
+	var copy := Button.new()   # (0.41.33)
+	copy.name = "CopyCode"
+	copy.text = "COPY"
+	copy.focus_mode = Control.FOCUS_NONE
+	copy.custom_minimum_size = Vector2(110, 44)
+	LootUI.style_button(copy, 20)
+	copy.pressed.connect(func() -> void:
+		DisplayServer.clipboard_set(Network.main.party_code)
+		_message("Party code %s copied: send it to a friend" % Network.main.party_code))
+	code_row.add_child(copy)
 	_party_members = Label.new()
 	HudStyle.style_label(_party_members, 20, HudStyle.INK_DIM)
 	_party_members.add_theme_font_override("font", HudStyle.spaced_font(20))

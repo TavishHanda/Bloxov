@@ -10,8 +10,8 @@ edit the item database, then re-run the script (don't edit this file by hand).
 | Stinger (`pistol`) | Weapon | Common | 2×1 | 1 | $3,000 | secondary slot; semi-auto; 14 dmg, 360 rpm, 12-round mag, pistol ammo; damage drops to 60% from 15 to 40 m; attachment slots: barrel, sight | Small sidearm. Quick to aim, one shot per click. |
 | Mutt (`mutt`) | Weapon | Common | 4×2 | 1 | $8,000 | primary slot; semi-auto; 30 dmg, 260 rpm, 15-round mag, rifle ammo; damage drops to 65% from 30 to 80 m; attachment slots: scope, barrel, grip, mag | Scruffy rifle put together from spare parts. One shot per click. Slow, but every round counts. |
 | Wasp (`smg`) | Weapon | Common | 3×2 | 1 | $10,000 | primary slot; full-auto; 20 dmg, 750 rpm, 25-round mag, smg ammo; damage drops to 50% from 10 to 30 m; attachment slots: scope, barrel, grip, mag | Small and fast. Sprays at close range, weak far away. |
-| Mauler (`shotgun`) | Weapon | Common | 4×1 | 1 | $11,000 | primary slot; semi-auto; 8 pellets x 14 dmg, 70 rpm, 6-round mag, shells; damage drops to 40% from 12 to 30 m; attachment slots: barrel, grip, sight | Pump shotgun. Deadly up close, useless far away. Loads one shell at a time. |
-| Viper (`viper`) | Weapon | Uncommon | 2×1 | 1 | $6,500 | secondary slot; semi-auto; 24 dmg, 200 rpm, 7-round mag, pistol ammo; damage drops to 60% from 15 to 40 m; attachment slots: barrel, sight | Heavy sidearm. Hits almost twice as hard as the Stinger, holds 7 and kicks. |
+| Mauler (`shotgun`) | Weapon | Common | 4×1 | 1 | $11,000 | primary slot; semi-auto; 8 pellets x 15 dmg, 70 rpm, 6-round mag, shells; damage drops to 40% from 12 to 30 m; attachment slots: barrel, grip, sight | Pump shotgun. Deadly up close, useless far away. Loads one shell at a time. |
+| Viper (`viper`) | Weapon | Uncommon | 2×1 | 1 | $6,500 | secondary slot; semi-auto; 24 dmg, 240 rpm, 7-round mag, pistol ammo; damage drops to 60% from 15 to 40 m; attachment slots: barrel, sight | Heavy sidearm. Hits almost twice as hard as the Stinger, holds 7 and kicks. |
 | Hound (`ak`) | Weapon | Uncommon | 4×2 | 1 | $12,500 | primary slot; full-auto; 25 dmg, 550 rpm, 30-round mag, rifle ammo; damage drops to 65% from 30 to 80 m; attachment slots: scope, barrel, grip, mag | Old army rifle, full auto. Hits hard, kicks harder. |
 | Hornet (`hornet`) | Weapon | Uncommon | 3×2 | 1 | $14,000 | primary slot; full-auto; 22 dmg, 700 rpm, 30-round mag, smg ammo; damage drops to 55% from 10 to 30 m; attachment slots: scope, barrel, grip, mag | Heavier SMG. Fires slower than the Wasp but hits harder. |
 | Brawler (`brawler`) | Weapon | Uncommon | 4×1 | 1 | $15,000 | primary slot; semi-auto; 8 pellets x 12 dmg, 120 rpm, 8-round mag, shells; damage drops to 40% from 12 to 30 m; attachment slots: barrel, grip, sight | Semi-auto shotgun. No pump, so it fires faster than the Mauler and holds more. Wider spread, weaker pellets. |
@@ -344,9 +344,9 @@ parts from the stash (free-kit items don't count). Crafted items aren't found in
 | Medkit | Med Parts x2, Bandage | 1 |
 | Energy Drink | Water Bottle x2, Ration Pack | 1 |
 | Rifle Rounds x90 | Powder Tin, Scrap Metal | 1 |
-| SMG Rounds x90 | Powder Tin, Bolts x2 | 1 |
-| Shotgun Shells x30 | Powder Tin, Scrap Metal | 1 |
-| Sniper Rounds x20 | Powder Tin x2, Bolts x5 | 1 |
+| SMG Rounds x120 | Powder Tin, Bolts x2 | 1 |
+| Shotgun Shells x45 | Powder Tin, Scrap Metal | 1 |
+| Sniper Rounds x30 | Powder Tin x2, Bolts x5 | 1 |
 | Frag Grenade | Powder Tin x2, Scrap Metal, Duct Tape | 2 |
 | Taped Grip | Scrap Metal, Duct Tape | 1 |
 | Foregrip | Scrap Metal, Bolts x3, Duct Tape | 2 |
