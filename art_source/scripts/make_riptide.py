@@ -26,6 +26,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_building as mb   # noqa: E402
 import bake_light            # noqa: E402
+import built_from            # noqa: E402  (which gray box each model was drawn from, for the smoke test)
 from make_building import Canvas, Builder, Atlas, Texture, uv_world, uv_fit, dot, cross, v_sub, v_add   # noqa: E402
 
 ROOT = mb.ROOT
@@ -1546,6 +1547,7 @@ def build(name="leviathan_hull"):
     out = os.path.join(ROOT, "assets", "models", "buildings", name + ".glb")
     mb.write_glb(out, b, textures, mat_info, atlas=cells, atlas_name="riptide_atlas")
     mb.set_import_script(out)
+    built_from.save(name)
     print("exported", out)
     return tris
 
@@ -2652,6 +2654,7 @@ def build_tower(name="bridge_tower"):
     out = os.path.join(ROOT, "assets", "models", "buildings", name + ".glb")
     mb.write_glb(out, b, textures, mat_info, atlas=cells, atlas_name="riptide_atlas")
     mb.set_import_script(out)
+    built_from.save(name)
     print("exported", out)
     return tris
 
