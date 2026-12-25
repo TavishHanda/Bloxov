@@ -145,7 +145,7 @@ var _resting := {}
 var _bloom := 0.0
 var _flinch_spread := 0.0
 var _aim_block_left := 0.0
-## How long an early click is remembered (0.41.27, seconds), and what's left of the last one.
+## How long an early click is remembered (0.41.28, seconds), and what's left of the last one.
 const CLICK_MEMORY := 0.12
 var _click_left := 0.0
 ## Aiming switched on with a tap ("Aim: tap to toggle").
@@ -365,7 +365,7 @@ func _process(delta: float) -> void:
 
 	if Input.is_action_just_pressed("reload"):
 		start_reload()
-	# A click a moment before the gun is ready counts once it is (0.41.27); the gun never fires faster for it.
+	# A click a moment before the gun is ready counts once it is (0.41.28); the gun never fires faster for it.
 	if Input.is_action_just_pressed("shoot"):
 		# (from a sprint it waits for the gun to come up, so one click stops and shoots)
 		_click_left = CLICK_MEMORY + (raise_time if player.is_sprinting() else 0.0)
@@ -437,7 +437,7 @@ func wants_aim() -> bool:
 		and _aim_block_left <= 0.0)
 
 
-## "Aim: tap to toggle" (0.41.27; touch screens have their own aim button).
+## "Aim: tap to toggle" (0.41.28; touch screens have their own aim button).
 static func tap_to_aim() -> bool:
 	return GameSettings.aim_toggle and not TouchInput.active
 
@@ -450,7 +450,7 @@ func _update_aim_toggle() -> void:
 		_aim_on = not _aim_on
 
 
-## Firing wins over sprinting (0.41.27, owner OK'd): true while the trigger is held, or a click waits for the gun to
+## Firing wins over sprinting (0.41.28, owner OK'd): true while the trigger is held, or a click waits for the gun to
 ## come up, with a gun that can shoot. The usual raise time after a sprint still applies.
 func wants_fire() -> bool:
 	return (weapon != null and (Input.is_action_pressed("shoot") or _click_left > 0.0) and not _needs_trigger_release

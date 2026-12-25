@@ -22,7 +22,7 @@ static var sensitivity := 1.0
 static var damage_numbers := false
 ## First-person arms and gun swing as you walk and sprint (ArmBob); off keeps them nearly still.
 static var arm_bob := true
-## Comfort and control options (0.41.27, from the comparison with other shooters). Each starts as the game always was.
+## Comfort and control options (0.41.28, from the comparison with other shooters). Each starts as the game always was.
 ## Look speed while aiming, on top of `sensitivity` (which already slows down with the zoom).
 static var aim_sensitivity := 1.0
 ## Moving the mouse up looks down.

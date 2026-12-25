@@ -183,7 +183,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-## Sprint held, or switched on with a tap (OPTIONS, 0.41.27) until you stop going forward.
+## Sprint held, or switched on with a tap (OPTIONS, 0.41.28) until you stop going forward.
 func _sprint_held(input: Vector2) -> bool:
 	if not Player.tap_to_sprint():
 		return Input.is_action_pressed("sprint")

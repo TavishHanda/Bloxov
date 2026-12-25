@@ -85,6 +85,9 @@ var decor: HideoutDecor
 var decor_near := false
 var decor_picker: DecorPicker
 var _decor_layer: CanvasLayer
+## (0.41.25) The browser hadn't yet said this is the only tab playing when we walked in: the menu shows its Loading
+## notice until it does, then you're walking round.
+var _walk_when_owner := false
 
 
 func _ready() -> void:
@@ -155,6 +158,7 @@ func _ready() -> void:
 	if Network.main.is_client():
 		open_menu()
 	else:
+		_walk_when_owner = TabLock.state() != "owner"
 		close_menu()
 	menu.replay_tutorial.connect(start_tutorial)
 	menu.rejoin_asked.connect(open_menu)   # (0.40.63: the game closed in a raid)
@@ -271,6 +275,9 @@ func _build_hud() -> void:
 
 
 func _process(_delta: float) -> void:
+	if _walk_when_owner and TabLock.state() == "owner":
+		_walk_when_owner = false
+		close_menu()
 	# Another tab already plays: the menu shows the notice (TabLock) over everything.
 	if TabLock.state() != "owner" and not menu_open():
 		leave_range()
@@ -452,6 +459,7 @@ func menu_open() -> bool:
 
 ## Opens the hideout menu, on `at`'s tab if it's a trader.
 func open_menu(at := "") -> void:
+	_walk_when_owner = false
 	if free_cam != null:
 		free_cam.stop()
 	toys.stand_up()

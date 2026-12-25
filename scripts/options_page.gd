@@ -70,9 +70,27 @@ static func build(body: VBoxContainer, on_replay := Callable()) -> void:
 			on_replay.call())
 	tutorial_row.add_child(replay)
 	_backup_rows(body)
+	_about_rows(body)
 
 
-## Comfort and control options (0.41.27): in OPTIONS, and on the pause menu's CONTROLS page so they can be tried in a raid.
+## (0.41.25) PRIVACY and CREDITS: web players skip the main screen, and the stores want the privacy page reachable in
+## the game (docs/STORE_RULES.md). Each opens its words under the row; pressing it again closes them.
+static func _about_rows(body: VBoxContainer) -> void:
+	var row := _row(body, "About")
+	row.name = "AboutRow"
+	var pages := {"Privacy": TitleScreen.page_text(TitleScreen.PRIVACY), "Credits": TitleScreen.page_text(TitleScreen.CREDITS)}
+	for page: String in pages:
+		var words: Label = pages[page]
+		words.name = page + "Text"
+		words.visible = false
+		body.add_child(words)
+		_small_button(row, page, page.to_upper()).pressed.connect(func() -> void:
+			var opening := not words.visible
+			for other: Label in pages.values():
+				other.visible = other == words and opening)
+
+
+## Comfort and control options (0.41.28): in OPTIONS, and on the pause menu's CONTROLS page so they can be tried in a raid.
 static func build_comfort(body: VBoxContainer) -> void:
 	_slider(body, "Aim sensitivity", GameSettings.aim_sensitivity, 0.1, 3.0, func(v: float) -> void: GameSettings.set_aim_sensitivity(v), "%.2fx", 1.0)
 	_toggle(body, "Invert up and down", GameSettings.invert_y, func(on: bool) -> void: GameSettings.set_invert_y(on))

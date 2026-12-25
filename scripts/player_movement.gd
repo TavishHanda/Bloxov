@@ -745,7 +745,7 @@ func _update_camera_motion(delta: float, shake: float) -> void:
 		vault_target = sin(clampf(_vault_t, 0.0, 1.0) * PI)
 	_vault_tilt = lerpf(_vault_tilt, vault_target, minf(delta * 14.0, 1.0))
 	bob.y -= _vault_tilt * 0.08
-	if not GameSettings.camera_motion:   # (0.41.27, OPTIONS: "Camera shake and head bob")
+	if not GameSettings.camera_motion:   # (0.41.28, OPTIONS: "Camera shake and head bob")
 		bob = Vector3.ZERO
 	_cam_bob = _cam_bob.lerp(bob, minf(delta * 12.0, 1.0))
 	_step_ease = clampf(_step_ease, -0.7, 0.7)

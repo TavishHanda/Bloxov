@@ -369,7 +369,7 @@ func look_by(pitch: float, yaw: float) -> void:
 		_recoil_debt.y = 0.0 if absf(yaw) >= absf(_recoil_debt.y) else _recoil_debt.y + yaw
 
 
-## Sprint held, or switched on with "Sprint: tap to toggle" (0.41.27; touch screens sprint with the stick).
+## Sprint held, or switched on with "Sprint: tap to toggle" (0.41.28; touch screens sprint with the stick).
 func sprint_held() -> bool:
 	return _sprint_on if tap_to_sprint() else Input.is_action_pressed("sprint")
 
@@ -392,7 +392,7 @@ func touch_look(delta: Vector2) -> void:
 	look_by(-delta.y * sens * look_up_sign(), -delta.x * sens)
 
 
-## The player's look speed settings, slower with the zoom; the aim sensitivity comes in as the gun comes up (0.41.27).
+## The player's look speed settings, slower with the zoom; the aim sensitivity comes in as the gun comes up (0.41.28).
 func look_speed() -> float:
 	return GameSettings.sensitivity * lerpf(1.0, GameSettings.aim_sensitivity, gun.aim) * camera.fov / base_fov
 
