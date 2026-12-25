@@ -19,6 +19,18 @@ fire rates or how fast you move.
 - **On the computer version: vsync and an FPS limit** (60, 120, 144, 240 or none).
 - **Your game and the server swap positions a steady 20 times a second.** At 60 FPS it was really about 15.
 
+## 0.41.26 (Living room)
+The owner (2026-12-25): "change the hideout to layout C, that living room layout", keeping its lighting, with the lights'
+design from the lantern market, and different carpets and rugs.
+- **The hideout is a living room now** (it was the campfire of 0.41.20): cream plaster and stone over a teal band, terracotta
+  tiles, a tent of cloth over the hall, bookshelves, plants, bunting, and three sofas and two floor cushions round a low table.
+- **Paper lanterns** in six colours on ropes across the hall, down the traders' tunnel, over the mess and on the lamp posts.
+  They glow in their own colours; the room's light stays warm white.
+- **Six new rugs**, each after a real kind: a round braided one by the sofas, a Turkish medallion where you start, a faded blue
+  one under the war table, cream Moroccan ones by the TV and the pillar, striped runners past the traders, green under the mess.
+- **Lights off:** the lanterns go dark, except the one on the low table, which lights the sofas.
+- The campfire and its crackle are gone. Looks only: rooms, traders and stations are where they were.
+
 ## 0.41.25 (Straight in)
 The owner (2026-12-23), about the PLAY button on the web page's loading screen: "do we even need that if we are going to
 download the game while in game? ... if we are able to get past that screen fast and then load stuff in game (without it
