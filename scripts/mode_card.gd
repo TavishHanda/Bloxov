@@ -1,6 +1,6 @@
 class_name ModeCard
 extends Button
-## One of the two big cards on the main screen (0.41.48, owner: "give you an option to pick PvE or PvP" on Steam):
+## One of the two big cards on the main screen (0.41.53, owner: "give you an option to pick PvE or PvP" on Steam):
 ## who you're up against as a picture, what the mode is, and where its stash is kept. Pressing it picks it (a brass
 ## edge and a PICKED tag); PLAY under the cards starts the one that's picked (TitleScreen).
 

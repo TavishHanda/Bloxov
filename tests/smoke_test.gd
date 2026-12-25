@@ -3413,7 +3413,7 @@ func _section_hideout_world() -> void:
 		and StartupTimes.line().contains("game files") and StartupTimes.line().contains("raid files"),
 		"main screen: PLAY is up straight away, the load-times line has every part")
 	ShaderWarm.skip_hideout()   # (nothing running headless: does nothing)
-	# 0.41.48: PvE or PvP: a new player picks a card first; the pick is kept, and PvP ends at its sign-in in the hideout.
+	# 0.41.53: PvE or PvP: a new player picks a card first; the pick is kept, and PvP ends at its sign-in in the hideout.
 	_check(title._modes.visible == GameSettings.pvp_stash_on() and TitleScreen.account_wish == "",
 		"main screen: the PvE and PvP cards show when PvP is on")
 	var had_forced := GameSettings.pvp_stash_forced

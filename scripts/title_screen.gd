@@ -22,7 +22,7 @@ extends Node3D
 ## 0.41.25 (owner: "do we even need that" PLAY button): on the web there's no PLAY to press any more. The page keeps its
 ## loading picture up (web/seo/intro.html) and this goes straight into the hideout, so web players never see this
 ## screen; the Steam and phone versions still open on it.
-## 0.41.48 (owner: on Steam "give you an option to pick PvE or PvP"): two big cards (ModeCard) say what each mode is and
+## 0.41.53 (owner: on Steam "give you an option to pick PvE or PvP"): two big cards (ModeCard) say what each mode is and
 ## where its stash is kept; PLAY starts the picked one. It opens on the one you played last (GameSettings.play_mode, which
 ## also follows GO ONLINE / PLAY OFFLINE in the hideout); a new player has to pick. Other shooters hide this in a corner
 ## button and players keep asking where PvE is. They replace the SIGN IN buttons: PvP signs you in, with Steam when it can.
