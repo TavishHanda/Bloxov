@@ -437,6 +437,28 @@ func open(which := "") -> void:
 	refresh()
 
 
+## Opens the skins with one of them in view and lit up (0.41.24, from BUY on the character screen).
+func open_skin(id: String) -> void:
+	open("skins")
+	await get_tree().process_frame   # (the cards are laid out)
+	await get_tree().process_frame
+	var card := _shop.find_child("Card_" + id.replace(":", "_").replace("/", "_"), true, false) as Control
+	if card == null or not visible:
+		return
+	(_shop.get_parent() as ScrollContainer).ensure_control_visible(card)
+	var light := Panel.new()
+	light.name = "Light"
+	light.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	light.add_theme_stylebox_override("panel", UiKit.box(Color(HudStyle.HAZARD, 0.16), HudStyle.HAZARD, 4, 4))
+	card.add_child(light)
+	light.modulate.a = 0.0
+	var tween := light.create_tween()
+	for i in 2:   # (two slow swells, then it stays lit)
+		tween.tween_property(light, "modulate:a", 1.0, 0.3)
+		tween.tween_property(light, "modulate:a", 0.35, 0.35)
+	tween.tween_property(light, "modulate:a", 1.0, 0.3)
+
+
 func _process(_delta: float) -> void:
 	if _armed != null and Time.get_ticks_msec() / 1000.0 > _armed_until:
 		_armed = null

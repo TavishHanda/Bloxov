@@ -5,7 +5,7 @@ extends Control
 ## higher each step, so a rarer item takes longer and you hear it coming), then the lid flies open and it rises out,
 ## then TAKE IT. (0.41.9, owner: "more dopamine rewarding": the drop, the climbing light, and a burst that gets bigger
 ## with the rarity.) About 2.6 s for a grey item and 3.8 s for a gold one, and no other box can be bought
-## until it's taken. It only shows what already happened: the item is paid for and in your stash before the lid moves,
+## until it's taken (a press skips to the prize since 0.41.24). It only shows what already happened: the item is paid for and in your stash before the lid moves,
 ## so closing the game loses nothing.
 ## No spinning reel and no "almost won" (STORE_RULES.md section 5): the light never goes past what's really inside. The boxes and their two clips are made in Blender
 ## (art_source/scripts/make_ming_boxes.py). Online the box rattles until the server says what was in it.
@@ -24,6 +24,10 @@ const TAKE_AT := 0.95
 const COUNT_UP := 0.6
 ## No answer from the server by then: give up (if it still comes, it's shown).
 const ANSWER_WAIT := 5.0
+## (0.41.24, owner: "skip it when you press or click it again") A press this long after the box came up goes straight to
+## the lid flying open with the item, its burst and TAKE IT. Not sooner: the second half of a double click on BUY would
+## skip it by accident.
+const SKIP_FROM := 0.25
 ## What Ming says, by rarity (grey to gold).
 const QUIPS := [["IT HAPPENS.", "NEXT TIME!"], ["NOT BAD!", "USEFUL!"], ["OOH! NICE!", "HA! LOOK AT THAT!"],
 	["WAH! LUCKY!", "NOW WE'RE TALKING!"], ["JACKPOT!", "I SHOULD HAVE KEPT THAT ONE!"]]
@@ -43,6 +47,7 @@ var _step := 0
 ## When the light last went up a step, or the box landed (they make it jump).
 var _bump := 0.0
 var _landed := false
+var _skipped := false
 var _stage: CharacterPreview
 var _model: Node3D
 var _player: AnimationPlayer
@@ -169,6 +174,7 @@ func start(which: String, won := "") -> void:
 	_step = 0
 	_bump = 0.0
 	_landed = false
+	_skipped = false
 	_title.text = str(Traders.BOXES[box]["name"]).to_upper()
 	if _model != null:
 		_stage.view.remove_child(_model)
@@ -201,11 +207,40 @@ func close() -> void:
 	visible = false
 
 
+## Straight to the prize. Online, before the server has said what's inside, it opens the moment it does.
+func skip() -> void:
+	if not visible or _time < SKIP_FROM or _words.visible:
+		return
+	_skipped = true
+	if _open_time < 0.0 and item != "":
+		_open_now()
+
+
+func _open_now() -> void:
+	_time = maxf(_time, RATTLE)
+	_landed = true
+	_bump = 0.0
+	_step = tier()
+	_seam.size = Vector2(620, 340) * (1.0 + 0.12 * _step)
+	_seam.position = Vector2(size.x * 0.5, size.y * 0.567) - _seam.size * 0.5
+	_seam.modulate = Color(ItemDB.color(item), 0.8)
+	_open()
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT] \
+			or event is InputEventScreenTouch and event.pressed:
+		accept_event()
+		skip()
+
+
 func _process(delta: float) -> void:
 	if not visible:
 		return
 	_time += delta
 	_bump = maxf(_bump - delta * 5.0, 0.0)
+	if _skipped and _open_time < 0.0 and item != "":
+		_open_now()
 	if _open_time >= 0.0:
 		_open_time += delta
 		_rise()
@@ -301,11 +336,11 @@ func _rise() -> void:
 	_picture.pivot_offset = _picture.size * 0.5
 	_picture.scale = Vector2.ONE * maxf(pop, 0.01)
 	_picture.position = _from().lerp(_to(), pop) - _picture.size * 0.5 + Vector2(0, sin(_open_time * 2.2) * 5.0 * t)
-	var shown := _open_time >= TAKE_AT
+	var shown := _open_time >= TAKE_AT or _skipped and _open_time >= RISE_AT
 	if shown and not _words.visible:
 		UISounds.play(self, UISounds.EQUIP, -10.0)
 	_words.visible = shown
-	var counted := ease(clampf((_open_time - TAKE_AT) / COUNT_UP, 0.0, 1.0), 0.4)
+	var counted := ease(clampf((_open_time - (RISE_AT if _skipped else TAKE_AT)) / COUNT_UP, 0.0, 1.0), 0.4)
 	_worth.text = "MING: %s   ·   WORTH %s" % [_quip, ItemDB.money(roundi(ItemDB.value(item) * counted))]
 
 
@@ -357,9 +392,13 @@ func _square(at: Vector2, side: float, turn: float, color: Color) -> void:
 	_rays.draw_set_transform(Vector2.ZERO)
 
 
-## Escape (and Enter) take the item once it's out; before that they do nothing.
+## Escape, Enter and Space skip ahead, then take the item once it's out.
 func _input(event: InputEvent) -> void:
 	if is_visible_in_tree() and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("ui_accept")):
 		get_viewport().set_input_as_handled()
+		if event.is_echo():
+			return
 		if _words.visible:
 			close()
+		else:
+			skip()

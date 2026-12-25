@@ -666,7 +666,7 @@ func _update_shot_at(delta: float) -> void:
 func _hide_from_unseen() -> void:
 	var spot := _find_cover(HIT_COVER_RADIUS)
 	if spot == Vector3.INF:
-		spot = _find_cover()   # (0.41.30: no longer up to 38 m away)
+		spot = _find_cover()   # (0.41.32: no longer up to 38 m away)
 	if spot == Vector3.INF:
 		return
 	_cover_point = spot

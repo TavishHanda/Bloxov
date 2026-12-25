@@ -446,7 +446,7 @@ func _decide(sees: bool, to_target: Vector3, dist: float) -> void:
 				_bark("push")
 				return
 		if was_hit and _target != null and dist > shoot_range and not holds_position:
-			var away := _find_cover(HIT_COVER_RADIUS) if not boss else Vector3.INF   # (0.41.30: right beside it first)
+			var away := _find_cover(HIT_COVER_RADIUS) if not boss else Vector3.INF   # (0.41.32: right beside it first)
 			if away == Vector3.INF:
 				away = _find_cover(cover_search_radius * 2.0, 0.0 if boss else 8.0)
 			if away == Vector3.INF and boss:
@@ -543,7 +543,7 @@ func _decide(sees: bool, to_target: Vector3, dist: float) -> void:
 			tactic = Tactic.FLANK if _cover_phase == Cover.FLANKING else Tactic.COVER
 			_strafe_to_cover = from_the_open and _cover_phase == Cover.MOVING
 			return
-	# No cover within a few steps (0.41.30, owner: "if theres no cover near them it just makes them run away and dumb"):
+	# No cover within a few steps (0.41.32, owner: "if theres no cover near them it just makes them run away and dumb"):
 	# it keeps shooting, on the move from spot to spot.
 	tactic = Tactic.STAND
 	_stand_time = randf_range(2.0, 3.0) * (0.5 if is_hurt() else 1.0)   # badly hurt: looks for cover again sooner
@@ -565,7 +565,7 @@ func _side_step(to_target: Vector3) -> Vector3:
 	if never_cover:
 		_step_side = 1.0 if randf() < 0.5 else -1.0
 	else:
-		# (0.41.30: on the same way for a step or two, then back: not a new side every time, and it doesn't wander off.)
+		# (0.41.32: on the same way for a step or two, then back: not a new side every time, and it doesn't wander off.)
 		if _alive_time - _stepped_at > 6.0 or _flat(global_position - _step_home).length() > STEP_ROOM * 2.0:
 			_step_home = global_position
 		_stepped_at = _alive_time
@@ -590,7 +590,7 @@ func _can_chase(dist: float) -> bool:
 	return dist <= chase_range and dist > stand_off.y and _reload_left <= 0.0 and not holds_position and not is_hurt() and not _leashed_from_target() and _my_turn()
 
 
-## Only one enemy at a time comes at a player, with a breather in between (0.41.30, PushTurns). Bosses come when they
+## Only one enemy at a time comes at a player, with a breather in between (0.41.32, PushTurns). Bosses come when they
 ## like, and against another AI there are no turns.
 func _my_turn() -> bool:
 	return never_cover or not _target is Player or PushTurns.free_for(self, _target)
@@ -695,7 +695,7 @@ func _try_take_cover(radius := -1.0) -> void:
 	_cover_cooldown_left = cover_cooldown
 	if never_cover or _target == null:
 		return
-	# Where it could shoot back instead, only cover it's almost at (0.41.30, owner: "only make them go back behind cover
+	# Where it could shoot back instead, only cover it's almost at (0.41.32, owner: "only make them go back behind cover
 	# if they are like very close to it").
 	if radius < 0.0 and _target != null and global_position.distance_to(_target.global_position) <= shoot_range:
 		radius = HIT_COVER_RADIUS
@@ -720,7 +720,7 @@ func _try_take_cover(radius := -1.0) -> void:
 ## shorter way, cover or the nearest building, shooting on the way as on any cover run. True if it's going.
 const SHELTER_COVER := 16.0
 const SHELTER_WALK := 60.0
-## With whoever it is in range of its gun (0.41.30): only a roof about this near, or cover a few steps away.
+## With whoever it is in range of its gun (0.41.32): only a roof about this near, or cover a few steps away.
 const SHELTER_WALK_FIGHTING := 25.0
 var _shelter_try_at := 0.0
 var _cover_failed := false
@@ -742,7 +742,7 @@ func _run_to_shelter(noticed: bool, dist: float) -> bool:
 	var room := _nearest_room(minf(way_to_cover * 1.5, SHELTER_WALK_FIGHTING if fights else SHELTER_WALK))   # (inside is worth a few more steps)
 	if cover == Vector3.INF and room == Vector3.INF:
 		return false
-	# (0.41.30: it's as good as there already, half under the edge of a roof: it fights from here. It used to pick the
+	# (0.41.32: it's as good as there already, half under the edge of a roof: it fights from here. It used to pick the
 	# same spot again every other frame while you shot it, twitching on the spot and never firing.)
 	if _flat((room if room != Vector3.INF else cover) - global_position).length() < 1.5:
 		return false
@@ -779,7 +779,7 @@ func _nearest_room(longest: float) -> Vector3:
 		if at == Vector3.ZERO or _spot_taken(at):
 			continue
 		var way := AINav.path(self, global_position, at)
-		if AINav.path_length(way) <= longest and _gets_to(way, at):   # (0.41.30: a way that stops short looked like the shortest)
+		if AINav.path_length(way) <= longest and _gets_to(way, at):   # (0.41.32: a way that stops short looked like the shortest)
 			return at
 	return Vector3.INF
 
@@ -988,7 +988,7 @@ func _find_cover(radius := -1.0, farther := 0.0) -> Vector3:
 
 
 ## Whether the path `way` really ends at `spot` (one to the top of a crate stops beside it, in plain view).
-## (0.41.30: asked of everyone's cover, not just the bosses'. A way that stops short is a short one, so spots it could
+## (0.41.32: asked of everyone's cover, not just the bosses'. A way that stops short is a short one, so spots it could
 ## never get to looked the nearest of all, and it stood there in view "in cover".)
 func _gets_to(way: PackedVector3Array, spot: Vector3) -> bool:
 	return not way.is_empty() and way[-1].distance_to(spot) < 0.5
@@ -1136,7 +1136,7 @@ func _update_cover(delta: float, sees: bool, to_target: Vector3, dist: float) ->
 		_cover_phase = Cover.NONE
 		_cover_cooldown_left = cover_cooldown
 		return Vector3.ZERO
-	# You've moved and can see it there: it fights instead of sitting out the hold in plain view (0.41.30).
+	# You've moved and can see it there: it fights instead of sitting out the hold in plain view (0.41.32).
 	_seen_holding = _seen_holding + delta if sees and dist <= shoot_range and _reload_left <= 0.0 else 0.0
 	if _seen_holding > SEEN_IN_COVER and not _cover_still_hides():
 		_drop_cover()
@@ -1199,7 +1199,7 @@ func _update_peek(delta: float, sees: bool, to_target: Vector3, dist: float) -> 
 	return move
 
 
-## Cover is only cover from where you were when it picked the spot (0.41.30, owner: "they kind of tweak out at finding
+## Cover is only cover from where you were when it picked the spot (0.41.32, owner: "they kind of tweak out at finding
 ## cover based on where they're getting shot at"): it checks again on the way there, sitting there and ducking back.
 const SEEN_IN_COVER := 0.4
 var _seen_holding := 0.0

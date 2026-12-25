@@ -7,7 +7,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.41.30 (One at a time)
+## 0.41.32 (One at a time)
 The owner (2026-12-24): "if theres no cover near them it just makes them run away and dumb", "they kind of tweak out at finding
 cover based on where they're getting shot at", and "if you get pushed by like 3 people back to back to back, it seems too trash".
 - **Cover only when it's close.** With you in range, an enemy goes to cover only if it's about 6 m away or less. With none that
@@ -20,6 +20,23 @@ cover based on where they're getting shot at", and "if you get pushed by like 3 
 - In the park, an enemy caught in the open goes for a building only if it's within about 25 m when it could shoot you instead.
 - Bug fix: an enemy at the edge of a roof in the park could twitch on the spot without firing while you shot it.
 - Bug fix: enemies picked cover and rooms they couldn't walk to, and stood in the open "in cover".
+
+## 0.41.29 (War table)
+The owner (2026-12-24), on the menus and the maps.
+- **The war table is remade** ("it looks like a prototype version"): a painted chart of the region with a photo of each
+  map pinned to its place, and the picked map's file beside it: picture, danger, raid time, players and its bosses.
+- **Queue straight from it.** Online its big button is QUEUE (LEAVE QUEUE with the time waited while you're in it); in PvE
+  it's START RAID.
+- **The raid map shows underground places.** In The Works it only showed the outside map with a rectangle on it. Now it
+  turns into that place's floor plan, with its rooms' names and the stairs up. The same for Riptide's cargo hold, engine
+  room deck and both decks of Site Zero, and Frontlines' bunker (`tools/gen_floor_plans.gd` draws them from the map itself).
+- **The top bar's order makes sense:** MENU, money and SHOP on the left, TRADERS and your character in the middle, and the
+  raid on the right (free kit, PvE/PvP, account, MAP, START RAID).
+- **BUY on skins:** trying on a skin you don't have lights the character up in its rarity's colour and shows its name,
+  price and BUY, which opens the SHOP right at that skin.
+- **Skip box openings:** click, tap, Space, Enter or Escape goes straight to what was inside, on all of Ming's boxes.
+- **Store in the workbench:** a button there puts your stash's materials in it: 10 of each for free, 50 of each with the
+  $150,000 locker (the owner's pick).
 
 ## 0.41.28 (Snappier controls and comfort options)
 From comparing the game with other shooters (2026-12-25). The owner said yes to the first line; nothing here changes damage,
