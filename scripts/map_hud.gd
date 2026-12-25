@@ -18,21 +18,48 @@ const BUILDING_EDGE := Color("1e2125")
 const YOU := Color("f4c430")
 ## Floors: the map is a flat picture, so places stacked on top of each other get help. A marker well above or below you
 ## (more than HINT_DY m) gets a little up or down arrow, and where a map has underground places (LAYERS, by map name) the
-## map shows the one you're in: everything else dims, that place lights up, and a teammate on another floor is dim.
-## Each layer: name, rect (x0, z0, x1, z1 in map metres) and the heights you're in it between (y0 up to y1).
+## map turns into the floor plan of the one you're in (0.41.24, owner: in The Works you only saw the map of outside), as big
+## as fits; what's outside it (extracts, teammates) sits on the edge, on the side it's on. Each layer (map metres):
+## name;
+##   rect: x0, z0, x1, z1; y0/y1: the heights you're in it between; start/bottom: for its floor plan's tool (somewhere you
+##   can stand, and how deep to look); labels: its rooms; ups: its stairs up, and what they come up in ("" = the next deck).
 const HINT_DY := 3.5
 const LAYERS := {
-	"Bloxov Frontlines": [{"name": "BUNKER", "rect": [80.0, 147.0, 132.0, 163.0], "y0": -40.0, "y1": -1.2}],
-	# Riptide's ship (x 210..246, z 76..290 here): the hold (floor -4), the engine room deck (-8) and Site Zero (-12, -18).
+	"Bloxov Frontlines": [{"name": "BUNKER", "rect": [80.0, 147.0, 132.0, 163.0], "y0": -40.0, "y1": -1.2,
+		"start": [[90.0, 160.0], [116.0, 160.5]],
+		"labels": [["VAULTS", 115.5, 151.0], ["CORRIDOR", 115.5, 160.5]], "ups": [["TOWN HALL", 87.5, 153.2]]}],
+	# Riptide's ship (x 210..246, z 76..290 here): the hold (floor -4), the engine room deck (-8) and Site Zero's two
+	# decks (-12.25, -18.25). Room names as in tools/gen_riptide.py.
 	"Riptide": [
-		{"name": "CARGO HOLD", "rect": [210.0, 76.0, 246.0, 290.0], "y0": -6.0, "y1": -1.5},
-		{"name": "ENGINE ROOM DECK", "rect": [210.0, 76.0, 246.0, 290.0], "y0": -10.0, "y1": -6.0},
-		{"name": "SITE ZERO", "rect": [210.0, 76.0, 246.0, 290.0], "y0": -60.0, "y1": -10.0},
+		{"name": "CARGO HOLD", "rect": [210.0, 76.0, 246.0, 290.0], "y0": -6.0, "y1": -1.5,
+			"start": [[228.0, 120.0], [213.0, 150.0], [228.0, 220.0], [220.0, 266.0]],
+			"labels": [["CARGO HOLD", 228.0, 150.0], ["WORKSHOPS", 232.0, 270.0]], "ups": [["DECK", 244.0, 243.0], ["DECK", 212.0, 131.0], ["", 229.0, 98.0], ["", 238.0, 264.0]]},
+		{"name": "ENGINE ROOM DECK", "rect": [210.0, 76.0, 246.0, 290.0], "y0": -10.0, "y1": -6.0,
+			"start": [[236.0, 100.0], [228.0, 160.0], [228.0, 250.0]],
+			"labels": [["PUMP ROOM", 228.0, 108.0], ["ENGINE ROOM", 228.0, 250.0], ["SUB BAY POWER", 236.0, 278.0]], "ups": [["", 229.0, 98.0], ["", 238.0, 264.0]]},
+		{"name": "SITE ZERO UPPER DECK", "rect": [210.0, 76.0, 246.0, 290.0], "y0": -15.5, "y1": -10.0,
+			"start": [[228.0, 195.0], [228.0, 120.0], [242.0, 148.0], [242.0, 164.0], [225.0, 270.0]],
+			"labels": [["SERVICE DECK", 228.0, 120.0], ["OFFICES", 242.0, 148.0], ["DIRECTOR", 242.0, 164.0],
+				["DOCK", 228.0, 195.0], ["OBSERVATION", 228.0, 211.0], ["STORES", 225.0, 270.0]], "ups": [["", 238.0, 263.0]]},
+		{"name": "SITE ZERO", "rect": [210.0, 76.0, 246.0, 290.0], "y0": -60.0, "y1": -15.5, "bottom": -20.0,
+			"start": [[227.0, 153.5], [234.0, 185.0], [213.0, 230.0], [227.0, 261.0]],
+			"labels": [["INTAKE", 221.0, 113.0], ["DECON", 218.0, 129.0], ["MAIN LAB", 224.0, 160.0], ["CLEANROOM", 223.0, 146.0],
+				["HUB", 228.0, 174.0], ["BREAK ROOM", 242.0, 180.0], ["HOLDING", 228.0, 201.0], ["MED BAY", 242.0, 201.0],
+				["RECEIVING", 213.0, 210.0], ["INCUBATION HALL", 228.0, 230.0], ["CONTROL ROOM", 227.0, 256.0],
+				["QUARTERS", 213.0, 264.0], ["POWER", 242.0, 252.0], ["SERVERS", 235.0, 276.0]], "ups": [["", 228.0, 99.0], ["", 236.0, 264.0]]},
 	],
-	# The park's underground (0.40.92; hitbox sweep, 2026-12-23): x -75..12, z -160..-20 in the world.
-	"The Park": [{"name": "THE WORKS", "rect": [105.0, 20.0, 192.0, 160.0], "y0": -12.0, "y1": -1.5}],
+	# The park's underground (0.40.92): the rooms and stairs of tools/gen_park.py staff_tunnel().
+	"The Park": [{"name": "THE WORKS", "rect": [98.0, 20.0, 200.0, 164.0], "y0": -12.0, "y1": -1.5,
+		"start": [[140.0, 100.0], [145.0, 158.0]],
+		"labels": [["EXIT HALL", 138.0, 33.0], ["CONTROL ROOM", 165.0, 58.0], ["PUMPS", 153.0, 70.0],
+			["MACHINE HALL", 147.0, 101.0], ["WINCH ROOM", 184.0, 72.5], ["COSTUMES", 113.0, 124.0],
+			["BREAK ROOM", 148.0, 138.0], ["LOCKERS", 144.0, 157.0]],
+		"ups": [["THE HUB", 163.0, 153.0], ["COASTER", 107.5, 131.5], ["DROP TOWER", 178.0, 83.0]]}],
 }
+const EARTH := Color("23211c")
 const LAYER_TINT := Color("c9b27a")
+## Each layer's floor plan (tools/gen_floor_plans.gd draws them from the map's own collision).
+const PLANS := "res://assets/textures/floor_plans/%s.png"
 ## Map metres shown when the raid has no map data (the test map).
 const FALLBACK_SIZE := 140.0
 
@@ -43,6 +70,8 @@ var raid: Raid
 var data := {}
 ## The hills, shaded (lit from the north-west, hilltops lighter), drawn under everything else. Null without relief.
 var _relief: ImageTexture
+## Layer name -> its floor plan, once it has been drawn.
+var _plans := {}
 
 
 func _init(owner_player: Player, owner_raid: Raid) -> void:
@@ -95,6 +124,20 @@ func _offset() -> float:
 	return float(data.get("offset", -FALLBACK_SIZE * 0.5))
 
 
+## The part of the map on show (map metres): all of it, or the square round the underground place you're in.
+func view_rect(layer: Dictionary) -> Rect2:
+	if layer.is_empty():
+		return Rect2(0, 0, _size(), _size())
+	var r: Array = layer["rect"]
+	var side := maxf(r[2] - r[0], r[3] - r[1]) + 8.0
+	return Rect2((r[0] + r[2] - side) * 0.5, (r[1] + r[3] - side) * 0.5, side, side)
+
+
+## The underground place you're in now, or {}.
+func my_layer() -> Dictionary:
+	return layer_at(player.global_position) if is_instance_valid(player) and player.is_inside_tree() else {}
+
+
 ## The open extracts, as the map shows them: [{name, at (world x, z)}].
 func open_extracts() -> Array:
 	var result := []
@@ -115,6 +158,11 @@ func layer_at(world: Vector3) -> Dictionary:
 		if at.x >= r[0] and at.x <= r[2] and at.y >= r[1] and at.y <= r[3] and world.y >= layer["y0"] and world.y < layer["y1"]:
 			return layer
 	return {}
+
+
+## A layer's name as a file name ("THE WORKS" -> "the_works").
+static func plan_id(layer: Dictionary) -> String:
+	return String(layer["name"]).to_lower().replace(" ", "_")
 
 
 ## 1 if something at height `y` is well above you, -1 well below, else 0.
@@ -146,9 +194,14 @@ func map_rect() -> Rect2:
 
 func _draw() -> void:
 	var rect := map_rect()
-	var scale := rect.size.x / _size()
-	var to_screen := func(p: Vector2) -> Vector2: return rect.position + p * scale
-	var world_to_screen := func(p: Vector2) -> Vector2: return rect.position + (p - Vector2(_offset(), _offset())) * scale
+	var mine := my_layer()
+	var view := view_rect(mine)
+	var scale := rect.size.x / view.size.x
+	var to_screen := func(p: Vector2) -> Vector2: return rect.position + (p - view.position) * scale
+	# (whatever is outside the part on show stays on its edge)
+	var world_to_screen := func(p: Vector2) -> Vector2:
+		var at: Vector2 = to_screen.call(p - Vector2(_offset(), _offset()))
+		return at.clamp(rect.position + Vector2(8, 44), rect.end - Vector2(8, 8)) if not mine.is_empty() else at
 	# Frame: a plate with the title and the M key cap.
 	var frame := rect.grow(10).grow_side(SIDE_TOP, 28)
 	HudStyle.draw_plate(self, frame)
@@ -157,6 +210,15 @@ func _draw() -> void:
 	var cap := Keybinds.cap("map")
 	var cap_w := HudStyle.keycap_width(cap, 18)
 	HudStyle.draw_keycap(self, Rect2(frame.position + Vector2(frame.size.x - 12 - cap_w, 10), Vector2(cap_w, 18)), cap)
+	if mine.is_empty():
+		_draw_surface(rect, to_screen, scale)
+	else:
+		_draw_below(mine, rect, to_screen, scale)
+	_draw_markers(rect, mine, world_to_screen)
+
+
+## The map from above.
+func _draw_surface(rect: Rect2, to_screen: Callable, scale: float) -> void:
 	draw_rect(rect, GRASS)
 	if _relief != null:
 		draw_texture_rect(_relief, rect, false)
@@ -189,21 +251,73 @@ func _draw() -> void:
 		else:
 			var w := HudStyle.text_width(label[0], 8, HudStyle.label_font())
 			HudStyle.draw_label(self, label[0], (at - Vector2(w * 0.5, -3)).round(), HudStyle.INK)
-	# Underground (the bunker, the ship's hold, the lab): dim the surface and light up the place you're in.
-	var mine := {}
-	var my_y := 0.0
-	if is_instance_valid(player) and player.is_inside_tree():
-		my_y = player.global_position.y
-		mine = layer_at(player.global_position)
-	if not mine.is_empty():
-		var lr: Array = mine["rect"]
-		var lrect := Rect2(to_screen.call(Vector2(lr[0], lr[1])), Vector2(lr[2] - lr[0], lr[3] - lr[1]) * scale)
-		draw_rect(rect, Color(0.05, 0.06, 0.07, 0.62))
-		draw_rect(lrect, Color(LAYER_TINT, 0.28))
-		draw_rect(lrect, LAYER_TINT, false, 2.0)
-		var tag := "BELOW: " + String(mine["name"])
-		var tag_w := HudStyle.text_width(tag, 8, HudStyle.label_font())
-		HudStyle.draw_label(self, tag, Vector2(frame.position.x + frame.size.x * 0.5 - tag_w * 0.5, frame.position.y + HudStyle.centered_baseline(19, 8, HudStyle.label_font())).round(), LAYER_TINT)
+
+
+## Underground: the floor plan of the place you're in, its rooms' names and its stairs up.
+func _draw_below(layer: Dictionary, rect: Rect2, to_screen: Callable, scale: float) -> void:
+	draw_rect(rect, EARTH)
+	var step := 10.0 * scale   # (a grid line every 10 m)
+	var line := rect.position + Vector2(step, step)
+	while line.x < rect.end.x:
+		draw_line(Vector2(line.x, rect.position.y), Vector2(line.x, rect.end.y), Color(LAYER_TINT, 0.06), 1.0)
+		draw_line(Vector2(rect.position.x, line.y), Vector2(rect.end.x, line.y), Color(LAYER_TINT, 0.06), 1.0)
+		line += Vector2(step, step)
+	var r: Array = layer["rect"]
+	var place := Rect2(to_screen.call(Vector2(r[0], r[1])), Vector2(r[2] - r[0], r[3] - r[1]) * scale)
+	if not _plans.has(layer["name"]):   # (kept: a picture that's let go is gone before it's drawn)
+		var path := PLANS % plan_id(layer)
+		_plans[layer["name"]] = load(path) if ResourceLoader.exists(path) else null
+	if _plans[layer["name"]] != null:
+		draw_texture_rect(_plans[layer["name"]], place, false)
+	else:
+		draw_rect(place, Color(LAYER_TINT, 0.28))
+	for stairs: Array in layer.get("ups", []):
+		var at: Vector2 = to_screen.call(Vector2(stairs[1], stairs[2]))
+		draw_rect(Rect2(at - Vector2(9, 8), Vector2(18, 16)), Color.BLACK)
+		draw_rect(Rect2(at - Vector2(8, 7), Vector2(16, 14)), HudStyle.HAZARD)
+		draw_colored_polygon(PackedVector2Array([at + Vector2(0, -5), at + Vector2(-5, 4), at + Vector2(5, 4)]), Color.BLACK)
+		if stairs[0] != "":
+			_draw_name("UP: " + String(stairs[0]), at + Vector2(0, 20), HudStyle.HAZARD, rect)
+	if place.size.x > place.size.y * 0.4:
+		for label: Array in layer.get("labels", []):
+			_draw_name(label[0], to_screen.call(Vector2(label[1], label[2])), HudStyle.INK, rect)
+	else:
+		_draw_side_names(layer, place, rect, to_screen)
+	var tag := "BELOW: " + String(layer["name"])
+	var tag_w := HudStyle.text_width(tag, 8, HudStyle.label_font())
+	HudStyle.draw_label(self, tag, Vector2(rect.get_center().x - tag_w * 0.5,
+		rect.position.y - 38.0 + HudStyle.centered_baseline(19, 8, HudStyle.label_font())).round(), LAYER_TINT)
+
+
+## A long thin place (the ship's decks) has no room for its names: they stand beside it, each with a line to its room.
+func _draw_side_names(layer: Dictionary, place: Rect2, rect: Rect2, to_screen: Callable) -> void:
+	var names: Array = layer.get("labels", []).duplicate()
+	names.sort_custom(func(a: Array, b: Array) -> bool: return a[2] < b[2])
+	var last := [-INF, -INF]   # (the lowest name on each side so far)
+	for label: Array in names:
+		var room: Vector2 = to_screen.call(Vector2(label[1], label[2]))
+		var side := 0 if room.x < place.get_center().x or (absf(room.x - place.get_center().x) < 2.0 and last[0] <= last[1]) else 1
+		var y := maxf(room.y, last[side] + 16.0)
+		last[side] = y
+		var w := HudStyle.text_width(label[0], 8, HudStyle.label_font())
+		var x := place.position.x - 24.0 if side == 0 else place.end.x + 24.0
+		draw_line(room, Vector2(x, y), Color(HudStyle.INK, 0.5), 1.0)
+		draw_rect(Rect2(room - Vector2(2, 2), Vector2(4, 4)), HudStyle.INK)
+		_draw_name(label[0], Vector2(x + (-w * 0.5 - 4.0 if side == 0 else w * 0.5 + 4.0), y), HudStyle.INK, rect)
+
+
+## A small name centred on `at`, on a dark plate, kept inside the map.
+func _draw_name(text: String, at: Vector2, colour: Color, rect: Rect2) -> void:
+	var w := HudStyle.text_width(text, 8, HudStyle.label_font())
+	var plate := Rect2((at - Vector2(w * 0.5 + 4, 7)).round(), Vector2(w + 8, 13))
+	plate.position = plate.position.clamp(rect.position, rect.end - plate.size)
+	draw_rect(plate, Color(0.05, 0.05, 0.06, 0.8))
+	HudStyle.draw_label(self, text, plate.position + Vector2(4, 10), colour)
+
+
+## Extracts, teammates and you, over whichever map is showing.
+func _draw_markers(rect: Rect2, mine: Dictionary, world_to_screen: Callable) -> void:
+	var my_y := player.global_position.y if is_instance_valid(player) and player.is_inside_tree() else 0.0
 	# Extracts open for you: a green flag and the name.
 	var flag := HudStyle.icon_size(HudStyle.FLAG, 2)
 	for extract: Dictionary in open_extracts():

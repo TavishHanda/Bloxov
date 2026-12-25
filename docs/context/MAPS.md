@@ -116,11 +116,11 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
 - The edges of Riptide and the park go on up as `bars` (people only, never shots). Extracts under a roof get `EXTRACT_ROOM` (mast size).
   A `MapSwitch` draws its own post: its y is the floor + 1.1 (`MapSwitch.HEIGHT`).
 - `bridge_tower.glb` had been left un-rebuilt after a height change (0.41.10): after changing a level's height rebuild every model on it.
-- Chunks (0.41.31): the import script cuts every building model with a big mesh (`tools/mesh_cutter.gd`, called by
+- Chunks (0.41.32): the import script cuts every building model with a big mesh (`tools/mesh_cutter.gd`, called by
   `tools/building_import.gd`; not the hideout) into `Chunk_n` and `Bits_n` (loose pieces up to 0.5 m, drawn within 80 m) children, so
   there is no extra step after rebuilding a model: just import. The model's own node keeps only its small surfaces, so a tool that
   wants the whole mesh calls `mesh_cutter.gd`'s `whole()`. Chunks with a far mesh have it as `visibility_parent` (`FarView`).
   A cut mesh's shadow mesh must be compressed when the mesh is, or its shadows go wrong. After changing only the
   cutter, delete the models' files in `.godot/imported` and import again.
-- Joined meshes (0.41.31): after changing a loot, door, held gun or backpack model run
+- Joined meshes (0.41.32): after changing a loot, door, held gun or backpack model run
   `xvfb-run -a godot --rendering-driver opengl3 -s tools/gen_layered.gd` (the smoke section `draw_calls` says when it's needed).
