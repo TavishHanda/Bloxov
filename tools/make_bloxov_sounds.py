@@ -1,4 +1,4 @@
-"""Bloxov's own sounds (0.41.26, picked by the owner 2026-12-25 after hearing them next to the plain beeps they replace).
+"""Bloxov's own sounds (0.41.29, picked by the owner 2026-12-25 after hearing them next to the plain beeps they replace).
 
 Made out of things from the game's world: wood block, steel plate, brass casings, a field radio, a hand whistle and a
 battered steel string. Struck things ring on dense, uneven sets of modes (wood dies fast, steel rings), hit by a short

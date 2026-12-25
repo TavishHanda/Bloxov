@@ -45,7 +45,7 @@ def win(notes, gap, seconds, decay, sparkle, boom, seed):
 
 
 C, E, G, C2, E2, G2, C3 = 523.25, 659.25, 783.99, 1046.5, 1318.5, 1568.0, 2093.0
-# (ui/box_drop.wav is Bloxov's own since 0.41.26: tools/make_bloxov_sounds.py)
+# (ui/box_drop.wav is Bloxov's own since 0.41.29: tools/make_bloxov_sounds.py)
 P.write("ui/box_step.wav", step(), 0.7)
 P.write("ui/box_win_1.wav", win([C, G], 0.09, 0.8, 7, 0, 0.0, 7110), 0.7)
 P.write("ui/box_win_2.wav", win([C, E, G, C2], 0.08, 1.3, 5, 10, 0.5, 7111), 0.8)
