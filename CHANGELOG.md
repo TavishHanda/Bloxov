@@ -18,6 +18,10 @@ picked (2026-12-25) after three rounds of old against new; eight more are being 
 - **Healing has its own sound** (a breath and two drops). It used to borrow the magazine coming out.
 - As loud as the sounds they replace, so nothing is heard from further away.
 
+## 0.41.40 (One ping each)
+- **Each player has one ping at a time** (the owner: "way too many pings allowed"): a new one replaces your old one, whatever
+  kind it is. The three kinds (place, loot, enemy) stay.
+
 ## 0.41.39 (Daily quests)
 The owner (2026-12-25): daily quests from a big pool instead of repeatable jobs, and more quests in general; said yes to the
 whole list, its names and its pay. Net version 73.
