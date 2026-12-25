@@ -1762,7 +1762,7 @@ func _process(delta: float) -> void:
 	_send_left -= delta
 	if _send_left > 0.0:
 		return
-	_send_left = 1.0 / SEND_RATE
+	_send_left = maxf(_send_left + 1.0 / SEND_RATE, 0.0)   # (0.41.27: keeps the leftover, or 60 FPS sends 15 a second, not 20)
 	for id in matchmaker.raids:
 		# Players who haven't sent a state yet (still loading the raid) aren't shown.
 		var shown := {}

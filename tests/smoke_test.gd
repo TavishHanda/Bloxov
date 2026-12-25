@@ -17,7 +17,7 @@ extends SceneTree
 
 ## Every section, in the order they run.
 const SECTIONS: Array[String] = [
-	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam",
+	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam", "comfort",
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "map_holes", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
@@ -14317,6 +14317,96 @@ func _section_cover() -> void:
 	_check(chased and chase_shots[0] > 0 and closest < 3.5,
 		"in range it chases you while shooting, all the way in (%d shots, got to %.1f m)" % [chase_shots[0], closest])
 	chaser.queue_free()
+
+
+func _section_comfort() -> void:
+	# Comfort and control options (0.41.27): each does what it says, and off is how the game always was.
+	var gun := player.gun
+	player.teleport_to(START_SPOT)
+	player.rotation.y = PI
+	gun.in_mag = gun.mag_size
+	await create_timer(0.8).timeout
+	_check(is_equal_approx(player.look_speed(), GameSettings.sensitivity), "from the hip the look speed is the sensitivity")
+	GameSettings.aim_sensitivity = 0.5
+	gun.aim = 1.0
+	_check(is_equal_approx(player.look_speed(), GameSettings.sensitivity * 0.5 * player.camera.fov / player.base_fov), "aimed, the aim sensitivity counts too")
+	gun.aim = 0.0
+	GameSettings.aim_sensitivity = 1.0
+	GameSettings.invert_y = true
+	_check(Player.look_up_sign() < 0.0, "inverted, up looks down")
+	GameSettings.invert_y = false
+	# Tap to sprint: one tap keeps you sprinting until you stop going forward.
+	GameSettings.sprint_toggle = true
+	Input.action_press("move_forward")
+	await create_timer(0.2).timeout
+	await _press_physics("sprint")
+	await create_timer(0.4).timeout
+	_check(player.is_sprinting(), "tap to sprint: one tap keeps sprinting")
+	_check(player._sprint_fov > 0.5, "the view widens while sprinting")
+	GameSettings.camera_motion = false
+	await create_timer(1.2).timeout
+	_check(player.is_sprinting() and player._sprint_fov < 0.2 and player._cam_bob.length() < 0.002, "camera motion off: no wider view and no head bob")
+	GameSettings.camera_motion = true
+	Input.action_release("move_forward")
+	await create_timer(0.2).timeout
+	Input.action_press("move_forward")
+	await create_timer(0.2).timeout
+	_check(not player.is_sprinting(), "stopping ends the sprint")
+	GameSettings.sprint_toggle = false
+	# Firing wins over a held sprint (owner OK'd 2026-12-25), after the usual raise.
+	player.teleport_to(START_SPOT)
+	Input.action_press("sprint")
+	await create_timer(0.4).timeout
+	_check(player.is_sprinting(), "sprinting with the key held")
+	TouchInput.test_playing = true
+	await _frames(3)
+	var before := gun.in_mag
+	Input.action_press("shoot")
+	await create_timer(0.1).timeout
+	_check(not player.is_sprinting() and gun.in_mag == before, "firing stops the sprint, and the gun comes up first")
+	await create_timer(gun.raise_time + 0.25).timeout
+	_check(gun.in_mag < before, "then it shoots")
+	Input.action_release("shoot")
+	await create_timer(0.3).timeout
+	_check(player.is_sprinting(), "letting go, the sprint picks up again")
+	Input.action_release("sprint")
+	Input.action_release("move_forward")
+	await create_timer(0.5).timeout
+	# An early click with a semi-auto counts once the gun is ready, and only once.
+	var was_auto := gun.auto
+	gun.auto = false
+	gun._cooldown = 0.08
+	var loaded := gun.in_mag
+	await _press("shoot")
+	_check(gun.in_mag == loaded, "an early click doesn't beat the gun's rate")
+	await create_timer(0.4).timeout
+	_check(gun.in_mag == loaded - 1, "the early click fires once when the gun is ready")
+	gun._cooldown = 0.5
+	await _press("shoot")
+	await create_timer(0.7).timeout
+	_check(gun.in_mag == loaded - 1, "a click far too early is forgotten")
+	gun.auto = was_auto
+	# Tap to aim.
+	GameSettings.aim_toggle = true
+	await _press("aim")
+	await create_timer(0.3).timeout
+	_check(gun.wants_aim(), "tap to aim: one tap stays aimed")
+	await _press("aim")
+	await create_timer(0.1).timeout
+	_check(not gun.wants_aim(), "a second tap stops")
+	GameSettings.aim_toggle = false
+	TouchInput.test_playing = false
+	gun.in_mag = gun.mag_size
+	player.teleport_to(START_SPOT)
+	player.rotation.y = 0.0
+
+
+## Taps an action long enough for the physics step to see it.
+func _press_physics(action: String) -> void:
+	Input.action_press(action)
+	await physics_frame
+	await physics_frame
+	Input.action_release(action)
 
 
 func _section_lean() -> void:

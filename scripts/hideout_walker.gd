@@ -63,6 +63,9 @@ func _ready() -> void:
 	add_to_group(Reacts.MOVER)
 
 
+var _sprint_on := false
+
+
 func _physics_process(delta: float) -> void:
 	if pinned:
 		velocity = Vector3.ZERO
@@ -82,7 +85,7 @@ func _physics_process(delta: float) -> void:
 		elif Input.is_action_just_pressed("prone"):
 			set_prone(not is_prone)
 	var low := is_prone or is_crouching
-	var sprinting := Input.is_action_pressed("sprint") and input.y < -0.5 and not low
+	var sprinting := _sprint_held(input) and input.y < -0.5 and not low
 	var speed := PRONE_SPEED if is_prone else (CROUCH_SPEED if is_crouching else (SPRINT_SPEED if sprinting else WALK_SPEED))
 	var wish := (transform.basis * Vector3(input.x, 0.0, input.y)).normalized() * speed
 	var flat := Vector2(velocity.x, velocity.z)
@@ -174,10 +177,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var motion := (event as InputEventMouseMotion).relative * BASE_SENSITIVITY * GameSettings.sensitivity
-		look(motion.x, motion.y)
+		look(motion.x, motion.y * Player.look_up_sign())
 	elif Keybinds.is_click(event) \
 			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not GameSettings.is_phone() and not TouchInput.active:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Sprint held, or switched on with a tap (OPTIONS, 0.41.27) until you stop going forward.
+func _sprint_held(input: Vector2) -> bool:
+	if not Player.tap_to_sprint():
+		return Input.is_action_pressed("sprint")
+	if input.y >= -0.5:
+		_sprint_on = false
+	elif Input.is_action_just_pressed("sprint"):
+		_sprint_on = not _sprint_on
+	return _sprint_on
 
 
 ## Turns the view: yaw right by `yaw`, pitch down by `pitch` (radians).

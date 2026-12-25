@@ -145,6 +145,11 @@ var _resting := {}
 var _bloom := 0.0
 var _flinch_spread := 0.0
 var _aim_block_left := 0.0
+## How long an early click is remembered (0.41.27, seconds), and what's left of the last one.
+const CLICK_MEMORY := 0.12
+var _click_left := 0.0
+## Aiming switched on with a tap ("Aim: tap to toggle").
+var _aim_on := false
 ## Shots fired in the current burst (resets shortly after you stop), for the recoil pattern.
 var _burst_shots := 0
 var _since_shot := 99.0
@@ -242,6 +247,8 @@ func _apply_weapon(stack: ItemStack) -> void:
 	_resting.erase(stack)
 	weapon = stack
 	is_reloading = false
+	_click_left = 0.0
+	_aim_on = false
 	_raise_left = switch_time
 	for key in _models:
 		(_models[key] as Node3D).visible = false
@@ -320,6 +327,8 @@ func _process(delta: float) -> void:
 	_flinch_spread = move_toward(_flinch_spread, 0.0, flinch_recovery_deg * delta)
 	_aim_block_left -= delta
 	_since_shot += delta
+	_click_left = maxf(_click_left - delta, 0.0)
+	_update_aim_toggle()
 	var aim_target := 1.0 if wants_aim() and not player.is_sprinting() and not is_reloading and not player.knife.is_swinging() else 0.0
 	if aim_target > 0.5 and aim == 0.0 and weapon != null:
 		Effects.sound(get_tree().current_scene, GunSounds.AIM, -14.0, 0.1)
@@ -356,11 +365,16 @@ func _process(delta: float) -> void:
 
 	if Input.is_action_just_pressed("reload"):
 		start_reload()
-	var trigger := Input.is_action_pressed("shoot") if auto else Input.is_action_just_pressed("shoot")
+	# A click a moment before the gun is ready counts once it is (0.41.27); the gun never fires faster for it.
+	if Input.is_action_just_pressed("shoot"):
+		# (from a sprint it waits for the gun to come up, so one click stops and shoots)
+		_click_left = CLICK_MEMORY + (raise_time if player.is_sprinting() else 0.0)
+	var trigger := Input.is_action_pressed("shoot") if auto else _click_left > 0.0
 	# Loading shells one at a time, you can fire whatever's in already (it stops loading).
 	var loading_ok := not is_reloading or (load_one and in_mag > 0)
 	if trigger and _cooldown <= 0.0 and loading_ok and is_ready_to_fire():
 		if in_mag > 0:
+			_click_left = 0.0
 			shoot_once()
 		elif Input.is_action_just_pressed("shoot"):
 			Effects.sound(get_tree().current_scene, EMPTY_SOUND)
@@ -417,9 +431,31 @@ func recoil_for_shot(n: int) -> Vector2:
 ## Holding the aim button with a gun out (and able to use it). Aiming stops the player from sprinting.
 func wants_aim() -> bool:
 	# (not with the inventory open, where right-click is the item menu: owner 0.14.14)
-	return (weapon != null and Input.is_action_pressed("aim") and player.hands_free()
+	var held := _aim_on if tap_to_aim() else Input.is_action_pressed("aim")
+	return (weapon != null and held and player.hands_free()
 		and not player.interactor.blocked and not player.is_throwing()
 		and _aim_block_left <= 0.0)
+
+
+## "Aim: tap to toggle" (0.41.27; touch screens have their own aim button).
+static func tap_to_aim() -> bool:
+	return GameSettings.aim_toggle and not TouchInput.active
+
+
+## A tap switches aiming on or off; sprinting, or having no gun out, ends it.
+func _update_aim_toggle() -> void:
+	if not tap_to_aim() or weapon == null or not player.hands_free() or Input.is_action_just_pressed("sprint"):
+		_aim_on = false
+	elif Input.is_action_just_pressed("aim") and TouchInput.playing() and not player.interactor.blocked:
+		_aim_on = not _aim_on
+
+
+## Firing wins over sprinting (0.41.27, owner OK'd): true while the trigger is held, or a click waits for the gun to
+## come up, with a gun that can shoot. The usual raise time after a sprint still applies.
+func wants_fire() -> bool:
+	return (weapon != null and (Input.is_action_pressed("shoot") or _click_left > 0.0) and not _needs_trigger_release
+		and not is_reloading and in_mag > 0 and player.hands_free() and TouchInput.playing()
+		and not player.interactor.blocked and not player.is_throwing())
 
 
 ## Knocked out of aiming for a moment (e.g. hit by a melee bash).

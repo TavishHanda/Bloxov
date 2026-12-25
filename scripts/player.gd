@@ -90,6 +90,8 @@ var _stuck_at := Vector3.ZERO
 var _jump_cooldown_left := 0.0
 ## Jump pressed a moment before landing still jumps; walking off an edge you can still jump a moment after (0.18.3).
 var _jump_buffer_left := 0.0
+## Sprinting switched on with a tap ("Sprint: tap to toggle").
+var _sprint_on := false
 var _coyote_left := 0.0
 ## Just stepped up onto a ledge: carried on level for a moment, onto it.
 var _step_hold_left := 0.0
@@ -353,8 +355,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			debug_spikes_dropped += 1
 			return
 		# Zoomed in = slower look, so aiming feels the same at any zoom.
-		var sens := mouse_sensitivity * GameSettings.sensitivity * camera.fov / base_fov
-		look_by(-event.screen_relative.y * sens, -event.screen_relative.x * sens)
+		var sens := mouse_sensitivity * look_speed()
+		look_by(-event.screen_relative.y * sens * look_up_sign(), -event.screen_relative.x * sens)
 
 
 ## Turns the view (radians), like moving the mouse: pulling against recoil pays it off.
@@ -367,10 +369,36 @@ func look_by(pitch: float, yaw: float) -> void:
 		_recoil_debt.y = 0.0 if absf(yaw) >= absf(_recoil_debt.y) else _recoil_debt.y + yaw
 
 
+## Sprint held, or switched on with "Sprint: tap to toggle" (0.41.27; touch screens sprint with the stick).
+func sprint_held() -> bool:
+	return _sprint_on if tap_to_sprint() else Input.is_action_pressed("sprint")
+
+
+static func tap_to_sprint() -> bool:
+	return GameSettings.sprint_toggle and not TouchInput.active
+
+
+## A tap switches sprinting on or off; it ends when you stop going forward, aim, or fire.
+func _update_sprint_toggle(input_dir: Vector2) -> void:
+	if not tap_to_sprint() or input_dir.y >= -0.5 or gun.wants_aim() or gun.wants_fire():
+		_sprint_on = false
+	elif Input.is_action_just_pressed("sprint"):
+		_sprint_on = not _sprint_on
+
+
 ## A finger dragged `delta` (screen pixels) on the look side of a touch screen. Zoomed in = slower, like the mouse.
 func touch_look(delta: Vector2) -> void:
-	var sens := TOUCH_LOOK * GameSettings.sensitivity * camera.fov / base_fov
-	look_by(-delta.y * sens, -delta.x * sens)
+	var sens := TOUCH_LOOK * look_speed()
+	look_by(-delta.y * sens * look_up_sign(), -delta.x * sens)
+
+
+## The player's look speed settings, slower with the zoom; the aim sensitivity comes in as the gun comes up (0.41.27).
+func look_speed() -> float:
+	return GameSettings.sensitivity * lerpf(1.0, GameSettings.aim_sensitivity, gun.aim) * camera.fov / base_fov
+
+
+static func look_up_sign() -> float:
+	return -1.0 if GameSettings.invert_y else 1.0
 
 
 ## Chrome sometimes reports one huge bogus jump out of nowhere. A real fast turn builds up over a few moves
@@ -405,7 +433,7 @@ func _process(delta: float) -> void:
 		_look(-step.x, -step.y)
 		_recoil_debt -= step
 	_trauma = maxf(_trauma - delta * 1.8, 0.0)
-	var shake := _trauma * _trauma
+	var shake := _trauma * _trauma if GameSettings.camera_motion else 0.0
 	camera.h_offset = randf_range(-1.0, 1.0) * 0.06 * shake
 	camera.v_offset = randf_range(-1.0, 1.0) * 0.06 * shake
 	_update_camera_motion(delta, shake)
@@ -534,8 +562,9 @@ func _physics_process(delta: float) -> void:
 	_move_input = input_dir
 
 	# Sprint: only forward-ish, on the ground, not while healing, needs stamina. Sprinting stands you up.
+	_update_sprint_toggle(input_dir)
 	var wants_sprint := (not out_of_fight() and on_floor and (not is_healing() or _heal_sprint()) and not is_exhausted
-		and Input.is_action_pressed("sprint") and input_dir.y < -0.5 and not gun.wants_aim() and not is_leaning()
+		and sprint_held() and input_dir.y < -0.5 and not gun.wants_aim() and not gun.wants_fire() and not is_leaning()
 		and not BoxMap.is_wading(self))
 	if wants_sprint and is_crouching and _stance_left <= 0.0:
 		request_stance(STAND)

@@ -133,7 +133,7 @@ func _process(delta: float) -> void:
 	if Network.main.in_online_raid():
 		_send_left -= delta
 		if _send_left <= 0.0:
-			_send_left = 1.0 / Network.SEND_RATE
+			_send_left = maxf(_send_left + 1.0 / Network.SEND_RATE, 0.0)   # (0.41.27: keeps the leftover, or 60 FPS sends 15 a second, not 20)
 			Network.main.send_state(RemotePlayer.capture(player))
 			send_gun_parts()
 			Network.main.send_gear(RemotePlayer.gear_of(player))   # (0.40.73: only when it changed)
