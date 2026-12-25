@@ -24,7 +24,11 @@ const STASH_UPGRADE_COST: Array[int] = [0, 50000, 120000, 250000]
 ## (0.16.1: x5 with the price pass; was $3,000. 0.17.5, owner: $50,000, was $15,000. 0.25.6, owner: $65,000 with
 ## trader prices up 30%.)
 const START_MONEY := 65000
-const DEFAULT_STATS := {"raids": 0, "extracts": 0, "deaths": 0, "earned": 0}
+## The last three lines are the trophies' counters (0.41.47, TrophyList.STATS).
+const DEFAULT_STATS := {"raids": 0, "extracts": 0, "deaths": 0, "earned": 0,
+	"k_bon": 0, "k_volt": 0, "k_raijin": 0, "k_ace": 0, "k_orbit": 0, "k_bloxov": 0,
+	"x_frontlines": 0, "x_riptide": 0, "x_park": 0, "dailies": 0,
+	"best_guns": 0, "best_supplies": 0, "best_meds": 0, "best_jobs": 0, "best_bench": 0}
 ## Where an unreadable save is copied before the profile is reset, so it isn't silently lost.
 const BAD_PATH := "user://profile.bad.json"
 ## The localStorage key of the web copy of the save.

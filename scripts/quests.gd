@@ -373,8 +373,8 @@ static func this_raid(id: String) -> int:
 
 
 ## The raid is over. Extracted (at `at`, the extract's node name): its kills, places and the extract count toward
-## open quests. Not: streaks start again.
-static func raid_ended(extracted: bool, loot_value: int, at := "") -> void:
+## open quests, and the trophies (`map`, RaidMap.MAPS' index). Not: streaks start again.
+static func raid_ended(extracted: bool, loot_value: int, at := "", map := -1) -> void:
 	just_finished = []
 	if not extracted:
 		for id in open_quests():
@@ -391,6 +391,7 @@ static func raid_ended(extracted: bool, loot_value: int, at := "") -> void:
 	var daily := daily_extracted(Profile.daily, raid_kills, raid_marks, loot_value, at)
 	Profile.money += daily[0]
 	just_finished.append_array(daily[1])
+	TrophyList.count_raid(Profile.stats, raid_kills, map, (daily[1] as Array).size())
 	raid_kills = []
 	raid_marks = []
 

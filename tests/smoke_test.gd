@@ -3570,7 +3570,7 @@ func _section_hideout_world() -> void:
 	NavigationServer3D.free_rid(hall_floor)
 	NavigationServer3D.free_rid(hall_map)
 	_check(no_way.is_empty(), "you can walk round the low table and on to every tunnel %s" % str(no_way))
-	# (0.41.47) Nothing you can't see sticks out of the walls where a tunnel starts: a ball along each side, over the props.
+	# (0.41.57) Nothing you can't see sticks out of the walls where a tunnel starts: a ball along each side, over the props.
 	var unseen: Array[String] = []
 	for row: Array in [["mess", Vector3(4.6, 2.7, 9.8), Vector3(0, 0, 6)], ["mess", Vector3(-4.6, 2.7, 9.8), Vector3(0, 0, 6)],
 			["armory", Vector3(9.8, 2.7, 4.6), Vector3(4, 0, 0)], ["armory", Vector3(9.8, 2.7, -4.6), Vector3(4, 0, 0)],
@@ -4605,40 +4605,69 @@ func _section_hideout_world() -> void:
 	if sofa != null:
 		sofa.remove_meta(&"taken")
 	hcat.queue_free()
-	# The trophy shelf (lively hideout): none on a headless run; shown, it's empty for a new profile and fills from
-	# what the profile already keeps, looking at a trophy says what it's for, and nothing on it collides.
-	_check(world.trophies != null and world.trophies.cabinet == null, "no trophy shelf on a headless run")
+	# The trophy case (lively hideout, 0.41.42): none on a headless run; shown, a new profile has every place dark, and
+	# they fill from what the profile keeps.
+	_check(world.trophies != null and world.trophies.cabinet == null, "no trophy case on a headless run")
 	var saved_trophy_state := [Profile.stats.duplicate(), Profile.trader_levels.duplicate(), Profile.quests_done.duplicate(),
-		Profile.quest_progress.duplicate(), Profile.bench_level]
+		Profile.quest_progress.duplicate(), Profile.bench_level, Profile.characters, Profile.expeditions]
 	Profile.stats = Profile.DEFAULT_STATS.duplicate()
 	Profile.trader_levels = {}
 	Profile.quests_done.clear()
 	Profile.quest_progress = {}
 	Profile.bench_level = 1
+	Profile.characters = Characters.fresh()
+	Profile.expeditions = 0
 	var shelf := HideoutTrophies.new()
 	shelf.set_meta(&"force_reacts", true)
 	world.add_child(shelf)
 	shelf.setup(crew_level)
-	var empty_count := shelf.trophies.size()
+	shelf._seen = {}   # (what an earlier run looked at)
+	var got := func() -> Array: return shelf.trophies.filter(func(t: Dictionary) -> bool: return t["tier"] > 0).map(func(t: Dictionary) -> String: return t["id"])
+	var empty_count: int = got.call().size()
+	var locked_node: Node3D = shelf.get_node("Case/boss_volt")
+	var locked_eye := locked_node.global_position + locked_node.global_basis.z * 1.5 + Vector3.UP * 0.2
+	var locked := shelf.looked_at(locked_eye, (locked_node.global_position + Vector3.UP * 0.14 - locked_eye).normalized())
 	Profile.stats["raids"] = 12
 	Profile.stats["extracts"] = 10
 	Profile.stats["earned"] = 30000
 	Profile.trader_levels = {"guns": 3}
 	Profile.quests_done.assign(["big_game", "a", "b"])
+	TrophyList.count_raid(Profile.stats, [["boss_volt", "ak", []], ["player", "ak", ["bloxov"]], ["scav", "ak", []]], 1, 5)
 	shelf.refresh()
-	var labels: Array = shelf.trophies.map(func(t: Dictionary) -> String: return t["label"])
-	var mask_node: Node3D = shelf.get_node("Shelf/BonMask")
-	var trophy_eye := mask_node.global_position + mask_node.global_basis.z * -1.5 + Vector3.UP * 0.2
-	var seen := shelf.looked_at(trophy_eye, (mask_node.global_position - trophy_eye).normalized())
-	_check(empty_count == 0 and labels.size() == 7 and seen.begins_with("Bon's mask")
-		and not shelf.find_children("*", "CollisionObject3D", true, false)
-		and shelf.board_near(crew_level),
-		"the trophy shelf: empty at first, then Bon's mask, a token, 2 medals, cash, the jar and folders (%s); looking at one says it (%s)" % [", ".join(labels), seen])
+	var have: Array = got.call()
+	var mask_node: Node3D = shelf.get_node("Case/boss_bon")
+	var trophy_eye := mask_node.global_position + mask_node.global_basis.z * 1.5 + Vector3.UP * 0.2
+	var is_new: bool = shelf._fresh.has("boss_bon")
+	var seen := shelf.looked_at(trophy_eye, (mask_node.global_position + Vector3.UP * 0.14 - trophy_eye).normalized())
+	_check(empty_count == 0 and locked.begins_with("Volt's cap  (not yet)") and shelf.trophies.size() == TrophyList.LIST.size()
+		and have == ["boss_volt", "boss_bloxov", "boss_bon", "map_riptide", "dailies", "medal_0", "medal_1", "token_guns", "jar", "folders", "cash"],
+		"the trophy case: nothing earned at first and a missing one says how (%s), then what this profile has done (%s)" % [locked, have])
+	_check(is_new and not shelf._fresh.has("boss_bon") and seen.begins_with("Bon's hood"), "a new trophy lands once you look at it (%s)" % seen)
+	var clear := true
+	for look: Array in Decor.SPOTS["trophies"]:   # (every look you can pick for it)
+		Profile.decor["trophies"] = look[0]
+		shelf.refresh()
+		clear = clear and shelf.look == look[0] and shelf.board_near(crew_level) and shelf.trophies.size() == TrophyList.LIST.size()
+	Profile.decor.erase("trophies")
+	_check(clear, "the trophy case stands clear of the walls and props in all its looks")
+	# An expedition wipes trader levels, jobs and the bench, not the trophies (0.41.42).
+	Profile.bench_level = Crafting.max_level()
+	var before_trip := HostView.trophies()
+	Profile.stats = TrophyList.keep({"stats": Profile.stats, "trader_levels": Profile.trader_levels, "quests_done": Profile.quests_done,
+		"characters": Profile.characters, "bench_level": Profile.bench_level})
+	Profile.trader_levels = {}
+	Profile.quests_done.clear()
+	Profile.bench_level = 1
+	_check(HostView.trophies() == before_trip and int(before_trip["wrench"]) == 1, "an expedition keeps every trophy")
+	_check(TrophyList.clean({"jar": 7, "cash": -4, "made_up": 9, "truck": "x"}).size() == TrophyList.LIST.size()
+		and TrophyList.clean({"jar": 7})["jar"] == 7 and TrophyList.clean({"cash": -4})["cash"] == 0, "trophy counts from the network are cleaned")
 	Profile.stats = saved_trophy_state[0]
 	Profile.trader_levels = saved_trophy_state[1]
 	Profile.quests_done.assign(saved_trophy_state[2])
 	Profile.quest_progress = saved_trophy_state[3]
 	Profile.bench_level = saved_trophy_state[4]
+	Profile.characters = saved_trophy_state[5]
+	Profile.expeditions = saved_trophy_state[6]
 	shelf.queue_free()
 	# Your corner (lively hideout): none on a headless run; a saved corner keeps only real spots and options; a locked
 	# option can't be picked and shows the spot's first one; an unlocked one goes in, is saved with the profile (and
@@ -4660,7 +4689,7 @@ func _section_hideout_world() -> void:
 	world.add_child(corner)
 	corner.setup(crew_level, walker)
 	_check(cleaned == {"poster": "nova"} and locked_refused and locked_shows_first and picked_ok and saved_has
-		and corner.spots.size() == Decor.SPOTS.size() and corner.spots["poster"].get_child_count() > 2
+		and corner.spots.size() == Decor.SPOTS.size() - 1 and corner.spots["poster"].get_child_count() > 2
 		and not corner.find_children("*", "CollisionObject3D", true, false),
 		"your corner: saves clean, locked options stay locked, an unlocked one goes up and is saved, nothing collides")
 	var headless_decor: HideoutDecor = world.decor
@@ -6842,6 +6871,8 @@ func _section_pvp_accounts() -> void:
 	var strikes_before: float = server.guard.strike_points(b_id, server._now())
 	server.accounts.raid_kill(b_id, "scav", "ak")   # (as net.gd's _damage reports a kill)
 	server.accounts.raid_kill(b_id, "scav", "")
+	server.accounts.raid_kill(b_id, "boss_volt", "ak")
+	server.accounts.raid_kill(b_id, "player", "ak", [TrophyList.BLOXOV_TAG])
 	var flushed := [0]
 	b.items_leaving.connect(func() -> void: flushed[0] += 1)
 	b.send_final_kit(out)
@@ -6854,11 +6885,13 @@ func _section_pvp_accounts() -> void:
 	await _frames(5)
 	_check(server._settled.has(b_id) and b_world.bags().size() == settled_bags,
 		"once their game has said what they came out with, it can't also be dropped for a friend")
-	server.accounts.extracted(b_id)
+	server.accounts.extracted(b_id, "", 2)
 	await _until(func() -> bool: return b.online_profile.get("stats", {}).get("extracts", 0) == 1)
 	_check(int(b.online_profile["stats"]["extracts"]) == 1 and fake.profiles[server.accounts.by_peer[b_id]["account_id"]]["raid"]["state"] == "idle"
 		and OnlineProfile.count(b.online_profile["loadout"]).get("gold_watch", 0) == 1 and fake.results[-1]["result"] == "extracted",
 		"extracting saves what came out and sends the result back")
+	_check(int(b.online_profile["stats"].get("k_volt", 0)) == 1 and int(b.online_profile["stats"].get("k_bloxov", 0)) == 1
+		and int(b.online_profile["stats"].get("x_park", 0)) == 1, "the server counts PvP trophies: bosses, Bloxov and the map")
 	_check(int(b.online_profile.get("quest_progress", {}).get("zeroing_in", 0)) == 2,
 		"the server moves PvP kill quests from the kills it counted (%s)" % b.online_profile.get("quest_progress"))
 	_check(server.guard.strike_points(b_id, server._now()) > strikes_before + 2.0, "coming out with more than the server counted is a strike")
