@@ -18,6 +18,20 @@ The owner (2026-12-25): "pinging for your teammates, I think that's really, real
   the same whether someone is in it or not. It works while you're downed too.
 - A new raid tip explains it the first time you have a teammate.
 
+## 0.41.34 (One at a time)
+The owner (2026-12-24): "if theres no cover near them it just makes them run away and dumb", "they kind of tweak out at finding
+cover based on where they're getting shot at", and "if you get pushed by like 3 people back to back to back, it seems too trash".
+- **Cover only when it's close.** With you in range, an enemy goes to cover only if it's about 6 m away or less. With none that
+  close it keeps shooting, moving a few steps between bursts (before, it could run 10 to 20 m away).
+- **Scavs and deckhands miss a lot more while doing that** (45% of their normal hit chance; other enemies 65%).
+- **They come at you one at a time.** While one enemy pushes you the others shoot, hold their corner or flank. When that push is
+  over, the next one waits 4 to 6 seconds. Bosses don't wait, and AI PMCs fighting other AI aren't affected.
+- **Cover has to hide them from where you are now:** they check on the way, while sitting there, and before ducking back in.
+- Under steady fire they sidestep one way, instead of jittering left and right.
+- In the park, an enemy caught in the open goes for a building only if it's within about 25 m when it could shoot you instead.
+- Bug fix: an enemy at the edge of a roof in the park could twitch on the spot without firing while you shot it.
+- Bug fix: enemies picked cover and rooms they couldn't walk to, and stood in the open "in cover".
+
 ## 0.41.33 (What killed you)
 From comparing the game with other shooters, with the numbers the owner said yes to (2026-12-25). Net version 69.
 - **The end screen says what killed you:** "Killed by Raider, Reaper, 43 m away." Offline and online.
