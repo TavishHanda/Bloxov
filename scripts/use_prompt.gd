@@ -39,5 +39,7 @@ func _draw() -> void:
 	if key == "":
 		return
 	var cap := HudStyle.yellow_cap_width(key)
-	var words := HudStyle.text_width(text, 30)
-	HudStyle.draw_yellow_cap(self, Rect2(roundf((size.x - words) * 0.5 - GAP - cap), roundf((size.y - HEIGHT) * 0.5), cap, HEIGHT), key)
+	var lines := text.split("\n")   # (what the key does is the last line: the trophy case has a trophy's words above it)
+	var words := HudStyle.text_width(lines[-1], 30)
+	var middle := size.y * 0.5 + (lines.size() - 1) * 0.5 * (get_line_height() + get_theme_constant("line_spacing"))
+	HudStyle.draw_yellow_cap(self, Rect2(roundf((size.x - words) * 0.5 - GAP - cap), roundf(middle - HEIGHT * 0.5), cap, HEIGHT), key)

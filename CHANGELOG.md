@@ -7,6 +7,21 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.41.47 (The trophy case)
+The owner (2026-12-25): "The trophies case looks outdated. I also want to add like new trophies for all the new stuff we
+added. Make sure people get rewarded when looking at that." The owner picked the look ("Build D I love that or make options for
+customization?") and the trophy list. No net version change: the server counts new things, nothing it says changed.
+- **A new trophy case:** steps up to a red curtain with a sign that counts your trophies. Press USE at it to change the look:
+  red, blue or green curtain, a walnut case or a steel locker, all free.
+- **16 new trophies:** Volt's, Raijin's, Ace's and Orbit's headgear, Bloxov's gold helmet, a model of each map (bronze, silver,
+  gold at 1, 10, 25 extracts), a toy soldier for each character you've unlocked (gold base at level 20), the expedition truck
+  and a calendar for daily quests (5, 25, 100). The old ones are redrawn; Bon's is now the hood he really wears.
+- **Missing trophies stand there as dark shapes:** look at one to see how it's earned and how far you are. A new one waits
+  with a NEW tag and lands with a sound when you look at it.
+- **Trophies are for good:** an expedition no longer takes away Bon's, the traders' or the workbench's.
+- Supreme's and Ming's tokens are gone from the list: those traders have one level, so they could never be earned.
+- Boss kills, extracts by map and daily quests are counted from this version on (a Bon, Volt or Raijin quest you've done counts).
+
 ## 0.41.46 (Hideout tidy-up)
 The owner (2026-12-25): "make sure hideout is in tip top shape for release".
 - **Nothing stands in a wall any more:** the couch, both bookshelves, two footlockers, a plant and a lantern were partly

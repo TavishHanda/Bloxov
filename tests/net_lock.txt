@@ -1,12 +1,12 @@
 74
 rpc 1230c864ed04
 scripts/item_db.gd f767cfce3b99
-scripts/online_profile.gd c12a4b0dc2ae
+scripts/online_profile.gd e78ca04dc907
 scripts/net_guard.gd 84f55060d44c
-scripts/net_accounts.gd 232b81598aa0
+scripts/net_accounts.gd a774408ffecf
 scripts/matchmaker.gd f38bb06bfa4c
 scripts/traders.gd d423d56d3dc2
-scripts/quests.gd e6677b904baa
+scripts/quests.gd b48491b6798e
 scripts/crafting.gd 34d37be5f7e2
 scripts/health.gd c1583874aca9
 scripts/wallet_rules.gd 6daddcc0963a

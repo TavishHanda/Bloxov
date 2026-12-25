@@ -245,7 +245,7 @@ func _finish() -> void:
 	_set_leave_warning(false)
 	_tally_loot()
 	_character_ended()
-	Quests.raid_ended(result == "extracted", gained(), extract_used_id)
+	Quests.raid_ended(result == "extracted", gained(), extract_used_id, RaidMap.map_index())
 	_save_to_profile()
 	ended.emit(result)
 
