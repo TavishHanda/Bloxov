@@ -50,10 +50,12 @@ extends CharacterBody3D
 @export var vault_noise := 12.0
 
 @export_group("Ladders")
-## Meters per second up or down a ladder (0.13.5; 2.2 until 0.32.1, owner: "a little too slow").
+## Meters per second up a ladder (0.13.5; 2.2 until 0.32.1, owner: "a little too slow").
 @export var climb_speed := 2.8
-## Sliding down one, holding sprint (0.32.1).
-@export var slide_speed := 5.0
+## And down one (0.41.24, owner: "you go down ladders way too fast... shoot someone going down a ladder").
+@export var climb_down_speed := 1.8
+## Sliding down one, holding sprint (0.32.1; 5.0 until 0.41.24).
+@export var slide_speed := 3.0
 
 @export_group("Prone")
 ## Z (0.13.6): lie down. Slow crawl, very quiet, hard to hit, steadiest aim. Z or Space gets you up, C to a crouch.
