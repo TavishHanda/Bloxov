@@ -1,4 +1,4 @@
-## Enemies come at a player one at a time (0.41.32, owner: "if you get pushed by like 3 people back to back to back, it
+## Enemies come at a player one at a time (0.41.34, owner: "if you get pushed by like 3 people back to back to back, it
 ## seems too trash of a mechanic"; the timing was left to us). Before, everyone in range walked in at once: the second
 ## one reached you about 1.5 s after the first.
 class_name PushTurns

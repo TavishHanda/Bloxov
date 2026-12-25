@@ -375,7 +375,7 @@ func _on_damaged(_amount: int, source_position: Vector3) -> void:
 	_hit_since_decide = true
 	if tactic == Tactic.STAND and _cover_phase == Cover.NONE and _dodge_left <= 0.0:
 		_dodge_left = 0.35
-		if _since_dodge > 2.0 or _dodge_dir == 0.0:   # (0.41.32: under steady fire it keeps going one way, no jittering)
+		if _since_dodge > 2.0 or _dodge_dir == 0.0:   # (0.41.34: under steady fire it keeps going one way, no jittering)
 			_dodge_dir = -1.0 if randf() < 0.5 else 1.0
 		_since_dodge = 0.0
 	if not health.is_dead and is_wounded() and not _was_wounded:
