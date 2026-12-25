@@ -16,6 +16,8 @@ Godot's page is just a canvas, so search engines see almost nothing on it. This 
      lettering painted out (web/brand/splash.jpg) and the lettering as a vector picture over it
      (web/brand/splash_text.svg), fitted the same way so they line up; both from tools/make_web_branding.py.
   8. (0.41.25) keeps the loading screen up until the hideout is drawn, not just until the game starts (intro.html).
+  9. (0.41.50) counts how far visitors get, through the Cloudflare visit counter (web/seo/steps.js). It has to run
+     before Cloudflare's script, so it goes in the head as is.
 
 Usage: python3 tools/web_seo.py build/web
 """
@@ -78,6 +80,7 @@ def main(build_dir: str) -> None:
         + "".join('<link rel="icon" type="image/png" sizes="{0}x{0}" href="/brand/icon-{0}.png">\n'.format(n)
                   for n in (192, 96, 48))
         + '<script type="application/ld+json">%s</script>\n' % json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+        + "<script>%s</script>\n" % (SRC / "seo" / "steps.js").read_text(encoding="utf-8").strip()
         + "<style>%s</style>\n" % (SRC / "seo" / "intro.css").read_text(encoding="utf-8").strip()
     )
     html = html[:start] + head + html[end + len("</title>"):]

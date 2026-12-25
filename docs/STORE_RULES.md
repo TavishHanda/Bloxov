@@ -56,7 +56,8 @@ CHANGELOG entry when a change was made for store reasons.
 
 ### 3. Privacy and data (Apple 5.1, Google User Data + Data safety)
 - Today: no accounts, no ads, no tracking. The only analytics: since 0.25.14 the web page on bloxov.com loads
-  Cloudflare Web Analytics (cookieless visit counts, token in `html/head_include` of the Web preset). It's web only:
+  Cloudflare Web Analytics (cookieless visit counts, token in `html/head_include` of the Web preset); since 0.41.50 it also counts how many visitors reach the hideout, start a raid,
+  finish one and sign in (`scripts/visit_steps.gd`, totals only). It's web only:
   never put it in phone or desktop builds (it would need the store data forms and a privacy manifest). Profile and settings are saved on the device only
   (`user://`). Online play sends the server the player's name and IP address (needed to connect; the server's
   log prints names, and since 0.25.0 every anti-cheat catch and kick with the player's name).

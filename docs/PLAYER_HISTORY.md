@@ -18,3 +18,14 @@ leave a short gap. For website visits (solo and online), use Cloudflare Web anal
 
 Keep the URL private: anyone with it could add rows. To change the script later use **Deploy > Manage deployments >
 edit > New version** so the URL stays the same.
+
+# Visitor steps (0.41.50)
+
+How many visitors to bloxov.com actually play. Cloudflare Web Analytics (already on the page, free) counts each step as
+a page called `/step/...`, once per page load: `1-hideout`, `2-raid-offline`, `2-raid-online`, `3-raid-finished` (extracted,
+died or left) and `signed-in`. `/` is everyone who opened the page.
+`scripts/visit_steps.gd` calls `web/seo/steps.js`. The website only: Steam and phone versions count nothing.
+
+To see them: Cloudflare dashboard > **Web Analytics** > **bloxov.com**, then the list of **paths**, by **page views**
+(steps are page views inside a visit, so they don't add to Visits). Ad blockers hide a visitor from all of these alike,
+so compare the numbers with each other. Reloading the page counts again.

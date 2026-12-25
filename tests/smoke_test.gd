@@ -21,7 +21,7 @@ const SECTIONS: Array[String] = [
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "map_holes", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
-	"sound", "sound_polish", "netlock", "mapmodels", "web_packs", "web_engine", "draw_calls", "raid_prep",
+	"sound", "sound_polish", "netlock", "mapmodels", "web_packs", "web_engine", "visit_steps", "draw_calls", "raid_prep",
 ]
 ## Sections that build on what an earlier one left behind. Running one also runs these (recursively).
 const NEEDS := {
@@ -16561,6 +16561,23 @@ func _section_draw_calls() -> void:
 	var one: Mesh = joined.get_meta(&"meshes").get(Layered.key(body))
 	_check(one != null and one.get_surface_count() == 1 and body.mesh.get_surface_count() > 1, "a held gun's body is one draw call")
 	gun.free()
+
+
+## Visitor steps (0.41.50): counted once each, names only, and the page's script is in place before Cloudflare's.
+func _section_visit_steps() -> void:
+	_check(VisitSteps.reached.has(VisitSteps.RAID_OFFLINE), "starting an offline raid counts as a visitor step")
+	var before := VisitSteps.reached.duplicate()
+	VisitSteps.reached.clear()
+	VisitSteps.reach(VisitSteps.SIGNED_IN)
+	VisitSteps.reach(VisitSteps.SIGNED_IN)
+	VisitSteps.reach("tavish")
+	_check(VisitSteps.reached == [VisitSteps.SIGNED_IN], "a step counts once, and only the known steps count")
+	VisitSteps.reached = before
+	var plain := RegEx.create_from_string("^[a-z0-9-]+$")
+	_check(VisitSteps.ALL.all(func(s: String) -> bool: return plain.search(s) != null), "step names are safe in a web address")
+	_check(FileAccess.get_file_as_string("res://web/seo/steps.js").contains("window.bloxovStep = function")
+		and FileAccess.get_file_as_string("res://tools/web_seo.py").contains('"steps.js"'), "the web page has the step counter")
+	_check(TitleScreen.PRIVACY.contains("start a raid, finish one and sign in"), "the privacy page says steps are counted")
 
 
 ## The slim web engine (0.36.34, tools/web_engine): the web build's engine leaves out classes and modules Bloxov
