@@ -1180,6 +1180,23 @@ def wall_style(fp, ext="ext_block", inner=None, storey=3.0):
 SHELL_COLOURS = {"wood": "wood", "metal": "metal", "scorch": "black", "concrete": "concrete"}
 
 
+def _on_wall_face(ctx, n, corners):
+    """True if this side face of a floor or roof piece lies in the face of a wall that covers it (0.41.37: the strips of
+    floor inside the outer walls showed their edge in every stairwell, flickering with the wall's own face)."""
+    axis = 0 if abs(n[0]) > 0.7 else 2
+    other = 2 - axis
+    sgn = 1 if n[axis] > 0 else -1
+    for r in ctx.data["boxes"]:
+        if not r["solid"] or r["yaw"] or r["pitch"] or not r["colour"].startswith("wall") or r.get("kind"):
+            continue
+        p, s = r["pos"], r["size"]
+        if abs(p[axis] + sgn * s[axis] / 2 - corners[0][axis]) > 0.002:
+            continue
+        if all(abs(q[other] - p[other]) <= s[other] / 2 + 0.002 and abs(q[1] - p[1]) <= s[1] / 2 + 0.002 for q in corners):
+            return True
+    return False
+
+
 def shell_box(ctx, row):
     c, s = row["pos"], row["size"]
     colour = row["colour"]
@@ -1199,7 +1216,8 @@ def shell_box(ctx, row):
     elif colour == "slab":
         floor = cfg.get("floor", lambda m: "floor_tile")
         ceiling = cfg.get("ceiling", lambda m: "ceiling")
-        b.box(c, s, row["yaw"], row["pitch"], style=lambda n, m, k: None if abs(n[1]) > 0.7 else ("trim", uv_world(1.0)))
+        b.box(c, s, row["yaw"], row["pitch"], style=lambda n, m, k: None if abs(n[1]) > 0.7
+              or not (row["yaw"] or row["pitch"]) and _on_wall_face(ctx, n, k) else ("trim", uv_world(1.0)))
         # Top and bottom cut where the rooms change (a different floor in each shop).
         x0, x1 = c[0] - s[0] / 2, c[0] + s[0] / 2
         z0, z1 = c[2] - s[2] / 2, c[2] + s[2] / 2
@@ -1236,6 +1254,8 @@ def shell_box(ctx, row):
                 return ("roof", uv_world())
             if n[1] < -0.7:
                 return None if split else (ceiling(m), uv_world())
+            if not (row["yaw"] or row["pitch"]) and _on_wall_face(ctx, n, k):
+                return None
             return (side, uv_world())
         b.box(c, s, row["yaw"], row["pitch"], style=style)
         if split:   # the ceiling under a roof piece cut where the rooms change (each room its own ceiling)
@@ -12188,6 +12208,9 @@ PALETTE.update({
     "chtile_r": "7a3b2e", "chtile_k": "3a3430", "chtile_b": "b09c74",
     "sg_red": "8e2a2a", "sg_blue": "2f4f8a", "sg_gold": "b8902c", "sg_green": "3f6e3a", "sg_lead": "2a2a2c",
     "sg_pale": "a9b8b0",
+    # (0.41.37: whole painted windows) lit colours of the glass, a clear and a tinted quarry pane, the lead between
+    "sgl_red": "a83232", "sgl_blue": "35599e", "sgl_gold": "cf9f3a", "sgl_green": "4b8246", "sgl_wine": "6e2742",
+    "sgl_clear": "b7c4b4", "sgl_clear2": "a3b5a8", "sgl_clear3": "c2c3a2", "sgl_sky": "7f9fb8",
 })
 
 
@@ -12325,28 +12348,147 @@ def ch_text(c, y, s, col, scale=1):
     c.ctext(0, c.w, y, s, col, scale)
 
 
-def _ch_glass(cols):
-    def p(c):         # one 0.3 m cell of stained glass: a diamond in a border, lead lines
-        c.rect(0, 0, c.w, c.h, cols[0])
-        m = c.w // 2
-        for y in range(c.h):
-            d = abs(y - m)
-            for x in range(c.w):
-                if abs(x - m) + d < m - 1:
-                    c.put(x, y, cols[1])
-                if abs(x - m) + d == m - 1:
-                    c.put(x, y, "sg_lead")
-        c.frame(0, 0, c.w, c.h, "sg_lead")
-        c.put(m, m, cols[2])
+# Stained glass (0.41.37, owner: "the glass on the second floor looks so bad on the windows"): it was loose 0.3 m squares
+# hanging in the opening. Each window is now one picture the size of its opening, laid out like a real gothic lancet: a
+# coloured border, clear diamond panes (quarries) in lead, a round medallion or two, and holes that break along the lead.
+GLASS_PPM = 32          # px per metre, as every decal
+
+
+def ch_glass_size(w, h):
+    return max(8, round(w * GLASS_PPM)), max(8, round(h * GLASS_PPM))
+
+
+def _glass_quarry(x, y, q):
+    """Which diamond pane pixel (x, y) is in, and whether it's on the lead round it. q: the diamond's size in px."""
+    u, v = x + y, x - y + 4096 * q
+    return (u // q, v // q), u % q == 0 or v % q == 0
+
+
+def _glass_cell(x, y, q):
+    return _glass_quarry(x, y, q)[0]
+
+
+def paint_ch_window(w, rise, medallions, field, seed, holes, q=9):
+    """Painter of a w-metre-wide pointed window: border, quarries, medallions (heights 0..1), `holes` = (x 0..1, y 0..1,
+    radius in m) blown out of it."""
+    def p(c):
+        rng = random.Random(seed)
+        W, H = c.w, c.h
+        c.rect(0, 0, W, H, "clear")
+        arch = rise * GLASS_PPM
+
+        def inside(x, y, m):                       # inside the arch, m px in from the stone
+            t = (y - (H - arch) + m) / GLASS_PPM
+            if y + m >= H or y < m:
+                return False
+            if t > rise:
+                return False
+            off = ch_arch(w, rise, t) * GLASS_PPM if t > 0 else 0.0
+            return off + m <= x + 0.5 <= W - off - m
+        border = 5 if W > 34 else 4
+        tones = {}
+
+        def tone(cell):
+            if cell not in tones:
+                tones[cell] = rng.choice(("sgl_clear", "sgl_clear", "sgl_clear2", "sgl_clear2", "sgl_clear3", "sgl_sky"))
+            return tones[cell]
+        ra, rb = field
+        discs = [(W / 2 - 0.5, my * H, min(W / 2 - border - 1.5, 15.0)) for my in medallions]
+        for y in range(H):
+            for x in range(W):
+                if not inside(x, y, 0):
+                    continue
+                if not inside(x, y, border):                       # the border: blocks of colour between two leads
+                    edge = not inside(x, y, 1) or inside(x, y, border - 1)
+                    block = (y // 6) % 3
+                    c.put(x, y, "sg_lead" if edge or y % 6 == 0 else (ra, "sgl_gold", rb)[block])
+                    continue
+                for mx, my, r in discs:
+                    dx, dy = x - mx, y - my
+                    d = math.hypot(dx, dy)
+                    if d <= r + 0.5:
+                        petal = math.cos(4 * math.atan2(dy, dx))       # a four-leaved flower in a ring
+                        if d > r - 0.6 or abs(d - (r - 3.4)) < 0.55:
+                            col = "sg_lead"
+                        elif d > r - 3.4:
+                            col = "sgl_gold" if int((math.atan2(dy, dx) + math.pi) * 4 / math.pi) % 2 else rb
+                        elif d < 2.0:
+                            col = "sgl_gold"
+                        elif d < (r - 3.4) * (0.6 + 0.4 * petal):
+                            col = ra
+                        else:
+                            col = rb if abs(d - (r - 3.4) * (0.6 + 0.4 * petal)) > 0.8 else "sg_lead"
+                        c.put(x, y, col)
+                        break
+                else:
+                    cell, lead = _glass_quarry(x, y, q)
+                    c.put(x, y, "sg_lead" if lead else tone(cell))
+        for hx, hy, r in holes:                                    # broken along the lead: whole panes go
+            gone = {}
+            for y in range(H):
+                for x in range(W):
+                    cell = _glass_cell(x, y, q)
+                    if cell not in gone:
+                        u, v = cell[0] * q + q / 2, (cell[1] - 4096) * q + q / 2
+                        cx, cy = (u + v) / 2, (u - v) / 2
+                        d = math.hypot(cx - hx * W, cy - hy * H) / GLASS_PPM
+                        gone[cell] = d < r * rng.uniform(0.8, 1.25)
+                    if gone[cell]:
+                        c.put(x, y, "clear")
     return p
 
 
+def paint_ch_rose(r, seed):
+    """The rose window's picture: eight petals round a gold eye, a ring of roundels between them, lead between all."""
+    def p(c):
+        c.rect(0, 0, c.w, c.h, "clear")
+        m, R = (c.w - 1) / 2, r * GLASS_PPM
+        for y in range(c.h):
+            for x in range(c.w):
+                dx, dy = x - m, y - m
+                d, a = math.hypot(dx, dy), math.atan2(dy, dx) + math.pi
+                if d > R:
+                    continue
+                k = int(a * 8 / (2 * math.pi)) % 8
+                f = (a * 8 / (2 * math.pi)) % 1.0                    # across the petal
+                side = min(f, 1 - f) * d * math.pi / 4               # px from the petal's edge
+                ro = math.hypot(d - R * 0.8, (f - 0.5) * d * math.pi / 4)
+                if d < R * 0.17:
+                    col = "sgl_gold" if d < R * 0.13 else "sg_lead"
+                elif ro < R * 0.13:
+                    col = "sgl_gold" if ro < R * 0.05 else "sgl_red" if k % 2 else "sgl_blue"
+                elif ro < R * 0.13 + 1 or side < 0.8 or d > R - 1.2 or abs(d - R * 0.6) < 0.6:
+                    col = "sg_lead"
+                elif d < R * 0.6:
+                    col = ("sgl_blue", "sgl_red")[k % 2]
+                    if abs(f - 0.5) * d * math.pi / 4 < R * 0.045:
+                        col = "sgl_gold"
+                else:
+                    col = ("sgl_sky", "sgl_clear3")[k % 2]
+                c.put(x, y, col)
+    return p
 
-def add_ch_glass(a):
-    """The stained-glass cells every church-family building uses (ch_opening)."""
-    for k, cols in enumerate((("sg_blue", "sg_red", "sg_gold"), ("sg_gold", "sg_blue", "sg_red"),
-                              ("sg_green", "sg_gold", "sg_red"), ("sg_red", "sg_gold", "sg_blue"))):
-        a.add("sg%d" % k, 10, 10, _ch_glass(cols))
+
+# The windows of the church family: opening width -> pictures, each (rise, medallions, colours, holes). ch_opening picks by turn.
+CH_WINDOWS = {
+    "church": {"lancet": (1.2, 3.2, 0.9, ((( 0.24, 0.62), ("sgl_blue", "sgl_red"), ((0.75, 0.42, 0.34),)),
+                                         ((0.42, ), ("sgl_red", "sgl_blue"), ((0.3, 0.7, 0.3), (0.8, 0.12, 0.26))),
+                                         ((0.24, 0.62), ("sgl_green", "sgl_wine"), ((0.25, 0.4, 0.36),)),
+                                         ((0.42, ), ("sgl_wine", "sgl_green"), ((0.65, 0.68, 0.42), (0.15, 0.1, 0.2))))),
+               "east": (2.6, 3.0, 1.6, (((0.2, 0.55), ("sgl_blue", "sgl_red"), ((0.2, 0.42, 0.42), (0.78, 0.6, 0.3))),)),
+               "small": (0.8, 0.7, 0.4, (((), ("sgl_green", "sgl_wine"), ((0.7, 0.6, 0.16),)),))},
+    "bell_tower": {"window": (1.4, 1.2, 0.7, (((0.46, ), ("sgl_blue", "sgl_red"), ((0.15, 0.3, 0.24),)),
+                                             ((0.46, ), ("sgl_red", "sgl_green"), ((0.85, 0.35, 0.26),)),
+                                             ((0.46, ), ("sgl_wine", "sgl_blue"), ((0.8, 0.12, 0.24),))))},
+}
+
+
+def add_ch_glass(a, name):
+    """The stained-glass pictures of one building (ch_opening puts them in)."""
+    for kind, (w, h, rise, looks) in CH_WINDOWS.get(name, {}).items():
+        for k, (medallions, field, holes) in enumerate(looks):
+            a.add("glass_%s%d" % (kind, k), *ch_glass_size(w, h),
+                  paint_ch_window(w, rise, medallions, field, "%s%s%d" % (name, kind, k), holes))
 
 
 def church_decals(rng):
@@ -12402,7 +12544,6 @@ def church_decals(rng):
         for y in range(3, 17, 2):
             c.rect(3, y, c.w - 3 - (y % 5), y + 1, "steel")
 
-    add_ch_glass(a)
     a.add("board", 55, 38, board)
     a.add("shelter", 96, 24, shelter)
     a.add("note", 31, 15, note)
@@ -12412,6 +12553,8 @@ def church_decals(rng):
     a.add("vestry", 33, 9, vestry)
     a.add("mirror", 16, 19, mirror)
     a.add("roster", 26, 26, roster)
+    add_ch_glass(a, "church")
+    a.add("rose", 72, 72, paint_ch_rose(1.1, "rose"))
     return a
 
 
@@ -12422,11 +12565,11 @@ def ch_arch(w, rise, t):
     return r - math.sqrt(max(0.0, r * r - t * t))
 
 
-def ch_opening(ctx, o, rise, glass=True, cell=0.3, keep=0.35, bars=True, surround=0.14):
+def ch_opening(ctx, o, rise, glass=None, bars=True, surround=0.14):
     """A pointed-arch opening (lancet, the east window, the door): the arch's corners filled with stone in steps
     (pixel arch, picture only: the hole in the gray-box wall stays a rectangle), a dressed stone surround outside,
-    a sill, saddle bars and what's left of the stained glass."""
-    b, rng = ctx.b, random.Random(f"ch{o['side']}{o['mid']}{o['lo']}")
+    a sill, saddle bars and the stained glass. glass: the picture's name (CH_WINDOWS), None = an open doorway."""
+    b = ctx.b
     side, at, mid, w, lo, hi = o["side"], o["at"], o["mid"], o["w"], o["lo"], o["hi"]
     ns = side in "NS"
     out = 1 if side in "SE" else -1
@@ -12477,22 +12620,12 @@ def ch_opening(ctx, o, rise, glass=True, cell=0.3, keep=0.35, bars=True, surroun
             bx(mid, y, 0.0, w, 0.025, 0.025, _nb("black"))
         bx(mid, (lo + spring) / 2, 0.0, 0.025, spring - lo, 0.025, _nb("black"))
     nrm = (0, 0, out) if ns else (out, 0, 0)
-    nx, ny = max(1, round(w / cell)), max(1, round((hi - lo) / cell))
-    cw, chh = w / nx, (hi - lo) / ny
-    reg = rng.choice(("sg0", "sg1", "sg2", "sg3"))
-    for j in range(ny):
-        for i in range(nx):
-            p0, p1 = a0 + i * cw, a0 + (i + 1) * cw
-            y0, y1 = lo + j * chh, lo + (j + 1) * chh
-            if y1 > spring and (ch_arch(w, rise, min(rise, y1 - spring)) > min(p0 - a0, a1 - p1) + 0.01):
-                continue                                                       # outside the arch
-            # (more glass left low down and near the edges, the middle blown in)
-            edge = min(i, nx - 1 - i) == 0 or j == 0
-            if rng.random() > (keep + (0.25 if edge else 0.0)):
-                continue
-            for sg in (1, -1):
-                pts = [P(p0, y0, sg * 0.005), P(p1, y0, sg * 0.005), P(p1, y1, sg * 0.005), P(p0, y1, sg * 0.005)]
-                b.poly(pts, v_scale(nrm, sg), "decals", ctx.d(reg))
+    group, b.group = b.group, bake_light.GLOW                                  # (daylight comes through it)
+    for sg in (1, -1):                                                         # one picture, mirrored on the inside
+        d = 0.02 * sg
+        b.poly([P(a0, lo, d), P(a1, lo, d), P(a1, hi, d), P(a0, hi, d)], v_scale(nrm, sg), "graffiti",
+               ctx.d(glass, flip=sg < 0))
+    b.group = group
 
 
 def church_roof(ctx):
@@ -12583,24 +12716,20 @@ def church_roof(ctx):
 
 def church_rose(ctx):
     """The rose window in the south gable over the door: a ring of dressed stone, spokes, stained glass between."""
-    b, rng = ctx.b, random.Random("rose")
+    b = ctx.b
     dress = ch_look("dress")
     cy, r = 8.1, 1.2
-    for sg in (1, -1):
-        zf = 12.15 * 1 + sg * 0.0
-        face = 12.15 + 0.02 if sg > 0 else 11.85 - 0.02
-        for k in range(16):
-            a0, a1 = k * math.pi / 8, (k + 1) * math.pi / 8
-            for rr0, rr1 in ((r * 0.12, r * 0.85),):
-                pts = [(math.cos(a0) * rr0, cy + math.sin(a0) * rr0, face), (math.cos(a0) * rr1, cy + math.sin(a0) * rr1, face),
-                       (math.cos(a1) * rr1, cy + math.sin(a1) * rr1, face), (math.cos(a1) * rr0, cy + math.sin(a1) * rr0, face)]
-                if rng.random() < 0.55 or sg < 0:
-                    b.poly(pts, (0, 0, sg), "decals", ctx.d("sg%d" % (k % 4)))
-                else:
-                    b.poly(pts, (0, 0, sg), "black", uv_world(1.0))
+    group, b.group = b.group, bake_light.GLOW
+    for sg in (1, -1):                                                         # (the gable's one sheet stands at 12.15)
+        at = 12.17 if sg > 0 else 12.12
+        wall_quad(b, (0, 0, sg), at, -1.125, 1.125, cy - 1.125, cy + 1.125, "graffiti", ctx.d("rose", flip=sg < 0))
+    b.group = group
+    for k in range(24):                                                        # its stone ring inside
+        a = k * math.pi / 12
+        b.box((math.cos(a) * r, cy + math.sin(a) * r, 12.08), (0.3, 0.3, 0.12), style=_nb(dress))
     for k in range(24):                                                        # the stone ring
         a = k * math.pi / 12
-        b.box((math.cos(a) * r, cy + math.sin(a) * r, 12.25), (0.34, 0.34, 0.2), yaw=0,
+        b.box((math.cos(a) * r, cy + math.sin(a) * r, 12.265), (0.34, 0.34, 0.2), yaw=0,
               style=_nb(dress))
     for k in range(8):                                                         # spokes (tracery)
         a = k * math.pi / 4
@@ -12860,23 +12989,24 @@ CH_ROOMS = {"nave": ("ch_plaster", "ch_flags"), "chancel": ("ch_plaster", "ch_ti
 
 
 def dress_church(ctx):
-    b, rng = ctx.b, random.Random("church dress")
+    b, rng, n = ctx.b, random.Random("church dress"), 0
     church_roof(ctx)
     church_outside(ctx)
     for o in ctx.data.get("openings", []):
         if o["kind"] == "lancet":
-            ch_opening(ctx, o, 0.9)
+            ch_opening(ctx, o, 0.9, glass="glass_lancet%d" % (n % 4))
+            n += 1
         elif o["kind"] == "east_window":
-            ch_opening(ctx, o, 1.6, keep=0.3)
+            ch_opening(ctx, o, 1.6, glass="glass_east0")
             at = o["at"] + 0.15                                                 # mullions: three lights
             for x in (-0.43, 0.43):
                 b.box((x, (o["lo"] + o["hi"] - 0.5) / 2, at - 0.15), (0.1, o["hi"] - o["lo"] - 0.5, 0.2), style=_nb(ch_look("dress")))
         elif o["kind"] == "church_door":
-            ch_opening(ctx, o, 0.9, glass=False)
+            ch_opening(ctx, o, 0.9)
         elif o["kind"] == "side_door":                                          # through to the bell tower's passage
-            ch_opening(ctx, o, 0.5, glass=False)
+            ch_opening(ctx, o, 0.5)
         elif o["kind"] == "small_window":
-            ch_opening(ctx, o, 0.4, cell=0.2, keep=0.5, bars=False, surround=0.1)
+            ch_opening(ctx, o, 0.4, glass="glass_small0", bars=False, surround=0.1)
     # Inside: the hymn board by the pulpit, memorial plaques, signs over the porch doors, the shelter's name list.
     wq = lambda n, at, a0, a1, y0, y1, reg: wall_quad(b, n, at, a0, a1, y0, y1, "decals", ctx.d(reg))
     wq((0, 0, 1), -11.84, -4.86, -4.14, 1.6, 2.6, "hymns")             # (over the chest: the passage door has the west wall)
@@ -13272,7 +13402,7 @@ def bell_tower_decals(rng):
         c.frame(0, 0, c.w, c.h, "bronze_dark")
         ch_text(c, 2, "CLOCK", "black")
     a.add("clock_plate", 23, 9, clock_plate)
-    add_ch_glass(a)
+    add_ch_glass(a, "bell_tower")
     return a
 
 
@@ -13472,12 +13602,13 @@ for _k, _f in {"belfry_pier": prop_belfry_pier, "belfry_canopy": prop_belfry_can
 def dress_bell_tower(ctx):
     b, rng = ctx.b, random.Random("tower")
     ext, dress = ch_look("ext"), ch_look("dress")
-    X = 5.15
+    X, n = 5.15, 0
     for o in ctx.data.get("openings", []):
         if o["kind"] == "window":
-            ch_opening(ctx, o, 0.7, keep=0.4)
+            ch_opening(ctx, o, 0.7, glass="glass_window%d" % n)
+            n += 1
         elif o["kind"] == "door":
-            ch_opening(ctx, o, 0.6, glass=False)
+            ch_opening(ctx, o, 0.6)
     for sg in (-1, 1):                                                         # plinth, quoins, string course
         for a0, a1 in (((-X - 0.08, 0.6), (2.4, X + 0.08)) if sg > 0 else ((-X - 0.08, X + 0.08),)):  # (E: passage)
             b.box((sg * (X + 0.04), 0.25, (a0 + a1) / 2), (0.08, 0.5, a1 - a0), style=_nb(dress))
@@ -13601,7 +13732,6 @@ def graveyard_decals(rng):
         ch_text(c, 2, CRYPT_NAME, "fstone_dark", 2)
     a.add("stone", 22, 16, stone)
     a.add("name", 76, 14, name)
-    add_ch_glass(a)
     return a
 
 
@@ -13753,7 +13883,7 @@ def dress_graveyard(ctx):
     dress = ch_look("dress")
     for o in ctx.data.get("openings", []):
         if o["kind"] == "door":
-            ch_opening(ctx, o, 0.6, glass=False)
+            ch_opening(ctx, o, 0.6)
     # Gravel paths: from the lychgate up the west side, across to the west gate, and to the crypt door.
     for x0, z0, x1, z1 in ((-6.85, -12.8, -5.35, 12.85), (-12.85, -2.3, -6.85, -1.3), (-5.35, 3.6, 2.85, 4.5)):
         b.poly([(x0, 0.025, z0), (x1, 0.025, z0), (x1, 0.025, z1), (x0, 0.025, z1)], (0, 1, 0), "ch_gravel", uv_world())
@@ -21839,8 +21969,11 @@ def prop_jy_fence(ctx, c, s):
     for k in range(n):
         a = -L / 2 + w * (k + 0.5)
         h = s[1] - rng.uniform(0.0, 0.3)
+        if k % 2 == 0:   # (0.41.37: a yard's fence is whatever sheets there were, not one long grey wall)
+            sheet = random.Random(f"jy_sheet{c[0]:.1f}{c[2]:.1f}{k}").choice(
+                ("shed_metal", "shed_metal@rust", "shed_metal@rust", "shed_metal@green", "shed_metal@blue", "shed_metal@sand"))
         b.box(P(a, y0 + h / 2, rng.uniform(-0.03, 0.03)), S(w + 0.02, h, 0.04), pitch=0,
-              style=lambda n_, m, q: ("shed_metal", uv_world(1.0)) if abs(n_[1]) < 0.7 else ("trim_dark", uv_world(1.0)))
+              style=lambda n_, m, q, sheet=sheet: (sheet, uv_world(1.0)) if abs(n_[1]) < 0.7 else ("trim_dark", uv_world(1.0)))
     for k in range(int(L / 3.0) + 1):
         a = -L / 2 + min(L, k * 3.0)
         b.box(P(a, (y0 + top + 0.4) / 2, 0.08), S(0.1, top + 0.4 - y0, 0.1), style=_nb("trim_dark"))
@@ -22595,6 +22728,226 @@ def mover(b, kind, f0, pivot, axis=(0.0, 0.0, 1.0)):
     MOVERS.append({"kind": kind, "tag": tag, "pivot": [round(v, 3) for v in pivot], "axis": [round(v, 3) for v in axis]})
 
 
+# ------------------------------------------------------------------------------------------------ paint tints (0.41.37)
+# Owner, 2026-12-24: "add a little bit more variety ... to some places where the color scheme is too similar". A tint is a
+# colour a kit texture is multiplied by in the vertex colours, so it costs no texture and no draw call. Any code may ask
+# for "shed_metal@rust"; REMAT repaints a building's own materials (its walls the owner picked stay as they are).
+# Linear values; a tint can only darken, so keep one channel at 1.
+TINTS = {
+    "rust": (1.0, 0.60, 0.44), "green": (0.72, 0.90, 0.72), "blue": (0.66, 0.81, 1.0), "sand": (1.0, 0.90, 0.72),
+    "slate": (0.74, 0.87, 1.0), "ochre": (1.0, 0.88, 0.67), "rose": (1.0, 0.82, 0.74), "moss": (0.86, 0.95, 0.84),
+    "grey": (0.60, 0.74, 0.92), "warm": (1.0, 0.92, 0.78), "cool": (0.80, 0.91, 1.0), "sage": (0.82, 0.96, 0.80),
+    "plum": (1.0, 0.76, 0.82), "straw": (1.0, 0.92, 0.66), "wine": (1.0, 0.58, 0.58), "brown": (1.0, 0.80, 0.62), "dusk": (1.0, 0.93, 0.80),
+}
+REMAT = {
+    # Houses: no two the same stone, and the old quarter's wallpapers aren't the hill houses' over again.
+    "big_house_3": {"house_granite": "house_granite@slate", "roof": "roof_felt"},
+    "old_house_1": {"house_stone": "house_stone@ochre", "paper_green": "paper_green@straw"},
+    "old_house_6": {"paper_cream": "paper_cream@rose"},
+    "old_house_7": {"house_granite": "house_granite@moss", "paper_blue": "paper_blue@dusk"},
+    "old_house_8": {"house_stone": "house_stone@rose", "paper_cream": "paper_cream@sage"},
+    "cabin_trapper": {"cabin_logs_b": "cabin_logs_b@grey", "cabin_bark_b": "cabin_bark_b@grey", "cabin_tin_b": "shed_metal@rust"},
+    # Sheet metal: each yard and workshop its own paint.
+    "garage": {"shed_metal": "shed_metal@blue", "roof": "roof_felt"},
+    "junk_office": {"shed_metal": "shed_metal@green"},
+    # Flat roofs (seen from every upstairs window) and what the rooms under them are painted.
+    "bank": {"roof": "roof_gravel", "int_office": "int_office@warm", "carpet_office": "carpet_office@wine"},
+    "police": {"roof": "roof_felt", "int_office": "int_office@cool", "floor_lino": "floor_lino@cool"},
+    "school": {"roof": "roof_gravel", "ceiling": "ceiling@warm"},
+    "offices": {"roof": "roof_gravel"},
+    "town_hall": {"int_office": "int_office@straw", "floor_lino": "floor_lino@brown", "ceiling": "ceiling_plain"},
+    "pharmacy": {"roof": "roof_gravel"},
+    "grocery": {"roof": "roof_felt", "int_wall": "int_wall@sage"},
+    "motel": {"roof": "roof_gravel", "ceiling": "ceiling_plain"},
+    "shops": {"ceiling": "ceiling_plain"},
+    "gun_store": {"ceiling": "ceiling_plain"},
+    "gas_station": {"ceiling": "ceiling_plain", "int_wall": "int_wall@straw", "roof": "roof_felt"},
+    "gas_station_town": {"int_wall": "int_wall@cool"},
+    "train_station": {"int_warm": "int_warm@sage"},
+}
+NO_DRIFT = {"hideout"}
+
+
+def paint_roof_gravel(rng):
+    """Flat roof, stone chippings: pale grey and buff grit on tar, the tar showing where the wind cleared it."""
+    c = Canvas(64, 64, "steel")
+    c.noise(0, 0, 64, 64, ["steel_light", "steel_light", "sand", "iron"], 0.55, rng)
+    c.blotch(["iron"], 7, rng, size=(2, 6))
+    return c
+
+
+def paint_roof_felt(rng):
+    """Flat roof, old green mineral felt in 1 m strips, tarred laps, patches."""
+    c = Canvas(64, 64, "olive_light")
+    c.noise(0, 0, 64, 64, ["olive", "steel"], 0.3, rng)
+    for x in range(0, 64, 16):
+        c.rect(x, 0, x + 1, 64, "iron_dark")
+        c.rect(x + 1, 0, x + 2, 64, "olive_dark")
+    for _ in range(3):
+        x, y = rng.randrange(56), rng.randrange(54)
+        c.rect(x, y, x + rng.randrange(5, 8), y + rng.randrange(6, 10), "iron")
+    return c
+
+
+def paint_ceiling_plain(rng):
+    """A plaster ceiling: hairline cracks, water stains, a patch where it fell and the laths show."""
+    c = Canvas(64, 64, "bone")
+    c.noise(0, 0, 64, 64, ["plaster"], 0.05, rng)
+    for _ in range(4):
+        x, y = rng.randrange(64), rng.randrange(64)
+        for _ in range(rng.randrange(14, 30)):
+            c.put(x % 64, y % 64, "concrete")
+            x += rng.choice((-1, 0, 1, 1))
+            y += rng.choice((0, 1))
+    c.blotch(["sand", "plaster"], 5, rng, size=(3, 6))
+    x, y = 38, 12
+    for k in range(9):
+        c.rect(x + abs(k - 4) // 2, y + k, x + 12 - (k * 5) % 4, y + k + 1, "wood_mid" if k % 3 else "iron_dark")
+    return c
+
+
+KIT.update({"roof_gravel": paint_roof_gravel, "roof_felt": paint_roof_felt, "ceiling_plain": paint_ceiling_plain})
+
+
+def remat(b, name):
+    """Repaints the building's materials (REMAT)."""
+    swap = REMAT.get(name, {})
+    b.mat_names = [swap.get(m, m) for m in b.mat_names]
+
+
+def _drift(p):
+    """Slow, uneven ageing over a building (metres-wide patches a little darker, warmer or cooler), a tint per point."""
+    a = math.sin(p[0] * 0.43 + p[1] * 0.31 + 1.7) + math.sin(p[2] * 0.37 - p[0] * 0.21 + 4.1) + math.sin(p[1] * 0.9 + p[2] * 0.53)
+    h = math.sin(p[0] * 0.29 - p[2] * 0.33 + 0.6) + math.sin(p[2] * 0.19 + p[1] * 0.47 + 2.9)
+    k = 0.94 + 0.02 * a
+    return (k * (1.0 + 0.0125 * (h - 2)), k * 0.985, k * (1.0 - 0.0125 * (h + 2)))
+
+
+def tint(b, name, kit=None):
+    """After the light bake: multiplies the "@" tints and the drift into the vertex colours, and drops the tints' names."""
+    kit = kit or KIT                       # (Riptide and the park have their own)
+    colors = getattr(b, "colors", None)
+    if not colors:
+        assert not any("@" in m for m in b.mat_names), "tints need the light bake"
+        return
+    for i, face in enumerate(b.faces):
+        base, _, t = b.mat_names[b.mats[i]].partition("@")
+        if base not in kit or base in NOT_IN_ATLAS or b.groups[i] == bake_light.GLOW:
+            continue
+        mul = TINTS[t] if t else (1.0, 1.0, 1.0)
+        out = []
+        for k, q in enumerate(face):
+            d = (1.0, 1.0, 1.0) if name in NO_DRIFT else _drift(b.verts[q])
+            out.append(tuple(colors[i][k][j] * mul[j] * d[j] for j in range(3)))
+        colors[i] = out
+    b.mat_names = [m.partition("@")[0] for m in b.mat_names]
+
+
+LAYER = 0.004           # metres between two pictures that would lie in the same plane
+
+
+def _clip_area(a, b):
+    """Area the convex 2D polygons a and b share."""
+    def ccw(t):
+        return t if sum(t[i - 1][0] * t[i][1] - t[i][0] * t[i - 1][1] for i in range(len(t))) > 0 else t[::-1]
+    poly, b = ccw(a), ccw(b)
+    for i in range(len(b)):
+        (x0, y0), (x1, y1) = b[i - 1], b[i]
+        side = [(x1 - x0) * (q[1] - y0) - (y1 - y0) * (q[0] - x0) for q in poly]
+        out = []
+        for k in range(len(poly)):
+            if (side[k] >= 0) != (side[k - 1] >= 0):
+                t = side[k - 1] / (side[k - 1] - side[k])
+                out.append((poly[k - 1][0] + t * (poly[k][0] - poly[k - 1][0]), poly[k - 1][1] + t * (poly[k][1] - poly[k - 1][1])))
+            if side[k] >= 0:
+                out.append(poly[k])
+        poly = out
+        if len(poly) < 3:
+            return 0.0
+    return abs(sum(poly[i - 1][0] * poly[i][1] - poly[i][0] * poly[i - 1][1] for i in range(len(poly)))) / 2
+
+
+def _covered(b, v0, v1, n, below):
+    """Is there still wall just outside the edge v0-v1 (so no crack to see through)? below: 2D polygons of that wall."""
+    p, q = b.verts[v0], b.verts[v1]
+    out = v_scale(norm(cross(v_sub(q, p), n)), 0.01)
+    ax = max(range(3), key=lambda k: abs(n[k]))
+    u, v = [k for k in range(3) if k != ax]
+    for t in (0.02, 0.25, 0.5, 0.75, 0.98):
+        x, y = [p[k] + (q[k] - p[k]) * t + out[k] for k in (u, v)]
+        for poly in below:
+            side = [(poly[k][0] - poly[k - 1][0]) * (y - poly[k - 1][1]) - (poly[k][1] - poly[k - 1][1]) * (x - poly[k - 1][0])
+                    for k in range(len(poly))]
+            if min(side) >= 0 or max(side) <= 0:
+                break
+        else:
+            return False
+    return True
+
+
+def unfight(b, kit=None):
+    """No two faces in one plane (0.41.43, owner: "the church on frontline still has glitching textures"): where two faces
+    that look the same way overlap in the same plane the screen flickers between them. The smaller one (then the later
+    one) is lifted LAYER off the other, a second pile another LAYER, and so on. A lifted wall or beam gets a rim back to
+    where it was, or light shows through the crack along its edges. Returns how many moved."""
+    kit = kit or KIT
+    planes, info = {}, []
+    for i, face in enumerate(b.faces):
+        pts, n = [b.verts[k] for k in face], b.normals[i]
+        d = dot(pts[0], n)
+        ax = max(range(3), key=lambda k: abs(n[k]))
+        u, v = [k for k in range(3) if k != ax]
+        flat = [(p[u], p[v]) for p in pts]
+        area = abs(sum(flat[k - 1][0] * flat[k][1] - flat[k][0] * flat[k - 1][1] for k in range(len(flat)))) / 2 / abs(n[ax])
+        lo = (min(p[0] for p in flat), min(p[1] for p in flat))
+        hi = (max(p[0] for p in flat), max(p[1] for p in flat))
+        info.append((d, flat, area, lo, hi, abs(n[ax])))
+        key = (round(n[0], 2), round(n[1], 2), round(n[2], 2))
+        planes.setdefault((key, math.floor(d / LAYER)), []).append(i)
+    lift = {}
+    order = {i: (-info[i][2], i) for i in range(len(b.faces))}
+    pairs = {}
+    for (key, dq), mine in planes.items():
+        near = sorted(mine + planes.get((key, dq + 1), []), key=lambda i: info[i][3][0])
+        own = set(mine)
+        for x, i in enumerate(near):
+            for j in near[x + 1:]:
+                if info[j][3][0] >= info[i][4][0] - 0.002:
+                    break
+                if i not in own and j not in own:
+                    continue
+                if info[j][3][1] >= info[i][4][1] - 0.002 or info[i][3][1] >= info[j][4][1] - 0.002:
+                    continue
+                if abs(info[i][0] - info[j][0]) > LAYER * 0.45 or dot(b.normals[i], b.normals[j]) < 0.9999:
+                    continue
+                if b.mats[i] == b.mats[j] and b.uvs[i] == b.uvs[j] and b.mat_names[b.mats[i]].partition("@")[0] not in kit:
+                    continue
+                if _clip_area(info[i][1], info[j][1]) / info[i][5] < 0.0004:
+                    continue
+                first, then = sorted((i, j), key=order.get)
+                pairs.setdefault(then, []).append(first)
+    for i in sorted(pairs, key=order.get):
+        lift[i] = min(4, 1 + max(lift.get(j, 0) for j in pairs[i]))
+    for i, k in lift.items():
+        base = len(b.verts)
+        old, m = b.faces[i], b.mats[i]
+        b.verts += [v_add(b.verts[q], v_scale(b.normals[i], LAYER * k)) for q in old]
+        new = b.faces[i] = list(range(base, base + len(old)))
+        base_name = b.mat_names[m].partition("@")[0]
+        if base_name not in kit or base_name in NOT_IN_ATLAS:
+            continue                           # (a picture on a wall: there is wall behind it)
+        for e in range(len(old)):              # (the rim keeps the face's own normal: the same light, no line)
+            f = (e + 1) % len(old)
+            if _covered(b, old[e], old[f], b.normals[i], [info[j][1] for j in pairs[i]]):
+                continue
+            b.faces.append([old[e], old[f], new[f], new[e]])
+            b.uvs.append([b.uvs[i][e], b.uvs[i][f], b.uvs[i][f], b.uvs[i][e]])
+            b.normals.append(b.normals[i])
+            b.mats.append(m)
+            b.groups.append(b.groups[i])
+    return len(lift)
+
+
 def split_movers(b, name, textures, mat_info):
     """Takes MOVERS' faces out of `b` (after the bake: they keep its light) into their own models; returns their rows."""
     rows, gone = [], set()
@@ -22735,11 +23088,14 @@ def build(name, export):
     dress_openings(ctx, data.get("openings", []))
     faction_marks(ctx, name, data.get("openings", []))
     floor_debris(ctx, data, name)
+    lifted = unfight(ctx.b)
+    remat(ctx.b, name)
     if BAKE_LIGHT:
         bake_light.bake(ctx.b, data["boxes"])
+    tint(ctx.b, name)
     mover_rows = split_movers(ctx.b, name, textures, mat_info)
     print(f"{name}: {sum(len(f) - 2 for f in ctx.b.faces)} triangles, "
-          f"{len({('kit_atlas' if m in KIT and m not in NOT_IN_ATLAS else m) for m in ctx.b.mat_names})} materials")
+          f"{len({('kit_atlas' if m in KIT and m not in NOT_IN_ATLAS else m) for m in ctx.b.mat_names})} materials, {lifted} faces lifted off another")
     with open(os.path.join(ROOT, "art_source", "buildings", name + "_panes.json"), "w") as f:
         f.write('{"note": "Generated by art_source/scripts/make_building.py: the windows still glazed, which the game '
                 'draws and breaks (scripts/box_map.gd), in the model\'s own space.",\n"panes": [\n'

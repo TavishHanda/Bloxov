@@ -24,6 +24,7 @@ import make_building as mb        # noqa: E402
 import bake_light                 # noqa: E402
 import riptide_war as W           # noqa: E402
 import riptide_blast as B         # noqa: E402
+import riptide_colours as RC      # noqa: E402
 from make_building import Texture, uv_world   # noqa: E402
 from make_riptide import Model, mat, KIT   # noqa: E402
 
@@ -53,6 +54,7 @@ BUILDINGS = {
     # (art pass 5) the bosun's hut on the forecastle
     "bosun": ([(44.0, 52.0, -99.0, -92.0)], "rip_white", "rip_steel_in", "rip_deck", "rip_steel_in", None),
 }
+RC.paint_buildings(BUILDINGS)
 TOPS = {"grainstore": SHORE + 8.0, "headhouse": 34.0, "fabshed": SHORE + 12.0, "workshop": SHORE + 5.0,
         "tshed1": SHORE + 7.0, "tshed2": SHORE + 7.0, "tshed3": SHORE + 7.0, "weighbridge": SHORE + 4.0,
         "railshed": SHORE + 6.0, "signalbox": SHORE + 7.0, "laneshed": SHORE + 4.0, "sgarage": SHORE + 5.0,
@@ -68,7 +70,7 @@ def top_of(kind):
 def band_list(kind, outside):
     if kind == "headhouse":
         return [(-99.0, SHORE + 0.5, "rs_plinth"), (SHORE + 0.5, 99.0, "rq_conc")]
-    if outside == "rq_corr" or outside == "rs_clad":
+    if outside.partition("@")[0] in ("rq_corr", "rs_clad", "rr_boards"):
         return [(-99.0, SHORE + 0.9, "rs_plinth"), (SHORE + 0.9, 99.0, outside)]   # (sheet on a block plinth)
     return [(-99.0, SHORE + 0.5, "rs_plinth"), (SHORE + 0.5, 99.0, outside)]
 
@@ -111,13 +113,14 @@ def silo(m, row):
     """A slip-formed concrete bin: bare concrete, a dark band of a walkway round its top, the roof felted."""
     c, s = row["pos"], row["size"]
     top = c[1] + s[1] / 2
+    bare = ("rq_conc", "rq_conc@warm")[int(abs(c[0]) // 8) % 2]   # (each bin poured apart)
 
     def style(n, mid, q):
         if n[1] < -0.7:
             return None
         if n[1] > 0.7:
-            return "rip_roof"
-        return "rq_conc"
+            return "rr_gravel"
+        return bare
     m.box(c, s, style)
     m.box((c[0], top - 0.6, c[2]), (s[0] + 0.12, 0.5, s[2] + 0.12),
           lambda n, mid, q: None if abs(n[1]) > 0.7 else "rip_iron")     # (the band round the top)
@@ -131,7 +134,7 @@ def silo(m, row):
 
 def conveyor(m, row):
     """The covered conveyor over the silos to the headhouse: corrugated sides, a roof, iron underneath."""
-    m.box(row["pos"], row["size"], lambda n, mid, q: "rip_iron" if n[1] < -0.7 else ("rip_roof" if n[1] > 0.7 else "rq_corr"))
+    m.box(row["pos"], row["size"], lambda n, mid, q: "rip_iron" if n[1] < -0.7 else ("rr_tin" if n[1] > 0.7 else "rq_corr@rusty"))
 
 
 def wagon(m, row):
@@ -414,7 +417,9 @@ def build_south(name="south_port"):
     bake_light.CELL = 3.0
     bake_light.DARK = 0.6
     R.drop_buried(b, mat_info)
+    mb.unfight(b, KIT)
     bake_light.bake(b, [r for r in data["boxes"] if not r["pitch"] and not r["yaw"]])
+    RC.finish(b, name)
     cells = R.riptide_atlas()
     tris = sum(len(f) - 2 for f in b.faces)
     print(f"{name}: {tris} triangles, {len(set('riptide_atlas' if mn in cells else mn for mn in b.mat_names))} materials")

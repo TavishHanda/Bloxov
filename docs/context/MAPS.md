@@ -54,6 +54,17 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
   into `collision.json`; sleepers and rails stay looks only (they'd trip everyone). `FITTED` pieces (train cars, barriers, hay)
   stop shots with their drawing. Roof overhangs, canopies and gables: `fit_shapes.py frontlines` -> `art_source/frontlines_overhead.json`.
   Order: `make_outdoor.py`, `fit_shapes.py frontlines` (if a building changed), `gen_old_bloxov.py`, import, `nav_bake.gd`.
+- Colours and variety (0.41.43): a material name may carry a tint, "house_stone@ochre" (`TINTS` in `make_building.py`); `tint()` turns it
+  into vertex colours after the light bake, with a slow ageing drift, so it costs no texture, atlas cell or draw call (the kit atlas
+  has 1 cell left). Who wears what: Frontlines `REMAT` (`make_building.py`), Riptide `WALLS` / `ROOFS` (`riptide_colours.py`), the
+  park `park_colours.py` (picked by land and place). Keep them muted: the owner dislikes loud walls.
+- Flicker (0.41.43): `unfight(b)` lifts any face that lies in another's plane 4 mm; every Frontlines and Riptide shore model runs it.
+  Compare colours over the whole overlap when looking for more, not at its middle (that is how the bell tower was missed).
+- Frontlines containers slide back against the wall behind them as the scene is written (`back_to_wall`, `WALL_LOOKS`).
+- The church's windows: `CH_WINDOWS` in `make_building.py`, one cut-out glowing picture each, mirrored inside.
+- Riptide's paving is drawn by `tools/gen_port_ground.py` (surfaces, paint, repairs, stains) into two pictures the ground's shader
+  reads. It is all hard ground, so footsteps stay concrete. Looks only: no scene or navigation re-bake after it, just an import.
+  `make_riptide_north.py` `life()` hangs flags, nets and lamps out of reach; `fit_shapes.py` `LEAST` keeps them from stopping shots.
 - Check any map: `tools/park_art_audit.gd -- map=<name> only=depth`, then `park_art_audit.py stage=depth map=<name>`.
 - The bridge tower (0.36.18): `bridge_tower` (origin 48, 0, 90) is drawn by `make_riptide.py bridge_tower`
   (`build_tower`). Its furniture is `TOWER_PROPS` in the generator (boxes with a `kind`, drawn as the real thing);

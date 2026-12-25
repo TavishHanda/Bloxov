@@ -60,5 +60,11 @@
 "rs_plinth",
 "rs_clad",
 "rs_rock",
-"rs_tank"
+"rs_tank",
+"rr_boards",
+"rr_tin",
+"rr_wash",
+"rr_moss",
+"rr_felt",
+"rr_gravel"
 ]

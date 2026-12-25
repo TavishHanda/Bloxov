@@ -14,6 +14,21 @@ The last custom sounds, picked by the owner by ear (2026-12-25) and cut from rea
 - **A teammate going down, a locked door and the happy robot dog:** a walkie-talkie's call tone, a heavy latch that won't
   give, and a dog panting.
 
+## 0.41.43 (Fresh Paint)
+The owner's notes on how the maps look (2026-12-24): "I think we just need to add a little bit more variety if possible to like
+some places where the color scheme is like too similar."
+- **Frontlines' church and bell tower no longer flicker.** Pieces of floor and wall lay in exactly the same plane; every building
+  is now checked for that when it is built, and the ones that did are set 4 mm apart.
+- **Real stained glass** in the church's windows: leaded panes, borders and medallions that glow from the inside.
+- **Furniture stands against its wall:** the grocery's kitchen cabinet and about 70 other containers stood up to 40 cm off theirs.
+- **Riptide's port has a dozen kinds of ground** instead of one: asphalt streets, old stone round the cannery, brick by the clinic and
+  Harbor Tower, a timber wharf, rails under the trains, painted bays, repairs, oil and weeds.
+- **Riptide's buildings have their own colours:** red boards and a salmon label on the cannery, an ochre net store, a whitewashed
+  clinic, painted sheds, tin, felt and gravel roofs, nets, signal flags and lamps on the north street.
+- **More variety on Frontlines and in the park:** stone, roofs, wallpaper and sheet metal differ from house to house, the park's
+  buildings each have their own roof, and its lawns have dry, dark and trodden patches.
+- `config/net_version` 74: moved containers and a few hitboxes on Frontlines.
+
 ## 0.41.42 (Quest cards)
 The owner (2026-12-25): the record and quests screen "looks super ugly... make it a bit nicer, like the other ones".
 - **Today's three quests are big picture cards** with an EASY, MEDIUM or HARD tag, a progress bar and the pay. Green once done.

@@ -818,6 +818,50 @@ def loot_look(place, kind, name=""):
     return LOOK_OF.get(name) or LOOT_LOOKS[kind].get(re.sub(r"\d+$", "", place), DEFAULT_LOOK[kind])
 
 
+# Furniture that stands with its back to a wall (looks of scripts/loot_container.gd) and their depth.
+WALL_LOOKS = {"safe": 0.7, "locker": 0.5, "wardrobe": 0.55, "gun_cabinet": 0.45, "filing": 0.6, "med_cabinet": 0.4,
+              "toolbox": 0.5, "dresser": 0.5, "kitchen": 0.6}
+WALL_REACH, WALL_CLEAR = 0.45, 0.03   # how far off the wall one may have been put, and what's left behind it
+
+
+# Left where it is: against its wall the enemies had no room to stand in front of it.
+STAYS_PUT = ("Motel_Safe6",)
+
+
+def back_to_wall(name, kind, x, y, z, yaw, place):
+    """Owner, 2026-12-24: "kitchen cabinet is not attached to the wall". Containers were put a hand or two off the wall
+    (0.10-0.35 m, most of them); one that has something solid close behind it is slid back against it as the scene is
+    written (so the scatter doesn't reshuffle)."""
+    depth = WALL_LOOKS.get(loot_look(place, kind, name))
+    if depth is None or name in PROP_OF or name in STAYS_PUT:
+        return x, z
+    r = math.radians(yaw)
+    bx, bz, rx, rz = math.sin(r), math.cos(r), math.cos(r), -math.sin(r)     # backwards, sideways
+    best = None
+    for h in (0.25, 0.6, 0.85):
+        for side in (-0.35, 0.0, 0.35):
+            px, py, pz = x - M / 2 + rx * side, y + h, z - M / 2 + rz * side
+            for b in boxes:
+                if b[9] == 0 or b[9] == 3 or b[7] or abs(b[0] - px) > 25 or abs(b[2] - pz) > 25 or abs(b[1] - py) > b[4] / 2:
+                    continue
+                t = math.radians(b[6])
+                co, si, qx, qz = math.cos(t), math.sin(t), px - b[0], pz - b[2]
+                ox, oz, dx, dz = qx * co - qz * si, qx * si + qz * co, bx * co - bz * si, bx * si + bz * co
+                lo, hi = -1e9, 1e9
+                for o, d, half in ((ox, dx, b[3] / 2), (oz, dz, b[5] / 2)):
+                    if abs(d) < 1e-6:
+                        if abs(o) > half:
+                            lo, hi = 1.0, 0.0
+                    else:
+                        lo, hi = max(lo, min((-half - o) / d, (half - o) / d)), min(hi, max((-half - o) / d, (half - o) / d))
+                if lo <= hi and lo > 0 and (best is None or lo < best):
+                    best = lo
+    gap = (best or 0.0) - depth / 2
+    if not WALL_CLEAR < gap <= WALL_REACH:
+        return x, z
+    return x + bx * (gap - WALL_CLEAR), z + bz * (gap - WALL_CLEAR)
+
+
 def prop_lines(name, kind, place):
     """The look of a container, or (a searchable prop, PROP_OF) its name, box and roll."""
     if name not in PROP_OF:
@@ -1803,7 +1847,7 @@ def grocery_furniture(ox, oz):
     # the manager's cabinet, the deli's cupboard behind the counter.
     add_loot("Grocery", "crate", ox - 10.5, oz - 6.3, yaw=0.0, look="stock_boxes")
     add_loot("Grocery", "crate", ox - 0.8, oz - 8.0, yaw=-90.0, look="filing")
-    add_loot("Grocery", "crate", ox - 9.8, oz - 4.9, yaw=180.0, look="kitchen")
+    add_loot("Grocery", "crate", ox - 10.19, oz - 4.9, yaw=180.0, look="kitchen")   # (against the back counter)
     # ---- Outside: the cart corral and carts by the car park, an ice chest and a newspaper box by the door, dumpsters
     # round the back by the loading door.
     o(13.0, 0, 7.0, 14.6, 1.0, 9.5, "metal", "cart_corral")
@@ -7813,6 +7857,7 @@ def write_scene(ter):
                 f"transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, {fmt(ox)}, 0, {fmt(oz)})", 'script = ExtResource("m_pixel")', ""]
     out += ['[node name="Loot" type="Node3D" parent="."]', ""]
     for name, kind, x, y, z, yaw, table, place in loot:
+        x, z = back_to_wall(name, kind, x, y, z, yaw, place)
         out += [f'[node name="{name}" parent="Loot" instance=ExtResource("{ids[kind]}")]',
                 f"transform = {xform(x, y, z, yaw)}",
                 f'metadata/place = "{place}"'] + ([f'loot_table = "{table}"'] if table != kind else []) + prop_lines(name, kind, place) + (["metadata/locked = true"] if behind_key_door(place, x, z) else []) + [""]
