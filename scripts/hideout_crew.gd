@@ -386,7 +386,7 @@ func _sat(a: Dictionary) -> bool:
 
 
 ## Where `m`'s body is right now, however they're sat, stood or lying: a line from low to the top of the head (world).
-## (0.41.48: it used to be the spot under them, which missed the ones sat down and lying in a bunk.)
+## (0.41.55: it used to be the spot under them, which missed the ones sat down and lying in a bunk.)
 func body(m: Dictionary) -> PackedVector3Array:
 	var pose: BodyPose = m["pose"]
 	var neck := pose.joint("Neck")

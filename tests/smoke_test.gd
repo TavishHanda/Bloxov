@@ -3990,7 +3990,7 @@ func _section_hideout_world() -> void:
 	_check(world.menu_open(), "Tab opens the menu")
 	world._unhandled_input(tab)
 	_check(not world.menu_open(), "Tab again closes it")
-	# (0.41.48) It fades and slides in and out, but counts as open or closed at once, and only the open one takes clicks.
+	# (0.41.55) It fades and slides in and out, but counts as open or closed at once, and only the open one takes clicks.
 	world._menu_shown = 0.0
 	world._place_menu()
 	world.open_menu()
@@ -4433,7 +4433,7 @@ func _section_hideout_world() -> void:
 	walker.global_position += Vector3(0.0, 0.0, 12.0)
 	world._greet()
 	_check(world._greeted == "" and not talk_box.visible, "leave the counter: next time they say something new")
-	# (0.41.48) USE does what you look at: someone sat beside a free seat, looked at and then the seat. Sat down there, it
+	# (0.41.55) USE does what you look at: someone sat beside a free seat, looked at and then the seat. Sat down there, it
 	# talks to them while you look at them and gets you up when you don't.
 	var barfly: Dictionary = hcrew.members.filter(func(m: Dictionary) -> bool: return m["id"] == "roam_b")[0]
 	var bar_act := hcrew.act_named("bar_a")
