@@ -15,6 +15,10 @@ The owner (2026-12-25): the record and quests screen "looks super ugly... make i
 - **Your record** shows your character with their level, your numbers in boxes and your trader levels as bars.
 - For devs: faces come from `tools/gen_face_portraits.gd`, screenshots from `tools/record_view.gd`.
 
+## 0.41.40 (One ping each)
+- **Each player has one ping at a time** (the owner: "way too many pings allowed"): a new one replaces your old one, whatever
+  kind it is. The three kinds (place, loot, enemy) stay.
+
 ## 0.41.39 (Daily quests)
 The owner (2026-12-25): daily quests from a big pool instead of repeatable jobs, and more quests in general; said yes to the
 whole list, its names and its pay. Net version 73.
@@ -178,6 +182,7 @@ The owner (2026-12-24), four things from playing.
 ## 0.41.23 (Lanterns the right way round)
 The owner (2026-12-23), about the lantern post by the mess tables: "this light in the hideout is like backwards".
 - **The hideout's lantern posts reach out over the floor.** They all pointed the same way before, so some hung over the wall.
+
 ## 0.41.22 (Golden hour)
 The owner (2026-12-23), from test pictures for the Steam page: picked the stronger light and to have it in the game.
 - **Frontlines and the park are at sunset:** a low orange sun, long shadows, cool shade and an orange-to-purple sky

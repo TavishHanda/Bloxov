@@ -16064,16 +16064,18 @@ func _section_pings() -> void:
 	pings._process(0.016)
 	_check(pings.marks.is_empty(), "an enemy ping goes after %d s" % int(PingHUD.ENEMY_TIME))
 	wall.free()
-	# Everyone keeps to their own: one spot each, three enemies; CLEAR takes only that player's.
+	# Everyone keeps to their own: one mark each, of any kind (owner); CLEAR takes only that player's.
 	pings._tokens = PingHUD.BURST
 	pings.add(0, PingHUD.Kind.SPOT, Vector3(0, 0, 0))
 	pings.add(0, PingHUD.Kind.SPOT, Vector3(9, 0, 0))
 	for i in 5:
 		pings.add(78, PingHUD.Kind.ENEMY, Vector3(20 + i * 3, 0, 0))
-	_check(pings.marks.size() == 4 and pings.marks[0]["pos"] == Vector3(9, 0, 0), "a new spot replaces your last, and only the last three enemies stay")
-	pings.add(78, PingHUD.Kind.CLEAR, Vector3(9, 0, 0))
+	_check(pings.marks.size() == 2 and pings.marks[0]["pos"] == Vector3(9, 0, 0) and pings.marks[1]["pos"] == Vector3(32, 0, 0),
+		"each player has one ping: a new one replaces their last")
+	pings.add(0, PingHUD.Kind.ENEMY, Vector3(50, 0, 0))
+	_check(pings.marks.size() == 2 and pings.marks[1]["kind"] == PingHUD.Kind.ENEMY and pings.marks[1]["peer"] == 0, "whatever kind they are")
 	pings.add(78, PingHUD.Kind.CLEAR, Vector3(32, 0, 0))
-	_check(pings.marks.size() == 3 and pings.marks[0]["peer"] == 0, "taking a ping away only takes your own")
+	_check(pings.marks.size() == 1 and pings.marks[0]["peer"] == 0, "taking a ping away only takes your own")
 	pings.marks.clear()
 	for i in 20:
 		pings._put(PingHUD.Kind.ENEMY, Vector3(i * 5, 0, 0), "")
