@@ -25,6 +25,8 @@ const SPIKE_MS := 45.0
 ## The hideout's curtain (0.30.8): the title picture, darkened, over its first frames.
 const CURTAIN_PICTURE := "res://assets/textures/title_dusk.jpg"
 const CURTAIN_FADE := 0.35
+## (0.41.25) The longest it stays up (seconds): on a first visit, small things may still be building after that.
+const CURTAIN_MAX := 5.0
 ## Gameplay tips (true for desktop and phones alike: no keys named).
 const TIPS := [
 	"Crouch-walking is quiet: scavs hear sprinting footsteps from much farther away.",
@@ -202,8 +204,8 @@ func _fade_out() -> void:
 
 ## Waits until the game is drawing smoothly (0.30.8, owner: people lagged just after getting in): at least `at_least`
 ## seconds of frames, then SETTLE_FRAMES frames in a row with no hitch (a shader being built, things being set up),
-## at most SETTLE_MAX seconds. A slow machine's frames are all slow, so a hitch is measured against the usual frame.
-static func settle(tree: SceneTree, at_least := 0.0) -> void:
+## at most `at_most` seconds. A slow machine's frames are all slow, so a hitch is measured against the usual frame.
+static func settle(tree: SceneTree, at_least := 0.0, at_most := SETTLE_MAX) -> void:
 	for i in 3:   # (the first frames after a load take long; start the clock once frames are coming)
 		await tree.process_frame
 	var start := Time.get_ticks_usec()
@@ -227,8 +229,14 @@ static func settle(tree: SceneTree, at_least := 0.0) -> void:
 		var waited := (now - start) / 1e6
 		# (0.40.41) with background shader builds, frames stay smooth while things wait for their shaders unseen
 		var built := ShaderWarm.pending() == 0
-		if (smooth >= SETTLE_FRAMES and waited >= at_least and built) or waited >= SETTLE_MAX:
+		if (smooth >= SETTLE_FRAMES and waited >= at_least and built) or waited >= at_most:
 			return
+
+
+## (0.41.25) The hideout is drawn: the web page fades out its loading picture (web/seo/intro.html). Nothing elsewhere.
+static func page_done() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.BLOXOV_IN && window.BLOXOV_IN()", true)
 
 
 ## Puts the title picture over `scene` (the hideout, as you walk in) until it draws smoothly, then fades it out.
@@ -256,9 +264,11 @@ static func curtain(scene: Node) -> void:
 static func _lift(layer: CanvasLayer, picture: TextureRect) -> void:
 	if not is_instance_valid(layer) or not layer.is_inside_tree():
 		ShaderWarm.held = false
+		page_done()
 		return
-	await settle(layer.get_tree())
+	await settle(layer.get_tree(), 0.0, CURTAIN_MAX)
 	ShaderWarm.held = false
+	page_done()
 	WEB_PACKS.pace("gentle")   # (you're walking round now: the raid's files start downloading, gently)
 	if not is_instance_valid(layer):
 		return
