@@ -22,6 +22,36 @@ customization?") and the trophy list. No net version change: the server counts n
 - Supreme's and Ming's tokens are gone from the list: those traders have one level, so they could never be earned.
 - Boss kills, extracts by map and daily quests are counted from this version on (a Bon, Volt or Raijin quest you've done counts).
 
+## 0.41.46 (Hideout tidy-up)
+The owner (2026-12-25): "make sure hideout is in tip top shape for release".
+- **Nothing stands in a wall any more:** the couch, both bookshelves, two footlockers, a plant and a lantern were partly
+  inside the concrete. The standing lights moved back to the walls.
+- **The quest and stats boards hang on the wall** either side of the shooting range, lit, straight ahead of where you start.
+- **Your room is yours:** a red door with your name over it, lanterns, plants and a mat outside, a desk and a shelf inside,
+  and about 40% more room.
+- **The hidden door opens for the crew,** so you can spot it by watching them. They take a different way each time too,
+  stopping here and there, and sit on the lounge sofas.
+- **Traders' words show only while you look at them.**
+- **A knocked lamp takes its glow along.**
+- **Pets:** the robot dog's flickering ears are fixed, and the same on the calico, rat, shepherd, fox and raccoon.
+- The plants grow out of their pots, the armory has lanterns and rugs, and the rows of black specks on the floor are gone.
+- For devs: `make_hideout.py` prints "IN A WALL" for anything it puts in a wall; the smoke test finds flickering faces on pets.
+
+## 0.41.45 (Paid in full)
+The owner (2026-12-25): nothing confirms a purchase, "i dont want people double purchasing"; the PvE / PvP button is "just
+weird"; the hideout's MENU (Tab) box "bothers me".
+- **Purchases say so.** Everything in the SHOP, stash space, unlocking a character, the workbench and the materials locker
+  now go through one card: what it is, the price and what you'll have left, then BUYING..., then a green PURCHASE COMPLETE
+  (or a red NOT BOUGHT with why). A bought skin or pet can be put on from there.
+- **No double purchases:** nothing can be pressed while the server answers, and a double click buys one thing at most.
+  Before, the stash upgrade's button turned into the next, dearer upgrade the moment you bought one.
+- **Trader goods** you buy one after another keep their quick buy; their message is green now.
+- **ONLINE / OFFLINE** is written on the top bar and in the hideout's corner, with a light. The PvE / PvP button is gone:
+  SIGN IN (GO ONLINE when this device remembers you) takes you online, and PLAY OFFLINE is under ACCOUNT.
+- **The way to the menu** in the hideout is a yellow key cap with MENU and what's in it, instead of the grey box. On touch
+  it's a yellow MENU button. **USE** matches: the key is a yellow cap by the words in the middle, and the grey box in the
+  corner is gone (touch keeps a yellow USE button).
+
 ## 0.41.44 (Field radio)
 The last custom sounds, picked by the owner by ear (2026-12-25) and cut from real recordings (`tools/bloxov_sound_recordings.py`).
 - **Hits, headshots, kills and the extract countdown** keep their notes but are made of new things: a hit is a small block

@@ -334,6 +334,16 @@ static func draw_keycap(ci: CanvasItem, rect: Rect2, key: String) -> void:
 	draw_key(ci, key, (rect.get_center() - glyph * 0.5 - Vector2(0, 1)).round(), DEEP, px, false)
 
 
+## The walkable hideout's key caps (MenuHint, UsePrompt): bigger and yellow, any key's name in the pixel font.
+static func yellow_cap_width(key: String) -> float:
+	return maxf(text_width(key.to_upper(), 20) + 18.0, 34.0)
+
+
+static func draw_yellow_cap(ci: CanvasItem, rect: Rect2, key: String) -> void:
+	draw_block(ci, rect, HAZARD, HAZARD.lightened(0.5), HAZARD.darkened(0.45), 3.0)
+	draw_centered(ci, key.to_upper(), rect, 20, DEEP, null, false)
+
+
 ## A tiny stenciled label (Silkscreen, 8 px), with a 1 px shadow.
 static func draw_label(ci: CanvasItem, text: String, pos: Vector2, color := INK_DIM, width := -1.0, align := 0) -> void:
 	draw_text(ci, text, pos, 8, color, width, align, label_font())
