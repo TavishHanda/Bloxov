@@ -9,6 +9,8 @@ extends RefCounted
 
 const PRICE := 150000
 const MAX_EACH := 50
+## (0.41.25, owner picked it) every workbench keeps this many of each for free; buying the locker makes it MAX_EACH.
+const FREE_EACH := 10
 ## What it takes (order = the locker screen's rows): everything a recipe, the bench or the truck uses that isn't gear.
 const ITEMS: Array[String] = ["bolts", "wires", "scrap", "duct_tape", "gunpowder", "med_supplies", "battery", "fuel_can"]
 
@@ -23,8 +25,13 @@ func count(id: String) -> int:
 	return int(items[id][0]) + int(items[id][1])
 
 
+## How many of each fit: more once the locker is bought.
+func most() -> int:
+	return MAX_EACH if owned else FREE_EACH
+
+
 func room(id: String) -> int:
-	return maxi(MAX_EACH - count(id), 0) if owned and ITEMS.has(id) else 0
+	return maxi(most() - count(id), 0) if ITEMS.has(id) else 0
 
 
 func total() -> int:
@@ -121,12 +128,13 @@ static func from_data(data: Variant) -> MaterialLocker:
 	return out
 
 
-## A saved locker with only real materials, at most MAX_EACH of each, and nothing in it unless it was bought.
+## A saved locker with only real materials, at most MAX_EACH of each (FREE_EACH until it's bought).
 static func clean(data: Variant) -> Dictionary:
 	var out := {"owned": false, "items": []}
-	if not data is Dictionary or data.get("owned") != true:
+	if not data is Dictionary:
 		return out
-	out["owned"] = true
+	out["owned"] = data.get("owned") is bool and data["owned"]
+	var cap := MAX_EACH if out["owned"] else FREE_EACH
 	var held := {}
 	var list = data.get("items")
 	if not list is Array:
@@ -138,7 +146,7 @@ static func clean(data: Variant) -> Dictionary:
 		var n = entry.get("count")
 		if not (n is int or n is float):
 			continue
-		var fits := mini(int(n), MAX_EACH - int(held.get(id, 0)))
+		var fits := mini(int(n), cap - int(held.get(id, 0)))
 		if fits < 1:
 			continue
 		held[id] = int(held.get(id, 0)) + fits

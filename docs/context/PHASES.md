@@ -56,6 +56,10 @@ Phases so far: 0.5 guns, 0.6 scavs, 0.7 multiplayer (to 0.7.11), 0.8 HUD & inven
   ones near you as one grid in `LootUI`; it holds the items' own stacks, and `sync` compares each with what the server last
   said (`GroundItem.synced`) and sends the change (`Network.change_ground`, refused if someone was quicker, then `undo`).
   A new item (not a gun) needs a line in `REST` in `art_source/scripts/make_ground_items.py`; the smoke test says so.
+  **War table and floor plans** (0.41.25, not a phase): `scripts/map_select.gd` (`INFO` = each map's file; a new map needs an
+  entry, a pin on `tools/make_war_chart.py`'s chart and boss pictures in `assets/textures/war_table/`); its button is
+  `Hideout.press_map_go`/`_update_map_go`. Underground on the raid map: `MapHUD.LAYERS`; after changing anything underground
+  re-run `tools/gen_floor_plans.gd`. War table pictures: `tools/war_table_view.gd`.
   **Final AI, update 1** (0.41.3, owner 2026-12-23; not a phase): in `scav_fight.gd`, "Reloading" (`reloads`, `RELOAD_TIME`,
   `_count_bullet`), "Grenades" (`Grenade._tell_ai` -> `notice_grenade`, `grenade_reaction`, `grenade_freeze`, `_dodge_grenade`)
   and "A sniper on its perch" (`perch_ducks`, `_duck_on_perch`, reusing the cover phases). Smoke sections `ai_reload`,
