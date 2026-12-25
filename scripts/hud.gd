@@ -581,12 +581,12 @@ func _build_leave() -> void:
 	_build_keys_page(box)
 
 
-## KEYS in the pause menu (keys can be changed mid-raid, same editor as OPTIONS): swaps the menu's rows for the key list
+## CONTROLS in the pause menu (keys can be changed mid-raid, same editor as OPTIONS): swaps the menu's rows for the key list
 ## and a BACK button. Not with touch controls (they have their own layout).
 func _build_keys_page(box: Container) -> void:
 	_keys_button = Button.new()
 	_keys_button.name = "KeysButton"
-	_keys_button.text = "KEYS"
+	_keys_button.text = "CONTROLS"
 	_keys_button.custom_minimum_size = Vector2(0, 52)
 	_keys_button.focus_mode = Control.FOCUS_NONE
 	LootUI.style_button(_keys_button, 30)

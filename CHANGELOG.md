@@ -19,6 +19,19 @@ when he looks at the drop tower... it goes all the way down to 30", and "make th
   0.87M -> 0.58M, Frontlines 1,654 -> 743 and 1.12M -> 0.90M.
 - Looks the same (compared picture by picture). Loose bits under half a metre on buildings stop drawing 80 m away.
   Nothing about how the game plays changed, and enemies stay where they were.
+
+## 0.41.28 (Snappier controls and comfort options)
+From comparing the game with other shooters (2026-12-25). The owner said yes to the first line; nothing here changes damage,
+fire rates or how fast you move.
+- **Clicking while you sprint stops the sprint and shoots,** as soon as the gun is up. Before, the click did nothing. Hold
+  sprint and you're running again after the shot.
+- **A click just before the gun is ready counts** (up to 0.12 s early, single-shot guns): fast clicking no longer loses
+  shots. No gun fires faster than its fire rate.
+- **New in OPTIONS, and on the pause menu's CONTROLS page:** aim sensitivity, invert up and down, tap to aim, tap to sprint,
+  and camera shake and head bob off. All start as the game was.
+- **On the computer version: vsync and an FPS limit** (60, 120, 144, 240 or none).
+- **Your game and the server swap positions a steady 20 times a second.** At 60 FPS it was really about 15.
+
 ## 0.41.26 (Living room)
 The owner (2026-12-25): "change the hideout to layout C, that living room layout", keeping its lighting, with the lights'
 design from the lantern market, and different carpets and rugs.
