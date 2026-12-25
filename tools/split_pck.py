@@ -35,7 +35,7 @@ GROUPS = [
     ("assets/models/props/haven/", "haven", 1),
 ]
 OTHER = ("art", 1)   # every other imported file
-# (0.41.32) The loot, doors and guns joined up (tools/gen_layered.gd). With the art, not the raid's late pack: the
+# (0.41.34) The loot, doors and guns joined up (tools/gen_layered.gd). With the art, not the raid's late pack: the
 # hideout shows guns in people's hands too.
 LAYERED = ("assets/models/layered.res", "assets/textures/model_layers.res", "assets/textures/model_decals.res")
 # (0.36.30, faster first load) Packs only raids need: the page starts the game without them and downloads them in the

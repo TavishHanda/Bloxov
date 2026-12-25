@@ -7,7 +7,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.41.32 (Steady frames)
+## 0.41.34 (Steady frames)
 The owner (2026-12-24), from a playtester on the park: "when you look on the outside of the map, he gets up to 160 FPS. But
 when he looks at the drop tower... it goes all the way down to 30", and "make the lows higher". Then: Frontlines too.
 - **Only what's in view gets drawn.** The buildings were huge single pieces (up to 200 m), drawn whole if any corner was in
@@ -19,6 +19,19 @@ when he looks at the drop tower... it goes all the way down to 30", and "make th
   0.87M -> 0.58M, Frontlines 1,654 -> 743 and 1.12M -> 0.90M.
 - Looks the same (compared picture by picture). Loose bits under half a metre on buildings stop drawing 80 m away.
   Nothing about how the game plays changed, and enemies stay where they were.
+
+## 0.41.31 (Fair fights online)
+The owner (2026-12-25): "online fairness, that's the most important thing we can do". Net version 68.
+- **What you see is what you hit.** Other players and the AI are drawn at the server's exact time and your shots and knife
+  swings are checked at that same moment. Before, both were a guess that slipped when updates came unevenly.
+- **Other players move smoothly on a shaky connection:** the game waits a little longer (0.1 s, up to 0.25 s) when updates
+  come unevenly, instead of everyone stopping and jumping.
+- **Your ping is shown** next to the player count, and it says "weak connection" when that could cost you a fight.
+- **Nobody can shoot from the far side of a wall** with a changed game: the server checks where a shot starts.
+- **Only your party sees your name.** Strangers in a raid see a call sign from the game's own list (AI PMCs use the same
+  list). The app stores need this unless there are reports and blocks.
+- **Field of view slider** in OPTIONS and the pause menu: 90 to 112 degrees. 112 is what everyone had, so nobody can see
+  more than before, and aiming zooms the same for everyone.
 
 ## 0.41.29 (War table)
 The owner (2026-12-24), on the menus and the maps.

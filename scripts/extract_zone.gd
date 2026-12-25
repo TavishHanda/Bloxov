@@ -48,7 +48,7 @@ func set_open(open: bool) -> void:
 	lamp.material_override = closed
 
 
-## (0.41.32) Joins the meshes under `parent` (not `apart`) into one: a zone's dashes and mast were 23 draw calls, and
+## (0.41.34) Joins the meshes under `parent` (not `apart`) into one: a zone's dashes and mast were 23 draw calls, and
 ## you see several zones at once from across the map.
 func _join(parent: Node3D, apart: Array[MeshInstance3D] = []) -> void:
 	var tools := {}   # material -> SurfaceTool

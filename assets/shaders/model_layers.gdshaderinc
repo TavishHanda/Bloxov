@@ -1,4 +1,4 @@
-// Small models drawn in one go (0.41.32, scripts/layered.gd): the loot boxes, doors, guns and backpacks were built from
+// Small models drawn in one go (0.41.34, scripts/layered.gd): the loot boxes, doors, guns and backpacks were built from
 // up to 11 little textures, and each one was a draw call (and more for its shadow). tools/gen_layered.gd stacks those
 // textures into one array and joins each mesh's surfaces: the vertex colour's alpha says which layer (255 = the loot
 // decals' sheet), its rgb is the old material's colour. Lit like the imported materials (matte).

@@ -29,6 +29,8 @@ const NET_AIR := 256
 const NET_RELOAD := 512
 ## Puppet only: [arrival seconds, state] buffer, drawn RemotePlayer.INTERP_DELAY in the past like other players.
 var _net_buffer: Array = []
+## Puppet: stamped with the server's time (online raids), drawn at Network.client_view_time().
+var net_clocked := false
 var _net_hits := 0
 ## The gun it drops, rolled as it spawns so the parts show on the gun it holds (fit_gun_parts).
 var _gun_stack: ItemStack
@@ -660,7 +662,7 @@ func net_died() -> void:
 func _puppet_update(delta: float) -> void:
 	if _net_buffer.is_empty():
 		return
-	var time := Time.get_ticks_msec() / 1000.0 - RemotePlayer.INTERP_DELAY
+	var time := Network.main.client_view_time() if net_clocked else Time.get_ticks_msec() / 1000.0 - RemotePlayer.INTERP_DELAY
 	while _net_buffer.size() > 2 and _net_buffer[1][0] <= time:
 		_net_buffer.pop_front()
 	var a: Array = _net_buffer[0]

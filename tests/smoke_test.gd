@@ -5888,7 +5888,9 @@ func _section_net() -> void:
 	var c2_id: int = c2.multiplayer.get_unique_id()
 	_check(server._party_not_back(c1_id) != "" and server._not_back.size() == 3,
 		"nobody's party can start another raid until everyone's game says they're back (even after the server closes the raid)")
-	_check(c1.teammates == [c2_id] and c3.teammates.is_empty() and c3.names.get(c1_id) == "Alpha", "Alpha and Bravo are teammates; Charlie knows their names")
+	_check(c1.teammates == [c2_id] and c3.teammates.is_empty() and c1.names.get(c2_id) == "Bravo"
+		and BotNames.is_bot_name(c3.names.get(c1_id)) and c3.names.get(c1_id) != c3.names.get(c2_id) and not c3.names.values().has("Alpha"),
+		"Alpha and Bravo are teammates and see each other's names; to Charlie, a stranger, they're %s" % [c3.names])
 	_check(c3.looks.get(c1_id) == ghost_text and c3.looks.has(c2_id), "everyone in the raid gets Alpha's look from the wardrobe")
 	_check(c1.raid_spawn.size() == 2 and c1.raid_spawn[0] == c2.raid_spawn[0] and c1.raid_spawn[1] != c2.raid_spawn[1]
 		and c3.raid_spawn[0] != c1.raid_spawn[0], "squads spawn together, other squads elsewhere (%s %s %s)" % [c1.raid_spawn, c2.raid_spawn, c3.raid_spawn])
@@ -6669,7 +6671,7 @@ func _section_pvp_accounts() -> void:
 		"coming back on a new connection carries on in the same raid, with the same kit counted")
 	await _until(func() -> bool: return a.names.has(b_id))
 	_check(not server._hits_out.has(b_id), "hits sent to the old connection don't wait for a report that never comes")
-	_check(a.names.get(b_id) == "Bravo" and not a.names.has(b_old), "the others see them under their new connection")
+	_check(BotNames.is_bot_name(a.names.get(b_id, "")) and not a.names.has(b_old), "the others see them under their new connection, by their call sign")
 	b.send_kit([GridInventory.stack_data(ItemStack.new("gold_watch", 9))])
 	await _frames(5)
 	_check(not server._carried[b_id].has("gold_watch"), "a PvP player's own kit list doesn't count (the server's does)")
@@ -7676,6 +7678,43 @@ func _until(condition: Callable, seconds := 0.0) -> void:
 		await process_frame
 
 
+## The online view's clock (NetClock, 0.41.31): steady updates keep the short delay, uneven ones get a longer one, time
+## never runs backwards, and the view always has a newer update to move toward.
+func _test_net_clock() -> void:
+	var worst := {}
+	for uneven: float in [0.0, 0.12]:
+		var clock := NetClock.new()
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 5
+		var coming := []   # [arrival, server time]
+		var last_in := 0.0
+		for i in 400:
+			# (in order: a late one holds up those behind it, like a web connection)
+			last_in = maxf(last_in, i * 0.05 + 0.04 + (rng.randf() * uneven))
+			coming.append([last_in, 100.0 + i * 0.05])
+		var newest := 0.0
+		var before := 0.0
+		var back := false
+		var dry := 0
+		for frame in 60 * 19:
+			var t := frame / 60.0
+			while not coming.is_empty() and coming[0][0] <= t:
+				newest = coming[0][1]
+				clock.got(newest, t)
+				coming.pop_front()
+			if not clock.ready():
+				continue
+			var view := clock.view_time(t)
+			back = back or view < before
+			before = view
+			if t > 5.0 and view > newest:
+				dry += 1
+		worst[uneven] = 19.0 + 100.0 - before
+		_check(not back and dry < 12, "online view, updates up to %d ms late: time never runs backwards, %d frames of 840 without a newer update" % [roundi(uneven * 1000), dry])
+	_check(worst[0.0] < 0.17 and worst[0.12] > worst[0.0] + 0.04 and worst[0.12] < 0.32,
+		"a steady connection sees others %d ms ago, an uneven one %d ms" % [roundi(worst[0.0] * 1000), roundi(worst[0.12] * 1000)])
+
+
 func _section_pvp() -> void:
 	# Shooting each other (0.7.7): the server checks every shot against its own copy of the map and the other
 	# players where the shooter saw them (lag compensation); damage comes from the weapon, armor on the victim.
@@ -7766,12 +7805,49 @@ func _section_pvp() -> void:
 
 	# Lag compensation: a shot counts where the target was on the shooter's screen.
 	var now: float = server._now()
+	_test_net_clock()
+	# A shot can't start on the far side of a wall (0.41.31).
+	var wall := StaticBody3D.new()
+	var wall_shape := CollisionShape3D.new()
+	wall_shape.shape = BoxShape3D.new()
+	(wall_shape.shape as BoxShape3D).size = Vector3(4, 4, 0.3)
+	wall.add_child(wall_shape)
+	world.add_child(wall)
+	wall.global_position = Vector3(10, 302, 0)
+	await _frames(2)
+	var beside := [Vector3(10, 300, 1), 0.0, 0.0, 0.0, 0]
+	_check(world.can_shoot_from(beside, Vector3(10.4, 301.6, 0.8)) and not world.can_shoot_from(beside, Vector3(10, 301.6, -0.8)),
+		"a shot has to start on your side of a wall")
+	wall.queue_free()
 	world.record(901, [Vector3(10, 0.1, 0), 0.0, 0.0, 0.0, 0], now - 0.3)
 	world.record(901, [Vector3(14, 0.1, 0), 0.0, 0.0, 0.0, 0], now)
 	var at_then := world.trace_shot(c1_id, Vector3(10, 1.0, 6), Vector3(0, 0, -1), 50.0, now - 0.3, now)
 	var at_now := world.trace_shot(c1_id, Vector3(10, 1.0, 6), Vector3(0, 0, -1), 50.0, now, now)
 	_check(at_then.get("peer") == 901 and not at_now.has("peer"), "shots are checked against where the target was when you fired")
 	world.forget(901)
+
+	# What you see is what the server checks (0.41.31): a player running past is drawn on the shooter's screen where the
+	# server looks for them when that shot comes in.
+	var seen_body := (load("res://scenes/remote_player.tscn") as PackedScene).instantiate() as RemotePlayer
+	seen_body.clocked = true
+	main.add_child(seen_body)
+	seen_body.set_process(false)
+	var off := 0.0
+	var ran := 0.0
+	for k in 40:
+		c2.send_state([Vector3(-4 + 0.2 * k, 0.1, -10), 0.0, 0.0, 0.0, 0])
+		for f in 2:
+			OS.delay_msec(12)
+			await process_frame
+			if c1.states.has(c2_id):
+				seen_body.push_state(c1.states[c2_id], c1.state_times[c2_id])
+				var moment := c1.client_view_time()
+				seen_body.update_view(moment, 0.012)
+				if k > 15:
+					off = maxf(off, seen_body.global_position.distance_to(world.state_at(c2_id, moment)[0]))
+					ran = maxf(ran, seen_body.global_position.x)
+	seen_body.queue_free()
+	_check(off < 0.02 and ran > 0.0, "a running player is on your screen exactly where the server checks your shot (%.3f m off)" % off)
 
 	# Dying credits the last attacker; the victim's own armor applies to hits.
 	await stand.call(c2, Vector3(0, 0.1, -10))
@@ -7848,7 +7924,10 @@ func _section_pvp() -> void:
 	# The kill feed (0.18.9): everyone in the raid is told who killed whom, each from their own side.
 	await _until(func() -> bool: return got["feed"].size() >= 2)
 	var feed_lines: Array = got["feed"]
-	_check(feed_lines.size() == 2 and feed_lines[0][0] == "Shooter>Target" and feed_lines[0][1] != feed_lines[1][1]
+	# (0.41.31: strangers are named by the raid's call signs, never the name they typed)
+	var signs: Dictionary = server.matchmaker.raids[server.matchmaker.players[c1_id]["raid"]]["signs"]
+	_check(feed_lines.size() == 2 and feed_lines.any(func(l: Array) -> bool: return l[0] == "Shooter>" + signs[c2_id])
+		and feed_lines.any(func(l: Array) -> bool: return l[0] == signs[c1_id] + ">Target") and feed_lines[0][1] != feed_lines[1][1]
 		and feed_lines[0][2] != feed_lines[1][2],
 		"the kill feed goes to the whole raid, marked for the killer and the one who died (%s)" % [feed_lines])
 	# Grenades online: a kill counts for the thrower, player or AI, and their game knows it was the grenade.
@@ -7880,14 +7959,14 @@ func _section_pvp() -> void:
 		"a player your grenade hurts is your kill if they die of it (you're never your own)")
 	c2.send_state([Vector3(0, 0.1, -10), 0.0, 0.0, 0.0, RemotePlayer.FLAG_DEAD])
 	await _until(func() -> bool: return got["feed"].size() >= 2)
-	_check(got["feed"].has(["Shooter>Target", true, false]), "and the feed says so (%s)" % [got["feed"]])
+	_check(got["feed"].has(["Shooter>" + signs[c2_id], true, false]), "and the feed says so (%s)" % [got["feed"]])
 	# Nobody to credit (a scav, a fall): the raid still hears of the death.
 	server._player_states[c2_id][4] = 0
 	got["feed"].clear()
 	await stand.call(c2, Vector3(0, 0.1, -10))
 	c2.send_state([Vector3(0, 0.1, -10), 0.0, 0.0, 0.0, RemotePlayer.FLAG_DEAD])
 	await _until(func() -> bool: return got["feed"].size() >= 2)
-	_check(got["feed"].size() == 2 and got["feed"][0][0] == ">Target", "a death nobody gets the credit for is in the feed too (%s)" % [got["feed"]])
+	_check(got["feed"].size() == 2 and got["feed"].any(func(l: Array) -> bool: return l[0] == ">Target"), "a death nobody gets the credit for is in the feed too (%s)" % [got["feed"]])
 	var net_raid := main.get_node("NetRaid") as NetRaid
 	var raid_kills_were: Array = Quests.raid_kills.duplicate()
 	var kills_were := player.kills
@@ -14412,6 +14491,12 @@ func _section_comfort() -> void:
 	_check(is_equal_approx(player.look_speed(), GameSettings.sensitivity), "from the hip the look speed is the sensitivity")
 	GameSettings.aim_sensitivity = 0.5
 	gun.aim = 1.0
+	# Field of view (0.41.31): narrower if you like, never wider than the game's own; aimed in, nothing changes.
+	_check(is_equal_approx(GameSettings.camera_fov(80.0), 80.0), "the view starts as wide as it always was")
+	GameSettings.fov = 90.0
+	_check(absf(GameSettings.camera_fov(80.0) - 58.7) < 0.2, "a 90 degree view is narrower")
+	GameSettings.set_fov(150.0)
+	_check(is_equal_approx(GameSettings.camera_fov(80.0), 80.0), "it can't be made wider than the game's own")
 	_check(is_equal_approx(player.look_speed(), GameSettings.sensitivity * 0.5 * player.camera.fov / player.base_fov), "aimed, the aim sensitivity counts too")
 	gun.aim = 0.0
 	GameSettings.aim_sensitivity = 1.0
@@ -15981,7 +16066,7 @@ func _web_late(path: String) -> bool:
 	return false
 
 
-## Fewer, smaller things to draw (0.41.32, owner: "160 FPS... it goes all the way down to 30"): the big building models
+## Fewer, smaller things to draw (0.41.34, owner: "160 FPS... it goes all the way down to 30"): the big building models
 ## are cut into chunks as they're imported, and the loot, doors and guns have a joined-up mesh made from today's models.
 func _section_draw_calls() -> void:
 	for name in ["park_hotel", "site_zero", "town_hall"]:
