@@ -25,6 +25,7 @@ import make_building as mb    # noqa: E402
 import bake_light             # noqa: E402
 import riptide_war as WAR         # noqa: E402
 import riptide_blast as B         # noqa: E402
+import riptide_colours as RC      # noqa: E402
 from make_building import Atlas, Canvas, Texture, uv_world   # noqa: E402
 from make_riptide import Model, mat, flat, cyl, KIT   # noqa: E402
 
@@ -45,6 +46,8 @@ BUILDINGS = {
     "garage": ([(-96.0, -80.0, 12.0, 30.0)], "rq_corr", "rq_corr", "rq_conc", "rip_steel_in", "rq_conc"),
     "gatehouse": ([(-172.0, -167.0, -11.0, -6.0)], "rq_corr", "rip_panel", "rip_lino", "rip_ceiling", "rip_lino"),
 }
+
+RC.paint_buildings(BUILDINGS)
 
 mb.PALETTE.update({
     "rs_grey": "8f8e89", "rs_grey_dark": "7f7e79", "rs_grey_light": "9a9994", "rs_grey_joint": "6b6a66",
@@ -152,11 +155,11 @@ def world(p):
     return (p[0] + OX, p[1], p[2] + OZ)
 
 
-def where(p):
+def where(p, slack=0.01):
     """The building whose footprint holds world point p (x, z), and which piece of it."""
     for name, info in BUILDINGS.items():
         for x0, x1, z0, z1 in info[0]:
-            if x0 - 0.01 <= p[0] <= x1 + 0.01 and z0 - 0.01 <= p[2] <= z1 + 0.01:
+            if x0 - slack <= p[0] <= x1 + slack and z0 - slack <= p[2] <= z1 + slack:
                 return name
     return None
 
@@ -168,7 +171,7 @@ def top_of(kind):
 
 def band_list(kind, outside):
     """An outside wall's bands: a dark plinth, the building's own face, a concrete band at every floor of the tower."""
-    out = [(-99.0, SHORE + 0.5, "rs_plinth" if outside != "rq_corr" else "rq_corr"), (SHORE + 0.5, 99.0, outside)]
+    out = [(-99.0, SHORE + 0.5, "rs_plinth" if not outside.startswith("rq_corr") else outside), (SHORE + 0.5, 99.0, outside)]
     if kind in ("tower", "stairs"):
         bands = [(SHORE + 0.5, TOWER_FLOORS[1] - SLAB, outside)]
         for f, y in enumerate(TOWER_FLOORS[1:]):
@@ -192,11 +195,11 @@ def building_piece(m, row, kind, outside_faces):
 
     def style(n, mid, corners):
         wm = world(mid)
-        here = where(wm) or kind
+        here = where(wm) or (kind if kind in BUILDINGS else where(wm, 0.4) or kind)      # (an outer face is just past its footprint)
         inf = BUILDINGS.get(here, info)
         if n[1] > 0.7:
             if wm[1] >= top_of(here) - 0.3:
-                return "rip_roof" if s[1] < 0.5 else "rq_conc"
+                return RC.roof(here) if s[1] < 0.5 else "rq_conc"
             return inf[3] if inf else "rq_conc"
         if n[1] < -0.7:
             if wm[1] < SHORE + 0.1:
@@ -504,7 +507,9 @@ def build_plaza(name="harbor_plaza"):
     bake_light.CELL = 3.0
     bake_light.DARK = 0.6
     R.drop_buried(b, mat_info)
+    mb.unfight(b, KIT)
     bake_light.bake(b, [r for r in data["boxes"] if not r["pitch"] and not r["yaw"] and r.get("kind") != "road"])
+    RC.finish(b, name)
     cells = R.riptide_atlas()
     tris = sum(len(f) - 2 for f in b.faces)
     print(f"{name}: {tris} triangles, {len(set('riptide_atlas' if mn in cells else mn for mn in b.mat_names))} materials")

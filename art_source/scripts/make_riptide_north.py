@@ -21,6 +21,7 @@ import make_riptide_quay as Q     # noqa: E402
 import make_riptide_plaza as P    # noqa: E402  (walls, bands, frames, furniture facing; the rs_* kits)
 import make_building as mb        # noqa: E402
 import bake_light                 # noqa: E402
+import riptide_colours as RC      # noqa: E402
 from make_building import Canvas, Texture, uv_world   # noqa: E402
 from make_riptide import Model, mat, flat, cyl, KIT   # noqa: E402
 
@@ -36,6 +37,7 @@ BUILDINGS = {
     "keeper": ([(-74.0, -66.0, -165.5, -160.0)], "rip_white", "rip_panel", "rq_conc", "rip_ceiling", "rq_conc"),
     "nshed3": ([(-70.0, -58.0, -126.0, -114.0)], "rs_block_grey", "rip_panel", "rq_conc", "rip_ceiling", "rq_conc"),
 }
+RC.paint_buildings(BUILDINGS)
 TOPS = {"cannery": SHORE + 10.0, "lighthouse": SHORE + 25.0, "nshed1": SHORE + 4.0, "nshed2": SHORE + 5.0,
         "nshed3": SHORE + 4.5, "keeper": SHORE + 3.0}
 TANKS = [(-86.0, -150.0), (-86.0, -136.0), (-74.0, -143.0)]
@@ -43,6 +45,8 @@ TANKS = [(-86.0, -150.0), (-86.0, -136.0), (-74.0, -143.0)]
 mb.PALETTE.update({
     "rs_clad": "7d8a80", "rs_clad_dark": "6f7b72", "rs_clad_light": "89968c",
     "rs_rock": "6d6a63", "rs_rock_dark": "5b5852", "rs_rock_light": "7b7870", "rs_lichen": "77755a",
+    "lb_navy": "2f4252", "lb_cream": "b8ad92", "lb_gold": "9c7f45", "lb_back": "5f7478", "lb_belly": "b39a88",
+    "lb_fish": "a9705c", "lb_red": "8a3f33", "lb_net": "5f6f5c", "lb_net_dark": "46543f", "lb_cork": "a8683c",
     "rs_tank": "a3a49e", "rs_tank_dark": "93948e", "rs_tank_light": "afb0aa",
 })
 
@@ -102,7 +106,12 @@ def top_of(kind):
 def band_list(kind, outside):
     if kind == "lighthouse":
         return [(-99.0, SHORE + 0.5, "rs_plinth"), (SHORE + 0.5, SHORE + 21.0, "rip_white"), (SHORE + 21.0, 99.0, "rip_red")]
-    return [(-99.0, SHORE + 0.6, "rs_plinth"), (SHORE + 0.6, 99.0, outside)]
+    out = [(-99.0, SHORE + 0.6, "rs_plinth"), (SHORE + 0.6, 99.0, outside)]
+    if kind == "cannery":                      # (0.41.43) red boards, a white board under the eaves
+        out = [out[0], (SHORE + 0.6, SHORE + 9.5, outside), (SHORE + 9.5, 99.0, "rr_boards")]
+    elif kind == "nshed2":                     # (the clinic: whitewash over a teal dado)
+        out = [out[0], (SHORE + 0.6, SHORE + 1.5, "rr_wash@teal"), (SHORE + 1.5, 99.0, outside)]
+    return out
 
 
 def use_plaza_helpers():
@@ -123,30 +132,96 @@ def north_decals(rng):
     for name in ("CANNERY", "COLD STORE", "LOCKERS", "OFFICE", "FUEL DEPOT", "PORT CLINIC"):
         w, h, p = R._sign(name, "rw_white", "rx_black", 3 if name in ("CANNERY", "FUEL DEPOT") else 2)
         a.add("n_" + name, w, h, p)
+    a.add("n_LABEL", *label())
+    a.add("n_NET", *net())
     return a
 
 
-def sign(m, name, n, at, a_mid, y, width):
+def label():
+    """(0.41.43) The cannery's own tin label, painted big on its street side and long faded: a cream band between two
+    dark ones, a salmon, the brand."""
+    w, h = 288, 96
+
+    def paint(c):                                  # (a canvas's y runs up)
+        rng = random.Random("label")
+        c.rect(0, 0, w, h, "lb_navy")
+        c.rect(0, 12, w, h - 12, "lb_cream")
+        c.rect(0, 15, w, 17, "lb_gold")
+        c.rect(0, h - 17, w, h - 15, "lb_gold")
+        cx, cy, half = 92, 48, 62
+        for x in range(-half, half):               # the fish: a spindle with a forked tail
+            t = x / half
+            r = int(21 * (1 - abs(t) ** 2.2)) if x < half * 0.62 else int(5 + (t - 0.62) * 48)
+            for y in range(-r, r + 1):
+                if x > half * 0.8 and abs(y) < (t - 0.8) * 60:
+                    continue
+                c.put(cx + x, cy + y, "lb_back" if y > r * 0.35 else ("lb_belly" if y < -r * 0.45 else "lb_fish"))
+        for k in range(26):                         # spots
+            x, y = rng.randrange(-40, 34), rng.randrange(3, 13)
+            c.rect(cx + x, cy + y, cx + x + 2, cy + y + 2, "lb_navy")
+        c.rect(cx - 46, cy + 1, cx - 42, cy + 5, "rw_white")
+        c.rect(cx - 45, cy + 2, cx - 43, cy + 4, "rx_black")
+        for y in range(-12, 13):                    # the gill
+            c.put(cx - 32 - abs(y) // 5, cy + y, "lb_navy")
+        c.rect(cx - 12, cy + 18, cx + 8, cy + 25, "lb_back")
+        c.text(168, 54, "NORTH", "lb_navy", 4)
+        c.text(168, 31, "POINT", "lb_navy", 4)
+        c.text(168, 19, "SALMON", "lb_red", 2)
+        for y in range(h):                          # flaking with the boards it is painted on
+            for x in range(w):
+                if rng.random() < 0.05 or (x % 8 == 0 and rng.random() < 0.55):
+                    c.put(x, y, "clear")
+        for _ in range(46):
+            x, y, n = rng.randrange(w), rng.randrange(h), rng.randrange(3, 13)
+            for j in range(n):
+                for i in range(1 + (j % 3 > 0)):
+                    if x + i < w and y + j < h:
+                        c.put(x + i, y + j, "clear")
+    return w, h, paint
+
+
+def net():
+    """A fishing net hung up to dry, its cork line along the top."""
+    w, h = 96, 64
+
+    def paint(c):
+        c.rect(0, 0, w, h, "clear")
+        for x in range(w):
+            sag = int(5 * math.sin(math.pi * (x % 32) / 32))
+            foot = h - 6 - int(6 * math.sin(x * 0.11) + 3 * math.sin(x * 0.31))
+            for y in range(sag, foot):
+                if (x + y - sag) % 6 == 0 or (x - y + sag) % 6 == 0:
+                    c.put(x, h - 1 - y, "lb_net" if (x + y) % 5 else "lb_net_dark")
+            c.put(x, h - 1 - sag, "lb_net_dark")
+            if x % 8 < 3:
+                c.put(x, h - 1 - sag, "lb_cork")
+                c.put(x, h - 2 - sag, "lb_cork")
+    return w, h, paint
+
+
+def sign(m, name, n, at, a_mid, y, width, mt="decals"):
     u0, v0, u1, v1 = m.decals.regions[name]
     h = width * (v1 - v0) / (u1 - u0)
     if n[2]:
-        flat(m.b, n, at - OZ + n[2] * 0.015, a_mid - OX - width / 2, a_mid - OX + width / 2, y, y + h, "decals", m.d(name))
+        flat(m.b, n, at - OZ + n[2] * 0.015, a_mid - OX - width / 2, a_mid - OX + width / 2, y, y + h, mt, m.d(name))
     else:
-        flat(m.b, n, at - OX + n[0] * 0.015, a_mid - OZ - width / 2, a_mid - OZ + width / 2, y, y + h, "decals", m.d(name))
+        flat(m.b, n, at - OX + n[0] * 0.015, a_mid - OZ - width / 2, a_mid - OZ + width / 2, y, y + h, mt, m.d(name))
 
 
 # ------------------------------------------------------------------------------------------------ pieces
 def rock(m, row):
-    m.box(row["pos"], row["size"], lambda n, mid, q: None if n[1] < -0.7 else ("rs_rock", uv_world(1.0)), yaw=row["yaw"])
+    m.box(row["pos"], row["size"], lambda n, mid, q: None if n[1] < -0.7 else ("rr_moss" if n[1] > 0.7 else "rs_rock", uv_world(1.0)),
+          yaw=row["yaw"])
 
 
 def tanks(m):
     """Each tank (an octagon of two 9 m squares for collision) drawn round: 16 sides, r 4.75, a shallow cone of a roof,
     a rail round its top, a ladder cage up the side, a dark band of pipework at its foot."""
     b = m.b
-    for x, z in TANKS:
+    for (x, z), band in zip(TANKS, ("oxide", "harbour", "butter")):
         c = (x - OX, SHORE + 5.0, z - OZ)
         cyl(b, c, 4.75, 10.0, "rs_tank", "rip_roof", sides=16, caps=(False, True))
+        cyl(b, (c[0], SHORE + 7.5, c[2]), 4.77, 1.0, "rs_tank@" + band, None, sides=16, caps=(False, False))   # (its colour)
         cyl(b, (c[0], SHORE + 10.2, c[2]), 2.4, 0.4, "rip_roof", "rip_roof", sides=12, caps=(False, True))   # the crown
         for k in range(16):                      # the rail round the top: posts
             import math
@@ -288,6 +363,68 @@ def details(m):
     sign(m, "n_PORT CLINIC", (0, 0, 1), -112.0 + 0.15, -113.0, SHORE + 2.75, 2.2)
 
 
+def hang(m, a, b, sag, what):
+    """A line strung overhead from a to b (world), sagging: "lamps" or "flags" on it. Out of reach, nothing to bump into."""
+    n = max(4, int(math.dist(a, b) / 0.9))
+    pts = []
+    for k in range(n + 1):
+        t = k / n
+        p = [a[i] + (b[i] - a[i]) * t for i in range(3)]
+        pts.append((p[0] - OX, p[1] - sag * 4 * t * (1 - t), p[2] - OZ))
+    rng = random.Random(str(a))
+    yaw = math.degrees(math.atan2(b[0] - a[0], b[2] - a[2]))
+    for p, q in zip(pts, pts[1:]):
+        mid = [(p[i] + q[i]) / 2 for i in range(3)]
+        flat_len = math.hypot(q[0] - p[0], q[2] - p[2])
+        m.box((mid[0], mid[1], mid[2]), (0.04, abs(q[1] - p[1]) + 0.04, flat_len), mat("rip_iron"), yaw=yaw, cull=False)
+        if what == "lamps":
+            m.b.group = bake_light.GLOW
+            m.box((mid[0], mid[1] - 0.14, mid[2]), (0.14, 0.2, 0.14), mat("rip_lamp"), yaw=yaw, cull=False)
+            m.b.group = None
+        elif rng.random() < 0.85:                   # (one in seven has blown away)
+            c = rng.choice(("rip_cont_a", "rip_cont_b", "rip_yellow", "rip_white", "rip_white", "rip_cont_c"))
+            drop = rng.choice((0.3, 0.42, 0.5))
+            m.box((mid[0], mid[1] - drop / 2, mid[2]), (0.02, drop, 0.5), mat(c), yaw=yaw, cull=False)
+
+
+def life(m):
+    """(0.41.43, owner: "make the map look a bit more alive in that area") The fish quay's colours and gear: the label on
+    the street side, nets and floats along the walls, lamps over the gates, signal flags and lamps strung over the
+    street. Pictures and things over head height only: nothing here has or needs a collision box."""
+    G = "graffiti"
+    s_wall, e_wall, n_wall, w_wall = -130.0 + 0.15, -96.0 + 0.15, -166.0 - 0.15, -142.0 - 0.15
+    sign(m, "n_LABEL", (0, 0, 1), s_wall, -121.0, SHORE + 1.45, 10.5, G)
+    sign(m, "n_LABEL", (1, 0, 0), e_wall, -161.6, SHORE + 3.6, 7.6, G)
+    for n, at, mid, y in (((0, 0, 1), s_wall, -100.0, 1.9), ((1, 0, 0), e_wall, -150.6, 2.1), ((-1, 0, 0), w_wall, -158.0, 1.9),
+                          ((-1, 0, 0), w_wall, -140.6, 1.9), ((0, 0, -1), n_wall, -131.0, 1.9), ((0, 0, -1), n_wall, -106.0, 1.9),
+                          ((1, 0, 0), -136.0 + 0.15, -120.2, 1.5), ((-1, 0, 0), -150.0 - 0.15, -120.4, 1.5)):
+        sign(m, "n_NET", n, at, mid, SHORE + y, 3.6, G)
+        rng = random.Random(str((at, mid)))
+        for k in range(7):                          # floats on the net's top line
+            a, yy = mid - 1.6 + k * 0.53, SHORE + y + rng.uniform(2.2, 2.45)
+            c = rng.choice(("rip_cont_a", "rip_yellow", "rip_white", "rip_cont_a"))
+            p = (a - OX, yy, at - OZ + n[2] * 0.13) if n[2] else (at - OX + n[0] * 0.13, yy, a - OZ)
+            cyl(m.b, p, 0.12, 0.26, c, c, sides=8)
+    for n, at, mid, y in (((0, 0, 1), s_wall, -134.0, 4.3), ((0, 0, 1), s_wall, -108.0, 4.3), ((1, 0, 0), e_wall, -140.0, 4.3),
+                          ((0, 0, -1), n_wall, -120.0, 4.3), ((0, 0, 1), -118.0 + 0.15, -147.0, 3.0),
+                          ((0, 0, -1), -122.0 - 0.15, -105.6, 3.4), ((0, 0, 1), -114.0 + 0.15, -67.0, 3.0)):   # lamps over the doors
+        def at3(out, up):
+            return (mid - OX, SHORE + y + up, at - OZ + n[2] * out) if n[2] else (at - OX + n[0] * out, SHORE + y + up, mid - OZ)
+        m.box(at3(0.3, 0.2), (0.06, 0.06, 0.6) if n[2] else (0.6, 0.06, 0.06), mat("rip_iron"), cull=False)
+        m.box(at3(0.55, 0.1), (0.5, 0.12, 0.5), mat("rq_corr@teal"), cull=False)
+        m.b.group = bake_light.GLOW
+        m.box(at3(0.55, 0.0), (0.26, 0.1, 0.26), mat("rip_lamp"), cull=False)
+        m.b.group = None
+    for x, z in ((-142.0, -130.0), (-96.0, -130.0), (-96.0, -166.0), (-142.0, -166.0)):          # white corner boards
+        sx, sz = (1 if x > -120 else -1), (1 if z > -150 else -1)
+        m.box((x + sx * 0.17 - OX, SHORE + 5.05, z - sz * 0.05 - OZ), (0.05, 8.9, 0.4), mat("rr_boards"), cull=False)
+        m.box((x - sx * 0.05 - OX, SHORE + 5.05, z + sz * 0.17 - OZ), (0.4, 8.9, 0.05), mat("rr_boards"), cull=False)
+    top = SHORE + 5.0
+    hang(m, (-115.0, SHORE + 7.4, s_wall), (-113.0, top + 0.2, -122.1), 0.5, "flags")
+    hang(m, (-103.0, SHORE + 7.6, s_wall), (-101.0, top + 0.2, -122.1), 0.5, "flags")
+    hang(m, (-130.0, SHORE + 7.2, s_wall), (-116.1, top + 0.1, -121.6), 0.9, "lamps")
+
+
 def build_north(name="north_point"):
     use_plaza_helpers()
     mb.BUILDING_NAME[0] = name
@@ -322,7 +459,7 @@ def build_north(name="north_point"):
         elif kind == "tank":
             pass                                   # (drawn round, below)
         elif kind == "bund":
-            m.box(row["pos"], row["size"], Q.concrete_style)
+            m.box(row["pos"], row["size"], lambda n, mid, q: "rip_yellow" if n[1] > 0.7 else Q.concrete_style(n, mid, q))
         elif kind == "canline":
             canline(m, row)
         elif kind == "cooker":
@@ -342,11 +479,14 @@ def build_north(name="north_point"):
         P.frame(m, o)
     tanks(m)
     details(m)
+    life(m)
     b = m.b
     bake_light.CELL = 3.0
     bake_light.DARK = 0.6
     R.drop_buried(b, mat_info)
+    mb.unfight(b, KIT)
     bake_light.bake(b, [r for r in data["boxes"] if not r["pitch"] and not r["yaw"]])
+    RC.finish(b, name)
     cells = R.riptide_atlas()
     tris = sum(len(f) - 2 for f in b.faces)
     print(f"{name}: {tris} triangles, {len(set('riptide_atlas' if mn in cells else mn for mn in b.mat_names))} materials")
