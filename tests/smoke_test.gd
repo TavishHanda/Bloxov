@@ -3403,7 +3403,9 @@ func _section_hideout_world() -> void:
 	for node: Node in title._main_box.find_children("*", "Button", true, false):
 		if node is Button:
 			title_buttons.append(String((node as Button).text))
-	_check(title_buttons.slice(0, 5) == ["PLAY", "SIGN IN FOR PvP", "OPTIONS", "PRIVACY", "CREDITS"], "main screen: PLAY, SIGN IN, OPTIONS, PRIVACY, CREDITS %s" % str(title_buttons))
+	title_buttons.assign(title_buttons.filter(func(t: String) -> bool: return t != ""))   # (the cards' words are labels)
+	_check(title_buttons.slice(1, 4) == ["OPTIONS", "PRIVACY", "CREDITS"] and title_buttons[0] == title._play_button.text,
+		"main screen: PLAY, OPTIONS, PRIVACY, CREDITS %s" % str(title_buttons))
 	# 0.40.11 (owner: load in instantly): no loading bar; PLAY is up straight away and the shaders build behind it
 	# (headless: nothing to build). The load-times line knows the game is running and the raid is ready.
 	_check(title.ready_to_play and title._play_button.visible and ShaderWarm.is_ready() and ShaderWarm.is_done()
@@ -3411,9 +3413,25 @@ func _section_hideout_world() -> void:
 		and StartupTimes.line().contains("game files") and StartupTimes.line().contains("raid files"),
 		"main screen: PLAY is up straight away, the load-times line has every part")
 	ShaderWarm.skip_hideout()   # (nothing running headless: does nothing)
-	# 0.40.62: SIGN IN on the main screen ends at PvP's sign-in in the hideout.
-	_check(title._account_row.visible == GameSettings.pvp_stash_on() and TitleScreen.account_wish == "",
-		"main screen: the sign-in row shows when PvP is on")
+	# 0.41.48: PvE or PvP: a new player picks a card first; the pick is kept, and PvP ends at its sign-in in the hideout.
+	_check(title._modes.visible == GameSettings.pvp_stash_on() and TitleScreen.account_wish == "",
+		"main screen: the PvE and PvP cards show when PvP is on")
+	var had_forced := GameSettings.pvp_stash_forced
+	var had_mode := GameSettings.play_mode
+	GameSettings.pvp_stash_forced = true
+	GameSettings.play_mode = ""
+	title._show_pick()
+	_check(title._play_button.disabled and title._play_button.text == "PICK PvE OR PvP" and title.cards.size() == 2,
+		"main screen: a new player picks PvE or PvP before PLAY")
+	(title.cards[Profile.ONLINE] as ModeCard).pressed.emit()
+	_check(not title._play_button.disabled and title._play_button.text == "PLAY PvP" and title.cards[Profile.ONLINE].button_pressed
+		and not title.cards[Profile.SOLO].button_pressed, "main screen: the PvP card makes it PLAY PvP")
+	(title.cards[Profile.SOLO] as ModeCard).pressed.emit()
+	_check(title._play_button.text == "PLAY PvE" and title.cards[Profile.SOLO].button_pressed and not title.cards[Profile.ONLINE].button_pressed
+		and GameSettings.from_text(GameSettings.save_text()).get_value("online", "play_mode", "") == Profile.SOLO,
+		"main screen: the PvE card switches it, and the pick is saved")
+	GameSettings.pvp_stash_forced = had_forced
+	GameSettings.set_play_mode(had_mode)
 	# 0.21.15: the dusk town behind it fills the screen and drifts (0.21.20: in a shader, so it's smooth).
 	var title_bg := title._background
 	var screen := title.get_viewport().get_visible_rect().size
@@ -5558,7 +5576,8 @@ func _section_stash_modes() -> void:
 	# 0.40.62: SIGN IN on the main screen, arriving from a PvE stash.
 	hideout.switch_mode(Profile.SOLO)
 	hideout.sign_in_from_title("account")
-	_check(Profile.mode == Profile.ONLINE and hideout.signin_panel.visible, "the main screen's SIGN IN opens PvP's sign-in")
+	_check(Profile.mode == Profile.ONLINE and hideout.signin_panel.visible, "PLAY PvP on the main screen opens PvP's sign-in")
+	_check(GameSettings.play_mode == Profile.ONLINE, "...and the main screen will open on PvP next time")
 	# CREATE ACCOUNT has its own page with a confirm box (owner, 2026-11-07); passwords that differ aren't sent.
 	(hideout.signin_panel.find_child("SignUp", true, false) as Button).pressed.emit()
 	await process_frame

@@ -45,6 +45,9 @@ the game sends a Web API ticket (identity `bloxov`) through the `_account` RPC (
 `steam_link`, `steam_unlink`); the Stash API checks it with Steam (`server/src/api.js`, env `STEAM_WEB_API_KEY` +
 `STEAM_APP_ID` on Heroku; unset = `steam_off`) and keeps the Steam ID in `credentials` (kind `steam`). Steam Cloud
 holds the PvE save (`Profile._write` / `load_profile`).
+The main screen (0.41.48; the web skips it) asks PvE or PvP: `scripts/mode_card.gd` in `title_screen.gd`, the last mode in
+`GameSettings.play_mode` (`Hideout.switch_mode` keeps it too). PLAY PvP sets `TitleScreen.account_wish`: a remembered
+session resumes, else Steam sign-in when Steam runs, else the sign-in panel. Pictures: `tools/title_view.gd`.
 
 ## Coming back to a raid (0.40.63)
 The server keeps a dropped PvP player's place for `Network.RECONNECT_TIME` (3 min). `_away` = the connection is gone,
