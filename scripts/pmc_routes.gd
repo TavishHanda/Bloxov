@@ -8,7 +8,7 @@ extends RefCounted
 
 const ROUTES := {
 	"Bloxov Frontlines": [
-		{"name": "West edge", "points": [[-161, 15], [-165, 40, "Waterfall"], [-160, 0], [-149, -43, "Shops"], [-150, -80],
+		{"name": "West edge", "points": [[-167, -30], [-160, 0], [-165, 40, "Waterfall"], [-160, 0], [-149, -43, "Shops"], [-150, -80],
 			[-155, -112, "School"]], "extract": "TownRoad"},
 		{"name": "Big houses", "points": [[-161, -161], [-136, -147, "BigHouse1"], [-118, -150], [-99, -133, "BigHouse2"],
 			[-80, -150], [-64, -136, "BigHouse3"]], "extract": "MillLane"},
@@ -60,7 +60,7 @@ const ROUTES := {
 			[-60, -111, "Depot"]], "extract": "Cove"},
 		{"name": "Bow to quay", "points": [[71, -92], [47, -91, "BowStore"], [-42, -25, "Depot"],
 			[-49, 16, "Offices"], [-75, 14, "Offices"]], "extract": "RoadOut"},
-		{"name": "Crew decks", "points": [[73, 44], [47, 46, "Deck"], [49, 77, "ShipArmory"],
+		{"name": "Crew decks", "points": [[73, 44], [47, 46, "Deck"], [49, 77, "SickBay"],
 			[49, 89, "Galley"], [39, 102, "Crew"]], "extract": "Boathouse"},
 		{"name": "Stern to quay", "points": [[73, 44], [47, 46, "Deck"], [51, 13, "Workshop"],
 			[-45, 104, "Depot"], [-58, 111, "Offices"]], "extract": "Boathouse"},
@@ -90,15 +90,15 @@ const ROUTES := {
 			[131, -144, "Warehouse"]], "extract": "ServiceGate"},
 		{"name": "Backlot", "points": [[50, -154], [48, -171, "Yard"], [80, -125, "Checkpoint"], [96, -119, "Offices"],
 			[103, -137, "Checkpoint"], [131, -144, "Warehouse"]], "extract": "ServiceGate"},
-		{"name": "Back lane", "points": [[50, -154], [102, -168, "Yard"], [112, -118, "Warehouse"], [98, -105, "Workshop"],
+		{"name": "Back lane", "points": [[50, -154], [102, -168], [112, -118, "Warehouse"], [98, -105, "Workshop"],
 			[133, -103, "Offices"]], "extract": "ServiceGate"},
-		{"name": "The Works", "points": [[-74, -158], [-58, -167, "Yard"], [-31, -156, "Tunnel"], [-12, -125, "ControlRoom"],
+		{"name": "The Works", "points": [[-74, -158], [-58, -167], [-31, -156, "Tunnel"], [-12, -125, "ControlRoom"],
 			[-20, -110, "Tunnel"]], "extract": "StaffTunnel"},
 		{"name": "North fence", "points": [[-74, -158], [-126, -172, "Yard"], [-165, -74, "Hotel"], [-156, -25, "Hotel"],
 			[-145, -34, "Snacks"]], "extract": "BusLot"},
 		{"name": "Hotel north", "points": [[-174, -153], [-165, -74, "Hotel"], [-156, -25, "Hotel"], [-167, -38, "Hotel"],
 			[-117, -2, "Garage"]], "extract": "BusLot"},
-		{"name": "Fence to tunnel", "points": [[-174, -153], [-126, -172, "Yard"], [-58, -167, "Yard"], [-31, -156, "Tunnel"],
+		{"name": "Fence to tunnel", "points": [[-174, -153], [-126, -172, "Yard"], [-58, -167], [-31, -156, "Tunnel"],
 			[-12, -125, "ControlRoom"]], "extract": "StaffTunnel"},
 	],
 }
