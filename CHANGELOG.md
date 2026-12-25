@@ -9,7 +9,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 
 ## 0.41.45 (Faces of Riptide)
 The owner (2026-12-25): make Riptide's enemies "a bit more different", with "special voices"; saw the looks and heard the
-voices first ("The new people look good"), then "make sure the models are polished". Net version 74.
+voices first ("The new people look good"), then "make sure the models are polished". Net version 75.
 - **Raijin** is black and purple with a demon mask, gold horns and a ring of storm drums on his back.
 - **Ace** wears a red flight jacket and helmet, a dark visor and a long white scarf, with a spade on his back.
 - **Orbit** wears a cream coat and a black helmet with one big green eye, and carries a radio pack with an antenna.
@@ -22,6 +22,21 @@ voices first ("The new people look good"), then "make sure the models are polish
 - Health, aim, how they fight and where bullets hit are unchanged. Drums, scarf and antenna don't stop bullets.
 - For devs: `make_character.py` `settle` and `UV_INSET` stop flickering faces and coloured dashes along edges (only the six
   models in `SETTLED`); `Scav.kneel_model`; `tools/enemy_pose_sheet.gd`, `riptide_crew_view.gd`, `gen_boss_portraits.gd`.
+
+## 0.41.43 (Fresh Paint)
+The owner's notes on how the maps look (2026-12-24): "I think we just need to add a little bit more variety if possible to like
+some places where the color scheme is like too similar."
+- **Frontlines' church and bell tower no longer flicker.** Pieces of floor and wall lay in exactly the same plane; every building
+  is now checked for that when it is built, and the ones that did are set 4 mm apart.
+- **Real stained glass** in the church's windows: leaded panes, borders and medallions that glow from the inside.
+- **Furniture stands against its wall:** the grocery's kitchen cabinet and about 70 other containers stood up to 40 cm off theirs.
+- **Riptide's port has a dozen kinds of ground** instead of one: asphalt streets, old stone round the cannery, brick by the clinic and
+  Harbor Tower, a timber wharf, rails under the trains, painted bays, repairs, oil and weeds.
+- **Riptide's buildings have their own colours:** red boards and a salmon label on the cannery, an ochre net store, a whitewashed
+  clinic, painted sheds, tin, felt and gravel roofs, nets, signal flags and lamps on the north street.
+- **More variety on Frontlines and in the park:** stone, roofs, wallpaper and sheet metal differ from house to house, the park's
+  buildings each have their own roof, and its lawns have dry, dark and trodden patches.
+- `config/net_version` 74: moved containers and a few hitboxes on Frontlines.
 
 ## 0.41.42 (Quest cards)
 The owner (2026-12-25): the record and quests screen "looks super ugly... make it a bit nicer, like the other ones".

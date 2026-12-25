@@ -938,6 +938,7 @@ def build(name):
     STYLES.clear()
     STYLES.update(park_props.STYLES)
     import park_shapes
+    import park_colours                            # (each building's roof and walls)
     import park_shops                              # (art step 2: shops, kiosks, carts, booths everywhere)
     STYLES.update(park_shops.STYLES)
     import park_cover                              # (park cover round: the lawns' park furniture)
@@ -975,6 +976,7 @@ def build(name):
         park_shapes.add_details(m, first)
     b = m.b
     drop_buried(b, {})
+    park_colours.paint(b, m, name)
     if name in ("park_outside_w", "park_outside_e"):
         # the west and east land overlap the north and south land at the corners, in one plane (it flickered from
         # the towers): these two sit 1.2 cm lower
@@ -983,6 +985,7 @@ def build(name):
         b.colors = [[(1.0, 1.0, 1.0)] * len(f) for f in b.faces]
     else:
         bake(m)
+        mb.tint(b, name, K.KIT)                    # (the buildings' tints and slow ageing)
         for ib in interiors.values():
             bake(m, ib)
     cells = K.park_atlas()

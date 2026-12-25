@@ -116,7 +116,12 @@ def share_stopped(t, row, rng, lines=300):
     return stopped / lines
 
 
-def overhead(rows, tris, normals):
+# (0.41.43) A model's smallest part overhead that is worth a hitbox, metres: the cannery's signal flags, lamps, floats and
+# corner boards on the north point are for looks and must not stop a shot.
+LEAST = {"north_point": 1.2}
+
+
+def overhead(rows, tris, normals, least=park_shapes.DETAIL):
     """What hangs over your head and has no box at all (beams, braces, pipes): its big parts, for shots. Nothing lower
     than HEAD_ROOM over a floor, so nobody's way gets narrower, and never a stair's drawn steps."""
     solid = [r for r in rows if r["solid"]]
@@ -149,7 +154,7 @@ def overhead(rows, tris, normals):
     for ids in parts.values():
         p = tris[ids].reshape(-1, 3)
         low, a, b = p[:, 1].min(), p.min(0), p.max(0)
-        if np.linalg.norm(b - a) < park_shapes.DETAIL:
+        if np.linalg.norm(b - a) < least or least > park_shapes.DETAIL and np.sort(b - a)[1] < 0.55:
             continue
         clear = True
         for r in flat:
@@ -260,7 +265,7 @@ def fit(name, cells):
         note[how] += 1
         note["tris"] += len(t)
         shapes[park_shapes.key(r)] = {"how": how, "mesh": park_shapes._pack(t, r["pos"])}
-    t = overhead(rows, tris[owner < 0], normals[owner < 0])
+    t = overhead(rows, tris[owner < 0], normals[owner < 0], LEAST.get(name, park_shapes.DETAIL))
     if len(t):
         shapes["overhead"] = {"how": "solid", "mesh": park_shapes._pack(t, (0.0, 0.0, 0.0))}
         print("  overhead: %d triangles" % len(t))
