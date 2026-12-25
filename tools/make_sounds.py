@@ -13,12 +13,13 @@ OUT = Path(__file__).resolve().parent.parent / "audio"
 # Remade at full quality (0.40.42): tools/make_hifi_sounds.py owns these files now, so this script writes its versions to
 # art_source/sounds/, which the remakes are built on.
 REMADE = {"shot.wav", "shot_pistol.wav", "shot_wasp.wav", "shot_mauler.wav", "shot_lancer.wav", "explosion.wav",
-          "glass.wav", "hurt.wav", "hit.wav", "headshot.wav", "kill.wav"}
+          "glass.wav", "hurt.wav"}
 # Replaced by Bloxov's own (0.41.41): tools/make_bloxov_sounds.py owns these files, so this script leaves them alone.
 CUSTOM = {"empty.wav", "sell.wav", "ui/equip.wav", "ui/buy.wav", "ui/box.wav", "ui/start.wav", "ui/extracted.wav",
           "ui/died.wav", "ui/repair.wav", "world/armor_hit.wav", "world/gear_break.wav", "world/key_break.wav",
           "world/grenade_bounce.wav", "world/impact_metal.wav", "world/unlock.wav", "world/alarm.wav", "world/power_on.wav",
-          "world/pet_beep.wav"}
+          "world/pet_beep.wav", "world/pet_hum.wav", "world/locked.wav", "alert.wav",
+          "hit.wav", "headshot.wav", "kill.wav", "ui/beep.wav", "ui/beep_last.wav"}
 BEFORE = OUT.parent / "art_source" / "sounds"
 random.seed(1)
 
