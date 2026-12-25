@@ -9659,7 +9659,7 @@ func _section_riptide() -> void:
 	_check(boss_looks.boss[1] == "bon" and ["boss_raijin", "boss_ace", "boss_orbit"].all(func(who: String) -> bool:
 			return boss_looks[who][0] != boss_looks.boss[0] and boss_looks[who][1] != "bon" and boss_looks[who][3]),
 		"Raijin, Ace and Orbit have their own bodies, outfits and voices (%s)" % [boss_looks])
-	# (0.41.45) Every callout of Riptide's own voices is there, three takes each, and the guards have a puppet of their own.
+	# (0.41.48) Every callout of Riptide's own voices is there, three takes each, and the guards have a puppet of their own.
 	var unsaid := []
 	var speakers := {"raijin": "boss_raijin", "ace": "boss_ace", "orbit": "boss_orbit", "soldier": "trooper"}
 	for who: String in speakers:
