@@ -90,6 +90,7 @@ func _come_back(back: Dictionary) -> void:
 	_kit_worth = int(back.get("worth", _kit_worth))
 	Quests.raid_kills = back.get("kills", [])
 	Quests.raid_marks = back.get("marks", [])
+	Quests.raid_day = int(back.get("day", Quests.raid_day))
 	player.health.current = clampi(int(back.get("health", player.health.max_health)), 1, player.health.max_health)
 	if back.has("time_left"):
 		time_left = back["time_left"]
