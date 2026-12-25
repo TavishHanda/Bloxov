@@ -108,7 +108,7 @@ func _input(event: InputEvent) -> void:
 			if moved.length() >= size.y * TouchControls.LOOK_JUMP:
 				return
 			var turn := moved * 720.0 / maxf(size.y, 1.0) * Player.TOUCH_LOOK * GameSettings.sensitivity
-			walker.look(turn.x, turn.y)
+			walker.look(turn.x, turn.y * Player.look_up_sign())
 
 
 func _finger_down(index: int, pos: Vector2) -> void:

@@ -17,7 +17,7 @@ extends SceneTree
 
 ## Every section, in the order they run.
 const SECTIONS: Array[String] = [
-	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam",
+	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam", "comfort",
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "map_holes", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
@@ -3523,17 +3523,17 @@ func _section_hideout_world() -> void:
 	Input.action_release("jump")
 	await physics_frame
 	_check(not walker.is_prone and not walker.is_crouching, "and jump stands you back up")
-	# The campfire (0.41.20): its sofas face it, and a body (0.35 m round) can walk from the war table round the fire,
+	# The lounge (0.41.26): its sofas face the low table, and a body (0.35 m round) can walk from the war table round it,
 	# to each sofa and on into every tunnel without a piece of furniture in the way.
 	var glow := world.get_node("Level/Glow")
-	var pit: Vector3 = glow.fires[0]
+	var low_table: Vector3 = glow.stay_lit[0]
 	var turned_away: Array[String] = []
 	for k in range(27, 33):
 		var sofa_seat: Node3D = world.get_node("Level/Seats/Seat%d" % k)
-		var to_fire := (pit - sofa_seat.position) * Vector3(1, 0, 1)
-		if to_fire.length() > 4.0 or (-sofa_seat.basis.z).dot(to_fire.normalized()) < 0.8:
+		var to_table := (low_table - sofa_seat.position) * Vector3(1, 0, 1)
+		if to_table.length() > 4.0 or (-sofa_seat.basis.z).dot(to_table.normalized()) < 0.8:
 			turned_away.append(str(k))
-	_check(turned_away.is_empty() and glow.flames == null, "the six sofa seats look at the campfire %s, nothing drawn on a headless run" % str(turned_away))
+	_check(turned_away.is_empty() and glow.get_child_count() == 0, "the six sofa seats look at the low table %s, nothing drawn on a headless run" % str(turned_away))
 	var hall_map := NavigationServer3D.map_create()
 	NavigationServer3D.map_set_cell_size(hall_map, HideoutCrew.NAV.cell_size)
 	NavigationServer3D.map_set_cell_height(hall_map, HideoutCrew.NAV.cell_height)
@@ -3546,11 +3546,11 @@ func _section_hideout_world() -> void:
 	var space := world.get_world_3d().direct_space_state
 	var body_shape := SphereShape3D.new()
 	body_shape.radius = 0.3
-	var fire_ring: Array[Vector3] = []
+	var table_ring: Array[Vector3] = []
 	for k in 8:
-		fire_ring.append(pit * Vector3(1, 0, 1) + Vector3(cos(k * TAU / 8.0), 0, sin(k * TAU / 8.0)) * 1.8)
+		table_ring.append(low_table * Vector3(1, 0, 1) + Vector3(cos(k * TAU / 8.0), 0, sin(k * TAU / 8.0)) * 1.8)
 	var ways: Array[Vector3] = [Vector3(-14, 0, 0), Vector3(14, 0, 0), Vector3(0, 0, 14.5), Vector3(9.2, 0, -9.2)]
-	for to: Vector3 in fire_ring + ways:
+	for to: Vector3 in table_ring + ways:
 		var walk := NavigationServer3D.map_get_path(hall_map, spawn - world.global_position, to, true)
 		var ends := Vector3.INF if walk.is_empty() else walk[-1] - to
 		if Vector2(ends.x, ends.z).length() > 0.7:
@@ -3568,7 +3568,7 @@ func _section_hideout_world() -> void:
 				break
 	NavigationServer3D.free_rid(hall_floor)
 	NavigationServer3D.free_rid(hall_map)
-	_check(no_way.is_empty(), "you can walk round the campfire and on to every tunnel %s" % str(no_way))
+	_check(no_way.is_empty(), "you can walk round the low table and on to every tunnel %s" % str(no_way))
 	# The corner pillars (0.28.3, owner: "i wanna make sure we can get behind them"): open floor behind each.
 	var behind_bad: Array[String] = []
 	for p: Vector2 in [Vector2(7.4, 7.4), Vector2(-8.4, -9.4)]:
@@ -3743,8 +3743,14 @@ func _section_hideout_world() -> void:
 	_check(not shop.visible and world.menu_open(), "STASH & GEAR goes to the stash screen")
 	_check(world.menu._top_row.get_child(0).name == "BackToHideout", "the way back to the hideout is first on the top bar")
 	var top: HBoxContainer = world.menu._top_row
-	_check((top.get_child(top.get_child_count() - 1) as Button).text == "START RAID" and top.get_child(1).name == "Money",
-		"the top bar: back, money ... START RAID last")
+	_check((top.get_child(top.get_child_count() - 1) as Button).text == "START RAID", "START RAID is last on the top bar")
+	var bar_order: Array[int] = []
+	for part: Control in [world.menu._menu_button, world.menu._money_label, world.menu._shop_button, world.menu._traders_button,
+			world.menu.character_button, world.menu._free_kit_button, world.menu._map_button, world.menu._raid_button]:
+		bar_order.append(part.get_index())
+	var in_order := bar_order.duplicate()
+	in_order.sort()
+	_check(bar_order == in_order, "the top bar: menu, money, shop, then traders and character, then the raid's buttons %s" % [bar_order])
 	_check(world.menu.screen.find_child("Worth", true, false) != null, "the stash shows what it's worth")
 	# Phones (0.21.10): every screen you'd walk to has a tab on the menu.
 	var menu_node = world.menu
@@ -3942,6 +3948,16 @@ func _section_hideout_world() -> void:
 	var who := Characters.character_of_look(sent, Operators.SLOTS.size())
 	_check(who == [playing, second_skin] and sent.ends_with(Characters.net_tag(Profile.characters)),
 		"your character and skin go online in your look's tag (%s)" % sent)
+	_check(not char_screen._offer.visible, "no BUY card on a skin you own")
+	for option: String in Characters.SKINS[playing]:   # (0.41.24: a shop skin tried on has BUY, which opens the shop at it)
+		if WalletRules.skin_locked(playing, option, Characters.owned_skins()):
+			char_screen.pick_skin(option)
+			_check(char_screen._offer.visible and Characters.skin_of(Profile.characters, playing) != option, "a locked skin is only tried on, with a BUY card")
+			var shop_was: Node = char_screen.hideout
+			(char_screen.find_child("BuySkin", true, false) as Button).pressed.emit()
+			_check(shop_was.shop_screen.visible and shop_was.shop_screen.tab == "skins", "BUY goes to the SHOP's skins")
+			shop_was.show_screen("characters")
+			break
 	char_screen.pick_skin(Characters.SKINS[playing][0])
 	world.menu.change_look(look_before)
 	world.close_menu()
@@ -4580,8 +4596,8 @@ func _section_hideout() -> void:
 	# 0.40.72 (owner: the SHOP apart from the game buttons): money and SHOP, the gap, then everything about playing.
 	var top: Node = hideout._traders_button.get_parent()
 	var gap_at := 0
-	for item: Node in top.get_children():
-		if item is Control and (item as Control).size_flags_horizontal == Control.SIZE_EXPAND_FILL:
+	for item: Node in top.get_children():   # (the first of its two gaps since 0.41.24)
+		if gap_at == 0 and item is Control and (item as Control).size_flags_horizontal == Control.SIZE_EXPAND_FILL:
 			gap_at = item.get_index()
 	_check(hideout._shop_button.get_index() < gap_at and hideout._traders_button.get_index() > gap_at
 		and hideout._raid_button.get_index() > gap_at, "SHOP sits with the money, the game buttons across the gap")
@@ -5029,6 +5045,27 @@ func _section_hideout() -> void:
 	_check(Profile.stash.stacks.all(func(s: ItemStack) -> bool: return s.id != won or not s.found), "a gambled valuable isn't found in raid")
 	hideout.box_opening.close()
 	# Online the box rattles until the server answers: an answer opens it, a refusal closes it, silence gives up.
+	# (0.41.24) a press skips to the prize; not the second half of the double click that bought it
+	hideout.box_opening.start("gun_box", "ak")
+	hideout.box_opening.skip()
+	_check(hideout.box_opening._open_time < 0.0, "a press right as the box comes up doesn't skip it")
+	hideout.box_opening._process(BoxOpening.SKIP_FROM + 0.01)
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	hideout.box_opening._gui_input(press)
+	hideout.box_opening._process(BoxOpening.RISE_AT + 0.01)
+	_check(hideout.box_opening._words.visible and hideout.box_opening._name.text == ItemDB.display_name("ak"), "a second press skips to what was inside")
+	hideout.box_opening.close()
+	hideout.box_opening.start("loot_box")
+	hideout.box_opening._process(BoxOpening.SKIP_FROM + 0.01)
+	hideout.box_opening.skip()
+	hideout.box_opening._process(0.01)
+	_check(hideout.box_opening._open_time < 0.0, "a PvP box can't be skipped open before the server answers")
+	hideout.box_opening.reveal("scrap")
+	hideout.box_opening._process(0.01)
+	_check(hideout.box_opening._open_time >= 0.0, "...but then it opens at once")
+	hideout.box_opening.close()
 	hideout.box_opening.start("gun_box")
 	hideout.box_opening._process(BoxOpening.RATTLE + 0.5)
 	_check(hideout.box_opening._open_time < 0.0, "a PvP box stays shut until the server says what was in it")
@@ -5334,6 +5371,24 @@ func _section_stash_modes() -> void:
 		"picking Riptide on it sets the raid's map, and START RAID shows it (%s)" % hideout._raid_button.text)
 	(hideout.map_select.get_node("Map0") as Button).pressed.emit()
 	_check(hideout._raid_button.text.ends_with(": FRONTLINES"), "and back to Frontlines")
+	# (0.41.24) the war table's own button: signed out in PvP it says so, solo it starts a raid (asking first)
+	var war: MapSelect = hideout.map_select
+	_check(war._go.text == "SIGN IN TO QUEUE" and war._go.pressed.get_connections().size() > 0, "the war table has a queue button, which needs signing in (%s)" % war._go.text)
+	hideout.signin_panel.visible = false
+	war._go.pressed.emit()
+	_check(hideout.signin_panel.visible and not war.visible, "pressing it signed out opens the sign-in panel")
+	hideout.open_map_select()
+	Profile.mode = Profile.SOLO
+	hideout._update_map_go()
+	_check(war._go.text == "START RAID" and not war._go.disabled, "in PvE it says START RAID")
+	war._go.pressed.emit()
+	_check(hideout.gear_warning.visible and hideout.gear_warning.get_index() > war.get_index(), "and it asks before leaving, over the map")
+	hideout.close_gear_warning()
+	Profile.mode = Profile.ONLINE
+	for info: Dictionary in MapSelect.INFO:
+		for boss: Array in info["bosses"]:
+			_check(ResourceLoader.exists(MapSelect.PORTRAIT % boss[1]), "%s has a picture on the war table" % boss[0])
+	_check(MapSelect.INFO.size() == RaidMap.MAPS.size(), "every raid map has its file on the war table")
 	hideout._signin_note.text = "Connecting..."
 	hideout._on_connect_failed("Couldn't reach the server.")
 	_check(hideout._signin_note.text == "Couldn't reach the server.", "signing in with the server away says so on the sign-in panel")
@@ -7169,8 +7224,18 @@ func _section_crafting() -> void:
 	hideout.open_craft()
 	(hideout.craft_screen.find_child("LockerButton", true, false) as Button).pressed.emit()
 	_check(hideout.current_screen() == "locker", "the workbench's MATERIALS LOCKER button opens the locker")
-	_check(hideout.store_materials() == 0 and not hideout.buy_locker() and not Profile.locker.owned,
-		"nothing goes in before it's bought, and it can't be bought short of the money")
+	_check(not hideout.buy_locker() and not Profile.locker.owned, "it can't be bought short of the money")
+	# (0.41.29, owner's pick) 10 of each for free, stored from the workbench itself
+	Profile.stash.add("bolts", 30)
+	hideout.open_craft()
+	(hideout.craft_screen.find_child("StoreButton", true, false) as Button).pressed.emit()
+	_check(Profile.locker.count("bolts") == MaterialLocker.FREE_EACH and Profile.stash.count_of("bolts") == held_bolts + 30 - MaterialLocker.FREE_EACH,
+		"the workbench stores %d of each for free (%d)" % [MaterialLocker.FREE_EACH, Profile.locker.count("bolts")])
+	_check(MaterialLocker.from_data(Profile.locker.to_data()).count("bolts") == MaterialLocker.FREE_EACH, "and they're saved without the locker")
+	for id: String in MaterialLocker.ITEMS:
+		hideout.take_material(id, MaterialLocker.MAX_EACH)
+	Profile.stash.take("bolts", 30)
+	hideout.open_locker()
 	Profile.money = MaterialLocker.PRICE + 5
 	(hideout.locker_screen.find_child("BuyButton", true, false) as Button).pressed.emit()
 	_check(Profile.locker.owned and Profile.money == 5, "BUY takes $150,000")
@@ -7196,8 +7261,8 @@ func _section_crafting() -> void:
 	var again := MaterialLocker.from_data(saved.get("locker"))
 	_check(again.owned and again.count("bolts") == MaterialLocker.MAX_EACH - 2, "the locker is saved")
 	_check(MaterialLocker.from_data({"owned": true, "items": [{"id": "bolts", "count": 999}, {"id": "gold_bar", "count": 1}]}).count("bolts") == MaterialLocker.MAX_EACH
-		and MaterialLocker.from_data({"owned": false, "items": [{"id": "bolts", "count": 5}]}).total() == 0,
-		"a saved locker is cleaned: %d of each at most, materials only, empty until bought" % MaterialLocker.MAX_EACH)
+		and MaterialLocker.from_data({"owned": false, "items": [{"id": "bolts", "count": 25}]}).total() == MaterialLocker.FREE_EACH,
+		"a saved locker is cleaned: %d of each at most, materials only, 10 of each until bought" % MaterialLocker.MAX_EACH)
 	hideout.take_material("bolts", MaterialLocker.MAX_EACH)
 	_check(Profile.locker.count("bolts") == 0 and Profile.stash.count_of("bolts") == MaterialLocker.MAX_EACH - 2, "TAKE ALL puts them back in the stash")
 	var found_locker := MaterialLocker.new()
@@ -12090,6 +12155,15 @@ func _section_hud() -> void:
 		and map_hud.layer_at(Vector3(48, -18, 0)).get("name") == "SITE ZERO" and map_hud.layer_at(Vector3(48, 4, 0)).is_empty()
 		and map_hud.layer_at(Vector3(-20, -4, 0)).is_empty(), "Riptide: the hold, the engine deck and Site Zero are found by where and how deep you are")
 	map_hud.data = {"offset": -175.0, "size": 350.0, "layers": MapHUD.LAYERS["Bloxov Frontlines"]}
+	for place: String in MapHUD.LAYERS:   # (0.41.24: each has a floor plan, and its names and stairs are inside it)
+		for layer: Dictionary in MapHUD.LAYERS[place]:
+			var r: Array = layer["rect"]
+			var plan := load(MapHUD.PLANS % MapHUD.plan_id(layer)) as Texture2D
+			_check(plan != null and plan.get_size() == Vector2(r[2] - r[0], r[3] - r[1]) * 4.0, "%s has its floor plan" % layer["name"])
+			for spot: Array in layer["labels"] + layer["ups"]:
+				_check(spot[1] > r[0] and spot[1] < r[2] and spot[2] > r[1] and spot[2] < r[3], "%s: %s is on the plan" % [layer["name"], spot[0]])
+	_check(map_hud.view_rect({}).size.x == map_hud._size() and map_hud.view_rect(MapHUD.LAYERS["The Park"][0]).size.x < 160.0,
+		"the map closes in on the underground place you're in")
 	_check(map_hud.layer_at(Vector3(-75, -3.5, -20)).get("name") == "BUNKER" and map_hud.layer_at(Vector3(-75, 0, -20)).is_empty(),
 		"Frontlines: the bunker under the town hall, not the hall above it")
 	var was_at := player.global_position
@@ -14329,6 +14403,96 @@ func _section_cover() -> void:
 	_check(chased and chase_shots[0] > 0 and closest < 3.5,
 		"in range it chases you while shooting, all the way in (%d shots, got to %.1f m)" % [chase_shots[0], closest])
 	chaser.queue_free()
+
+
+func _section_comfort() -> void:
+	# Comfort and control options (0.41.28): each does what it says, and off is how the game always was.
+	var gun := player.gun
+	player.teleport_to(START_SPOT)
+	player.rotation.y = PI
+	gun.in_mag = gun.mag_size
+	await create_timer(0.8).timeout
+	_check(is_equal_approx(player.look_speed(), GameSettings.sensitivity), "from the hip the look speed is the sensitivity")
+	GameSettings.aim_sensitivity = 0.5
+	gun.aim = 1.0
+	_check(is_equal_approx(player.look_speed(), GameSettings.sensitivity * 0.5 * player.camera.fov / player.base_fov), "aimed, the aim sensitivity counts too")
+	gun.aim = 0.0
+	GameSettings.aim_sensitivity = 1.0
+	GameSettings.invert_y = true
+	_check(Player.look_up_sign() < 0.0, "inverted, up looks down")
+	GameSettings.invert_y = false
+	# Tap to sprint: one tap keeps you sprinting until you stop going forward.
+	GameSettings.sprint_toggle = true
+	Input.action_press("move_forward")
+	await create_timer(0.2).timeout
+	await _press_physics("sprint")
+	await create_timer(0.4).timeout
+	_check(player.is_sprinting(), "tap to sprint: one tap keeps sprinting")
+	_check(player._sprint_fov > 0.5, "the view widens while sprinting")
+	GameSettings.camera_motion = false
+	await create_timer(1.2).timeout
+	_check(player.is_sprinting() and player._sprint_fov < 0.2 and player._cam_bob.length() < 0.002, "camera motion off: no wider view and no head bob")
+	GameSettings.camera_motion = true
+	Input.action_release("move_forward")
+	await create_timer(0.2).timeout
+	Input.action_press("move_forward")
+	await create_timer(0.2).timeout
+	_check(not player.is_sprinting(), "stopping ends the sprint")
+	GameSettings.sprint_toggle = false
+	# Firing wins over a held sprint (owner OK'd 2026-12-25), after the usual raise.
+	player.teleport_to(START_SPOT)
+	Input.action_press("sprint")
+	await create_timer(0.4).timeout
+	_check(player.is_sprinting(), "sprinting with the key held")
+	TouchInput.test_playing = true
+	await _frames(3)
+	var before := gun.in_mag
+	Input.action_press("shoot")
+	await create_timer(0.1).timeout
+	_check(not player.is_sprinting() and gun.in_mag == before, "firing stops the sprint, and the gun comes up first")
+	await create_timer(gun.raise_time + 0.25).timeout
+	_check(gun.in_mag < before, "then it shoots")
+	Input.action_release("shoot")
+	await create_timer(0.3).timeout
+	_check(player.is_sprinting(), "letting go, the sprint picks up again")
+	Input.action_release("sprint")
+	Input.action_release("move_forward")
+	await create_timer(0.5).timeout
+	# An early click with a semi-auto counts once the gun is ready, and only once.
+	var was_auto := gun.auto
+	gun.auto = false
+	gun._cooldown = 0.08
+	var loaded := gun.in_mag
+	await _press("shoot")
+	_check(gun.in_mag == loaded, "an early click doesn't beat the gun's rate")
+	await create_timer(0.4).timeout
+	_check(gun.in_mag == loaded - 1, "the early click fires once when the gun is ready")
+	gun._cooldown = 0.5
+	await _press("shoot")
+	await create_timer(0.7).timeout
+	_check(gun.in_mag == loaded - 1, "a click far too early is forgotten")
+	gun.auto = was_auto
+	# Tap to aim.
+	GameSettings.aim_toggle = true
+	await _press("aim")
+	await create_timer(0.3).timeout
+	_check(gun.wants_aim(), "tap to aim: one tap stays aimed")
+	await _press("aim")
+	await create_timer(0.1).timeout
+	_check(not gun.wants_aim(), "a second tap stops")
+	GameSettings.aim_toggle = false
+	TouchInput.test_playing = false
+	gun.in_mag = gun.mag_size
+	player.teleport_to(START_SPOT)
+	player.rotation.y = 0.0
+
+
+## Taps an action long enough for the physics step to see it.
+func _press_physics(action: String) -> void:
+	Input.action_press(action)
+	await physics_frame
+	await physics_frame
+	Input.action_release(action)
 
 
 func _section_lean() -> void:

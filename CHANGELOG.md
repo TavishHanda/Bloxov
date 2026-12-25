@@ -7,6 +7,47 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.41.29 (War table)
+The owner (2026-12-24), on the menus and the maps.
+- **The war table is remade** ("it looks like a prototype version"): a painted chart of the region with a photo of each
+  map pinned to its place, and the picked map's file beside it: picture, danger, raid time, players and its bosses.
+- **Queue straight from it.** Online its big button is QUEUE (LEAVE QUEUE with the time waited while you're in it); in PvE
+  it's START RAID.
+- **The raid map shows underground places.** In The Works it only showed the outside map with a rectangle on it. Now it
+  turns into that place's floor plan, with its rooms' names and the stairs up. The same for Riptide's cargo hold, engine
+  room deck and both decks of Site Zero, and Frontlines' bunker (`tools/gen_floor_plans.gd` draws them from the map itself).
+- **The top bar's order makes sense:** MENU, money and SHOP on the left, TRADERS and your character in the middle, and the
+  raid on the right (free kit, PvE/PvP, account, MAP, START RAID).
+- **BUY on skins:** trying on a skin you don't have lights the character up in its rarity's colour and shows its name,
+  price and BUY, which opens the SHOP right at that skin.
+- **Skip box openings:** click, tap, Space, Enter or Escape goes straight to what was inside, on all of Ming's boxes.
+- **Store in the workbench:** a button there puts your stash's materials in it: 10 of each for free, 50 of each with the
+  $150,000 locker (the owner's pick).
+
+## 0.41.28 (Snappier controls and comfort options)
+From comparing the game with other shooters (2026-12-25). The owner said yes to the first line; nothing here changes damage,
+fire rates or how fast you move.
+- **Clicking while you sprint stops the sprint and shoots,** as soon as the gun is up. Before, the click did nothing. Hold
+  sprint and you're running again after the shot.
+- **A click just before the gun is ready counts** (up to 0.12 s early, single-shot guns): fast clicking no longer loses
+  shots. No gun fires faster than its fire rate.
+- **New in OPTIONS, and on the pause menu's CONTROLS page:** aim sensitivity, invert up and down, tap to aim, tap to sprint,
+  and camera shake and head bob off. All start as the game was.
+- **On the computer version: vsync and an FPS limit** (60, 120, 144, 240 or none).
+- **Your game and the server swap positions a steady 20 times a second.** At 60 FPS it was really about 15.
+
+## 0.41.26 (Living room)
+The owner (2026-12-25): "change the hideout to layout C, that living room layout", keeping its lighting, with the lights'
+design from the lantern market, and different carpets and rugs.
+- **The hideout is a living room now** (it was the campfire of 0.41.20): cream plaster and stone over a teal band, terracotta
+  tiles, a tent of cloth over the hall, bookshelves, plants, bunting, and three sofas and two floor cushions round a low table.
+- **Paper lanterns** in six colours on ropes across the hall, down the traders' tunnel, over the mess and on the lamp posts.
+  They glow in their own colours; the room's light stays warm white.
+- **Six new rugs**, each after a real kind: a round braided one by the sofas, a Turkish medallion where you start, a faded blue
+  one under the war table, cream Moroccan ones by the TV and the pillar, striped runners past the traders, green under the mess.
+- **Lights off:** the lanterns go dark, except the one on the low table, which lights the sofas.
+- The campfire and its crackle are gone. Looks only: rooms, traders and stations are where they were.
+
 ## 0.41.25 (Straight in)
 The owner (2026-12-23), about the PLAY button on the web page's loading screen: "do we even need that if we are going to
 download the game while in game? ... if we are able to get past that screen fast and then load stuff in game (without it

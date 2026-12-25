@@ -1,6 +1,6 @@
 class_name LockerScreen
 extends Control
-## The materials locker (0.38.7, owner 2026-11-21; see MaterialLocker): bought once for $150,000, it keeps up to 50 of
+## The materials locker (0.38.7, owner 2026-11-21; see MaterialLocker): free for 10 of each (0.41.29), and bought once for $150,000 it keeps up to 50 of
 ## each crafting material out of the stash. (0.40.87, in the workbench's new look) Left: what it is, BUY (until bought),
 ## STORE ALL and WORKBENCH. Right: a tile per material with how full it is, how many are in the stash, STORE, TAKE 1
 ## and TAKE ALL. Opened from the workbench's LOCKER button (phones: the CRAFT tab, then LOCKER); everything goes through the
@@ -29,11 +29,11 @@ func _build_side(box: VBoxContainer) -> void:
 	box.add_child(UiKit.heading("LOCKER", 40))
 	_status = UiKit.note("", HudStyle.BRASS)
 	box.add_child(_status)
-	box.add_child(UiKit.note("Keeps crafting materials out of your stash, up to %d of each. The workbench and the truck take parts straight from it." % MaterialLocker.MAX_EACH, HudStyle.INK_DIM, true))
+	box.add_child(UiKit.note("Keeps crafting materials out of your stash: %d of each for free, %d with the locker. The workbench and the truck take parts straight from it." % [MaterialLocker.FREE_EACH, MaterialLocker.MAX_EACH], HudStyle.INK_DIM, true))
 	box.add_child(UiKit.note("Found-in-raid marks stay. Take things out to sell them or hand them in for jobs.", HudStyle.INK_DIM, true))
-	_buy = UiKit.menu_button("BUY  %s" % ItemDB.money(MaterialLocker.PRICE), func() -> void:
+	_buy = UiKit.menu_button("HOLD %d EACH  %s" % [MaterialLocker.MAX_EACH, ItemDB.money(MaterialLocker.PRICE)], func() -> void:
 		hideout.buy_locker()
-		refresh(), HudStyle.BRASS, 30, 56)
+		refresh(), HudStyle.BRASS, 20, 56)
 	_buy.name = "BuyButton"
 	box.add_child(_buy)
 	_store_all = UiKit.menu_button("STORE ALL", func() -> void:
@@ -124,17 +124,15 @@ func refresh() -> void:
 	var locker := Profile.locker
 	_buy.visible = not locker.owned
 	_buy.modulate.a = 1.0 if Profile.money >= MaterialLocker.PRICE else 0.5
-	_store_all.visible = locker.owned
-	_status.text = "%d STORED" % locker.total() if locker.owned else "NOT BOUGHT YET"
+	_status.text = "%d STORED" % locker.total()
 	for id: String in MaterialLocker.ITEMS:
 		var tile: Dictionary = _tiles[id]
 		var held := locker.count(id)
 		var in_stash := Crafting.have(Profile.stash, id)
-		(tile["count"] as Label).text = "%d/%d" % [held, MaterialLocker.MAX_EACH]
-		(tile["bar"] as Control).set_meta("fraction", float(held) / MaterialLocker.MAX_EACH)
+		(tile["count"] as Label).text = "%d/%d" % [held, locker.most()]
+		(tile["bar"] as Control).set_meta("fraction", float(held) / locker.most())
 		(tile["bar"] as Control).queue_redraw()
 		(tile["stash"] as Label).text = "In your stash: %d" % in_stash
-		(tile["store"] as Button).disabled = not locker.owned or in_stash == 0 or held >= MaterialLocker.MAX_EACH
+		(tile["store"] as Button).disabled = in_stash == 0 or locker.room(id) == 0
 		(tile["one"] as Button).disabled = held == 0
 		(tile["all"] as Button).disabled = held == 0
-		(tile["tile"] as Control).modulate.a = 1.0 if locker.owned else 0.6
