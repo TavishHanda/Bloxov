@@ -47,12 +47,12 @@ def loudness(x):
 
 
 def match(x, ref):
-    """Same loudness as `ref`. Peaks are rounded off, never clipped."""
+    """Same loudness as `ref` (a sound, or its loudness as a number). Peaks are rounded off, never clipped."""
     x = x - np.mean(x)
     fade = n_of(0.02)
     x[-fade:] *= np.linspace(1, 0, fade)
     x[:24] *= np.linspace(0, 1, 24)
-    want, gain = loudness(ref), 1.0
+    want, gain = ref if isinstance(ref, float) else loudness(ref), 1.0
     for _ in range(12):
         y = x * gain
         over = np.abs(y) > 0.7
@@ -166,7 +166,6 @@ def main():
         "shot_lancer": gun("shot_lancer.wav", 5005, 1.7, .50, .34, .15, 3.0, .10, 700, .03),
         "explosion": explosion(),
         "hit": marker("hit.wav", [1600], [0.0], [60], 5040),
-        "headshot": marker("headshot.wav", [2200], [0.0], [22], 5041),
         "kill": marker("kill.wav", [880, 1320], [0.0, 0.09], [28, 15], 5042),
         "hurt": hurt(), "glass": glass(),
     }

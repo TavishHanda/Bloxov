@@ -18,15 +18,6 @@ def bell(freq, seconds, decay, rng):
     return x * np.minimum(1.0, times(n) / 0.003)
 
 
-def drop():
-    rng = np.random.default_rng(7100)
-    out = np.zeros(n_of(0.5))
-    place(out, norm(thud(0.45, 130, 48, 22, 13, rng, 0.5, 1400, 30)), 0.0, 1.0)
-    for at, f in ((0.012, 420), (0.02, 690), (0.075, 510)):   # (the latches and what's inside jump)
-        place(out, norm(partials(n_of(0.12), [f, f * 2.3, f * 3.9], [45, 60, 80], [1, 0.5, 0.3], rng)), at, 0.22)
-    return out
-
-
 def step():
     rng = np.random.default_rng(7101)
     out = np.zeros(n_of(0.55))
@@ -54,7 +45,7 @@ def win(notes, gap, seconds, decay, sparkle, boom, seed):
 
 
 C, E, G, C2, E2, G2, C3 = 523.25, 659.25, 783.99, 1046.5, 1318.5, 1568.0, 2093.0
-P.write("ui/box_drop.wav", drop())
+# (ui/box_drop.wav is Bloxov's own since 0.41.26: tools/make_bloxov_sounds.py)
 P.write("ui/box_step.wav", step(), 0.7)
 P.write("ui/box_win_1.wav", win([C, G], 0.09, 0.8, 7, 0, 0.0, 7110), 0.7)
 P.write("ui/box_win_2.wav", win([C, E, G, C2], 0.08, 1.3, 5, 10, 0.5, 7111), 0.8)

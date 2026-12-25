@@ -13,12 +13,18 @@ OUT = Path(__file__).resolve().parent.parent / "audio"
 # Remade at full quality (0.40.42): tools/make_hifi_sounds.py owns these files now, so this script writes its versions to
 # art_source/sounds/, which the remakes are built on.
 REMADE = {"shot.wav", "shot_pistol.wav", "shot_wasp.wav", "shot_mauler.wav", "shot_lancer.wav", "explosion.wav",
-          "glass.wav", "hurt.wav", "hit.wav", "headshot.wav", "kill.wav"}
+          "glass.wav", "hurt.wav", "hit.wav", "kill.wav"}
+# Replaced by Bloxov's own (0.41.26): tools/make_bloxov_sounds.py owns these, so this script leaves them alone.
+CUSTOM = {"headshot.wav", "alert.wav", "ui/repair.wav", "ui/start.wav", "world/gear_break.wav", "world/key_break.wav",
+          "world/grenade_bounce.wav", "world/locked.wav", "world/unlock.wav", "world/alarm.wav", "world/power_on.wav",
+          "world/pet_beep.wav", "world/pet_hum.wav"}
 BEFORE = OUT.parent / "art_source" / "sounds"
 random.seed(1)
 
 
 def write(name, samples):
+    if name in CUSTOM:
+        return
     peak = max(1e-9, max(abs(s) for s in samples))
     gain = 0.9 / peak
     with wave.open(str((BEFORE if name in REMADE else OUT) / name), "wb") as w:
