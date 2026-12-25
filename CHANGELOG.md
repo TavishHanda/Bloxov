@@ -21,6 +21,19 @@ cover based on where they're getting shot at", and "if you get pushed by like 3 
 - Bug fix: an enemy at the edge of a roof in the park could twitch on the spot without firing while you shot it.
 - Bug fix: enemies picked cover and rooms they couldn't walk to, and stood in the open "in cover".
 
+## 0.41.31 (Fair fights online)
+The owner (2026-12-25): "online fairness, that's the most important thing we can do". Net version 68.
+- **What you see is what you hit.** Other players and the AI are drawn at the server's exact time and your shots and knife
+  swings are checked at that same moment. Before, both were a guess that slipped when updates came unevenly.
+- **Other players move smoothly on a shaky connection:** the game waits a little longer (0.1 s, up to 0.25 s) when updates
+  come unevenly, instead of everyone stopping and jumping.
+- **Your ping is shown** next to the player count, and it says "weak connection" when that could cost you a fight.
+- **Nobody can shoot from the far side of a wall** with a changed game: the server checks where a shot starts.
+- **Only your party sees your name.** Strangers in a raid see a call sign from the game's own list (AI PMCs use the same
+  list). The app stores need this unless there are reports and blocks.
+- **Field of view slider** in OPTIONS and the pause menu: 90 to 112 degrees. 112 is what everyone had, so nobody can see
+  more than before, and aiming zooms the same for everyone.
+
 ## 0.41.29 (War table)
 The owner (2026-12-24), on the menus and the maps.
 - **The war table is remade** ("it looks like a prototype version"): a painted chart of the region with a photo of each

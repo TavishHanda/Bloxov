@@ -123,8 +123,8 @@ func rebind(old: int, new: int) -> void:
 	var raid: Dictionary = raids.get(players[new]["raid"], {})
 	if not raid.is_empty() and raid["players"].has(old):
 		raid["players"][raid["players"].find(old)] = new
-		for key in ["teams", "spawns"]:
-			if raid[key].has(old):
+		for key in ["teams", "spawns", "signs"]:
+			if raid.has(key) and raid[key].has(old):
 				raid[key][new] = raid[key][old]
 				raid[key].erase(old)
 
