@@ -9,13 +9,18 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 
 ## 0.41.39 (Daily quests)
 The owner (2026-12-25): daily quests from a big pool instead of repeatable jobs, and more quests in general; said yes to the
-whole list, its names and its pay. Net version 72.
+whole list, its names and its pay. Net version 73.
 - **Three daily quests a day** (easy $3,000, medium $6,000, hard $12,000), the same for everyone, new at midnight UTC, from
   a pool of 36 across all three maps. A group's whole list comes round before one repeats. They're at the top of the
   quest board, the JOBS screen and the pause menu's list, and pay when you extract.
 - **Two new jobs from Ponta:** Storm Warning (kill Volt, $15,000) and Thunderstruck (kill Raijin, $25,000).
 - **Fixed:** Volt's troopers and guards and Raijin's guards count as Raiders for quests, and Volt's spotters as snipers.
   They counted as nothing.
+
+## 0.41.38 (Park cover where you see it)
+- **Fixed:** 0.41.37 moved some of the park's sheds, hedges, benches and rocks on the lawns, but eight parts of the park were
+  still drawn the old way: some cover was drawn in one place and solid in another. Those eight are redrawn to match.
+- `config/net_version` 72: the park's hitboxes follow the new drawing.
 
 ## 0.41.37 (New Ground)
 The owner asked for an expert look at all three maps' layouts and picked every change from it (2026-12-25, "All seven", plus the
