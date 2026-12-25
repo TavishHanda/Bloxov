@@ -22,6 +22,13 @@ weird"; the hideout's MENU (Tab) box "bothers me".
   it's a yellow MENU button. **USE** matches: the key is a yellow cap by the words in the middle, and the grey box in the
   corner is gone (touch keeps a yellow USE button).
 
+## 0.41.44 (Field radio)
+The last custom sounds, picked by the owner by ear (2026-12-25) and cut from real recordings (`tools/bloxov_sound_recordings.py`).
+- **Hits, headshots, kills and the extract countdown** keep their notes but are made of new things: a hit is a small block
+  popping loose; headshots, kills and the countdown are blips of a field radio. Headshots and kills are a little quieter.
+- **A teammate going down, a locked door and the happy robot dog:** a walkie-talkie's call tone, a heavy latch that won't
+  give, and a dog panting.
+
 ## 0.41.43 (Fresh Paint)
 The owner's notes on how the maps look (2026-12-24): "I think we just need to add a little bit more variety if possible to like
 some places where the color scheme is like too similar."
