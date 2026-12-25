@@ -761,7 +761,8 @@ func _update_camera_motion(delta: float, shake: float) -> void:
 	# Sprint FOV eases in and out; aim zoom follows the gun's aim amount (already smoothed).
 	var sprint_target := sprint_fov_boost if _sprinting and speed > walk_speed and GameSettings.camera_motion else 0.0
 	_sprint_fov = lerpf(_sprint_fov, sprint_target, minf(delta * 6.0, 1.0))
-	camera.fov = lerpf(base_fov + _sprint_fov, gun.ads_fov, gun.aim)
+	var view := GameSettings.camera_fov(base_fov)
+	camera.fov = lerpf(view + _sprint_fov, minf(gun.ads_fov, view), gun.aim)   # (aimed in, everyone's zoom is the same)
 
 
 ## Which way the player wants to lean right now (-1, 0, 1).

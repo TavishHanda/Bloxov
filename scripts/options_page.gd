@@ -93,6 +93,7 @@ static func _about_rows(body: VBoxContainer) -> void:
 ## Comfort and control options (0.41.28): in OPTIONS, and on the pause menu's CONTROLS page so they can be tried in a raid.
 static func build_comfort(body: VBoxContainer) -> void:
 	_slider(body, "Aim sensitivity", GameSettings.aim_sensitivity, 0.1, 3.0, func(v: float) -> void: GameSettings.set_aim_sensitivity(v), "%.2fx", 1.0)
+	_slider(body, "Field of view", GameSettings.fov, GameSettings.FOV_MIN, GameSettings.FOV_MAX, func(v: float) -> void: GameSettings.set_fov(v), "%.0f°", 1.0)
 	_toggle(body, "Invert up and down", GameSettings.invert_y, func(on: bool) -> void: GameSettings.set_invert_y(on))
 	if not GameSettings.is_phone():
 		_toggle(body, "Aim: tap to toggle (off: hold)", GameSettings.aim_toggle, func(on: bool) -> void: GameSettings.set_aim_toggle(on)).name = "AimToggle"

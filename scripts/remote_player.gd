@@ -53,6 +53,8 @@ var peer_id := 0
 var player_name := ""
 ## In our party: gets a name tag (friendly fire is on, so you need to tell them apart). Others get none.
 var teammate := false
+## Online raids: states are stamped with the server's time and drawn at Network.client_view_time().
+var clocked := false
 ## No footsteps (the free camera's stand-in for you, 0.31.12: your own steps already play).
 var quiet := false
 ## How far their footsteps carry (their character's, from their look's tag: Characters.steps_of_look; 0.37.0).
@@ -230,7 +232,7 @@ func can_be_revived() -> bool:
 	return flags & FLAG_DOWNED != 0 and flags & (FLAG_DEAD | FLAG_EXTRACTED) == 0
 
 
-## Adds a state that arrived now (`at` = seconds, for the test).
+## Adds a state from `at` (seconds; -1 = arrived now). An old one again (nothing new from them yet) is left out.
 func push_state(state: Array, at := -1.0) -> void:
 	if at < 0.0:
 		at = Time.get_ticks_msec() / 1000.0
@@ -238,6 +240,8 @@ func push_state(state: Array, at := -1.0) -> void:
 		shown = state
 		global_position = state[0]
 		rotation.y = state[1]
+	if clocked and not _buffer.is_empty() and at <= _buffer[-1][0]:
+		return
 	_buffer.append([at, state])
 	if _buffer.size() > 20:
 		_buffer.pop_front()
@@ -249,7 +253,7 @@ func _process(delta: float) -> void:
 		_flash.visible = _flash_left > 0.0
 	if _buffer.is_empty():
 		return
-	update_view(Time.get_ticks_msec() / 1000.0 - INTERP_DELAY, delta)
+	update_view(Network.main.client_view_time() if clocked else Time.get_ticks_msec() / 1000.0 - INTERP_DELAY, delta)
 
 
 ## Puts the body where it was at `time` (between the two buffered states around it) and animates it.
