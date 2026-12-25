@@ -21,11 +21,14 @@ const ACTIONS: Array = [
 	["hotbar_5", "Quick slot 2"],
 	["heal", "Heal"],
 	["", "Other"],
-	["interact", "Use / search"], ["inventory", "Inventory"], ["map", "Map"], ["extracts", "Extracts"],
+	["interact", "Use / search"], ["ping", "Ping for teammates"], ["inventory", "Inventory"], ["map", "Map"], ["extracts", "Extracts"],
 	["spectate_next", "Next teammate (spectating)"],
 	["", "Recording"],
 	["hide_hud", "Hide HUD"], ["free_cam", "Free camera (solo)"], ["cam_time", "Slow-mo / freeze (free camera)"],
 ]
+
+## For actions added after players could save their own keys: other keys to use if theirs already has the default.
+const NEW_SPARES := {"ping": ["key:%d" % KEY_G, "key:%d" % KEY_B, "key:%d" % KEY_Y, "key:%d" % KEY_U, "key:%d" % KEY_J]}
 
 ## Saved code per action: "key:<physical keycode>" or "mouse:<button index>".
 static var _defaults := {}
@@ -168,6 +171,12 @@ static func load_saved(codes: Dictionary) -> void:
 		var event := code_event(want)
 		if event == null or refusal(event) != "" or taken.has(want):
 			want = start[action]
+		# (a new action whose default key the player already uses for something else: the first spare one instead)
+		if NEW_SPARES.has(action) and not codes.has(action):
+			for spare: String in [want] + NEW_SPARES[action]:
+				if not codes.values().has(spare):
+					want = spare
+					break
 		taken[want] = true
 		_put(action, want)
 
@@ -207,7 +216,7 @@ const TOUCH_NAMES := {
 	"jump": "JUMP", "crouch": "CROUCH", "prone": "holding CROUCH", "lean_left": "LEAN", "lean_right": "LEAN",
 	"shoot": "FIRE", "aim": "AIM", "reload": "RELOAD", "melee": "KNIFE", "weapon_1": "1", "weapon_2": "2",
 	"hotbar_3": "3", "hotbar_4": "4", "hotbar_5": "5", "heal": "ITEM", "interact": "USE", "inventory": "BAG", "map": "MAP",
-	"extracts": "MAP", "spectate_next": "NEXT TEAMMATE",
+	"extracts": "MAP", "spectate_next": "NEXT TEAMMATE", "ping": "PING",
 	"hide_hud": "HIDE HUD (pause menu)", "free_cam": "CAM", "cam_time": "SLOW",
 }
 

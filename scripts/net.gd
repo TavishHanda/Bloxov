@@ -68,6 +68,8 @@ signal door_state(id: String, state: int)
 signal lid_moved(id: String, open: bool)
 ## Someone else in the raid threw a grenade (0.14.5): show it (the server's copy does the damage).
 signal grenade_seen(from: Vector3, vel: Vector3)
+## A teammate pinged something (PingHUD.Kind; `target`: a container's id, or "").
+signal marked(peer: int, kind: int, pos: Vector3, target: String)
 ## Someone else in the raid fired (0.15.28): play their shot and show the tracer (`end`: where it stopped).
 signal player_fired(peer: int, from: Vector3, end: Vector3, weapon: String, suppressed: bool)
 ## Downed (0.9.2): a teammate started or stopped holding F on us; they finished (we're back up).
@@ -218,6 +220,9 @@ var state_times := {}
 var ping_ms := -1
 var _ping_left := 0.0
 const PING_EVERY := 2.0
+## Teammates' pings (PingHUD, which this file can't name): how many kinds there are, and how far off one can be (m).
+const MARK_KINDS := 4
+const MARK_REACH := 330.0
 ## Shown as a weak connection: a ping over this (ms), updates this uneven (s), or none for this long (s).
 const WEAK_PING := 200
 const WEAK_LATE := 0.15
@@ -2029,6 +2034,39 @@ func send_reviving(target: int, on: bool) -> void:
 func send_revive(target: int) -> void:
 	if in_online_raid():
 		_revive.rpc_id(1, target)
+
+
+## We pinged something for our teammates (PingHUD).
+func send_mark(kind: int, pos: Vector3, target: String) -> void:
+	if in_online_raid():
+		_mark.rpc_id(1, kind, pos, target)
+
+
+## A player's ping: passed on to their teammates in the raid, nobody else. `kind` is a PingHUD.Kind (0 to MARK_KINDS - 1).
+@rpc("any_peer", "call_remote", "reliable")
+func _mark(kind: int, pos: Vector3, target: String) -> void:
+	var peer := _sender("mark")
+	var world := _world_of(peer)
+	if world == null or not _up(peer):
+		return
+	if kind < 0 or kind >= MARK_KINDS or not pos.is_finite() or target.length() > 64:
+		_caught(peer, "bad_data", "a ping that can't be")
+		return
+	if (_player_states[peer][0] as Vector3).distance_to(pos) > MARK_REACH:
+		return
+	if target != "" and world.container(target) == null:
+		target = ""
+	var raid_id: int = matchmaker.players[peer]["raid"]
+	var teams: Dictionary = matchmaker.raids[raid_id]["teams"]
+	for other: int in _raid_peers(raid_id):
+		if other != peer and teams.get(other) == teams.get(peer):
+			_marked.rpc_id(other, peer, kind, pos, target)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _marked(peer: int, kind: int, pos: Vector3, target: String) -> void:
+	if in_online_raid() and teammates.has(peer):
+		marked.emit(peer, kind, pos, target)
 
 
 ## Tells the server we swung the knife (it decides what it hit).

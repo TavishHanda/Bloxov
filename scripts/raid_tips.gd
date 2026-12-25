@@ -12,6 +12,7 @@ const TIPS := {
 	"hurt": "You're hit. Press {heal} to heal with a bandage or medkit (it takes a few seconds).",
 	"ladder": "Walk into a ladder or press {use} to climb it. Hold {sprint} to slide down, {jump} lets go.",
 	"moves": "{jump} vaults low walls and climbs ledges. {crouch} crouches, {prone} goes prone: harder to see and hit.",
+	"ping": "Look at a spot, loot or an enemy and press {ping} to ping it for your teammate. Press twice for 'enemy here'.",
 	"extract": "Stay in the extract until its timer runs out to get out with everything you carry.",
 }
 ## The same tips worded for the touch controls (0.29.9), where they differ.
@@ -20,11 +21,14 @@ const TOUCH_TIPS := {
 	"search": "Hold USE to search. BAG opens your bag to move loot round.",
 	"moves": "JUMP vaults low walls and climbs ledges. CROUCH crouches, hold it to go prone: harder to see and hit.",
 	"ladder": "Walk into a ladder or tap USE to climb it. JUMP lets go.",
+	"ping": "Look at a spot, loot or an enemy and tap PING to ping it for your teammate. Tap twice for 'enemy here'.",
 	"hurt": "You're hit. Tap ITEM and pick a bandage or medkit to heal (it takes a few seconds), or tap the meds slot.",
 }
 const SHOW_TIME := 9.0
 ## When the movement tip comes up (seconds into the raid), if nothing else is showing.
 const MOVES_AT := 60.0
+## The same for the ping tip (only with a teammate).
+const PING_AT := 25.0
 
 var player: Player
 var hud_extracts: ExtractHUD
@@ -106,6 +110,8 @@ func _process(delta: float) -> void:
 		want("ladder")
 	if not hud_extracts.status().is_empty():
 		want("extract")
+	if _raid_time > PING_AT and PingHUD.available():
+		want("ping")
 	if _raid_time > MOVES_AT:
 		want("moves")
 	_left -= delta

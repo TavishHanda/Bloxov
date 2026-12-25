@@ -7,6 +7,17 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.41.34 (Pings)
+The owner (2026-12-25): "pinging for your teammates, I think that's really, really good". Net version 70.
+- **Ping what you're looking at** with the middle mouse button (PING on touch screens, and it can be changed in OPTIONS).
+  Your teammates see it on their screen with your name and how far it is, hear it, and find it on the map.
+- **It knows what you mean:** a place is a blue diamond, loot a yellow square with its name, an enemy a red triangle.
+- **Two quick presses always mean "enemy here"**, for the one who just ran behind that house.
+- **Press on your own ping to take it away.** Places and loot stay 20 seconds, enemies 6.
+- **Fair:** an enemy's ping stays where they were and doesn't follow them, only teammates get it, and pinging a bush looks
+  the same whether someone is in it or not. It works while you're downed too.
+- A new raid tip explains it the first time you have a teammate.
+
 ## 0.41.31 (Fair fights online)
 The owner (2026-12-25): "online fairness, that's the most important thing we can do". Net version 68.
 - **What you see is what you hit.** Other players and the AI are drawn at the server's exact time and your shots and knife

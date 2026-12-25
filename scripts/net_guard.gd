@@ -27,6 +27,7 @@ const RATES := {
 	"drop": [6.0, 12.0],
 	"revive": [6.0, 12.0],
 	"ping": [2.0, 5.0],
+	"mark": [3.0, 10.0],   # (pinging something for teammates)
 	"lobby": [5.0, 15.0],
 	"report": [80.0, 100.0],
 	"kit": [1.0, 3.0],
