@@ -5,9 +5,10 @@ extends Node
 ##   1. the address the site last told us (server.json next to the game page, cached in user://),
 ##   2. else BUILT_IN (what this build shipped with).
 ## At startup `fetch()` asks the site for server.json (short timeout, in the background: the title never waits for it,
-## and the cached value from the last run is already in use). Web: the file next to the page (same origin). Desktop
+## and the cached value from the last run is already in use). Web: the page carries it (window.BLOXOV_SERVER,
+## 0.41.51, tools/cache_bust.py), else the file next to the page. Desktop
 ## (Steam): SITE_URLS in order. Anything that doesn't look like a wss:// address is ignored. Never runs on the
-## dedicated server or in headless tests. Format of server.json: {"address": "wss://host"}. See docs/context/ONLINE.md.
+## dedicated server, in headless tests or from the editor. Format of server.json: {"address": "wss://host"}. See docs/context/ONLINE.md.
 ## Like net.gd this leans on no player/gun scripts.
 
 const BUILT_IN := "wss://bloxov-server-0f9c9a343ceb.herokuapp.com"
@@ -70,10 +71,17 @@ static func urls() -> Array[String]:
 	return SITE_URLS
 
 
-## Asks the site for server.json in the background (a no-op in headless runs: the server and the tests).
+## Asks the site for server.json in the background (a no-op in headless runs, the server and the tests, and when the
+## project runs from the editor's Godot, which uses BUILT_IN: test runs were most of the requests for the file).
 func fetch() -> void:
-	if DisplayServer.get_name() == "headless":
+	if DisplayServer.get_name() == "headless" or OS.has_feature("editor"):
 		return
+	if OS.has_feature("web"):
+		var given: Variant = JavaScriptBridge.eval("window.BLOXOV_SERVER || ''")
+		if valid(given):
+			if given != current():
+				accept(given)
+			return
 	for url in urls():
 		var http := HTTPRequest.new()
 		http.timeout = TIMEOUT
