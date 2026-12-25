@@ -25,6 +25,11 @@ static var arm_bob := true
 ## Comfort and control options (0.41.28, from the comparison with other shooters). Each starts as the game always was.
 ## Look speed while aiming, on top of `sensitivity` (which already slows down with the zoom).
 static var aim_sensitivity := 1.0
+## Field of view, degrees across at 16:9 like most shooters show it. FOV_MAX is the game's own (80 up and down), so
+## nobody sees more than anyone else.
+const FOV_MIN := 90.0
+const FOV_MAX := 112.0
+static var fov := FOV_MAX
 ## Moving the mouse up looks down.
 static var invert_y := false
 ## Aim / sprint: tap to switch on and off instead of holding (keyboard and mouse only: touch has its own).
@@ -89,6 +94,7 @@ static func load_settings() -> void:
 		damage_numbers = cfg.get_value("gameplay", "damage_numbers", damage_numbers)
 		arm_bob = cfg.get_value("gameplay", "arm_bob", arm_bob)
 		lean_toggle = cfg.get_value("controls", "lean_toggle", lean_toggle)
+		fov = clampf(float(cfg.get_value("controls", "fov", fov)), FOV_MIN, FOV_MAX)
 		aim_sensitivity = clampf(float(cfg.get_value("controls", "aim_sensitivity", aim_sensitivity)), 0.1, 3.0)
 		invert_y = cfg.get_value("controls", "invert_y", invert_y)
 		aim_toggle = cfg.get_value("controls", "aim_toggle", aim_toggle)
@@ -132,6 +138,7 @@ static func reset_defaults() -> void:
 	arm_bob = true
 	lean_toggle = false
 	aim_sensitivity = 1.0
+	fov = FOV_MAX
 	invert_y = false
 	aim_toggle = false
 	sprint_toggle = false
@@ -207,6 +214,18 @@ static func set_vsync(on: bool) -> void:
 	vsync = on
 	apply_frames()
 	save()
+
+
+static func set_fov(value: float) -> void:
+	fov = clampf(value, FOV_MIN, FOV_MAX)
+	save()
+
+
+## The camera's (up and down) field of view when the game's own is `widest`.
+static func camera_fov(widest: float) -> float:
+	if fov >= FOV_MAX:
+		return widest
+	return minf(rad_to_deg(2.0 * atan(tan(deg_to_rad(fov) * 0.5) * 9.0 / 16.0)), widest)
 
 
 static func set_aim_sensitivity(value: float) -> void:
@@ -407,6 +426,7 @@ static func _current() -> ConfigFile:
 	cfg.set_value("gameplay", "arm_bob", arm_bob)
 	cfg.set_value("gameplay", "camera_motion", camera_motion)
 	cfg.set_value("controls", "aim_sensitivity", aim_sensitivity)
+	cfg.set_value("controls", "fov", fov)
 	cfg.set_value("controls", "invert_y", invert_y)
 	cfg.set_value("controls", "aim_toggle", aim_toggle)
 	cfg.set_value("controls", "sprint_toggle", sprint_toggle)

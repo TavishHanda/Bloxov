@@ -595,6 +595,8 @@ func record(peer: int, state: Array, now: float) -> void:
 	if not history.has(peer):
 		history[peer] = []
 	var list: Array = history[peer]
+	if not list.is_empty() and now <= list[-1][0]:
+		return   # (nothing new from them since)
 	list.append([now, state])
 	while list.size() > 2 and list[0][0] < now - HISTORY:
 		list.pop_front()
@@ -707,6 +709,16 @@ func blocked(from: Vector3, to: Vector3) -> bool:
 		if space.intersect_ray(PhysicsRayQueryParameters3D.create(from + lift, to + lift, 1)).is_empty():
 			return false
 	return true
+
+
+## Can a player whose last known state is `state` be shooting from `from`? Not if solid map (layer 1) stands between
+## them: a changed game could otherwise shoot from the far side of a wall.
+func can_shoot_from(state: Array, from: Vector3) -> bool:
+	var feet: Vector3 = state[0]
+	var eyes := Vector3(feet.x, clampf(from.y, feet.y + 0.2, feet.y + 1.9), feet.z)
+	if eyes.distance_to(from) < 0.05:
+		return true
+	return find_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(eyes, from, 1)).is_empty()
 
 
 ## A player's state at server time `time` (between the two recorded states around it), or [] if unknown.

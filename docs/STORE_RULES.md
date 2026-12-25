@@ -36,6 +36,8 @@ CHANGELOG entry when a change was made for store reasons.
 ### 2. Online play and user content (Apple 1.2, Google UGC policy)
 - Anything one player writes that others can see is "user-generated content". Today that's **only player names**,
   and only party members see them (no name tags on other players, no chat).
+  Since 0.41.30 the server sends a name only to its own party: strangers in a raid are shown in the kill feed under a call
+  sign from the game's own list (`Network._name_for`).
 - Every name goes through `NameFilter.clean()` on the server (`scripts/name_filter.gd`, used by
   `Matchmaker.add_player`). Any new place a player can type text that others see must use it too.
 - **Before adding text chat, voice chat, custom clan names, player reports or anything else player-made that

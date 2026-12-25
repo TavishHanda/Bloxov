@@ -75,6 +75,13 @@ Admin tool: `node server/src/admin.js ban|unban|export|delete <username>`; `dele
 `Profile.VERSION` / `OnlineProfile.VERSION` change only with a migration step added (rule in profile.gd's header);
 a save is only backed up + reset if newer than the build or a migration fails.
 
+## What you see is what's hit (0.41.30)
+Every state is stamped with the server's time. `NetClock` (client) works out which moment to draw: 0.1 s back on a steady
+connection, up to 0.25 s when updates come unevenly. Other players, the AI's puppets, shots and knife swings all use
+`Network.client_view_time()`, and the server rewinds to it (`RaidWorld.trace_shot`, at most `MAX_REWIND`). A shot must start
+on your side of a wall (`can_shoot_from`). The client measures its ping every 2 s (shown top left, with "weak connection"
+when it matters); the server logs each player's average and worst per raid, to decide `MAX_REWIND` with real numbers.
+
 ## The net version (0.35.14)
 `config/net_version` in `project.godot` is a whole number, separate from `config/version`. A client sends it in `_hello`
 (as text); the server lets in the same number, tells a lower one (or an old game's "0.35.1") "update" and a higher one

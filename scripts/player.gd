@@ -394,7 +394,7 @@ func touch_look(delta: Vector2) -> void:
 
 ## The player's look speed settings, slower with the zoom; the aim sensitivity comes in as the gun comes up (0.41.28).
 func look_speed() -> float:
-	return GameSettings.sensitivity * lerpf(1.0, GameSettings.aim_sensitivity, gun.aim) * camera.fov / base_fov
+	return GameSettings.sensitivity * lerpf(1.0, GameSettings.aim_sensitivity, gun.aim) * camera.fov / lerpf(GameSettings.camera_fov(base_fov), base_fov, gun.aim)
 
 
 static func look_up_sign() -> float:

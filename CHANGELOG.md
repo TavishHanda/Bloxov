@@ -7,6 +7,19 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.41.30 (Fair fights online)
+The owner (2026-12-25): "online fairness, that's the most important thing we can do". Net version 67.
+- **What you see is what you hit.** Other players and the AI are drawn at the server's exact time and your shots and knife
+  swings are checked at that same moment. Before, both were a guess that slipped when updates came unevenly.
+- **Other players move smoothly on a shaky connection:** the game waits a little longer (0.1 s, up to 0.25 s) when updates
+  come unevenly, instead of everyone stopping and jumping.
+- **Your ping is shown** next to the player count, and it says "weak connection" when that could cost you a fight.
+- **Nobody can shoot from the far side of a wall** with a changed game: the server checks where a shot starts.
+- **Only your party sees your name.** Strangers in a raid see a call sign from the game's own list (AI PMCs use the same
+  list). The app stores need this unless there are reports and blocks.
+- **Field of view slider** in OPTIONS and the pause menu: 90 to 112 degrees. 112 is what everyone had, so nobody can see
+  more than before, and aiming zooms the same for everyone.
+
 ## 0.41.28 (Snappier controls and comfort options)
 From comparing the game with other shooters (2026-12-25). The owner said yes to the first line; nothing here changes damage,
 fire rates or how fast you move.
