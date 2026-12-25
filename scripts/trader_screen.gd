@@ -307,8 +307,7 @@ func _fill_cards(lv: int) -> void:
 			ItemDB.money(cost) if cost > 0 else "MAX", cost > 0)
 		(card[1] as Button).name = "StashUpgradeButton"
 		(card[1] as Button).pressed.connect(func() -> void:
-			hideout.upgrade_stash()
-			refresh())
+			hideout.ask_stash_upgrade(refresh))
 
 
 ## One card: picture, name, and a price button. Returns [card, button].
