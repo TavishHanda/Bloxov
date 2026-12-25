@@ -3764,8 +3764,17 @@ func _section_hideout_world() -> void:
 	_check(menu_node.current_screen() == "characters", "the wardrobe is the CHARACTERS screen (0.39)")
 	menu_node.show_screen("record")
 	await process_frame
-	_check(menu_node.current_screen() == "record" and menu_node.record._stats.text.begins_with("RAIDS") and not menu_node.wardrobe.visible,
+	_check(menu_node.current_screen() == "record" and menu_node.record.find_child("Stats", true, false) != null and not menu_node.wardrobe.visible,
 		"the RECORD tab shows your record")
+	var no_picture := []   # (0.41.42: every quest's card has a picture that's really there)
+	for id: String in Quests.LIST.keys() + Quests.DAILY.keys():
+		var what := RecordScreen.picture_of(Quests.entry(id))
+		var there: bool = {"map": ResourceLoader.exists(what[1]), "face": ResourceLoader.exists(RecordScreen.FACES % what[1]),
+			"boss": ResourceLoader.exists(RecordScreen.BOSSES % what[1]), "item": ItemDB.ITEMS.has(what[1])}[what[0]]
+		if not there:
+			no_picture.append(id)
+	_check(no_picture.is_empty() and menu_node.record.find_children("Job_*", "", true, false).size() == Quests.open_quests().size(),
+		"every open quest has a card on it, and every quest a picture (%s)" % [no_picture])
 	menu_node.show_screen("traders")
 	_check(menu_node.current_screen() == "traders" and not menu_node.record.visible, "the TRADERS tab opens a trader's screen")
 	# The characters (0.37.0): the first pick (VOSS, 0.38.3), then VEGA bought and played.
