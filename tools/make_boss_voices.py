@@ -193,7 +193,7 @@ def drum(rng, hz=92.0, hard=1.0):
     return np.tanh(out * 1.3)
 
 
-def raijin(kind, take, rng, look="A"):
+def raijin(kind, take, rng):
     spec = KINDS[kind]
     quiet = kind in ("idle", "heal")
     x, starts = say("raijin", kind, rng, 82.0 * rng.uniform(0.96, 1.04), spec, 0.80, 1.45, 0.45, 0.035, 0.10, 0.05, 0.1,
@@ -201,13 +201,6 @@ def raijin(kind, take, rng, look="A"):
     growl = band(np.tanh(x * 5), 180, 1500) * (0.6 + 0.4 * np.sign(np.sin(2 * np.pi * 27 * np.arange(len(x)) / SR)))
     x = np.tanh((x + 0.35 * growl) * 1.8)
     x = x + 0.5 * band(x, 160, 420)
-    if look == "B":   # a second voice a fifth under and one an octave over, no drum: a crowd in one throat
-        rng2 = np.random.default_rng(rng.integers(1 << 30))
-        i = np.arange(0, len(x), 1.0)
-        under = np.interp(i * 0.94, i, x)
-        over = np.interp(np.clip(i * 1.06 - 300, 0, len(x) - 1), i, x)
-        x = room(np.tanh(x + 0.7 * under + 0.6 * over) + 0.04 * rng2.normal(0, 1, len(x)) * np.abs(x), rng, 0.7, 0.55, 2200)
-        return x
     beats = [starts[0]] if kind in ("hurt", "cover", "flank", "lost") else [starts[0], starts[-1]]
     if kind in ("push", "spotted", "grenade", "taunt"):
         beats = starts
@@ -218,39 +211,13 @@ def raijin(kind, take, rng, look="A"):
     return room(lay(parts), rng, 0.5, 0.35, 2600)
 
 
-def whistle(rng, notes, each=0.09):
-    """A whistle through the teeth, sliding between `notes` (Hz)."""
-    n = int(each * len(notes) * SR * 1.15)
-    t = np.linspace(0, len(notes) - 1, n)
-    f = np.interp(t + 0.18 * np.sin(2 * np.pi * t), np.arange(len(notes)), notes) * (1 + 0.006 * np.sin(2 * np.pi * 6 * np.arange(n) / SR))
-    x = np.sin(2 * np.pi * np.cumsum(f) / SR) + 0.08 * np.sin(4 * np.pi * np.cumsum(f) / SR)
-    x += 0.5 * band(rng.normal(0, 1, n), notes[0] * 0.85, notes[-1] * 1.2)
-    return x * ramp(n, 0.02, 0.05)
-
-
-def ace(kind, take, rng, look="A"):
+def ace(kind, take, rng):
     spec = KINDS[kind]
     x, starts = say("ace", kind, rng, 172.0 * rng.uniform(0.95, 1.06), spec, 1.10, 0.86, 0.0, 0.012, 0.09, 0.16, -0.35,
                     laugh=kind == "taunt", tense=0.66)
     x = np.tanh(x * 1.5)
     x = x + 0.6 * band(x, 1800, 5200)   # bright, a bit through the nose
-    if look == "B":   # no whistle: talking into his oxygen mask, sucking in air first
-        x = band(x, 260, 3800) + 0.8 * band(x, 620, 900)
-        n = int(0.15 * SR)
-        air = band(rng.normal(0, 1, n), 700, 3600) * np.sin(np.linspace(0, np.pi, n)) ** 1.5 * 0.35
-        return np.concatenate([x, np.zeros(int(0.03 * SR)), air]) if kind != "hurt" else x
-    sign = {"spotted": (1500, 2150), "push": (1500, 1900, 2400), "taunt": (2100, 1450, 1900), "flank": (1700, 2200), "idle": (1450, 1800, 1600, 2050),
-            "lost": (2000, 1450)}.get(kind)
-    if sign and (kind in ("spotted", "taunt", "push") or take != 2):
-        w = whistle(rng, [f * rng.uniform(0.97, 1.03) for f in sign], 0.075 if kind != "idle" else 0.12)
-        x = lay([(x, 0), (w * 0.34, len(x) + int(0.015 * SR))])
     return room(x, rng, 0.12, 0.12, 6000)
-
-
-def beep(hz, ms):
-    n = int(ms * SR / 1000)
-    t = np.arange(n) / SR
-    return (np.sin(2 * np.pi * hz * t) + 0.25 * np.sin(6 * np.pi * hz * t)) * ramp(n, 0.003, 0.006)
 
 
 def radio(x, rng, hiss=0.02):
@@ -260,34 +227,20 @@ def radio(x, rng, hiss=0.02):
     return band(x + hiss * rng.normal(0, 1, len(x)), 380, 3300, 2)
 
 
-def orbit(kind, take, rng, look="A"):
+def orbit(kind, take, rng):
     spec = KINDS[kind]
     x, starts = say("orbit", kind, rng, 118.0 * rng.uniform(0.98, 1.02), spec, 0.98, 1.0, 0.0, 0.004, 0.03, 0.0, 0.72,
                     laugh=False, tense=0.6)
     t = np.arange(len(x)) / SR
-    if look == "B":   # a machine's voice: the words ride on a buzzing chord
-        chord = sum(((f * t) % 1.0) - 0.5 for f in (118.0, 148.5, 177.0))
-        bands = np.geomspace(250, 5200, 15)
-        y = np.zeros(len(x))
-        for a, b in zip(bands[:-1], bands[1:]):
-            y += band(chord, a, b) * low(np.abs(band(x, a, b)), 35) * 6
-        n = int(0.05 * SR)
-        click = band(rng.normal(0, 1, n), 800, 3200) * np.exp(-np.linspace(0, 4, n)) * 0.5
-        y = y / (np.abs(y).max() + 1e-9)
-        return np.concatenate([click, y, click * 0.7])
     x = x * (0.72 + 0.28 * np.sin(2 * np.pi * 62 * t))   # a little metal in it
     y = radio(x, rng)
     y = y / (np.abs(y).max() + 1e-9)
-    gap = np.zeros(int(0.02 * SR))
     n = int(0.045 * SR)
     squelch = band(rng.normal(0, 1, n), 600, 3200) * np.exp(-np.linspace(0, 3, n)) * 0.4
-    # (Apollo's radio opened and closed with 250 ms tones near 2,500 Hz; ours are lower, shorter and its own two notes.)
-    if kind in ("hurt", "grenade"):   # (no time for procedure)
-        return np.concatenate([y, squelch])
-    return np.concatenate([beep(1318, 60) * 0.32, gap, y, squelch, beep(988, 70) * 0.3])
+    return np.concatenate([y, squelch])   # (the owner liked the radio, not the beeps)
 
 
-def soldier(kind, take, rng, look="A"):
+def soldier(kind, take, rng):
     spec = KINDS[kind]
     x, starts = say("soldier", kind, rng, 128.0 * rng.uniform(0.92, 1.08), spec, 0.94, 0.88, 0.0, 0.02, 0.12, 0.05, 0.15,
                     laugh=kind == "taunt", tense=0.58)
@@ -339,9 +292,9 @@ def soft_limit(x, top=0.95):
 
 
 def make(job):
-    who, kind, take, look, out = job
-    rng = np.random.default_rng(zlib.crc32(f"{who} {kind} {take} {look}".encode()))
-    x = high(WHO[who](kind, take, rng, look), 70)
+    who, kind, take, out = job
+    rng = np.random.default_rng(zlib.crc32(f"{who} {kind} {take} A".encode()))
+    x = high(WHO[who](kind, take, rng), 70)
     keep = np.nonzero(np.abs(x) > 0.004 * np.abs(x).max())[0]
     x = x[keep[0]: keep[-1] + 1]
     x[-64:] *= np.linspace(1, 0, 64)
@@ -355,19 +308,18 @@ def make(job):
         w.setsampwidth(2)
         w.setframerate(SR)
         w.writeframes((np.clip(x, -1, 1) * 32767).astype("<i2").tobytes())
-    return who, look, kind, take, len(x) / SR, float(np.abs(x).max()), 20 * np.log10(loudness(x) / want)
+    return who, kind, take, len(x) / SR, float(np.abs(x).max()), 20 * np.log10(loudness(x) / want)
 
 
 def main():
     names = [a for a in sys.argv[1:] if a in WHO] or list(WHO)
     out = next((a[4:] for a in sys.argv[1:] if a.startswith("out=")), str(REPO / "audio" / "voice"))
-    looks = next((a[6:].split(",") for a in sys.argv[1:] if a.startswith("looks=")), ["A"])
-    jobs = [(who, kind, take, look, Path(out) / (who if looks == ["A"] else who + look))
-            for who in names for look in looks for kind in KINDS for take in range(1, TAKES + 1)]
+    jobs = [(who, kind, take, Path(out) / who)
+            for who in names for kind in KINDS for take in range(1, TAKES + 1)]
     with ProcessPoolExecutor() as pool:
-        for who, look, kind, take, seconds, peak, off in pool.map(make, jobs):
+        for who, kind, take, seconds, peak, off in pool.map(make, jobs):
             if take == 1:
-                print("%-8s %s %-9s %.2f s  peak %.2f  loudness %+.1f dB" % (who, look, kind, seconds, peak, off))
+                print("%-8s %-9s %.2f s  peak %.2f  loudness %+.1f dB" % (who, kind, seconds, peak, off))
 
 
 if __name__ == "__main__":
