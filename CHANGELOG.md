@@ -19,6 +19,18 @@ design from the lantern market, and different carpets and rugs.
 - **Lights off:** the lanterns go dark, except the one on the low table, which lights the sofas.
 - The campfire and its crackle are gone. Looks only: rooms, traders and stations are where they were.
 
+## 0.41.25 (Straight in)
+The owner (2026-12-23), about the PLAY button on the web page's loading screen: "do we even need that if we are going to
+download the game while in game? ... if we are able to get past that screen fast and then load stuff in game (without it
+being laggy) thats the dream".
+- **No PLAY button on the web.** The page takes you straight into the hideout. Your first click there turns on the sound
+  and the mouse look (browsers need a click for both).
+- **The loading picture stays up, with a moving strip, until the hideout is drawn**, instead of a frozen page.
+- **PRIVACY and CREDITS are in the hideout's OPTIONS too**, as web players no longer pass the main screen. The Steam
+  version still opens on the main screen.
+- **Fixed:** in a browser, the hideout could open on the menu instead of letting you walk round.
+- On a slow first visit, the hideout shows after 5 seconds at most (was 8): a few small things may pop in.
+
 ## 0.41.24 (Scopes, ladders, ammo and the station roof)
 The owner (2026-12-24), four things from playing.
 - **Looking through a scope, the HUD is gone** and comes back when you lower it. The scope, the direction you're being
