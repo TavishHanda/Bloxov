@@ -1379,32 +1379,6 @@ def bag_hit():
     return _lowpass(_mix(thump, rattle, 0.03), 0.45)
 
 
-def campfire():
-    """The hideout's campfire (0.41.20): a low soft roar with snaps and pops at random, a 9 s loop."""
-    n = length(9.5)
-    low, air = noise(n, 0.96), _highpass(noise(n, 0.7), 0.7)
-    out = []
-    for i in range(n):
-        t = i / RATE
-        breath = 0.75 + 0.15 * math.sin(2 * math.pi * t / 4.5) + 0.10 * math.sin(2 * math.pi * t / 1.8 + 1.0)
-        out.append((low[i] * 1.6 + air[i] * 0.05) * breath)
-    t = 0.05
-    while t < 9.3:
-        big = random.random() < 0.18
-        snap_ = _highpass(noise(length(0.05 if big else 0.018), 0.15), 0.6)
-        at, gain = int(t * RATE), random.uniform(0.55, 0.95) if big else random.uniform(0.1, 0.4)
-        for i, v in enumerate(snap_):
-            if at + i < n:
-                out[at + i] += v * gain * math.exp(-i / RATE * (70 if big else 220))
-        t += random.expovariate(9.0)
-    return _seamless(out, 0.5)
-
-
-def main_campfire():
-    (OUT / "world").mkdir(exist_ok=True)
-    write("world/campfire.wav", campfire())
-
-
 def main_lively():
     (OUT / "world").mkdir(exist_ok=True)
     for name, fn in (("shell_far", shell_far), ("grit", grit), ("pipe_knock", pipe_knock), ("generator", generator),
@@ -1648,4 +1622,3 @@ if __name__ == "__main__":
     main_meds()
     main_raid_air()
     main_pets()
-    main_campfire()
