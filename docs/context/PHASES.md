@@ -56,7 +56,7 @@ Phases so far: 0.5 guns, 0.6 scavs, 0.7 multiplayer (to 0.7.11), 0.8 HUD & inven
   ones near you as one grid in `LootUI`; it holds the items' own stacks, and `sync` compares each with what the server last
   said (`GroundItem.synced`) and sends the change (`Network.change_ground`, refused if someone was quicker, then `undo`).
   A new item (not a gun) needs a line in `REST` in `art_source/scripts/make_ground_items.py`; the smoke test says so.
-  **War table and floor plans** (0.41.27, not a phase): `scripts/map_select.gd` (`INFO` = each map's file; a new map needs an
+  **War table and floor plans** (0.41.29, not a phase): `scripts/map_select.gd` (`INFO` = each map's file; a new map needs an
   entry, a pin on `tools/make_war_chart.py`'s chart and boss pictures in `assets/textures/war_table/`); its button is
   `Hideout.press_map_go`/`_update_map_go`. Underground on the raid map: `MapHUD.LAYERS`; after changing anything underground
   re-run `tools/gen_floor_plans.gd`. War table pictures: `tools/war_table_view.gd`.

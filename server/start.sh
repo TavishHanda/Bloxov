@@ -16,4 +16,5 @@ if [ -n "$DATABASE_URL" ]; then
 		done
 	) &
 fi
-exec godot --headless --main-pack /game/bloxov_server.pck -- --server "$@"
+# 60 frames a second is all it needs (physics runs at 60); with no limit it does the per-frame work over and over.
+exec godot --headless --max-fps 60 --main-pack /game/bloxov_server.pck -- --server "$@"

@@ -9,7 +9,7 @@ extends RefCounted
 
 const PRICE := 150000
 const MAX_EACH := 50
-## (0.41.27, owner picked it) every workbench keeps this many of each for free; buying the locker makes it MAX_EACH.
+## (0.41.29, owner picked it) every workbench keeps this many of each for free; buying the locker makes it MAX_EACH.
 const FREE_EACH := 10
 ## What it takes (order = the locker screen's rows): everything a recipe, the bench or the truck uses that isn't gear.
 const ITEMS: Array[String] = ["bolts", "wires", "scrap", "duct_tape", "gunpowder", "med_supplies", "battery", "fuel_can"]
