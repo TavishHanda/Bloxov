@@ -2,7 +2,7 @@ extends "res://scripts/scav_movement.gd"
 ## The AI in a fight: the tactics brain, cover and peeking, flanking, suppressing, shooting, melee and healing.
 
 const BASH_SOUND := preload("res://audio/swing.wav")
-const HEAL_SOUND := preload("res://audio/mag_out.wav")
+const HEAL_SOUND := preload("res://audio/items/heal_start.wav")
 ## Of its hits on a player, this share land on the head (0.14.2: the helmet takes those, the armor the rest). The
 ## damage is the same either way: AI don't get headshot damage.
 const HEAD_HIT_CHANCE := 0.15
