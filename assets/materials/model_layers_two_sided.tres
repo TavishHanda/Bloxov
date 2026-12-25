@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/model_layers_two_sided.gdshader" id="1_df0cg"]
+[ext_resource type="Texture2D" path="res://assets/textures/model_decals.res" id="2_ssaim"]
+[ext_resource type="Texture2DArray" path="res://assets/textures/model_layers.res" id="3_fdxei"]
+
+[resource]
+resource_name = "model_layers_two_sided"
+render_priority = 0
+shader = ExtResource("1_df0cg")
+shader_parameter/layers = ExtResource("3_fdxei")
+shader_parameter/decals = ExtResource("2_ssaim")
+metadata/path = "res://assets/materials/model_layers_two_sided.tres"

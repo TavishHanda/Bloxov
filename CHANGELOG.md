@@ -7,6 +7,47 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.41.35 (Steady frames)
+The owner (2026-12-24), from a playtester on the park: "when you look on the outside of the map, he gets up to 160 FPS. But
+when he looks at the drop tower... it goes all the way down to 30", and "make the lows higher". Then: Frontlines too.
+- **Only what's in view gets drawn.** The buildings were huge single pieces (up to 200 m), drawn whole if any corner was in
+  view, and again for their shadows. They're cut into chunks when they're imported (`tools/mesh_cutter.gd`), on all three
+  maps, and Frontlines' ground is drawn in squares.
+- **Enemies' guns and backpacks, loot boxes and doors are drawn in one piece per part** instead of up to 11
+  (`scripts/layered.gd`, `tools/gen_layered.gd`), and an extract's dashes and mast in one.
+- Measured at 48 views a map, worst view: the park 801 -> 503 draw calls and 1.40M -> 0.79M triangles, Riptide 758 -> 449 and
+  0.87M -> 0.58M, Frontlines 1,654 -> 743 and 1.12M -> 0.90M.
+- Looks the same (compared picture by picture). Loose bits under half a metre on buildings stop drawing 80 m away.
+  Nothing about how the game plays changed, and enemies stay where they were.
+
+## 0.41.34 (One at a time)
+The owner (2026-12-24): "if theres no cover near them it just makes them run away and dumb", "they kind of tweak out at finding
+cover based on where they're getting shot at", and "if you get pushed by like 3 people back to back to back, it seems too trash".
+- **Cover only when it's close.** With you in range, an enemy goes to cover only if it's about 6 m away or less. With none that
+  close it keeps shooting, moving a few steps between bursts (before, it could run 10 to 20 m away).
+- **Scavs and deckhands miss a lot more while doing that** (45% of their normal hit chance; other enemies 65%).
+- **They come at you one at a time.** While one enemy pushes you the others shoot, hold their corner or flank. When that push is
+  over, the next one waits 4 to 6 seconds. Bosses don't wait, and AI PMCs fighting other AI aren't affected.
+- **Cover has to hide them from where you are now:** they check on the way, while sitting there, and before ducking back in.
+- Under steady fire they sidestep one way, instead of jittering left and right.
+- In the park, an enemy caught in the open goes for a building only if it's within about 25 m when it could shoot you instead.
+- Bug fix: an enemy at the edge of a roof in the park could twitch on the spot without firing while you shot it.
+- Bug fix: enemies picked cover and rooms they couldn't walk to, and stood in the open "in cover".
+
+## 0.41.33 (What killed you)
+From comparing the game with other shooters, with the numbers the owner said yes to (2026-12-25). Net version 69.
+- **The end screen says what killed you:** "Killed by Raider, Reaper, 43 m away." Offline and online.
+- **It also shows your best find** when you get out, and the quest you finished or are closest to finishing.
+- **After your first deaths** it says your stash is safe and that there's a free kit for every raid.
+- **The tutorial is 7 short steps** (was 15): walk, range, gear, trader, war table. The quest board, workbench and truck
+  explain themselves when you open them.
+- **Raid tips are shorter,** and the healing tip shows the moment you're hit instead of waiting its turn.
+- **A downed teammate's name tag says DOWN,** not only in red.
+- **COPY next to your party code,** to send it to a friend.
+- **Viper fires faster:** 240 a minute (was 200). **Mauler:** 15 damage a pellet (was 14).
+- **Crafting makes more ammo:** 30 sniper rounds (was 20), 120 SMG (was 90), 45 shells (was 30).
+- **Season 1 ends April 18, 2027** for now (was March 21); it moves with the Steam launch.
+
 ## 0.41.31 (Fair fights online)
 The owner (2026-12-25): "online fairness, that's the most important thing we can do". Net version 68.
 - **What you see is what you hit.** Other players and the AI are drawn at the server's exact time and your shots and knife

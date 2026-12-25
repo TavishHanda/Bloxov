@@ -7,22 +7,22 @@ extends Control
 
 ## Tip id -> text ({keys} filled in by Tutorial.keys).
 const TIPS := {
-	"start": "Find loot, then get out at an open extract (green beam). {extracts} lists them, {map} opens the map. Still here when time runs out? You lose what you brought.",
-	"search": "Hold {use} to search. {tab} opens your bag to move loot round.",
-	"hurt": "You're hit. Press {heal} to heal with a bandage or medkit (it takes a few seconds).",
-	"ladder": "Walk into a ladder or press {use} to climb it. Hold {sprint} to slide down, {jump} lets go.",
-	"moves": "{jump} vaults low walls and climbs ledges. {crouch} crouches, {prone} goes prone: harder to see and hit.",
-	"extract": "Stay in the extract until its timer runs out to get out with everything you carry.",
+	"start": "Find loot, then leave by an extract (green beam) before time runs out. {map} shows them.",
+	"search": "Hold {use} to search. {tab} opens your bag.",
+	"hurt": "You're hit. Get behind cover and press {heal} to heal.",
+	"ladder": "Walk into a ladder to climb. {sprint} slides down, {jump} lets go.",
+	"moves": "{jump} climbs low walls and ledges. {crouch} or {prone} makes you harder to see.",
+	"extract": "Stay here until the timer runs out and it's all yours.",
 }
 ## The same tips worded for the touch controls (0.29.9), where they differ.
 const TOUCH_TIPS := {
-	"start": "Find loot, then get out at an open extract (green beam). MAP shows them. Still here when time runs out? You lose what you brought.",
-	"search": "Hold USE to search. BAG opens your bag to move loot round.",
-	"moves": "JUMP vaults low walls and climbs ledges. CROUCH crouches, hold it to go prone: harder to see and hit.",
-	"ladder": "Walk into a ladder or tap USE to climb it. JUMP lets go.",
-	"hurt": "You're hit. Tap ITEM and pick a bandage or medkit to heal (it takes a few seconds), or tap the meds slot.",
+	"start": "Find loot, then leave by an extract (green beam) before time runs out. MAP shows them.",
+	"search": "Hold USE to search. BAG opens your bag.",
+	"moves": "JUMP climbs low walls and ledges. CROUCH (hold it for prone) makes you harder to see.",
+	"ladder": "Walk into a ladder to climb. JUMP lets go.",
+	"hurt": "You're hit. Get behind cover, then tap ITEM and pick a bandage.",
 }
-const SHOW_TIME := 9.0
+const SHOW_TIME := 7.0
 ## When the movement tip comes up (seconds into the raid), if nothing else is showing.
 const MOVES_AT := 60.0
 
@@ -78,6 +78,10 @@ static func seen(id: String) -> bool:
 ## Shows tip `id` (after any already queued) unless it was seen before or tips are off.
 func want(id: String) -> void:
 	if not on() or seen(id) or _queue.has(id) or _showing == id:
+		return
+	if id == "hurt":   # (0.41.33: it can't wait its turn; you'd be dead by then)
+		_queue.push_front(id)
+		_left = 0.0
 		return
 	_queue.append(id)
 

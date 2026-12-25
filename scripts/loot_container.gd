@@ -125,6 +125,7 @@ func _apply_look() -> void:
 		model.position.z = back
 		add_child(model)
 		PixelModel.make_crisp(model)
+		Layered.apply(model)
 
 
 ## Searchable props the building models leave out for the game to draw (0.40.27, owner: the built-in drawers, lockers
@@ -185,6 +186,7 @@ func _apply_prop(size: Vector3) -> void:
 		model.position = Vector3(-width / 2.0 + each * (k + 0.5), 0.0, 0.0)
 		holder.add_child(model)
 	PixelModel.make_crisp(holder)
+	Layered.apply(holder)
 
 
 ## Stretches a loot model to `by` without its lids and doors going askew when they swing: each moving part becomes a

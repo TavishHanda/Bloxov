@@ -31,6 +31,9 @@ const MOST_TILES := 10   # (0.40.39: one row, so the panel never outgrows a 720 
 
 var raid: Raid
 
+## What killed you (DeathCause.text), set before show_result.
+var death_text := ""
+
 var _panel: PanelContainer
 var _stamp: Control
 var _subtitle: Label
@@ -50,6 +53,7 @@ var _extracted := false
 var _dim: ColorRect
 var _loot_tiles: HFlowContainer
 var _squad: Label
+var _goals: Label
 ## Where the moment is (seconds since it started; -1 = not playing), and the fade it uses this time.
 var _anim_t := -1.0
 var _fade := FADE_OUT
@@ -91,13 +95,19 @@ func show_result(kills: int) -> void:
 		_:
 			_stamp_text = "KILLED IN ACTION"
 			_stamp_color = HudStyle.BLOOD
-			_subtitle.text = "Everything you carried is gone."
+			_subtitle.text = death_text if death_text != "" else "Everything you carried is gone."
 
 	_loot.text = "nothing" if raid.loot_items.is_empty() else ""
 	_loot.visible = raid.loot_items.is_empty()
 	_fill_loot_tiles()
 	_set_value(raid.loot_value)
 	_kept.text = "Your gear is waiting in the hideout." if _extracted else "Only your secure pocket made it back."
+	# (0.41.33) the first death or two: what to do now, in place of only what was lost.
+	if raid.result != "extracted" and int(Profile.stats["extracts"]) == 0 and int(Profile.stats["deaths"]) <= 2:
+		_kept.text = "Your stash is safe at home. Broke? There's a free kit for every raid."
+	_loot_title.text = best_find() if _extracted else "LOOT"
+	_goals.text = goals_text()
+	_goals.visible = _goals.text != ""
 	var outcome: Dictionary = Characters.last_raid
 	_fill_hero(outcome)
 	for chip in _chips.get_children():
@@ -118,6 +128,32 @@ func show_result(kills: int) -> void:
 		_start_moment()
 
 
+## "LOOT  ·  BEST FIND: GOLD WATCH, $4,000": the thing worth most you found in the raid.
+func best_find() -> String:
+	var best: Array = []
+	for item: Array in raid.loot_items:
+		if item.size() > 3 and item[3] and (best.is_empty() or ItemDB.value(item[0]) > ItemDB.value(best[0])):
+			best = item
+	if best.is_empty() or ItemDB.value(best[0]) < 1000:
+		return "LOOT"
+	return "LOOT  ·  BEST FIND: %s, %s" % [String(best[2]).to_upper(), ItemDB.money(ItemDB.value(best[0]))]
+
+
+## Quests this raid finished, or the open one you're nearest to finishing: "NEXT  Zeroing In 3/5".
+static func goals_text() -> String:
+	if not Quests.just_finished.is_empty():
+		return "DONE  " + "  ·  ".join(Quests.just_finished.slice(0, 2).map(func(id: String) -> String:
+			return "%s, %s" % [Quests.LIST[id]["name"], Quests.reward_text(id)]))
+	var best := ""
+	var most := -1.0
+	for id in Quests.open_quests():
+		var part := float(Quests.progress(id)) / int(Quests.LIST[id]["count"])
+		if part > most:
+			most = part
+			best = id
+	return "NEXT  %s  %d/%d" % [Quests.LIST[best]["name"], Quests.progress(best), int(Quests.LIST[best]["count"])] if best != "" else ""
+
+
 ## The squad line and the SPECTATE button, as the squad is now. Extracted or dead, you can watch a teammate who's still
 ## in (extracted too since 0.16.11, owner asked).
 func _show_squad() -> void:
@@ -125,6 +161,7 @@ func _show_squad() -> void:
 	_squad.visible = _squad.text != ""
 	_spectate_peer = Spectator.watchable_teammate()
 	_spectate.visible = _spectate_peer != 0
+	_goals.visible = _goals.text != "" and not _spectate.visible   # (the panel has to fit a 720 px screen)
 	_spectate.text = "SPECTATE %s" % NameFilter.clean(String(Network.main.names.get(_spectate_peer, "")), "Teammate").to_upper()
 
 
@@ -344,6 +381,8 @@ func _build() -> void:
 	_hero.add_theme_stylebox_override("panel", UiKit.box(HudStyle.DEEP, Color.BLACK, 2, 2, 8))
 	_hero.visible = false
 	vbox.add_child(_hero)
+	_goals = _text(vbox, 20, HudStyle.BRASS)
+	_goals.visible = false
 	_squad = _text(vbox, 16, HudStyle.INK)
 	_squad.visible = false
 

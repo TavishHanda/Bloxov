@@ -81,7 +81,7 @@ func _initialize() -> void:
 func _bake(model: String) -> Array:
 	var scene: Node = (load(MODELS + model + ".glb") as PackedScene).instantiate()
 	var source: MeshInstance3D = scene if scene is MeshInstance3D else scene.find_children("*", "MeshInstance3D")[0]
-	var mesh: Mesh = source.mesh
+	var mesh: Mesh = load("res://tools/mesh_cutter.gd").whole(source)   # (the import cuts it into chunks)
 	# 1. One mesh with every trimmable triangle in its own colour (1 up; 0 is the empty background).
 	var corners := PackedVector3Array()
 	var numbers := PackedVector2Array()

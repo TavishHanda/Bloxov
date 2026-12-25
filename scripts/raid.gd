@@ -271,7 +271,7 @@ func _tally_loot() -> void:
 		if stack in kept:
 			continue
 		loot_summary.append(stack.title() + (" x%d" % stack.count if stack.count > 1 else ""))
-		loot_items.append([stack.id, stack.count, stack.title()])
+		loot_items.append([stack.id, stack.count, stack.title(), stack.found])
 		loot_value += stack.value()
 
 

@@ -9,11 +9,9 @@ class_name FarView
 ## GameSettings.FAR_SCALE). The switch is measured to the model's middle, so each model adds half its width.
 const NEAR := 30.0
 const FROM := 70.0      # (the most any building switches at, on HIGH)
-## Only the full model has a margin (so standing at the switch doesn't flicker), and the far mesh starts MARGIN
-## sooner: with a margin on both, a raid that began with you within MARGIN of the switch drew neither until you'd
-## walked MARGIN away (0.39.37). In between both may draw; the far mesh is the full one's own outside triangles, so
-## nothing changes on screen.
-const MARGIN := 5.0
+## (0.41.35) The full model is cut into chunks (tools/mesh_cutter.gd), each with its own middle, so they don't measure the
+## distance themselves: the far mesh does, and is their `visibility_parent` (they're drawn exactly while it isn't). The
+## far mesh is the full one's own outside triangles, so nothing changes on screen at the switch.
 const MODELS := "res://assets/models/buildings/"
 ## Models with no far version (Riptide art step 1, 0.35.31): the switch is by distance to a model's middle, and the
 ## Leviathan's hull is 214 m long with its hold and Site Zero inside it, so you can stand in it 100 m from its
@@ -39,27 +37,29 @@ static func attach(model: Node3D) -> void:
 	var full := model if model is MeshInstance3D else model.find_children("*", "MeshInstance3D", true, false).front() as MeshInstance3D
 	if full == null:
 		return
+	var chunks := full.find_children("*", "MeshInstance3D", false, false)
 	var box := full.mesh.get_aabb()
-	full.set_meta(&"far_half", Vector2(box.size.x, box.size.z).length() * 0.5)
-	var from := distance(full)
-	full.visibility_range_end = from
-	full.visibility_range_end_margin = MARGIN
+	for chunk: MeshInstance3D in chunks:
+		var its := chunk.transform * chunk.mesh.get_aabb()
+		box = its if box.size == Vector3.ZERO else box.merge(its)
 	full.add_to_group(&"far_view_full")
 	var far := MeshInstance3D.new()
 	far.name = "Far"
 	far.mesh = load(path)
-	far.visibility_range_begin = from - MARGIN
-	far.set_meta(&"far_half", full.get_meta(&"far_half"))
+	far.set_meta(&"far_half", Vector2(box.size.x, box.size.z).length() * 0.5)
+	far.visibility_range_begin = distance(far)
 	far.add_to_group(&"far_view_far")
 	if full == model:
 		model.add_child(far)
 	else:
 		full.get_parent().add_child(far)
 		far.transform = full.transform
+	for part: MeshInstance3D in [full] + chunks:
+		part.visibility_parent = part.get_path_to(far)
 
 
-## Where buildings switch to their far mesh with the current graphics setting: the most, or, given one of a model's
-## two meshes, that model's switch (NEAR past its sides, measured from its middle as the engine does).
+## Where buildings switch to their far mesh with the current graphics setting: the most, or, given a model's far
+## mesh, that model's switch (NEAR past its sides, measured from its middle as the engine does).
 static func distance(mesh: GeometryInstance3D = null) -> float:
 	var scale: float = GameSettings.FAR_SCALE[GameSettings.graphics]
 	if mesh == null:
@@ -69,7 +69,5 @@ static func distance(mesh: GeometryInstance3D = null) -> float:
 
 ## Moves every building's switch to the current graphics setting's distance (after the setting changes).
 static func refresh(tree: SceneTree) -> void:
-	for full: GeometryInstance3D in tree.get_nodes_in_group(&"far_view_full"):
-		full.visibility_range_end = distance(full)
 	for far: GeometryInstance3D in tree.get_nodes_in_group(&"far_view_far"):
-		far.visibility_range_begin = distance(far) - MARGIN
+		far.visibility_range_begin = distance(far)
