@@ -143,15 +143,15 @@ func best_find() -> String:
 static func goals_text() -> String:
 	if not Quests.just_finished.is_empty():
 		return "DONE  " + "  ·  ".join(Quests.just_finished.slice(0, 2).map(func(id: String) -> String:
-			return "%s, %s" % [Quests.LIST[id]["name"], Quests.reward_text(id)]))
+			return "%s, %s" % [Quests.entry(id)["name"], Quests.reward_text(id)]))
 	var best := ""
 	var most := -1.0
-	for id in Quests.open_quests():
-		var part := float(Quests.progress(id)) / int(Quests.LIST[id]["count"])
+	for id in Quests.daily_of(Quests.today()).filter(func(d: String) -> bool: return not Quests.daily_done(d)) + Quests.open_quests():
+		var part := float(Quests.progress(id)) / int(Quests.entry(id)["count"])
 		if part > most:
 			most = part
 			best = id
-	return "NEXT  %s  %d/%d" % [Quests.LIST[best]["name"], Quests.progress(best), int(Quests.LIST[best]["count"])] if best != "" else ""
+	return "NEXT  %s  %d/%d" % [Quests.entry(best)["name"], Quests.progress(best), int(Quests.entry(best)["count"])] if best != "" else ""
 
 
 ## The squad line and the SPECTATE button, as the squad is now. Extracted or dead, you can watch a teammate who's still

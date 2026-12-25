@@ -364,6 +364,7 @@ func raid_starting(peer: int, raid: int) -> Dictionary:
 	record["kills"] = []
 	record["marks"] = []
 	record["at"] = ""
+	record["day"] = Quests.today()   # (whose daily quests it counts for)
 	record["raid"] = {"state": IN_RAID, "id": "%s-%d" % [boot, raid], "snapshot": kit}
 	record["profile"]["loadout"] = OnlineProfile.death_loadout(kit)
 	record["profile"]["free_kit_raid"] = -1
@@ -468,7 +469,7 @@ func _settle(peer: int, record: Dictionary, result: String) -> void:
 	if result == "extracted" and record["final"] is Dictionary:
 		record["profile"]["loadout"] = record["final"]
 		value = maxi(OnlineProfile.worth(record["final"]) - OnlineProfile.worth(record["kit"]), 0)
-		OnlineProfile.raid_quests(record["profile"], record["kills"], value, record.get("marks", []), str(record.get("at", "")))
+		OnlineProfile.raid_quests(record["profile"], record["kills"], value, record.get("marks", []), str(record.get("at", "")), int(record.get("day", -1)))
 	else:
 		if record["final"] is Dictionary:
 			record["profile"]["loadout"] = OnlineProfile.death_loadout(record["final"])
