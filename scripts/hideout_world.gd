@@ -808,6 +808,10 @@ func _top_up_ammo() -> void:
 		var captured := TouchInput.playing()
 		_crosshair_hud.show_crosshair = captured and not shooter.gun.is_aiming()
 		_crosshair_hud.reticle = shooter.gun.reticle() if captured else ""
+		# (0.41.24, owner) Through a scope: nothing but the scope, the damage readout and the touch controls.
+		for element in _range_hud.get_children():
+			if element != _crosshair_hud and element != _last_hit and element != _range_touch:
+				(element as CanvasItem).visible = _crosshair_hud.reticle != "scope"
 
 
 func _on_target_hit(amount: int, _from: Vector3, dummy: Node3D) -> void:
