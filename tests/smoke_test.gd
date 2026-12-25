@@ -17,7 +17,7 @@ extends SceneTree
 
 ## Every section, in the order they run.
 const SECTIONS: Array[String] = [
-	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam", "comfort",
+	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam", "comfort", "pings",
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "map_holes", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
@@ -5939,6 +5939,23 @@ func _section_net() -> void:
 	await _until(func() -> bool: return revive_log.size() >= 2)
 	_check(revive_log == [true, "up"], "the downed player sees the revive start, then gets back up (%s)" % str(revive_log))
 	c1.send_state(sent)
+
+	# Pings (PingHUD) go through the server to teammates only; one that can't be is dropped.
+	var pinged := {c1: [], c2: [], c3: []}
+	for c: Network in pinged:
+		c.marked.connect(func(peer: int, kind: int, pos: Vector3, target: String) -> void: pinged[c].append([peer, kind, pos, target]))
+	c1.send_mark(PingHUD.Kind.ENEMY, Vector3(10, 1, -20), "")
+	c1.send_mark(PingHUD.Kind.LOOT, Vector3(5, 1, -9), "NoSuchCrate")
+	c1.send_mark(PingHUD.Kind.SPOT, Vector3(5000, 1, 0), "")
+	c1.send_mark(99, Vector3(1, 1, 1), "")
+	c1.send_mark(PingHUD.Kind.SPOT, Vector3(NAN, 1, 1), "")
+	c1.send_mark(PingHUD.Kind.CLEAR, Vector3(10, 1, -20), "")
+	await _until(func() -> bool: return pinged[c2].size() >= 3)
+	_check(pinged[c2] == [[c1_id, PingHUD.Kind.ENEMY, Vector3(10, 1, -20), ""], [c1_id, PingHUD.Kind.LOOT, Vector3(5, 1, -9), ""],
+		[c1_id, PingHUD.Kind.CLEAR, Vector3(10, 1, -20), ""]],
+		"Bravo gets Alpha's pings; ones too far off, of no kind or nowhere are dropped, and made-up loot has no name (%s)" % [pinged[c2]])
+	_check(pinged[c3].is_empty() and pinged[c1].is_empty(), "a stranger in the raid never gets them, nor does Alpha get their own back")
+	_check(PingHUD.Kind.size() == Network.MARK_KINDS and PingHUD.REACH < Network.MARK_REACH, "the server knows every kind of ping and how far they reach")
 
 	# The raid shows other players as bodies, drawn smoothly between updates, and removes them when they leave.
 	var net_raid := main.get_node("NetRaid") as NetRaid
@@ -15921,6 +15938,115 @@ func _section_free_cam() -> void:
 	hud.hud_hidden = false
 	TouchInput.set_active(false)
 	touch.process_mode = Node.PROCESS_MODE_INHERIT
+
+
+func _section_pings() -> void:
+	# Pinging for teammates (PingHUD): what a press marks, two presses, taking one away, how many and how long.
+	var hud: Node = main.get_node("HUD")
+	var pings: PingHUD = hud.pings
+	var was := [player.global_transform, player.camera.global_transform]
+	pings.marks.clear()
+	_check(not PingHUD.available(), "solo: nobody to ping for")
+	# Out in the open, high above the map: a wall ahead, then things in front of it.
+	var spot := Vector3(400, 200, 400)
+	var solid := func(at: Vector3, box: Vector3, layer: int) -> StaticBody3D:
+		var body := StaticBody3D.new()
+		body.collision_layer = layer
+		var shape := CollisionShape3D.new()
+		shape.shape = BoxShape3D.new()
+		(shape.shape as BoxShape3D).size = box
+		body.add_child(shape)
+		main.add_child(body)
+		body.global_position = at
+		return body
+	var wall: StaticBody3D = solid.call(spot + Vector3(0, 0, -20), Vector3(12, 12, 1), 1)
+	player.set_physics_process(false)
+	player.camera.global_transform = Transform3D(Basis.IDENTITY, spot)
+	await physics_frame
+	await physics_frame
+	player.camera.global_transform = Transform3D(Basis.IDENTITY, spot)
+	var seen := pings.look()
+	_check(seen.get("kind") == PingHUD.Kind.SPOT and absf(seen["pos"].z - (spot.z - 19.5)) < 0.05, "looking at a wall pings that spot (%s)" % seen)
+	var scav := _spawn(SCAV_SCENE, spot + Vector3(0, -1.0, -10)) as Scav
+	scav.set_physics_process(false)
+	scav.shot_damage = 0
+	scav.global_position = spot + Vector3(0, -1.0, -10)
+	await physics_frame
+	await physics_frame
+	player.camera.global_transform = Transform3D(Basis.IDENTITY, spot)
+	seen = pings.look()
+	_check(seen.get("kind") == PingHUD.Kind.ENEMY and seen["pos"].z > spot.z - 11.0, "looking at an enemy pings an enemy (%s)" % seen)
+	var bush: StaticBody3D = solid.call(spot + Vector3(0, 0, -5), Vector3(4, 4, 1), BoxMap.BUSH_LAYER)
+	await physics_frame
+	await physics_frame
+	player.camera.global_transform = Transform3D(Basis.IDENTITY, spot)
+	seen = pings.look()
+	_check(seen.get("kind") == PingHUD.Kind.SPOT and absf(seen["pos"].z - (spot.z - 19.5)) < 0.05,
+		"an enemy in a bush isn't given away: the same ping as with nobody there (%s)" % seen)
+	bush.free()
+	scav.free()
+	var item := GroundItem.lay(main, spot + Vector3(0.3, -0.2, -19.2), ItemStack.new("medkit"), 0.0)
+	await physics_frame
+	await physics_frame
+	player.camera.global_transform = Transform3D(Basis.IDENTITY, spot)
+	seen = pings.look()
+	_check(seen.get("kind") == PingHUD.Kind.LOOT and seen["target"] == String(item.name), "looking right by an item pings the item (%s)" % seen)
+	pings.press()
+	_check(pings.marks.size() == 1 and pings.marks[0]["label"] == item.display_name.to_upper(), "the ping says what it is (%s)" % pings.marks[0]["label"])
+	item.free()
+	pings.marks.clear()
+	pings._last_press = -10.0
+	# One press, then a second right after: an enemy there instead.
+	pings.press()
+	var first: int = pings.marks[0]["kind"]
+	pings.press()
+	_check(first == PingHUD.Kind.SPOT and pings.marks.size() == 1 and pings.marks[0]["kind"] == PingHUD.Kind.ENEMY, "two quick presses: enemy here")
+	pings.marks[0]["born"] -= PingHUD.ENEMY_TIME
+	pings._process(0.016)
+	_check(pings.marks.is_empty(), "an enemy ping goes after %d s" % int(PingHUD.ENEMY_TIME))
+	wall.free()
+	# Everyone keeps to their own: one spot each, three enemies; CLEAR takes only that player's.
+	pings._tokens = PingHUD.BURST
+	pings.add(0, PingHUD.Kind.SPOT, Vector3(0, 0, 0))
+	pings.add(0, PingHUD.Kind.SPOT, Vector3(9, 0, 0))
+	for i in 5:
+		pings.add(78, PingHUD.Kind.ENEMY, Vector3(20 + i * 3, 0, 0))
+	_check(pings.marks.size() == 4 and pings.marks[0]["pos"] == Vector3(9, 0, 0), "a new spot replaces your last, and only the last three enemies stay")
+	pings.add(78, PingHUD.Kind.CLEAR, Vector3(9, 0, 0))
+	pings.add(78, PingHUD.Kind.CLEAR, Vector3(32, 0, 0))
+	_check(pings.marks.size() == 3 and pings.marks[0]["peer"] == 0, "taking a ping away only takes your own")
+	pings.marks.clear()
+	for i in 20:
+		pings._put(PingHUD.Kind.ENEMY, Vector3(i * 5, 0, 0), "")
+	_check(pings._tokens < 1.0 and pings._tokens >= 0.0 and PingHUD.BURST < NetGuard.RATES["mark"][1] and PingHUD.REFILL < NetGuard.RATES["mark"][0],
+		"pinging can't be spammed, and stays under the server's limit")
+	pings.marks.clear()
+	pings._tokens = PingHUD.BURST
+	# On screen: at the edge when it's out of view, whichever way it is.
+	var cam := get_root().get_viewport().get_camera_3d()
+	var ahead := pings.place(cam.global_transform * Vector3(0, 0, -30))
+	var behind := pings.place(cam.global_transform * Vector3(0, 0, 30))
+	var right := pings.place(cam.global_transform * Vector3(60, 0, 1))
+	_check(not ahead["edge"] and behind["edge"] and behind["at"].y > 500.0 and right["edge"] and right["at"].x > 1200.0,
+		"a ping out of view waits at the edge of the screen (%s, %s, %s)" % [ahead["at"], behind["at"], right["at"]])
+	# Pressing it while looking at your own takes it away.
+	pings.add(0, PingHUD.Kind.SPOT, cam.global_transform * Vector3(0, 0, -30))
+	_check(not pings._own_mark_looked_at().is_empty(), "looking at your own ping picks it")
+	pings.marks.clear()
+	# A player who already has something on the middle mouse button keeps it; pinging goes on a spare key.
+	var mmb := "mouse:%d" % MOUSE_BUTTON_MIDDLE
+	Keybinds.reset_all()
+	_check(Keybinds.name_of("ping") == "Middle mouse", "ping is on the middle mouse button")
+	var old_save := Keybinds.saved()
+	old_save.erase("ping")
+	old_save["melee"] = mmb
+	Keybinds.load_saved(old_save)
+	_check(Keybinds.code("melee") == mmb and Keybinds.name_of("ping") == "G", "an older save with the knife there: ping goes on G")
+	Keybinds.reset_all()
+	player.set_physics_process(true)
+	player.global_transform = was[0]
+	player.camera.global_transform = was[1]
+	await _frames(2)
 
 
 func _section_touch() -> void:

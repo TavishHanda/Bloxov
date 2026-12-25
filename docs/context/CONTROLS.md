@@ -9,4 +9,8 @@ Moved out of `CLAUDE.md` on 2026-11-13. Read before adding or changing any contr
   In the inventory, an item held still and let go opens its right-click menu (0.40.56, `loot_ui.gd`).
   `tools/touch_view.gd` takes screenshots.
 - **Keybinds** (0.26, `scripts/keybinds.gd`): rebinding in OPTIONS, saved in the settings. Show keys with
-  `Keybinds.name_of` / `cap`, never hard-coded letters. The web build refuses Ctrl (owner).
+  `Keybinds.name_of` / `cap`, never hard-coded letters. A new action whose default key a player may already use: give it
+  spares in `NEW_SPARES`. The web build refuses Ctrl (owner).
+- **Pings** (`scripts/ping_hud.gd`, its header has the rules): the `ping` action, middle mouse / PING on touch (shown
+  only with a teammate in the raid). Marks go through the server to teammates only (`Network.send_mark`). Two rules
+  to keep: an enemy's mark never follows them, and a press never tells an empty bush from one with someone in it.

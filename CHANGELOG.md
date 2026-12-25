@@ -24,6 +24,17 @@ car park).
 - **Fixed:** the ladder at the ship's bow came up against a store, and one on the quay behind a container (a playtester).
 - `config/net_version` 71: the maps changed.
 
+## 0.41.36 (Pings)
+The owner (2026-12-25): "pinging for your teammates, I think that's really, really good". Net version 70.
+- **Ping what you're looking at** with the middle mouse button (PING on touch screens, and it can be changed in OPTIONS).
+  Your teammates see it on their screen with your name and how far it is, hear it, and find it on the map.
+- **It knows what you mean:** a place is a blue diamond, loot a yellow square with its name, an enemy a red triangle.
+- **Two quick presses always mean "enemy here"**, for the one who just ran behind that house.
+- **Press on your own ping to take it away.** Places and loot stay 20 seconds, enemies 6.
+- **Fair:** an enemy's ping stays where they were and doesn't follow them, only teammates get it, and pinging a bush looks
+  the same whether someone is in it or not. It works while you're downed too.
+- A new raid tip explains it the first time you have a teammate.
+
 ## 0.41.35 (Steady frames)
 The owner (2026-12-24), from a playtester on the park: "when you look on the outside of the map, he gets up to 160 FPS. But
 when he looks at the drop tower... it goes all the way down to 30", and "make the lows higher". Then: Frontlines too.

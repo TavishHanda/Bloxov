@@ -75,6 +75,7 @@ static func keys(text: String) -> String:
 		"sprint": key("sprint"), "use": key("interact"), "aim": key("aim"), "reload": key("reload"),
 		"tab": key("inventory"), "heal": key("heal"), "map": key("map"), "extracts": key("extracts"),
 		"jump": key("jump"), "crouch": key("crouch"), "prone": key("prone"), "shoot": key("shoot"),
+		"ping": key("ping"),
 	})
 
 

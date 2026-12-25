@@ -1,8 +1,8 @@
 71
-rpc d98b88710bb4
+rpc 1230c864ed04
 scripts/item_db.gd f767cfce3b99
 scripts/online_profile.gd 654a7354e2fc
-scripts/net_guard.gd 7cd24257a196
+scripts/net_guard.gd 84f55060d44c
 scripts/net_accounts.gd e4bdd2925542
 scripts/matchmaker.gd f38bb06bfa4c
 scripts/traders.gd d423d56d3dc2

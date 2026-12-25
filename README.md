@@ -121,6 +121,7 @@ first stop is **Bloxov**, a border region far from ground zero, still grounded a
 | F | Search, loot, open doors |
 | Tab | Inventory |
 | M | Map |
+| Middle click | Ping what you're looking at for your teammates (twice = enemy here) |
 | O | Show open extracts |
 | Esc | Menu: volume, mouse sensitivity, damage numbers, lean mode |
 | F3 | Debug overlay |
