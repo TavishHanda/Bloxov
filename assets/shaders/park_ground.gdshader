@@ -39,6 +39,17 @@ vec2 cell_of(float code, vec2 fallback) {
 	return vec2(mod(k, 16.0), floor(k / 16.0)) / 8.0;
 }
 
+// (0.41.43) smooth noise 0..1, a value every `size` metres, in half-metre steps like everything else here
+float patches(vec2 at, float size) {
+	vec2 p = floor(at * 2.0) * 0.5 / size;
+	vec2 i = floor(p);
+	vec2 f = p - i;
+	f = f * f * (3.0 - 2.0 * f);
+	vec4 h = fract(sin(vec4(dot(i, vec2(12.9898, 78.233)), dot(i + vec2(1.0, 0.0), vec2(12.9898, 78.233)),
+			dot(i + vec2(0.0, 1.0), vec2(12.9898, 78.233)), dot(i + vec2(1.0, 1.0), vec2(12.9898, 78.233)))) * 43758.5453);
+	return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+}
+
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -59,6 +70,14 @@ void fragment() {
 	if (world.y < -0.5) cell = c_mud;
 	vec2 inside = fract(uv) * INSIDE_SCALE + INSIDE_OFFSET;
 	vec3 col = textureGrad(atlas, cell * 0.5 + inside, dFdx(uv) * INSIDE_SCALE, dFdy(uv) * INSIDE_SCALE).rgb;
+	// (0.41.43) the lawns aren't one green: straw where the sun burnt them, dark clover, bare earth trodden by the paths
+	if (m.b > 0.5 && m.r < 0.5 && m.g < 0.5 && m.a < 0.5 && world.y > -0.5) {
+		float dry = patches(world.xz, 11.0) * 0.65 + patches(world.xz + 71.0, 2.5) * 0.35;
+		col *= mix(vec3(0.74, 0.86, 0.80), vec3(1.0), smoothstep(0.28, 0.42, dry));
+		col = mix(col, col * vec3(1.17, 1.03, 0.94), smoothstep(0.55, 0.68, dry));
+		float bare = patches(world.xz + 33.0, 4.0) * 0.6 + patches(world.xz, 1.0) * 0.4 - (m.b - 0.5) * 0.9;
+		col = mix(col, vec3(dot(col, vec3(0.34, 0.6, 0.06))) * vec3(1.22, 1.0, 0.74), step(0.56, bare) * 0.85);
+	}
 	// a kerb of pale edging stones along the footpaths' edges (not indoors, not under the lake)
 	float edge = abs(m.r - 0.5) * mask_range;
 	if (edge < 0.09 && m.a < 0.5 && world.y > -0.5) {

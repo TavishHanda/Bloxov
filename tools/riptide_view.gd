@@ -7,6 +7,10 @@ extends SceneTree
 const VIEWS := {
 	"cannery-out": [Vector3(-126, 4.5, -115), Vector3(-116, 9, -130)],
 	"cannery-in": [Vector3(-97.5, 5.5, -163), Vector3(-130, 4, -140)],
+	"cannery-e": [Vector3(-82, 7, -126), Vector3(-97, 6, -152)],
+	"cannery-n": [Vector3(-90, 4.3, -178), Vector3(-120, 6, -166)],
+	"north-west": [Vector3(-152, 4.3, -112), Vector3(-134, 6, -128)],
+	"clinic-front": [Vector3(-93, 4.6, -128), Vector3(-108, 5, -122)],
 	"cannery-deck": [Vector3(-131, 8.6, -133), Vector3(-140, 7, -160)],
 	"cannery-under": [Vector3(-136, 4.2, -154), Vector3(-141, 3.5, -160)],
 	"fuel-depot": [Vector3(-56, 8, -128), Vector3(-82, 5, -145)],
