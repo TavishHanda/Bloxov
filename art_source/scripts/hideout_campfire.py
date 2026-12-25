@@ -214,19 +214,33 @@ class Camp:
         FIRES.append((x, 0.18, z))
 
 
+def out_from_wall(mh, x, z):
+    """Which way (unit x, z) is out over the floor from a post by a wall: a tunnel's middle line, or the hall's middle."""
+    for t in mh.LAY.tunnels:
+        u, a = t.local((x, 0.0, z))
+        if abs(u) <= t.hw and t.a0 <= a <= t.a1:
+            return (-t.U[0], -t.U[1]) if u > 0 else (t.U[0], t.U[1])
+    ln = math.hypot(x, z)
+    return -x / ln, -z / ln
+
+
 def lantern_post(mh, b, x, z, strength=1.1, reach=3.0, y0=0.0):
-    """A lantern hung off a post in a stone, in place of the yellow work lamps on tripods."""
+    """A lantern hung off a post in a stone, in place of the yellow work lamps on tripods. Its arm reaches out over the
+    floor (0.41.23, owner: "this light in the hideout is like backwards": they all pointed the same way, some at the wall)."""
     mb = mh.mb
+    dx, dz = out_from_wall(mh, x, z)
+    yaw = -math.degrees(math.atan2(dz, dx))
+    lx, lz = x + dx * 0.33, z + dz * 0.33
     mh.pipe(b, (x, y0, z), (x, y0 + 1.9, z), "bk_iron", 0.06)
-    mh.pipe(b, (x, y0 + 1.9, z), (x + 0.35, y0 + 1.9, z), "bk_iron", 0.04)
-    mh.pipe(b, (x + 0.33, y0 + 1.9, z), (x + 0.33, y0 + 1.78, z), "bk_cable", 0.015)
-    b.box((x, y0 + 0.05, z), (0.4, 0.1, 0.4), style=mb._solid("bk_rock"))
+    mh.pipe(b, (x, y0 + 1.9, z), (x + dx * 0.35, y0 + 1.9, z + dz * 0.35), "bk_iron", 0.04)
+    mh.pipe(b, (lx, y0 + 1.9, lz), (lx, y0 + 1.78, lz), "bk_cable", 0.015)
+    b.box((x, y0 + 0.05, z), (0.4, 0.1, 0.4), yaw=yaw, style=mb._solid("bk_rock"))
     b.group = mh.bake_light.GLOW
-    b.box((x + 0.33, y0 + 1.62, z), (0.24, 0.288, 0.24), style=mb._solid("bone"))
+    b.box((lx, y0 + 1.62, lz), (0.24, 0.288, 0.24), yaw=yaw, style=mb._solid("bone"))
     b.group = None
     for dy in (-0.16, 0.16):
-        b.box((x + 0.33, y0 + 1.62 + dy, z), (0.283, 0.034, 0.283), style=mb._solid("bk_cable"))
-    mh.LAMPS.append((x + 0.33, y0 + 1.62, z, strength, reach))
+        b.box((lx, y0 + 1.62 + dy, lz), (0.283, 0.034, 0.283), yaw=yaw, style=mb._solid("bk_cable"))
+    mh.LAMPS.append((lx, y0 + 1.62, lz, strength, reach))
 
 
 def dress(mh, ctx):
