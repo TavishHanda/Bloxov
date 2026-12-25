@@ -11,6 +11,14 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 - **A teammate going down, a locked door and the happy robot dog** have new sounds the owner picked by ear (2026-12-25), cut
   from real recordings: a walkie-talkie's call tone, a heavy latch that won't give, and a dog panting. As loud as before.
 
+## 0.41.42 (Quest cards)
+The owner (2026-12-25): the record and quests screen "looks super ugly... make it a bit nicer, like the other ones".
+- **Today's three quests are big picture cards** with an EASY, MEDIUM or HARD tag, a progress bar and the pay. Green once done.
+- **Each trader's quests are cards too,** under the trader's face, with a picture of what it's about: the gun, the enemy,
+  the boss, the item or the map.
+- **Your record** shows your character with their level, your numbers in boxes and your trader levels as bars.
+- For devs: faces come from `tools/gen_face_portraits.gd`, screenshots from `tools/record_view.gd`.
+
 ## 0.41.41 (Bloxov's own sounds)
 The owner (2026-12-24): some sounds were "default sounds", make custom Bloxov ones and "let me hear it". These are the 25
 picked (2026-12-25) after three rounds of old against new; eight more are being remade.
@@ -189,6 +197,7 @@ The owner (2026-12-24), four things from playing.
 ## 0.41.23 (Lanterns the right way round)
 The owner (2026-12-23), about the lantern post by the mess tables: "this light in the hideout is like backwards".
 - **The hideout's lantern posts reach out over the floor.** They all pointed the same way before, so some hung over the wall.
+
 ## 0.41.22 (Golden hour)
 The owner (2026-12-23), from test pictures for the Steam page: picked the stronger light and to have it in the game.
 - **Frontlines and the park are at sunset:** a low orange sun, long shadows, cool shade and an orange-to-purple sky
