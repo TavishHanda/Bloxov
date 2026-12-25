@@ -38,9 +38,9 @@ var _cam_label: Label
 var menu: Control
 var _menu_layer: CanvasLayer
 var _hud: CanvasLayer
-var _prompt: Label
+var _prompt: UsePrompt
 var _use_button: Button
-var _menu_button: Button
+var _menu_button: MenuHint
 var _crosshair: Control
 var _click_hint: Label
 ## Touch controls for walking round, and the range's (the raid's controls, for the shooter).
@@ -222,12 +222,7 @@ func _build_hud() -> void:
 	var labels := WorldLabelsHUD.new()   # (0.39.0: party mates' name tags)
 	labels.name = "WorldLabels"
 	_hud.add_child(labels)
-	_prompt = Label.new()
-	_prompt.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt.position = Vector2(-300, -150)
-	_prompt.size = Vector2(600, 40)
-	HudStyle.style_label(_prompt, 30)
+	_prompt = UsePrompt.new()
 	_hud.add_child(_prompt)
 	_click_hint = Label.new()
 	_click_hint.text = "Click to look around"
@@ -242,25 +237,22 @@ func _build_hud() -> void:
 	touch = HideoutTouch.new(walker)
 	touch.toys = toys
 	_hud.add_child(touch)
-	# Big buttons for touch screens (and the mouse): MENU always, USE when something is in reach.
-	_menu_button = Button.new()
-	_menu_button.name = "MenuButton"
-	_menu_button.text = "MENU  (%s)" % menu_key()
-	_menu_button.focus_mode = Control.FOCUS_NONE
-	_menu_button.custom_minimum_size = Vector2(170, 56)
-	_menu_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_menu_button.position = Vector2(-182, 12)
-	LootUI.style_button(_menu_button)
+	# MENU always (a key hint, or a button on touch); a USE button on touch only, when something is in reach.
+	_menu_button = MenuHint.new()
+	_menu_button.show_key(menu_key(), TouchInput.active)
 	_menu_button.pressed.connect(open_menu)
 	_hud.add_child(_menu_button)
+	var badge := OnlineBadge.new(true)   # (online or offline, in the other corner)
+	badge.position = Vector2(18, 14)
+	_hud.add_child(badge)
 	_use_button = Button.new()
 	_use_button.name = "UseButton"
-	_use_button.text = "USE  (%s)" % use_key()
+	_use_button.text = "USE"
 	_use_button.focus_mode = Control.FOCUS_NONE
 	_use_button.custom_minimum_size = Vector2(170, 72)
 	_use_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_use_button.position = Vector2(-194, -96)
-	LootUI.style_button(_use_button)
+	LootUI.style_button(_use_button, 30, HudStyle.HAZARD)
 	_use_button.pressed.connect(use_station)
 	_hud.add_child(_use_button)
 	touch.blockers = [_menu_button, _use_button]
@@ -337,26 +329,27 @@ func _process(_delta: float) -> void:
 	_greet()
 	decor_near = free and station == null and person.is_empty() and not cat_near and not HostView.active() and decor.in_reach()   # (visiting: not your corner)
 	seat = toys.seat_in_reach() if free and station == null and person.is_empty() and not cat_near and not decor_near else null
-	_use_button.visible = station != null or seat != null or cat_near or decor_near or not person.is_empty() or toys.busy()
-	_use_button.text = ("GET UP  (%s)" if toys.seat != null else "STOP  (%s)" if toys.darts else "USE  (%s)") % use_key()
-	_menu_button.text = "MENU  (%s)" % menu_key()
-	if TouchInput.active:   # (touch: the buttons are the keys)
-		_use_button.text = _use_button.text.get_slice(" ", 0)
-		_menu_button.text = "MENU"
-	_prompt.visible = station != null or seat != null or cat_near or decor_near or not person.is_empty()
+	_use_button.visible = TouchInput.active and (station != null or seat != null or cat_near or decor_near or not person.is_empty() or toys.busy())
+	_use_button.text = "GET UP" if toys.seat != null else "STOP" if toys.darts else "USE"
+	_menu_button.show_key(menu_key(), TouchInput.active)
+	var words := ""
+	var key := "" if TouchInput.active else use_key()
 	if station != null:
-		_prompt.text = use_key() + "   " + station_label(station.name)
+		words = station_label(station.name)
 	elif not person.is_empty():
-		_prompt.text = use_key() + "   Talk to " + CrewTalk.name_of(person["id"])
+		words = "Talk to " + CrewTalk.name_of(person["id"])
 	elif cat_near:
-		_prompt.text = use_key() + "   Pet the " + PetLooks.animal(cat.look)
+		words = "Pet the " + PetLooks.animal(cat.look)
 	elif decor_near:
-		_prompt.text = use_key() + "   Decorate your corner"
+		words = "Decorate your corner"
 	elif seat != null:
-		_prompt.text = use_key() + "   Sit down"
+		words = "Sit down"
+	elif toys.seat != null and not menu_open():
+		words = "Get up"
 	elif free and trophies != null:   # (looking at a trophy: what it's for, no key)
-		_prompt.text = trophies.looked_at(walker.camera.global_position, -walker.camera.global_basis.z)
-		_prompt.visible = _prompt.text != ""
+		words = trophies.looked_at(walker.camera.global_position, -walker.camera.global_basis.z)
+		key = ""
+	_prompt.say(words, key)
 	_click_hint.visible = not menu_open() and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not TouchInput.active
 
 
@@ -472,6 +465,7 @@ func menu_open() -> bool:
 
 ## Opens the hideout menu, on `at`'s tab if it's a trader.
 func open_menu(at := "") -> void:
+	MenuHint.opened = true
 	_walk_when_owner = false
 	if free_cam != null:
 		free_cam.stop()

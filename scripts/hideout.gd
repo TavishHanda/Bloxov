@@ -123,8 +123,10 @@ var gear_warning: PanelContainer
 var _gear_warning_go := Callable()
 var _buy_new_box: CheckBox
 ## The PvE/PvP switch (Stash update, 0.31 Phase 1; only with GameSettings.pvp_stash_on) and the PvP sign-in panel.
-var mode_button: Button
+var online_badge: OnlineBadge
 var signin_panel: PanelContainer
+## BUY THIS? and PURCHASE COMPLETE, over the whole menu (0.41.45).
+var purchase: PurchaseCard
 ## "You're still in a raid" (0.40.63): after the game closed or crashed in one.
 var rejoin_panel: RejoinPanel
 ## The menu has to be on screen for it (the walkable hideout opens it).
@@ -201,6 +203,7 @@ func _ready() -> void:
 	wardrobe.on_characters = open_characters
 	Network.main.set_look(Operators.to_text(Profile.look) + Characters.net_tag(Profile.characters))
 
+	purchase = PurchaseCard.new()
 	_build_top_bar()
 	_build_phone_nav()
 	_build_online_panel()
@@ -208,6 +211,7 @@ func _ready() -> void:
 	_build_gear_warning()
 	if GameSettings.pvp_stash_on():
 		_build_signin_panel()
+	add_child(purchase)   # (over everything else)
 	_warm_raid.call_deferred()
 	var net := Network.main
 	net.raid_started.connect(start_raid)
@@ -323,9 +327,9 @@ func buy(id: String, amount: int) -> bool:
 	var ready_before := Profile.can_level_up(trader)
 	Profile.trader_spent[trader] = int(Profile.trader_spent.get(trader, 0)) + price
 	if Profile.can_level_up(trader) and not ready_before:
-		_message("Bought %s. %s can level up: press LEVEL UP" % [ItemDB.display_name(id), Traders.title(trader)])
+		_message("Bought %s. %s can level up: press LEVEL UP" % [ItemDB.display_name(id), Traders.title(trader)], true)
 	else:
-		_message("Bought %s for %s" % [ItemDB.display_name(id), ItemDB.money(price)])
+		_message("Bought %s for %s" % [ItemDB.display_name(id), ItemDB.money(price)], true)
 	_queue_save()
 	_fill_trader()
 	return true
@@ -470,14 +474,29 @@ func upgrade_stash() -> bool:
 	if Profile.money < cost:
 		_message("Not enough money for the stash upgrade (%s)" % ItemDB.money(cost))
 		return false
+	var was := Profile.stash.height
 	Profile.money -= cost
 	Profile.stash.height = maxi(Profile.stash.height, Profile.STASH_ROWS[Profile.stash_level()])
 	Profile.stash.changed.emit()
 	screen.open_stash(Profile.stash)
-	_message("Stash upgraded to %d x %d" % [Profile.stash.width, Profile.stash.height])
 	_queue_save()
 	_fill_trader()
+	purchase.done(Profile.money, {"name": "Stash upgrade", "icon": "crate", "price": cost, "detail": "%d rows > %d rows" % [was, Profile.stash.height]})
 	return true
+
+
+## The stash upgrade's button: asks first (0.41.45: the button turns into the next, dearer upgrade as soon as one is
+## bought, so a double click could buy two). `after` = what to redraw once it's bought.
+func ask_stash_upgrade(after := Callable()) -> void:
+	var cost := Profile.next_stash_cost()
+	if cost == 0:
+		return
+	var rows := Profile.stash.height
+	purchase.ask({"name": "Stash upgrade", "icon": "crate", "price": cost, "have": Profile.money,
+		"detail": "%d rows > %d rows" % [rows, maxi(rows, Profile.STASH_ROWS[Profile.stash_level()])]}, func() -> void:
+			upgrade_stash()
+			if after.is_valid():
+				after.call())
 
 
 # --- Crafting (0.32.0, owner) ------------------------------------------------------
@@ -515,9 +534,9 @@ func upgrade_bench() -> bool:
 	Profile.money -= int(cost["money"])
 	Profile.bench_level = level
 	UISounds.play(self, UISounds.BUY, -10.0)
-	_message("Workbench upgraded to level %d" % level)
 	_queue_save()
 	_fill_trader()
+	purchase.done(Profile.money, {"name": "Workbench upgrade", "texture": ItemIcons.get_icon("bolts"), "price": int(cost["money"]), "detail": "Now level %d" % level})
 	return true
 
 
@@ -546,10 +565,28 @@ func buy_locker() -> bool:
 	Profile.money -= MaterialLocker.PRICE
 	Profile.locker.owned = true
 	UISounds.play(self, UISounds.BUY, -10.0)
-	_message("Materials locker bought")
 	_queue_save()
 	_fill_trader()
+	purchase.done(Profile.money, {"name": "Materials locker", "icon": "crate", "price": MaterialLocker.PRICE, "detail": "Holds %d of each material" % MaterialLocker.MAX_EACH})
 	return true
+
+
+## The locker's and the workbench's buttons: ask first, like the stash upgrade.
+func ask_locker(after: Callable) -> void:
+	purchase.ask({"name": "Materials locker", "icon": "crate", "price": MaterialLocker.PRICE, "have": Profile.money,
+		"detail": "Holds %d of each material" % MaterialLocker.MAX_EACH}, func() -> void:
+			buy_locker()
+			after.call())
+
+
+func ask_bench_upgrade(after: Callable) -> void:
+	var cost := Crafting.bench_cost(Profile.bench_level + 1)
+	if cost.is_empty():
+		return
+	purchase.ask({"name": "Workbench upgrade", "texture": ItemIcons.get_icon("bolts"), "price": int(cost["money"]), "have": Profile.money,
+		"detail": "Level %d > level %d" % [Profile.bench_level, Profile.bench_level + 1], "extra": "It uses up the parts shown on the workbench too"}, func() -> void:
+			upgrade_bench()
+			after.call())
 
 
 ## Moves the stash's materials into the locker (only `id`, or all of them). How many went in.
@@ -1243,13 +1280,15 @@ func _refresh() -> void:
 
 
 ## A message under the top bar (the walkable hideout uses it when you use a station).
-func show_message(text: String) -> void:
-	_message(text)
+func show_message(text: String, good := false) -> void:
+	_message(text, good)
 
 
-func _message(text: String) -> void:
+## `good` = something you bought went through: a green tape with a tick's worth of colour, not the plain one.
+func _message(text: String, good := false) -> void:
 	if _message_label == null:
 		return
+	(_message_label.get_theme_stylebox("normal") as StyleBoxFlat).bg_color = HudStyle.LIFE if good else HudStyle.TAPE
 	_message_label.text = text
 	# Fit the tape to the text (up to 800 px; longer messages wrap), centered under the bar.
 	var width := minf(HudStyle.spaced_font(20).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 30.0, MESSAGE_MAX_WIDTH)
@@ -1385,22 +1424,16 @@ func _build_top_bar() -> void:
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(gap)
 	if GameSettings.pvp_stash_on():
-		mode_button = Button.new()
-		mode_button.name = "ModeButton"
-		mode_button.focus_mode = Control.FOCUS_NONE
-		mode_button.text = mode_text()
-		mode_button.tooltip_text = "PvE: solo against the AI, saved on this device, works offline. PvP: online, its own stash saved on the server."
-		LootUI.style_button(mode_button)
-		mode_button.pressed.connect(func() -> void:
-			switch_mode(Profile.SOLO if Profile.mode == Profile.ONLINE else Profile.ONLINE))
-		row.add_child(mode_button)
+		# (0.41.45, owner: the PvE / PvP button was "just weird") Words say which you're in; the button signs you in.
+		online_badge = OnlineBadge.new()
+		row.add_child(online_badge)
 		_account_button = Button.new()
 		_account_button.name = "AccountButton"
 		_account_button.focus_mode = Control.FOCUS_NONE
-		_account_button.tooltip_text = "Your PvP account: sign in, sign out, download your data or delete it"
-		LootUI.style_button(_account_button)
 		_account_button.pressed.connect(func() -> void:
-			if signin_panel != null and signin_panel.visible:
+			if Profile.mode != Profile.ONLINE:
+				switch_mode(Profile.ONLINE)   # (signs a remembered account in, else asks)
+			elif signin_panel != null and signin_panel.visible:
 				signin_panel.visible = false
 			else:
 				open_signin())
@@ -1455,7 +1488,7 @@ func _build_top_bar() -> void:
 			_online_panel.visible = false
 		elif raid_allowed(true):
 			show_online())
-	_online_button.visible = not GameSettings.pvp_stash_on()   # (the PvE/PvP switch and START RAID do its job)
+	_online_button.visible = not GameSettings.pvp_stash_on()   # (SIGN IN and START RAID do its job)
 	row.add_child(_online_button)
 	var loadouts_button := Button.new()
 	loadouts_button.name = "LoadoutsButton"
@@ -1543,7 +1576,7 @@ func _order_top_bar(row: HBoxContainer) -> void:
 		if not child is Button and not child is Label and child != second:
 			gap = child
 	var order: Array = [_menu_button, _money_label, _shop_button, gap, _traders_button, character_button, second, _free_kit_button,
-		mode_button, _account_button, _online_button, _map_button, _raid_button]
+		online_badge, _account_button, _online_button, _map_button, _raid_button]
 	var at := 0
 	for item: Control in order:
 		if item != null:
@@ -1718,8 +1751,7 @@ func _update_raid_button() -> void:
 	if _pvp_cover != null:
 		_pvp_cover.visible = Profile.mode == Profile.ONLINE and not Network.main.signed_in()
 	if _account_button != null:
-		_account_button.visible = Profile.mode == Profile.ONLINE
-		_account_button.text = "ACCOUNT" if Network.main.signed_in() else "SIGN IN"
+		_update_account_button()
 	if _raid_button == null:
 		return
 	var queue := GameSettings.pvp_stash_on() and Profile.mode == Profile.ONLINE and Network.main.is_client() and Network.main.queued
@@ -1729,6 +1761,19 @@ func _update_raid_button() -> void:
 		_raid_button.text += ": " + String(RaidMap.MAPS[map_index()][0])
 	_raid_button.tooltip_text = ("Queue into a raid with other players, or party up with a friend"
 		if GameSettings.pvp_stash_on() and Profile.mode == Profile.ONLINE else "Head out on a solo raid against the AI")
+
+
+## SIGN IN (or GO ONLINE when this device remembers you) stands out; signed in it's a quiet ACCOUNT, where PLAY OFFLINE is.
+func _update_account_button() -> void:
+	var signed: bool = Profile.mode == Profile.ONLINE and Network.main.signed_in()
+	var text := "ACCOUNT" if signed else "GO ONLINE" if Profile.mode != Profile.ONLINE and not SessionStore.read().is_empty() else "SIGN IN"
+	if text == _account_button.text:
+		return
+	_account_button.text = text
+	_account_button.tooltip_text = "Play offline, sign out, download your data or delete your account" if signed \
+		else "Play online with others (PvP). It has its own stash, saved on the server."
+	LootUI.style_button(_account_button, 20, HudStyle.FACE if signed else UiKit.TOKEN_TEAL)
+	_slim(_account_button)
 
 
 func _build_options_window() -> void:
@@ -1792,6 +1837,8 @@ func close_options() -> void:
 ## and the MENU list (sign-in and the party panel stay: one can be showing a recovery code, the other your queue).
 ## False if none was open.
 func close_windows() -> bool:
+	if purchase.escape():
+		return true
 	var closed := false
 	for window: Control in [options_window, _loadouts_panel, gear_warning, hand_in_window, map_select, _menu_layer]:
 		if window != null and window.visible:
@@ -1809,11 +1856,6 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # --- PvE / PvP (Stash update, 0.31) --------------------------------------------------
 
-## What the switch shows: the stash you're in.
-func mode_text() -> String:
-	return "PvP · ONLINE" if Profile.mode == Profile.ONLINE else "PvE · SOLO"
-
-
 ## A solo raid only from the PvE stash, an online one only from the PvP stash (plan §4.4): gear from one stash
 ## must never go into the other's raids. With the switch hidden (until accounts are live) both share today's one stash.
 ## PvP raids need a signed-in account.
@@ -1826,7 +1868,7 @@ func raid_allowed(online: bool) -> bool:
 		switch_mode(Profile.ONLINE)
 		return false
 	if not online and Profile.mode == Profile.ONLINE:
-		_message("Solo raids use your PvE stash: switch to PvE first.")
+		_message("Solo raids are played offline: press ACCOUNT, then PLAY OFFLINE.")
 		return false
 	if online and not Network.main.signed_in():
 		_open_online_after_signin = true
@@ -1897,7 +1939,7 @@ func switch_mode(to: String) -> void:
 	Profile.save_profile()
 	_reload_stash()
 	if to == Profile.ONLINE:
-		_message("PvP stash: online, saved on the server")
+		_message("Online (PvP): this stash is saved on the server")
 		var session := SessionStore.read()
 		if not session.is_empty():
 			_account_action("resume", {"token": session["token"]})
@@ -1906,7 +1948,7 @@ func switch_mode(to: String) -> void:
 	else:
 		if signin_panel != null:
 			signin_panel.visible = false
-		_message("PvE stash: solo, on this device")
+		_message("Offline (PvE): this stash is saved on this device")
 		_offer_rejoin()
 
 
@@ -1921,8 +1963,8 @@ func _reload_stash() -> void:
 	update_character_button()
 	if not Profile.stash.changed.is_connected(_queue_save):
 		Profile.stash.changed.connect(_queue_save)
-	if mode_button != null:
-		mode_button.text = mode_text()
+	if online_badge != null:
+		online_badge.refresh()
 	_update_raid_button()
 	_fill_trader()
 	_refresh()
@@ -2028,7 +2070,7 @@ func _account_action(action: String, fields: Dictionary) -> void:
 func _on_account(action: String, ok: bool, data: Dictionary) -> void:
 	if signin_panel == null or (data.get("rejoin") == true and data.get("fresh") != true):   # (back in the raid we're loading: the kit we have stays)
 		return
-	_update_raid_button.call_deferred()   # (ACCOUNT / SIGN IN by the switch)
+	_update_raid_button.call_deferred()   # (ACCOUNT / SIGN IN on the bar)
 	if action in ["wallet", "pass_buy", "pass_claim", "shop_buy", "stash_gems", "test_gems"]:
 		return   # (the SHOP's own, ShopScreen)
 	if ok and action == "export":
@@ -2192,6 +2234,7 @@ func _show_signin_page(page: String) -> void:
 			button.call("Forgot", "FORGOT PASSWORD?", false, func() -> void:
 				_signin_note.text = ""
 				_show_signin_page("recover"))
+			button.call("Offline", "PLAY OFFLINE (PvE)", false, switch_mode.bind(Profile.SOLO))
 		"sign_up":
 			_signin_title.text = "PvP · CREATE ACCOUNT"
 			hint.call("No email needed. Pick a username and a password of 10 or more characters; you'll get a recovery code to keep.")
@@ -2260,6 +2303,7 @@ func _show_signin_page(page: String) -> void:
 		"account":
 			_signin_title.text = "PvP ACCOUNT"
 			hint.call("Signed in as %s. Others see the name in the ONLINE panel, never your username." % Network.main.account_name)
+			button.call("Offline", "PLAY OFFLINE (PvE)", false, switch_mode.bind(Profile.SOLO))
 			button.call("SignOut", "SIGN OUT", false, func() -> void: _account_action("sign_out", {}))
 			button.call("Export", "DOWNLOAD MY PvP DATA", false, func() -> void: _account_action("export", {}))
 			button.call("ChangeName", "CHANGE USERNAME", false, func() -> void:
@@ -2334,7 +2378,7 @@ func _build_signin_panel() -> void:
 	_pvp_cover.name = "PvPCover"
 	(_pvp_cover as ColorRect).color = Color(0.05, 0.055, 0.05, 0.94)
 	_pvp_cover.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_pvp_cover.offset_top = 50   # (below the top bar: the switch and SIGN IN stay usable)
+	_pvp_cover.offset_top = 50   # (below the top bar: SIGN IN stays usable)
 	_pvp_cover.mouse_filter = Control.MOUSE_FILTER_STOP
 	_pvp_cover.visible = false
 	add_child(_pvp_cover)
@@ -2356,13 +2400,15 @@ func _build_signin_panel() -> void:
 	LootUI.style_button(cover_button, 24, HudStyle.HAZARD)
 	cover_button.pressed.connect(open_signin)
 	cover_box.add_child(cover_button)
+	cover_box.add_child(UiKit.menu_button("PLAY OFFLINE (PvE)", switch_mode.bind(Profile.SOLO)))
 	move_child(_message_label, -1)   # (messages on their tape stay readable over the cover)
 	signin_panel = PanelContainer.new()
 	signin_panel.name = "SignIn"
 	signin_panel.visible = false
 	signin_panel.set_anchors_preset(Control.PRESET_CENTER)
 	signin_panel.custom_minimum_size = Vector2(460, 0)
-	signin_panel.position = Vector2(-230, -250)
+	signin_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH   # (centred whatever page it shows: the account page is tall)
+	signin_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	LootUI.skin_panel(signin_panel)
 	add_child(signin_panel)
 	var margin := MarginContainer.new()
@@ -3148,7 +3194,7 @@ func _fill_trader() -> void:
 			button.focus_mode = Control.FOCUS_NONE
 			button.custom_minimum_size = Vector2(84, 0)
 			LootUI.style_button(button)
-			button.pressed.connect(upgrade_stash)
+			button.pressed.connect(ask_stash_upgrade)
 			row.add_child(button)
 
 
