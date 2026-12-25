@@ -22,6 +22,13 @@ customization?") and the trophy list. No net version change: the server counts n
 - Supreme's and Ming's tokens are gone from the list: those traders have one level, so they could never be earned.
 - Boss kills, extracts by map and daily quests are counted from this version on (a Bon, Volt or Raijin quest you've done counts).
 
+## 0.41.44 (Field radio)
+The last custom sounds, picked by the owner by ear (2026-12-25) and cut from real recordings (`tools/bloxov_sound_recordings.py`).
+- **Hits, headshots, kills and the extract countdown** keep their notes but are made of new things: a hit is a small block
+  popping loose; headshots, kills and the countdown are blips of a field radio. Headshots and kills are a little quieter.
+- **A teammate going down, a locked door and the happy robot dog:** a walkie-talkie's call tone, a heavy latch that won't
+  give, and a dog panting.
+
 ## 0.41.43 (Fresh Paint)
 The owner's notes on how the maps look (2026-12-24): "I think we just need to add a little bit more variety if possible to like
 some places where the color scheme is like too similar."
