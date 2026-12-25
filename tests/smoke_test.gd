@@ -21,7 +21,7 @@ const SECTIONS: Array[String] = [
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "map_holes", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
-	"sound", "sound_polish", "netlock", "web_packs", "web_engine", "raid_prep",
+	"sound", "sound_polish", "netlock", "web_packs", "web_engine", "draw_calls", "raid_prep",
 ]
 ## Sections that build on what an earlier one left behind. Running one also runs these (recursively).
 const NEEDS := {
@@ -16158,6 +16158,37 @@ func _web_late(path: String) -> bool:
 		if path.begins_with(folder):
 			return true
 	return false
+
+
+## Fewer, smaller things to draw (0.41.35, owner: "160 FPS... it goes all the way down to 30"): the big building models
+## are cut into chunks as they're imported, and the loot, doors and guns have a joined-up mesh made from today's models.
+func _section_draw_calls() -> void:
+	for name in ["park_hotel", "site_zero", "town_hall"]:
+		var model: Node = (load("res://assets/models/buildings/%s.glb" % name) as PackedScene).instantiate()
+		var chunks := 0
+		var too_big := []
+		for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			if not (String(mesh.name).begins_with("Chunk_") or String(mesh.name).begins_with("Bits_")):
+				continue
+			chunks += 1
+			if (mesh.mesh as ArrayMesh).surface_get_array_index_len(0) / 3 > 5000 and mesh.mesh.get_aabb().get_longest_axis_size() > 40.0:
+				too_big.append(mesh.name)
+		_check(chunks >= 5 and too_big.is_empty(), "%s is drawn in chunks (%d, too big %s)" % [name, chunks, too_big])
+		model.free()
+	var joined := load(Layered.MESHES)
+	var hashes: Dictionary = joined.get_meta(&"hashes")
+	var stale := hashes.keys().filter(func(path: String) -> bool:
+		return not FileAccess.file_exists(path) or FileAccess.get_md5(path) != hashes[path])
+	for look: String in LootContainer.LOOKS:
+		var path := "res://assets/models/loot/%s.glb" % look
+		if ResourceLoader.exists(path) and not hashes.has(path) and not look.begins_with("kit_bag"):
+			stale.append(path)
+	_check(stale.is_empty(), "the joined-up loot, door and gun meshes are up to date (else run tools/gen_layered.gd: %s)" % [stale])
+	var gun := HeldGun.scene("ak").instantiate()
+	var body := gun.get_node("Body") as MeshInstance3D
+	var one: Mesh = joined.get_meta(&"meshes").get(Layered.key(body))
+	_check(one != null and one.get_surface_count() == 1 and body.mesh.get_surface_count() > 1, "a held gun's body is one draw call")
+	gun.free()
 
 
 ## The slim web engine (0.36.34, tools/web_engine): the web build's engine leaves out classes and modules Bloxov

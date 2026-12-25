@@ -51,6 +51,7 @@ static func show(model: Node3D, key: String, skin := "") -> Node3D:
 	gun.name = "Gun"
 	model.add_child(gun)
 	var art := instance(key, skin)
+	Layered.apply(art)
 	art.name = "Art"
 	art.position = -(art.get_node("Grip") as Node3D).position
 	gun.add_child(art)
