@@ -14,7 +14,7 @@ OUT = Path(__file__).resolve().parent.parent / "audio"
 # art_source/sounds/, which the remakes are built on.
 REMADE = {"shot.wav", "shot_pistol.wav", "shot_wasp.wav", "shot_mauler.wav", "shot_lancer.wav", "explosion.wav",
           "glass.wav", "hurt.wav", "hit.wav", "headshot.wav", "kill.wav"}
-# Replaced by Bloxov's own (0.41.40): tools/make_bloxov_sounds.py owns these files, so this script leaves them alone.
+# Replaced by Bloxov's own (0.41.41): tools/make_bloxov_sounds.py owns these files, so this script leaves them alone.
 CUSTOM = {"empty.wav", "sell.wav", "ui/equip.wav", "ui/buy.wav", "ui/box.wav", "ui/start.wav", "ui/extracted.wav",
           "ui/died.wav", "ui/repair.wav", "world/armor_hit.wav", "world/gear_break.wav", "world/key_break.wav",
           "world/grenade_bounce.wav", "world/impact_metal.wav", "world/unlock.wav", "world/alarm.wav", "world/power_on.wav",
