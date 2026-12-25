@@ -41,6 +41,11 @@ MADE = {
     "alert": (recordings.alert, 0.67996),
     "world/locked": (recordings.locked, 0.15727),
     "world/pet_hum": (recordings.pet_hum, 0.17604),
+    "hit": (recordings.hit, 0.20578),
+    "headshot": (recordings.headshot, 0.28494),
+    "kill": (recordings.kill, 0.34242),
+    "ui/beep": (recordings.beep, 0.29829),
+    "ui/beep_last": (recordings.beep_last, 0.35966),
 }
 LOOPS = {"world/pet_hum"}   # (only made louder or quieter: a fade at the ends would be heard every time round)
 

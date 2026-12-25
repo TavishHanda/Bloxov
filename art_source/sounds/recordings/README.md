@@ -9,3 +9,5 @@ Pieces of real recordings that `tools/bloxov_sound_recordings.py` cuts Bloxov's 
 | flipper.wav | 3607 | pinball flippers |
 | electric-switch.wav | 0026 | a light switch |
 | dogs-breathing.wav | 1547 | a dog panting |
+| tongue.wav | 1038 | a mouth popping its tongue |
+| mbira-3.wav | 2287 | a thumb piano (mbira) |
