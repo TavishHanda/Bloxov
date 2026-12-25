@@ -36,11 +36,13 @@ func refresh(menu: Control) -> void:
 	for trader: String in Traders.LIST:
 		if Profile.can_level_up(trader):
 			_list.add_child(_label("%s can level up: press LEVEL UP at the trader." % Traders.title(trader), 15, HudStyle.EXTRACT))
-	if open.is_empty():
+	if open.is_empty() and Quests.daily_of(Quests.today()).all(Quests.daily_done):
 		_list.add_child(_label("No open quests right now.", 15, HudStyle.INK_DIM))
 	var entries: Array[Control] = []
-	for id in open:
-		var quest: Dictionary = Quests.LIST[id]
+	# Today's quests first (0.41.39), the ones already done left out.
+	var today: Array[String] = Quests.daily_of(Quests.today()).filter(func(id: String) -> bool: return not Quests.daily_done(id))
+	for id in today + open:
+		var quest := Quests.entry(id)
 		var entry := VBoxContainer.new()
 		entry.add_theme_constant_override("separation", 0)
 		_list.add_child(entry)
@@ -56,7 +58,7 @@ func refresh(menu: Control) -> void:
 		var count: Label = row.get_child(1)
 		count.custom_minimum_size.x = 0
 		count.autowrap_mode = TextServer.AUTOWRAP_OFF
-		var about := "%s: %s" % [Traders.title(quest["trader"]), quest["text"]]
+		var about := "%s: %s" % ["Today" if Quests.DAILY.has(id) else Traders.title(quest["trader"]), quest["text"]]
 		var pending := Quests.this_raid(id)
 		if pending > 0:
 			about += " +%d when you extract." % pending

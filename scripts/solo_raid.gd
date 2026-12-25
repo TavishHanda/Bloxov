@@ -76,7 +76,7 @@ static func capture(raid: Raid) -> Dictionary:
 		"pos": player.global_position, "yaw": player.rotation.y, "pitch": player.head.rotation.x,
 		"crouch": player.is_crouching, "health": player.health.current,
 		"loadout": Profile.capture_inventory(player.inventory), "worth": raid.kit_worth(),
-		"kills": Quests.raid_kills.duplicate(true), "marks": Quests.raid_marks.duplicate(),
+		"kills": Quests.raid_kills.duplicate(true), "marks": Quests.raid_marks.duplicate(), "day": Quests.raid_day,
 		"extracts": raid.open_names(), "boxes": {}, "bags": [], "ground": [], "doors": [], "switches": [], "bosses_gone": [],
 	}
 	for node in RaidScope.nodes(raid, &"loot_containers"):

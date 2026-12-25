@@ -301,17 +301,6 @@ def loot_drink():
     return out
 
 
-def loot_valuable():
-    """Something precious: a bright double clink, a little shimmer."""
-    rng = np.random.default_rng(3205)
-    out = np.zeros(n_of(0.6))
-    for at, f, g in ((0.0, 2450, 0.6), (0.07, 3150, 0.45)):
-        ring = partials(n_of(0.5), [f, f * 2.76, f * 5.4], [10, 16, 28], [1.0, 0.35, 0.15], rng)
-        place(out, norm(ring), at, g)
-    place(out, norm(thud(0.1, 260, 180, 60, 50, rng, 0.3, 2000)), 0.0, 0.25)
-    return out
-
-
 def loot_key():
     """Keys or tags on a ring: a short jingle."""
     rng = np.random.default_rng(3206)
@@ -642,7 +631,7 @@ def main():
     write("world/water_out.wav", water_out())
     write("world/impact_water.wav", impact_water())
     for name, fn in (("weapon", loot_weapon), ("ammo", loot_ammo), ("med", loot_med), ("food", loot_food),
-                     ("drink", loot_drink), ("valuable", loot_valuable), ("key", loot_key), ("gear", loot_gear),
+                     ("drink", loot_drink), ("key", loot_key), ("gear", loot_gear),
                      ("part", loot_part), ("paper", loot_paper), ("generic", loot_generic)):
         write(f"items/loot_{name}.wav", fn())
     write("items/drop.wav", drop())

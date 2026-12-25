@@ -994,7 +994,78 @@ def stair_rail(m, row):
     return True
 
 
+def coaster_wreck(m, row):
+    """A coaster car that left the track: the tub, its nose, two rows of seats with the lap bars up, on its bogies."""
+    f, W, H, L = row_frame(m, row, turn_long=True)
+    paint = {"red": "pk_steel_red", "yellow": "pk_steel_yellow", "teal": "pk_steel_teal"}.get(row["colour"], "pk_steel_red")
+    trim = "pk_steel_yellow" if paint != "pk_steel_yellow" else "pk_steel_red"
+    hw, hl = W / 2, L / 2
+    for sz in (-0.75, 0.75):                                      # the bogies
+        f.box(0.0, 0.14, sz * hl, W - 0.3, 0.16, 0.5, "pk_iron")
+        for sx in (-1, 1):
+            f.cyl(sx * (hw - 0.12), 0.18, sz * hl, 0.18, 0.12, "pk_iron", axis="x", sides=8)
+    f.box(0.0, 0.42, 0.0, W, 0.3, L, paint, bottom=True)
+    f.box(0.0, 0.42, 0.0, W + 0.02, 0.06, L + 0.02, trim)
+    for sx in (-1, 1):                                            # the tub's sides
+        f.box(sx * (hw - 0.05), 0.8, 0.0, 0.1, 0.46, L, paint)
+    f.box(0.0, 0.88, hl - 0.2, W - 0.2, 0.62, 0.4, paint)          # the nose
+    f.box(0.0, 0.92, hl + 0.005, W * 0.5, 0.2, 0.02, trim)
+    for z in (-hl + 0.3, 0.1):                                    # the seats
+        f.box(0.0, 0.7, z + 0.42, W - 0.2, 0.26, 0.6, "pk_rubber")
+        f.box(0.0, 0.57 + (H - 0.57) / 2, z, W - 0.2, H - 0.57, 0.24, "pk_rubber")
+        for x in (-0.36, 0.36):
+            f.box(x, H - 0.06, z + 0.3, 0.05, 0.05, 0.62, trim, bottom=True)
+    return True
+
+
+def bus_side(m, row):
+    """The tour bus's shell: teal paint with a white band, dull steel inside the frame."""
+    h, low = row["size"][1], row["pos"][1] - row["size"][1] / 2 < 0.1
+    post = min(row["size"][0], row["size"][2]) < 0.13 and max(row["size"][0], row["size"][2]) < 0.13
+
+    def style(n, mid, q):
+        if abs(n[1]) > 0.7:
+            return "pk_steel_grey"
+        if post:
+            return "pk_iron"
+        if low:
+            return [(0.0, 1e3, 0.0, 0.3, "pk_rubber"), (0.0, 1e3, 0.3, 0.8, "pk_car_teal"), (0.0, 1e3, 0.8, h, "pk_car_white")]
+        return "pk_car_teal"
+    m.box(row["pos"], row["size"], style)
+    return True
+
+
+def bus_roof(m, row):
+    m.box(row["pos"], row["size"], lambda n, mid, q: "pk_car_white" if n[1] > -0.7 else "pk_steel_grey")
+    f, W, H, L = row_frame(m, row, turn_long=True)                # and its wheels, flat on the ground
+    for sx in (-1, 1):
+        for z in (-L / 2 + 1.0, L / 2 - 0.55) if sx > 0 else (-L / 2 + 0.55, L / 2 - 1.0):
+            f.cyl(sx * (W / 2 + 0.02), 0.4 - row["pos"][1] + H / 2, z, 0.42, 0.14, "pk_rubber", axis="x", sides=10)
+            f.cyl(sx * (W / 2 + 0.06), 0.4 - row["pos"][1] + H / 2, z, 0.2, 0.1, "pk_steel_grey", axis="x", sides=8)
+    return True
+
+
+def bus_seat(m, row):
+    f, W, H, L = row_frame(m, row)
+    f.box(0.0, 0.18, 0.0, W - 0.1, 0.36, L - 0.2, "pk_iron")
+    f.box(0.0, 0.45, 0.0, W, 0.18, L, "pk_rubber")
+    f.box(-W / 2 + 0.07, 0.5 + (H - 0.5) / 2, 0.0, 0.14, H - 0.5, L, "pk_steel_red")
+    return True
+
+
+def queue_panel(m, row):
+    """A queue shelter's back: a low boarded wall, or a tall poster panel in a steel frame."""
+    h = row["size"][1]
+    if h < 2.0:
+        m.box(row["pos"], row["size"], lambda n, mid, q: "pk_steel_grey" if n[1] > 0.7 else "pk_siding_teal")
+        return True
+    m.box(row["pos"], row["size"], lambda n, mid, q: "pk_steel_grey" if abs(n[1]) > 0.7 else
+          [(0.0, 1e3, 0.0, 0.5, "pk_steel_grey"), (0.0, 1e3, 0.5, h - 0.4, "pk_siding_yellow"), (0.0, 1e3, h - 0.4, h, "pk_steel_red")])
+    return True
+
+
 STYLES = {
+    "coaster_wreck": coaster_wreck, "bus_side": bus_side, "bus_roof": bus_roof, "bus_seat": bus_seat, "queue_panel": queue_panel,
     "ramp": stairs, "stair_rail": stair_rail, "rock": rock, "crate": crate, "planter": planter, "bush": bush, "hedge": hedge, "bench": bench, "table": table,
     "post": post, "fence": fence, "car_body": car, "car_cabin": car_cabin, "van": van, "bus": bus, "truck": truck,
     "container": container, "marking": marking,

@@ -88,6 +88,9 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
 - The park (map 3) is built in this order after any change: `python3 tools/gen_park.py`, `art_source/scripts/make_park.py
   <model>` for each model that changed, `gen_park.py` again, `godot --headless --import`, `tools/nav_bake.gd`. The first
   run writes what each model has to draw; the second picks up the shapes the models were drawn with.
+- Moving anything big in the park can reshuffle its lawn furniture all over the map, so redraw EVERY model whose json changed, not only
+  the one you worked on (0.41.37 didn't, and cover was drawn in one place and solid in another). The smoke test's `mapmodels`
+  section names the models that need it, on the park and Riptide (`art_source/scripts/built_from.py`).
 - The park's hitboxes are its models' own triangles (2026-12-22): `art_source/scripts/park_shapes.py` turns every drawn piece
   into `art_source/park_shapes.json` while make_park.py runs. SOLID pieces stop everything; OPEN ones (railings, tables,
   frames) stop people with their box and shots with their drawing; OVERHEAD ones are roofs and awnings that used to have no
@@ -109,10 +112,25 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
   own per room), `_atrium()` the open lobby and its stair, `ceiling_lamps()` in `make_park_hotel.py` its lamps. A half wall that
   leaves under about 2 m of a corridor cuts the AI off: bend the corridor instead.
 - `way_down()` is a stair's halfway door: a railed landing and a ladder to the ground.
-- The Drop Tower's stages (`_tower_core`): the AI needs each deck's doorway about as wide as the core (narrower ones fell out of the
+- The Drop Tower: the AI needs each deck's doorway about as wide as the core (narrower ones fell out of the
   navigation bake), and old hitboxes stay in `park_shapes.json` until the model is redrawn: redraw before judging a route.
+- The Drop Tower since 0.41.37: `_tower_core` holds stages 1 and 3 and two rooms, `_tower_outside_stair` stages 2 and 4,
+  `_tower_catwalk` the way in at 10.5 m. Its outside landings are 2.6 m long because the AI needs a 2.4 m way through.
+  `open_ground()` places the park's loose cover after the dressing (nothing reshuffles) and fails if a piece is within 0.9 m of another.
+- Stairs that wind over themselves (Riptide's `lighthouse()`): the navigation bake drops flights that lie close under each other.
+  Wide landings and one flight a floor keep them; check with the smoke test's lighthouse rooms.
+- Moving a Frontlines spawn reshuffles every tree and outdoor model: use `SPAWN_MOVES` in `gen_old_bloxov.py` instead.
+- `tools/map_flow.gd` writes a map's walkable floor and `tools/map_flow.py` prints walking times from each start and the dead ends.
 - Loot containers (0.41.10): leave none 0.45-0.8 m from a wall (you get wedged there). `tools/loot_slots.gd -- map=<name>` lists them;
   move them with `LOOT_NUDGE` in the map's generator (applied when the scene is written, so the scatter doesn't reshuffle).
 - The edges of Riptide and the park go on up as `bars` (people only, never shots). Extracts under a roof get `EXTRACT_ROOM` (mast size).
   A `MapSwitch` draws its own post: its y is the floor + 1.1 (`MapSwitch.HEIGHT`).
 - `bridge_tower.glb` had been left un-rebuilt after a height change (0.41.10): after changing a level's height rebuild every model on it.
+- Chunks (0.41.35): the import script cuts every building model with a big mesh (`tools/mesh_cutter.gd`, called by
+  `tools/building_import.gd`; not the hideout) into `Chunk_n` and `Bits_n` (loose pieces up to 0.5 m, drawn within 80 m) children, so
+  there is no extra step after rebuilding a model: just import. The model's own node keeps only its small surfaces, so a tool that
+  wants the whole mesh calls `mesh_cutter.gd`'s `whole()`. Chunks with a far mesh have it as `visibility_parent` (`FarView`).
+  A cut mesh's shadow mesh must be compressed when the mesh is, or its shadows go wrong. After changing only the
+  cutter, delete the models' files in `.godot/imported` and import again.
+- Joined meshes (0.41.35): after changing a loot, door, held gun or backpack model run
+  `xvfb-run -a godot --rendering-driver opengl3 -s tools/gen_layered.gd` (the smoke section `draw_calls` says when it's needed).

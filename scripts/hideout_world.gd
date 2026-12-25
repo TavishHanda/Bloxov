@@ -898,6 +898,11 @@ func fill_boards() -> void:
 ## Each trader's quests for their next level and their current job, with your progress; at most 8 lines.
 static func quest_board_text() -> String:
 	var lines: Array[String] = []
+	var today := Quests.daily_of(Quests.today())
+	if not today.is_empty():
+		lines.append("TODAY  (new ones in %d h)" % Quests.hours_left())
+		for id in today:
+			lines.append("   %s   %s" % [Quests.DAILY[id]["name"], "DONE" if Quests.daily_done(id) else "%d/%d" % [Quests.progress(id), int(Quests.DAILY[id]["count"])]])
 	for trader: String in Traders.LIST:
 		var lv := Profile.trader_level(trader)
 		var open := Quests.open_for(trader)

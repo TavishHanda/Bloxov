@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/model_layers.gdshader" id="1_inhkq"]
+[ext_resource type="Texture2D" path="res://assets/textures/model_decals.res" id="2_ix22s"]
+[ext_resource type="Texture2DArray" path="res://assets/textures/model_layers.res" id="3_vdkn4"]
+
+[resource]
+resource_name = "model_layers"
+render_priority = 0
+shader = ExtResource("1_inhkq")
+shader_parameter/layers = ExtResource("3_vdkn4")
+shader_parameter/decals = ExtResource("2_ix22s")
+metadata/path = "res://assets/materials/model_layers.tres"

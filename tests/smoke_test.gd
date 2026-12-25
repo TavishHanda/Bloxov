@@ -17,11 +17,11 @@ extends SceneTree
 
 ## Every section, in the order they run.
 const SECTIONS: Array[String] = [
-	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam", "comfort",
+	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam", "comfort", "pings",
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "map_holes", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
-	"sound", "sound_polish", "netlock", "web_packs", "web_engine", "raid_prep",
+	"sound", "sound_polish", "netlock", "mapmodels", "web_packs", "web_engine", "draw_calls", "raid_prep",
 ]
 ## Sections that build on what an earlier one left behind. Running one also runs these (recursively).
 const NEEDS := {
@@ -66,6 +66,7 @@ var expected_value := 0
 
 func _initialize() -> void:
 	_backup_profile()
+	Quests.daily_on = false   # (0.41.39: which are up depends on the date; "economy" checks them)
 	SoloRaid.on = false   # (0.40.63: these raids leave no save behind; "solo_rejoin" turns it on)
 	BotNames.bloxov_one_in = 0   # (0.40.60: his own section brings him in; elsewhere every bot is an ordinary one)
 	# PvP is on for everyone since 0.31.4; the sections test the one-stash online flow unless they force it on.
@@ -4939,6 +4940,7 @@ func _section_hideout() -> void:
 	var keep_done := Profile.quests_done.duplicate()
 	var keep_progress := Profile.quest_progress.duplicate()
 	var keep_money := Profile.money
+	_test_daily_quests()
 	Profile.quests_done = []
 	Profile.quest_progress = {}
 	Profile.rewards_taken = []
@@ -5939,6 +5941,23 @@ func _section_net() -> void:
 	await _until(func() -> bool: return revive_log.size() >= 2)
 	_check(revive_log == [true, "up"], "the downed player sees the revive start, then gets back up (%s)" % str(revive_log))
 	c1.send_state(sent)
+
+	# Pings (PingHUD) go through the server to teammates only; one that can't be is dropped.
+	var pinged := {c1: [], c2: [], c3: []}
+	for c: Network in pinged:
+		c.marked.connect(func(peer: int, kind: int, pos: Vector3, target: String) -> void: pinged[c].append([peer, kind, pos, target]))
+	c1.send_mark(PingHUD.Kind.ENEMY, Vector3(10, 1, -20), "")
+	c1.send_mark(PingHUD.Kind.LOOT, Vector3(5, 1, -9), "NoSuchCrate")
+	c1.send_mark(PingHUD.Kind.SPOT, Vector3(5000, 1, 0), "")
+	c1.send_mark(99, Vector3(1, 1, 1), "")
+	c1.send_mark(PingHUD.Kind.SPOT, Vector3(NAN, 1, 1), "")
+	c1.send_mark(PingHUD.Kind.CLEAR, Vector3(10, 1, -20), "")
+	await _until(func() -> bool: return pinged[c2].size() >= 3)
+	_check(pinged[c2] == [[c1_id, PingHUD.Kind.ENEMY, Vector3(10, 1, -20), ""], [c1_id, PingHUD.Kind.LOOT, Vector3(5, 1, -9), ""],
+		[c1_id, PingHUD.Kind.CLEAR, Vector3(10, 1, -20), ""]],
+		"Bravo gets Alpha's pings; ones too far off, of no kind or nowhere are dropped, and made-up loot has no name (%s)" % [pinged[c2]])
+	_check(pinged[c3].is_empty() and pinged[c1].is_empty(), "a stranger in the raid never gets them, nor does Alpha get their own back")
+	_check(PingHUD.Kind.size() == Network.MARK_KINDS and PingHUD.REACH < Network.MARK_REACH, "the server knows every kind of ping and how far they reach")
 
 	# The raid shows other players as bodies, drawn smoothly between updates, and removes them when they leave.
 	var net_raid := main.get_node("NetRaid") as NetRaid
@@ -7686,6 +7705,55 @@ func _until(condition: Callable, seconds := 0.0) -> void:
 		await process_frame
 
 
+## Daily quests (0.41.39): three a day from the pool, no repeats until it's been round, counted at an extract, paid once.
+func _test_daily_quests() -> void:
+	Quests.daily_on = true
+	var good := true
+	for id: String in Quests.DAILY:
+		var quest: Dictionary = Quests.DAILY[id]
+		good = good and quest["kind"] in ["kill", "extract", "visit"] and int(quest["reward"]) > 0 and quest["text"].ends_with(".")
+		if quest.has("place"):
+			good = good and [RaidMap.FRONTLINES, "res://scenes/maps/riptide.tscn", "res://scenes/maps/park.tscn"].any(func(map: String) -> bool:
+				return FileAccess.get_file_as_string(map).contains("metadata/place = \"%s\"" % quest["place"]))
+	_check(good and Quests.DAILY.size() >= 30 and not Quests.DAILY.keys().any(func(id: String) -> bool: return Quests.LIST.has(id)),
+		"%d daily quests in the pool, every place in them is on a map" % Quests.DAILY.size())
+	var soon := []
+	for day in range(20000, 20400):
+		var three := Quests.daily_of(day)
+		var last := Quests.daily_of(day - 1)
+		for tier in 3:
+			if three[tier] == last[tier]:
+				soon.append(day)
+	_check(Quests.daily_of(20001) == Quests.daily_of(20001) and Quests.daily_of(20001).size() == 3 and soon.is_empty(),
+		"three a day, the same for everyone, never yesterday's again (%s)" % [soon])
+	var state := Quests.daily_state(null, 20001)
+	var easy: String = Quests.daily_of(20001)[0]
+	var plenty: Array = []
+	for i in 30:
+		plenty.append(["boss_volt", "ak", ["far", "quiet"]])
+	var places := Quests.DAILY.values().filter(func(q: Dictionary) -> bool: return q.has("place")).map(func(q: Dictionary) -> String: return "place:" + q["place"])
+	var paid := 0
+	for i in 5:
+		paid += int(Quests.daily_extracted(state, plenty, places, 90000, "")[0])
+	var due := 0
+	for id: String in state["done"]:
+		due += int(Quests.DAILY[id]["reward"])
+	_check(paid == due and paid > 0, "extracting moves them and each pays once ($%d, %s)" % [paid, state["done"]])
+	_check(Quests.daily_state(state, 20002)["done"].is_empty() and Quests.daily_state({"day": 20001.0, "progress": {easy: 999, "nope": 4}, "done": ["nope"]}, 20001) == {"day": 20001, "done": [],
+			"progress": {easy: int(Quests.DAILY[easy]["count"]), Quests.daily_of(20001)[1]: 0, Quests.daily_of(20001)[2]: 0}},
+		"the next day starts over, and a made-up save is cleaned")
+	_check(Quests.kill_counts(Quests.DAILY["d_boss"], ["boss_ace", "", []]) and not Quests.kill_counts(Quests.DAILY["d_boss"], ["raider", "", []])
+		and Quests.kill_counts(Quests.DAILY["d_shotgun"], ["scav", "brawler", []]) and not Quests.kill_counts(Quests.DAILY["d_shotgun"], ["scav", "grenade", ["grenade"]])
+		and Quests.kill_counts(Quests.LIST["hard_targets"], ["troop_volt", "ak", []]) and not Quests.kill_counts(Quests.DAILY["d_shotgun"], ["scav", "ak", []]),
+		"any boss, any shotgun, and Volt's troopers count as Raiders")
+	# The server moves PvP's: a game can't send its own.
+	var server_side := {}
+	server_side["money"] = 100
+	OnlineProfile.raid_quests(server_side, plenty, 90000, places, "", 20001)
+	_check(int(server_side["money"]) > 100 and int(server_side["daily"]["day"]) == 20001, "online the server counts them for the day the raid started")
+	Quests.daily_on = false
+
+
 ## The online view's clock (NetClock, 0.41.31): steady updates keep the short delay, uneven ones get a longer one, time
 ## never runs backwards, and the view always has a newer update to move toward.
 func _test_net_clock() -> void:
@@ -9225,8 +9293,8 @@ func _section_riptide() -> void:
 	_check(RaidMap.MAPS.any(func(m: Array) -> bool: return m[1] == MAP) and RaidMap.MAPS[0][1] == RaidMap.FRONTLINES,
 		"Riptide is in the map list, Frontlines first")
 	var map := (load(MAP) as PackedScene).instantiate()
-	_check(map.get_meta("map_name", "") == "Riptide" and map.get_node("Extracts").get_child_count() == 6
-		and map.get_node("PlayerSpawns").get_child_count() == 8, "Riptide: 6 extracts and 8 player spawns")
+	_check(map.get_meta("map_name", "") == "Riptide" and map.get_node("Extracts").get_child_count() == 8
+		and map.get_node("PlayerSpawns").get_child_count() == 8, "Riptide: 8 extracts and 8 player spawns")
 	var short := []
 	for spawn: Node3D in map.get_node("PlayerSpawns").get_children():
 		var far := map.get_node("Extracts").get_children().filter(func(e: Node3D) -> bool:
@@ -9234,10 +9302,18 @@ func _section_riptide() -> void:
 		if far.size() < 3:
 			short.append(spawn.name)
 	_check(short.is_empty(), "every Riptide spawn has 3+ extracts far enough away to be open for it (%s)" % [short])
+	# (the map design pass) the same without the ones a switch opens: with only two left, a spawn got the same two every raid
+	short.clear()
+	for spawn: Node3D in map.get_node("PlayerSpawns").get_children():
+		var picks := map.get_node("Extracts").get_children().filter(func(e: Node3D) -> bool:
+			return String(e.get("needs_power")) == "" and Vector2(e.position.x - spawn.position.x, e.position.z - spawn.position.z).length() >= Raid.CLOSED_NEAR_SPAWN)
+		if picks.size() < 3:
+			short.append([spawn.name, picks.size()])
+	_check(short.is_empty(), "every Riptide spawn's two open extracts come out of 3 or more (%s)" % [short])
 	var unknown := map.get_node("Loot").get_children().filter(func(c: Node) -> bool:
 		var place: String = c.get_meta("place", "")
 		return not ItemDB.PLACE_LOOT.has(place) and place not in ["Shore", "Boathouse", "Barges", "PumpRoom", "Hold",
-			"Deck", "BowStore", "Crew", "Officers", "LabDock"])
+			"Deck", "BowStore", "Crew", "Officers", "LabDock", "Lighthouse"])
 	_check(map.get_node("Loot").get_child_count() > 40 and unknown.is_empty(),
 		"Riptide's loot spots are tagged by place (%s unknown)" % [unknown.map(func(c: Node) -> String: return c.name)])
 	var ladders := map.find_child("Ladders", true, false)
@@ -9374,7 +9450,11 @@ func _section_riptide() -> void:
 	var cut_off := []
 	for stair: Array in [["gangway", Vector3(17, 1.5, 0), Vector3(35, 4, 0)], ["customs hall", Vector3(-72, 2.5, -4), Vector3(-54, 7, 0)],
 			["cannery", Vector3(-128, 2.5, -135), Vector3(-137, 7, -148)], ["boat door", Vector3(62, -4, -60), Vector3(62, 1, -84)],
-			["pilot boat", Vector3(50, 2.5, -121), Vector3(64, 2.5, -120)], ["pier", Vector3(-27, 2.5, 3), Vector3(0, 1.5, 1.6)]]:   # (0.40.76)
+			["pilot boat", Vector3(50, 2.5, -121), Vector3(64, 2.5, -120)], ["pier", Vector3(-27, 2.5, 3), Vector3(0, 1.5, 1.6)],   # (0.40.76)
+			["freight line", Vector3(-160, 2.5, 90), Vector3(-172.5, 2.5, 104)],
+			# (the map design pass) every room of the lighthouse off its winding stairs, up to the watch room
+			["lighthouse, room 2", Vector3(-60, 2.5, -154), Vector3(-61.8, 9.5, -163.8)], ["lighthouse, balcony room", Vector3(-60, 2.5, -154), Vector3(-61.8, 16.5, -163.8)],
+			["lighthouse, room 4", Vector3(-60, 2.5, -154), Vector3(-61.8, 23.5, -161)], ["lighthouse, watch room", Vector3(-60, 2.5, -154), Vector3(-58, 30.5, -161)]]:
 		var way_up := NavigationServer3D.map_get_path(stair_nav.get_navigation_map(), stair[1], stair[2], true) if stair_nav != null else PackedVector3Array()
 		if way_up.is_empty() or way_up[-1].distance_to(stair[2]) > 1.5:
 			cut_off.append(stair[0])
@@ -9625,7 +9705,7 @@ func _section_riptide() -> void:
 	var rip: RaidWorld = server._worlds.values()[0]
 	var sub_zone := rip.raid.get_node("Extracts/SubBay") as Node3D
 	var rip_switch := rip.switches().filter(func(n: Node) -> bool: return n.get("switch_id") == "sub_bay")[0] as Node3D
-	_check(c1.raid_map == 1 and RaidMap.scene_path == MAP and rip.raid.get_node("Extracts").get_child_count() == 6
+	_check(c1.raid_map == 1 and RaidMap.scene_path == MAP and rip.raid.get_node("Extracts").get_child_count() == 8
 		and is_equal_approx(c1.raid_time_left, Network.PLAYTEST_RAID_TIME if Network.PLAYTEST_RAID_TIME > 0.0 else 900.0), "the server runs the raid on Riptide, for 15 minutes, and tells the players")
 	RaidMap.scene_path = ""
 	_check(rip.extract_at(sub_zone.global_position).is_empty() and not rip.extract_at(rip.raid.get_node("Extracts/Cove").global_position).is_empty(),
@@ -9823,7 +9903,10 @@ func _section_park() -> void:
 			["the first gallery to the second", Vector3(-173, 4, -5), Vector3(-165, 7.5, -21)],
 			["the second gallery to the third", Vector3(-165, 7.5, -21), Vector3(-165, 11, 11)],
 			["the hotel's top corridor, end to end", Vector3(-164, 11, -88), Vector3(-164, 11, 78)],
-			["the Lift Hill's catwalk", Vector3(-134, 0, -132.5), Vector3(-126.5, 10.5, -105)],
+			["the Lift Hill's catwalk", Vector3(-134, 0, -132.5), Vector3(-129, 10.5, -105)],
+			["the Lift Hill's stair beside the track", Vector3(-129, 10.5, -101.5), Vector3(-120, 21, -130)],
+			["the Drop Tower's catwalk", Vector3(-12.6, 0, -80), Vector3(-12.6, 10.5, -101)],
+			["the Drop Tower's stuck seats", Vector3(6.2, 21, -102.5), Vector3(2, 24.5, -108.4)],
 			["the Sky Wheel tower's landing", Vector3(106, 0, -17.5), Vector3(113, 12, -3.5)],
 			["the clock tower's landing", Vector3(4, 0, 129.5), Vector3(10, 8, 132.5)]]:
 		var query := NavigationPathQueryParameters3D.new()
@@ -10632,6 +10715,84 @@ func _plan_box(pos: Vector3, place: String, table := "crate", locked := false) -
 	return box
 
 
+## 0.41.34 (owner): with you in range it only goes to cover it's almost at; otherwise it shoots on the move. Cover that
+## stopped hiding it is no cover.
+func _check_near_cover() -> void:
+	player.teleport_to(START_SPOT)
+	var shooter := _spawn(RAIDER_SCENE, player.global_position + Vector3(0, 0, 25)) as Scav
+	_face_player(shooter)
+	shooter.shot_damage = 0
+	await physics_frame
+	shooter._target = player
+	shooter._can_see = true
+	shooter._set_state(Scav.State.ENGAGE)
+	shooter._opening = false
+	shooter.chase_range = 0.0
+	shooter.flank_chance = 0.0
+	var far_wall := _block(shooter.global_position + Vector3(8.0, 1.5, 1.0), Vector3(3, 3, 0.4))
+	await physics_frame
+	shooter._try_take_cover()
+	_check(shooter._cover_phase == Scav.Cover.NONE, "a wall 8 m off: it doesn't run for it with you in range")
+	var shots := [0]
+	shooter.fired.connect(func(_end: Vector3) -> void: shots[0] += 1)
+	shooter._stood_last = true
+	shooter.health.current = int(shooter.health.max_health * 0.3)
+	shooter.heals = 0
+	var from := shooter.global_position
+	var went := 0.0
+	for i in 60 * 5:
+		await physics_frame
+		went = maxf(went, shooter.global_position.distance_to(from))
+	_check(shots[0] > 3 and went > 1.5, "badly hurt with no cover near, it keeps shooting on the move (%d shots, %.1f m)" % [shots[0], went])
+	far_wall.queue_free()
+	var near_wall := _block(shooter.global_position + Vector3(0, 1.5, -1.5), Vector3(4, 3, 0.4))
+	await physics_frame
+	shooter._cover_phase = Scav.Cover.NONE
+	shooter._cover_point = shooter.global_position
+	_check(shooter._cover_still_hides(), "cover beside it hides it")
+	near_wall.queue_free()
+	await physics_frame
+	await physics_frame
+	_check(not shooter._cover_still_hides(), "...and it notices when that spot is in your view")
+	shooter._cover_phase = Scav.Cover.HOLDING
+	shooter._cover_low = false
+	shooter._cover_hold_left = 5.0
+	await _frames(60)
+	_check(shooter._cover_phase != Scav.Cover.HOLDING, "seen where it's holding, it fights instead of sitting it out")
+	shooter.queue_free()
+	await physics_frame
+
+
+## 0.41.34 (owner: "pushed by like 3 people back to back to back"): they come at you one at a time, with a gap.
+func _check_push_turns() -> void:
+	PushTurns.reset(player)
+	var men: Array[Scav] = []
+	for x: float in [-3.0, 0.0, 3.0]:
+		var man := _spawn(RAIDER_SCENE, player.global_position + Vector3(x, 0, 20)) as Scav
+		man._target = player
+		men.append(man)
+	var boss := _spawn(BOSS_SCENE, player.global_position + Vector3(6, 0, 20)) as Scav
+	boss._target = player
+	for man: Scav in men + [boss]:
+		man.set_physics_process(false)   # (asked only: nobody shoots at you)
+	_check(men.all(func(m: Scav) -> bool: return m._can_chase(20.0)), "nobody pushing: any of them may")
+	men[0]._take_turn()
+	_check(men[0]._can_chase(20.0) and not men[1]._can_chase(20.0) and not men[2]._can_chase(20.0), "one coming at you: the others hold")
+	_check(boss._can_chase(20.0), "...but a boss doesn't wait his turn")
+	men[0]._target = null   # (its push is over)
+	await _frames(int(60 * (PushTurns.GAP.x - 0.5)))
+	_check(not men[1]._can_chase(20.0), "a breather before the next one")
+	await _frames(int(60 * (PushTurns.GAP.y - PushTurns.GAP.x + 1.0)))
+	_check(men[1]._can_chase(20.0) and men[2]._can_chase(20.0), "...then the next one may")
+	men[2]._take_turn()
+	_check(not men[1]._can_chase(20.0), "...one of them")
+	for man in men:
+		man.queue_free()
+	boss.queue_free()
+	PushTurns.reset(player)
+	await physics_frame
+
+
 func _section_ai_cleanup() -> void:
 	# The 0.40.28 AI bug fixes: each restores what the AI was meant to do (no behaviour or numbers changed).
 	for node in RaidScope.nodes(main, &"enemies"):
@@ -10721,6 +10882,7 @@ func _section_ai_cleanup() -> void:
 	runner._cover_point = runner.global_position + Vector3(25, 0, 10)
 	runner._cover_phase = Scav.Cover.MOVING
 	runner._note_move_start()
+	var run_wall := _block(runner._cover_point + Vector3(-1.0, 1.5, -1.5), Vector3(6, 3, 0.4))   # (something to hide behind there)
 	await _frames(60 * 2)
 	_check(runner._run_and_gun and run_shots[0] > 0,
 		"a cover run with the cover far off and you in view fires back on the way (%d shots)" % run_shots[0])
@@ -10731,6 +10893,7 @@ func _section_ai_cleanup() -> void:
 	await _frames(12)
 	_check(runner._cover_phase != Scav.Cover.HOLDING, "holding in cover, it fights when you walk up close")
 	runner.queue_free()
+	run_wall.queue_free()
 	# 0.40.54 (owner: Raijin stood there taking shots from high up): a boss shot from farther than he spots people
 	# (60 m) but inside his gun's range (80 m) sees the shooter and fires back. Unaware, he still doesn't notice you there.
 	var floor_far := _block(player.global_position + Vector3(0, 11.5, 70), Vector3(8, 1, 8))   # (up over the yard's wall)
@@ -10799,6 +10962,7 @@ func _section_ai_cleanup() -> void:
 	burster._cover_point = burster.global_position + Vector3(5.5, 0, 2)
 	burster._cover_phase = Scav.Cover.MOVING
 	burster._note_move_start()
+	var burst_wall := _block(burster._cover_point + Vector3(0, 1.5, -1.2), Vector3(3, 3, 0.4))
 	var ran_facing_away := 0
 	for i in 60 * 3:
 		await physics_frame
@@ -10810,7 +10974,10 @@ func _section_ai_cleanup() -> void:
 	_check(burst_shots[0] > 0 and burst_shots[0] <= 10, "a short cover run fires quick bursts too (%d shots)" % burst_shots[0])
 	_check(ran_facing_away > 10, "...and faces where it runs in between (%d frames)" % ran_facing_away)
 	burster.queue_free()
+	burst_wall.queue_free()
 	player.teleport_to(START_SPOT)
+	await _check_near_cover()
+	await _check_push_turns()
 	# Looking round a spot: a sweep either side with pauses, never a full spin.
 	var looker := _spawn(SCAV_SCENE, START_SPOT + Vector3(0, 0, 60)) as Scav
 	await physics_frame
@@ -12418,6 +12585,7 @@ func _section_senses() -> void:
 	# 0.12.14: it hunts around that spot (30 s in the game; shortened here), checking places, then patrols, wary.
 	_check(hunter._hunting, "...and hunts for you around there")
 	hunter.hunt_time = 5.0
+	hunter.notices_bodies = false   # (one left by an earlier section would start it searching again)
 	var start_spot := hunter.global_position
 	var roamed := 0.0
 	for i in int((hunter.hunt_time + 0.5) * 60):
@@ -14389,14 +14557,15 @@ func _section_cover() -> void:
 	for i in 60 * 10:
 		await physics_frame
 	var sniped_to := sniped.global_position.distance_to(player.global_position)
-	_check(sniped._fled_left > 0.0 and sniped_to > sniped_from + 3.0,
-		"sniped from out of its range, it runs off and hides (%.0f m -> %.0f m)" % [sniped_from, sniped_to])
+	_check(sniped._fled_left > 0.0 and sniped._hides_at(sniped.get_world_3d().direct_space_state, player.eye_position(), sniped.global_position) > 0,
+		"sniped from out of its range, it gets into the nearest cover and lies low (%.0f m -> %.0f m)" % [sniped_from, sniped_to])
 	sniped.queue_free()
 	await physics_frame
 	# Fighting comes first; in a break (nobody shooting at it for a bit) a scav ducks behind something nearby,
 	# holds a moment, then comes back out to fight. Next to the police station (walls x -20..-10, z -20..-10).
 	player.teleport_to(Vector3(-15, 0.1, 0))
-	var scav := _spawn(SCAV_SCENE, Vector3(-8, 0.1, -8)) as Scav
+	# (0.41.34: only cover a few steps away, so it starts by the corner.)
+	var scav := _spawn(SCAV_SCENE, Vector3(-8, 0.1, -10.5)) as Scav
 	_face_player(scav)
 	scav.shot_damage = 0  # watching it move, not dying
 	scav.flank_chance = 0.0  # (scavs flank sometimes since 0.12.3; this checks cover)
@@ -14433,7 +14602,7 @@ func _section_cover() -> void:
 	for s in pair:
 		s._target = player
 		s._set_state(Scav.State.ENGAGE)
-		s._try_take_cover()
+		s._try_take_cover(s.cover_search_radius)
 	_check(pair[0]._cover_phase == Scav.Cover.MOVING and pair[1]._cover_phase == Scav.Cover.MOVING
 		and pair[1]._spot_taken(pair[0]._cover_point) and pair[0]._cover_point.distance_to(pair[1]._cover_point) >= 2.0,
 		"two scavs side by side head for different cover spots (%.1f m apart)" % pair[0]._cover_point.distance_to(pair[1]._cover_point))
@@ -14441,7 +14610,7 @@ func _section_cover() -> void:
 		s.queue_free()
 	# Fights from cover (0.12.6, owner): even while you keep shooting, between its bursts it gets to cover, then
 	# peeks out to shoot from where it could see you, and ducks back in.
-	var fighter := _spawn(SCAV_SCENE, Vector3(-8, 0.1, -8)) as Scav
+	var fighter := _spawn(SCAV_SCENE, Vector3(-8, 0.1, -10.5)) as Scav   # (cover a few steps away, 0.41.34)
 	_face_player(fighter)
 	fighter.shot_damage = 0
 	fighter.flank_chance = 0.0
@@ -14803,7 +14972,6 @@ func _section_ai_reload() -> void:
 	sniper._alert(player.global_position)
 	await _frames(60)
 	sniper.health.take_damage(1, player.global_position)
-	var shown := sniper.global_position
 	var down := 0.0
 	var moved := 0.0
 	var strayed := 0.0
@@ -14813,6 +14981,7 @@ func _section_ai_reload() -> void:
 		if sniper._cover_phase == Scav.Cover.HOLDING:
 			down += 1.0 / 60.0
 		elif down > 0.0 and sniper._cover_phase == Scav.Cover.NONE:
+			var shown := sniper._shown_at   # (where it ducked: the hit knocks it back a step first)
 			moved = Vector2(sniper.global_position.x - shown.x, sniper.global_position.z - shown.z).length()
 			break
 	_check(down >= 1.9 and down <= 4.1 and moved >= 1.0 and strayed <= 3.2,
@@ -15821,6 +15990,117 @@ func _section_free_cam() -> void:
 	touch.process_mode = Node.PROCESS_MODE_INHERIT
 
 
+func _section_pings() -> void:
+	# Pinging for teammates (PingHUD): what a press marks, two presses, taking one away, how many and how long.
+	var hud: Node = main.get_node("HUD")
+	var pings: PingHUD = hud.pings
+	var was := [player.global_transform, player.camera.global_transform]
+	pings.marks.clear()
+	_check(not PingHUD.available(), "solo: nobody to ping for")
+	# Out in the open, high above the map: a wall ahead, then things in front of it.
+	var spot := Vector3(400, 200, 400)
+	var solid := func(at: Vector3, box: Vector3, layer: int) -> StaticBody3D:
+		var body := StaticBody3D.new()
+		body.collision_layer = layer
+		var shape := CollisionShape3D.new()
+		shape.shape = BoxShape3D.new()
+		(shape.shape as BoxShape3D).size = box
+		body.add_child(shape)
+		main.add_child(body)
+		body.global_position = at
+		return body
+	var wall: StaticBody3D = solid.call(spot + Vector3(0, 0, -20), Vector3(12, 12, 1), 1)
+	player.set_physics_process(false)
+	player.camera.global_transform = Transform3D(Basis.IDENTITY, spot)
+	await physics_frame
+	await physics_frame
+	player.camera.global_transform = Transform3D(Basis.IDENTITY, spot)
+	var seen := pings.look()
+	_check(seen.get("kind") == PingHUD.Kind.SPOT and absf(seen["pos"].z - (spot.z - 19.5)) < 0.05, "looking at a wall pings that spot (%s)" % seen)
+	var scav := _spawn(SCAV_SCENE, spot + Vector3(0, -1.0, -10)) as Scav
+	scav.set_physics_process(false)
+	scav.shot_damage = 0
+	scav.global_position = spot + Vector3(0, -1.0, -10)
+	await physics_frame
+	await physics_frame
+	player.camera.global_transform = Transform3D(Basis.IDENTITY, spot)
+	seen = pings.look()
+	_check(seen.get("kind") == PingHUD.Kind.ENEMY and seen["pos"].z > spot.z - 11.0, "looking at an enemy pings an enemy (%s)" % seen)
+	var bush: StaticBody3D = solid.call(spot + Vector3(0, 0, -5), Vector3(4, 4, 1), BoxMap.BUSH_LAYER)
+	await physics_frame
+	await physics_frame
+	player.camera.global_transform = Transform3D(Basis.IDENTITY, spot)
+	seen = pings.look()
+	_check(seen.get("kind") == PingHUD.Kind.SPOT and absf(seen["pos"].z - (spot.z - 19.5)) < 0.05,
+		"an enemy in a bush isn't given away: the same ping as with nobody there (%s)" % seen)
+	bush.free()
+	scav.free()
+	var item := GroundItem.lay(main, spot + Vector3(0.3, -0.2, -19.2), ItemStack.new("medkit"), 0.0)
+	await physics_frame
+	await physics_frame
+	player.camera.global_transform = Transform3D(Basis.IDENTITY, spot)
+	seen = pings.look()
+	_check(seen.get("kind") == PingHUD.Kind.LOOT and seen["target"] == String(item.name), "looking right by an item pings the item (%s)" % seen)
+	pings.press()
+	_check(pings.marks.size() == 1 and pings.marks[0]["label"] == item.display_name.to_upper(), "the ping says what it is (%s)" % pings.marks[0]["label"])
+	item.free()
+	pings.marks.clear()
+	pings._last_press = -10.0
+	# One press, then a second right after: an enemy there instead.
+	pings.press()
+	var first: int = pings.marks[0]["kind"]
+	pings.press()
+	_check(first == PingHUD.Kind.SPOT and pings.marks.size() == 1 and pings.marks[0]["kind"] == PingHUD.Kind.ENEMY, "two quick presses: enemy here")
+	pings.marks[0]["born"] -= PingHUD.ENEMY_TIME
+	pings._process(0.016)
+	_check(pings.marks.is_empty(), "an enemy ping goes after %d s" % int(PingHUD.ENEMY_TIME))
+	wall.free()
+	# Everyone keeps to their own: one mark each, of any kind (owner); CLEAR takes only that player's.
+	pings._tokens = PingHUD.BURST
+	pings.add(0, PingHUD.Kind.SPOT, Vector3(0, 0, 0))
+	pings.add(0, PingHUD.Kind.SPOT, Vector3(9, 0, 0))
+	for i in 5:
+		pings.add(78, PingHUD.Kind.ENEMY, Vector3(20 + i * 3, 0, 0))
+	_check(pings.marks.size() == 2 and pings.marks[0]["pos"] == Vector3(9, 0, 0) and pings.marks[1]["pos"] == Vector3(32, 0, 0),
+		"each player has one ping: a new one replaces their last")
+	pings.add(0, PingHUD.Kind.ENEMY, Vector3(50, 0, 0))
+	_check(pings.marks.size() == 2 and pings.marks[1]["kind"] == PingHUD.Kind.ENEMY and pings.marks[1]["peer"] == 0, "whatever kind they are")
+	pings.add(78, PingHUD.Kind.CLEAR, Vector3(32, 0, 0))
+	_check(pings.marks.size() == 1 and pings.marks[0]["peer"] == 0, "taking a ping away only takes your own")
+	pings.marks.clear()
+	for i in 20:
+		pings._put(PingHUD.Kind.ENEMY, Vector3(i * 5, 0, 0), "")
+	_check(pings._tokens < 1.0 and pings._tokens >= 0.0 and PingHUD.BURST < NetGuard.RATES["mark"][1] and PingHUD.REFILL < NetGuard.RATES["mark"][0],
+		"pinging can't be spammed, and stays under the server's limit")
+	pings.marks.clear()
+	pings._tokens = PingHUD.BURST
+	# On screen: at the edge when it's out of view, whichever way it is.
+	var cam := get_root().get_viewport().get_camera_3d()
+	var ahead := pings.place(cam.global_transform * Vector3(0, 0, -30))
+	var behind := pings.place(cam.global_transform * Vector3(0, 0, 30))
+	var right := pings.place(cam.global_transform * Vector3(60, 0, 1))
+	_check(not ahead["edge"] and behind["edge"] and behind["at"].y > 500.0 and right["edge"] and right["at"].x > 1200.0,
+		"a ping out of view waits at the edge of the screen (%s, %s, %s)" % [ahead["at"], behind["at"], right["at"]])
+	# Pressing it while looking at your own takes it away.
+	pings.add(0, PingHUD.Kind.SPOT, cam.global_transform * Vector3(0, 0, -30))
+	_check(not pings._own_mark_looked_at().is_empty(), "looking at your own ping picks it")
+	pings.marks.clear()
+	# A player who already has something on the middle mouse button keeps it; pinging goes on a spare key.
+	var mmb := "mouse:%d" % MOUSE_BUTTON_MIDDLE
+	Keybinds.reset_all()
+	_check(Keybinds.name_of("ping") == "Middle mouse", "ping is on the middle mouse button")
+	var old_save := Keybinds.saved()
+	old_save.erase("ping")
+	old_save["melee"] = mmb
+	Keybinds.load_saved(old_save)
+	_check(Keybinds.code("melee") == mmb and Keybinds.name_of("ping") == "G", "an older save with the knife there: ping goes on G")
+	Keybinds.reset_all()
+	player.set_physics_process(true)
+	player.global_transform = was[0]
+	player.camera.global_transform = was[1]
+	await _frames(2)
+
+
 func _section_touch() -> void:
 	# Touch controls (0.29.9): off until the screen is touched, then a stick, look drag and buttons that send the
 	# same actions the keys do. Desktop play doesn't change.
@@ -16015,6 +16295,14 @@ func _section_netlock() -> void:
 	_check(problems.is_empty(), ("The online contract changed: %s. Raise config/net_version in project.godot if old games would break, then re-record with `godot --headless -s tools/net_lock.gd`. If old games still work, just re-record." % "; ".join(problems)) if not problems.is_empty() else "the online contract matches tests/net_lock.txt")
 
 
+## A map model that wasn't redrawn after its generator moved things shows cover where it isn't solid (the park in 0.41.37).
+func _section_mapmodels() -> void:
+	var built: GDScript = load("res://tools/built_from.gd")
+	var stale: PackedStringArray = built.stale()
+	_check(stale.is_empty(), "every park and Riptide model is drawn from the map as it is now" if stale.is_empty() else
+		"redraw these map models (make_park.py / make_riptide.py <model>, then the map's generator again): %s" % ", ".join(stale))
+
+
 ## Web packs (0.36.30, faster first load): the web build starts without the map models (tools/split_pck.py LATE) and
 ## downloads them in the background, so nothing the title or the hideout loads may come from them. Walks everything
 ## those scenes (and the autoloads and shader warm-up lists) use, scenes' own dependencies plus every res:// path and
@@ -16072,6 +16360,37 @@ func _web_late(path: String) -> bool:
 		if path.begins_with(folder):
 			return true
 	return false
+
+
+## Fewer, smaller things to draw (0.41.35, owner: "160 FPS... it goes all the way down to 30"): the big building models
+## are cut into chunks as they're imported, and the loot, doors and guns have a joined-up mesh made from today's models.
+func _section_draw_calls() -> void:
+	for name in ["park_hotel", "site_zero", "town_hall"]:
+		var model: Node = (load("res://assets/models/buildings/%s.glb" % name) as PackedScene).instantiate()
+		var chunks := 0
+		var too_big := []
+		for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			if not (String(mesh.name).begins_with("Chunk_") or String(mesh.name).begins_with("Bits_")):
+				continue
+			chunks += 1
+			if (mesh.mesh as ArrayMesh).surface_get_array_index_len(0) / 3 > 5000 and mesh.mesh.get_aabb().get_longest_axis_size() > 40.0:
+				too_big.append(mesh.name)
+		_check(chunks >= 5 and too_big.is_empty(), "%s is drawn in chunks (%d, too big %s)" % [name, chunks, too_big])
+		model.free()
+	var joined := load(Layered.MESHES)
+	var hashes: Dictionary = joined.get_meta(&"hashes")
+	var stale := hashes.keys().filter(func(path: String) -> bool:
+		return not FileAccess.file_exists(path) or FileAccess.get_md5(path) != hashes[path])
+	for look: String in LootContainer.LOOKS:
+		var path := "res://assets/models/loot/%s.glb" % look
+		if ResourceLoader.exists(path) and not hashes.has(path) and not look.begins_with("kit_bag"):
+			stale.append(path)
+	_check(stale.is_empty(), "the joined-up loot, door and gun meshes are up to date (else run tools/gen_layered.gd: %s)" % [stale])
+	var gun := HeldGun.scene("ak").instantiate()
+	var body := gun.get_node("Body") as MeshInstance3D
+	var one: Mesh = joined.get_meta(&"meshes").get(Layered.key(body))
+	_check(one != null and one.get_surface_count() == 1 and body.mesh.get_surface_count() > 1, "a held gun's body is one draw call")
+	gun.free()
 
 
 ## The slim web engine (0.36.34, tools/web_engine): the web build's engine leaves out classes and modules Bloxov

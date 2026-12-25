@@ -11,7 +11,7 @@ signal bashed(amount: int, from: Vector3, shove: float, aim_block: float)
 signal killed(what: String)
 
 const HURT_SOUND := preload("res://audio/hurt.wav")
-const HEAL_SOUND := preload("res://audio/mag_out.wav")
+const HEAL_SOUND := preload("res://audio/items/heal_start.wav")
 const THROW_SOUND := preload("res://audio/throw.wav")
 ## Grenades (0.14.5): how hard you throw (m/s along your view, plus a little up), and the wait between throws.
 const THROW_SPEED := 15.0

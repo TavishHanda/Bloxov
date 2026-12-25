@@ -2350,7 +2350,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 29, 0.054, -157)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 161, 0.724, -161)
 
 [node name="Spawn3" type="Marker3D" parent="PlayerSpawns"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -161, 1.279, 15)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -167, 1.179, -30)
 
 [node name="Spawn4" type="Marker3D" parent="PlayerSpawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 0.945, 93)

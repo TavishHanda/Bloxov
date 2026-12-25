@@ -7,6 +7,91 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.41.41 (Bloxov's own sounds)
+The owner (2026-12-24): some sounds were "default sounds", make custom Bloxov ones and "let me hear it". These are the 25
+picked (2026-12-25) after three rounds of old against new; eight more are being remade.
+- **Fights:** an empty gun, armor stopping a bullet, armor breaking, bullets hitting metal, grenades bouncing.
+- **Raids:** START RAID, making it out, dying, the result stamp, picking up a valuable, a key snapping, unlocking a door,
+  Riptide's alarm and power switch.
+- **Hideout:** equipping, buying, selling, repairs, Ming's boxes (landing, the light climbing, all three wins), and the
+  robot dog's hello.
+- **Healing has its own sound** (a breath and two drops). It used to borrow the magazine coming out.
+- As loud as the sounds they replace, so nothing is heard from further away.
+
+## 0.41.40 (One ping each)
+- **Each player has one ping at a time** (the owner: "way too many pings allowed"): a new one replaces your old one, whatever
+  kind it is. The three kinds (place, loot, enemy) stay.
+
+## 0.41.39 (Daily quests)
+The owner (2026-12-25): daily quests from a big pool instead of repeatable jobs, and more quests in general; said yes to the
+whole list, its names and its pay. Net version 73.
+- **Three daily quests a day** (easy $3,000, medium $6,000, hard $12,000), the same for everyone, new at midnight UTC, from
+  a pool of 36 across all three maps. A group's whole list comes round before one repeats. They're at the top of the
+  quest board, the JOBS screen and the pause menu's list, and pay when you extract.
+- **Two new jobs from Ponta:** Storm Warning (kill Volt, $15,000) and Thunderstruck (kill Raijin, $25,000).
+- **Fixed:** Volt's troopers and guards and Raijin's guards count as Raiders for quests, and Volt's spotters as snipers.
+  They counted as nothing.
+
+## 0.41.38 (Park cover where you see it)
+- **Fixed:** 0.41.37 moved some of the park's sheds, hedges, benches and rocks on the lawns, but eight parts of the park were
+  still drawn the old way: some cover was drawn in one place and solid in another. Those eight are redrawn to match.
+- `config/net_version` 72: the park's hitboxes follow the new drawing.
+
+## 0.41.37 (New Ground)
+The owner asked for an expert look at all three maps' layouts and picked every change from it (2026-12-25, "All seven", plus the
+car park).
+- **Riptide's lighthouse has floors** (owner: "It's just one big ass ladder right now"): five rooms seven metres apart with a
+  stair round the walls, cover in each, a keeper's house beside it and a ladder outside to the balcony.
+- **The park's Drop Tower climbs inside and outside by turns** (owner: "all the fights on there happen on the stairwell and
+  there's not much cover"). Two of the four stages are stairs on the outside; what was stairwell is now a winch hall and a
+  control room. A second way in from beside the coaster, the stuck seats can be walked round, and there's cover on every deck.
+- **Two new ways out of Riptide**, the Harbor Launch and the Freight Line: five of the eight starts always got the same two.
+- **Fairer starts:** the ship's armory is up on B deck and the sick bay down where it was (the tug start was 13 s from it, now
+  26), the tug start has a screen, and Frontlines' west start is 45 m further north, away from the waterfall's safes.
+- **No more dead ends:** second ways up to the ship tower's B deck, the customs hall's roof and the coaster's Lift Hill.
+- **Cover in the park's open north-west** (derailed coaster cars, queue shelters, ticket huts) and at the Main Gate and Flume
+  exits. Two loot crates moved from the staff yard to a broken-down tour bus and some left cars in the empty south car park.
+- **Fixed:** the ladder at the ship's bow came up against a store, and one on the quay behind a container (a playtester).
+- `config/net_version` 71: the maps changed.
+
+## 0.41.36 (Pings)
+The owner (2026-12-25): "pinging for your teammates, I think that's really, really good". Net version 70.
+- **Ping what you're looking at** with the middle mouse button (PING on touch screens, and it can be changed in OPTIONS).
+  Your teammates see it on their screen with your name and how far it is, hear it, and find it on the map.
+- **It knows what you mean:** a place is a blue diamond, loot a yellow square with its name, an enemy a red triangle.
+- **Two quick presses always mean "enemy here"**, for the one who just ran behind that house.
+- **Press on your own ping to take it away.** Places and loot stay 20 seconds, enemies 6.
+- **Fair:** an enemy's ping stays where they were and doesn't follow them, only teammates get it, and pinging a bush looks
+  the same whether someone is in it or not. It works while you're downed too.
+- A new raid tip explains it the first time you have a teammate.
+
+## 0.41.35 (Steady frames)
+The owner (2026-12-24), from a playtester on the park: "when you look on the outside of the map, he gets up to 160 FPS. But
+when he looks at the drop tower... it goes all the way down to 30", and "make the lows higher". Then: Frontlines too.
+- **Only what's in view gets drawn.** The buildings were huge single pieces (up to 200 m), drawn whole if any corner was in
+  view, and again for their shadows. They're cut into chunks when they're imported (`tools/mesh_cutter.gd`), on all three
+  maps, and Frontlines' ground is drawn in squares.
+- **Enemies' guns and backpacks, loot boxes and doors are drawn in one piece per part** instead of up to 11
+  (`scripts/layered.gd`, `tools/gen_layered.gd`), and an extract's dashes and mast in one.
+- Measured at 48 views a map, worst view: the park 801 -> 503 draw calls and 1.40M -> 0.79M triangles, Riptide 758 -> 449 and
+  0.87M -> 0.58M, Frontlines 1,654 -> 743 and 1.12M -> 0.90M.
+- Looks the same (compared picture by picture). Loose bits under half a metre on buildings stop drawing 80 m away.
+  Nothing about how the game plays changed, and enemies stay where they were.
+
+## 0.41.34 (One at a time)
+The owner (2026-12-24): "if theres no cover near them it just makes them run away and dumb", "they kind of tweak out at finding
+cover based on where they're getting shot at", and "if you get pushed by like 3 people back to back to back, it seems too trash".
+- **Cover only when it's close.** With you in range, an enemy goes to cover only if it's about 6 m away or less. With none that
+  close it keeps shooting, moving a few steps between bursts (before, it could run 10 to 20 m away).
+- **Scavs and deckhands miss a lot more while doing that** (45% of their normal hit chance; other enemies 65%).
+- **They come at you one at a time.** While one enemy pushes you the others shoot, hold their corner or flank. When that push is
+  over, the next one waits 4 to 6 seconds. Bosses don't wait, and AI PMCs fighting other AI aren't affected.
+- **Cover has to hide them from where you are now:** they check on the way, while sitting there, and before ducking back in.
+- Under steady fire they sidestep one way, instead of jittering left and right.
+- In the park, an enemy caught in the open goes for a building only if it's within about 25 m when it could shoot you instead.
+- Bug fix: an enemy at the edge of a roof in the park could twitch on the spot without firing while you shot it.
+- Bug fix: enemies picked cover and rooms they couldn't walk to, and stood in the open "in cover".
+
 ## 0.41.33 (What killed you)
 From comparing the game with other shooters, with the numbers the owner said yes to (2026-12-25). Net version 69.
 - **The end screen says what killed you:** "Killed by Raider, Reaper, 43 m away." Offline and online.

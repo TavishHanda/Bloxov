@@ -104,6 +104,7 @@ func _physics_process(delta: float) -> void:
 	_alive_time += delta
 	_melee_cooldown_left -= delta
 	_since_threat += delta
+	_since_dodge += delta
 	_cover_cooldown_left -= delta
 	_bark_left -= delta
 	if state == State.IDLE and not holds_position and not puppet:
@@ -319,6 +320,7 @@ const SPRINT_LOOK := 4.6
 
 ## The reload as you see and hear it (0.41.3; puppets: the server's flag): the magazine out as it starts and in near the
 ## end, loud enough to hear from across a street.
+const RELOAD_OUT := preload("res://audio/mag_out.wav")
 const RELOAD_IN := preload("res://audio/mag_in.wav")
 const SHELL_IN := preload("res://audio/shell_in.wav")
 const RELOAD_IN_AT := 1.7
@@ -332,7 +334,7 @@ func _show_reload(delta: float) -> void:
 	var before := _reload_shown
 	_reload_shown += delta
 	if before == 0.0:
-		_reload_sound(HEAL_SOUND)
+		_reload_sound(RELOAD_OUT)
 	elif before < RELOAD_IN_AT and _reload_shown >= RELOAD_IN_AT:
 		_reload_sound(SHELL_IN if ItemDB.ITEMS.get(carried_gun, {}).get("load_one", false) else RELOAD_IN)
 
@@ -357,6 +359,7 @@ func _gun_up() -> bool:
 func _off_floor() -> bool:
 	return not is_on_floor() and absf(velocity.y) > 1.5
 var _limp := 0.0
+var _since_dodge := INF
 
 
 func _on_damaged(_amount: int, source_position: Vector3) -> void:
@@ -373,7 +376,9 @@ func _on_damaged(_amount: int, source_position: Vector3) -> void:
 	_hit_since_decide = true
 	if tactic == Tactic.STAND and _cover_phase == Cover.NONE and _dodge_left <= 0.0:
 		_dodge_left = 0.35
-		_dodge_dir = -1.0 if randf() < 0.5 else 1.0
+		if _since_dodge > 2.0 or _dodge_dir == 0.0:   # (0.41.34: under steady fire it keeps going one way, no jittering)
+			_dodge_dir = -1.0 if randf() < 0.5 else 1.0
+		_since_dodge = 0.0
 	if not health.is_dead and is_wounded() and not _was_wounded:
 		# Just got badly hurt: shout for help and get into cover (close by if you're close).
 		_was_wounded = true
@@ -501,6 +506,7 @@ func fit_gun_parts(seed_value: int) -> void:
 func _merge_model() -> void:
 	if DisplayServer.get_name() != "headless" or merge_headless:
 		(model as PixelModel).merge_parts()
+		Layered.apply(model)   # (its backpack; the gun came joined, HeldGun.show)
 
 
 func _wear_gear() -> void:

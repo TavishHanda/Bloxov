@@ -8,8 +8,8 @@ extends Control
 ##   FIRE (hold; also aims down sights while held, a setting), AIM (tap on / off; CANCEL while a heal can be
 ##   stopped), RELOAD, JUMP (vaults and climbs where it can, lets go of ladders), CROUCH (tap; hold = prone),
 ##   ITEM (opens a quick wheel: meds, drinks, grenades, the knife).
-## Only when they apply: USE (hold: search, open, unlock, revive) and LEAN left / right (next to cover, or always /
-##   never: a setting). The hotbar slots take taps too (guns, meds, quick item, knife: HotbarHUD).
+## Only when they apply: USE (hold: search, open, unlock, revive) LEAN left / right (next to cover, or always /
+##   never: a setting) and PING (with a teammate in the raid). The hotbar slots take taps too (guns, meds, quick item, knife: HotbarHUD).
 ## Top edge: pause, BAG (inventory) and MAP (the full map, which shows the extracts).
 ## Every button can be moved, resized and hidden (pause menu: TOUCH LAYOUT), saved with the settings.
 ## Free camera (0.31.12, solo raids, started from the pause menu): the stick flies and dragging looks; the fight
@@ -33,6 +33,7 @@ const BUTTONS := {
 	"use": {"label": "USE", "x": 0.63, "y": 0.47, "r": 40.0, "group": "context"},
 	"lean_left": {"label": "LEAN", "x": 0.745, "y": 0.3, "r": 30.0, "group": "context"},
 	"lean_right": {"label": "LEAN", "x": 0.835, "y": 0.3, "r": 30.0, "group": "context"},
+	"ping": {"label": "PING", "x": 0.9, "y": 0.24, "r": 30.0, "group": "context"},
 	"pause": {"label": "", "x": 0.965, "y": 0.1, "r": 24.0, "group": "top"},
 	"bag": {"label": "BAG", "x": 0.91, "y": 0.1, "r": 24.0, "group": "top"},
 	"map": {"label": "MAP", "x": 0.855, "y": 0.1, "r": 24.0, "group": "top"},
@@ -164,6 +165,8 @@ func button_shown(id: String) -> bool:
 		return false
 	if group == "top":
 		return hud != null or id == "pause"
+	if id == "ping":   # (downed too: "they're over there")
+		return hud != null and PingHUD.available() and not player.controls_locked()
 	if player.downed:
 		return false   # (downed: you can only look round and crawl)
 	match id:
@@ -292,7 +295,7 @@ func _finger_down(index: int, pos: Vector2) -> void:
 			_crouch_held = 0.0
 		"item":
 			_open_wheel()
-		"lean_left", "lean_right":
+		"lean_left", "lean_right", "ping":
 			_tap(id)
 		"pause":
 			if on_pause.is_valid():

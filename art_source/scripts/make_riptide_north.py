@@ -33,10 +33,11 @@ BUILDINGS = {
     "cannery": ([(-142.0, -96.0, -166.0, -130.0)], "rs_clad", "rip_panel", "rq_conc", "rip_steel_in", "rq_conc"),
     "nshed1": ([(-150.0, -136.0, -128.0, -118.0)], "rs_block_grey", "rip_panel", "rq_conc", "rip_ceiling", "rq_conc"),
     "nshed2": ([(-116.0, -100.0, -122.0, -112.0)], "rs_block_grey", "rip_panel", "rq_conc", "rip_ceiling", "rq_conc"),
+    "keeper": ([(-74.0, -66.0, -165.5, -160.0)], "rip_white", "rip_panel", "rq_conc", "rip_ceiling", "rq_conc"),
     "nshed3": ([(-70.0, -58.0, -126.0, -114.0)], "rs_block_grey", "rip_panel", "rq_conc", "rip_ceiling", "rq_conc"),
 }
 TOPS = {"cannery": SHORE + 10.0, "lighthouse": SHORE + 25.0, "nshed1": SHORE + 4.0, "nshed2": SHORE + 5.0,
-        "nshed3": SHORE + 4.5}
+        "nshed3": SHORE + 4.5, "keeper": SHORE + 3.0}
 TANKS = [(-86.0, -150.0), (-86.0, -136.0), (-74.0, -143.0)]
 
 mb.PALETTE.update({
@@ -162,11 +163,12 @@ def tanks(m):
         cyl(b, (c[0], SHORE + 0.3, c[2]), 4.8, 0.6, "rip_iron", None, sides=16, caps=(False, False))
 
 
-LH_C = (-62.0, -158.0)      # the lighthouse's middle (world)
+LH_C = (-60.0, -162.5)      # the lighthouse's middle (world)
 
 
 def lh_piece(m, row, kind):
-    """(0.38.5) The lighthouse (gen_riptide.py lighthouse()): white outside with a red band, bare concrete inside,
+    """(0.38.5) The lighthouse (gen_riptide.py lighthouse()): white outside with a red band; inside, plank floors and
+    whitewash over a green dado in each room (the map design pass);
     the watch room, its gallery rail and roof red, the gallery and the ledge grey."""
     c = row["pos"]
     cx, cz = LH_C[0] - OX, LH_C[1] - OZ
@@ -175,21 +177,24 @@ def lh_piece(m, row, kind):
         if n[1] < -0.7:
             return "rq_conc" if kind in ("lh_gallery", "lh_ledge", "lh_roof") or mid[1] > SHORE + 1.0 else None
         if n[1] > 0.7:
-            return "rip_red" if kind == "lh_roof" else "rq_conc"
+            return "rip_red" if kind == "lh_roof" else ("rq_plank" if kind == "lh_floor" else "rq_conc")
         out = n[0] * (mid[0] - cx) + n[2] * (mid[2] - cz) > 0
-        if kind in ("lh_gallery", "lh_ledge"):
+        if kind in ("lh_shaft", "lh_parapet"):
+            return "rip_machine"
+        if kind in ("lh_gallery", "lh_ledge", "lh_floor"):
             return "rq_conc"
         if kind in ("lh_rail", "lh_watch", "lh_roof"):
             return "rip_red" if out or kind == "lh_rail" else "rip_white"
         if not out:
-            return "rq_conc"
+            return "rip_panel_g" if (mid[1] - SHORE) % 7.0 < 1.2 else "rip_white"
         if mid[1] < SHORE + 0.6:
             return "rs_plinth"
         return "rip_red" if SHORE + 9.0 < mid[1] < SHORE + 12.0 or SHORE + 21.0 < mid[1] < SHORE + 24.0 else "rip_white"
-    if kind == "lh" and row["size"][1] > 3.0:
+    if kind == "lh" and row["size"][1] > 1.5:
         # (the stages' panels run their full height: cut them at the bands' edges)
         y0, y1 = c[1] - row["size"][1] / 2, c[1] + row["size"][1] / 2
-        cuts = sorted({y0, y1} | {v for v in (SHORE + 0.6, SHORE + 9.0, SHORE + 12.0, SHORE + 21.0, SHORE + 24.0) if y0 < v < y1})
+        cuts = sorted({y0, y1} | {v for v in (SHORE + 0.6, SHORE + 9.0, SHORE + 12.0, SHORE + 21.0, SHORE + 24.0,
+                                         *(SHORE + f * 7.0 + d for f in range(4) for d in (0.0, 1.2))) if y0 < v < y1})
         for ya, yb in zip(cuts, cuts[1:]):
             m.box((c[0], (ya + yb) / 2, c[2]), (row["size"][0], yb - ya, row["size"][2]), style, yaw=row["yaw"])
         return
@@ -266,6 +271,10 @@ def details(m):
         R.t_lamp(m, X(-138.0), DECK + 2.75, Z(z))
     for (x0, x1, z0, z1), key in zip([BUILDINGS[k][0][0] for k in ("nshed1", "nshed2", "nshed3")], ("nshed1", "nshed2", "nshed3")):
         R.t_lamp(m, X((x0 + x1) / 2), TOPS[key], Z((z0 + z1) / 2))
+    for f in range(1, 5):                      # the lighthouse's rooms (off the shaft), the keeper's house
+        for dx in (-1.7, 1.7):
+            R.t_lamp(m, X(LH_C[0] + dx), SHORE + 7.0 * f - 0.25, Z(LH_C[1]), 1.0, 0.4)
+    R.t_lamp(m, X(-70.0), SHORE + 3.0, Z(-162.75))
     # signs
     sign(m, "n_CANNERY", (0, 0, 1), -130.0 + 0.15, -121.0, SHORE + 7.6, 7.0)
     sign(m, "n_CANNERY", (1, 0, 0), -96.0 + 0.15, -147.0, SHORE + 7.8, 5.0)
@@ -320,9 +329,11 @@ def build_north(name="north_point"):
             cooker(m, row)
         elif kind == "lantern":
             lantern(m, row)
+        elif kind == "lh_stair":
+            R.stair_flight(m, row, "rq_plank", "rip_wood", under="rip_wood")
         elif kind.startswith("lh"):
             lh_piece(m, row, kind)
-        elif kind in ("cannery", "lighthouse", "nshed"):
+        elif kind in ("cannery", "lighthouse", "nshed", "keeper"):
             P.building_piece(m, row, kind, outside)
         else:
             m.box(row["pos"], row["size"], mat("rip_iron"), yaw=row["yaw"], pitch=row["pitch"])
