@@ -664,7 +664,9 @@ func _update_shot_at(delta: float) -> void:
 ## Hit by someone it can't see: cover from them (farther off is fine), then it waits there HIDE_WAIT s watching where
 ## the shot came from before it goes looking (the scavs' "sniped from beyond its range" run, for any distance).
 func _hide_from_unseen() -> void:
-	var spot := _find_cover(cover_search_radius * 2.0)
+	var spot := _find_cover(HIT_COVER_RADIUS)
+	if spot == Vector3.INF:
+		spot = _find_cover()   # (0.41.26: no longer up to 38 m away)
 	if spot == Vector3.INF:
 		return
 	_cover_point = spot

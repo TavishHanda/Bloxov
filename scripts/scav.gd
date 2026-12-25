@@ -102,6 +102,7 @@ func _physics_process(delta: float) -> void:
 	_alive_time += delta
 	_melee_cooldown_left -= delta
 	_since_threat += delta
+	_since_dodge += delta
 	_cover_cooldown_left -= delta
 	_bark_left -= delta
 	if state == State.IDLE and not holds_position and not puppet:
@@ -355,6 +356,7 @@ func _gun_up() -> bool:
 func _off_floor() -> bool:
 	return not is_on_floor() and absf(velocity.y) > 1.5
 var _limp := 0.0
+var _since_dodge := INF
 
 
 func _on_damaged(_amount: int, source_position: Vector3) -> void:
@@ -371,7 +373,9 @@ func _on_damaged(_amount: int, source_position: Vector3) -> void:
 	_hit_since_decide = true
 	if tactic == Tactic.STAND and _cover_phase == Cover.NONE and _dodge_left <= 0.0:
 		_dodge_left = 0.35
-		_dodge_dir = -1.0 if randf() < 0.5 else 1.0
+		if _since_dodge > 2.0 or _dodge_dir == 0.0:   # (0.41.26: under steady fire it keeps going one way, no jittering)
+			_dodge_dir = -1.0 if randf() < 0.5 else 1.0
+		_since_dodge = 0.0
 	if not health.is_dead and is_wounded() and not _was_wounded:
 		# Just got badly hurt: shout for help and get into cover (close by if you're close).
 		_was_wounded = true

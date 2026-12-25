@@ -155,6 +155,9 @@ enum State { IDLE, ALERT, ENGAGE, DEAD, INVESTIGATE, SEARCH }
 ## accuracy, turning back to run in between. Raiders, Troopers and guards on most runs, scavs on about a third.
 ## 0 = only on long runs, as before (bosses, snipers); AI PMCs always shoot on theirs.
 @export_range(0.0, 1.0) var run_fire := 0.0
+## Hit chance times this while it moves from spot to spot shooting, with no cover near (0.41.26, owner: scavs "miss a lot
+## while moving so that its fair").
+@export_range(0.0, 1.0) var move_accuracy := 0.65
 ## Each peek lasts this long (seconds, random), then it ducks back in; after this many peeks it re-thinks
 ## (a new spot, or chasing you if you've gone).
 @export var peek_time_min := 1.5
