@@ -66,6 +66,7 @@ var expected_value := 0
 
 func _initialize() -> void:
 	_backup_profile()
+	Quests.daily_on = false   # (0.41.39: which are up depends on the date; "economy" checks them)
 	SoloRaid.on = false   # (0.40.63: these raids leave no save behind; "solo_rejoin" turns it on)
 	BotNames.bloxov_one_in = 0   # (0.40.60: his own section brings him in; elsewhere every bot is an ordinary one)
 	# PvP is on for everyone since 0.31.4; the sections test the one-stash online flow unless they force it on.
@@ -4939,6 +4940,7 @@ func _section_hideout() -> void:
 	var keep_done := Profile.quests_done.duplicate()
 	var keep_progress := Profile.quest_progress.duplicate()
 	var keep_money := Profile.money
+	_test_daily_quests()
 	Profile.quests_done = []
 	Profile.quest_progress = {}
 	Profile.rewards_taken = []
@@ -7701,6 +7703,55 @@ func _until(condition: Callable, seconds := 0.0) -> void:
 			return
 		i += 1
 		await process_frame
+
+
+## Daily quests (0.41.39): three a day from the pool, no repeats until it's been round, counted at an extract, paid once.
+func _test_daily_quests() -> void:
+	Quests.daily_on = true
+	var good := true
+	for id: String in Quests.DAILY:
+		var quest: Dictionary = Quests.DAILY[id]
+		good = good and quest["kind"] in ["kill", "extract", "visit"] and int(quest["reward"]) > 0 and quest["text"].ends_with(".")
+		if quest.has("place"):
+			good = good and [RaidMap.FRONTLINES, "res://scenes/maps/riptide.tscn", "res://scenes/maps/park.tscn"].any(func(map: String) -> bool:
+				return FileAccess.get_file_as_string(map).contains("metadata/place = \"%s\"" % quest["place"]))
+	_check(good and Quests.DAILY.size() >= 30 and not Quests.DAILY.keys().any(func(id: String) -> bool: return Quests.LIST.has(id)),
+		"%d daily quests in the pool, every place in them is on a map" % Quests.DAILY.size())
+	var soon := []
+	for day in range(20000, 20400):
+		var three := Quests.daily_of(day)
+		var last := Quests.daily_of(day - 1)
+		for tier in 3:
+			if three[tier] == last[tier]:
+				soon.append(day)
+	_check(Quests.daily_of(20001) == Quests.daily_of(20001) and Quests.daily_of(20001).size() == 3 and soon.is_empty(),
+		"three a day, the same for everyone, never yesterday's again (%s)" % [soon])
+	var state := Quests.daily_state(null, 20001)
+	var easy: String = Quests.daily_of(20001)[0]
+	var plenty: Array = []
+	for i in 30:
+		plenty.append(["boss_volt", "ak", ["far", "quiet"]])
+	var places := Quests.DAILY.values().filter(func(q: Dictionary) -> bool: return q.has("place")).map(func(q: Dictionary) -> String: return "place:" + q["place"])
+	var paid := 0
+	for i in 5:
+		paid += int(Quests.daily_extracted(state, plenty, places, 90000, "")[0])
+	var due := 0
+	for id: String in state["done"]:
+		due += int(Quests.DAILY[id]["reward"])
+	_check(paid == due and paid > 0, "extracting moves them and each pays once ($%d, %s)" % [paid, state["done"]])
+	_check(Quests.daily_state(state, 20002)["done"].is_empty() and Quests.daily_state({"day": 20001.0, "progress": {easy: 999, "nope": 4}, "done": ["nope"]}, 20001) == {"day": 20001, "done": [],
+			"progress": {easy: int(Quests.DAILY[easy]["count"]), Quests.daily_of(20001)[1]: 0, Quests.daily_of(20001)[2]: 0}},
+		"the next day starts over, and a made-up save is cleaned")
+	_check(Quests.kill_counts(Quests.DAILY["d_boss"], ["boss_ace", "", []]) and not Quests.kill_counts(Quests.DAILY["d_boss"], ["raider", "", []])
+		and Quests.kill_counts(Quests.DAILY["d_shotgun"], ["scav", "brawler", []]) and not Quests.kill_counts(Quests.DAILY["d_shotgun"], ["scav", "grenade", ["grenade"]])
+		and Quests.kill_counts(Quests.LIST["hard_targets"], ["troop_volt", "ak", []]) and not Quests.kill_counts(Quests.DAILY["d_shotgun"], ["scav", "ak", []]),
+		"any boss, any shotgun, and Volt's troopers count as Raiders")
+	# The server moves PvP's: a game can't send its own.
+	var server_side := {}
+	server_side["money"] = 100
+	OnlineProfile.raid_quests(server_side, plenty, 90000, places, "", 20001)
+	_check(int(server_side["money"]) > 100 and int(server_side["daily"]["day"]) == 20001, "online the server counts them for the day the raid started")
+	Quests.daily_on = false
 
 
 ## The online view's clock (NetClock, 0.41.31): steady updates keep the short delay, uneven ones get a longer one, time

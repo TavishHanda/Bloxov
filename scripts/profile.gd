@@ -43,6 +43,8 @@ static var free_kit_raid := -1
 ## Trader quests (0.16.13, see Quests): finished quest ids, and progress (quest id -> count) on the rest.
 static var quests_done: Array[String] = []
 static var quest_progress: Dictionary = {}
+## Today's daily quests (0.41.39): Quests.daily_state.
+static var daily: Dictionary = {}
 ## Finished quests whose reward items went in the stash (0.31.15, jobs): they wait until there's room.
 static var rewards_taken: Array[String] = []
 ## Each trader's level (Traders.LIST id -> level; missing = 1). It goes up when you press LEVEL UP at the trader once
@@ -151,6 +153,7 @@ static func _apply(data: Dictionary) -> void:
 	for id in _array(data.get("rewards_taken")):
 		if id is String and quests_done.has(id) and not rewards_taken.has(id):
 			rewards_taken.append(id)
+	daily = Quests.daily_state(data.get("daily"), int(data["daily"]["day"]) if data.get("daily") is Dictionary and _is_number(data["daily"].get("day")) else Quests.today())
 	quest_progress = {}
 	var saved_progress = data.get("quest_progress")
 	if saved_progress is Dictionary:
@@ -295,6 +298,7 @@ static func reset() -> void:
 	free_kit_raid = -1
 	quests_done = []
 	quest_progress = {}
+	daily = {}
 	rewards_taken = []
 	trader_levels = {}
 	bench_level = 1
@@ -391,7 +395,7 @@ static func online_data() -> Dictionary:
 		"trader_spent": trader_spent,
 		"free_kit_raid": free_kit_raid,
 		"quests_done": quests_done,
-		"quest_progress": quest_progress,
+		"quest_progress": quest_progress, "daily": daily,
 		"rewards_taken": rewards_taken,
 		"trader_levels": trader_levels,
 		"presets": loadout_presets,

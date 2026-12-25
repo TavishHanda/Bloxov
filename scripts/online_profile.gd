@@ -14,7 +14,7 @@ const STASH_ROWS: Array[int] = [20, 30, 40, 50]
 const MAX_STACKS := 500
 const MAX_MONEY := 1_000_000_000
 const KEYS: Array[String] = ["version", "money", "stash_size", "stash", "loadout", "stats", "trader_spent",
-	"free_kit_raid", "quests_done", "quest_progress", "rewards_taken", "trader_levels", "presets", "bench_level", "crafted", "characters", "truck", "expeditions", "locker"]
+	"free_kit_raid", "quests_done", "quest_progress", "daily", "rewards_taken", "trader_levels", "presets", "bench_level", "crafted", "characters", "truck", "expeditions", "locker"]
 const STATS: Array[String] = ["raids", "extracts", "deaths", "earned"]
 
 
@@ -299,7 +299,11 @@ static func entries(profile: Dictionary) -> Array:
 ## A PvP raid ended with an extract: the kills the server counted ([[target, weapon, tags], ...]), the places searched
 ## (`marks`), the extract (`at`, its node name) and the loot brought out move the open quests, and a finished one pays
 ## its reward (the server's Quests.raid_ended).
-static func raid_quests(profile: Dictionary, kills: Array, loot_value: int, marks: Array = [], at := "") -> void:
+static func raid_quests(profile: Dictionary, kills: Array, loot_value: int, marks: Array = [], at := "", day := -1) -> void:
+	# The day's quests (0.41.39): the day the raid started.
+	var daily := Quests.daily_state(profile.get("daily"), day if day >= 0 else Quests.today())
+	profile["money"] = int(profile.get("money", 0)) + int(Quests.daily_extracted(daily, kills, marks, loot_value, at)[0])
+	profile["daily"] = daily
 	if not profile.get("quest_progress") is Dictionary:
 		profile["quest_progress"] = {}
 	if not profile.get("quests_done") is Array:
@@ -425,6 +429,8 @@ static func audit(old: Dictionary, new: Dictionary) -> String:
 	for id: String in b["found"]:
 		if int(b["found"][id]) > int(a["found"].get(id, 0)):
 			return "found mark on %s" % id
+	# Daily quests only move when a raid ends, here on the server: whatever the game sent is dropped.
+	new["daily"] = old.get("daily", {})
 	# Quests: each finished once; hand-ins use up found items; kill and extract quests only move on the server.
 	var done_old: Array = old.get("quests_done", [])
 	var done_new: Array = new.get("quests_done", [])

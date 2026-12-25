@@ -78,6 +78,7 @@ func refresh() -> void:
 	_stats.text = stats_text()
 	for child in _jobs.get_children():
 		child.queue_free()
+	_fill_daily()
 	var any := false
 	for trader: String in Traders.LIST:
 		var open_jobs := open_quests(trader)
@@ -116,6 +117,29 @@ func refresh() -> void:
 		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		HudStyle.style_label(none, 20)
 		_jobs.add_child(none)
+
+
+## Today's three quests (0.41.39) on top of the traders'.
+func _fill_daily() -> void:
+	var today := Quests.daily_of(Quests.today())
+	if today.is_empty():
+		return
+	var hours := Quests.hours_left()
+	var title := Label.new()
+	title.text = "TODAY  (new ones in %d %s)" % [hours, "hour" if hours == 1 else "hours"]
+	HudStyle.style_label(title, 20, HudStyle.BRASS)
+	_jobs.add_child(title)
+	for id in today:
+		var quest: Dictionary = Quests.DAILY[id]
+		var done := Quests.daily_done(id)
+		var line := Label.new()
+		line.name = "Daily_" + id
+		line.text = "   %s   %s   %s\n   %s" % [quest["name"], "DONE" if done else "%d/%d" % [Quests.progress(id), int(quest["count"])],
+			Quests.reward_text(id), quest["text"]]
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		HudStyle.style_label(line, 20, HudStyle.EXTRACT if done else HudStyle.INK)
+		line.add_theme_font_override("font", HudStyle.spaced_font(20))
+		_jobs.add_child(line)
 
 
 ## A trader's quests for their next level that you haven't done, and their current job.
