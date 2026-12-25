@@ -1,336 +1,366 @@
 class_name HideoutTrophies
 extends Node3D
-## The trophy shelf (lively hideout, owner 2026-11-09: "trophies that show progress"): a steel shelf by the record
-## board that fills up as you play. Everything on it comes from what the profile already keeps (no new tracking):
-##   top:    Bon's mask (his quest, Big Game), a token from each trader you've levelled up (a star a level past 2)
-##   middle: a medal for 1, 10, 25, 50 and 100 extracts; cash piling up with the money you've made
-##   bottom: a jar of spent casings filling with your raids, the workbench's gold wrench at its top level, a stack
-##           of finished job folders
-## Look at one and the prompt says what it's for. Looks only: nothing collides, nothing's sent online; rebuilt each
-## time you leave the menu (HideoutWorld.fill_boards), so it's always your current profile (PvE or PvP).
+## The trophy case (lively hideout, owner 2026-11-09; steps in front of a red curtain since 0.41.47, owner: "looks outdated
+## ... make sure people get rewarded when looking at that"; "Build D I love that or make options for customization?").
+## Its look is a Decor spot ("trophies"): the curtain in three colours, a walnut case or a steel locker (USE at it).
+## At the armory's end, against its south wall.
+## Every trophy has its place (TrophyList.SHELVES): one you haven't got stands there as a dark shape, and looking at it
+## says how to earn it and how far you are. One you've just earned glows until you look at it, then lands with a sound.
+## Looks only: nothing's sent online but the counts (HostView), and it is rebuilt when they change
+## (HideoutWorld.fill_boards), so it's always your current profile (PvE or PvP), or the leader's on a visit.
+## The models: trophy_models.gd. Everything standing still is one mesh, so a full case is a few draw calls.
 
-const EXTRACT_MEDALS := [1, 10, 25, 50, 100]
-const CASH_STEPS := [5000, 25000, 100000, 250000, 500000, 1000000]
-const JAR_FULL := 100           # raids for a full jar
-const FOLDERS_EVERY := 3        # one folder per this many jobs done
-const LOOK_REACH := 3.2         # metres: you see what a trophy is from this close
+const LOOK_REACH := 3.4         # metres: you see what a trophy is from this close
 const LOOK_CONE := 0.985        # (the dot of your view and the way to it)
-const SPOT := Vector3(27.3, 0.0, 4.22)   # (hideout coordinates: the armory's end, against its wall)
-const TROPHY_SCALE := 1.5
-const TRADER_TOKENS := ["guns", "supplies", "valuables", "ming", "meds"]
+const SPOT := Vector3(27.2, 0.0, 3.93)   # (hideout coordinates: the armory's end, clear of the wall's rib and the crates)
+const BACK := -0.21             # the shelves' back (z)
+## Each kind of look: the shelves' tops and middles (highest first), half a shelf's depth and the width for trophies.
+const CASE := {"y": [1.86, 1.45, 1.03, 0.63, 0.2], "z": [0.0, 0.0, 0.0, 0.0, 0.0], "half": 0.21, "width": 2.7, "high": 2.8}
+const STEPS := {"y": [1.55, 1.14, 0.75, 0.4, 0.1], "z": [-0.1, 0.1, 0.3, 0.5, 0.7], "half": 0.1, "width": 2.9, "high": 2.75}
+const CURTAINS := {"red": Color(0.5, 0.08, 0.09), "blue": Color(0.1, 0.19, 0.42), "green": Color(0.08, 0.3, 0.18)}
+const LIGHT_LAYER := 1 << 14    # only the case itself takes its lamps' light: the hideout's own is baked
+const SEEN_PATH := "user://trophies_seen.json"
 
-## What's on the shelf now: [{"node": Node3D, "label": String}] (for the prompt and the tests).
+const WOOD := Color(0.34, 0.19, 0.11)
+const WOOD_DARK := Color(0.22, 0.12, 0.07)
+const FELT := Color(0.1, 0.25, 0.2)
+const BRASS := Color(0.85, 0.62, 0.27)
+const LAMP := Color(1.0, 0.85, 0.55)
+const STEEL := Color(0.36, 0.4, 0.37)
+const STONE := Color(0.6, 0.53, 0.43)
+
+## Every trophy's place: [{"id", "node", "label", "tier"}] (for the prompt and the tests).
 var trophies: Array[Dictionary] = []
 var cabinet: Node3D
-var shelf: Node3D               # the trophies (cleared and refilled by refresh)
-var _materials := {}
+var look := ""                  # which of Decor's looks is up
 var _on := false
+var _shown := ""                # what the case was last built from
+var _fresh := {}                # id -> its node, earned but not looked at yet
+var _seen := {}                 # stash -> {id: the step last looked at}
+var _time := 0.0
 
 
-## Builds the shelf beside the record board (`level`'s Boards/stats) and fills it.
 func setup(level: Node3D) -> void:
-	if not Reacts.wanted(self):
-		return
-	if level == null:
+	if not Reacts.wanted(self) or level == null:
 		return
 	_on = true
-	# (0.34.1, owner: "in the middle of nowhere", wants it "in its own little area up where stash/wardrobe is"): at the
-	# far end of the armory, past the workbench, its back to the south wall, facing across the room.
 	position = SPOT
-	rotation = Vector3.ZERO
-	cabinet = Node3D.new()
-	cabinet.name = "Cabinet"
-	add_child(cabinet)
-	_build_cabinet()
-	shelf = Node3D.new()
-	shelf.name = "Shelf"
-	add_child(shelf)
+	rotation.y = PI   # (its front, +z, faces across the room)
+	_load_seen()
 	refresh()
 
 
-## Fills the shelf from the profile (call after anything that could change it: back from a raid, levelling up...).
+## Builds the case from the profile (call after anything that could change it: back from a raid, levelling up...).
 func refresh() -> void:
 	if not _on:
 		return
+	var now := HostView.trophies()
+	look = HostView.decor_showing("trophies")
+	var key := str([now, look, HostView.active(), Profile.mode])
+	if key == _shown:
+		return
+	_shown = key
 	trophies.clear()
-	for child in shelf.get_children():
-		shelf.remove_child(child)
-		child.queue_free()
-	_top_shelf()
-	_middle_shelf()
-	_bottom_shelf()
+	_fresh.clear()
+	if cabinet != null:
+		remove_child(cabinet)
+		cabinet.queue_free()
+	cabinet = Node3D.new()
+	cabinet.name = "Case"
+	add_child(cabinet)
+	var pile := TrophyModels.Pile.new()
+	var plan: Dictionary = STEPS if CURTAINS.has(look) else CASE
+	var front: float = plan["half"]
+	if CURTAINS.has(look):
+		_build_steps(pile, CURTAINS[look])
+	elif look == "steel":
+		_build_locker(pile)
+	else:
+		_build_walnut(pile)
+	_stand(plan)
+	var glows: Array[Vector3] = []
+	var seen: Dictionary = _seen.get(Profile.mode, {})
+	for s in TrophyList.SHELVES.size():
+		var ids: Array = TrophyList.SHELVES[s]
+		for i in ids.size():
+			var id: String = ids[i]
+			var at := Vector3((i - (ids.size() - 1) * 0.5) * float(plan["width"]) / ids.size(), plan["y"][s], plan["z"][s])
+			var count := int(now[id])
+			var tier := TrophyList.tier(id, count)
+			var node := Node3D.new()
+			node.name = id
+			node.position = at
+			cabinet.add_child(node)
+			trophies.append({"id": id, "node": node, "label": TrophyList.text(id, count), "tier": tier})
+			if tier > 0 and plan == CASE:
+				glows.append(at + Vector3(0.0, 0.16, BACK + 0.03))
+			if tier > int(seen.get(id, 0)) and not HostView.active():
+				_stand_out(id, node, tier, front)
+			else:
+				pile.force = "dark" if tier == 0 else ""
+				pile.at = Transform3D(Basis.from_scale(Vector3.ONE * _scale(s)), at)
+				TrophyModels.draw(pile, id, maxi(tier, 1))
+				pile.force = ""
+				pile.at = Transform3D.IDENTITY
+			if TrophyList.LIST[id].has("plate"):
+				pile.box(Vector3(0.3, 0.042, 0.008), at + Vector3(0.0, -0.045 if plan == STEPS else -0.024, front + 0.004), BRASS if tier > 0 else BRASS.darkened(0.6), "metal")
+				_text(TrophyList.LIST[id]["plate"], at + Vector3(0.0, -0.045 if plan == STEPS else -0.024, front + 0.011), 24, 0.0016,
+					Color(0.16, 0.09, 0.03) if tier > 0 else Color(0.75, 0.68, 0.55), 5.0)
+	var got := TrophyList.earned(now)
+	var sign: Vector3 = {"walnut": Vector3(0.0, 2.63, 0.222), "steel": Vector3(0.0, 2.52, 0.252)}.get(look, Vector3(0.0, 2.3, -0.093))
+	_text("TROPHIES", sign + Vector3(-0.14, 0.0, 0.0), 40, 0.0042, Color(1.0, 0.86, 0.5))
+	_text("%d / %d" % [got, TrophyList.LIST.size()], sign + Vector3(0.42, -0.005, 0.0), 40, 0.0026,
+		Color(1.0, 0.95, 0.75) if got == TrophyList.LIST.size() else Color(0.95, 0.75, 0.4))
+	_mesh(pile.mesh(), cabinet)
+	_glow(glows)
+	set_process(not _fresh.is_empty())
 
 
-## The trophy you're looking at (its label), or "" (from your eye at `eye`, looking along `ahead`).
+## What you're looking at (its label), or "" (from your eye at `eye`, looking along `ahead`). A new trophy lands as you
+## look at it.
 func looked_at(eye: Vector3, ahead: Vector3) -> String:
-	var best := ""
+	var best := {}
 	var best_dot := LOOK_CONE
 	for t: Dictionary in trophies:
-		var to: Vector3 = (t["node"] as Node3D).global_position - eye
+		var to: Vector3 = (t["node"] as Node3D).global_position + Vector3.UP * 0.14 - eye
 		var d := to.length()
 		if d > LOOK_REACH or d < 0.05:
 			continue
 		var dot := ahead.dot(to / d)
 		if dot > best_dot:
 			best_dot = dot
-			best = t["label"]
-	return best
+			best = t
+	if best.is_empty():
+		return ""
+	if _fresh.has(best["id"]):
+		_land(best)
+	return best["label"]
 
 
-# --- What goes on it -----------------------------------------------------------------------------------------------
-
-const SHELF_Y := [1.42, 0.92, 0.42]   # top of each shelf board
-const WIDTH := 1.9
-const DEPTH := 0.46
-
-
-func _top_shelf() -> void:
-	var y: float = SHELF_Y[0]
-	# Bon's mask on a stand, at the left end: once you've killed him (Big Game, done or the kill counted).
-	if HostView.killed_bon():
-		_bon_mask(Vector3(-0.58, y, 0.0))
-	# A token from each trader past level 1, in a row, with a star for each level past 2.
-	for i in TRADER_TOKENS.size():
-		var id: String = TRADER_TOKENS[i]
-		var level := HostView.trader_level(id)
-		if level < 2:
-			continue
-		var at := Vector3(-0.2 + i * 0.22, y, 0.02)
-		var token := _token(id, at)
-		for s in level - 2:   # (in a row on the shelf's steel lip, under the token)
-			_box(token, Vector3(0.026, 0.026, 0.01), Vector3((s - (level - 3) * 0.5) * 0.045, -0.0167, -0.181), GOLD)
-		_add(token, "%s's token: level %d" % [Traders.title(id), level])
-
-
-func _middle_shelf() -> void:
-	var y: float = SHELF_Y[1]
-	var extracts := HostView.stat("extracts")
-	for i in EXTRACT_MEDALS.size():
-		var need: int = EXTRACT_MEDALS[i]
-		if extracts < need:
-			break
-		var medal := _medal(Vector3(-0.78 + i * 0.2, y, -0.05), i)
-		_add(medal, "Medal: %d extract%s" % [need, "" if need == 1 else "s"])
-	var earned := HostView.stat("earned")
-	var piles := 0
-	for step: int in CASH_STEPS:
-		if earned >= step:
-			piles += 1
-	if piles > 0:
-		var cash := _node(Vector3(0.45, y, 0.0), "Cash")
-		for k in piles:   # (bundles stacked up in a little pile, more of them the more you've made)
-			var row := k % 3
-			var layer := k / 3
-			_box(cash, Vector3(0.16, 0.05, 0.08), Vector3(-0.12 + row * 0.12, 0.025 + layer * 0.05, (row % 2) * 0.03),
-				CASH, "", (row - 1) * 0.12)
-			_box(cash, Vector3(0.03, 0.052, 0.082), Vector3(-0.12 + row * 0.12, 0.025 + layer * 0.05, (row % 2) * 0.03),
-				BAND, "", (row - 1) * 0.12)
-		_add(cash, "Cash pile: $%s made selling loot" % _money(earned))
-
-
-func _bottom_shelf() -> void:
-	var y: float = SHELF_Y[2]
-	var raids := HostView.stat("raids")
-	if raids > 0:
-		var jar := _node(Vector3(-0.65, y, 0.0), "Jar")
-		var fill := clampf(float(raids) / JAR_FULL, 0.06, 1.0) * 0.2
-		_box(jar, Vector3(0.17, fill, 0.17), Vector3(0.0, fill * 0.5 + 0.01, 0.0), BRASS)     # the casings in it
-		for k in 6:   # (a few casings on top so it reads as casings, not a block)
-			var a := k * TAU / 6.0
-			_box(jar, Vector3(0.02, 0.05, 0.02), Vector3(cos(a) * 0.05, fill + 0.02, sin(a) * 0.05), BRASS_DARK, "",
-				0.0, 0.5)
-		_glass(jar, Vector3(0.2, 0.24, 0.2), Vector3(0.0, 0.12, 0.0))
-		_box(jar, Vector3(0.21, 0.03, 0.21), Vector3(0.0, 0.255, 0.0), STEEL)                 # the lid
-		_add(jar, "Casings jar: %d raid%s" % [raids, "" if raids == 1 else "s"])
-	if HostView.bench_top():
-		var wrench := _node(Vector3(0.0, y, 0.0), "Wrench")
-		_box(wrench, Vector3(0.36, 0.025, 0.05), Vector3(0.0, 0.0125, 0.0), GOLD, "", 0.3)
-		_box(wrench, Vector3(0.09, 0.026, 0.1), Vector3(0.17, 0.0125, -0.055), GOLD, "", 0.3)
-		_box(wrench, Vector3(0.04, 0.03, 0.04), Vector3(0.18, 0.0125, -0.075), SHADOW, "", 0.3)
-		_box(wrench, Vector3(0.22, 0.02, 0.14), Vector3(0.0, -0.0, 0.0), WOOD_DARK)            # (on a little plinth)
-		_add(wrench, "Gold wrench: the workbench at its top level")
-	var done := HostView.jobs_done()
-	var folders := done / FOLDERS_EVERY
-	if folders > 0:
-		var stack := _node(Vector3(0.6, y, 0.0), "Folders")
-		for k in mini(folders, 12):
-			_box(stack, Vector3(0.26, 0.022, 0.2), Vector3(0.0, 0.011 + k * 0.023, 0.0),
-				[MANILA, OLIVE, MANILA, MAROON][k % 4], "", (k % 3 - 1) * 0.06)
-		_add(stack, "Job folders: %d jobs and quests done" % done)
-
-
-# --- The pieces ----------------------------------------------------------------------------------------------------
-
-const STEEL := Color(0.42, 0.44, 0.45)
-const STEEL_DARK := Color(0.26, 0.27, 0.28)
-const WOOD := Color(0.55, 0.4, 0.26)
-const WOOD_DARK := Color(0.33, 0.23, 0.15)
-const GOLD := Color(0.93, 0.74, 0.27)
-const SILVER := Color(0.8, 0.82, 0.84)
-const BRONZE := Color(0.72, 0.45, 0.24)
-const BRASS := Color(0.78, 0.6, 0.28)
-const BRASS_DARK := Color(0.6, 0.45, 0.2)
-const CASH := Color(0.47, 0.62, 0.42)
-const BAND := Color(0.9, 0.86, 0.72)
-const BONE := Color(0.9, 0.87, 0.78)
-const SHADOW := Color(0.08, 0.07, 0.07)
-const RED := Color(0.72, 0.16, 0.14)
-const BLUE := Color(0.2, 0.36, 0.6)
-const OLIVE := Color(0.36, 0.4, 0.22)
-const MANILA := Color(0.86, 0.76, 0.52)
-const MAROON := Color(0.45, 0.14, 0.16)
-const GREEN := Color(0.22, 0.55, 0.3)
-const WHITE := Color(0.94, 0.94, 0.92)
-
-
-func _build_cabinet() -> void:
-	var w := WIDTH * 0.5
-	var d := DEPTH * 0.5
-	for x: float in [-w, w]:   # (four angle-iron uprights)
-		for z: float in [-d, d]:
-			_box(cabinet, Vector3(0.05, 2.05, 0.05), Vector3(x, 1.025, z), STEEL_DARK)
-	for y: float in SHELF_Y + [0.06]:
-		_box(cabinet, Vector3(WIDTH + 0.02, 0.04, DEPTH), Vector3(0.0, y - 0.02, 0.0), WOOD)
-		_box(cabinet, Vector3(WIDTH + 0.06, 0.05, 0.03), Vector3(0.0, y - 0.025, -d - 0.005), STEEL)   # (a steel lip)
-	_box(cabinet, Vector3(WIDTH, 2.0, 0.02), Vector3(0.0, 1.0, d - 0.01), WOOD_DARK)   # the back board
-	# A sign on top, like the boards': TROPHIES.
-	_box(cabinet, Vector3(1.1, 0.26, 0.04), Vector3(0.0, 2.2, 0.0), WOOD_DARK)
-	var sign := Label3D.new()
-	sign.text = "TROPHIES"
-	sign.font_size = 48
-	sign.pixel_size = 0.0035
-	sign.modulate = BAND
-	sign.outline_size = 0
-	sign.position = Vector3(0.0, 2.2, -0.025)
-	sign.rotation.y = PI   # (it reads from the front, -z)
-	sign.font = HudStyle.font(40)
-	cabinet.add_child(sign)
-
-
-func _bon_mask(at: Vector3) -> void:
-	var mask := _node(at, "BonMask")
-	_box(mask, Vector3(0.05, 0.08, 0.05), Vector3(0.0, 0.04, 0.06), STEEL_DARK)          # the stand
-	_box(mask, Vector3(0.16, 0.03, 0.12), Vector3(0.0, 0.015, 0.03), STEEL_DARK)
-	var face := _node(Vector3(0.0, 0.2, 0.0), "Face", mask)
-	face.rotation.x = -0.12   # (leant back a little)
-	_box(face, Vector3(0.26, 0.28, 0.06), Vector3.ZERO, BONE)                            # a skull mask
-	_box(face, Vector3(0.2, 0.08, 0.07), Vector3(0.0, -0.1, -0.005), BONE)               # (the jaw)
-	for s: float in [-1.0, 1.0]:
-		_box(face, Vector3(0.075, 0.07, 0.02), Vector3(s * 0.06, 0.03, -0.03), SHADOW)   # eye holes
-	_box(face, Vector3(0.03, 0.04, 0.02), Vector3(0.0, -0.035, -0.03), SHADOW)            # nose
-	for k in 5:
-		_box(face, Vector3(0.012, 0.04, 0.02), Vector3(-0.06 + k * 0.03, -0.1, -0.035), SHADOW)   # teeth
-	_box(face, Vector3(0.04, 0.2, 0.065), Vector3(0.095, 0.0, 0.0), RED, "", 0.0, 0.35)       # a red slash
-	_add(mask, "Bon's mask: you killed Bon")
-
-
-## A trader's token (on a small stand): each one theirs.
-func _token(id: String, at: Vector3) -> Node3D:
-	var t := _node(at, "Token_" + id)
-	_box(t, Vector3(0.14, 0.02, 0.1), Vector3(0.0, 0.01, 0.0), WOOD_DARK)
-	match id:
-		"guns":        # Ponta: a gold round, standing
-			_box(t, Vector3(0.03, 0.1, 0.03), Vector3(0.0, 0.07, 0.0), GOLD)
-			_box(t, Vector3(0.022, 0.035, 0.022), Vector3(0.0, 0.135, 0.0), BRASS_DARK)
-		"supplies":    # Big Don: a little crate with a red stamp
-			_box(t, Vector3(0.1, 0.08, 0.08), Vector3(0.0, 0.06, 0.0), OLIVE)
-			_box(t, Vector3(0.04, 0.04, 0.01), Vector3(0.0, 0.06, -0.042), RED)
-		"valuables":   # Supreme: a gem
-			_box(t, Vector3(0.07, 0.07, 0.07), Vector3(0.0, 0.07, 0.0), BLUE, "", 0.785, 0.0, 0.615)
-		"ming":        # Ming: a gold die
-			_box(t, Vector3(0.07, 0.07, 0.07), Vector3(0.0, 0.055, 0.0), GOLD, "", 0.4)
-			_box(t, Vector3(0.02, 0.02, 0.01), Vector3(0.0, 0.055, -0.036), SHADOW, "", 0.4)
-		"meds":        # the Medic: a white tin with a green cross
-			_box(t, Vector3(0.1, 0.07, 0.07), Vector3(0.0, 0.055, 0.0), WHITE)
-			_box(t, Vector3(0.05, 0.015, 0.01), Vector3(0.0, 0.055, -0.036), GREEN)
-			_box(t, Vector3(0.015, 0.05, 0.01), Vector3(0.0, 0.055, -0.036), GREEN)
-	return t
-
-
-## A medal on a little easel: bronze, silver, gold, then gold with a star.
-func _medal(at: Vector3, rank: int) -> Node3D:
-	var m := _node(at, "Medal%d" % rank)
-	var metal: Color = [BRONZE, SILVER, GOLD, GOLD, GOLD][rank]
-	var ribbon: Color = [RED, BLUE, GREEN, MAROON, RED][rank]
-	_box(m, Vector3(0.12, 0.02, 0.08), Vector3(0.0, 0.01, 0.02), WOOD_DARK)
-	_box(m, Vector3(0.1, 0.22, 0.02), Vector3(0.0, 0.12, 0.04), WOOD_DARK, "", 0.0, -0.2)   # the easel's back
-	_box(m, Vector3(0.05, 0.1, 0.01), Vector3(0.0, 0.17, 0.02), ribbon, "", 0.0, -0.2)
-	_box(m, Vector3(0.012, 0.1, 0.012), Vector3(0.0, 0.17, 0.014), WHITE, "", 0.0, -0.2)     # (a stripe down it)
-	_box(m, Vector3(0.075, 0.075, 0.015), Vector3(0.0, 0.1, 0.008), metal, "", 0.0, -0.2, 0.785)
-	if rank >= 3:
-		_box(m, Vector3(0.03, 0.03, 0.01), Vector3(0.0, 0.1, -0.002), WHITE if rank == 3 else RED, "", 0.0, -0.2, 0.785)
-	return m
-
-
-func _glass(parent: Node3D, size: Vector3, at: Vector3) -> void:
-	var box := _box(parent, size, at, Color(0.75, 0.88, 0.9, 0.25))
-	var m := box.material_override as StandardMaterial3D
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.roughness = 0.2
-
-
-func _add(node: Node3D, label: String) -> void:
-	trophies.append({"node": node, "label": label})
-
-
-func _node(at: Vector3, name_: String, parent: Node3D = null) -> Node3D:
-	var n := Node3D.new()
-	n.name = name_
-	n.position = at if parent != null else Vector3(-at.x, at.y, at.z)   # (seen from the front, -z: +x is on your left)
-	if parent == null:
-		n.scale = Vector3.ONE * TROPHY_SCALE   # (made at about real size; a bit bigger so they read from the room)
-	(parent if parent != null else shelf).add_child(n)
-	return n
-
-
-func _material(colour: Color) -> StandardMaterial3D:
-	if not _materials.has(colour):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = colour
-		m.roughness = 0.9 if colour.a >= 1.0 else 0.2
-		if colour in [GOLD, SILVER, BRASS, BRONZE]:
-			m.metallic = 0.6
-			m.roughness = 0.35
-		_materials[colour] = m
-	return _materials[colour]
-
-
-func _box(parent: Node3D, size: Vector3, at: Vector3, colour: Color, name_ := "", yaw := 0.0, pitch := 0.0,
-		roll := 0.0) -> MeshInstance3D:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	var box := MeshInstance3D.new()
-	if name_ != "":
-		box.name = name_
-	box.mesh = mesh
-	box.material_override = _material(colour) if colour.a >= 1.0 else _material(colour).duplicate()
-	box.position = at
-	box.rotation = Vector3(pitch, yaw, roll)
-	parent.add_child(box)
-	return box
-
-
-static func _money(amount: int) -> String:
-	var s := str(amount)
-	var out := ""
-	while s.length() > 3:
-		out = "," + s.substr(s.length() - 3) + out
-		s = s.substr(0, s.length() - 3)
-	return s + out
-
-
-## True if the shelf stands by the record board, clear of the hideout's walls and props (the tests): rays from its
-## middle out to each corner, at a few heights, hit nothing.
-func board_near(level: Node3D) -> bool:
-	var board := level.get_node_or_null("Stations/workbench") as Node3D
-	if board == null or not is_inside_tree():
+## True if you're up close and looking at the case (USE changes its look).
+func in_reach(eye: Vector3, ahead: Vector3) -> bool:
+	if not _on:
 		return false
-	var space := get_world_3d().direct_space_state
-	for h: float in [0.3, 1.0, 1.7]:
+	var from := global_transform.affine_inverse() * eye
+	var way := global_transform.basis.inverse() * ahead
+	if from.z < 0.0 or from.z > 2.9 or way.z > -0.2:
+		return false
+	var at := from + way * (from.z / -way.z)   # (where you look, on the plane it stands on)
+	return absf(at.x) < 1.5 and at.y > 0.0 and at.y < 2.8
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	for id: String in _fresh:   # (floating and turning a little until you look)
+		var model := (_fresh[id] as Node3D).get_node("Model") as Node3D
+		model.position.y = 0.03 + sin(_time * 2.5 + model.get_index()) * 0.012
+		model.rotation.y = sin(_time * 1.3) * 0.35
+
+
+# --- New trophies ----------------------------------------------------------------------------------------------------
+
+func _scale(shelf: int) -> float:
+	return 1.12 if shelf in [0, 2] else 1.0
+
+
+## A trophy you haven't looked at since you earned it: a node of its own, with a NEW tag.
+func _stand_out(id: String, node: Node3D, tier: int, front: float) -> void:
+	var pile := TrophyModels.Pile.new()
+	TrophyModels.draw(pile, id, tier)
+	var model := _mesh(pile.mesh(), node)
+	model.name = "Model"
+	for s in TrophyList.SHELVES.size():
+		if (TrophyList.SHELVES[s] as Array).has(id):
+			model.scale = Vector3.ONE * _scale(s)
+	var tag := _text("NEW", node.position + Vector3(0.0, 0.035, front + 0.02), 24, 0.0024, Color(1.0, 0.9, 0.4), 9.0)
+	tag.outline_size = 8
+	tag.outline_modulate = Color(0.55, 0.1, 0.08)
+	node.set_meta(&"tag", tag)
+	_fresh[id] = node
+
+
+## You looked at a new one: it jumps, turns once and settles, with one of the box wins' chimes.
+func _land(t: Dictionary) -> void:
+	var id: String = t["id"]
+	var node: Node3D = _fresh[id]
+	_fresh.erase(id)
+	set_process(not _fresh.is_empty())
+	(node.get_meta(&"tag") as Node).queue_free()
+	var stash: Dictionary = _seen.get_or_add(Profile.mode, {})
+	stash[id] = int(t["tier"])
+	_save_seen()
+	var model := node.get_node("Model") as Node3D
+	var turn := create_tween().set_parallel()
+	turn.tween_property(model, "rotation:y", TAU, 0.7).from(0.0).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	turn.tween_property(model, "position:y", 0.0, 0.7).from(0.09).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	turn.tween_property(model, "scale", model.scale, 0.5).from(model.scale * 1.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var grand := id in ["boss_raijin", "boss_bloxov", "truck", "medal_4"]
+	UISounds.play(self, UISounds.BOX_WINS[2 if grand else 1 if int(t["tier"]) > 1 or id.begins_with("boss") else 0], -10.0)
+
+
+## What this device has looked at, so a trophy is only new once (not worth a place in the profile).
+func _load_seen() -> void:
+	if not FileAccess.file_exists(SEEN_PATH):
+		return
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(SEEN_PATH))
+	if data is Dictionary:
+		for stash: Variant in data:
+			if data[stash] is Dictionary:
+				_seen[stash] = data[stash]
+
+
+func _save_seen() -> void:
+	var file := FileAccess.open(SEEN_PATH, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify(_seen))
+
+
+# --- The case --------------------------------------------------------------------------------------------------------
+
+## Steps of pale stone up to a heavy curtain on a brass rail, the sign hung on it.
+func _build_steps(p: TrophyModels.Pile, cloth: Color) -> void:
+	for i in 24:       # (the curtain's folds)
+		p.prism(0.085, 0.075, 2.5, Vector3(-1.495 + i * 0.13, 1.37, -0.19), cloth if i % 2 else cloth.lightened(0.07), "matte", 8)
+	for i in 6:        # (the swags across its top, with a gold fringe)
+		var x := -1.25 + i * 0.5
+		for k in 5:
+			var drop := 0.12 + 0.11 * (1.0 - absf(k - 2.0) / 2.5)
+			p.box(Vector3(0.1, drop, 0.04), Vector3(x + (k - 2) * 0.1, 2.66 - drop * 0.5, -0.09), cloth.darkened(0.12))
+			p.box(Vector3(0.1, 0.025, 0.042), Vector3(x + (k - 2) * 0.1, 2.65 - drop, -0.089), BRASS)
+	p.prism(0.028, 0.028, 3.2, Vector3(0.0, 2.68, -0.14), BRASS, "metal", 8, Vector3(0.0, 0.0, PI / 2))
+	for s: float in [-1.0, 1.0]:
+		p.prism(0.055, 0.055, 0.06, Vector3(s * 1.62, 2.68, -0.14), BRASS, "metal", 8, Vector3(0.0, 0.0, PI / 2))
+	p.box(Vector3(1.25, 0.26, 0.03), Vector3(0.0, 2.3, -0.11), WOOD)
+	for s: float in [-1.0, 1.0]:
+		p.box(Vector3(1.31, 0.025, 0.04), Vector3(0.0, 2.3 + s * 0.14, -0.108), BRASS, "metal")
+	for k in 5:
+		var top: float = STEPS["y"][k]
+		var z: float = STEPS["z"][k]
+		p.box(Vector3(3.0, top, 0.2), Vector3(0.0, top * 0.5, z), STONE.darkened((k % 2) * 0.08))
+		p.box(Vector3(3.02, 0.02, 0.02), Vector3(0.0, top - 0.01, z + 0.1), BRASS, "metal")
+	for x: float in [-1.0, 0.0, 1.0]:
+		_lamp(Vector3(x, 2.35, 1.0), Color(1.0, 0.82, 0.55), 0.65, 2.4)
+
+
+## The walnut case: green felt behind the shelves, brass edges, a warm strip light under every shelf.
+func _build_walnut(p: TrophyModels.Pile) -> void:
+	p.box(Vector3(2.9, 0.14, 0.5), Vector3(0.0, 0.07, 0.0), WOOD_DARK)
+	p.box(Vector3(2.7, 2.3, 0.03), Vector3(0.0, 1.25, BACK), FELT)
+	for s: float in [-1.0, 1.0]:
+		p.box(Vector3(0.09, 2.25, 0.44), Vector3(s * 1.395, 1.25, 0.0), WOOD)
+		p.box(Vector3(0.03, 2.1, 0.02), Vector3(s * 1.395, 1.25, 0.228), BRASS, "metal")
+	for y: float in CASE["y"]:
+		p.box(Vector3(2.7, 0.045, 0.42), Vector3(0.0, y - 0.0225, 0.0), WOOD.lightened(0.08))
+		p.box(Vector3(2.7, 0.012, 0.012), Vector3(0.0, y - 0.052, 0.2), LAMP, "glow")
+	p.box(Vector3(2.7, 0.012, 0.02), Vector3(0.0, 2.362, 0.19), LAMP, "glow")
+	p.box(Vector3(2.94, 0.1, 0.52), Vector3(0.0, 2.42, 0.0), WOOD)
+	p.box(Vector3(3.02, 0.05, 0.58), Vector3(0.0, 2.49, 0.0), WOOD_DARK)
+	p.box(Vector3(1.25, 0.26, 0.05), Vector3(0.0, 2.63, 0.19), WOOD)
+	p.box(Vector3(1.31, 0.03, 0.07), Vector3(0.0, 2.775, 0.19), BRASS, "metal")
+	for y: float in [2.2, 1.3, 0.5]:
+		_lamp(Vector3(0.0, y, 0.75), Color(1.0, 0.8, 0.52), 0.55, 1.9)
+
+
+## The steel locker: pegboard, hazard stripes and cold strip lights.
+func _build_locker(p: TrophyModels.Pile) -> void:
+	p.box(Vector3(2.8, 2.36, 0.03), Vector3(0.0, 1.2, BACK), STEEL.darkened(0.35))
+	for i in 18:
+		for j in 14:
+			p.box(Vector3(0.016, 0.016, 0.008), Vector3(-1.275 + i * 0.15, 0.3 + j * 0.155, BACK + 0.016), Color(0.09, 0.1, 0.1))
+	for s: float in [-1.0, 1.0]:
+		p.box(Vector3(0.07, 2.4, 0.42), Vector3(s * 1.385, 1.2, 0.0), STEEL)
+		for k in 9:
+			p.box(Vector3(0.072, 0.06, 0.012), Vector3(s * 1.385, 0.2 + k * 0.25, 0.214), Color(0.95, 0.7, 0.12) if k % 2 == 0 else Color(0.12, 0.12, 0.12))
+	for y: float in CASE["y"]:
+		p.box(Vector3(2.7, 0.04, 0.42), Vector3(0.0, y - 0.02, 0.0), STEEL.lightened(0.1), "metal")
+		p.box(Vector3(2.7, 0.055, 0.012), Vector3(0.0, y - 0.026, 0.204), STEEL.darkened(0.2), "metal")
+		p.box(Vector3(2.6, 0.014, 0.03), Vector3(0.0, y - 0.05, 0.16), Color(0.85, 0.95, 1.0), "glow")
+	p.box(Vector3(2.86, 0.32, 0.48), Vector3(0.0, 2.52, 0.0), STEEL.darkened(0.15))
+	p.box(Vector3(2.7, 0.014, 0.03), Vector3(0.0, 2.352, 0.16), Color(0.85, 0.95, 1.0), "glow")
+	for y: float in [2.2, 1.3, 0.5]:
+		_lamp(Vector3(0.0, y, 0.75), Color(0.82, 0.92, 1.0), 0.5, 1.9)
+
+
+func _lamp(at: Vector3, colour: Color, energy: float, reach: float) -> void:
+	var lamp := OmniLight3D.new()
+	lamp.light_color = colour
+	lamp.light_energy = energy
+	lamp.omni_range = reach
+	lamp.shadow_enabled = false
+	lamp.light_cull_mask = LIGHT_LAYER
+	lamp.position = at
+	cabinet.add_child(lamp)
+
+
+## Its body: you can't walk through it.
+func _stand(plan: Dictionary) -> void:
+	var deep: float = float(plan["z"][4]) + float(plan["half"])
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(3.0, plan["high"], deep - BACK)
+	shape.shape = box
+	shape.position = Vector3(0.0, box.size.y * 0.5, (deep + BACK) * 0.5)
+	body.add_child(shape)
+	cabinet.add_child(body)
+
+
+## The lamp's pool on the felt behind each trophy you have (one MultiMesh, the hideout's own glow shader).
+func _glow(at: Array[Vector3]) -> void:
+	if at.is_empty():
+		return
+	var quad := QuadMesh.new()
+	quad.material = TrophyModels.pool()
+	var pools := MultiMesh.new()
+	pools.transform_format = MultiMesh.TRANSFORM_3D
+	pools.mesh = quad
+	pools.instance_count = at.size()
+	for i in at.size():
+		pools.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.56), at[i]))
+	var shown := MultiMeshInstance3D.new()
+	shown.multimesh = pools
+	shown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cabinet.add_child(shown)
+
+
+func _mesh(mesh: ArrayMesh, parent: Node3D) -> MeshInstance3D:
+	var shown := MeshInstance3D.new()
+	shown.mesh = mesh
+	shown.layers = 1 | LIGHT_LAYER
+	shown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(shown)
+	return shown
+
+
+## `see`: how near you have to be to see it (0 = any distance).
+func _text(words: String, at: Vector3, font_size: int, pixel: float, colour: Color, see := 0.0) -> Label3D:
+	var label := Label3D.new()
+	label.text = words
+	label.font = HudStyle.font(font_size)
+	label.font_size = font_size
+	label.pixel_size = pixel
+	label.modulate = colour
+	label.outline_size = 0
+	label.position = at
+	label.visibility_range_end = see
+	cabinet.add_child(label)
+	return label
+
+
+## True if the case stands near the workbench, clear of the hideout's walls and props (the tests): rays from its middle
+## out to each corner, at a few heights, hit nothing.
+func board_near(level: Node3D) -> bool:
+	var bench := level.get_node_or_null("Stations/workbench") as Node3D
+	if bench == null or not is_inside_tree():
+		return false
+	var body := cabinet.find_children("*", "StaticBody3D", true, false)[0] as StaticBody3D
+	var shape := body.get_child(0) as CollisionShape3D
+	var size := (shape.shape as BoxShape3D).size
+	for h: float in [0.3, 1.0, 1.7, 2.6]:
 		for corner: Vector3 in [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(-1, 0, 1), Vector3(1, 0, 1)]:
-			var from := global_transform * Vector3(0.0, h, 0.0)
-			var to := global_transform * Vector3(corner.x * WIDTH * 0.55, h, corner.z * DEPTH * 0.6)
-			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1 | 512))
-			if not hit.is_empty():
+			var middle := Vector3(0.0, h, shape.position.z)
+			var ray := PhysicsRayQueryParameters3D.create(global_transform * middle,
+				global_transform * (middle + corner * size * 0.51), 1 | 512, [body.get_rid()])
+			if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 				return false
-	return global_position.distance_to(board.global_position) < 8.0
+	return global_position.distance_to(bench.global_position) < 8.0

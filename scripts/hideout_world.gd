@@ -83,6 +83,8 @@ var trophies: HideoutTrophies
 var decor: HideoutDecor
 ## Your corner when you're by it (USE decorates it), and the picker while it's open.
 var decor_near := false
+## Looking at the trophy case up close (USE changes its look, 0.41.47).
+var trophies_near := false
 var decor_picker: DecorPicker
 var _decor_layer: CanvasLayer
 ## (0.41.25) The browser hadn't yet said this is the only tab playing when we walked in: the menu shows its Loading
@@ -135,7 +137,7 @@ func _ready() -> void:
 	trophies = HideoutTrophies.new()
 	trophies.name = "Trophies"
 	add_child(trophies)
-	trophies.setup(level)            # (the trophy shelf by the record board: fills up as you play)
+	trophies.setup(level)            # (the trophy case at the armory's end: fills up as you play)
 	decor = HideoutDecor.new()
 	decor.name = "Decor"
 	add_child(decor)
@@ -307,6 +309,7 @@ func _process(_delta: float) -> void:
 		seat = null
 		cat_near = false
 		decor_near = false
+		trophies_near = false
 		person = {}
 		talk_box.hush()
 		_prompt.visible = false
@@ -335,7 +338,9 @@ func _process(_delta: float) -> void:
 	_greet()
 	decor_near = free and station == null and person.is_empty() and not cat_near and not HostView.active() and decor.in_reach()   # (visiting: not your corner)
 	seat = toys.seat_in_reach() if free and station == null and person.is_empty() and not cat_near and not decor_near else null
-	_use_button.visible = station != null or seat != null or cat_near or decor_near or not person.is_empty() or toys.busy()
+	trophies_near = free and station == null and person.is_empty() and not cat_near and not decor_near and seat == null \
+		and not HostView.active() and trophies.in_reach(walker.camera.global_position, -walker.camera.global_basis.z)
+	_use_button.visible = station != null or seat != null or cat_near or decor_near or trophies_near or not person.is_empty() or toys.busy()
 	_use_button.text = ("GET UP  (%s)" if toys.seat != null else "STOP  (%s)" if toys.darts else "USE  (%s)") % use_key()
 	_menu_button.text = "MENU  (%s)" % menu_key()
 	if TouchInput.active:   # (touch: the buttons are the keys)
@@ -352,8 +357,9 @@ func _process(_delta: float) -> void:
 		_prompt.text = use_key() + "   Decorate your corner"
 	elif seat != null:
 		_prompt.text = use_key() + "   Sit down"
-	elif free and trophies != null:   # (looking at a trophy: what it's for, no key)
-		_prompt.text = trophies.looked_at(walker.camera.global_position, -walker.camera.global_basis.z)
+	elif free and trophies != null:   # (looking at a trophy: how it's earned, no key)
+		var what := trophies.looked_at(walker.camera.global_position, -walker.camera.global_basis.z)
+		_prompt.text = what if not trophies_near else (what + "\n" if what != "" else "") + use_key() + "   Change the look"
 		_prompt.visible = _prompt.text != ""
 	_click_hint.visible = not menu_open() and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not TouchInput.active
 
@@ -409,7 +415,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_cancel") and not menu_open():
 		open_menu()
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("interact") and (station != null or seat != null or cat_near or decor_near or not person.is_empty()):
+	elif event.is_action_pressed("interact") and (station != null or seat != null or cat_near or decor_near or trophies_near or not person.is_empty()):
 		use_station()
 		get_viewport().set_input_as_handled()
 
@@ -432,16 +438,17 @@ func decorating() -> bool:
 
 
 ## Opens the picker for your corner (USE by your bunk).
-func open_decor() -> void:
+func open_decor(spot := "") -> void:
 	if _decor_layer == null:
 		_decor_layer = CanvasLayer.new()
 		_decor_layer.layer = 3
 		add_child(_decor_layer)
 		decor_picker = DecorPicker.new(decor)
 		decor_picker.closed.connect(close_decor)
+		decor_picker.picked.connect(trophies.refresh)
 		_decor_layer.add_child(decor_picker)
 	decor_picker.visible = true
-	decor_picker.show_spot(decor_picker.spot)
+	decor_picker.show_spot(spot if spot != "" else decor_picker.spot)
 	walker.locked = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
@@ -510,6 +517,8 @@ func use_station() -> void:
 			cat.pet()
 		elif decor_near:
 			open_decor()
+		elif trophies_near:
+			open_decor("trophies")
 		elif seat != null:
 			toys.sit(seat)
 		return

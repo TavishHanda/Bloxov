@@ -40,6 +40,8 @@ func refresh() -> void:
 	if not _on:
 		return
 	for spot: String in Decor.SPOTS:
+		if spot == "trophies":
+			continue   # (HideoutTrophies builds that one)
 		if spots.has(spot):
 			var old: Node3D = spots[spot]
 			remove_child(old)

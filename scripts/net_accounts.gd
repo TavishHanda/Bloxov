@@ -391,14 +391,15 @@ func raid_marks(peer: int, marks: Array) -> void:
 			record["marks"].append(mark)
 
 
-## The server accepted their extract (at `at`, the extract's node name). Saved once their game has sent what they
+## The server accepted their extract (at `at`, the extract's node name, on `map`, RaidMap.MAPS' index). Saved once their game has sent what they
 ## came out with.
-func extracted(peer: int, at := "") -> void:
+func extracted(peer: int, at := "", map := -1) -> void:
 	var record: Dictionary = by_peer.get(peer, {})
 	if record.is_empty() or record["raid"]["state"] != IN_RAID:
 		return
 	record["extracted"] = true
 	record["at"] = at
+	record["map"] = map
 	if record["final"] != null:
 		raid_over(peer, "extracted")
 
@@ -469,7 +470,7 @@ func _settle(peer: int, record: Dictionary, result: String) -> void:
 	if result == "extracted" and record["final"] is Dictionary:
 		record["profile"]["loadout"] = record["final"]
 		value = maxi(OnlineProfile.worth(record["final"]) - OnlineProfile.worth(record["kit"]), 0)
-		OnlineProfile.raid_quests(record["profile"], record["kills"], value, record.get("marks", []), str(record.get("at", "")), int(record.get("day", -1)))
+		OnlineProfile.raid_quests(record["profile"], record["kills"], value, record.get("marks", []), str(record.get("at", "")), int(record.get("day", -1)), int(record.get("map", -1)))
 	else:
 		if record["final"] is Dictionary:
 			record["profile"]["loadout"] = OnlineProfile.death_loadout(record["final"])
