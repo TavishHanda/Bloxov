@@ -320,6 +320,7 @@ const SPRINT_LOOK := 4.6
 
 ## The reload as you see and hear it (0.41.3; puppets: the server's flag): the magazine out as it starts and in near the
 ## end, loud enough to hear from across a street.
+const RELOAD_OUT := preload("res://audio/mag_out.wav")
 const RELOAD_IN := preload("res://audio/mag_in.wav")
 const SHELL_IN := preload("res://audio/shell_in.wav")
 const RELOAD_IN_AT := 1.7
@@ -333,7 +334,7 @@ func _show_reload(delta: float) -> void:
 	var before := _reload_shown
 	_reload_shown += delta
 	if before == 0.0:
-		_reload_sound(HEAL_SOUND)
+		_reload_sound(RELOAD_OUT)
 	elif before < RELOAD_IN_AT and _reload_shown >= RELOAD_IN_AT:
 		_reload_sound(SHELL_IN if ItemDB.ITEMS.get(carried_gun, {}).get("load_one", false) else RELOAD_IN)
 

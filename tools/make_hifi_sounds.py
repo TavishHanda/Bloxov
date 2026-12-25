@@ -47,12 +47,12 @@ def loudness(x):
 
 
 def match(x, ref):
-    """Same loudness as `ref`. Peaks are rounded off, never clipped."""
+    """Same loudness as `ref` (a sound, or its loudness as a number). Peaks are rounded off, never clipped."""
     x = x - np.mean(x)
     fade = n_of(0.02)
     x[-fade:] *= np.linspace(1, 0, fade)
     x[:24] *= np.linspace(0, 1, 24)
-    want, gain = loudness(ref), 1.0
+    want, gain = ref if isinstance(ref, float) else loudness(ref), 1.0
     for _ in range(12):
         y = x * gain
         over = np.abs(y) > 0.7

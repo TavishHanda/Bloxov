@@ -15,6 +15,17 @@ The owner (2026-12-25): the record and quests screen "looks super ugly... make i
 - **Your record** shows your character with their level, your numbers in boxes and your trader levels as bars.
 - For devs: faces come from `tools/gen_face_portraits.gd`, screenshots from `tools/record_view.gd`.
 
+## 0.41.41 (Bloxov's own sounds)
+The owner (2026-12-24): some sounds were "default sounds", make custom Bloxov ones and "let me hear it". These are the 25
+picked (2026-12-25) after three rounds of old against new; eight more are being remade.
+- **Fights:** an empty gun, armor stopping a bullet, armor breaking, bullets hitting metal, grenades bouncing.
+- **Raids:** START RAID, making it out, dying, the result stamp, picking up a valuable, a key snapping, unlocking a door,
+  Riptide's alarm and power switch.
+- **Hideout:** equipping, buying, selling, repairs, Ming's boxes (landing, the light climbing, all three wins), and the
+  robot dog's hello.
+- **Healing has its own sound** (a breath and two drops). It used to borrow the magazine coming out.
+- As loud as the sounds they replace, so nothing is heard from further away.
+
 ## 0.41.40 (One ping each)
 - **Each player has one ping at a time** (the owner: "way too many pings allowed"): a new one replaces your old one, whatever
   kind it is. The three kinds (place, loot, enemy) stay.
