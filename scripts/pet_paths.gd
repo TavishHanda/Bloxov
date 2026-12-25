@@ -28,8 +28,8 @@ const ROUNDS := {
 	"bunk nap": [["perch:bunk"], "sleep", Vector2(30, 80)],
 	"couch nap": [["perch:couch"], "sleep", Vector2(25, 70)],
 	"booth": [["den", "perch:booth"], "loaf", Vector2(20, 45)],
-	"campfire": [["campfire"], "loaf", Vector2(20, 50)],
-	"sofa by the fire": [["war_table", "perch:sofa"], "sleep", Vector2(30, 80)],
+	"lounge rug": [["lounge"], "loaf", Vector2(20, 50)],
+	"lounge sofa": [["war_table", "perch:sofa"], "sleep", Vector2(30, 80)],
 	"mess bench": [["perch:bench"], "loaf", Vector2(12, 30)],
 }
 ## Which seats count as what (the level's Seats markers).
@@ -56,10 +56,10 @@ static func spots(level: Node3D, walkable: Callable) -> Dictionary:
 		if life.has_meta(&"generator"):
 			var gen: Vector3 = life.get_meta(&"generator")
 			raw["generator"] = Vector3(gen.x, 0.0, gen.z)
-	var glow := level.get_node_or_null("Glow")   # (0.41.20: the hall's campfire)
-	if glow != null and not (glow.get(&"fires") as PackedVector3Array).is_empty():
-		var pit: Vector3 = (glow.get(&"fires") as PackedVector3Array)[0]
-		raw["campfire"] = Vector3(pit.x + 1.7, 0.0, pit.z - 0.9)
+	var glow := level.get_node_or_null("Glow")   # (0.41.26: the hall's lounge, by its low table)
+	if glow != null and not (glow.get(&"stay_lit") as PackedVector3Array).is_empty():
+		var table: Vector3 = (glow.get(&"stay_lit") as PackedVector3Array)[0]
+		raw["lounge"] = Vector3(table.x + 1.7, 0.0, table.z - 0.9)
 	var found := {}
 	for key: String in raw:
 		var at: Vector3 = walkable.call(raw[key])

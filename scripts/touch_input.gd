@@ -26,9 +26,13 @@ static var lean := Lean.NEAR_COVER
 static var layout := {}
 
 
+## (tests: a headless run can't capture the mouse)
+static var test_playing := false
+
+
 ## Playing right now (what "the mouse is captured" means with a mouse): the gun fires, F opens things, etc.
 static func playing() -> bool:
-	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or (active and not paused and screen_free)
+	return test_playing or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or (active and not paused and screen_free)
 
 
 ## Turns the touch controls on or off (on a phone they stay on).
