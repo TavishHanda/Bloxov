@@ -40,7 +40,7 @@ var _menu_layer: CanvasLayer
 var _hud: CanvasLayer
 var _prompt: Label
 var _use_button: Button
-var _menu_button: Button
+var _menu_button: MenuHint
 var _crosshair: Control
 var _click_hint: Label
 ## Touch controls for walking round, and the range's (the raid's controls, for the shooter).
@@ -241,16 +241,13 @@ func _build_hud() -> void:
 	touch.toys = toys
 	_hud.add_child(touch)
 	# Big buttons for touch screens (and the mouse): MENU always, USE when something is in reach.
-	_menu_button = Button.new()
-	_menu_button.name = "MenuButton"
-	_menu_button.text = "MENU  (%s)" % menu_key()
-	_menu_button.focus_mode = Control.FOCUS_NONE
-	_menu_button.custom_minimum_size = Vector2(170, 56)
-	_menu_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_menu_button.position = Vector2(-182, 12)
-	LootUI.style_button(_menu_button)
+	_menu_button = MenuHint.new()
+	_menu_button.show_key(menu_key(), TouchInput.active)
 	_menu_button.pressed.connect(open_menu)
 	_hud.add_child(_menu_button)
+	var badge := OnlineBadge.new(true)   # (online or offline, in the other corner)
+	badge.position = Vector2(18, 14)
+	_hud.add_child(badge)
 	_use_button = Button.new()
 	_use_button.name = "UseButton"
 	_use_button.text = "USE  (%s)" % use_key()
@@ -337,10 +334,9 @@ func _process(_delta: float) -> void:
 	seat = toys.seat_in_reach() if free and station == null and person.is_empty() and not cat_near and not decor_near else null
 	_use_button.visible = station != null or seat != null or cat_near or decor_near or not person.is_empty() or toys.busy()
 	_use_button.text = ("GET UP  (%s)" if toys.seat != null else "STOP  (%s)" if toys.darts else "USE  (%s)") % use_key()
-	_menu_button.text = "MENU  (%s)" % menu_key()
+	_menu_button.show_key(menu_key(), TouchInput.active)
 	if TouchInput.active:   # (touch: the buttons are the keys)
 		_use_button.text = _use_button.text.get_slice(" ", 0)
-		_menu_button.text = "MENU"
 	_prompt.visible = station != null or seat != null or cat_near or decor_near or not person.is_empty()
 	if station != null:
 		_prompt.text = use_key() + "   " + station_label(station.name)
@@ -459,6 +455,7 @@ func menu_open() -> bool:
 
 ## Opens the hideout menu, on `at`'s tab if it's a trader.
 func open_menu(at := "") -> void:
+	MenuHint.opened = true
 	_walk_when_owner = false
 	if free_cam != null:
 		free_cam.stop()

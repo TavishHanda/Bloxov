@@ -32,8 +32,7 @@ func _build_side(box: VBoxContainer) -> void:
 	box.add_child(UiKit.note("Keeps crafting materials out of your stash: %d of each for free, %d with the locker. The workbench and the truck take parts straight from it." % [MaterialLocker.FREE_EACH, MaterialLocker.MAX_EACH], HudStyle.INK_DIM, true))
 	box.add_child(UiKit.note("Found-in-raid marks stay. Take things out to sell them or hand them in for jobs.", HudStyle.INK_DIM, true))
 	_buy = UiKit.menu_button("HOLD %d EACH  %s" % [MaterialLocker.MAX_EACH, ItemDB.money(MaterialLocker.PRICE)], func() -> void:
-		hideout.buy_locker()
-		refresh(), HudStyle.BRASS, 20, 56)
+		hideout.ask_locker(refresh), HudStyle.BRASS, 20, 56)
 	_buy.name = "BuyButton"
 	box.add_child(_buy)
 	_store_all = UiKit.menu_button("STORE ALL", func() -> void:

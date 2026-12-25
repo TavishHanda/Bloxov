@@ -3938,17 +3938,18 @@ func _section_hideout_world() -> void:
 	var bar_need := top.get_combined_minimum_size().x + 32.0
 	_check(bar_need <= 1280.0, "the top bar fits 1280 wide at its fullest (%d)" % bar_need)
 	kit.text = "TAKE FREE KIT"
-	var mode_was: String = world.menu.mode_button.text if world.menu.mode_button != null else ""
-	if world.menu.mode_button != null:
+	if world.menu.online_badge != null:
 		var account: Button = world.menu._account_button
 		var account_was := [account.visible, account.text]
-		world.menu.mode_button.text = "PvP \u00b7 ONLINE"
+		world.menu.online_badge.set_process(false)
+		(world.menu.online_badge._title as Label).text = "NOT SIGNED IN"   # (its longest words)
 		account.visible = true
 		account.text = "ACCOUNT"
 		await process_frame
 		bar_need = top.get_combined_minimum_size().x + 32.0
 		_check(bar_need <= 1280.0, "and in PvP with the account button (%d)" % bar_need)
-		world.menu.mode_button.text = mode_was
+		world.menu.online_badge.state = ""
+		world.menu.online_badge.set_process(true)
 		account.visible = account_was[0]
 		account.text = account_was[1]
 	kit.visible = kit_was[0]
@@ -4935,6 +4936,27 @@ func _section_hideout() -> void:
 		and Profile.money == money - cost, "buy a stash upgrade")
 	Profile.money = 0
 	_check(not hideout.upgrade_stash() and Profile.stash.height == Profile.STASH_ROWS[1], "no stash upgrade without the money")
+	# 0.41.45 (owner: "i dont want people double purchasing"): the button asks, BUY buys one, and a double click no more than one.
+	var receipt: PurchaseCard = hideout.purchase
+	_check(receipt.step == PurchaseCard.Step.DONE, "a stash upgrade ends on PURCHASE COMPLETE")
+	receipt.close()
+	hideout.ask_stash_upgrade()
+	_check(receipt.step == PurchaseCard.Step.ASK and receipt.find_child("Buy", true, false) == null, "short of the money there's no BUY on the card")
+	receipt.close()
+	var purse := Profile.money
+	Profile.money = 10000000
+	hideout.ask_stash_upgrade()
+	var buy_it := receipt.find_child("Buy", true, false) as Button
+	buy_it.pressed.emit()
+	_check(receipt.step == PurchaseCard.Step.ASK and Profile.money == 10000000, "the second half of a double click can't answer the card")
+	receipt._shown_at -= 1000
+	buy_it.pressed.emit()
+	buy_it.pressed.emit()
+	_check(Profile.stash.height == Profile.STASH_ROWS[2] and Profile.money == 10000000 - Profile.STASH_UPGRADE_COST[2] and receipt.step == PurchaseCard.Step.DONE,
+		"BUY twice buys one stash upgrade (%d rows)" % Profile.stash.height)
+	receipt.close()
+	Profile.stash.height = Profile.STASH_ROWS[1]
+	Profile.money = purse
 	Profile.money = 1000000
 	while Profile.next_stash_cost() > 0:
 		hideout.upgrade_stash()
@@ -5319,7 +5341,7 @@ func _section_stash_modes() -> void:
 	var hideout = (load("res://scenes/hideout.tscn") as PackedScene).instantiate()
 	root.add_child(hideout)
 	await process_frame
-	_check(hideout.mode_button == null and hideout.signin_panel == null and hideout.raid_allowed(false) and hideout.raid_allowed(true),
+	_check(hideout.online_badge == null and hideout.signin_panel == null and hideout.raid_allowed(false) and hideout.raid_allowed(true),
 		"without the flag the hideout has no switch and both raids use today's one stash")
 	hideout.queue_free()
 	await process_frame
@@ -5364,14 +5386,14 @@ func _section_stash_modes() -> void:
 	hideout = (load("res://scenes/hideout.tscn") as PackedScene).instantiate()
 	root.add_child(hideout)
 	await process_frame
-	_check(hideout.mode_button != null and hideout.mode_button.text == "PvE · SOLO" and hideout.raid_allowed(false),
-		"PvE: the switch shows SOLO, solo raids yes")
+	_check(hideout.online_badge.text() == "OFFLINE · PvE solo" and hideout._account_button.text == "SIGN IN" and hideout.raid_allowed(false),
+		"PvE: the bar says OFFLINE beside SIGN IN, solo raids yes")
 	SessionStore.clear()
 	# ONLINE from PvE (owner, 2026-11-06): it goes to the PvP stash and asks to sign in.
 	_check(not hideout.raid_allowed(true) and Profile.mode == Profile.ONLINE and hideout.signin_panel.visible,
 		"ONLINE from PvE switches to PvP and asks to sign in")
 	await process_frame
-	_check(Profile.mode == Profile.ONLINE and hideout.mode_button.text == "PvP · ONLINE" and hideout.screen.stash == Profile.stash
+	_check(Profile.mode == Profile.ONLINE and hideout.online_badge.text() == "NOT SIGNED IN · PvP" and hideout.screen.stash == Profile.stash
 		and hideout.inventory.equipped("armor") != null and not hideout.raid_allowed(false),
 		"switching to PvP shows the PvP stash and loadout; no solo raids from it")
 	_check(not hideout.raid_allowed(true) and hideout.signin_panel.visible, "PvP raids need signing in first (the sign-in panel opens)")
@@ -5417,7 +5439,7 @@ func _section_stash_modes() -> void:
 	_check(hideout._pvp_cover.visible and hideout._pvp_cover.mouse_filter == Control.MOUSE_FILTER_STOP,
 		"PvP before signing in: the stash, loadout and traders are covered (nothing to move or sell)")
 	_check(hideout._account_button.visible and hideout._account_button.text == "SIGN IN",
-		"in PvP a SIGN IN / ACCOUNT button sits by the switch")
+		"in PvP a SIGN IN / ACCOUNT button sits by the badge")
 	hideout.signin_panel.visible = false
 	hideout._account_button.pressed.emit()
 	_check(hideout.signin_panel.visible, "...and opens the account panel")
@@ -5453,7 +5475,16 @@ func _section_stash_modes() -> void:
 	await process_frame
 	_check(Profile.mode == Profile.SOLO and Profile.money == solo_money and hideout.screen.stash == Profile.stash
 		and Profile.stash.count_of("gold_watch") == solo_watches, "switching back shows the PvE stash")
-	_check(not hideout._account_button.visible and not hideout._pvp_cover.visible, "no account button or cover in PvE")
+	_check(hideout.online_badge.state == "offline" and not hideout._pvp_cover.visible, "back in PvE: OFFLINE, no cover")
+	# 0.41.45: SIGN IN is the way online, PLAY OFFLINE the way back; a device that remembers you says GO ONLINE.
+	hideout._account_button.pressed.emit()
+	_check(Profile.mode == Profile.ONLINE and hideout.signin_panel.visible, "SIGN IN from PvE goes online and asks who you are")
+	(hideout.signin_panel.find_child("Offline", true, false) as Button).pressed.emit()
+	_check(Profile.mode == Profile.SOLO and not hideout.signin_panel.visible and Profile.money == solo_money, "PLAY OFFLINE on the sign-in panel goes back to PvE")
+	SessionStore.save("test_token", "tester_1")
+	hideout._update_account_button()
+	_check(hideout._account_button.text == "GO ONLINE", "a remembered account: GO ONLINE")
+	SessionStore.clear()
 	hideout.queue_free()
 	GameSettings.pvp_stash_forced = false
 	await process_frame
@@ -6981,7 +7012,8 @@ func _section_wallet() -> void:
 	await _until(func() -> bool: return said.any(func(e: Array) -> bool: return e[0] == "notice") or int(record["profile"]["stash_size"][1]) != 30, 1.0)
 	_check(int(record["profile"]["stash_size"][1]) == 30, "the game can't grow the stash on its own")
 	# The SHOP screen: covered until signed in.
-	var stand_in := Control.new()
+	var stand_in := ShopStandIn.new()
+	root.add_child(stand_in.purchase)
 	var shop := ShopScreen.new(stand_in)
 	root.add_child(shop)
 	shop.open()
@@ -7000,6 +7032,20 @@ func _section_wallet() -> void:
 		"GET GEMS shows the gem packs, not for sale until real purchases exist")
 	shop.show_tab("gems")
 	_check(shop.find_child("GemsPage", true, false).visible and not shop.find_child("PassPage", true, false).visible, "a tab shows only its page")
+	# 0.41.45: a buy the server confirms ends on PURCHASE COMPLETE, a refused one on NOT BOUGHT.
+	var receipt: PurchaseCard = stand_in.purchase
+	var offer := shop._offer("gun:smg/dust")
+	shop._offered = offer
+	shop._buying = "shop_buy"
+	receipt.item = offer
+	receipt.waiting()
+	_check(receipt.find_child("Close", true, false) == null and receipt.find_child("Buy", true, false) == null and receipt.escape() and receipt.visible,
+		"while the server answers there's nothing to press")
+	shop._on_result("shop_buy", true, {})
+	_check(receipt.step == PurchaseCard.Step.DONE and shop._buying == "" and receipt.find_child("Use", true, false) != null, "a bought skin says PURCHASE COMPLETE and can be put on")
+	shop._on_result("shop_buy", false, {"error": "not_enough"})
+	_check(receipt.step == PurchaseCard.Step.FAILED, "a refused one says NOT BOUGHT")
+	receipt.queue_free()
 	shop.queue_free()
 	stand_in.free()
 	a.go_offline()
@@ -7252,6 +7298,7 @@ func _section_crafting() -> void:
 	_check(Profile.stash.count_of("bandage") == bandages + 2 and int(Profile.crafted.get("bandage", 0)) >= 1,
 		"CRAFT makes two bandages and counts the craft")
 	(hideout.craft_screen.find_child("UpgradeButton", true, false) as Button).pressed.emit()
+	_confirm_buy(hideout.purchase)
 	_check(Profile.bench_level == 2 and Profile.money == 10000, "UPGRADE takes the money and parts to level 2")
 	_check(not (hideout.craft_screen.find_child("UpgradeButton", true, false) as Button).visible, "level 2 is the top for now")
 	hideout.craft_screen.set_times(5)
@@ -7276,6 +7323,7 @@ func _section_crafting() -> void:
 	hideout.open_locker()
 	Profile.money = MaterialLocker.PRICE + 5
 	(hideout.locker_screen.find_child("BuyButton", true, false) as Button).pressed.emit()
+	_confirm_buy(hideout.purchase)
 	_check(Profile.locker.owned and Profile.money == 5, "BUY takes $150,000")
 	Profile.stash.add("bolts", 60)
 	var watches := Profile.stash.count_of("gold_watch")
@@ -16632,3 +16680,15 @@ func _check_backpack_swap(main: Node, player: Node, loot_ui: LootUI, inv: Invent
 	inv.backpack.remove(my_stuff)   # (the rest of the test expects the kit as it was)
 	if not had_bag:
 		inv.unequip("backpack")
+
+
+## Presses BUY on the purchase card, once it takes presses.
+func _confirm_buy(card: PurchaseCard) -> void:
+	card._shown_at -= 1000
+	(card.find_child("Buy", true, false) as Button).pressed.emit()
+	card.close()
+
+
+## The hideout menu as far as the SHOP needs it.
+class ShopStandIn extends Control:
+	var purchase := PurchaseCard.new()
