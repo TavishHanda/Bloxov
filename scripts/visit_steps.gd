@@ -1,6 +1,6 @@
 class_name VisitSteps
 extends RefCounted
-## How far visitors to bloxov.com get (0.41.50, owner: is anyone playing, or do they just leave?): in the hideout, into a
+## How far visitors to bloxov.com get (0.41.54, owner: is anyone playing, or do they just leave?): in the hideout, into a
 ## raid (offline or online), a raid finished, signed in. Each is counted once per page load by the visit counter already
 ## on the page (web/seo/steps.js, Cloudflare Web Analytics; how to read it: docs/PLAYER_HISTORY.md).
 ## Web only, and never in the phone or computer versions: they have no analytics (docs/STORE_RULES.md). Send step names

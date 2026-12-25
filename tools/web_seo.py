@@ -16,7 +16,7 @@ Godot's page is just a canvas, so search engines see almost nothing on it. This 
      lettering painted out (web/brand/splash.jpg) and the lettering as a vector picture over it
      (web/brand/splash_text.svg), fitted the same way so they line up; both from tools/make_web_branding.py.
   8. (0.41.25) keeps the loading screen up until the hideout is drawn, not just until the game starts (intro.html).
-  9. (0.41.50) counts how far visitors get, through the Cloudflare visit counter (web/seo/steps.js). It has to run
+  9. (0.41.54) counts how far visitors get, through the Cloudflare visit counter (web/seo/steps.js). It has to run
      before Cloudflare's script, so it goes in the head as is.
 
 Usage: python3 tools/web_seo.py build/web

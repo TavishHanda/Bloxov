@@ -3,7 +3,8 @@
 GitHub Pages tells browsers to cache files for ~10 minutes, and the export always uses the same
 file names, so players could keep getting an old game after an update. This script:
   1. renames index.pck (the game data) to index-<version>.pck and points the loader at it,
-  2. adds ?v=<version> to the engine script URL,
+  2. names the engine files (script, wasm, audio worklets) engine-<content hash>.* and move_in.js move_in-<hash>.js,
+     so a name always means the same bytes (0.41.51; see "Cloudflare" in docs/context/ONLINE.md),
   3. writes version.txt and injects a tiny check into index.html that reloads the page
      (with ?v=<version>, which bypasses the cached HTML) when a newer build is deployed,
   4. adds ?v=<version> to the tab icon links and writes favicon.ico, so browsers drop an old cached
@@ -19,6 +20,7 @@ file names, so players could keep getting an old game after an update. This scri
      you're in the hideout (BLOXOV_LATE.mode "gentle", or 20 s after the start), then download at low priority,
      resting as long as each piece took (about half the connection), each straight into one buffer of its known size.
      START RAID switches to "fast" (no rests) if any are still to come.
+  8. (0.41.51) writes the game server's address (server.json) into the page, so the game needn't ask for it.
 
 Usage: python3 tools/cache_bust.py build/web <version>
 """
@@ -64,6 +66,10 @@ window.BLOXOV_FILES = %s;
       return cache.match(key).then(function (hit) {
         if (hit) return hit;
         return plain(key, init).then(function (response) {
+          // (0.41.51) Cloudflare keeps answers for these names for a long time: if a "not found" from the middle of
+          // an update got kept, a url nobody has asked for goes past it to the real file.
+          return response.ok ? response : plain(key + "&t=" + Date.now(), init);
+        }).then(function (response) {
           if (response.ok) cache.put(key, response.clone()).catch(function () {});
           return response;
         });
@@ -109,9 +115,10 @@ START_HOOK = """
       return cache.put(keyOf(p), new Response(new Blob([buffer]), {headers: {"Content-Type": "application/octet-stream"}}));
     }).catch(function () {});
   }
-  function download(p) {
+  function download(p, tries) {
     got[p] = 0;
     var url = window.BLOXOV_FILES[p] ? keyOf(p) : p;
+    if (tries) url += (url.indexOf("?") < 0 ? "?" : "&") + "t=" + Date.now();  // (past a kept "not found")
     var fast = st.mode === "fast";
     return fetch(url, fast ? {bloxovOwnCache: true} : {bloxovOwnCache: true, priority: "low"}).then(function (r) {
       if (!r.ok) throw new Error(p + ": " + r.status);
@@ -149,7 +156,7 @@ START_HOOK = """
     if (i >= late.length) return;
     if (st.mode === "wait") { setTimeout(function () { fetchLate(i, tries); }, 250); return; }
     var p = late[i];
-    download(p).then(function (buffer) {
+    download(p, tries).then(function (buffer) {
       st.retrying = false;
       keep(p, buffer);
       engine.copyToFS(p, buffer);
@@ -203,6 +210,42 @@ def png_to_ico(png: bytes) -> bytes:
     return struct.pack("<HHH", 0, 1, 1) + entry + png
 
 
+def name_engine(web: Path, executable: str) -> str:
+    """Renames the engine's files (<executable>.js, .wasm, .audio*.worklet.js) to engine-<hash of them all>.* and
+    returns the new base name. One hash for the set: the script asks for the others by its own base name."""
+    files = sorted(p for p in web.glob(f"{executable}.*") if p.suffix in (".js", ".wasm"))
+    if not {f"{executable}.js", f"{executable}.wasm"} <= {p.name for p in files}:
+        sys.exit("cache_bust: the engine files weren't found")
+    digest = hashlib.sha256()
+    for p in files:
+        digest.update(p.name.encode() + b"\0" + hashlib.sha256(p.read_bytes()).digest())
+    engine = f"engine-{digest.hexdigest()[:16]}"
+    for p in files:
+        p.rename(web / (engine + p.name[len(executable):]))
+    return engine
+
+
+def name_move_in(web: Path, html: str) -> str:
+    """move_in.js under a content name too (the plain one stays for pages still open on an older build)."""
+    script = web / "move_in.js"
+    if not script.exists():
+        return html
+    if 'src="move_in.js"' not in html:
+        sys.exit("cache_bust: move_in.js isn't in index.html")
+    named = f"move_in-{hashlib.sha256(script.read_bytes()).hexdigest()[:16]}.js"
+    (web / named).write_bytes(script.read_bytes())
+    return html.replace('src="move_in.js"', f'src="{named}"')
+
+
+def server_line(web: Path) -> str:
+    """The page's copy of server.json (scripts/server_address.gd reads it; without it the game asks for the file)."""
+    path = web / "server.json"
+    if not path.exists():
+        return ""
+    address = json.dumps(json.loads(path.read_text())["address"]).replace("<", "\\u003c")
+    return f"<script>window.BLOXOV_SERVER = {address};</script>\n"
+
+
 def main(build_dir: str, version: str) -> None:
     web = Path(build_dir)
     html_path = web / "index.html"
@@ -225,19 +268,32 @@ def main(build_dir: str, version: str) -> None:
     for name, size, _late in packs:
         sizes[name] = size
     config["fileSizes"] = sizes
+    engine = name_engine(web, executable)
+    config["executable"] = engine  # (the loader finds the wasm and the worklets by this name)
+    sizes[f"{engine}.wasm"] = sizes.pop(f"{executable}.wasm", (web / f"{engine}.wasm").stat().st_size)
     cached = {name: name.rsplit("-", 1)[1].split(".")[0] for name, _, _late in packs}
-    for name in (new_pck_name, f"{executable}.wasm"):
+    for name in (new_pck_name, f"{engine}.wasm"):
         if (web / name).exists():
             cached[name] = hashlib.sha256((web / name).read_bytes()).hexdigest()[:16]
 
     html = html.replace(match.group(1), json.dumps(config))
-    html = html.replace(f'src="{executable}.js"', f'src="{executable}.js?v={version}"')
+    script = f'src="{executable}.js"'
+    if script not in html:
+        sys.exit("cache_bust: the engine script isn't in index.html")
+    tag = re.search(r"<script[^>]*" + re.escape(script) + r"[^>]*></script>", html)
+    if not tag:
+        sys.exit("cache_bust: the engine script tag wasn't found")
+    # (a second try under a fresh url, for the same reason as in FILE_CACHE)
+    html = html.replace(tag.group(0), tag.group(0).replace(script, f'src="{engine}.js"') + (
+        "<script>if (typeof Engine === 'undefined') document.write('<script src=\"%s.js?t=' + Date.now() + '\"><\\/script>');"
+        "</script>" % engine))
+    html = name_move_in(web, html)
     for icon in (f"{executable}.icon.png", f"{executable}.apple-touch-icon.png"):
         html = html.replace(f'href="{icon}"', f'href="{icon}?v={version}"')
     png = web / f"{executable}.icon.png"
     if png.exists() and not (web / "favicon.ico").exists():  # web_seo.py writes a proper multi-size one
         (web / "favicon.ico").write_bytes(png_to_ico(png.read_bytes()))
-    html = html.replace("</head>", CHECK % version + FILE_CACHE % (json.dumps([n for n, _, late in packs if not late]),
+    html = html.replace("</head>", server_line(web) + CHECK % version + FILE_CACHE % (json.dumps([n for n, _, late in packs if not late]),
                         json.dumps([n for n, _, late in packs if late]), json.dumps(cached)) + "</head>", 1)
     engine_line = "const engine = new Engine(GODOT_CONFIG);"
     if engine_line not in html:
@@ -245,7 +301,7 @@ def main(build_dir: str, version: str) -> None:
     html = html.replace(engine_line, engine_line + START_HOOK, 1)
     html_path.write_text(html)
     (web / "version.txt").write_text(version + "\n")
-    print(f"cache-busted build {version}: {new_pck_name} ({sizes[new_pck_name] / 1e6:.1f} MB) + "
+    print(f"cache-busted build {version}: {engine}.*, {new_pck_name} ({sizes[new_pck_name] / 1e6:.1f} MB) + "
           + ", ".join(f"{n} ({sz / 1e6:.1f} MB{', late' if late else ''})" for n, sz, late in packs))
 
 

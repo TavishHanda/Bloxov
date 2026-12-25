@@ -1,4 +1,4 @@
-// Visitor steps (0.41.50, owner: how many visitors actually play?): the game calls bloxovStep("2-raid-offline") when a
+// Visitor steps (0.41.54, owner: how many visitors actually play?): the game calls bloxovStep("2-raid-offline") when a
 // visitor gets somewhere (scripts/visit_steps.gd), and Cloudflare Web Analytics, already on the page, counts it as a
 // view of /step/2-raid-offline, next to the visits. Only a count: nothing about the player, nothing stored.
 // How: its script counts every address change, so the address changes and is put straight back. The way back must not

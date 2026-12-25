@@ -19,7 +19,7 @@ leave a short gap. For website visits (solo and online), use Cloudflare Web anal
 Keep the URL private: anyone with it could add rows. To change the script later use **Deploy > Manage deployments >
 edit > New version** so the URL stays the same.
 
-# Visitor steps (0.41.50)
+# Visitor steps (0.41.54)
 
 How many visitors to bloxov.com actually play. Cloudflare Web Analytics (already on the page, free) counts each step as
 a page called `/step/...`, once per page load: `1-hideout`, `2-raid-offline`, `2-raid-online`, `3-raid-finished` (extracted,

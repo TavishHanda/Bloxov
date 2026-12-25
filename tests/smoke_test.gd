@@ -9456,6 +9456,18 @@ func _section_leave_raid() -> void:
 	await _frames(2)
 
 
+## An AI `who` left standing halfway down the hold's aft stairs on Riptide, with nowhere to go.
+func _left_on_stairs(world: RaidWorld, who: String) -> Scav:
+	var lost := (load("res://scenes/%s.tscn" % who) as PackedScene).instantiate() as Scav
+	world.raid.add_child(lost)
+	lost.global_position = Vector3(64.1, 0.1, 63.0)
+	lost._wander_dir = Vector3.ZERO
+	lost._wander_time = 60.0
+	if lost is PmcAI:
+		(lost as PmcAI)._set_plan(PmcAI.Plan.HOLD, 60.0)
+	return lost
+
+
 func _section_riptide() -> void:
 	# Map 2 (2026-11-09): Riptide, the Leviathan and Site Zero under it, a gray box built by tools/gen_riptide.py. A
 	# solo raid can pick it in the hideout (RaidMap.MAPS); online raids stay on Frontlines for now.
@@ -9653,20 +9665,24 @@ func _section_riptide() -> void:
 		return m is Marker3D and Stairs.covers(flights, (m as Marker3D).global_position))
 	_check(starts_on.is_empty(), "no AI on Riptide starts on the stairs (%s)" % [starts_on])
 	for who: String in ["guard_riptide", "trooper", "pmc_ai", "deckhand"]:
-		var lost := (load("res://scenes/%s.tscn" % who) as PackedScene).instantiate() as Scav
-		world.raid.add_child(lost)
-		lost.global_position = Vector3(64.1, 0.1, 63.0)   # (halfway down the hold's aft stairs)
-		lost._wander_dir = Vector3.ZERO
-		lost._wander_time = 60.0
-		if lost is PmcAI:
-			(lost as PmcAI)._set_plan(PmcAI.Plan.HOLD, 60.0)
+		var lost := _left_on_stairs(world, who)
 		var keeps_off := who != "deckhand"
 		var landing := lost._stop_spot(Vector3(64.1, 0, 63))
 		_check((landing == Vector3.ZERO) == keeps_off, "%s: a spot on the stairs is %s" % [who, "no place to stop" if keeps_off else "as good as any (unchanged)"])
-		for i in 600:
-			await physics_frame
-			if keeps_off and not lost.on_stairs():
+		# (0.41.54: about 1 time in 25 the raid's other AI drew the PMC into a fight or it went after a noise, and then it
+		# rightly stays on the stairs a while. That says nothing about this, so another one is left there, up to 4 times;
+		# one that nothing disturbs and that stays there fails at once.)
+		for attempt in 4:
+			var disturbed := false
+			for i in 600:
+				await physics_frame
+				disturbed = disturbed or lost.state != Scav.State.IDLE
+				if keeps_off and not lost.on_stairs():
+					break
+			if not keeps_off or not lost.on_stairs() or not disturbed or attempt == 3:
 				break
+			lost.free()
+			lost = _left_on_stairs(world, who)
 		_check(Stairs.covers(flights, lost.global_position) != keeps_off, "%s left standing on the stairs %s" % [who, "steps off them" if keeps_off else "stays (unchanged)"])
 		lost.free()
 	# The war on the shore (0.41.0, owner: "war torn shore for riptide makes sense a lot"): its ways through
@@ -16563,7 +16579,7 @@ func _section_draw_calls() -> void:
 	gun.free()
 
 
-## Visitor steps (0.41.50): counted once each, names only, and the page's script is in place before Cloudflare's.
+## Visitor steps (0.41.54): counted once each, names only, and the page's script is in place before Cloudflare's.
 func _section_visit_steps() -> void:
 	_check(VisitSteps.reached.has(VisitSteps.RAID_OFFLINE), "starting an offline raid counts as a visitor step")
 	var before := VisitSteps.reached.duplicate()
