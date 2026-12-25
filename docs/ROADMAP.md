@@ -136,7 +136,7 @@ Steam fee dates, is `docs/RELEASE_PLAN.md`. It comes before the older list below
   files, since the web skips bus effects. Footstep range and your own gun's loudness stay as today (owner).
   Full-quality remakes (0.40.42, `tools/make_hifi_sounds.py`): gun shots, grenade, glass, getting hit and hit ticks,
   picked by the owner after comparing old and new; footsteps, reload, pump and bolt stay (owner).
-  Bloxov's own sounds in place of plain beeps and clicks (0.41.41, `tools/make_bloxov_sounds.py`): 25 picked by the owner by ear; eight more are being remade. Plan: `docs/archive/SOUND_2_PLAN.md` (the steps, the file list, the numbers and the
+  Bloxov's own sounds in place of plain beeps and clicks (0.41.41, `tools/make_bloxov_sounds.py`): 25 picked by the owner by ear, then three cut from real recordings (0.41.44); more are being picked. Plan: `docs/archive/SOUND_2_PLAN.md` (the steps, the file list, the numbers and the
   decisions that need the owner).
 - **Online security update (before the web beta / Steam; owner 2026-10-12, from a friend's checklist):** a server
   authority audit plus free, home-made anti-cheat (no paid anti-cheat service). Already on the server: what every

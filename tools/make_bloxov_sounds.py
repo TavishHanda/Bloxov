@@ -1,5 +1,6 @@
 """Bloxov's own sounds, in place of plain beeps and clicks: each picked by the owner by ear (2026-12-25, three rounds of
-old against new). Built from scratch in tools/bloxov_sound_kit.py, _blocks.py and _materials.py. This script owns the
+old against new). Built from scratch in tools/bloxov_sound_kit.py, _blocks.py and _materials.py, or cut from
+real recordings (_recordings.py). This script owns the
 files in MADE; the older make_*.py scripts leave them alone. Re-running gives the same files.
 
 Run from the repo root:  python3 tools/make_bloxov_sounds.py
@@ -7,6 +8,7 @@ Run from the repo root:  python3 tools/make_bloxov_sounds.py
 import bloxov_sound_blocks as blocks
 import bloxov_sound_kit as kit
 import bloxov_sound_materials as materials
+import bloxov_sound_recordings as recordings
 import make_hifi_sounds as H
 
 # file: (how it is made, how loud: H.loudness of the version the owner heard, set from the sound it replaced)
@@ -36,12 +38,17 @@ MADE = {
     "world/alarm": (materials.alarm, 0.48715),
     "world/power_on": (materials.power_on, 0.25434),
     "world/pet_beep": (materials.pet_beep, 0.45834),
+    "alert": (recordings.alert, 0.67996),
+    "world/locked": (recordings.locked, 0.15727),
+    "world/pet_hum": (recordings.pet_hum, 0.17604),
 }
+LOOPS = {"world/pet_hum"}   # (only made louder or quieter: a fade at the ends would be heard every time round)
 
 
 def main():
     for name, (make, loud) in MADE.items():
-        y = H.match(make(), loud)
+        x = make()
+        y = x * loud / H.loudness(x) if name in LOOPS else H.match(x, loud)
         H.save(name + ".wav", y)
         print(f"{name:22s} {len(y) / H.SR:.2f}s  loudness {H.loudness(y):.4f} (wanted {loud})")
 
