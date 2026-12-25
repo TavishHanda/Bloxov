@@ -10480,7 +10480,7 @@ func _plan_box(pos: Vector3, place: String, table := "crate", locked := false) -
 	return box
 
 
-## 0.41.26 (owner): with you in range it only goes to cover it's almost at; otherwise it shoots on the move. Cover that
+## 0.41.30 (owner): with you in range it only goes to cover it's almost at; otherwise it shoots on the move. Cover that
 ## stopped hiding it is no cover.
 func _check_near_cover() -> void:
 	player.teleport_to(START_SPOT)
@@ -10528,7 +10528,7 @@ func _check_near_cover() -> void:
 	await physics_frame
 
 
-## 0.41.26 (owner: "pushed by like 3 people back to back to back"): they come at you one at a time, with a gap.
+## 0.41.30 (owner: "pushed by like 3 people back to back to back"): they come at you one at a time, with a gap.
 func _check_push_turns() -> void:
 	PushTurns.reset(player)
 	var men: Array[Scav] = []
@@ -14320,7 +14320,7 @@ func _section_cover() -> void:
 	# Fighting comes first; in a break (nobody shooting at it for a bit) a scav ducks behind something nearby,
 	# holds a moment, then comes back out to fight. Next to the police station (walls x -20..-10, z -20..-10).
 	player.teleport_to(Vector3(-15, 0.1, 0))
-	# (0.41.26: only cover a few steps away, so it starts by the corner.)
+	# (0.41.30: only cover a few steps away, so it starts by the corner.)
 	var scav := _spawn(SCAV_SCENE, Vector3(-8, 0.1, -10.5)) as Scav
 	_face_player(scav)
 	scav.shot_damage = 0  # watching it move, not dying
@@ -14366,7 +14366,7 @@ func _section_cover() -> void:
 		s.queue_free()
 	# Fights from cover (0.12.6, owner): even while you keep shooting, between its bursts it gets to cover, then
 	# peeks out to shoot from where it could see you, and ducks back in.
-	var fighter := _spawn(SCAV_SCENE, Vector3(-8, 0.1, -10.5)) as Scav   # (cover a few steps away, 0.41.26)
+	var fighter := _spawn(SCAV_SCENE, Vector3(-8, 0.1, -10.5)) as Scav   # (cover a few steps away, 0.41.30)
 	_face_player(fighter)
 	fighter.shot_damage = 0
 	fighter.flank_chance = 0.0
