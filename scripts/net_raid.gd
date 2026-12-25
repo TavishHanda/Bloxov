@@ -145,6 +145,7 @@ func _process(delta: float) -> void:
 		_last_enemies_msec = Network.main.enemies_msec
 		sync_enemies(Network.main.enemies)
 	_update_open_container()
+	var colour := Color(1, 1, 1, 0.6)
 	_message_left -= delta
 	if _message_left > 0.0:
 		pass
@@ -155,6 +156,12 @@ func _process(delta: float) -> void:
 	else:
 		var count := Network.main.player_count()
 		_label.text = "Online · %d %s in this raid" % [count, "player" if count == 1 else "players"]
+		if Network.main.ping_ms >= 0:
+			_label.text += " · %d ms" % Network.main.ping_ms
+		if Network.main.connection_weak():
+			_label.text += " · weak connection"
+			colour = Color(1.0, 0.75, 0.35, 0.9)
+	_label.modulate = colour
 
 
 ## PvP (0.40.63): tells the server our health and what we carry, so we get it back if our game closes. What we carry only
@@ -205,7 +212,9 @@ func sync_remotes(states: Dictionary) -> void:
 			remotes[peer] = remote
 		remote.gun_parts = Network.main.remote_parts.get(peer, [])
 		remote.gear = Network.main.remote_gear.get(peer, ["", "", ""])
-		remote.push_state(states[peer])
+		# (0.41.31: stamped with the server's time, so uneven updates don't make them stutter; NetClock)
+		remote.push_state(states[peer], float(Network.main.state_times.get(peer, -1.0)))
+		remote.clocked = Network.main.state_times.has(peer)
 
 
 ## Someone in the raid threw a map switch (0.33.8): it's on here too.
@@ -425,7 +434,8 @@ func sync_enemies(list: Array) -> void:
 			puppet.pick_look(id)
 			puppet.fit_gun_parts(id)
 			enemy_puppets[id] = puppet
-		puppet.net_push(entry[2])
+		puppet.net_push(entry[2], Network.main.states_time)
+		puppet.net_clocked = true
 	for id in enemy_puppets.keys():
 		if not seen.has(id):
 			if is_instance_valid(enemy_puppets[id]):
