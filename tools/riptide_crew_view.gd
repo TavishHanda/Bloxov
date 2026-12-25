@@ -66,6 +66,8 @@ func _initialize() -> void:
 		one.set_process(false)
 		one.set_physics_process(false)
 		one.pick_look(seeds + i)
+		for k in 30:   # (into their stance: arms on the gun)
+			one.body_pose.update(1.0 / 60.0)
 		one.position = Vector3(((crew.size() - 1) / 2.0 - i) * 1.45, 0, 0)
 		one.rotation.y = deg_to_rad(turn - 12.0)
 		bodies.append(one)
