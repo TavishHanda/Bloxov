@@ -3,7 +3,8 @@ extends Control
 ## Pings for teammates (the owner, 2026-12-25: "pinging for your teammates, I think that's really, really good"). The
 ## "ping" key (middle mouse, PING on touch) marks what you're looking at, for you and your teammates only: a spot (blue
 ## diamond), loot (yellow square, with its name) or an enemy you can see (red triangle). Two quick presses always mean
-## "enemy here". Pressing it on a mark of your own takes it away again. The marks show through walls with how far they
+## "enemy here". Pressing it on your own mark takes it away again. Each
+## player has one mark at a time: a new one takes the old one's place, whatever kind it is (owner, 2026-12-25). The marks show through walls with how far they
 ## are, wait at the edge of the screen when they're out of view, and are on the map (MapHUD).
 ##
 ## Fair play: an enemy's mark stays where they were (it never follows them) and goes after ENEMY_TIME. A press never finds
@@ -17,14 +18,11 @@ const SPOT_SOUND := preload("res://audio/ui/ping.wav")
 const ENEMY_SOUND := preload("res://audio/ui/ping_enemy.wav")
 const COLOURS := {Kind.SPOT: Color("7fd0ff"), Kind.LOOT: HudStyle.HAZARD, Kind.ENEMY: Color("ff5a47")}
 const REACH := 300.0
-## How long marks stay (seconds), and how many of a kind each player has at once (the oldest goes).
+## How long marks stay (seconds).
 const STAY_TIME := 20.0
 const ENEMY_TIME := 6.0
-const MOST := {Kind.SPOT: 1, Kind.LOOT: 1, Kind.ENEMY: 3}
 ## A second press this soon (seconds) turns the first one into "enemy here".
 const DOUBLE_TIME := 0.35
-## A new mark this close (metres) to one of the same player's takes its place.
-const SAME_SPOT := 1.0
 ## Loot this close (metres) to where you look counts as looked at: things on the ground are small.
 const LOOT_NEAR := 0.8
 ## Your own mark this close to the middle of the screen (pixels) is the one a press takes away.
@@ -180,16 +178,12 @@ func _on_marked(peer: int, kind: int, pos: Vector3, target: String) -> void:
 	add(peer, kind as Kind, pos, target)
 
 
-## A mark by `peer` (0 = us) goes up, or with CLEAR their mark at `pos` goes.
+## A mark by `peer` (0 = us) goes up, in place of the one they had, or with CLEAR theirs just goes.
 func add(peer: int, kind: Kind, pos: Vector3, target := "") -> void:
-	marks = marks.filter(func(mark: Dictionary) -> bool:
-		return mark["peer"] != peer or (mark["pos"] as Vector3).distance_to(pos) > SAME_SPOT)
+	marks = marks.filter(func(mark: Dictionary) -> bool: return mark["peer"] != peer)
 	queue_redraw()
 	if kind == Kind.CLEAR:
 		return
-	var same := marks.filter(func(mark: Dictionary) -> bool: return mark["peer"] == peer and mark["kind"] == kind)
-	if same.size() >= int(MOST[kind]):
-		marks.erase(same[0])
 	var label := "ENEMY" if kind == Kind.ENEMY else ""
 	if kind == Kind.LOOT:
 		# (each game looks the name up itself: no text comes from another player)
