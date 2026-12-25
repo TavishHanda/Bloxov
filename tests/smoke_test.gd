@@ -9659,6 +9659,22 @@ func _section_riptide() -> void:
 	_check(boss_looks.boss[1] == "bon" and ["boss_raijin", "boss_ace", "boss_orbit"].all(func(who: String) -> bool:
 			return boss_looks[who][0] != boss_looks.boss[0] and boss_looks[who][1] != "bon" and boss_looks[who][3]),
 		"Raijin, Ace and Orbit have their own bodies, outfits and voices (%s)" % [boss_looks])
+	# (0.41.45) Every callout of Riptide's own voices is there, three takes each, and the guards have a puppet of their own.
+	var unsaid := []
+	var speakers := {"raijin": "boss_raijin", "ace": "boss_ace", "orbit": "boss_orbit", "soldier": "trooper"}
+	for who: String in speakers:
+		var scene: String = speakers[who]
+		var one := (load("res://scenes/%s.tscn" % scene) as PackedScene).instantiate() as Scav
+		if one.voice_set != who or one.voice_pitch != 1.0:
+			unsaid.append(scene)
+		one.free()
+		for kind: String in Scav.VOICE:
+			for take in ["", "_2", "_3"]:
+				if not ResourceLoader.exists("res://audio/voice/%s/%s%s.wav" % [who, kind, take]):
+					unsaid.append("%s/%s%s" % [who, kind, take])
+	_check(unsaid.is_empty(), "Riptide's bosses and soldiers have a full voice of their own (missing: %s)" % [unsaid])
+	_check(hp.guard_riptide[6] == 14 and NetRaid.ENEMY_SCENES[14].resource_path == "res://scenes/guard_riptide.tscn",
+		"online the bosses' guards show as guards")
 	_check(boss_looks.boss_raijin[4] != boss_looks.boss_ace[4] and boss_looks.boss_ace[4] != boss_looks.boss_orbit[4],
 		"and they don't look alike")
 	_check(["boss", "boss_raijin", "boss_ace", "boss_orbit"].all(func(who: String) -> bool:
