@@ -79,6 +79,7 @@ func setup(level: Node3D, who: Node3D) -> void:
 	if not Reacts.wanted(self):
 		return
 	_on = true
+	add_to_group(HideoutDoors.PEOPLE)   # (doors open for it)
 	_dice.randomize()
 	_level = level
 	_nav = HideoutCrew.walkable(get_parent()).get_navigation_map()

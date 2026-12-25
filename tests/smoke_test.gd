@@ -4389,7 +4389,83 @@ func _section_hideout_world() -> void:
 	_check(talk_box.visible and talk_box.who.text == "Rook" and talk_box.line.text == "Hello.", "what they say shows in a text box")
 	talk_box._process(TalkBox.SHOWN + 0.1)
 	_check(not talk_box.visible, "and goes away by itself")
+	# (0.41.46) Their words show only while you look at them: a trader's hello waits for you to look, goes when you look
+	# away and is the same one when you look back.
+	var own_crew: HideoutCrew = world.crew
+	world.crew = hcrew
+	var ponta: Node3D = hcrew.members.filter(func(m: Dictionary) -> bool: return m["id"] == "trader_guns")[0]["model"]
+	var ponta_counter := crew_level.get_node("Stations/guns") as Node3D
+	walker.global_position = ponta_counter.global_position
+	walker.velocity = Vector3.ZERO
+	var at_ponta := ponta.global_position - walker.global_position
+	var toward := atan2(-at_ponta.x, -at_ponta.z)
+	walker.camera.rotation.x = 0.0
+	world.station = ponta_counter
+	world._greeted = ""
+	var box_seen: Array = []
+	for turn: float in [1.3, 0.0, 1.3, 0.0]:
+		walker.rotation.y = toward + turn
+		walker.force_update_transform()
+		world._greet()
+		box_seen.append(talk_box.line.text if talk_box.visible else "")
+	_check(box_seen[0] == "" and box_seen[1] in CrewTalk.LINES["trader_guns"] and box_seen[2] == "" and box_seen[3] == box_seen[1],
+		"a trader's words show only while you look at them (%s)" % [box_seen])
+	world.station = null
+	walker.global_position += Vector3(0.0, 0.0, 12.0)
+	world._greet()
+	_check(world._greeted == "" and not talk_box.visible, "leave the counter: next time they say something new")
+	world.crew = own_crew
+	# (0.41.46) They wander: the same walk goes different routes, some of them with a stop or two, always ending there.
+	var wander: Dictionary = crew_only[0]
+	(wander["model"] as Node3D).position = den_act["at"]
+	var straight := hcrew.route(den_act["at"], war_act["at"])
+	var routes := {}
+	var astray := 0
+	for i in 20:
+		wander["halts"] = []
+		var way := hcrew._round_by(wander, straight)
+		routes[snappedf(HideoutCrew._left(way[0], way), 0.1)] = true
+		astray += 1 if way[way.size() - 1].distance_to(straight[straight.size() - 1]) > 0.3 or (way.size() != straight.size() and (wander["halts"] as Array).is_empty()) else 0
+	_check(routes.size() >= 6 and astray == 0, "the crew take different ways to the same place (%d of 20 walks, %d astray)" % [routes.size(), astray])
+	# ...and the hidden door opens for them (owner: "they just walk through it").
+	var secret := world.get_node("Level/Doors") as HideoutDoors
+	walker.global_position = Vector3(0.0, 0.05, 3.0)
+	for m: Dictionary in hcrew.members:
+		(m["model"] as Node3D).position = Vector3(0.0, -40.0, 0.0)
+	hcrew.set_process(false)
+	for i in 80:
+		await physics_frame
+	var was_shut := secret.amount[2] == 0.0
+	var visitor: Node3D = wander["model"]
+	visitor.position = Vector3(31.0 - HideoutDoors.OPEN_NEAR - 0.3, 0.0, 0.0)
+	var reached := 0.0
+	for i in 60:
+		visitor.position.x += HideoutCrew.WALK_SPEED / 60.0
+		await physics_frame
+		if visitor.position.x < 30.6:
+			reached = secret.amount[2]
+	_check(was_shut and reached > 0.6, "the hidden door slides open for the crew before they walk into it (%.2f open)" % reached)
 	hcrew.queue_free()
+	# (0.41.46) A knocked lamp takes its glow along, and it comes back to rest with it.
+	var rig := Node3D.new()
+	world.add_child(rig)
+	var rig_lamps := (load("res://scripts/swing_lamps.gd") as GDScript).new() as Node3D
+	rig_lamps.name = "Swings"
+	rig_lamps.set(&"data", PackedFloat32Array([0.0, 3.0, 0.0, 1.0, 0.0]))
+	var rig_glow := (load("res://scripts/hideout_glow.gd") as GDScript).new() as Node3D
+	rig_glow.set(&"data", PackedFloat32Array([5.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 1.9, 0.0, 1.0, 1.0, 1.0, 1.0, 0.0]))
+	for n: Node3D in [rig_lamps, rig_glow]:
+		n.set_meta(&"force_reacts", true)
+		rig.add_child(n)
+	rig_lamps.call(&"knock", 0, Vector3(1.6, 0.0, 0.0))
+	for i in 20:
+		await physics_frame
+	var bulb_now: Vector3 = rig_lamps.call(&"bulb_at", 0)
+	var glow_now: Vector3 = rig_glow.get(&"at_now").get(1, Vector3.INF)
+	_check(absf(bulb_now.x) > 0.1 and glow_now.distance_to(bulb_now) < 0.1 and not (rig_glow.get(&"at_now") as Dictionary).has(0),
+		"a swinging lamp's glow goes with its bulb (%s, bulb %s)" % [glow_now, bulb_now])
+	rig.queue_free()
+	_check(HideoutDecor.sign_text("") == "YOUR ROOM" and HideoutDecor.sign_text("Dana") == "DANA'S ROOM", "your name is over your door")
 	# The cat (lively hideout): none on a headless run; shown, it starts by the stove, walks round without leaving the
 	# floor or going through walls, comes to USE when you're by it and facing it, purrs when petted, and never collides.
 	var hcat: HideoutCat = world.cat
@@ -4444,6 +4520,10 @@ func _section_hideout_world() -> void:
 				print("  %s %s: lowest %.3f to %.3f" % [pet, pose, deepest, highest])
 		if level_ok:
 			pets_ok.append(pet)
+	var flickers: Array[String] = []   # (0.41.46, owner: "glitched textures on the top of its ears")
+	for pet: String in PetLooks.LOOKS:
+		flickers.append_array(_same_faces(pet))
+	_check(flickers.is_empty(), "no two boxes of a pet have a face in the same place (%s)" % ", ".join(flickers))
 	_check(pets_ok.size() == PetLooks.LOOKS.size(), "every pet stands, sits and lies on the floor (%s)" % [pets_ok])
 	hcat.wear(PetLooks.FREE)
 	hcat._start("sit", 30.0)
@@ -16632,3 +16712,54 @@ func _check_backpack_swap(main: Node, player: Node, loot_ui: LootUI, inv: Invent
 	inv.backpack.remove(my_stuff)   # (the rest of the test expects the kit as it was)
 	if not had_bag:
 		inv.unequip("backpack")
+
+
+## The boxes of a pet with faces that flicker: same way round, a face in the same plane facing the same way, overlapping,
+## a different colour, and not buried in the rest of it.
+func _same_faces(pet: String) -> Array[String]:
+	var out: Array[String] = []
+	var holder := Node3D.new()
+	root.add_child(holder)
+	PetLooks.make(holder, pet)
+	var boxes := holder.find_children("*", "MeshInstance3D", true, false).filter(func(b: MeshInstance3D) -> bool: return b.is_visible_in_tree() and b.mesh is BoxMesh)
+	for i in boxes.size():
+		var a: MeshInstance3D = boxes[i]
+		var half := (a.mesh as BoxMesh).size * 0.5
+		for k in range(i + 1, boxes.size()):
+			var b: MeshInstance3D = boxes[k]
+			var rel := a.global_transform.affine_inverse() * b.global_transform
+			if a.get_parent() != b.get_parent() or not rel.basis.is_equal_approx(Basis.IDENTITY) or _box_colour(a) == _box_colour(b):
+				continue
+			var other := (b.mesh as BoxMesh).size * 0.5
+			for axis in 3:
+				var u := (axis + 1) % 3
+				var v := (axis + 2) % 3
+				if absf(rel.origin[u]) > half[u] + other[u] - 0.001 or absf(rel.origin[v]) > half[v] + other[v] - 0.001:
+					continue
+				for side: float in [-1.0, 1.0]:
+					if absf(rel.origin[axis] + side * other[axis] - side * half[axis]) < 0.0008 and _seen_face(boxes, a, rel.origin, other, axis, side):
+						out.append("%s: %s at %s and %s" % [pet, a.get_parent().name, a.position, b.position])
+	holder.free()
+	return out
+
+
+## Is any of the patch where the two faces lie together out in the open (not inside another of the boxes)?
+func _seen_face(boxes: Array, a: MeshInstance3D, at: Vector3, other: Vector3, axis: int, side: float) -> bool:
+	var half := (a.mesh as BoxMesh).size * 0.5
+	var low := (-half).max(at - other)
+	var high := half.min(at + other)
+	for i in 25:
+		var share := Vector3.ONE * 0.5
+		share[(axis + 1) % 3] = 0.05 + 0.225 * (i % 5)
+		share[(axis + 2) % 3] = 0.05 + 0.225 * (i / 5)
+		var spot := low + (high - low) * share
+		spot[axis] = side * (half[axis] + 0.001)
+		var there := a.global_transform * spot
+		if not boxes.any(func(b: MeshInstance3D) -> bool: return b.mesh.get_aabb().has_point(b.global_transform.affine_inverse() * there)):
+			return true
+	return false
+
+
+func _box_colour(b: MeshInstance3D) -> Color:
+	var m := b.get_active_material(0) as BaseMaterial3D
+	return m.albedo_color if m != null else Color.WHITE
