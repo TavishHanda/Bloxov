@@ -35,6 +35,9 @@ GROUPS = [
     ("assets/models/props/haven/", "haven", 1),
 ]
 OTHER = ("art", 1)   # every other imported file
+# (0.41.35) The loot, doors and guns joined up (tools/gen_layered.gd). With the art, not the raid's late pack: the
+# hideout shows guns in people's hands too.
+LAYERED = ("assets/models/layered.res", "assets/textures/model_layers.res", "assets/textures/model_decals.res")
 # (0.36.30, faster first load) Packs only raids need: the page starts the game without them and downloads them in the
 # background while you're on the title and in the hideout (cache_bust.py, scripts/web_packs.gd). Nothing the title or
 # the hideout loads may come from these; tests check that (smoke test "web_packs" section).
@@ -140,7 +143,7 @@ def split(pck: Path, project: Path) -> list:
                 key = hashlib.sha256(src_file.read_bytes() + b"\0" + settings.read_bytes()).hexdigest()
             else:
                 key = hashlib.sha256(f["data"]).hexdigest()
-        elif name.startswith("assets/models/far/") and name.endswith(".res"):
+        elif name.startswith("assets/models/far/") and name.endswith(".res") or name in LAYERED:
             source, key = name, hashlib.sha256(f["data"]).hexdigest()
         elif name in exported and exported[name].startswith(MAP_FOLDERS):
             # (named by the map's source, like imported art: an exported scene isn't byte-for-byte repeatable)

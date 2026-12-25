@@ -505,6 +505,7 @@ func fit_gun_parts(seed_value: int) -> void:
 func _merge_model() -> void:
 	if DisplayServer.get_name() != "headless" or merge_headless:
 		(model as PixelModel).merge_parts()
+		Layered.apply(model)   # (its backpack; the gun came joined, HeldGun.show)
 
 
 func _wear_gear() -> void:

@@ -32,6 +32,9 @@ func _ready() -> void:
 	add_to_group("extracts")
 	if headroom > 0.0:
 		($Mast as Node3D).scale = Vector3.ONE * minf(headroom / MAST_TOP, 1.0)
+	if DisplayServer.get_name() != "headless":
+		_join(pad)
+		_join($Mast, [lamp])
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 
@@ -43,6 +46,33 @@ func set_open(open: bool) -> void:
 	for dash: MeshInstance3D in pad.get_children():
 		dash.material_override = closed
 	lamp.material_override = closed
+
+
+## (0.41.35) Joins the meshes under `parent` (not `apart`) into one: a zone's dashes and mast were 23 draw calls, and
+## you see several zones at once from across the map.
+func _join(parent: Node3D, apart: Array[MeshInstance3D] = []) -> void:
+	var tools := {}   # material -> SurfaceTool
+	var first: MeshInstance3D = null
+	for piece: MeshInstance3D in parent.find_children("*", "MeshInstance3D", false, false):
+		if piece in apart or not piece.visible:
+			continue
+		first = piece if first == null else first
+		for i in piece.mesh.get_surface_count():
+			var tool: SurfaceTool = tools.get_or_add(piece.get_active_material(i), SurfaceTool.new())
+			tool.append_from(piece.mesh, i, piece.transform)
+		parent.remove_child(piece)
+		piece.queue_free()
+	if first == null:
+		return
+	var mesh: ArrayMesh = null
+	for material: Material in tools:
+		mesh = (tools[material] as SurfaceTool).commit(mesh)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, material)
+	var joined := MeshInstance3D.new()
+	joined.name = "Joined"
+	joined.mesh = mesh
+	joined.cast_shadow = first.cast_shadow
+	parent.add_child(joined)
 
 
 static func _closed_pad_material() -> StandardMaterial3D:

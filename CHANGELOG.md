@@ -18,6 +18,19 @@ The owner (2026-12-25): "pinging for your teammates, I think that's really, real
   the same whether someone is in it or not. It works while you're downed too.
 - A new raid tip explains it the first time you have a teammate.
 
+## 0.41.35 (Steady frames)
+The owner (2026-12-24), from a playtester on the park: "when you look on the outside of the map, he gets up to 160 FPS. But
+when he looks at the drop tower... it goes all the way down to 30", and "make the lows higher". Then: Frontlines too.
+- **Only what's in view gets drawn.** The buildings were huge single pieces (up to 200 m), drawn whole if any corner was in
+  view, and again for their shadows. They're cut into chunks when they're imported (`tools/mesh_cutter.gd`), on all three
+  maps, and Frontlines' ground is drawn in squares.
+- **Enemies' guns and backpacks, loot boxes and doors are drawn in one piece per part** instead of up to 11
+  (`scripts/layered.gd`, `tools/gen_layered.gd`), and an extract's dashes and mast in one.
+- Measured at 48 views a map, worst view: the park 801 -> 503 draw calls and 1.40M -> 0.79M triangles, Riptide 758 -> 449 and
+  0.87M -> 0.58M, Frontlines 1,654 -> 743 and 1.12M -> 0.90M.
+- Looks the same (compared picture by picture). Loose bits under half a metre on buildings stop drawing 80 m away.
+  Nothing about how the game plays changed, and enemies stay where they were.
+
 ## 0.41.34 (One at a time)
 The owner (2026-12-24): "if theres no cover near them it just makes them run away and dumb", "they kind of tweak out at finding
 cover based on where they're getting shot at", and "if you get pushed by like 3 people back to back to back, it seems too trash".
