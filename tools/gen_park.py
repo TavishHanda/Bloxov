@@ -2481,9 +2481,10 @@ def _lift_hill():
     ramp((53.45, 10.5, 77.0), (57.45, 21.0, 61.0), 2.6, "steel")
     for off in (-1.25, 1.25):
         beam((53.45 + off, 11.0, 77.0 + off * 0.25), (57.45 + off, 21.5, 61.0 + off * 0.25), 0.1, 1.0, "steel", kind="stair_side")
-    box(56, 21.0 - SLAB_T, 58, 58.9, 21.0, 61.0, "steel", kind="platform")
+    box(56, 21.0 - SLAB_T, 58, 58.9, 21.0, 60.6, "steel", kind="platform")
+    obox(57.6, 21.0 - SLAB_T / 2, 60.42, 2.6, SLAB_T, 1.2, math.degrees(math.atan2(4.0, -16.0)), "steel", kind="platform")   # (square to the stair)
     with kinded("rail"):
-        wall("v", 56.1, 60.0, 61.0, 21.0, 1.1, "steel", t=0.2)
+        wall("v", 56.1, 60.0, 60.6, 21.0, 1.1, "steel", t=0.2)
     for v in (66.0, 72.0):
         box(53.4, 0, v - 0.15, 53.7, 10.5 - SLAB_T, v + 0.15, "steel", kind="post")
     box(56, 21.0 - SLAB_T, 44, 64, 21.0, 58, "steel", kind="platform")
@@ -2697,8 +2698,8 @@ def drop_tower():
         slab(170.7, 189.3, 70.0, 94.0, 24.5, "yellow", [(172.4, 186.9, 72.5, 91.5)])       # (narrow on the west, past the ladder)
         box(180.4, 24.5 - SLAB_T, 72.5, 183.4, 24.5, 74.85, "yellow")
     with kinded("seat_ring"):
-        for u0, v0, u1, v1 in ((170.7, 70.0, 189.3, 70.3), (170.7, 93.7, 189.3, 94.0), (170.7, 70.3, 171.0, 93.7),
-                               (189.0, 70.3, 189.3, 93.7)):
+        for u0, v0, u1, v1 in ((170.7, 70.0, 189.3, 70.15), (170.7, 93.85, 189.3, 94.0), (170.7, 70.15, 170.85, 93.85),
+                               (189.15, 70.15, 189.3, 93.85)):
             box(u0, 24.5, v0, u1, 25.6, v1, "yellow")
     with kinded("drop_base"):
         wall("u", 70, 170, 190, 0, 1.0, "red", openings=[(180, 3.0, 0, 1)], t=0.3)   # base wall
@@ -3731,7 +3732,7 @@ def tour_bus(u0, v0, u1, v1):
                 if (k, side) in ((3, 1),):
                     continue
                 u = u0 + 3.3 + k * 1.25
-                a, b = (v0 + t, v0 + t + 0.95) if side == 0 else (v1 - t - 0.95, v1 - t)
+                a, b = (v0 + t, v0 + t + 0.8) if side == 0 else (v1 - t - 0.8, v1 - t)
                 box(u, 0.0, a, u + 0.45, 1.2, b, "red", kind="bus_seat")
 
 

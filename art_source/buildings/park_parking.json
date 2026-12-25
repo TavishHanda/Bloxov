@@ -329,11 +329,11 @@
 {"pos": [99.74, 0.575, 8.9], "size": [0.12, 1.15, 2.76], "yaw": 0.0, "pitch": 0.0, "colour": "teal", "solid": true, "kind": "bus_side", "group": "tour_bus", "gid": 669},
 {"pos": [99.74, 2.525, 8.9], "size": [0.12, 0.75, 2.76], "yaw": 0.0, "pitch": 0.0, "colour": "teal", "solid": true, "kind": "bus_side", "group": "tour_bus", "gid": 669},
 {"pos": [94.6, 2.96, 8.9], "size": [10.4, 0.12, 3.0], "yaw": 0.0, "pitch": 0.0, "colour": "metal", "solid": true, "kind": "bus_roof", "group": "tour_bus", "gid": 669},
-{"pos": [92.925, 0.6, 7.995], "size": [0.45, 1.2, 0.95], "yaw": 0.0, "pitch": 0.0, "colour": "red", "solid": true, "kind": "bus_seat", "group": "tour_bus", "gid": 669},
-{"pos": [92.925, 0.6, 9.805], "size": [0.45, 1.2, 0.95], "yaw": 0.0, "pitch": 0.0, "colour": "red", "solid": true, "kind": "bus_seat", "group": "tour_bus", "gid": 669},
-{"pos": [94.175, 0.6, 7.995], "size": [0.45, 1.2, 0.95], "yaw": 0.0, "pitch": 0.0, "colour": "red", "solid": true, "kind": "bus_seat", "group": "tour_bus", "gid": 669},
-{"pos": [94.175, 0.6, 9.805], "size": [0.45, 1.2, 0.95], "yaw": 0.0, "pitch": 0.0, "colour": "red", "solid": true, "kind": "bus_seat", "group": "tour_bus", "gid": 669},
-{"pos": [95.425, 0.6, 7.995], "size": [0.45, 1.2, 0.95], "yaw": 0.0, "pitch": 0.0, "colour": "red", "solid": true, "kind": "bus_seat", "group": "tour_bus", "gid": 669},
-{"pos": [95.425, 0.6, 9.805], "size": [0.45, 1.2, 0.95], "yaw": 0.0, "pitch": 0.0, "colour": "red", "solid": true, "kind": "bus_seat", "group": "tour_bus", "gid": 669},
-{"pos": [96.675, 0.6, 7.995], "size": [0.45, 1.2, 0.95], "yaw": 0.0, "pitch": 0.0, "colour": "red", "solid": true, "kind": "bus_seat", "group": "tour_bus", "gid": 669}
+{"pos": [92.925, 0.6, 7.92], "size": [0.45, 1.2, 0.8], "yaw": 0.0, "pitch": 0.0, "colour": "red", "solid": true, "kind": "bus_seat", "group": "tour_bus", "gid": 669},
+{"pos": [92.925, 0.6, 9.88], "size": [0.45, 1.2, 0.8], "yaw": 0.0, "pitch": 0.0, "colour": "red", "solid": true, "kind": "bus_seat", "group": "tour_bus", "gid": 669},
+{"pos": [94.175, 0.6, 7.92], "size": [0.45, 1.2, 0.8], "yaw": 0.0, "pitch": 0.0, "colour": "red", "solid": true, "kind": "bus_seat", "group": "tour_bus", "gid": 669},
+{"pos": [94.175, 0.6, 9.88], "size": [0.45, 1.2, 0.8], "yaw": 0.0, "pitch": 0.0, "colour": "red", "solid": true, "kind": "bus_seat", "group": "tour_bus", "gid": 669},
+{"pos": [95.425, 0.6, 7.92], "size": [0.45, 1.2, 0.8], "yaw": 0.0, "pitch": 0.0, "colour": "red", "solid": true, "kind": "bus_seat", "group": "tour_bus", "gid": 669},
+{"pos": [95.425, 0.6, 9.88], "size": [0.45, 1.2, 0.8], "yaw": 0.0, "pitch": 0.0, "colour": "red", "solid": true, "kind": "bus_seat", "group": "tour_bus", "gid": 669},
+{"pos": [96.675, 0.6, 7.92], "size": [0.45, 1.2, 0.8], "yaw": 0.0, "pitch": 0.0, "colour": "red", "solid": true, "kind": "bus_seat", "group": "tour_bus", "gid": 669}
 ]}

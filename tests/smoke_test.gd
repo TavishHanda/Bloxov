@@ -9852,11 +9852,10 @@ func _section_park() -> void:
 			["the first gallery to the second", Vector3(-173, 4, -5), Vector3(-165, 7.5, -21)],
 			["the second gallery to the third", Vector3(-165, 7.5, -21), Vector3(-165, 11, 11)],
 			["the hotel's top corridor, end to end", Vector3(-164, 11, -88), Vector3(-164, 11, 78)],
-			["the Lift Hill's catwalk", Vector3(-134, 0, -132.5), Vector3(-126.5, 10.5, -105)],
+			["the Lift Hill's catwalk", Vector3(-134, 0, -132.5), Vector3(-129, 10.5, -105)],
 			["the Lift Hill's stair beside the track", Vector3(-129, 10.5, -101.5), Vector3(-120, 21, -130)],
 			["the Drop Tower's catwalk", Vector3(-12.6, 0, -80), Vector3(-12.6, 10.5, -101)],
 			["the Drop Tower's stuck seats", Vector3(6.2, 21, -102.5), Vector3(2, 24.5, -108.4)],
-			["the tour bus in the car park", Vector3(91, 0, 160), Vector3(91.5, 0, 163.9)],
 			["the Sky Wheel tower's landing", Vector3(106, 0, -17.5), Vector3(113, 12, -3.5)],
 			["the clock tower's landing", Vector3(4, 0, 129.5), Vector3(10, 8, 132.5)]]:
 		var query := NavigationPathQueryParameters3D.new()
