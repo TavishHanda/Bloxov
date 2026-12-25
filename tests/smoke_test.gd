@@ -3743,8 +3743,14 @@ func _section_hideout_world() -> void:
 	_check(not shop.visible and world.menu_open(), "STASH & GEAR goes to the stash screen")
 	_check(world.menu._top_row.get_child(0).name == "BackToHideout", "the way back to the hideout is first on the top bar")
 	var top: HBoxContainer = world.menu._top_row
-	_check((top.get_child(top.get_child_count() - 1) as Button).text == "START RAID" and top.get_child(1).name == "Money",
-		"the top bar: back, money ... START RAID last")
+	_check((top.get_child(top.get_child_count() - 1) as Button).text == "START RAID", "START RAID is last on the top bar")
+	var bar_order: Array[int] = []
+	for part: Control in [world.menu._menu_button, world.menu._money_label, world.menu._shop_button, world.menu._traders_button,
+			world.menu.character_button, world.menu._free_kit_button, world.menu._map_button, world.menu._raid_button]:
+		bar_order.append(part.get_index())
+	var in_order := bar_order.duplicate()
+	in_order.sort()
+	_check(bar_order == in_order, "the top bar: menu, money, shop, then traders and character, then the raid's buttons %s" % [bar_order])
 	_check(world.menu.screen.find_child("Worth", true, false) != null, "the stash shows what it's worth")
 	# Phones (0.21.10): every screen you'd walk to has a tab on the menu.
 	var menu_node = world.menu
@@ -3942,6 +3948,16 @@ func _section_hideout_world() -> void:
 	var who := Characters.character_of_look(sent, Operators.SLOTS.size())
 	_check(who == [playing, second_skin] and sent.ends_with(Characters.net_tag(Profile.characters)),
 		"your character and skin go online in your look's tag (%s)" % sent)
+	_check(not char_screen._offer.visible, "no BUY card on a skin you own")
+	for option: String in Characters.SKINS[playing]:   # (0.41.24: a shop skin tried on has BUY, which opens the shop at it)
+		if WalletRules.skin_locked(playing, option, Characters.owned_skins()):
+			char_screen.pick_skin(option)
+			_check(char_screen._offer.visible and Characters.skin_of(Profile.characters, playing) != option, "a locked skin is only tried on, with a BUY card")
+			var shop_was: Node = char_screen.hideout
+			(char_screen.find_child("BuySkin", true, false) as Button).pressed.emit()
+			_check(shop_was.shop_screen.visible and shop_was.shop_screen.tab == "skins", "BUY goes to the SHOP's skins")
+			shop_was.show_screen("characters")
+			break
 	char_screen.pick_skin(Characters.SKINS[playing][0])
 	world.menu.change_look(look_before)
 	world.close_menu()
@@ -4580,8 +4596,8 @@ func _section_hideout() -> void:
 	# 0.40.72 (owner: the SHOP apart from the game buttons): money and SHOP, the gap, then everything about playing.
 	var top: Node = hideout._traders_button.get_parent()
 	var gap_at := 0
-	for item: Node in top.get_children():
-		if item is Control and (item as Control).size_flags_horizontal == Control.SIZE_EXPAND_FILL:
+	for item: Node in top.get_children():   # (the first of its two gaps since 0.41.24)
+		if gap_at == 0 and item is Control and (item as Control).size_flags_horizontal == Control.SIZE_EXPAND_FILL:
 			gap_at = item.get_index()
 	_check(hideout._shop_button.get_index() < gap_at and hideout._traders_button.get_index() > gap_at
 		and hideout._raid_button.get_index() > gap_at, "SHOP sits with the money, the game buttons across the gap")
@@ -5029,6 +5045,27 @@ func _section_hideout() -> void:
 	_check(Profile.stash.stacks.all(func(s: ItemStack) -> bool: return s.id != won or not s.found), "a gambled valuable isn't found in raid")
 	hideout.box_opening.close()
 	# Online the box rattles until the server answers: an answer opens it, a refusal closes it, silence gives up.
+	# (0.41.24) a press skips to the prize; not the second half of the double click that bought it
+	hideout.box_opening.start("gun_box", "ak")
+	hideout.box_opening.skip()
+	_check(hideout.box_opening._open_time < 0.0, "a press right as the box comes up doesn't skip it")
+	hideout.box_opening._process(BoxOpening.SKIP_FROM + 0.01)
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	hideout.box_opening._gui_input(press)
+	hideout.box_opening._process(BoxOpening.RISE_AT + 0.01)
+	_check(hideout.box_opening._words.visible and hideout.box_opening._name.text == ItemDB.display_name("ak"), "a second press skips to what was inside")
+	hideout.box_opening.close()
+	hideout.box_opening.start("loot_box")
+	hideout.box_opening._process(BoxOpening.SKIP_FROM + 0.01)
+	hideout.box_opening.skip()
+	hideout.box_opening._process(0.01)
+	_check(hideout.box_opening._open_time < 0.0, "a PvP box can't be skipped open before the server answers")
+	hideout.box_opening.reveal("scrap")
+	hideout.box_opening._process(0.01)
+	_check(hideout.box_opening._open_time >= 0.0, "...but then it opens at once")
+	hideout.box_opening.close()
 	hideout.box_opening.start("gun_box")
 	hideout.box_opening._process(BoxOpening.RATTLE + 0.5)
 	_check(hideout.box_opening._open_time < 0.0, "a PvP box stays shut until the server says what was in it")
@@ -5334,6 +5371,24 @@ func _section_stash_modes() -> void:
 		"picking Riptide on it sets the raid's map, and START RAID shows it (%s)" % hideout._raid_button.text)
 	(hideout.map_select.get_node("Map0") as Button).pressed.emit()
 	_check(hideout._raid_button.text.ends_with(": FRONTLINES"), "and back to Frontlines")
+	# (0.41.24) the war table's own button: signed out in PvP it says so, solo it starts a raid (asking first)
+	var war: MapSelect = hideout.map_select
+	_check(war._go.text == "SIGN IN TO QUEUE" and war._go.pressed.get_connections().size() > 0, "the war table has a queue button, which needs signing in (%s)" % war._go.text)
+	hideout.signin_panel.visible = false
+	war._go.pressed.emit()
+	_check(hideout.signin_panel.visible and not war.visible, "pressing it signed out opens the sign-in panel")
+	hideout.open_map_select()
+	Profile.mode = Profile.SOLO
+	hideout._update_map_go()
+	_check(war._go.text == "START RAID" and not war._go.disabled, "in PvE it says START RAID")
+	war._go.pressed.emit()
+	_check(hideout.gear_warning.visible and hideout.gear_warning.get_index() > war.get_index(), "and it asks before leaving, over the map")
+	hideout.close_gear_warning()
+	Profile.mode = Profile.ONLINE
+	for info: Dictionary in MapSelect.INFO:
+		for boss: Array in info["bosses"]:
+			_check(ResourceLoader.exists(MapSelect.PORTRAIT % boss[1]), "%s has a picture on the war table" % boss[0])
+	_check(MapSelect.INFO.size() == RaidMap.MAPS.size(), "every raid map has its file on the war table")
 	hideout._signin_note.text = "Connecting..."
 	hideout._on_connect_failed("Couldn't reach the server.")
 	_check(hideout._signin_note.text == "Couldn't reach the server.", "signing in with the server away says so on the sign-in panel")
@@ -7169,8 +7224,18 @@ func _section_crafting() -> void:
 	hideout.open_craft()
 	(hideout.craft_screen.find_child("LockerButton", true, false) as Button).pressed.emit()
 	_check(hideout.current_screen() == "locker", "the workbench's MATERIALS LOCKER button opens the locker")
-	_check(hideout.store_materials() == 0 and not hideout.buy_locker() and not Profile.locker.owned,
-		"nothing goes in before it's bought, and it can't be bought short of the money")
+	_check(not hideout.buy_locker() and not Profile.locker.owned, "it can't be bought short of the money")
+	# (0.41.29, owner's pick) 10 of each for free, stored from the workbench itself
+	Profile.stash.add("bolts", 30)
+	hideout.open_craft()
+	(hideout.craft_screen.find_child("StoreButton", true, false) as Button).pressed.emit()
+	_check(Profile.locker.count("bolts") == MaterialLocker.FREE_EACH and Profile.stash.count_of("bolts") == held_bolts + 30 - MaterialLocker.FREE_EACH,
+		"the workbench stores %d of each for free (%d)" % [MaterialLocker.FREE_EACH, Profile.locker.count("bolts")])
+	_check(MaterialLocker.from_data(Profile.locker.to_data()).count("bolts") == MaterialLocker.FREE_EACH, "and they're saved without the locker")
+	for id: String in MaterialLocker.ITEMS:
+		hideout.take_material(id, MaterialLocker.MAX_EACH)
+	Profile.stash.take("bolts", 30)
+	hideout.open_locker()
 	Profile.money = MaterialLocker.PRICE + 5
 	(hideout.locker_screen.find_child("BuyButton", true, false) as Button).pressed.emit()
 	_check(Profile.locker.owned and Profile.money == 5, "BUY takes $150,000")
@@ -7196,8 +7261,8 @@ func _section_crafting() -> void:
 	var again := MaterialLocker.from_data(saved.get("locker"))
 	_check(again.owned and again.count("bolts") == MaterialLocker.MAX_EACH - 2, "the locker is saved")
 	_check(MaterialLocker.from_data({"owned": true, "items": [{"id": "bolts", "count": 999}, {"id": "gold_bar", "count": 1}]}).count("bolts") == MaterialLocker.MAX_EACH
-		and MaterialLocker.from_data({"owned": false, "items": [{"id": "bolts", "count": 5}]}).total() == 0,
-		"a saved locker is cleaned: %d of each at most, materials only, empty until bought" % MaterialLocker.MAX_EACH)
+		and MaterialLocker.from_data({"owned": false, "items": [{"id": "bolts", "count": 25}]}).total() == MaterialLocker.FREE_EACH,
+		"a saved locker is cleaned: %d of each at most, materials only, 10 of each until bought" % MaterialLocker.MAX_EACH)
 	hideout.take_material("bolts", MaterialLocker.MAX_EACH)
 	_check(Profile.locker.count("bolts") == 0 and Profile.stash.count_of("bolts") == MaterialLocker.MAX_EACH - 2, "TAKE ALL puts them back in the stash")
 	var found_locker := MaterialLocker.new()
@@ -12087,6 +12152,15 @@ func _section_hud() -> void:
 		and map_hud.layer_at(Vector3(48, -18, 0)).get("name") == "SITE ZERO" and map_hud.layer_at(Vector3(48, 4, 0)).is_empty()
 		and map_hud.layer_at(Vector3(-20, -4, 0)).is_empty(), "Riptide: the hold, the engine deck and Site Zero are found by where and how deep you are")
 	map_hud.data = {"offset": -175.0, "size": 350.0, "layers": MapHUD.LAYERS["Bloxov Frontlines"]}
+	for place: String in MapHUD.LAYERS:   # (0.41.24: each has a floor plan, and its names and stairs are inside it)
+		for layer: Dictionary in MapHUD.LAYERS[place]:
+			var r: Array = layer["rect"]
+			var plan := load(MapHUD.PLANS % MapHUD.plan_id(layer)) as Texture2D
+			_check(plan != null and plan.get_size() == Vector2(r[2] - r[0], r[3] - r[1]) * 4.0, "%s has its floor plan" % layer["name"])
+			for spot: Array in layer["labels"] + layer["ups"]:
+				_check(spot[1] > r[0] and spot[1] < r[2] and spot[2] > r[1] and spot[2] < r[3], "%s: %s is on the plan" % [layer["name"], spot[0]])
+	_check(map_hud.view_rect({}).size.x == map_hud._size() and map_hud.view_rect(MapHUD.LAYERS["The Park"][0]).size.x < 160.0,
+		"the map closes in on the underground place you're in")
 	_check(map_hud.layer_at(Vector3(-75, -3.5, -20)).get("name") == "BUNKER" and map_hud.layer_at(Vector3(-75, 0, -20)).is_empty(),
 		"Frontlines: the bunker under the town hall, not the hall above it")
 	var was_at := player.global_position
