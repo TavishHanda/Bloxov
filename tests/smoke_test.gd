@@ -9499,14 +9499,18 @@ func _section_riptide() -> void:
 		lost._wander_time = 60.0
 		if lost is PmcAI:
 			(lost as PmcAI)._set_plan(PmcAI.Plan.HOLD, 60.0)
-		var keeps_off := who != "deckhand"
-		var landing := lost._stop_spot(Vector3(64.1, 0, 63))
-		_check((landing == Vector3.ZERO) == keeps_off, "%s: a spot on the stairs is %s" % [who, "no place to stop" if keeps_off else "as good as any (unchanged)"])
+		_check(lost._stop_spot(Vector3(64.1, 0, 63)) == Vector3.ZERO, "%s: a spot on the stairs is no place to stop" % who)
+		# (0.41.49, owner: "a lot of fights happen around the stairways") trading shots there, it walks off them firing
+		lost.tactic = Scav.Tactic.STAND
+		lost._fight_off_stairs()
+		_check(lost._reposition_to != Vector3.INF and not Stairs.covers(flights, lost._reposition_to), "%s fighting on the stairs heads off them (%s)" % [who, lost._reposition_to])
+		lost.tactic = Scav.Tactic.NONE
+		lost._reposition_to = Vector3.INF
 		for i in 600:
 			await physics_frame
-			if keeps_off and not lost.on_stairs():
+			if not lost.on_stairs():
 				break
-		_check(Stairs.covers(flights, lost.global_position) != keeps_off, "%s left standing on the stairs %s" % [who, "steps off them" if keeps_off else "stays (unchanged)"])
+		_check(not Stairs.covers(flights, lost.global_position), "%s left standing on the stairs steps off them" % who)
 		lost.free()
 	# The war on the shore (0.41.0, owner: "war torn shore for riptide makes sense a lot"): its ways through
 	cut_off.clear()
