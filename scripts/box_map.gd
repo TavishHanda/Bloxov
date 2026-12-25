@@ -293,7 +293,7 @@ func _ready() -> void:
 const GROUND_TILE := 45.0
 
 
-## Draws the ground in squares (0.41.27): as one mesh the whole map's ground was drawn from everywhere, and twice more
+## Draws the ground in squares (0.41.31): as one mesh the whole map's ground was drawn from everywhere, and twice more
 ## for the sun's shadow, even the part behind you.
 func _add_ground(ground: Array, look: Material) -> void:
 	var index: PackedInt32Array = ground[Mesh.ARRAY_INDEX]

@@ -7,7 +7,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.41.27 (Steady frames)
+## 0.41.31 (Steady frames)
 The owner (2026-12-24), from a playtester on the park: "when you look on the outside of the map, he gets up to 160 FPS. But
 when he looks at the drop tower... it goes all the way down to 30", and "make the lows higher". Then: Frontlines too.
 - **Only what's in view gets drawn.** The buildings were huge single pieces (up to 200 m), drawn whole if any corner was in
@@ -19,6 +19,17 @@ when he looks at the drop tower... it goes all the way down to 30", and "make th
   0.87M -> 0.58M, Frontlines 1,654 -> 743 and 1.12M -> 0.90M.
 - Looks the same (compared picture by picture). Loose bits under half a metre on buildings stop drawing 80 m away.
   Nothing about how the game plays changed, and enemies stay where they were.
+## 0.41.26 (Living room)
+The owner (2026-12-25): "change the hideout to layout C, that living room layout", keeping its lighting, with the lights'
+design from the lantern market, and different carpets and rugs.
+- **The hideout is a living room now** (it was the campfire of 0.41.20): cream plaster and stone over a teal band, terracotta
+  tiles, a tent of cloth over the hall, bookshelves, plants, bunting, and three sofas and two floor cushions round a low table.
+- **Paper lanterns** in six colours on ropes across the hall, down the traders' tunnel, over the mess and on the lamp posts.
+  They glow in their own colours; the room's light stays warm white.
+- **Six new rugs**, each after a real kind: a round braided one by the sofas, a Turkish medallion where you start, a faded blue
+  one under the war table, cream Moroccan ones by the TV and the pillar, striped runners past the traders, green under the mess.
+- **Lights off:** the lanterns go dark, except the one on the low table, which lights the sofas.
+- The campfire and its crackle are gone. Looks only: rooms, traders and stations are where they were.
 
 ## 0.41.25 (Straight in)
 The owner (2026-12-23), about the PLAY button on the web page's loading screen: "do we even need that if we are going to

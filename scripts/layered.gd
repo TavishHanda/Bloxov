@@ -1,5 +1,5 @@
 class_name Layered
-## Fewer draw calls for the small models a raid is full of (0.41.27, owner: "he gets up to 160 FPS... it goes all the way
+## Fewer draw calls for the small models a raid is full of (0.41.31, owner: "he gets up to 160 FPS... it goes all the way
 ## down to 30"): loot boxes, doors, guns in others' hands and backpacks were built from up to 11 materials a mesh, each a
 ## draw call of its own and more for its shadow, even behind walls. tools/gen_layered.gd joins each mesh into one surface
 ## (assets/models/layered.res; same triangles, same textures) and `apply` puts those in. Looks only: never on a server.
