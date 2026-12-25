@@ -337,7 +337,7 @@ func _announce_quests() -> void:
 		return
 	var parts: Array[String] = []
 	for id in Quests.just_finished:
-		parts.append("%s (+%s)" % [Quests.LIST[id]["name"], Quests.reward_text(id)])
+		parts.append("%s (+%s)" % [Quests.entry(id)["name"], Quests.reward_text(id)])
 	Quests.just_finished = []
 	var ready: Array[String] = []
 	for trader: String in Traders.LIST:

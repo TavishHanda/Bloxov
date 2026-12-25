@@ -50,6 +50,10 @@ const LIST := {
 		"kind": "hand_in", "item": "gunpowder", "count": 3, "reward": 3000, "items": [["grenade", 2]]},
 	"close_quarters": {"trader": "guns", "level": 0, "name": "Close Quarters", "text": "Kill 2 Raiders with a Mauler, then extract.",
 		"kind": "kill", "target": "raider", "weapon": "shotgun", "count": 2, "reward": 7000},
+	"storm_warning": {"trader": "guns", "level": 0, "name": "Storm Warning", "text": "Kill Volt at the park, then extract.",
+		"kind": "kill", "target": "boss_volt", "count": 1, "reward": 15000},
+	"thunderstruck": {"trader": "guns", "level": 0, "name": "Thunderstruck", "text": "Kill Raijin in the lab on Riptide, then extract.",
+		"kind": "kill", "target": "boss_raijin", "count": 1, "reward": 25000},
 	"restock": {"trader": "meds", "level": 0, "name": "Restock", "text": "Hand in 4 Med Parts found in raid.",
 		"kind": "hand_in", "item": "med_supplies", "count": 4, "reward": 0, "items": [["medkit", 2]]},
 	"pharmacy_run": {"trader": "meds", "level": 0, "name": "Pharmacy Run", "text": "Search something in the Pharmacy, then extract.",
@@ -79,6 +83,55 @@ const LIST := {
 	"below_the_town_hall": {"trader": "valuables", "level": 0, "name": "Below the Town Hall", "text": "Search something in the bunker, then extract.",
 		"kind": "visit", "place": "Bunker", "count": 1, "reward": 10000},
 }
+
+## Daily quests (0.41.39, owner: "daily quests ... from a big pool"): three a day, one of each tier (0 easy, 1 medium,
+## 2 hard), the same for everyone, new at midnight UTC. A tier's whole pool comes round before one repeats. They only move
+## when you extract, on the server for PvP, so there are no hand-ins here. Extra keys: `ammo` = any gun that fires it,
+## target "any_boss".
+const DAILY := {
+	"d_scavs": {"trader": "daily", "tier": 0, "name": "Morning Patrol", "text": "Kill 6 scavs, then extract.", "kind": "kill", "target": "scav", "count": 6, "reward": 3000},
+	"d_out_twice": {"trader": "daily", "tier": 0, "name": "There and Back", "text": "Extract 2 times.", "kind": "extract", "count": 2, "reward": 3000},
+	"d_pistol": {"trader": "daily", "tier": 0, "name": "Sidearm Day", "text": "Kill 3 AI enemies with a pistol, then extract.", "kind": "kill", "target": "ai", "ammo": "pistol_ammo", "count": 3, "reward": 3000},
+	"d_smg": {"trader": "daily", "tier": 0, "name": "Spray and Pray", "text": "Kill 5 AI enemies with an SMG, then extract.", "kind": "kill", "target": "ai", "ammo": "smg_ammo", "count": 5, "reward": 3000},
+	"d_rifle": {"trader": "daily", "tier": 0, "name": "Rifle Drill", "text": "Kill 5 AI enemies with a rifle, then extract.", "kind": "kill", "target": "ai", "ammo": "rifle_ammo", "count": 5, "reward": 3000},
+	"d_loot_small": {"trader": "daily", "tier": 0, "name": "Worth the Trip", "text": "Extract with $15,000 more than you brought in.", "kind": "extract", "min_value": 15000, "count": 1, "reward": 3000},
+	"d_motel": {"trader": "daily", "tier": 0, "name": "Checking In", "text": "Search something in the motel on Frontlines, then extract.", "kind": "visit", "place": "Motel", "count": 1, "reward": 3000},
+	"d_school": {"trader": "daily", "tier": 0, "name": "Back to School", "text": "Search something in the school on Frontlines, then extract.", "kind": "visit", "place": "School", "count": 1, "reward": 3000},
+	"d_farm": {"trader": "daily", "tier": 0, "name": "Farm Work", "text": "Search something in the farmhouse on Frontlines, then extract.", "kind": "visit", "place": "Farmhouse", "count": 1, "reward": 3000},
+	"d_train": {"trader": "daily", "tier": 0, "name": "Last Train Out", "text": "Search something in the train station on Frontlines, then extract.", "kind": "visit", "place": "TrainStation", "count": 1, "reward": 3000},
+	"d_hold": {"trader": "daily", "tier": 0, "name": "Below Decks", "text": "Search something in the ship's hold on Riptide, then extract.", "kind": "visit", "place": "Hold", "count": 1, "reward": 3000},
+	"d_arcade": {"trader": "daily", "tier": 0, "name": "Game Over", "text": "Search something in the arcade at the park, then extract.", "kind": "visit", "place": "Arcade", "count": 1, "reward": 3000},
+	"d_wheel": {"trader": "daily", "tier": 0, "name": "Good View", "text": "Search something in the ferris wheel at the park, then extract.", "kind": "visit", "place": "SkyWheel", "count": 1, "reward": 3000},
+	"d_haunted": {"trader": "daily", "tier": 0, "name": "Not Scared", "text": "Search something in the haunted house at the park, then extract.", "kind": "visit", "place": "Haunted", "count": 1, "reward": 3000},
+	"d_raiders": {"trader": "daily", "tier": 1, "name": "Bad Company", "text": "Kill 3 Raiders, then extract.", "kind": "kill", "target": "raider", "count": 3, "reward": 6000},
+	"d_quiet": {"trader": "daily", "tier": 1, "name": "Keep It Down", "text": "Kill 4 AI enemies with a suppressor on your gun, then extract.", "kind": "kill", "target": "ai", "tag": "quiet", "count": 4, "reward": 6000},
+	"d_far": {"trader": "daily", "tier": 1, "name": "Long Range", "text": "Kill 2 AI enemies from 75 m or farther, then extract.", "kind": "kill", "target": "ai", "tag": "far", "count": 2, "reward": 6000},
+	"d_shotgun": {"trader": "daily", "tier": 1, "name": "Up Close", "text": "Kill 4 AI enemies with a shotgun, then extract.", "kind": "kill", "target": "ai", "ammo": "shells", "count": 4, "reward": 6000},
+	"d_sniper_gun": {"trader": "daily", "tier": 1, "name": "One Shot", "text": "Kill 3 AI enemies with a sniper rifle, then extract.", "kind": "kill", "target": "ai", "ammo": "sniper_ammo", "count": 3, "reward": 6000},
+	"d_nade": {"trader": "daily", "tier": 1, "name": "Loud and Clear", "text": "Kill 2 AI enemies with grenades, then extract.", "kind": "kill", "target": "ai", "tag": "grenade", "count": 2, "reward": 6000},
+	"d_snipers": {"trader": "daily", "tier": 1, "name": "Look Up", "text": "Kill 2 snipers, then extract.", "kind": "kill", "target": "sniper", "count": 2, "reward": 6000},
+	"d_crowd": {"trader": "daily", "tier": 1, "name": "Busy Day", "text": "Kill 12 AI enemies, then extract.", "kind": "kill", "target": "ai", "count": 12, "reward": 6000},
+	"d_out_four": {"trader": "daily", "tier": 1, "name": "Four for Four", "text": "Extract 4 times.", "kind": "extract", "count": 4, "reward": 6000},
+	"d_loot_mid": {"trader": "daily", "tier": 1, "name": "Heavy Bag", "text": "Extract with $35,000 more than you brought in.", "kind": "extract", "min_value": 35000, "count": 1, "reward": 6000},
+	"d_town_hall": {"trader": "daily", "tier": 1, "name": "City Business", "text": "Search something in the town hall on Frontlines, then extract.", "kind": "visit", "place": "TownHall", "count": 1, "reward": 6000},
+	"d_customs": {"trader": "daily", "tier": 1, "name": "Nothing to Declare", "text": "Search something in the ship's bridge on Riptide, then extract.", "kind": "visit", "place": "ShipBridge", "count": 1, "reward": 6000},
+	"d_sick_bay": {"trader": "daily", "tier": 1, "name": "House Doctor", "text": "Search something in the sick bay on Riptide, then extract.", "kind": "visit", "place": "SickBay", "count": 1, "reward": 6000},
+	"d_lift_hill": {"trader": "daily", "tier": 1, "name": "Top of the Hill", "text": "Search something in the lift hill at the park, then extract.", "kind": "visit", "place": "LiftHill", "count": 1, "reward": 6000},
+	"d_boss": {"trader": "daily", "tier": 2, "name": "Head Hunter", "text": "Kill any boss, then extract.", "kind": "kill", "target": "any_boss", "count": 1, "reward": 12000},
+	"d_many_raiders": {"trader": "daily", "tier": 2, "name": "Raid the Raiders", "text": "Kill 8 Raiders, then extract.", "kind": "kill", "target": "raider", "count": 8, "reward": 12000},
+	"d_slaughter": {"trader": "daily", "tier": 2, "name": "Clear the Map", "text": "Kill 25 AI enemies, then extract.", "kind": "kill", "target": "ai", "count": 25, "reward": 12000},
+	"d_loot_big": {"trader": "daily", "tier": 2, "name": "Jackpot", "text": "Extract with $60,000 more than you brought in.", "kind": "extract", "min_value": 60000, "count": 1, "reward": 12000},
+	"d_far_many": {"trader": "daily", "tier": 2, "name": "Patience", "text": "Kill 5 AI enemies from 75 m or farther, then extract.", "kind": "kill", "target": "ai", "tag": "far", "count": 5, "reward": 12000},
+	"d_quiet_many": {"trader": "daily", "tier": 2, "name": "Ghost", "text": "Kill 10 AI enemies with a suppressor on your gun, then extract.", "kind": "kill", "target": "ai", "tag": "quiet", "count": 10, "reward": 12000},
+	"d_snipers_many": {"trader": "daily", "tier": 2, "name": "Counter Sniper", "text": "Kill 4 snipers, then extract.", "kind": "kill", "target": "sniper", "count": 4, "reward": 12000},
+	"d_lab": {"trader": "daily", "tier": 2, "name": "Into the Lab", "text": "Search something in the lab on Riptide, then extract.", "kind": "visit", "place": "LabWing", "count": 1, "reward": 12000},
+}
+const BOSSES: Array[String] = ["boss", "boss_raijin", "boss_ace", "boss_orbit", "boss_volt"]
+
+## The day this raid started: its kills count for that day's quests, even if it ends after midnight.
+static var raid_day := 0
+## Tests switch the dailies off: which three are up depends on the date.
+static var daily_on := true
 
 ## How far out a "far" kill is, in metres.
 const FAR_KILL := 75.0
@@ -151,11 +204,96 @@ static func wants(item_id: String) -> bool:
 
 
 static func progress(id: String) -> int:
+	if DAILY.has(id):
+		return int(daily_state(Profile.daily, today())["progress"].get(id, 0))
 	return int(Profile.quest_progress.get(id, 0))
+
+
+## Today, as a count of days (UTC, the same everywhere).
+static func today() -> int:
+	return int(Time.get_unix_time_from_system() / 86400.0)
+
+
+## Hours until the next daily quests, rounded up.
+static func hours_left() -> int:
+	return ceili(24.0 - fmod(Time.get_unix_time_from_system(), 86400.0) / 3600.0)
+
+
+## The quests of `day`: [easy, medium, hard].
+static func daily_of(day: int) -> Array[String]:
+	var out: Array[String] = []
+	if not daily_on:
+		return out
+	for tier in 3:
+		var pool: Array[String] = []
+		for id: String in DAILY:
+			if int(DAILY[id]["tier"]) == tier:
+				pool.append(id)
+		# Shuffled anew each time the pool has been through; its first never repeats the last one's last.
+		@warning_ignore("integer_division")
+		var cycle := day / pool.size()
+		var order := _shuffled(pool, tier, cycle)
+		if order[0] == _shuffled(pool, tier, cycle - 1)[-1]:
+			order[0] = order[1]
+			order[1] = _shuffled(pool, tier, cycle - 1)[-1]
+		out.append(order[day % pool.size()])
+	return out
+
+
+static func _shuffled(pool: Array[String], tier: int, cycle: int) -> Array[String]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("daily%d-%d" % [tier, cycle])
+	var out := pool.duplicate()
+	for i in range(out.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var swap: String = out[i]
+		out[i] = out[j]
+		out[j] = swap
+	return out
+
+
+## A saved daily state, safe to use: {day, progress: {id: count}, done: [ids]}. Another day's starts over.
+static func daily_state(data: Variant, day: int) -> Dictionary:
+	var out := {"day": day, "progress": {}, "done": []}
+	if not data is Dictionary or not (data.get("day") is int or data.get("day") is float) or int(data["day"]) != day:
+		return out
+	for id in daily_of(day):
+		var had: Variant = data["progress"].get(id, 0) if data.get("progress") is Dictionary else 0
+		if had is int or had is float:
+			out["progress"][id] = clampi(int(had), 0, int(DAILY[id]["count"]))
+		if data.get("done") is Array and data["done"].has(id):
+			out["done"].append(id)
+	return out
+
+
+## An extract moves the day's quests in `state` (daily_state). Returns [money earned, ids just finished].
+static func daily_extracted(state: Dictionary, kills: Array, marks: Array, loot_value: int, at: String) -> Array:
+	var money := 0
+	var finished: Array[String] = []
+	for id in daily_of(int(state["day"])):
+		if state["done"].has(id):
+			continue
+		var count := int(DAILY[id]["count"])
+		state["progress"][id] = mini(int(state["progress"].get(id, 0)) + gain(DAILY[id], kills, marks, loot_value, at), count)
+		if state["progress"][id] >= count:
+			state["done"].append(id)
+			finished.append(id)
+			money += int(DAILY[id]["reward"])
+	return [money, finished]
+
+
+static func daily_done(id: String) -> bool:
+	return daily_state(Profile.daily, today())["done"].has(id)
+
+
+## A quest by its id, a trader's or a daily one.
+static func entry(id: String) -> Dictionary:
+	return DAILY[id] if DAILY.has(id) else LIST[id]
 
 
 ## A new raid: forget the last one's kills and places.
 static func raid_started() -> void:
+	raid_day = today()
 	raid_kills = []
 	raid_marks = []
 
@@ -195,14 +333,18 @@ static func searched(box: Node) -> void:
 
 
 ## Riptide's own AI (0.35.34) counts as what it stands in for: a Deckhand is a scav, an Exion Trooper a Raider.
-const KILL_AS := {"deckhand": "scav", "trooper": "raider"}
+## So do the bosses' own guards and troopers on Riptide and at the park (0.41.39: they counted as nothing).
+const KILL_AS := {"deckhand": "scav", "trooper": "raider", "guard_riptide": "raider", "troop_volt": "raider", "guard_volt": "raider",
+	"spotter_volt": "sniper"}
 
 
 ## Whether a kill [target, weapon, tags] counts for a kill quest.
 static func kill_counts(quest: Dictionary, kill: Array) -> bool:
 	var tags: Array = kill[2] if kill.size() > 2 and kill[2] is Array else []
 	var target_ok: bool = not quest.has("target") or kill[0] == quest["target"] or KILL_AS.get(kill[0], "") == quest["target"] \
-		or (quest["target"] == "ai" and str(kill[0]) != "player" and str(kill[0]) != "")
+		or (quest["target"] == "any_boss" and BOSSES.has(kill[0])) or (quest["target"] == "ai" and str(kill[0]) != "player" and str(kill[0]) != "")
+	if quest.has("ammo") and (str(kill[1]) == "" or tags.has("grenade") or ItemDB.item(str(kill[1])).get("ammo", "") != quest["ammo"]):
+		return false
 	return target_ok and (not quest.has("weapon") or kill[1] == quest["weapon"]) \
 		and (not quest.has("tag") or tags.has(quest["tag"]))
 
@@ -224,7 +366,7 @@ static func gain(quest: Dictionary, kills: Array, marks: Array, loot_value: int,
 ## What this raid adds to a quest once you get out (for the quest tracker, 0.17.1): its kills and places that count,
 ## or 1 for an extract quest without a loot target or extract, or a streak.
 static func this_raid(id: String) -> int:
-	var quest: Dictionary = LIST[id]
+	var quest := entry(id)
 	if quest["kind"] == "extract" and (quest.has("min_value") or quest.has("at")):
 		return 0
 	return gain(quest, raid_kills, raid_marks, 0, "")
@@ -245,6 +387,10 @@ static func raid_ended(extracted: bool, loot_value: int, at := "") -> void:
 		var gained := gain(LIST[id], raid_kills, raid_marks, loot_value, at)
 		if gained > 0:
 			_advance(id, gained)
+	Profile.daily = daily_state(Profile.daily, raid_day)
+	var daily := daily_extracted(Profile.daily, raid_kills, raid_marks, loot_value, at)
+	Profile.money += daily[0]
+	just_finished.append_array(daily[1])
 	raid_kills = []
 	raid_marks = []
 
@@ -252,10 +398,11 @@ static func raid_ended(extracted: bool, loot_value: int, at := "") -> void:
 ## What a quest pays: "$6,000", "$4,000 + 4x Scope", "2 Medkits".
 static func reward_text(id: String) -> String:
 	var parts: Array[String] = []
-	if int(LIST[id]["reward"]) > 0:
-		parts.append(ItemDB.money(int(LIST[id]["reward"])))
-	for entry: Array in LIST[id].get("items", []):
-		parts.append(ItemDB.display_name(entry[0]) if int(entry[1]) == 1 else "%d x %s" % [int(entry[1]), ItemDB.display_name(entry[0])])
+	var quest := entry(id)
+	if int(quest["reward"]) > 0:
+		parts.append(ItemDB.money(int(quest["reward"])))
+	for item: Array in quest.get("items", []):
+		parts.append(ItemDB.display_name(item[0]) if int(item[1]) == 1 else "%d x %s" % [int(item[1]), ItemDB.display_name(item[0])])
 	return " + ".join(parts)
 
 
@@ -277,18 +424,18 @@ static func give_rewards(stash: GridInventory) -> Array:
 		var trial := GridInventory.new("Trial", stash.width, stash.height)
 		trial.stacks = stash.stacks.duplicate()
 		var fits := true
-		for entry: Array in LIST[id]["items"]:
-			for i in int(entry[1]):
-				var spot := trial.find_spot(entry[0])
+		for item: Array in LIST[id]["items"]:
+			for i in int(item[1]):
+				var spot := trial.find_spot(item[0])
 				if spot.is_empty():
 					fits = false
 					break
-				trial.stacks.append(ItemStack.new(entry[0], 1, spot[0], spot[1], spot[2]))
+				trial.stacks.append(ItemStack.new(item[0], 1, spot[0], spot[1], spot[2]))
 		if not fits:
 			waiting.append(id)
 			continue
-		for entry: Array in LIST[id]["items"]:
-			stash.add(entry[0], int(entry[1]))
+		for item: Array in LIST[id]["items"]:
+			stash.add(item[0], int(item[1]))
 		Profile.rewards_taken.append(id)
 		given.append(id)
 	return [given, waiting]
