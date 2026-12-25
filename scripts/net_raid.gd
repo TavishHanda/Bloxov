@@ -212,7 +212,7 @@ func sync_remotes(states: Dictionary) -> void:
 			remotes[peer] = remote
 		remote.gun_parts = Network.main.remote_parts.get(peer, [])
 		remote.gear = Network.main.remote_gear.get(peer, ["", "", ""])
-		# (0.41.30: stamped with the server's time, so uneven updates don't make them stutter; NetClock)
+		# (0.41.31: stamped with the server's time, so uneven updates don't make them stutter; NetClock)
 		remote.push_state(states[peer], float(Network.main.state_times.get(peer, -1.0)))
 		remote.clocked = Network.main.state_times.has(peer)
 

@@ -75,7 +75,7 @@ Admin tool: `node server/src/admin.js ban|unban|export|delete <username>`; `dele
 `Profile.VERSION` / `OnlineProfile.VERSION` change only with a migration step added (rule in profile.gd's header);
 a save is only backed up + reset if newer than the build or a migration fails.
 
-## What you see is what's hit (0.41.30)
+## What you see is what's hit (0.41.31)
 Every state is stamped with the server's time. `NetClock` (client) works out which moment to draw: 0.1 s back on a steady
 connection, up to 0.25 s when updates come unevenly. Other players, the AI's puppets, shots and knife swings all use
 `Network.client_view_time()`, and the server rewinds to it (`RaidWorld.trace_shot`, at most `MAX_REWIND`). A shot must start

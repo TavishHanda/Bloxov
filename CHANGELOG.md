@@ -7,8 +7,8 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.41.30 (Fair fights online)
-The owner (2026-12-25): "online fairness, that's the most important thing we can do". Net version 67.
+## 0.41.31 (Fair fights online)
+The owner (2026-12-25): "online fairness, that's the most important thing we can do". Net version 68.
 - **What you see is what you hit.** Other players and the AI are drawn at the server's exact time and your shots and knife
   swings are checked at that same moment. Before, both were a guess that slipped when updates came unevenly.
 - **Other players move smoothly on a shaky connection:** the game waits a little longer (0.1 s, up to 0.25 s) when updates
@@ -19,6 +19,23 @@ The owner (2026-12-25): "online fairness, that's the most important thing we can
   list). The app stores need this unless there are reports and blocks.
 - **Field of view slider** in OPTIONS and the pause menu: 90 to 112 degrees. 112 is what everyone had, so nobody can see
   more than before, and aiming zooms the same for everyone.
+
+## 0.41.29 (War table)
+The owner (2026-12-24), on the menus and the maps.
+- **The war table is remade** ("it looks like a prototype version"): a painted chart of the region with a photo of each
+  map pinned to its place, and the picked map's file beside it: picture, danger, raid time, players and its bosses.
+- **Queue straight from it.** Online its big button is QUEUE (LEAVE QUEUE with the time waited while you're in it); in PvE
+  it's START RAID.
+- **The raid map shows underground places.** In The Works it only showed the outside map with a rectangle on it. Now it
+  turns into that place's floor plan, with its rooms' names and the stairs up. The same for Riptide's cargo hold, engine
+  room deck and both decks of Site Zero, and Frontlines' bunker (`tools/gen_floor_plans.gd` draws them from the map itself).
+- **The top bar's order makes sense:** MENU, money and SHOP on the left, TRADERS and your character in the middle, and the
+  raid on the right (free kit, PvE/PvP, account, MAP, START RAID).
+- **BUY on skins:** trying on a skin you don't have lights the character up in its rarity's colour and shows its name,
+  price and BUY, which opens the SHOP right at that skin.
+- **Skip box openings:** click, tap, Space, Enter or Escape goes straight to what was inside, on all of Ming's boxes.
+- **Store in the workbench:** a button there puts your stash's materials in it: 10 of each for free, 50 of each with the
+  $150,000 locker (the owner's pick).
 
 ## 0.41.28 (Snappier controls and comfort options)
 From comparing the game with other shooters (2026-12-25). The owner said yes to the first line; nothing here changes damage,
