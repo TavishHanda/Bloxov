@@ -7,6 +7,18 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.41.24 (Straight in)
+The owner (2026-12-23), about the PLAY button on the web page's loading screen: "do we even need that if we are going to
+download the game while in game? ... if we are able to get past that screen fast and then load stuff in game (without it
+being laggy) thats the dream".
+- **No PLAY button on the web.** The page takes you straight into the hideout. Your first click there turns on the sound
+  and the mouse look (browsers need a click for both).
+- **The loading picture stays up, with a moving strip, until the hideout is drawn**, instead of a frozen page.
+- **PRIVACY and CREDITS are in the hideout's OPTIONS too**, as web players no longer pass the main screen. The Steam
+  version still opens on the main screen.
+- **Fixed:** in a browser, the hideout could open on the menu instead of letting you walk round.
+- On a slow first visit, the hideout shows after 5 seconds at most (was 8): a few small things may pop in.
+
 ## 0.41.23 (Lanterns the right way round)
 The owner (2026-12-23), about the lantern post by the mess tables: "this light in the hideout is like backwards".
 - **The hideout's lantern posts reach out over the floor.** They all pointed the same way before, so some hung over the wall.

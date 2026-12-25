@@ -5428,6 +5428,15 @@ func _section_backup() -> void:
 	OptionsPage.build(body)
 	_check(body.get_node_or_null("BackupRow/SaveBackup") != null and body.get_node_or_null("BackupRow/LoadBackup") != null
 		and body.get_node_or_null("BackupConfirm/Yes") != null, "OPTIONS has save backup buttons")
+	# (0.41.24) PRIVACY and CREDITS are there too: web players skip the main screen.
+	var privacy := body.get_node("PrivacyText") as Label
+	var credits := body.get_node("CreditsText") as Label
+	(body.get_node("AboutRow/Privacy") as Button).pressed.emit()
+	_check(privacy.visible and not credits.visible and privacy.text.contains("DELETE PvP ACCOUNT"), "OPTIONS: PRIVACY opens")
+	(body.get_node("AboutRow/Credits") as Button).pressed.emit()
+	_check(credits.visible and not privacy.visible, "OPTIONS: CREDITS opens in its place")
+	(body.get_node("AboutRow/Credits") as Button).pressed.emit()
+	_check(not credits.visible, "OPTIONS: pressing it again closes it")
 	body.queue_free()
 
 
