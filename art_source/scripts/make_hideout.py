@@ -38,7 +38,7 @@ for _a in sys.argv[1:]:
 FIRING_BACK = 1.5                                  # the firing line stands this far in front of the range's mouth
 TARGETS = (10, 25, 50, 100)                        # metres from the firing line
 TARGET_U = (-2.1, -0.7, 0.7, 2.1)                  # each one in its own lane, so none hides another
-BOARD_W, BOARD_H, BOARD_Y = 3.0, 1.8, 1.65             # the quests and stats boards: width, height, middle
+BOARD_W, BOARD_H, BOARD_Y = 2.2, 1.7, 1.65             # the quests and stats boards: width, height, middle
 # The toys in the mess and bunks (0.21.7, owner asked for all four: radio, seats, darts, a lights-off switch).
 DARTBOARD = (-4.44, 1.73, 19.1)                    # the board's face on the mess's left wall (faces +x)
 DART_RINGS = (0.012, 0.028, 0.090, 0.106, 0.152, 0.170, 0.225)   # bull, outer bull, treble in/out, double in/out, edge
@@ -46,7 +46,10 @@ DART_LINE = -2.07                                  # the throw line (x): 2.37 m 
 RADIO = (-2.6, 24.4)
 SWITCH = (4.46, 1.3, 25.85)                        # the bunks' light switch, on the right wall
 BUNK_TOP = 1.71                                    # the top bunk's mattress: what you stand on up there
+ROOM_N, ROOM_E, ROOM_DOOR = 26.25, -1.26, (29.0, 30.2)   # your room: its north wall (z), east wall (x), doorway (z)
+YOUR_BUNK = (-3.4, 29.6, 90.0)                      # yours, in your own room (scripts/hideout_decor.gd BUNK)
 CLIMB_BUNK = (3.4, 29.6)                           # the bunk with steps up to it (0.25.15)
+SHEET = (1.62, 1.5)                                # the paper on each board that the writing goes on
 DARK_GLOWS = []                                    # bulbs that stay lit with the lights off (the fairy lights)
 BAND = 1.2                                         # the painted band along the bottom of the concrete walls
 
@@ -1211,7 +1214,8 @@ def post_layout(rock=False):
     L.kitchen = (3.9, 22.5, 0.0)
     # (0.34.11: the washroom moved 5 m south and the crew got four rooms in the space it freed; the two in the south
     # rooms are pushed against their south wall so they clear the tunnel rib at z 35.2)
-    L.bunk_list = [(-3.4, 27.0, 90.0), (-3.4, 29.6, 90.0), (3.4, 27.0, 90.0), (3.4, 29.6, 90.0),
+    # (0.41.46: the first is the one someone sleeps in; the bunk north of yours went, its space is in your room now)
+    L.bunk_list = [(3.4, 27.0, 90.0), YOUR_BUNK, (3.4, 29.6, 90.0),
                    (-3.4, 34.39, 270.0), (-3.4, 36.75, 270.0), (3.4, 34.39, 90.0), (3.4, 36.75, 90.0)]
 
     def at(r, deg):                    # r: metres in from the wall
@@ -1241,32 +1245,29 @@ def post_layout(rock=False):
                 return p
         return None                    # (no room left: that heap goes)
     # (the lamp that was at 330 degrees lights the garage's mouth from the nook beside it, out of the way in)
-    garage_nook = garage_at(GARAGE_HW + 0.5, g.a0 - g.lip - 1.7)
+    garage_nook = (9.6, -5.45)                                         # (against the armory's frame)
     taken.append(garage_nook + (0.4,))
-    lamps = [clear_at(2.0, 70, 0.4), clear_at(2.0, 150, 0.4), clear_at(2.5, 250, 0.4), garage_nook] if rock else []
+    # (0.41.46, owner: "this light should be pushed back into the wall": they stood 2 m and more out on the floor)
+    lamps = [clear_at(1.1, 70, 0.4), clear_at(1.1, 250, 0.4), garage_nook] if rock else []
     L.crates = [clear_at(2.6, 115, 1.3), clear_at(2.6, 290, 1.3)] if rock else [at(2.6, 115), at(2.6, 290)]
     L.crates = [c for c in L.crates if c] + [(28.9, -2.4)]   # (0.39.13: 0.5 m off the armory's end: its drum was in it)
     L.duffels = [clear_at(1.4, a, 1.1) if rock else at(1.4, a) for a in (30, 62, 150, 205, 240)]
     L.duffels = [d + (n,) for d, n in zip(L.duffels, (4, 5, 3, 5, 4)) if d]
-    L.duffels += [(29.6, 3.0, 4)]                                       # (0.36.39: the market's far end is the gym now)
+    L.duffels += [(29.3, 2.6, 4)]                                       # (0.36.39: the market's far end is the gym now)
     L.gym = (-40.0, 5.0)                                                # the market's end wall (x) and its half width
     L.generator = garage_at(GARAGE_HW - 1.0, 19.0)                     # (0.38.1: in the garage, was out in the hall)
     L.generator_yaw = GARAGE_YAW                                       # (0.40.29: along the garage's wall)
     L.keep_clear = []
-    # The quests and stats boards stand out in the hall on their own, lit, both facing where you spawn (owner
-    # 2026-10-25: the quests board was "shoved in the corner", the stats board hard to see).
-    L.boards = []
-    # (0.38.1: the quests board 2.8 m further west, out of the way of the garage's mouth; 0.40.29: further again, off
-    # the line from the war table down the garage, now it runs out through the corner)
-    for bid, (x, z) in (("quests", (3.2, -7.2)), ("stats", (-7.5, -7.0))):
-        dx, dz = L.spawn[0] - x, L.spawn[1] + 1.0 - z
-        ln = math.hypot(dx, dz)
-        L.boards.append((bid, (x, z), (dx / ln, dz / ln)))
+    # The quests and stats boards hang on the concrete either side of the range's mouth, dead ahead of where you
+    # spawn (0.41.46, owner: "quests board seems kinda out of place": they stood on legs in the middle of the floor).
+    rng_t = L.tunnels[0]
+    face = rng_t.a0 - rng_t.lip
+    L.boards = [("quests", (rng_t.hw + 1.2, -face), (0.0, 1.0)), ("stats", (-rng_t.hw - 1.2, -face), (0.0, 1.0))]
     L.strings = [(20, 200, 7.0), (70, 250, 7.6), (110, 290, 7.2), (160, 340, 7.4)]
-    L.work_lamps = [(-33.9, 4.3, 0.9, 3.0), (29.0, 3.0, 1.0, 3.0),
+    L.work_lamps = [(-33.9, 4.4, 0.9, 3.0), (30.4, 4.0, 1.0, 3.0),
                     garage_at(GARAGE_HW - 0.6, 23.5) + (1.1, 3.4), garage_at(-GARAGE_HW + 0.6, 35.0) + (1.1, 3.4)]
     if rock:
-        L.work_lamps += [p + (1.0, 3.2) for p in lamps if p] + [(3.0, 15.5, 0.9, 3.2)]
+        L.work_lamps += [p + (1.0, 3.2) for p in lamps if p] + [(4.05, 15.7, 0.9, 3.2)]
     return L
 
 
@@ -2004,8 +2005,9 @@ def bunks(ctx):
             crate(b, bx + p[0], 0.0, bz + p[2], 0.6, 0.44, 0.56, yaw=yaw, mat="olive")   # the footlocker
             block(bx + p[0], 0.0, bz + p[2], 0.6, 0.46, 0.6, yaw)
             continue
-        p = r(0.0, -1.35)
-        crate(b, bx + p[0], 0.0, bz + p[2], 0.5, 0.4, 0.4, yaw=yaw, mat="olive")   # a footlocker
+        # A footlocker (0.41.46: yours was inside the wall its bunk's foot is against: beside the bunk instead).
+        p = r(-0.75, -0.6) if (bx, bz, yaw) == YOUR_BUNK else r(0.0, -1.35)
+        crate(b, bx + p[0], 0.0, bz + p[2], 0.5, 0.4, 0.4, yaw=yaw, mat="olive")
 
 
 def washroom(ctx):
@@ -2138,7 +2140,14 @@ def dress_props(ctx):
     b.box((gx, 0.5, gz), (1.8, 1.0, 0.9), yaw=gy, style=mb._nb("cabin_tin_d"))
     b.box((gx, 1.05, gz), (1.9, 0.1, 1.0), yaw=gy, style=mb._solid("bk_iron"))
     pipe(b, (gx + ex * 0.8, 1.1, gz + ez * 0.8), (gx + ex * 0.8, 2.6, gz + ez * 0.8), "bk_iron", 0.12)
-    pipe(b, (gx - ex * 0.9, 0.03, gz - ez * 0.9), (LAY.war_table[0] - 2.5, 0.03, LAY.war_table[1] + 1.0), "bk_cable", 0.04)
+    # Its cable, up to the lamps' along the garage's roof (0.41.46: it lay across the hall's floor to the war table).
+    t = LAY.tunnels[-1] if SHAPE != "cave" else None
+    if t is not None:
+        u, along = t.local((gx, 0.0, gz))
+        side = [t.P(e, t.arch(e) - 0.04, along) for e in (t.hw - 0.06, t.hw * 0.8, t.hw * 0.4, 0.0)]
+        low = t.P(t.hw - 0.06, 0.95, along)
+        for p, q in zip([(gx, 0.95, gz), low] + side, [low] + side):
+            pipe(b, p, q, "bk_cable", 0.03)
     block(gx, 0.0, gz, 1.9, 1.1, 1.0, yaw=gy)
     LIFE["generator"] = (gx, 0.5, gz)                                  # (lively hideout: it shakes and hums, its fan turns)
     LIFE["generator_dir"] = (ex, 0.0, ez)                              # (its +x: the fan is at its -x end)
@@ -2176,35 +2185,26 @@ def pillars(ctx):
 
 
 def boards(ctx):
-    """The jobs board and the record board: freestanding steel sheets on posts, a tin awning with a bulb under it,
-    the sign on top, a couple of crates in front. The hideout writes what's on them (current quests, your record)."""
+    """The quest board and the record board (0.41.46): cork in a steel frame on the wall, a big sheet of paper for the
+    writing, notes pinned round it, the name over it and a lamp on an arm in front. The hideout writes what's on them
+    (current quests, your record)."""
     b, rng = ctx.b, random.Random("boards")
     for bid, (x, z), (nx, nz) in LAY.boards:
         F = Frame((x, z), (-nz, nx), (nx, nz), base_y(x, z))
-        w = BOARD_W
-        F.box(b, 0.0, BOARD_Y, 0.0, 0.08, BOARD_H, w, mb._solid("shed_metal"))
-        F.box(b, -0.02, BOARD_Y, 0.0, 0.06, BOARD_H + 0.12, w + 0.12, mb._solid("bk_iron"))       # a steel rim
-        for s in (-1, 1):
-            pipe(b, F.P(0.0, 0, s * (w / 2 + 0.1)), F.P(0.0, 2.95, s * (w / 2 + 0.1)), "bk_iron", 0.08)
-            pipe(b, F.P(-0.6, 0, s * (w / 2 + 0.1)), F.P(0.0, 1.4, s * (w / 2 + 0.1)), "bk_iron", 0.06)  # a brace
-        F.box(b, 0.35, 2.85, 0.0, 0.9, 0.04, w + 0.6, mb._solid("cabin_tin_d"))                     # the awning
-        sign_board(ctx, F, 0.08, 3.1, "sign_" + bid, w=2.2, h=0.45, wires=False)
-        for k in range(4):                                             # a few notes pinned round the edge
-            F.box(b, 0.06, BOARD_Y + BOARD_H / 2 - 0.25 - k * 0.12 * (k % 2), (w / 2 - 0.25) * (1 if k < 2 else -1),
-                  0.01, 0.3, 0.24, mb._solid("bone"), yaw=rng.uniform(-6, 6))
-        p = F.P(0.55, 2.75, 0.0)
-        bulb(b, p[0], p[1], p[2], strength=1.0, reach=3.6)
-        for s in (-1, 1):                                              # crates to sit on, a drum with a radio
-            p = F.P(2.0, 0, s * 1.2)
-            crate(b, p[0], F.y0, p[2], 0.5, 0.45, 0.5, yaw=F.yaw + rng.uniform(-15, 15),
-                  mat=rng.choice(("olive", "olive_dark")))
-            block(p[0], F.y0, p[2], 0.5, 0.5, 0.5, F.yaw)
-        p = F.P(0.6, 0, w / 2 + 0.8)
-        drum(b, p[0], p[2], F.y0, mat="shed_metal")
-        b.box((p[0], F.y0 + 1.02, p[2]), (0.32, 0.18, 0.16), yaw=F.yaw + 20, style=mb._nb("bk_iron"))
-        block(p[0], F.y0, p[2], 0.6, 0.95, 0.6)
-        q = F.P(-0.1, 0, 0.0)
-        block(q[0], F.y0, q[2], 0.8, 3.0, w + 0.4, F.yaw)
+        F.box(b, 0.03, BOARD_Y, 0.0, 0.06, BOARD_H + 0.14, BOARD_W + 0.14, mb._solid("bk_iron"))
+        F.box(b, 0.04, BOARD_Y, 0.0, 0.07, BOARD_H, BOARD_W, mb._solid("cardboard"))
+        F.box(b, 0.05, BOARD_Y, 0.0, 0.07, SHEET[1], SHEET[0], mb._solid("bone"))
+        F.box(b, 0.055, BOARD_Y + SHEET[1] / 2 - 0.03, 0.0, 0.07, 0.03, 0.12, mb._solid("cz_brick"))      # a clip
+        for s in (-1, 1):                                              # notes down both sides, a pin in each
+            for k in range(4):
+                al, y = s * (SHEET[0] / 2 + 0.145), BOARD_Y + 0.6 - k * 0.4 + rng.uniform(-0.04, 0.04)
+                F.box(b, 0.05, y, al, 0.068, rng.uniform(0.2, 0.28), 0.2, mb._solid(rng.choice(("cz_cream", "bone", "cz_mustard"))))
+                F.box(b, 0.055, y + 0.08, al, 0.075, 0.025, 0.025, mb._solid(rng.choice(("cz_brick", "cz_teal"))))
+        sign_board(ctx, F, 0.1, BOARD_Y + BOARD_H / 2 + 0.36, "sign_" + bid, w=1.6, h=0.38, wires=False)
+        top = BOARD_Y + BOARD_H / 2 + 0.66
+        pipe(b, F.P(0.0, top, 0.0), F.P(0.7, top, 0.0), "bk_iron", 0.04)
+        p = F.P(0.7, top - 0.02, 0.0)
+        bulb(b, p[0], p[1], p[2], strength=1.0, reach=3.2, shade="green")
 
 
 def quarters(ctx):
@@ -2266,10 +2266,13 @@ def quarters(ctx):
     # bottom bunk at the west end becomes its own room. A concrete partition separates it from the next bunk, an east
     # wall with a curtained doorway closes it off from the quarters, and the shelf, lamp, plant and poster stay inside.
     # (0.34.11: its south side gets a real wall now, built with the crew rooms in crew_rooms().)
-    nz, nx, wh = 27.62, -1.65, 2.8            # the north partition's line, the east wall's, the walls' height
-    door0, door1 = 29.0, 30.2                 # the doorway in the east wall (in front of the bunk)
-    b.box((-3.175, wh / 2, nz), (3.05, wh, 0.12), style=mb._nb("bk_old"))   # (0.34.12: into the tunnel's wall, no slit)
-    block(-3.175, 0.0, nz, 3.05, wh, 0.12)
+    # (0.41.46, owner: "make this corner with your room more obvious that its yours", "this area might need a bit of
+    # expanding?": 1.4 m longer to the north, over the bunk that was there, and out to the corridor's wall; its front
+    # and what's in the new half: living_room.your_room().)
+    nz, nx, wh = ROOM_N, ROOM_E, 2.8          # the north partition's line, the east wall's, the walls' height
+    door0, door1 = ROOM_DOOR                 # the doorway in the east wall (in front of the bunk)
+    b.box(((nx - 4.7) / 2, wh / 2, nz), (nx + 4.7, wh, 0.12), style=mb._nb("bk_old"))   # (0.34.12: into the tunnel's wall, no slit)
+    block((nx - 4.7) / 2, 0.0, nz, nx + 4.7, wh, 0.12)
     for z0, z1 in ((nz, door0), (door1, 32.4)):                       # (the doorway left out)
         b.box((nx, wh / 2, (z0 + z1) / 2), (0.12, wh, z1 - z0), style=mb._nb("bk_old"))
         block(nx, 0.0, (z0 + z1) / 2, 0.12, wh, z1 - z0)
@@ -2278,7 +2281,7 @@ def quarters(ctx):
     pipe(b, (-4.7, wh + 0.02, nz), (nx, wh + 0.02, nz), "bk_iron", 0.04)           # capped tops
     pipe(b, (nx, wh + 0.02, nz), (nx, wh + 0.02, 32.4), "bk_iron", 0.04)
     pipe(b, (nx, 2.18, door0), (nx, 2.18, door1), "bk_iron", 0.03)                # the curtain's rod
-    sheet((nx, 1.15, (door0 + door1) / 2), door1 - door0, 2.0, 90.0, "olive")
+    sheet((nx, 1.15, (door0 + door1) / 2), door1 - door0, 2.0, 90.0, "mustard")   # (nobody else's is this colour)
     # Fairy lights zigzagging over the bunks (they stay on when the bunks' lights go off). The second run stops on
     # your nook's wall (0.34.10) instead of crossing it, and the nook gets its own short string inside.
     n0 = len(LAMPS)
@@ -2300,9 +2303,9 @@ def quarters(ctx):
     pipe(b, (x - 0.02, y + 0.1, z), (x - 0.02, 2.9, z), "bk_cable", 0.012)
     # Washing hung up across the tunnel.
     zl = 30.9
-    pipe(b, (-1.59, 2.35, zl), (4.3, 2.35, zl), "bk_cable", 0.012)      # (0.34.9: not through your nook)
+    pipe(b, (nx + 0.06, 2.35, zl), (4.3, 2.35, zl), "bk_cable", 0.012)      # (0.34.9: not through your nook)
     for k in range(6):
-        x = -1.0 + k * 1.05 + rng.uniform(-0.2, 0.2)
+        x = 0.2 + k * 0.75 + rng.uniform(-0.1, 0.1)
         sheet((x, 2.0, zl), 0.5, 0.65, rng.uniform(-6, 6), rng.choice(("olive", "olive_dark", "bone", "bk_tarp", "blue")))
     # Notices on the walls.
     for bid, z, side in (("lights", 23.0, -1), ("chow", 23.6, 1), ("clean", 31.7, 1)):
@@ -2368,7 +2371,7 @@ SWINGS = []         # (top x, y, z, cable length, shaded) of the lamps that swin
 CLOTH = []          # (centre, width, height, yaw, colour) of the curtains and washing that sway (scripts/cloth.gd)
 KICKS = []          # (x, y, z, yaw, kind, colour) of the cans and bottles you can knock about (scripts/kickables.gd)
 KICK_COLOURS = {"red": "b03a2e", "blue": "3e6d8c", "metal": "9aa1a6", "green": "3f6b3a"}
-CLOTH_COLOURS = {"bk_tarp": "6b6a4c", "olive": "5b6236", "olive_dark": "3d4228", "bone": "e2dccb", "blue": "3e6d8c"}
+CLOTH_COLOURS = {"bk_tarp": "6b6a4c", "olive": "5b6236", "olive_dark": "3d4228", "bone": "e2dccb", "blue": "3e6d8c", "mustard": "d39a2e"}
 
 
 def hangout(ctx):
@@ -3181,8 +3184,8 @@ def write_level(rows):
             f.write('\n[node name="%s" type="Marker3D" parent="Boards"]\n'
                     'transform = Transform3D(%g, 0, %g, 0, 1, 0, %g, 0, %g, %g, %g, %g)\n'
                     'metadata/size = Vector2(%g, %g)\n'
-                    % (bid, math.cos(yaw), math.sin(yaw), -math.sin(yaw), math.cos(yaw), round(x + nx * 0.05, 3),
-                       round(base_y(x, z) + BOARD_Y, 3), round(z + nz * 0.05, 3), BOARD_W - 0.95, BOARD_H - 0.2))
+                    % (bid, math.cos(yaw), math.sin(yaw), -math.sin(yaw), math.cos(yaw), round(x + nx * 0.07, 3),
+                       round(base_y(x, z) + BOARD_Y, 3), round(z + nz * 0.07, 3), SHEET[0] - 0.08, SHEET[1] - 0.1))
         f.write('\n[node name="Seats" type="Node3D" parent="."]\n')
         for k, (x, y, z, yaw) in enumerate(seats()):                    # (a Marker3D looks down its -z: the way you face)
             a = math.radians(yaw)
@@ -3256,6 +3259,40 @@ def write_level(rows):
                         % (round(ax, 3), round(ay, 3), round(az, 3), radius, eye_reach))
 
 
+def buried(rows):
+    """Says which props stand in a wall (0.41.46, owner: a couch and a bookshelf had ended up in the concrete)."""
+    def corners(r):
+        a = math.radians(r["yaw"])
+        c, s_ = math.cos(a), math.sin(a)
+        return [(r["pos"][0] + dx * c + dz * s_, r["pos"][2] - dx * s_ + dz * c)
+                for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1)) for dx, dz in ((sx * r["size"][0] / 2, sz * r["size"][2] / 2),)]
+
+    def depth(p, q):                                                   # how far two boxes overlap, seen from above
+        best = 9.0
+        for quad_ in (p, q):
+            for k in range(2):
+                ax, az = quad_[k + 1][0] - quad_[k][0], quad_[k + 1][1] - quad_[k][1]
+                ln = math.hypot(ax, az) or 1.0
+                a = [(x * ax + z * az) / ln for x, z in p]
+                c = [(x * ax + z * az) / ln for x, z in q]
+                best = min(best, min(max(a), max(c)) - max(min(a), min(c)))
+        return best
+    walls = [(r, corners(r)) for r in rows if r["solid"] and r["kind"] == "hd_solid" and r["size"][1] > 2.5 and not r["pitch"]]
+    for e in EXTRA:
+        if e["size"][1] > 2.4:
+            continue                                                   # (a wall or a pillar itself)
+        c = corners(e)
+        for r, w in walls:
+            if abs(e["pos"][1] - r["pos"][1]) < (e["size"][1] + r["size"][1]) / 2 and depth(c, w) > 0.06:
+                print("IN A WALL: a prop %.2f m into one at (%.1f, %.1f, %.1f), size %s"
+                      % ((depth(c, w),) + tuple(e["pos"]) + ([round(v, 2) for v in e["size"]],)))
+    for what, x, y, z, r_ in living_room.STANDING:
+        c = [(x - r_, z - r_), (x + r_, z - r_), (x + r_, z + r_), (x - r_, z + r_)]
+        for r, w in walls:
+            if abs(y - r["pos"][1]) < r["size"][1] / 2 and depth(c, w) > 0.05:
+                print("IN A WALL: a %s %.2f m into one at (%.2f, %.2f)" % (what, depth(c, w), x, z))
+
+
 def main():
     rows = boxes()
     data = {"note": "Generated by art_source/scripts/make_hideout.py.", "openings": [], "boxes": rows}
@@ -3282,6 +3319,7 @@ def main():
     bake_light.sky = lamp_light
     bake_light.shade = lamp_shade
     mb.build(NAME, True)
+    buried(rows)
     write_door_texture(rows)                                        # (after the build: it needs the lamps)
     rows += EXTRA
     # (0.22.0, World reacts: what the dressing draws that looks solid, make_building's SOLIDS, collides too)

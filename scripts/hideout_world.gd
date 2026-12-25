@@ -76,7 +76,9 @@ var cat: HideoutCat
 ## The one of the crew you could talk to (or {}), and what's being said.
 var person := {}
 var talk_box: TalkBox
-var _greeted := ""          # the trader counter you're at, so they greet you once each time you come up
+var _greeted := ""          # the trader counter you're at: one hello each time you come up
+var _hello := []            # what they said ([name, line]; [] not yet)
+var _speaker := ""          # whose words are in the talk box (a crew id)
 ## The cat when it's close enough to pet (USE pets it).
 var cat_near := false
 var trophies: HideoutTrophies
@@ -407,16 +409,27 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## A trader says hello as you come up to their counter (USE still opens their screen).
+## A trader says hello when you come up to their counter and look at them (USE still opens their screen). What anyone
+## says shows only while you're looking at them (0.41.46, owner: "make sure they only show up when u look at them"):
+## look away and it's gone, look back and a trader's line is there again. A new line only after you've left the counter.
 func _greet() -> void:
 	var at := String(station.name) if station != null and Traders.LIST.has(String(station.name)) else ""
-	if at == _greeted:
+	if at != "" and at != _greeted:
+		_greeted = at
+		_hello = []
+	elif _greeted != "" and at == "":
+		var counter := $Level/Stations.get_node(_greeted) as Node3D
+		if counter.global_position.distance_to(walker.global_position) > float(counter.get_meta("reach", 2.5)) + 0.8:
+			_greeted = ""
+	if _speaker != "" and not crew.looked_at(_speaker, walker.camera, 0.9):   # (a bit more room to stay than to start)
+		talk_box.hush()
+		_speaker = ""
+	if at == "" or _speaker != "" or not crew.looked_at("trader_" + at, walker.camera):
 		return
-	_greeted = at
-	if at == "" or crew.members.is_empty():
-		return
-	var said := crew.line_of("trader_" + at)
-	talk_box.say(said[0], said[1])
+	if _hello.is_empty():
+		_hello = crew.line_of("trader_" + at)
+	_speaker = "trader_" + at
+	talk_box.say(_hello[0], _hello[1])
 
 
 ## True while you're decorating your corner.
@@ -500,6 +513,7 @@ func use_station() -> void:
 		if not person.is_empty():
 			var said := crew.talk(person)
 			talk_box.say(said[0], said[1])
+			_speaker = person["id"]
 		elif cat_near:
 			cat.pet()
 		elif decor_near:
@@ -860,7 +874,7 @@ func _build_boards(level: Node3D) -> void:
 		text.name = "Text"
 		text.font = HudStyle.font(30)
 		text.font_size = 30
-		text.pixel_size = 0.0065
+		text.pixel_size = 0.005 if marker.name == &"stats" else 0.0058   # (the record has more lines)
 		text.modulate = HudStyle.TAPE_INK
 		text.outline_size = 0
 		text.shaded = false
