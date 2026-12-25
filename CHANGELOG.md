@@ -20,6 +20,20 @@ when he looks at the drop tower... it goes all the way down to 30", and "make th
 - Looks the same (compared picture by picture). Loose bits under half a metre on buildings stop drawing 80 m away.
   Nothing about how the game plays changed, and enemies stay where they were.
 
+## 0.41.33 (What killed you)
+From comparing the game with other shooters, with the numbers the owner said yes to (2026-12-25). Net version 69.
+- **The end screen says what killed you:** "Killed by Raider, Reaper, 43 m away." Offline and online.
+- **It also shows your best find** when you get out, and the quest you finished or are closest to finishing.
+- **After your first deaths** it says your stash is safe and that there's a free kit for every raid.
+- **The tutorial is 7 short steps** (was 15): walk, range, gear, trader, war table. The quest board, workbench and truck
+  explain themselves when you open them.
+- **Raid tips are shorter,** and the healing tip shows the moment you're hit instead of waiting its turn.
+- **A downed teammate's name tag says DOWN,** not only in red.
+- **COPY next to your party code,** to send it to a friend.
+- **Viper fires faster:** 240 a minute (was 200). **Mauler:** 15 damage a pellet (was 14).
+- **Crafting makes more ammo:** 30 sniper rounds (was 20), 120 SMG (was 90), 45 shells (was 30).
+- **Season 1 ends April 18, 2027** for now (was March 21); it moves with the Steam launch.
+
 ## 0.41.31 (Fair fights online)
 The owner (2026-12-25): "online fairness, that's the most important thing we can do". Net version 68.
 - **What you see is what you hit.** Other players and the AI are drawn at the server's exact time and your shots and knife

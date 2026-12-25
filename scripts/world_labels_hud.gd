@@ -65,7 +65,7 @@ func _draw_damage(entry: Dictionary) -> void:
 
 
 func _draw_name(entry: Dictionary) -> void:
-	var text: String = entry["text"]
+	var text: String = entry["text"] + ("  DOWN" if entry.get("downed", false) else "")   # (0.41.33: red alone is easy to miss)
 	var at: Vector2 = entry["at"]
 	# A bright green name with a crisp 1-pixel black edge all round plus a drop shadow (owner: no plate; it has to
 	# read over sky, grass and dark rooms alike).

@@ -11,8 +11,9 @@ extends RefCounted
 ## The game server works every change out with these rules; players only ask. A shared rule file (the netlock test).
 ## The numbers were OK'd by the owner on 2026-12-08.
 
-## The season. The pass starts over when the id changes.
-const SEASON := {"id": "s1", "name": "SEASON 1", "ends": "2027-03-21"}
+## The season. The pass starts over when the id changes. (The end date is a "for now": owner 2026-12-25, it moves with the
+## Steam launch. Before season 2 goes in: give out reached rewards nobody collected, pass_of drops them.)
+const SEASON := {"id": "s1", "name": "SEASON 1", "ends": "2027-04-18"}
 const TIERS := 50
 ## (owner OK, 2026-12-08) pass XP per tier.
 const XP_PER_TIER := 1000

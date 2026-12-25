@@ -5139,27 +5139,15 @@ func _section_tutorial() -> void:
 	await walk.call(func() -> void: world.enter_range())
 	await walk.call(func() -> void: world.pick_gun("loadout"))
 	_check(guide.step_id() == "shoot", "at the range: shoot")
-	await walk.call(func() -> void:
-		for i in Tutorial.HITS:
-			world.target_hit.emit())
-	_check(guide.step_id() == "leave_range", "three hits: leave the range")
 	await walk.call(func() -> void: world.leave_range())
 	_check(guide.step_id() == "gear", "then open your gear")
 	await walk.call(func() -> void: world.open_menu())
 	_check(guide.step_id() == "gear_info" and guide._card.visible, "gear open: what the loadout and stash are (card over the menu)")
 	await walk.call(func() -> void: world.close_menu())
 	await walk.call(func() -> void: world.open_menu("guns"))
-	_check(guide.step_id() == "trader_info", "a trader's screen: what traders do")
+	_check(guide.step_id() == "trader", "a trader's screen open: the trader step stays up while you look")
 	await walk.call(func() -> void: world.close_menu())
-	# Polish: the quest board, the workbench + materials locker and the expedition truck get steps too (real stations).
-	for pair: Array in [["quests", "Guns"], ["workbench", "workbench"], ["garage", "garage"]]:
-		var at: String = pair[0]
-		_check(guide.step_id() == at and guide.target() != null and guide.target().name == at, "tutorial: the %s step points at its station" % at)
-		await walk.call(func() -> void: world.open_menu(String(pair[1]).to_lower() if at != "quests" else world.quest_trader()))
-		_check(guide.step_id() == at + "_info", "tutorial: %s open, its info card" % at)
-		await walk.call(func() -> void: world.close_menu())
-	_check(not Tutorial.STEPS.any(func(e: Dictionary) -> bool: return String(e["text"]).contains("doing a trader")) and not Tutorial.TOUCH_STEPS["trader_info"].contains("doing a trader"),
-		"tutorial: trader levels are worded as quests")
+	_check(Tutorial.STEPS.size() == 7, "seven steps, no more")
 	_check(guide.step_id() == "raid" and Profile.tutorial["step"] == Tutorial.DONE and not guide._skip.visible,
 		"last step, the war table: the tutorial counts as done")
 	world.queue_free()
@@ -5206,7 +5194,27 @@ func _section_tutorial() -> void:
 	tips.want("start")
 	_check(not tips._queue.has("start"), "a tip comes up only once")
 	player.health.damaged.emit(5, Vector3.ZERO)
-	_check(tips._queue.has("hurt"), "getting hit queues the healing tip")
+	tips._process(0.0)
+	_check(tips.showing() == "hurt", "getting hit shows the healing tip at once, over whatever was up")
+	# What killed you (0.41.33): who, with what, how far; a fall; nothing after a while.
+	var cause := DeathCause.new(player)
+	var shooter := _spawn(RAIDER_SCENE, player.global_position + Vector3(0, 0, -30)) as Scav
+	shooter.carried_gun = "reaper"
+	cause._on_hurt(10, shooter.global_position)
+	var by_raider := cause.text()
+	cause._on_hurt(10, player.global_position + Vector3(0, 0, 60))
+	var by_blast := cause.text()
+	cause._on_hurt(10, player.global_position)
+	var by_fall := cause.text()
+	cause._at -= DeathCause.MEMORY + 1.0
+	_check(by_raider == "Killed by Raider, %s, 30 m away." % ItemDB.display_name(shooter.carried_gun) and by_blast == "Killed by an explosion."
+		and by_fall == "Killed by a fall." and cause.text() == "", "the end screen can say what killed you (%s)" % by_raider)
+	shooter.queue_free()
+	Quests.just_finished = ["zeroing_in"]
+	var done_line := RaidEndScreen.goals_text()
+	Quests.just_finished = []
+	_check(done_line == "DONE  Zeroing In, $2,000" and RaidEndScreen.goals_text().begins_with("NEXT  "),
+		"and which quest you finished or are nearest to (%s, %s)" % [done_line, RaidEndScreen.goals_text()])
 	Tutorial.set_tips(false)
 	tips._process(0.0)
 	_check(not tips._card.visible and tips._queue.is_empty(), "tips off: none show")
@@ -7877,15 +7885,15 @@ func _section_pvp() -> void:
 	too_many.resize(8)
 	c1.send_shot(Vector3(0, 1.5, -4), too_many, "shotgun")
 	await _until(func() -> bool: return got["hits"].size() >= 7)
-	_check(got["hits"].size() == 7 and got["hits"][6] == [8 * 14, false], "8 shotgun pellets up close: one hit of 112 (%s)" % str(got["hits"]))
+	_check(got["hits"].size() == 7 and got["hits"][6] == [8 * 15, false], "8 shotgun pellets up close: one hit of 120 (%s)" % str(got["hits"]))
 	# (0.40.63) two of the pellets in the head: still one hit, and it says how much of it the head took.
 	too_many[0] = head_dir
 	too_many[1] = head_dir
 	OS.delay_msec(900)   # (the Mauler's pump: the shots above used up the slack)
 	c1.send_shot(Vector3(0, 1.5, -4), too_many, "shotgun")
 	await _until(func() -> bool: return got["hits"].size() >= 8)
-	_check(got["hits"].size() == 8 and got["hits"][7] == [6 * 14 + 42, true] and got["head_part"] == 42,
-		"6 pellets on the body, 2 on the head: 84 for the armor, 42 for the helmet (%s, %s)" % [str(got["hits"].slice(7)), str(got["head_part"])])
+	_check(got["hits"].size() == 8 and got["hits"][7] == [6 * 15 + 45, true] and got["head_part"] == 45,
+		"6 pellets on the body, 2 on the head: 90 for the armor, 45 for the helmet (%s, %s)" % [str(got["hits"].slice(7)), str(got["head_part"])])
 	# The parts on a player's gun (0.40.x): the server keeps them, tells the rest of the raid, and a shot's noise comes
 	# from them exactly like solo's (a Muzzle Brake is louder; a Heavy Suppressor counts only when it's fitted).
 	var bare_noise := float(ItemDB.weapon_stats(ItemStack.new("ak"))["noise"])
