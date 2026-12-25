@@ -49,6 +49,10 @@ func _run() -> void:
 	main.add_child(camera)
 	camera.make_current()
 	var total := [0, 0]
+	for n: GeometryInstance3D in get_nodes_in_group(&"far_view_full"):   # (0.41.27: drawn whatever the far mesh does)
+		for part: GeometryInstance3D in [n] + n.find_children("*", "GeometryInstance3D", false, false):
+			part.visibility_parent = NodePath()
+			part.visibility_range_end = 0.0
 	for full: GeometryInstance3D in get_nodes_in_group(&"far_view_full"):
 		var model := full.get_parent() as Node3D
 		while model.get_parent() != null and String(model.get_parent().name) != "Models":
@@ -56,8 +60,8 @@ func _run() -> void:
 		var name := model.scene_file_path.get_file().get_basename() if model.scene_file_path != "" else String(model.name)
 		if not only.is_empty() and not name in only:
 			continue
-		var centre: Vector3 = full.global_transform * full.mesh.get_aabb().get_center()
-		var switch := FarView.distance(full)
+		var centre: Vector3 = _far_of(full).global_transform * _far_of(full).get_aabb().get_center()
+		var switch := FarView.distance(_far_of(full))
 		var worst := [-1, null, null]
 		var sum := 0
 		var views := 0
@@ -95,6 +99,10 @@ func _ground(at: Vector3) -> float:
 	if ground != null and ground.has_method("ground_height"):
 		return ground.ground_height(at)
 	return 0.0
+
+
+func _far_of(full: Node) -> GeometryInstance3D:
+	return full.get_parent().find_children("Far*", "GeometryInstance3D", false, false)[0]
 
 
 ## on: every building drawn from its full model; off: `only` from its far mesh (whatever the distance), the rest full.

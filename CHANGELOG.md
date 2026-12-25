@@ -7,6 +7,19 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.41.27 (Steady frames)
+The owner (2026-12-24), from a playtester on the park: "when you look on the outside of the map, he gets up to 160 FPS. But
+when he looks at the drop tower... it goes all the way down to 30", and "make the lows higher". Then: Frontlines too.
+- **Only what's in view gets drawn.** The buildings were huge single pieces (up to 200 m), drawn whole if any corner was in
+  view, and again for their shadows. They're cut into chunks when they're imported (`tools/mesh_cutter.gd`), on all three
+  maps, and Frontlines' ground is drawn in squares.
+- **Enemies' guns and backpacks, loot boxes and doors are drawn in one piece per part** instead of up to 11
+  (`scripts/layered.gd`, `tools/gen_layered.gd`), and an extract's dashes and mast in one.
+- Measured at 48 views a map, worst view: the park 801 -> 503 draw calls and 1.40M -> 0.79M triangles, Riptide 758 -> 449 and
+  0.87M -> 0.58M, Frontlines 1,654 -> 743 and 1.12M -> 0.90M.
+- Looks the same (compared picture by picture). Loose bits under half a metre on buildings stop drawing 80 m away.
+  Nothing about how the game plays changed, and enemies stay where they were.
+
 ## 0.41.25 (Straight in)
 The owner (2026-12-23), about the PLAY button on the web page's loading screen: "do we even need that if we are going to
 download the game while in game? ... if we are able to get past that screen fast and then load stuff in game (without it

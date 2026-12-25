@@ -129,6 +129,7 @@ func _build_wreck(with_model: bool) -> void:
 		var model: Node3D = (load(path) as PackedScene).instantiate()
 		if not Engine.is_editor_hint():
 			PixelModel.make_crisp(model)
+			Layered.apply(model)
 		var pivot := Node3D.new()
 		add_child(pivot)
 		pivot.add_child(model)
@@ -168,6 +169,7 @@ func _add_leaf_model(hinge: Node3D, middle: Vector3, leaf_w: float, side: float)
 	if DisplayServer.get_name() != "headless" and ResourceLoader.exists(path):
 		model = (load(path) as PackedScene).instantiate()
 		PixelModel.make_crisp(model)
+		Layered.apply(model)
 		# The model is a 1 m x 2 m leaf, its handle on +x: stretch it to the leaf, handle away from the hinge.
 		model.scale = Vector3(leaf_w / MODEL_W, size.y / 2.0, 1.0)
 		if side > 0:

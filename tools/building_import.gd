@@ -22,6 +22,8 @@ const SMALL_FAR_MARGIN := 8.0
 ## shadow (they stand indoors), and not drawn past this many metres from the camera (to each square's middle).
 const INTERIOR_FAR := 45.0
 const INTERIOR_FAR_MARGIN := 5.0
+## Models kept whole. The rest with a big mesh are cut into chunks (tools/mesh_cutter.gd), so only what's in view is drawn.
+const WHOLE := ["hideout"]
 
 
 func _post_import(scene: Node) -> Object:
@@ -55,4 +57,7 @@ func _post_import(scene: Node) -> Object:
 				mesh_instance.mesh.surface_set_material(i, riptide)
 			elif surface != null and surface.resource_name == "park_atlas" and park != null:
 				mesh_instance.mesh.surface_set_material(i, park)
+		if not String(mesh_instance.name).begins_with("Interior_") \
+				and not get_source_file().get_file().get_basename() in WHOLE and get_source_file().contains("/buildings/"):
+			(load("res://tools/mesh_cutter.gd") as GDScript).call(&"cut", mesh_instance)
 	return scene
