@@ -8,7 +8,9 @@
 @media (min-aspect-ratio:1/1){#status-title{object-fit:cover;}}
 #status #status-progress{bottom:auto;top:min(calc(50% + 6px + max(18.75vw,33.33vh)),calc(100% - 90px));}
 @media (max-aspect-ratio:999/1000){#status #status-progress{top:calc(50% + 6px + min(18.75vw,33.33vh));}}
-#bloxov-play{position:absolute;z-index:2;left:50%;transform:translateX(-50%);top:min(calc(50% + 34px + max(18.75vw,33.33vh)),calc(100% - 62px));min-width:min(60%,340px);height:56px;padding:0 28px;border:2px solid #000;background:#b03b2e;color:#efe6c4;font:700 26px 'Noto Sans','Droid Sans',Arial,sans-serif;letter-spacing:.12em;cursor:pointer;box-shadow:0 0 0 2px #353a40;}
-#bloxov-play:hover{background:#c4473a;}
-#bloxov-play:disabled{background:#2a2e33;color:#c9c0a0;font-size:15px;letter-spacing:.06em;cursor:default;}
-@media (max-aspect-ratio:999/1000){#bloxov-play{top:calc(50% + 34px + min(18.75vw,33.33vh));}}
+#bloxov-wait{position:absolute;z-index:2;left:50%;transform:translateX(-50%);top:min(calc(50% + 34px + max(18.75vw,33.33vh)),calc(100% - 62px));width:min(60%,340px);text-align:center;color:#efe6c4;font:700 15px 'Noto Sans','Droid Sans',Arial,sans-serif;letter-spacing:.06em;text-shadow:0 1px 3px #000;}
+#bloxov-strip{height:6px;margin-top:8px;overflow:hidden;background:#121417;border:1px solid #000;}
+#bloxov-strip i{display:block;width:30%;height:100%;background:#d33b2c;will-change:transform;animation:bloxov-slide 1.3s ease-in-out infinite alternate;}
+@keyframes bloxov-slide{from{transform:translateX(0);}to{transform:translateX(233.4%);}}
+#status.bloxov-out{opacity:0;pointer-events:none;transition:opacity .35s;}
+@media (max-aspect-ratio:999/1000){#bloxov-wait{top:calc(50% + 34px + min(18.75vw,33.33vh));}}

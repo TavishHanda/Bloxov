@@ -9,6 +9,25 @@
 <li>Bring your loot home to your hideout and stash</li>
 </ul>
 </section>
-<!-- (0.40.22, owner: "things need to be instant") PLAY is up the moment the page opens: pressing it while the game
-downloads takes you straight into the hideout once it's in (scripts/title_screen.gd reads window.BLOXOV_GO). -->
-<button id="bloxov-play" type="button" onclick="window.BLOXOV_GO=true;this.disabled=true;this.textContent='GETTING THE HIDEOUT READY...';">PLAY</button>
+<!-- (0.41.25, owner: "do we even need that" PLAY button) Nothing to press: the game goes straight into the hideout, and
+this picture stays up until the hideout is drawn (BLOXOV_IN, called by scripts/loading_screen.gd page_done). The page
+freezes for a second or two while the game starts; the strip slides with a CSS transform, which browsers usually keep
+moving through that. web_seo.py swaps the page's own "hide the loading screen" for bloxovReveal. -->
+<div id="bloxov-wait" role="status"><span id="bloxov-words">GETTING THE HIDEOUT READY...</span><div id="bloxov-strip"><i></i></div></div>
+<script>(function () {
+  var hide = null, ready = false;
+  function reveal() {
+    if (!hide) return;
+    var go = hide, box = document.getElementById("status"), canvas = document.getElementById("canvas");
+    hide = null;
+    if (box) box.classList.add("bloxov-out");
+    setTimeout(function () { go(); if (canvas) canvas.focus(); }, 350);
+  }
+  // The game: the hideout is drawn.
+  window.BLOXOV_IN = function () { ready = true; reveal(); };
+  // The page: the game has started. If the game never says it's in, show it anyway after a while.
+  window.bloxovReveal = function (done) {
+    hide = done;
+    if (ready) reveal(); else setTimeout(reveal, 15000);
+  };
+})();</script>
