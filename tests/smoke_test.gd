@@ -3715,7 +3715,7 @@ func _section_hideout_world() -> void:
 	walker.rotation = Vector3.ZERO   # (facing north, at the counter: the market's north side)
 	for i in 3:
 		await process_frame
-	_check(world.station != null and world.station.name == "guns" and world._use_button.visible, "at Ponta's counter: USE shows (%s)" % (world.station.name if world.station else "nothing"))
+	_check(world.station != null and world.station.name == "guns" and world._prompt.visible and world._prompt.key != "", "at Ponta's counter: USE shows (%s)" % (world.station.name if world.station else "nothing"))
 	world.use_station()
 	_check(world.menu_open() and walker.locked and world.menu._trader_tab == "guns", "USE opens the hideout menu on Ponta (guns)")
 	# The trader's own screen (0.21.4, owner): stock as cards, buy and sell there, STASH & GEAR goes to the stash.

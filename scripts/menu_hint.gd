@@ -68,8 +68,6 @@ func _draw() -> void:
 	HudStyle.draw_text(self, title, Vector2(right - title_w, 34), 40, HudStyle.HAZARD if is_hovered() else HudStyle.INK)
 	var small := HudStyle.spaced_font(20)
 	HudStyle.draw_text(self, UNDER, Vector2(right - HudStyle.text_width(UNDER, 20, small), 56), 20, Color(HudStyle.INK, 0.85), -1, 0, small)
-	var cap_w := maxf(HudStyle.text_width(key.to_upper(), 20) + 18.0, 34.0)
+	var cap_w := HudStyle.yellow_cap_width(key)
 	var down := 3.0 if not opened and fmod(_time, 1.6) < 0.18 else 0.0
-	var cap := Rect2(right - title_w - cap_w - 12, 5 + down, cap_w, 32)
-	HudStyle.draw_block(self, cap, HudStyle.HAZARD, HudStyle.HAZARD.lightened(0.5), HudStyle.HAZARD.darkened(0.45), 3.0)
-	HudStyle.draw_centered(self, key.to_upper(), cap, 20, HudStyle.DEEP, null, false)
+	HudStyle.draw_yellow_cap(self, Rect2(right - title_w - cap_w - 12, 5 + down, cap_w, 32), key)

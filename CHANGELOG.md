@@ -19,7 +19,8 @@ weird"; the hideout's MENU (Tab) box "bothers me".
 - **ONLINE / OFFLINE** is written on the top bar and in the hideout's corner, with a light. The PvE / PvP button is gone:
   SIGN IN (GO ONLINE when this device remembers you) takes you online, and PLAY OFFLINE is under ACCOUNT.
 - **The way to the menu** in the hideout is a yellow key cap with MENU and what's in it, instead of the grey box. On touch
-  it's a yellow MENU button.
+  it's a yellow MENU button. **USE** matches: the key is a yellow cap by the words in the middle, and the grey box in the
+  corner is gone (touch keeps a yellow USE button).
 
 ## 0.41.43 (Fresh Paint)
 The owner's notes on how the maps look (2026-12-24): "I think we just need to add a little bit more variety if possible to like
