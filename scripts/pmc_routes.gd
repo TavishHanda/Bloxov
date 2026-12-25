@@ -60,7 +60,7 @@ const ROUTES := {
 			[-60, -111, "Depot"]], "extract": "Cove"},
 		{"name": "Bow to quay", "points": [[71, -92], [47, -91, "BowStore"], [-42, -25, "Depot"],
 			[-49, 16, "Offices"], [-75, 14, "Offices"]], "extract": "RoadOut"},
-		{"name": "Crew decks", "points": [[73, 44], [47, 46, "Deck"], [49, 77, "ShipArmory"],
+		{"name": "Crew decks", "points": [[73, 44], [47, 46, "Deck"], [49, 77, "SickBay"],
 			[49, 89, "Galley"], [39, 102, "Crew"]], "extract": "Boathouse"},
 		{"name": "Stern to quay", "points": [[73, 44], [47, 46, "Deck"], [51, 13, "Workshop"],
 			[-45, 104, "Depot"], [-58, 111, "Offices"]], "extract": "Boathouse"},

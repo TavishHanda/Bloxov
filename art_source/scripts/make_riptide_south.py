@@ -214,6 +214,11 @@ def boat_piece(m, row):
     y0 = c[1] - s[1] / 2
     if kind == "tug_house":
         m.box(c, s, lambda n, mid, q: None if n[1] < -0.7 else ("rip_roof" if n[1] > 0.7 else "rip_white"))
+        for f in (-0.31, 0.0, 0.31):             # dark panes along each long side, two at each end
+            for sg in (-1, 1):
+                m.box((c[0] + f * s[0], y0 + s[1] * 0.68, c[2] + sg * (s[2] / 2 + 0.01)), (s[0] * 0.24, 0.6, 0.02), mat("rip_boot"), cull=False)
+                if f:
+                    m.box((c[0] + sg * (s[0] / 2 + 0.01), y0 + s[1] * 0.68, c[2] + f * 0.8 * s[2]), (0.02, 0.6, s[2] * 0.36), mat("rip_boot"), cull=False)
         return
     if kind == "canopy":
         m.box(c, s, lambda n, mid, q: "rip_roof" if n[1] > 0.7 else "rip_iron")

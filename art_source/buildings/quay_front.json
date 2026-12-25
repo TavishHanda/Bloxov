@@ -256,6 +256,7 @@
 {"pos": [55.03, 2.629, 0.0], "size": [3.5, 0.25, 10.308], "yaw": 90.0, "pitch": -14.036243467926479, "colour": "metal", "solid": true, "kind": "pier"},
 {"pos": [47.0, 1.3, 0.0], "size": [6.0, 0.4, 4.0], "yaw": 0.0, "pitch": 0.0, "colour": "wood", "solid": true, "kind": "pier"},
 {"pos": [30.15, 0.6, 38.95], "size": [59.1, 0.4, 2.9], "yaw": 0.0, "pitch": 0.0, "colour": "wood", "solid": true, "kind": "pontoon"},
+{"pos": [28.0, 0.6, 34.0], "size": [12.0, 0.4, 7.0], "yaw": 0.0, "pitch": 0.0, "colour": "wood", "solid": true, "kind": "pontoon"},
 {"pos": [2.255, 1.733, 121.0], "size": [3.4, 0.25, 3.64], "yaw": 90.0, "pitch": 20.924501744921177, "colour": "wood", "solid": true, "kind": "barge"},
 {"pos": [13.0, 0.2, 121.0], "size": [18.0, 2.0, 10.0], "yaw": 0.0, "pitch": 0.0, "colour": "rust", "solid": true, "kind": "barge"},
 {"pos": [13.0, 3.8, 119.25], "size": [2.4, 5.2, 6.5], "yaw": 0.0, "pitch": 0.0, "colour": "container_a", "solid": true, "kind": "barge"},
