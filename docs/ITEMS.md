@@ -110,16 +110,16 @@ A roll gives one item, except these come as a stack: Rifle Rounds 20–60, SMG R
 
 | Entry | Chance per roll |
 |---|---|
-| Rifle Rounds | 25% |
-| Common valuable (Canned Beans, Water Bottle, Duct Tape, Scrap Metal, Bolts, Wires) | 25% |
+| Common valuable (Canned Beans, Water Bottle, Duct Tape, Scrap Metal, Bolts, Wires) | 34% |
+| Rifle Rounds | 20% |
 | Bandage | 15% |
 | Uncommon valuable (Ration Pack, Old Phone, Car Battery, Powder Tin, Fuel Can, Med Parts) | 10% |
-| Pistol Rounds | 7% |
+| Pistol Rounds | 5% |
 | Energy Drink | 4% |
 | Medkit | 3% |
-| SMG Rounds | 3% |
-| Shotgun Shells | 3% |
 | Rare valuable (Gold Watch, Laptop, Cash Bundle, Novarra Field Report, Processor, Novarra Badge, Hard Drive) | 3% |
+| SMG Rounds | 2% |
+| Shotgun Shells | 2% |
 | Small Backpack | 2% |
 | Sniper Rounds | 1% |
 
@@ -128,15 +128,15 @@ A roll gives one item, except these come as a stack: Rifle Rounds 20–60, SMG R
 | Entry | Chance per roll |
 |---|---|
 | Uncommon valuable (Ration Pack, Old Phone, Car Battery, Powder Tin, Fuel Can, Med Parts) | 17% |
-| Common valuable (Canned Beans, Water Bottle, Duct Tape, Scrap Metal, Bolts, Wires) | 12% |
-| Rifle Rounds | 10% |
+| Common valuable (Canned Beans, Water Bottle, Duct Tape, Scrap Metal, Bolts, Wires) | 16% |
 | Rare valuable (Gold Watch, Laptop, Cash Bundle, Novarra Field Report, Processor, Novarra Badge, Hard Drive) | 10% |
+| Rifle Rounds | 8% |
 | Medkit | 8% |
 | Bandage | 7% |
-| Pistol Rounds | 4% |
+| Stinger | 3% |
+| Pistol Rounds | 3% |
 | SMG Rounds | 3% |
 | Shotgun Shells | 3% |
-| Stinger | 3% |
 | Energy Drink | 3% |
 | Light Armor | 3% |
 | Old Helmet | 3% |
@@ -155,15 +155,15 @@ A roll gives one item, except these come as a stack: Rifle Rounds 20–60, SMG R
 
 | Entry | Chance per roll |
 |---|---|
-| Rifle Rounds | 28% |
+| Rifle Rounds | 22% |
 | Bandage | 19% |
-| Pistol Rounds | 11% |
-| Canned Beans | 7% |
-| Water Bottle | 7% |
-| SMG Rounds | 6% |
-| Shotgun Shells | 6% |
+| Canned Beans | 11% |
+| Water Bottle | 11% |
+| Pistol Rounds | 8% |
+| Scrap Metal | 8% |
 | Energy Drink | 6% |
-| Scrap Metal | 6% |
+| SMG Rounds | 5% |
+| Shotgun Shells | 5% |
 | Bolts | 5% |
 
 ### Safe (2–3 rolls, loud to open)
