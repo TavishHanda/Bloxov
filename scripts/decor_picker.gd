@@ -1,11 +1,12 @@
 class_name DecorPicker
 extends Control
 ## Decorating your corner (lively hideout): a panel at the side of the screen, the corner still in view behind it.
-## A row of spots (POSTER, FLAG, RUG, ...) and that spot's options; locked ones say how to unlock them. Picking one
+## The trophy case opens it too, on its own spot. A row of spots (POSTER, FLAG, RUG, ...) and that spot's options; locked ones say how to unlock them. Picking one
 ## puts it in your corner straight away (HideoutDecor.refresh) and saves. Big buttons for phones; Esc, Tab or USE
 ## (or DONE) closes it.
 
 signal closed
+signal picked                    # something was put up (the trophy case changes its look on it)
 
 var decor: HideoutDecor
 var spot := "poster"
@@ -37,7 +38,7 @@ func _init(corner: HideoutDecor) -> void:
 	box.add_theme_constant_override("separation", 10)
 	panel.add_child(box)
 	_title = Label.new()
-	_title.text = "YOUR CORNER"
+	_title.text = "DECORATE"
 	HudStyle.style_label(_title, 30)
 	box.add_child(_title)
 	var grid := GridContainer.new()   # (the spots: 3 a row so they fit a phone)
@@ -104,6 +105,7 @@ func show_spot(id: String) -> void:
 func pick(id: String) -> void:
 	if Decor.pick(spot, id):
 		decor.refresh()
+		picked.emit()
 		show_spot(spot)
 
 

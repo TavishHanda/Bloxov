@@ -18,6 +18,8 @@ or `server/migrations/0003_wallet.sql`. The owner's plan: project file `money/pl
   with `Network.account(action, fields)`: `wallet`, `pass_buy`, `pass_claim` (every reached tier, both tracks),
   `shop_buy {id}`, `stash_gems`, `test_gems`. Answers come through `account_result` with the new wallet; the client
   keeps it in `Network.wallet`.
+- Every buy goes through `PurchaseCard` (`hideout.purchase`, 0.41.45): ask, BUYING..., PURCHASE COMPLETE or NOT BOUGHT. Use it
+  for anything new that costs gems, tokens or a lot of money. `tools/purchase_view.gd` shows its steps.
 - Pass XP comes only from PvP raids the server counted (`WalletRules.raid_xp`, added in `NetAccounts._finish`).
   Solo (PvE) raids give none: the server can't check them. The season id in `WalletRules.SEASON`; a new id starts
   every pass over.

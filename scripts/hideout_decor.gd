@@ -9,12 +9,15 @@ extends Node3D
 
 const BUNK := Vector3(-3.4, 0.0, 29.6)      # your bunk (make_hideout.py LAY.bunk_list[1]; foot at the wall)
 const WALL_X := -4.43                        # the quarters' west wall
+const SIGN := Vector3(-1.15, 2.58, 29.6)      # the front of the board over your door (hideout_living_room.py your_room)
+const SIGN_WIDTH := 1.56                     # metres of it a name may take up
 const REACH := 2.4                           # metres from the corner you can decorate it from
 const AIM := Vector3(-3.3, 0.9, 28.9)        # the middle of the corner (what you look at to decorate)
 
 var walker: Node3D
 var spots := {}                              # spot -> its Node3D (rebuilt by refresh)
 var _materials := {}
+var _sign: Label3D
 var _on := false
 
 
@@ -40,11 +43,14 @@ func refresh() -> void:
 	if not _on:
 		return
 	for spot: String in Decor.SPOTS:
+		if spot == "trophies":
+			continue   # (HideoutTrophies builds that one)
 		if spots.has(spot):
 			var old: Node3D = spots[spot]
 			remove_child(old)
 			old.queue_free()
 		spots[spot] = _build(spot, HostView.decor_showing(spot))
+	_name_sign()
 
 
 ## True if you're by your corner and looking roughly at it.
@@ -60,6 +66,32 @@ func in_reach() -> bool:
 		return false
 	var ahead: Vector3 = walker.call(&"facing") if walker.has_method(&"facing") else Vector3.FORWARD
 	return ahead.dot(to / maxf(d, 0.01)) > 0.4
+
+
+## Your name over your door (0.41.46, owner: "make this corner with your room more obvious that its yours"); the party
+## leader's while you visit them. Cleaned like any name others can see.
+func _name_sign() -> void:
+	if _sign == null:
+		_sign = Label3D.new()
+		_sign.name = "Sign"
+		_sign.font = HudStyle.font(40)
+		_sign.font_size = 40
+		_sign.modulate = PAPER
+		_sign.outline_size = 0
+		_sign.double_sided = false
+		_sign.alpha_cut = Label3D.ALPHA_CUT_DISCARD
+		_sign.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		_sign.position = SIGN
+		_sign.rotation.y = PI * 0.5
+		add_child(_sign)
+	_sign.text = sign_text(HostView.host_name if HostView.active() else GameSettings.player_name)
+	var width := _sign.font.get_string_size(_sign.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _sign.font_size).x
+	_sign.pixel_size = minf(0.0052, SIGN_WIDTH / maxf(width, 1.0))
+
+
+static func sign_text(player: String) -> String:
+	var who := NameFilter.clean(player, "")
+	return "YOUR ROOM" if who == "" else who.to_upper() + "'S ROOM"
 
 
 # --- The pieces: each spot's node has its front (+z) facing into the room ------------------------------------------

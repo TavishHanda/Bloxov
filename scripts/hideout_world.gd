@@ -38,9 +38,9 @@ var _cam_label: Label
 var menu: Control
 var _menu_layer: CanvasLayer
 var _hud: CanvasLayer
-var _prompt: Label
+var _prompt: UsePrompt
 var _use_button: Button
-var _menu_button: Button
+var _menu_button: MenuHint
 var _crosshair: Control
 var _click_hint: Label
 ## Touch controls for walking round, and the range's (the raid's controls, for the shooter).
@@ -76,13 +76,17 @@ var cat: HideoutCat
 ## The one of the crew you could talk to (or {}), and what's being said.
 var person := {}
 var talk_box: TalkBox
-var _greeted := ""          # the trader counter you're at, so they greet you once each time you come up
+var _greeted := ""          # the trader counter you're at: one hello each time you come up
+var _hello := []            # what they said ([name, line]; [] not yet)
+var _speaker := ""          # whose words are in the talk box (a crew id)
 ## The cat when it's close enough to pet (USE pets it).
 var cat_near := false
 var trophies: HideoutTrophies
 var decor: HideoutDecor
 ## Your corner when you're by it (USE decorates it), and the picker while it's open.
 var decor_near := false
+## Looking at the trophy case up close (USE changes its look, 0.41.47).
+var trophies_near := false
 var decor_picker: DecorPicker
 var _decor_layer: CanvasLayer
 ## (0.41.25) The browser hadn't yet said this is the only tab playing when we walked in: the menu shows its Loading
@@ -135,7 +139,7 @@ func _ready() -> void:
 	trophies = HideoutTrophies.new()
 	trophies.name = "Trophies"
 	add_child(trophies)
-	trophies.setup(level)            # (the trophy shelf by the record board: fills up as you play)
+	trophies.setup(level)            # (the trophy case at the armory's end: fills up as you play)
 	decor = HideoutDecor.new()
 	decor.name = "Decor"
 	add_child(decor)
@@ -220,12 +224,7 @@ func _build_hud() -> void:
 	var labels := WorldLabelsHUD.new()   # (0.39.0: party mates' name tags)
 	labels.name = "WorldLabels"
 	_hud.add_child(labels)
-	_prompt = Label.new()
-	_prompt.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt.position = Vector2(-300, -150)
-	_prompt.size = Vector2(600, 40)
-	HudStyle.style_label(_prompt, 30)
+	_prompt = UsePrompt.new()
 	_hud.add_child(_prompt)
 	_click_hint = Label.new()
 	_click_hint.text = "Click to look around"
@@ -240,25 +239,22 @@ func _build_hud() -> void:
 	touch = HideoutTouch.new(walker)
 	touch.toys = toys
 	_hud.add_child(touch)
-	# Big buttons for touch screens (and the mouse): MENU always, USE when something is in reach.
-	_menu_button = Button.new()
-	_menu_button.name = "MenuButton"
-	_menu_button.text = "MENU  (%s)" % menu_key()
-	_menu_button.focus_mode = Control.FOCUS_NONE
-	_menu_button.custom_minimum_size = Vector2(170, 56)
-	_menu_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_menu_button.position = Vector2(-182, 12)
-	LootUI.style_button(_menu_button)
+	# MENU always (a key hint, or a button on touch); a USE button on touch only, when something is in reach.
+	_menu_button = MenuHint.new()
+	_menu_button.show_key(menu_key(), TouchInput.active)
 	_menu_button.pressed.connect(open_menu)
 	_hud.add_child(_menu_button)
+	var badge := OnlineBadge.new(true)   # (online or offline, in the other corner)
+	badge.position = Vector2(18, 14)
+	_hud.add_child(badge)
 	_use_button = Button.new()
 	_use_button.name = "UseButton"
-	_use_button.text = "USE  (%s)" % use_key()
+	_use_button.text = "USE"
 	_use_button.focus_mode = Control.FOCUS_NONE
 	_use_button.custom_minimum_size = Vector2(170, 72)
 	_use_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_use_button.position = Vector2(-194, -96)
-	LootUI.style_button(_use_button)
+	LootUI.style_button(_use_button, 30, HudStyle.HAZARD)
 	_use_button.pressed.connect(use_station)
 	_hud.add_child(_use_button)
 	touch.blockers = [_menu_button, _use_button]
@@ -307,6 +303,7 @@ func _process(_delta: float) -> void:
 		seat = null
 		cat_near = false
 		decor_near = false
+		trophies_near = false
 		person = {}
 		talk_box.hush()
 		_prompt.visible = false
@@ -335,26 +332,32 @@ func _process(_delta: float) -> void:
 	_greet()
 	decor_near = free and station == null and person.is_empty() and not cat_near and not HostView.active() and decor.in_reach()   # (visiting: not your corner)
 	seat = toys.seat_in_reach() if free and station == null and person.is_empty() and not cat_near and not decor_near else null
-	_use_button.visible = station != null or seat != null or cat_near or decor_near or not person.is_empty() or toys.busy()
-	_use_button.text = ("GET UP  (%s)" if toys.seat != null else "STOP  (%s)" if toys.darts else "USE  (%s)") % use_key()
-	_menu_button.text = "MENU  (%s)" % menu_key()
-	if TouchInput.active:   # (touch: the buttons are the keys)
-		_use_button.text = _use_button.text.get_slice(" ", 0)
-		_menu_button.text = "MENU"
-	_prompt.visible = station != null or seat != null or cat_near or decor_near or not person.is_empty()
+	trophies_near = free and station == null and person.is_empty() and not cat_near and not decor_near and seat == null \
+		and not HostView.active() and trophies.in_reach(walker.camera.global_position, -walker.camera.global_basis.z)
+	_use_button.visible = TouchInput.active and (station != null or seat != null or cat_near or decor_near or trophies_near or not person.is_empty() or toys.busy())
+	_use_button.text = "GET UP" if toys.seat != null else "STOP" if toys.darts else "USE"
+	_menu_button.show_key(menu_key(), TouchInput.active)
+	var words := ""
+	var key := "" if TouchInput.active else use_key()
 	if station != null:
-		_prompt.text = use_key() + "   " + station_label(station.name)
+		words = station_label(station.name)
 	elif not person.is_empty():
-		_prompt.text = use_key() + "   Talk to " + CrewTalk.name_of(person["id"])
+		words = "Talk to " + CrewTalk.name_of(person["id"])
 	elif cat_near:
-		_prompt.text = use_key() + "   Pet the " + PetLooks.animal(cat.look)
+		words = "Pet the " + PetLooks.animal(cat.look)
 	elif decor_near:
-		_prompt.text = use_key() + "   Decorate your corner"
+		words = "Decorate your corner"
 	elif seat != null:
-		_prompt.text = use_key() + "   Sit down"
-	elif free and trophies != null:   # (looking at a trophy: what it's for, no key)
-		_prompt.text = trophies.looked_at(walker.camera.global_position, -walker.camera.global_basis.z)
-		_prompt.visible = _prompt.text != ""
+		words = "Sit down"
+	elif toys.seat != null and not menu_open():
+		words = "Get up"
+	elif free and trophies != null:   # (looking at a trophy: how it's earned, no key)
+		words = trophies.looked_at(walker.camera.global_position, -walker.camera.global_basis.z)
+		if trophies_near:
+			words += ("\n" if words != "" else "") + "Change the look"
+		else:
+			key = ""
+	_prompt.say(words, key)
 	_click_hint.visible = not menu_open() and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not TouchInput.active
 
 
@@ -409,21 +412,32 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_cancel") and not menu_open():
 		open_menu()
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("interact") and (station != null or seat != null or cat_near or decor_near or not person.is_empty()):
+	elif event.is_action_pressed("interact") and (station != null or seat != null or cat_near or decor_near or trophies_near or not person.is_empty()):
 		use_station()
 		get_viewport().set_input_as_handled()
 
 
-## A trader says hello as you come up to their counter (USE still opens their screen).
+## A trader says hello when you come up to their counter and look at them (USE still opens their screen). What anyone
+## says shows only while you're looking at them (0.41.46, owner: "make sure they only show up when u look at them"):
+## look away and it's gone, look back and a trader's line is there again. A new line only after you've left the counter.
 func _greet() -> void:
 	var at := String(station.name) if station != null and Traders.LIST.has(String(station.name)) else ""
-	if at == _greeted:
+	if at != "" and at != _greeted:
+		_greeted = at
+		_hello = []
+	elif _greeted != "" and at == "":
+		var counter := $Level/Stations.get_node(_greeted) as Node3D
+		if counter.global_position.distance_to(walker.global_position) > float(counter.get_meta("reach", 2.5)) + 0.8:
+			_greeted = ""
+	if _speaker != "" and not crew.looked_at(_speaker, walker.camera, 0.9):   # (a bit more room to stay than to start)
+		talk_box.hush()
+		_speaker = ""
+	if at == "" or _speaker != "" or not crew.looked_at("trader_" + at, walker.camera):
 		return
-	_greeted = at
-	if at == "" or crew.members.is_empty():
-		return
-	var said := crew.line_of("trader_" + at)
-	talk_box.say(said[0], said[1])
+	if _hello.is_empty():
+		_hello = crew.line_of("trader_" + at)
+	_speaker = "trader_" + at
+	talk_box.say(_hello[0], _hello[1])
 
 
 ## True while you're decorating your corner.
@@ -432,16 +446,17 @@ func decorating() -> bool:
 
 
 ## Opens the picker for your corner (USE by your bunk).
-func open_decor() -> void:
+func open_decor(spot := "") -> void:
 	if _decor_layer == null:
 		_decor_layer = CanvasLayer.new()
 		_decor_layer.layer = 3
 		add_child(_decor_layer)
 		decor_picker = DecorPicker.new(decor)
 		decor_picker.closed.connect(close_decor)
+		decor_picker.picked.connect(trophies.refresh)
 		_decor_layer.add_child(decor_picker)
 	decor_picker.visible = true
-	decor_picker.show_spot(decor_picker.spot)
+	decor_picker.show_spot(spot if spot != "" else decor_picker.spot)
 	walker.locked = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
@@ -459,6 +474,7 @@ func menu_open() -> bool:
 
 ## Opens the hideout menu, on `at`'s tab if it's a trader.
 func open_menu(at := "") -> void:
+	MenuHint.opened = true
 	_walk_when_owner = false
 	if free_cam != null:
 		free_cam.stop()
@@ -506,10 +522,13 @@ func use_station() -> void:
 		if not person.is_empty():
 			var said := crew.talk(person)
 			talk_box.say(said[0], said[1])
+			_speaker = person["id"]
 		elif cat_near:
 			cat.pet()
 		elif decor_near:
 			open_decor()
+		elif trophies_near:
+			open_decor("trophies")
 		elif seat != null:
 			toys.sit(seat)
 		return
@@ -866,7 +885,7 @@ func _build_boards(level: Node3D) -> void:
 		text.name = "Text"
 		text.font = HudStyle.font(30)
 		text.font_size = 30
-		text.pixel_size = 0.0065
+		text.pixel_size = 0.005 if marker.name == &"stats" else 0.0058   # (the record has more lines)
 		text.modulate = HudStyle.TAPE_INK
 		text.outline_size = 0
 		text.shaded = false

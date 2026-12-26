@@ -17,6 +17,15 @@ const FRONTLINES := "res://scenes/maps/old_bloxov.tscn"
 const MAPS := [["FRONTLINES", FRONTLINES], ["RIPTIDE", "res://scenes/maps/riptide.tscn"],
 		["THE PARK", "res://scenes/maps/park.tscn"]]
 
+
+## Which of MAPS this raid is on (-1: none of them, the tests' small map).
+static func map_index() -> int:
+	for i in MAPS.size():
+		if MAPS[i][1] == scene_path:
+			return i
+	return -1
+
+
 ## Maps with thick fog, and how far anyone can see on them (metres): players, and the AI with them (Look.add_fog).
 const FOG_END := {FRONTLINES: 100.0}
 

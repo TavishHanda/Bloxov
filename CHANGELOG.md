@@ -7,7 +7,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.41.49 (Off the steps)
+## 0.41.XX (Off the steps)
 The owner (2026-12-25): enemies no longer hang around Riptide's stairways, "but a lot of fights happen around the stairways
 because of where people stand and how they react". In 32 test raids the ship's deckhands were the ones: the only group still
 free to stop on the stairs. They spent 34% of their fights there; bosses, guards, Raiders and AI PMCs 3 to 20%.
@@ -15,6 +15,69 @@ free to stop on the stairs. They spent 34% of their fights there; bosses, guards
 - **Fighting on the stairs:** an enemy that would stop on the steps to trade shots keeps firing and walks off them instead,
   and doesn't pick a spot on them to peek out from. (Firing on the move, it misses more.)
 - They still come after you over the stairs. In the test raids, enemies' fight time spent on the stairs went from 22% to 13%.
+
+## 0.41.54 (Who's really playing)
+The owner (2026-12-25) saw few people online on the player sheet and couldn't tell whether visitors play offline or just
+leave. Approved: anonymous counts of how far they get.
+- **bloxov.com counts visitor steps:** in the hideout, started a raid (offline or online), finished one, signed in.
+  Totals only, once per page load. They show on the Cloudflare Web Analytics page as `/step/...` beside the visits, so
+  nothing new to pay for or set up. How to read them: `docs/PLAYER_HISTORY.md`.
+- Website only: the Steam and phone versions still have no analytics. The privacy page (in the game and on the site)
+  says what's counted.
+- A gameplay test that failed at random (an AI PMC on the stairs drawn into another fight) now tries again with a new one.
+
+## 0.41.51 (Kept close)
+The owner (2026-12-25): "let's increase the cache hit rate". Nothing changes in how the game plays. No net version change.
+- **The big game files can be kept by Cloudflare, close to each player:** the engine files now carry a name made from what's
+  in them, like the art packs already did, so a kept copy is always the right one and an update never mixes with an old one.
+- If a "not found" ever gets kept in the middle of an update, the page goes past it to the real file by itself.
+- The web page carries the game server's address, so the game no longer asks the site for it on every start; runs from the
+  editor don't ask either.
+
+## 0.41.47 (The trophy case)
+The owner (2026-12-25): "The trophies case looks outdated. I also want to add like new trophies for all the new stuff we
+added. Make sure people get rewarded when looking at that." The owner picked the look ("Build D I love that or make options for
+customization?") and the trophy list. No net version change: the server counts new things, nothing it says changed.
+- **A new trophy case:** steps up to a red curtain with a sign that counts your trophies. Press USE at it to change the look:
+  red, blue or green curtain, a walnut case or a steel locker, all free.
+- **16 new trophies:** Volt's, Raijin's, Ace's and Orbit's headgear, Bloxov's gold helmet, a model of each map (bronze, silver,
+  gold at 1, 10, 25 extracts), a toy soldier for each character you've unlocked (gold base at level 20), the expedition truck
+  and a calendar for daily quests (5, 25, 100). The old ones are redrawn; Bon's is now the hood he really wears.
+- **Missing trophies stand there as dark shapes:** look at one to see how it's earned and how far you are. A new one waits
+  with a NEW tag and lands with a sound when you look at it.
+- **Trophies are for good:** an expedition no longer takes away Bon's, the traders' or the workbench's.
+- Supreme's and Ming's tokens are gone from the list: those traders have one level, so they could never be earned.
+- Boss kills, extracts by map and daily quests are counted from this version on (a Bon, Volt or Raijin quest you've done counts).
+
+## 0.41.46 (Hideout tidy-up)
+The owner (2026-12-25): "make sure hideout is in tip top shape for release".
+- **Nothing stands in a wall any more:** the couch, both bookshelves, two footlockers, a plant and a lantern were partly
+  inside the concrete. The standing lights moved back to the walls.
+- **The quest and stats boards hang on the wall** either side of the shooting range, lit, straight ahead of where you start.
+- **Your room is yours:** a red door with your name over it, lanterns, plants and a mat outside, a desk and a shelf inside,
+  and about 40% more room.
+- **The hidden door opens for the crew,** so you can spot it by watching them. They take a different way each time too,
+  stopping here and there, and sit on the lounge sofas.
+- **Traders' words show only while you look at them.**
+- **A knocked lamp takes its glow along.**
+- **Pets:** the robot dog's flickering ears are fixed, and the same on the calico, rat, shepherd, fox and raccoon.
+- The plants grow out of their pots, the armory has lanterns and rugs, and the rows of black specks on the floor are gone.
+- For devs: `make_hideout.py` prints "IN A WALL" for anything it puts in a wall; the smoke test finds flickering faces on pets.
+
+## 0.41.45 (Paid in full)
+The owner (2026-12-25): nothing confirms a purchase, "i dont want people double purchasing"; the PvE / PvP button is "just
+weird"; the hideout's MENU (Tab) box "bothers me".
+- **Purchases say so.** Everything in the SHOP, stash space, unlocking a character, the workbench and the materials locker
+  now go through one card: what it is, the price and what you'll have left, then BUYING..., then a green PURCHASE COMPLETE
+  (or a red NOT BOUGHT with why). A bought skin or pet can be put on from there.
+- **No double purchases:** nothing can be pressed while the server answers, and a double click buys one thing at most.
+  Before, the stash upgrade's button turned into the next, dearer upgrade the moment you bought one.
+- **Trader goods** you buy one after another keep their quick buy; their message is green now.
+- **ONLINE / OFFLINE** is written on the top bar and in the hideout's corner, with a light. The PvE / PvP button is gone:
+  SIGN IN (GO ONLINE when this device remembers you) takes you online, and PLAY OFFLINE is under ACCOUNT.
+- **The way to the menu** in the hideout is a yellow key cap with MENU and what's in it, instead of the grey box. On touch
+  it's a yellow MENU button. **USE** matches: the key is a yellow cap by the words in the middle, and the grey box in the
+  corner is gone (touch keeps a yellow USE button).
 
 ## 0.41.44 (Field radio)
 The last custom sounds, picked by the owner by ear (2026-12-25) and cut from real recordings (`tools/bloxov_sound_recordings.py`).

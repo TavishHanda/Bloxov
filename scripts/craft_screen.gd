@@ -64,8 +64,7 @@ func _build_bench(box: VBoxContainer) -> void:
 	_next.add_theme_constant_override("separation", 6)
 	box.add_child(_next)
 	_upgrade = UiKit.menu_button("UPGRADE", func() -> void:
-		hideout.upgrade_bench()
-		refresh(), HudStyle.BRASS)
+		hideout.ask_bench_upgrade(refresh), HudStyle.BRASS)
 	_upgrade.name = "UpgradeButton"
 	box.add_child(_upgrade)
 	var spacer := Control.new()

@@ -4,9 +4,8 @@ extends Control
 ## the season's battle pass, the cosmetics shop, gem packs and the PvP stash upgrade, one tab each. Account-wide, so it
 ## needs the PvP account (the server keeps the wallet; this screen only asks it). Rewards and prices show as pixel
 ## icons (PixelIcons) and skins as pictures (tools/gen_skin_portraits.gd -> assets/textures/skins/).
-## Spending gems or tokens asks once more on the same button (store rules: the price is always on it before you buy).
+## Spending gems or tokens asks on a card with the price, which then says whether it went through (PurchaseCard, 0.41.45).
 
-const CONFIRM_TIME := 4.0
 ## Real-money gem packs are shown on GET GEMS but can't be bought until purchases exist (store rules: docs/STORE_RULES.md
 ## §5; Steam / Xsolla / phone stores, docs/context/WALLET.md). Flip when they go on sale (and wire the purchase).
 const GEM_PACKS_ON := false
@@ -44,9 +43,10 @@ var _stash: Button
 var _stash_rows: Label
 var _cover: Control
 var _cover_text: Label
-## The spend button waiting for its second press, and until when.
-var _armed: Button
-var _armed_until := 0.0
+## The buy the server hasn't answered yet ("" = none), what was last asked for, and what the stash button sells.
+var _buying := ""
+var _offered := {}
+var _stash_offer := {}
 
 
 func _init(menu: Node) -> void:
@@ -160,7 +160,8 @@ func _build_pass() -> Control:
 	hero_box.add_child(_hero_note)
 	_buy_pass = UiKit.icon_button("", "gem", UiKit.GEM_FACE, 20, 2)
 	_buy_pass.name = "BuyPass"
-	_buy_pass.pressed.connect(func() -> void: _spend(_buy_pass, "pass_buy", {}))
+	_buy_pass.pressed.connect(func() -> void: _spend("pass_buy", {},
+		{"name": "Paid battle pass", "icon": "star", "price": WalletRules.PASS_GEMS, "currency": "gem", "detail": str(WalletRules.SEASON["name"])}))
 	hero_box.add_child(_buy_pass)
 
 	var main := VBoxContainer.new()
@@ -404,7 +405,7 @@ func _build_stash() -> Control:
 	box.add_child(_stash_rows)
 	_stash = UiKit.icon_button("", "gem", UiKit.GEM_FACE, 30, 2)
 	_stash.name = "StashGems"
-	_stash.pressed.connect(func() -> void: _spend(_stash, "stash_gems", {}))
+	_stash.pressed.connect(func() -> void: _spend("stash_gems", {}, _stash_offer.duplicate()))
 	box.add_child(_stash)
 	var note := UiKit.note("THE SAME UPGRADES EARNED MONEY BUYS AT THE STASH: GEMS ONLY SKIP THE GRIND. AN EXPEDITION STARTS THE PVP STASH OVER.", HudStyle.INK_DIM, true)
 	box.add_child(note)
@@ -419,7 +420,6 @@ func show_tab(id: String) -> void:
 		if t == tab:
 			face = UiKit.GEM_BRIGHT if t == "gems" else HudStyle.FACE_HI
 		UiKit.restyle(_tab_buttons[t], face)
-	_armed = null
 	if is_inside_tree():
 		refresh()
 
@@ -428,7 +428,6 @@ func show_tab(id: String) -> void:
 
 func open(which := "") -> void:
 	visible = true
-	_armed = null
 	_page_picked = false
 	if which != "":
 		show_tab(which)
@@ -460,9 +459,13 @@ func open_skin(id: String) -> void:
 
 
 func _process(_delta: float) -> void:
-	if _armed != null and Time.get_ticks_msec() / 1000.0 > _armed_until:
-		_armed = null
-		refresh()
+	if _buying == "":
+		return
+	if not Network.main.signed_in():
+		_buying = ""
+		_card().failed("The connection dropped before the answer came. Sign in and check what you have before buying it again.")
+	elif _card().step == PurchaseCard.Step.CLOSED:   # (they stopped waiting)
+		_buying = ""
 
 
 ## Sends a wallet action to the server (it answers through Network.account_result).
@@ -471,36 +474,45 @@ func ask(action: String, fields := {}) -> void:
 		Network.main.account(action, fields)
 
 
-## A spend: the first press shows the price to confirm, the second buys.
-func _spend(button: Button, action: String, fields: Dictionary) -> void:
-	if _armed == button:
-		_armed = null
-		ask(action, fields)
-		refresh()
+## A spend: the card asks, BUY sends it, and the same card says when the server has done it (PurchaseCard). One at a
+## time: nothing else can be bought until the answer is in.
+func _spend(action: String, fields: Dictionary, what: Dictionary) -> void:
+	if _buying != "":
 		return
-	if _armed != null and is_instance_valid(_armed):
-		UiKit.set_text(_armed, str(_armed.get_meta("label", "")))
-	button.set_meta("label", UiKit.text_of(button))
-	_armed = button
-	_armed_until = Time.get_ticks_msec() / 1000.0 + CONFIRM_TIME
-	UiKit.set_text(button, "CONFIRM: SPEND %s?" % button.get_meta("price", ""))
+	what["have"] = _balance(what["currency"])
+	_card().ask(what, func() -> void:
+		if not Network.main.signed_in():
+			_card().failed("You're not signed in any more. Sign in and try again.")
+			return
+		_buying = action
+		_offered = what
+		_card().waiting()
+		ask(action, fields))
+
+
+func _card() -> PurchaseCard:
+	return hideout.purchase
+
+
+func _balance(currency: String) -> int:
+	return int(WalletRules.clean(Network.main.wallet)["gems" if currency == "gem" else "tokens"])
 
 
 func _on_result(action: String, ok: bool, data: Dictionary) -> void:
 	if not action in ["wallet", "pass_buy", "pass_claim", "shop_buy", "stash_gems", "test_gems"]:
 		return
-	if data.has("error") and action != "wallet":
+	if action in ["pass_buy", "shop_buy", "stash_gems"] and not _offered.is_empty():   # (late ones too: they stopped waiting, but it happened)
+		_buying = ""
+		if ok and not data.has("error"):
+			_card().done(_balance(_offered["currency"]), _offered)
+		else:
+			_card().failed(_error_text(str(data.get("error", ""))))
+	elif data.has("error") and action != "wallet":
 		_say(_error_text(str(data["error"])))
 	elif ok:
 		match action:
-			"pass_buy":
-				_say("Battle pass unlocked")
 			"pass_claim":
-				_say("Rewards claimed" + (": $%d to your PvP stash" % int(data["money"]) if int(data.get("money", 0)) > 0 else ""))
-			"shop_buy":
-				_say("Bought")
-			"stash_gems":
-				_say("PvP stash upgraded")
+				_say("Rewards claimed" + (": $%d to your PvP stash" % int(data["money"]) if int(data.get("money", 0)) > 0 else ""), true)
 			"wallet":
 				if int(data.get("xp_gained", 0)) > 0:
 					_say("+%d pass XP" % int(data["xp_gained"]))
@@ -508,9 +520,9 @@ func _on_result(action: String, ok: bool, data: Dictionary) -> void:
 		refresh()
 
 
-func _say(text: String) -> void:
+func _say(text: String, good := false) -> void:
 	if hideout.has_method("show_message"):
-		hideout.show_message(text)
+		hideout.show_message(text, good)
 
 
 static func _error_text(code: String) -> String:
@@ -547,9 +559,6 @@ static func _error_text(code: String) -> String:
 # --- Filling it in --------------------------------------------------------------------------------------------------
 
 func refresh() -> void:
-	if _armed != null and (not is_instance_valid(_armed) or _shop.is_ancestor_of(_armed) or _gun_shop.is_ancestor_of(_armed)
-			or _pet_shop.is_ancestor_of(_armed)):
-		_armed = null   # (the shop's cards are made again below)
 	var signed := Network.main.signed_in()
 	_cover.visible = not signed or Network.main.wallet.is_empty()
 	_cover_text.text = "Sign in to your PvP account to use the shop" if not signed else "Loading your wallet..."
@@ -579,7 +588,6 @@ func refresh() -> void:
 	_xp.text = "PASS COMPLETE" if tier >= WalletRules.TIERS else "%d / %d XP TO TIER %d" % [into, WalletRules.XP_PER_TIER, tier + 1]
 	_xp.tooltip_text = "%d XP" % int(bp["xp"])
 	_hero_note.text = "%s ENDS %s" % [WalletRules.SEASON["name"], WalletRules.SEASON["ends"]]
-	_buy_pass.set_meta("price", "%d GEMS" % WalletRules.PASS_GEMS)
 	_buy_pass.disabled = bp["paid"]
 	UiKit.set_text(_buy_pass, "PAID PASS UNLOCKED" if bp["paid"] else "UNLOCK PAID PASS · %d" % WalletRules.PASS_GEMS)
 	UiKit.set_text(_claim, "CLAIM %d REWARD%s" % [claimable, "" if claimable == 1 else "S"] if claimable > 0 else "NOTHING TO CLAIM")
@@ -593,19 +601,18 @@ func refresh() -> void:
 	_fill_shop(_pet_shop, wallet, "pet", 3)
 	var rows := int(Network.main.online_profile.get("stash_size", [8, OnlineProfile.STASH_ROWS[0]])[1])
 	var price := WalletRules.stash_gems(rows)
-	_stash.set_meta("price", "%d GEMS" % price)
+	_stash_offer = {"name": "PvP stash space", "icon": "crate", "price": price, "currency": "gem"}
 	_stash.disabled = price <= 0
 	var next_rows := rows
 	for r: int in OnlineProfile.STASH_ROWS:
 		if r > rows:
 			next_rows = r
 			break
+	_stash_offer["detail"] = "%d rows > %d rows" % [rows, next_rows]
 	_stash_rows.text = "%d ROWS NOW" % rows if price <= 0 else "%d ROWS NOW  >  %d ROWS" % [rows, next_rows]
 	UiKit.set_text(_stash, "YOUR STASH IS AT ITS BIGGEST" if price <= 0 else "+%d ROWS · %d" % [next_rows - rows, price])
 	for b: Button in [_buy_pass, _claim, _stash]:
 		UiKit.dim(b)
-	if _armed != null:
-		UiKit.set_text(_armed, "CONFIRM: SPEND %s?" % _armed.get_meta("price", ""))
 
 
 func _fill_track(bp: Dictionary, tier: int) -> void:
@@ -751,7 +758,6 @@ func _skin_card(id: String, info: Dictionary, owned: bool) -> Control:
 	var button := UiKit.icon_button("OWNED" if owned else _thousands(int(price.get("gems", price.get("tokens", 0)))), "" if owned else "gem" if gems else "token",
 		UiKit.GEM_FACE if gems else UiKit.TOKEN_TEAL, 20, 2)
 	button.name = "Buy_" + id.replace(":", "_").replace("/", "_")
-	button.set_meta("price", cost)
 	button.tooltip_text = "%s: %s" % [item["name"], "you have it" if owned else cost]
 	if owned and item.has("gun"):   # (a gun skin is put on right here)
 		var worn: bool = GunSkins.worn(Profile.characters, Characters.owned_skins()).get(item["gun"], "") == item["skin"]
@@ -766,7 +772,7 @@ func _skin_card(id: String, info: Dictionary, owned: bool) -> Control:
 	elif owned:
 		button.disabled = true
 	else:
-		button.pressed.connect(func() -> void: _spend(button, "shop_buy", {"id": id}))
+		button.pressed.connect(func() -> void: _spend("shop_buy", {"id": id}, _offer(id)))
 	UiKit.dim(button)
 	var holder := MarginContainer.new()
 	for side in ["left", "right", "bottom"]:
@@ -774,6 +780,28 @@ func _skin_card(id: String, info: Dictionary, owned: bool) -> Control:
 	holder.add_child(button)
 	lines.add_child(holder)
 	return card
+
+
+## What the purchase card shows for a skin or a pet, and its button to use it right away.
+func _offer(id: String) -> Dictionary:
+	var item: Dictionary = WalletRules.SHOP[id]
+	var price := WalletRules.price_of(id)
+	var gems := price.has("gems")
+	var out := {"name": str(item["name"]), "price": int(price["gems"] if gems else price["tokens"]), "currency": "gem" if gems else "token",
+		"texture": UiKit.portrait_texture(str(item.get("char", item.get("gun", "pet"))), str(item.get("skin", item.get("pet", ""))))}
+	if item.has("gun"):
+		out["detail"] = "%s skin" % ItemDB.display_name(item["gun"])
+		out["use"] = ["PUT IT ON", wear_gun_skin.bind(item["gun"], str(item["skin"]))]
+	elif item.has("pet"):
+		out["detail"] = "Pet for your hideout"
+		out["use"] = ["BRING IT HOME", pick_pet.bind(str(item["pet"]))]
+	else:
+		out["detail"] = "%s skin" % Characters.LIST[item["char"]]["name"]
+		out["use"] = ["SEE IT ON", func() -> void:
+			hideout.show_screen("characters")
+			hideout.character_screen.look_at_character(item["char"])
+			hideout.character_screen.pick_skin(str(item["skin"]))]
+	return out
 
 
 ## Puts a gun skin on ("" = the plain gun), saves it, and tells the server (others see it from the next raid).

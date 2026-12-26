@@ -594,7 +594,8 @@ func _state(state: Array) -> void:
 		if state[4] & Hitbox.FLAG_DEAD and not was_dead:
 			accounts.raid_over(peer, "killed")
 		elif state[4] & Hitbox.FLAG_EXTRACTED and not old_flags & Hitbox.FLAG_EXTRACTED:
-			accounts.extracted(peer, String(_in_extract.get(peer, [""])[0]))
+			accounts.extracted(peer, String(_in_extract.get(peer, [""])[0]),
+				int(matchmaker.raids.get(matchmaker.players[peer]["raid"], {}).get("map", -1)))
 	if world != null:
 		world.update_proxy(peer, state)
 	if state[4] & Hitbox.FLAG_DEAD and not was_dead:
@@ -1095,7 +1096,7 @@ func _grenade(from: Vector3, vel: Vector3) -> void:
 			_enemy_event.rpc_id(peer, ai.get_instance_id(), GRENADE_KILL, (ai as Node3D).global_position)
 			_kill_confirmed.rpc_id(peer, target)
 		if accounts != null:
-			accounts.raid_kill(peer, target, "grenade", ["grenade"]),
+			accounts.raid_kill(peer, target, "grenade", ["grenade"] + _trophy_tags(world, ai)),
 		func(victim: int, ai: Node) -> void:
 			# (what it hurt: whoever it leaves dying is the thrower's kill, as with a shot)
 			if not matchmaker.players.has(peer) or _world_of(peer) != world:
@@ -1315,7 +1316,12 @@ func _damage(attacker: int, hit: Dictionary, amount: int, attacker_pos: Vector3,
 			_kill_confirmed.rpc_id(attacker, target)
 		if accounts != null:
 			# (PvP quests are counted here, 0.31.4; with what the server saw of the kill, 0.31.15)
-			accounts.raid_kill(attacker, target, weapon, Quests.kill_tags(attacker_pos, hit["enemy"].global_position, quiet))
+			accounts.raid_kill(attacker, target, weapon, Quests.kill_tags(attacker_pos, hit["enemy"].global_position, quiet) + _trophy_tags(world, hit["enemy"]))
+
+
+## Bloxov counts as a player like every AI PMC, so his trophy needs its own mark on the kill (0.41.47, TrophyList).
+func _trophy_tags(world: RaidWorld, ai: Node) -> Array:
+	return [TrophyList.BLOXOV_TAG] if world != null and world.bot_name_of(ai) == BotNames.BLOXOV else []
 
 
 ## What a kill counts as for quests and the player's record: `target` (the AI's scene name), or "player" for an AI PMC
@@ -2295,6 +2301,7 @@ func _account_result(action: String, ok: bool, data: Dictionary) -> void:
 			Characters.set_owned(wallet["owned"])
 	if ok and data.get("username") is String and data.get("profile") is Dictionary:
 		account_name = data["username"]
+		VisitSteps.reach(VisitSteps.SIGNED_IN)
 		online_profile = data["profile"]
 		if data.get("token") is String:
 			_token = data["token"]

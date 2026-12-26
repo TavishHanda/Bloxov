@@ -53,7 +53,8 @@ deleted, without your username, as purchases are money records. ONLINE > PvP ACC
 DOWNLOAD MY PvP DATA gives you all of it as a file.
 
 On bloxov.com only: Cloudflare Web Analytics counts visits to the page (which page, browser, country, how fast it
-loaded). It uses no cookies and keeps nothing that identifies you. The phone and computer versions don't have it.
+loaded) and how many visitors reach the hideout, start a raid, finish one and sign in. These are only totals: it uses
+no cookies and keeps nothing that identifies you. The phone and computer versions don't have it.
 
 No ads, no tracking across other sites or apps, and nothing is sold. The server is hosted by Heroku.
 

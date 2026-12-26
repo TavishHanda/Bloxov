@@ -47,6 +47,7 @@ const BUILD := {
 	"raccoon": {"leg": 0.13, "half": 0.115, "size": 1.25, "tail": 0.095, "sit": 0.3, "animal": "raccoon"},
 	"robot": {"leg": 0.24, "half": 0.1, "size": 1.4, "tail": 0.07, "sit": 0.5, "animal": "robot dog"},
 }
+## (0.41.46: two boxes of different colours must never end in the same plane, or the two flicker: the smoke test checks.)
 const PUPIL := Color(0.09, 0.08, 0.07)
 const WHITE := Color(0.95, 0.92, 0.86)
 
@@ -194,10 +195,10 @@ static func _cat(m: Model, c: Dictionary) -> void:
 			m.box(m.body, Vector3(0.05, 0.186, 0.05), Vector3(0.0, 0.0, 0.2), mark)
 		"calico":
 			var dark: Color = c["dark"]
-			m.box(m.body, Vector3(0.12, 0.11, 0.15), Vector3(-0.039, 0.04, -0.1), mark)
+			m.box(m.body, Vector3(0.12, 0.11, 0.15), Vector3(-0.039, 0.042, -0.1), mark)
 			m.box(m.body, Vector3(0.12, 0.13, 0.13), Vector3(0.039, 0.03, 0.03), dark)
 			m.box(m.body, Vector3(0.13, 0.12, 0.12), Vector3(-0.034, 0.034, 0.174), dark)
-			m.box(m.body, Vector3(0.1, 0.09, 0.09), Vector3(0.049, 0.049, 0.16), mark)
+			m.box(m.body, Vector3(0.1, 0.09, 0.09), Vector3(0.049, 0.051, 0.16), mark)
 		"siamese":
 			m.box(m.body, Vector3(0.12, 0.012, 0.36), Vector3(0.0, 0.088, 0.04), fur.lerp(mark, 0.3))
 		"starfall":
@@ -260,14 +261,14 @@ static func _rat(m: Model, c: Dictionary) -> void:
 	m.box(m.body, Vector3(0.17, 0.15, 0.3), Vector3(0.0, 0.0, 0.03), fur)
 	m.box(m.body, Vector3(0.15, 0.13, 0.1), Vector3(0.0, -0.005, -0.15), fur)
 	m.box(m.body, Vector3(0.13, 0.03, 0.34), Vector3(0.0, -0.066, 0.0), c["pale"])
-	m.box(m.body, Vector3(0.09, 0.012, 0.3), Vector3(0.0, 0.076, 0.03), c["mark"])
+	m.box(m.body, Vector3(0.09, 0.012, 0.304), Vector3(0.0, 0.076, 0.03), c["mark"])
 	_legs(m, 0.07, 0.055, -0.03, -0.13, 0.13, 0.045, fur, c["inner"], 0.02)
 	m.head = m.joint(m.body, Vector3(0.0, 0.01, -0.19), "Head")
 	m.box(m.head, Vector3(0.13, 0.115, 0.11), Vector3(0.0, 0.03, -0.04), fur)
 	m.box(m.head, Vector3(0.09, 0.075, 0.06), Vector3(0.0, 0.012, -0.12), fur)
 	m.box(m.head, Vector3(0.055, 0.05, 0.045), Vector3(0.0, 0.004, -0.165), c["pale"])
 	m.box(m.head, Vector3(0.026, 0.022, 0.016), Vector3(0.0, 0.02, -0.192), c["inner"])
-	m.box(m.head, Vector3(0.02, 0.022, 0.008), Vector3(0.0, -0.024, -0.184), WHITE)
+	m.box(m.head, Vector3(0.02, 0.022, 0.008), Vector3(0.0, -0.024, -0.186), WHITE)
 	for s: float in [-1.0, 1.0]:
 		var ear := m.joint(m.head, Vector3(s * 0.065, 0.085, -0.02), "Ear")
 		ear.rotation.z = s * -0.35
@@ -300,7 +301,7 @@ static func _dog(m: Model, c: Dictionary) -> void:
 	m.box(m.head, Vector3(0.095, 0.075, 0.14), Vector3(0.0, 0.05, -0.17), mark)         # (long dark snout)
 	m.box(m.head, Vector3(0.08, 0.022, 0.12), Vector3(0.0, 0.01, -0.165), c["pale"])
 	m.box(m.head, Vector3(0.042, 0.032, 0.02), Vector3(0.0, 0.078, -0.245), c["inner"])
-	m.pair(m.head, Vector3(0.03, 0.012, 0.01), Vector3(0.045, 0.125, -0.116), c["pale"]) # (brows)
+	m.pair(m.head, Vector3(0.03, 0.012, 0.01), Vector3(0.047, 0.125, -0.116), c["pale"]) # (brows)
 	for s: float in [-1.0, 1.0]:
 		var ear := m.joint(m.head, Vector3(s * 0.056, 0.16, -0.02), "Ear")
 		ear.rotation.z = s * -0.08
@@ -318,7 +319,7 @@ static func _fox(m: Model, c: Dictionary) -> void:
 	var mark: Color = c["mark"]
 	var pale: Color = c["pale"]
 	m.box(m.body, Vector3(0.17, 0.17, 0.46), Vector3.ZERO, fur)
-	m.box(m.body, Vector3(0.13, 0.12, 0.05), Vector3(0.0, -0.025, -0.215), pale)
+	m.box(m.body, Vector3(0.13, 0.12, 0.05), Vector3(0.0, -0.023, -0.215), pale)
 	m.box(m.body, Vector3(0.11, 0.03, 0.34), Vector3(0.0, -0.075, -0.03), pale)
 	_legs(m, 0.19, 0.055, -0.05, -0.17, 0.17, 0.05, mark, mark)
 	m.pair(m.body, Vector3(0.05, 0.1, 0.1), Vector3(0.066, -0.045, 0.17), fur)
@@ -353,8 +354,8 @@ static func _raccoon(m: Model, c: Dictionary) -> void:
 	m.box(m.head, Vector3(0.2, 0.15, 0.13), Vector3(0.0, 0.05, -0.05), fur)
 	m.box(m.head, Vector3(0.204, 0.022, 0.134), Vector3(0.0, 0.092, -0.051), pale)      # (white brows over the mask)
 	m.box(m.head, Vector3(0.206, 0.048, 0.136), Vector3(0.0, 0.056, -0.052), mark)
-	m.box(m.head, Vector3(0.202, 0.03, 0.132), Vector3(0.0, 0.016, -0.051), pale)
-	m.box(m.head, Vector3(0.024, 0.05, 0.142), Vector3(0.0, 0.1, -0.05), mark)          # (the stripe up its brow)
+	m.box(m.head, Vector3(0.202, 0.03, 0.136), Vector3(0.0, 0.016, -0.0515), pale)
+	m.box(m.head, Vector3(0.024, 0.05, 0.142), Vector3(0.0, 0.102, -0.05), mark)          # (the stripe up its brow)
 	m.box(m.head, Vector3(0.08, 0.055, 0.075), Vector3(0.0, 0.012, -0.145), pale)
 	m.box(m.head, Vector3(0.036, 0.028, 0.02), Vector3(0.0, 0.034, -0.186), c["inner"])
 	for s: float in [-1.0, 1.0]:
@@ -401,7 +402,7 @@ static func _robot(m: Model, c: Dictionary) -> void:
 	m.box(m.head, Vector3(0.112, 0.012, 0.092), Vector3(0.0, 0.026, -0.165), dark)
 	m.box(m.head, Vector3(0.036, 0.022, 0.012), Vector3(0.0, 0.052, -0.212), dark)
 	m.pair(m.head, Vector3(0.022, 0.1, 0.05), Vector3(0.09, 0.175, 0.0), dark)          # (ears: two fins)
-	m.pair(m.head, Vector3(0.024, 0.02, 0.052), Vector3(0.09, 0.215, 0.0), light, 2.0)
+	m.pair(m.head, Vector3(0.024, 0.02, 0.052), Vector3(0.09, 0.219, 0.0), light, 2.0)   # (0.41.46: its top was level with the fin's, so they flickered)
 	_eyes(m, 0.045, 0.092, -0.142, Vector2(0.056, 0.028), light, light, Vector2.ZERO, 2.5)
 	_tail(m, Vector3(0.0, 0.07, 0.24), 0.07, [0.03, 0.024, 0.018, 0.028], [dark, metal, dark, light])
 	m.box(m.tail[3], Vector3(0.034, 0.034, 0.034), Vector3(0.0, 0.0, 0.06), light, 2.5)

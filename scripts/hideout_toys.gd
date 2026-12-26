@@ -309,6 +309,7 @@ func _update_dark(delta: float) -> void:
 	_off = move_toward(_off, 0.0 if lights_on else 1.0, LIGHTS_FADE * delta)
 	if environment != null:
 		environment.ambient_light_energy = lerpf(LIGHTS_ON_ENERGY, LIGHTS_OFF_ENERGY, _off) * flicker
+		environment.background_energy_multiplier = environment.ambient_light_energy / LIGHTS_ON_ENERGY   # (seen through hairline cracks: as dark as the floor)
 	if _lamp_glow != null:   # (the glow round the bulbs and lanterns goes with the lights)
 		_lamp_glow.call(&"set_lights", (1.0 - _off) * minf(flicker, 1.0) if _off > 0.0 or flicker != 1.0 else 1.0)
 	var on := _off > 0.01

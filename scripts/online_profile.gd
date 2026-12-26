@@ -117,7 +117,7 @@ static func clean(data: Variant) -> Dictionary:
 	out["stash_size"] = [STASH_WIDTH, int(size[1])]
 	var stats := {}
 	var given = data.get("stats")
-	for key in STATS:
+	for key: String in STATS + TrophyList.STATS:
 		stats[key] = maxi(int(given.get(key, 0)), 0) if given is Dictionary and (given.get(key) is int or given.get(key) is float) else 0
 	out["stats"] = stats
 	out["characters"] = Characters.clean(data.get("characters"))
@@ -299,10 +299,14 @@ static func entries(profile: Dictionary) -> Array:
 ## A PvP raid ended with an extract: the kills the server counted ([[target, weapon, tags], ...]), the places searched
 ## (`marks`), the extract (`at`, its node name) and the loot brought out move the open quests, and a finished one pays
 ## its reward (the server's Quests.raid_ended).
-static func raid_quests(profile: Dictionary, kills: Array, loot_value: int, marks: Array = [], at := "", day := -1) -> void:
+static func raid_quests(profile: Dictionary, kills: Array, loot_value: int, marks: Array = [], at := "", day := -1, map := -1) -> void:
 	# The day's quests (0.41.39): the day the raid started.
 	var daily := Quests.daily_state(profile.get("daily"), day if day >= 0 else Quests.today())
-	profile["money"] = int(profile.get("money", 0)) + int(Quests.daily_extracted(daily, kills, marks, loot_value, at)[0])
+	var daily_result := Quests.daily_extracted(daily, kills, marks, loot_value, at)
+	profile["money"] = int(profile.get("money", 0)) + int(daily_result[0])
+	if not profile.get("stats") is Dictionary:
+		profile["stats"] = {}
+	TrophyList.count_raid(profile["stats"], kills, map, (daily_result[1] as Array).size())
 	profile["daily"] = daily
 	if not profile.get("quest_progress") is Dictionary:
 		profile["quest_progress"] = {}

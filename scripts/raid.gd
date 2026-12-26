@@ -40,6 +40,7 @@ func _ready() -> void:
 	player.health.died.connect(_on_player_died)
 	_set_leave_warning(true)
 	Quests.raid_started()
+	VisitSteps.reach(VisitSteps.RAID_ONLINE if Network.main.in_online_raid() else VisitSteps.RAID_OFFLINE)
 	_kit_worth = OnlineProfile.worth(Profile.capture_inventory(player.inventory))
 	_solo = not Network.main.in_online_raid() and Profile.mode == Profile.SOLO
 	var back: Dictionary = Network.main.raid_return if Network.main.in_online_raid() else SoloRaid.returning
@@ -240,12 +241,13 @@ func gained() -> int:
 
 
 func _finish() -> void:
+	VisitSteps.reach(VisitSteps.RAID_FINISHED)
 	if _solo:
 		SoloRaid.clear()   # (before the profile is saved: what we carry must never be in both)
 	_set_leave_warning(false)
 	_tally_loot()
 	_character_ended()
-	Quests.raid_ended(result == "extracted", gained(), extract_used_id)
+	Quests.raid_ended(result == "extracted", gained(), extract_used_id, RaidMap.map_index())
 	_save_to_profile()
 	ended.emit(result)
 
