@@ -3562,94 +3562,157 @@ metadata/place = "School"
 [node name="Door84" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -137, 6.447, -148.525)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
 metadata/place = "BigHouse1"
 
 [node name="Door85" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -137, 6.447, -143.375)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
+metadata/place = "BigHouse1"
+
+[node name="DoorFrame1" parent="Doors" instance=ExtResource("7_swing_door")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -141, 6.447, -146.5)
+size = Vector2(2, 2.4)
+look = "house_oak"
+broken = "gone"
 metadata/place = "BigHouse1"
 
 [node name="Door86" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -133, 6.447, -146.5)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
 metadata/place = "BigHouse1"
 
 [node name="Door87" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -137, 9.447, -148.525)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
+metadata/place = "BigHouse1"
+
+[node name="DoorFrame2" parent="Doors" instance=ExtResource("7_swing_door")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -137, 9.447, -143.375)
+size = Vector2(2, 2.4)
+look = "house_oak"
+broken = "gone"
 metadata/place = "BigHouse1"
 
 [node name="Door88" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -141, 9.447, -146.5)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
 broken = "fallen"
 metadata/place = "BigHouse1"
 
 [node name="Door89" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -133, 9.447, -146.5)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
 metadata/place = "BigHouse1"
 
 [node name="Door90" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -99.5, 5.102, -134.775)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
 metadata/place = "BigHouse2"
 
 [node name="Door91" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -99.5, 5.102, -130.125)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
+metadata/place = "BigHouse2"
+
+[node name="DoorFrame3" parent="Doors" instance=ExtResource("7_swing_door")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -103.25, 5.102, -133)
+size = Vector2(2, 2.4)
+look = "house_oak"
+broken = "gone"
+metadata/place = "BigHouse2"
+
+[node name="DoorFrame4" parent="Doors" instance=ExtResource("7_swing_door")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -95.75, 5.102, -133)
+size = Vector2(2, 2.4)
+look = "house_oak"
+broken = "gone"
+metadata/place = "BigHouse2"
+
+[node name="DoorFrame5" parent="Doors" instance=ExtResource("7_swing_door")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -99.5, 8.102, -134.775)
+size = Vector2(2, 2.4)
+look = "house_oak"
+broken = "gone"
 metadata/place = "BigHouse2"
 
 [node name="Door92" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -99.5, 8.102, -130.125)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
 metadata/place = "BigHouse2"
 
 [node name="Door93" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -103.25, 8.102, -133)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
 metadata/place = "BigHouse2"
 
 [node name="Door94" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -95.75, 8.102, -133)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
 broken = "fallen"
 metadata/place = "BigHouse2"
+
+[node name="DoorFrame6" parent="Doors" instance=ExtResource("7_swing_door")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -67.5, 3.583, -138.775)
+size = Vector2(2, 2.4)
+look = "house_oak"
+broken = "gone"
+metadata/place = "BigHouse3"
 
 [node name="Door95" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -67.5, 3.583, -134.125)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
 metadata/place = "BigHouse3"
 
 [node name="Door96" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -71.25, 3.583, -137)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
+metadata/place = "BigHouse3"
+
+[node name="DoorFrame7" parent="Doors" instance=ExtResource("7_swing_door")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -63.75, 3.583, -137)
+size = Vector2(2, 2.4)
+look = "house_oak"
+broken = "gone"
 metadata/place = "BigHouse3"
 
 [node name="Door97" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -67.5, 6.583, -138.775)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
 broken = "fallen"
+metadata/place = "BigHouse3"
+
+[node name="DoorFrame8" parent="Doors" instance=ExtResource("7_swing_door")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -67.5, 6.583, -134.125)
+size = Vector2(2, 2.4)
+look = "house_oak"
+broken = "gone"
+metadata/place = "BigHouse3"
+
+[node name="DoorFrame9" parent="Doors" instance=ExtResource("7_swing_door")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -71.25, 6.583, -137)
+size = Vector2(2, 2.4)
+look = "house_oak"
+broken = "gone"
 metadata/place = "BigHouse3"
 
 [node name="Door98" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -63.75, 6.583, -137)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
 metadata/place = "BigHouse3"
 
 [node name="Door99" parent="Doors" instance=ExtResource("7_swing_door")]
@@ -3667,37 +3730,51 @@ metadata/place = "Church"
 [node name="Door101" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 143, 0.624, -144.775)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_green"
 metadata/place = "Farmhouse"
 
 [node name="Door102" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 143, 0.624, -140.125)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_green"
 metadata/place = "Farmhouse"
 
 [node name="Door103" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 139, 0.624, -143)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_green"
 metadata/place = "Farmhouse"
 
 [node name="Door104" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 147, 0.624, -143)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_green"
 metadata/place = "Farmhouse"
 
 [node name="Door105" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 143, 3.624, -144.775)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_green"
+metadata/place = "Farmhouse"
+
+[node name="DoorFrame10" parent="Doors" instance=ExtResource("7_swing_door")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 143, 3.624, -140.125)
+size = Vector2(2, 2.4)
+look = "house_green"
+broken = "gone"
+metadata/place = "Farmhouse"
+
+[node name="DoorFrame11" parent="Doors" instance=ExtResource("7_swing_door")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 139, 3.624, -143)
+size = Vector2(2, 2.4)
+look = "house_green"
+broken = "gone"
 metadata/place = "Farmhouse"
 
 [node name="Door106" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 147, 3.624, -143)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_green"
 broken = "fallen"
 metadata/place = "Farmhouse"
 
@@ -3710,112 +3787,126 @@ metadata/place = "TrainStation"
 [node name="Door108" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 27, -0.127, 96.375)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
 broken = "fallen"
 metadata/place = "OldHouse1"
 
 [node name="Door109" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, -0.127, 94)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
 metadata/place = "OldHouse1"
 
 [node name="Door110" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30, -0.127, 94)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
+metadata/place = "OldHouse1"
+
+[node name="DoorFrame12" parent="Doors" instance=ExtResource("7_swing_door")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 27, 2.873, 96.375)
+size = Vector2(2, 2.4)
+look = "house_oak"
+broken = "gone"
 metadata/place = "OldHouse1"
 
 [node name="Door111" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 2.873, 94)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
 metadata/place = "OldHouse1"
 
 [node name="Door112" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30, 2.873, 94)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
 metadata/place = "OldHouse1"
 
 [node name="Door113" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -5, 0.615, 103.625)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
 metadata/place = "OldHouse6"
 
 [node name="Door114" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -5, 0.615, 108.375)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
 metadata/place = "OldHouse6"
 
 [node name="Door115" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0.615, 106)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
 metadata/place = "OldHouse6"
 
 [node name="Door116" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0.615, 106)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
 metadata/place = "OldHouse6"
 
 [node name="Door117" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -21, 1.528, 144.375)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
 metadata/place = "OldHouse7"
 
 [node name="Door118" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24, 1.528, 142)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
 metadata/place = "OldHouse7"
 
 [node name="Door119" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18, 1.528, 142)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
 metadata/place = "OldHouse7"
 
 [node name="Door120" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -21, 4.528, 144.375)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
 broken = "fallen"
 metadata/place = "OldHouse7"
 
 [node name="Door121" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24, 4.528, 142)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
 metadata/place = "OldHouse7"
 
 [node name="Door122" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18, 4.528, 142)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
 metadata/place = "OldHouse7"
 
 [node name="Door123" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 45, 3.831, 143.625)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
+metadata/place = "OldHouse8"
+
+[node name="DoorFrame13" parent="Doors" instance=ExtResource("7_swing_door")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 45, 3.831, 148.375)
+size = Vector2(2, 2.4)
+look = "house_oak"
+broken = "gone"
 metadata/place = "OldHouse8"
 
 [node name="Door124" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42, 3.831, 146)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
 broken = "hanging"
 metadata/place = "OldHouse8"
 
 [node name="Door125" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 48, 3.831, 146)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
 metadata/place = "OldHouse8"
 
 [node name="Door126" parent="Doors" instance=ExtResource("7_swing_door")]
