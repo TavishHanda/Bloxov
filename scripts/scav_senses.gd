@@ -527,11 +527,34 @@ func _update_glint() -> void:
 		_glint.scale = Vector3.ONE * size
 
 
+## A clear line from its eyes to its target's. Once it knows someone's about, from either edge of its head and shoulders
+## too (0.41.74, owner: "I just fully walked up to him ... and he just did not react at all"): half out past a corner, you
+## saw it but the middle of its head was behind the wall, so it never saw you. (Exactly fair: from your eyes that same
+## edge of it is in view.) Unaware, it's as before.
+const EDGES: Array[Vector2] = [Vector2(0.2, 1.65), Vector2(-0.2, 1.65), Vector2(0.28, 1.2), Vector2(-0.28, 1.2)]
+## Where on its body that line starts (from its feet).
+var _eye_from := Vector3(0, 1.65, 0)
+
+
 func _has_line_of_sight() -> bool:
+	_eye_from = Vector3(0, 1.65, 0)
 	if _target == null:
 		return false
-	var eyes := global_position + Vector3(0, 1.65, 0)
-	var query := PhysicsRayQueryParameters3D.create(eyes, _target.eye_position(), 1 | Door.LAYER, [get_rid()])
+	if _clear_to_target(_eye_from):
+		return true
+	if state in [State.IDLE, State.DEAD] and _wary_left <= 0.0:
+		return false
+	var right := _flat(_target.global_position - global_position).normalized().cross(Vector3.UP)
+	for edge in EDGES:
+		var from := right * edge.x + Vector3(0, edge.y, 0)
+		if _clear_to_target(from):
+			_eye_from = from
+			return true
+	return false
+
+
+func _clear_to_target(from: Vector3) -> bool:
+	var query := PhysicsRayQueryParameters3D.create(global_position + from, _target.eye_position(), 1 | Door.LAYER, [get_rid()])
 	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
