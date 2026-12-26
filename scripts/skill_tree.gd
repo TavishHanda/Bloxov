@@ -1,7 +1,7 @@
 class_name SkillTree
 extends Control
 ## The upgrade points as a skill tree in its own menu (owner 2026-11-20: "the traits screen to kinda be like a skill
-## tree in its own menu"), opened from the CHARACTERS screen (CharacterScreen.open_tree). Remade in 0.41.65 (owner:
+## tree in its own menu"), opened from the CHARACTERS screen (CharacterScreen.open_tree). Remade in 0.41.66 (owner:
 ## "looks so bad", more modern): the character stands at the bottom and three glowing branches grow out of them, each in
 ## its own colour. Left and right are the two upsides (12 small steps of +1% leading up to the skill's picture), the
 ## middle is the passive (three big ranks: 1 free, 2 and 3 for 3 points each). Pressing any of it picks that skill, and

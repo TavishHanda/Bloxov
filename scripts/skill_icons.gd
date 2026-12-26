@@ -1,6 +1,6 @@
 class_name SkillIcons
 extends RefCounted
-## The skill tree's pictures (0.41.65): one per upside stat and per passive, drawn as 16 x 16 pixel shapes in white and
+## The skill tree's pictures (0.41.66): one per upside stat and per passive, drawn as 16 x 16 pixel shapes in white and
 ## grey so the tree can tint each one in its branch's colour ("#" = full, "+" = shaded, "." = see-through).
 
 const SIZE := 16
