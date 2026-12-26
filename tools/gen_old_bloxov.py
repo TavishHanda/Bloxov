@@ -922,7 +922,11 @@ def _wall(a0, a1, y0, h, colour, openings, put):
 DOOR_LOOKS = {"GasStationTown": "metal", "GasStation": "metal", "Shops": "metal", "Grocery": "metal",
               "GunStore": "metal", "Diner": "metal", "TrainStation": "metal", "Depot": "metal",
               "Police": "office", "Bank": "office", "TownHall": "office", "Offices": "office", "Pharmacy": "office",
-              "School": "school", "Cabin": "plank", "Barn": "plank", "Shed": "plank"}
+              "School": "school", "Cabin": "plank", "Barn": "plank", "Shed": "plank",
+              # (owner's pick, 2026-12-26: dark oak in the houses, green in the farmhouse: make_house_doors.py)
+              "BigHouse": "house_oak", "OldHouse": "house_oak", "RoadHouse": "house_oak", "Farmhouse": "house_green"}
+# These looks come with a wooden frame round the doorway (scripts/door.gd), so their doorless doorways get one too.
+FRAMED_LOOKS = ("house_oak", "house_green")
 DOOR_DEFAULT = "wood"
 # School doors (owner, 2026-10-13: the navy-and-oak door and a plain oak one, each where it makes sense): navy on the
 # pupils' rooms, plain oak on the staff and quiet rooms. Rooms (floor, i, j) are 10 x 8 m from map (8, 50).
@@ -944,19 +948,29 @@ def inner_door(x, y, z, yaw, place):
     (smashed in). Doorways that already have a key door get none (see write_scene)."""
     # Round 3 (owner: "not every doorway needs a door"): some doorways have none, some a wrecked one (lying on the
     # floor or hanging off a hinge: scripts/door.gd `broken`), the rest work. Fixed per doorway (seeded by its place).
+    look = DOOR_LOOKS.get(re.sub(r"\d+$", "", place), DOOR_DEFAULT)
+    if place == "School":
+        look = school_door_look(x, y, z, yaw)
+
+    def just_the_frame():
+        """No door here: a framed doorway still has its frame. Named apart, so the doors keep their numbers (online,
+        a door goes by its node's name)."""
+        if look in FRAMED_LOOKS:
+            k = sum(1 for m in markers if m[1].startswith("DoorFrame")) + 1
+            markers.append(("Doors", f"DoorFrame{k}", x, y, z, {"yaw": yaw, "width": INNER_DOOR_W, "place": place,
+                                                                "look": look, "broken": "gone"}))
     fate = random.Random(f"door{x:.1f},{y:.1f},{z:.1f}").random()
     if fate < DOOR_FATES["gone"]:
+        just_the_frame()
         return
     broken = "fallen" if fate < DOOR_FATES["fallen"] else "hanging" if fate < DOOR_FATES["hanging"] else ""
     hx0, hz0, hx1, hz1 = BUNKER_HOLE
     if broken and y < 1.0 and hx0 - 1 < x < hx1 + 1 and hz0 - 3 < z < hz1 + 3:
         broken = ""   # (owner: a wrecked leaf would lie on the bunker ramp's ghost runner, floating over the hole)
     if broken == "hanging" and place.startswith("BigHouse"):
+        just_the_frame()
         return   # (round 11, owner: a door hanging off its hinge across the hall read as a rail blocking the way in)
-    n = sum(1 for m in markers if m[0] == "Doors") + 1
-    look = DOOR_LOOKS.get(re.sub(r"\d+$", "", place), DOOR_DEFAULT)
-    if place == "School":
-        look = school_door_look(x, y, z, yaw)
+    n = sum(1 for m in markers if m[0] == "Doors" and not m[1].startswith("DoorFrame")) + 1
     markers.append(("Doors", f"Door{n}", x, y, z, {"yaw": yaw, "width": INNER_DOOR_W, "place": place, "look": look,
                                                    "broken": broken}))
 

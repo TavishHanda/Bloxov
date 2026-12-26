@@ -1,7 +1,7 @@
 extends SceneTree
 ## Renders loading screen pictures (0.40.26): one map, a few camera spots, with the map's own look (its `look` meta).
 ##   xvfb-run -a godot --rendering-driver opengl3 -s tools/render_loading.gd -- map=res://scenes/maps/riptide.tscn out=/tmp/ld shots="a,ex,ey,ez,ax,ay,az,fov;b,..."
-## Writes <out>-<name>.png at 2560x1440 (world metres; the park's layout metres are world + 180). (0.41.69, owner: the
+## Writes <out>-<name>.png at 2560x1440 (world metres; the park's layout metres are world + 180). (0.41.73, owner: the
 ## pictures looked like 240p) Drawn at 3840x2160 with 4x MSAA on the HIGH graphics setting, then shrunk, so thin rails and far edges don't break into
 ## jagged dots. Needs a screen that big: xvfb-run -s "-screen 0 3840x2160x24" ... Then save each as a .jpg (quality 95)
 ## over assets/textures/loading_<map>.jpg (frontlines = battlegrounds); their .import files store them lossy (0.85)
