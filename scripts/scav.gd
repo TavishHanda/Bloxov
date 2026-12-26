@@ -329,7 +329,7 @@ func _update_tuck(delta: float) -> void:
 	if _tuck_check_left <= 0.0:
 		_tuck_check_left = 0.1
 		var camera := get_viewport().get_camera_3d()
-		_tuck = (body_pose.tuck_for_wall(get_rid()) if camera != null
+		_tuck = (body_pose.tuck_for_wall(get_rid(), RemotePlayer.WALL_MASK) if camera != null
 			and camera.global_position.distance_to(global_position) < TUCK_SEEN else 0.0)
 	body_pose.tuck = move_toward(body_pose.tuck, _tuck, delta * 6.0)
 

@@ -35,6 +35,8 @@ const STEP_RANGE_CROUCH := 6.0
 const STEP_UNIT_SIZE := 6.0
 const STEP_DB_WALK := 3.0
 const STEP_DB_SPRINT := 6.0
+## What a held gun is pulled in for (BodyPose.tuck_for_wall): what stops players (Player collision_mask, without other bodies).
+const WALL_MASK := 1 | Door.LAYER | BoxMap.BARS_LAYER | BoxMap.WINDOW_LAYER | BoxMap.PROPS_LAYER
 
 @onready var model: Node3D = $Model
 @onready var gun_model: Node3D = $Model/Gun
@@ -437,7 +439,7 @@ func _pose(pitch: float, flags: int, speed: float, delta: float) -> void:
 	pose.armed = flags & FLAG_ARMED != 0 and pose.climb < 0.5
 	var tuck := 0.0
 	if pose.armed and _prone < 0.5 and _downed < 0.5 and _down < 0.5:
-		tuck = pose.tuck_for_wall(get_rid())
+		tuck = pose.tuck_for_wall(get_rid(), WALL_MASK)
 	pose.tuck = move_toward(pose.tuck, tuck, delta * 6.0)
 	pose.speed = speed if _down < 0.5 else 0.0
 	pose.update(delta)
