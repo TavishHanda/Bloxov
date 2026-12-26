@@ -6,7 +6,7 @@ extends Node
 ## tone indoors. Everything fades smoothly as you move; it all goes through the Ambience bus.
 
 ## The background noise of a raid (0.40.77, owner): steady open air, fainter indoors. The Ambience slider mutes it.
-## Since 0.41.101 it and WIND are recordings of wind in trees (tools/make_wind.py).
+## Since 0.41.103 it and WIND are recordings of wind in trees (tools/make_wind.py).
 const RAID_AIR := preload("res://audio/ambience/raid_air.wav")
 const WIND := preload("res://audio/ambience/wind.wav")
 const WOODS := preload("res://audio/ambience/woods.wav")
