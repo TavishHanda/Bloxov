@@ -7,7 +7,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.41.98 (In step)
+## 0.41.104 (In step)
 The owner (2026-12-26): the footsteps made it sound "like you're running so fast", and didn't match the gun moving.
 No net version change. How fast you move is unchanged.
 - **One rhythm.** Your own footstep, the gun or fists swinging and the camera's small dip now run on the same step, and the
@@ -15,6 +15,17 @@ No net version change. How fast you move is unchanged.
 - **The pace in between.** Steps a second: walking 2.1 to 1.6, sprinting 2.7 to 2.2, crouched 2.0 to 1.4. The gun's swing
   is quicker than before to meet them. The hideout uses the same pace.
 - What other players and the AI hear (how often and how far) is unchanged.
+
+## 0.41.101 (Green meadow)
+The owner (2026-12-26), on Frontlines' grass and dirt: "they're like throwing me off"; picked B, "green meadow", from three looks
+rendered in the map. Looks only: no net version change, nothing moved.
+- **New grass, earth, mud, ash and gravel** (`art_source/scripts/make_ground.py`): soft clumps with small blades and pebbles instead of
+  random single squares, in tiles twice as big (4 m). The grass drifts from cool to warm green over the map.
+- **Dirt paths have ragged edges** with grass reaching over them, instead of a straight band, and are less orange (`ground.gdshader`).
+- **Tufts match the ground they stand on** (they were brown on green) and grow in small clumps (`scripts/grass_tufts.gd`).
+- **Fixed: fine stripes on sunlit ground, on every map.** The sun's shadows were catching on the ground itself (`main.tscn`,
+  the Sun's `shadow_normal_bias` 2 -> 4).
+- Same draw calls, about 0.4% more triangles in the views measured.
 
 ## 0.41.96 (Front door)
 The owner (2026-12-26): Google's test of bloxov.com works now, but the picture was mostly a red box saying the game didn't load.

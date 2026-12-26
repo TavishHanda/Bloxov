@@ -745,7 +745,7 @@ func _section_stealth() -> void:
 	Input.action_press("move_forward")
 	await create_timer(1.5).timeout
 	_check(not noises.is_empty() and noises.max() == player.walk_noise, "walking footsteps make noise (%d steps)" % noises.size())
-	# 0.41.98: your own step plays as the gun hits the bottom of its swing, one swing per step.
+	# 0.41.104: your own step plays as the gun hits the bottom of its swing, one swing per step.
 	var heard: int = player.steps_heard
 	var off := 0.0
 	var moved := 0.0
