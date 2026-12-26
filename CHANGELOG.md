@@ -15,6 +15,12 @@ itself is unchanged. No net version change.
 - **Crawlers are told to leave the game's files alone** (`robots.txt`): the packs, the engine and the version file.
 - When the game's files don't arrive, players now read what to do instead of a bare "Failed to fetch".
 
+## 0.41.90 (Duck with Ctrl)
+The owner (2026-12-26): "make control the default crouch button" on the Steam version. No net version change.
+- **Computer version:** crouch is now **Ctrl** by default (it was C), and RESET KEYS gives Ctrl. Saved settings that still
+  had C move to Ctrl once; any other key you picked stays, and you can put C back in OPTIONS.
+- **Browser:** still C, because Ctrl + W closes the tab.
+
 ## 0.41.89 (Travel light)
 The owner (2026-12-26) got "Something went wrong" from Google's Search Console when testing bloxov.com. The website only; the
 game itself is unchanged. No net version change.
