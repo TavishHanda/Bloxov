@@ -6487,11 +6487,28 @@ AI_ZONES = [
     ("OldHouses", 200, 300, 30, 1, 0, 1.0),   # old houses south of the railway
     ("TownHall", 107, 155, 20, 0, 0, 0.0),    # the boss's zone: the town hall and its bunker (boss + guards only)
 ]
-# Parts of a zone its AI keep out of (spawns and patrols), and how far out its open-ground patrol stops sit
-# (fraction of the radius). Town (0.12.31, owner): Bon's guards hold the town hall and Raiders the bank, so the
-# town's scavs spawn and patrol away from both, more round the edges of town.
+# How the zones above are split for the raid itself (0.41.96, owner: the city's enemies were "too concentrated ... always
+# grouped up together"). AI_ZONES still places the spawn spots (each one levels a bit of ground, so moving them would
+# reshuffle the map); every spot then goes to the nearest part of its zone, and each AI patrols only that part. The start
+# totals are the same: two of the city's went to places with too little, a scav to the church, a Raider to the depot.
+# zone -> its parts, each like a line of AI_ZONES.
+AI_ZONE_PARTS = {
+    "Town": [("TownNorth", 57, 50, 35, 1, 0, 0.6),     # the school and the big houses
+             ("TownEast", 120, 70, 36, 1, 0, 0.6),     # the grocery, the pharmacy's back rooms, the house by the road
+             ("TownSouth", 57, 119, 36, 1, 0, 0.7)],   # the shops, the offices, the gas station
+    "PoliceBank": [("Bank", 132, 116, 22, 0, 1, 1.2), ("Police", 163, 122, 24, 0, 1, 1.2)],
+    "GunStore": [("GunStore", 80, 74, 20, 0, 1, 1.4)],
+    "Station": [("Station", 233, 203, 30, 1, 0, 0.3), ("Depot", 271, 237, 26, 0, 1, 1.0)],
+    "Church": [("Church", 180, 42, 25, 1, 0, 0.5)],
+    "Woods": [("Woods", 87, 287, 30, 1, 0, 0.6), ("Cabins", 43, 309, 32, 1, 0, 0.6)],
+}
+# Roamers' spots that a part needs for its own (spawn name -> part).
+PART_SPOTS = {"Spawn28": "Cabins"}
+# Parts of a zone its AI keep out of (spawns and patrols). Town (0.12.31, owner): Bon's guards hold the town hall and Raiders the bank, so the
+# town's scavs spawn and patrol away from both.
 AI_ZONE_AVOID = {"Town": [(107, 155, 30), (150, 124, 32)]}
-AI_ZONE_EDGE = {"Town": 0.45}
+AI_ZONE_AVOID["Bank"] = [(107, 155, 30)]
+AI_ZONE_AVOID["TownSouth"] = AI_ZONE_AVOID["TownEast"] = AI_ZONE_AVOID["Town"]
 # The boss (owner: a Raider commander with guards, at the town hall + bunker, in every raid while testing; a chance
 # later): zone, guards, chance per raid.
 AI_BOSS = ("TownHall", 3, 1.0)
@@ -6606,6 +6623,15 @@ def zone_spawns():
             rooms.append((round(cx, 1), round(cz, 1), zone[0]))
         for x, z, zname in rooms:
             indoor_spawns.append((f"Indoor{len(indoor_spawns) + 1}", x, z, zname, b.name))
+    # Each spot to its part of the zone (AI_ZONE_PARTS), the nearest one.
+    def part_of(zname, x, z):
+        parts = AI_ZONE_PARTS.get(zname)
+        return min(parts, key=lambda p: math.hypot(x - p[1], z - p[2]) - p[3])[0] if parts else zname
+    for name, x, z in enemy_spawns:
+        if name in spawn_zone:
+            spawn_zone[name] = part_of(spawn_zone[name], x, z)
+    spawn_zone.update(PART_SPOTS)
+    indoor_spawns[:] = [(n, x, z, part_of(zname, x, z), b) for n, x, z, zname, b in indoor_spawns]
 
 
 ROOM_CELL = 0.25      # grid step of the room search (m)
@@ -6714,14 +6740,13 @@ def spawner_meta(ter):
         out = ""
         if avoid:
             out += ', "avoid": [' + ", ".join(f"Vector3({fmt(gx(ax))}, {fmt(ar)}, {fmt(gz(az))})" for ax, az, ar in avoid) + "]"
-        if n in AI_ZONE_EDGE:
-            out += f', "edge": {fmt(AI_ZONE_EDGE[n])}'
         return out
+    parts = [part for zone in AI_ZONES for part in AI_ZONE_PARTS.get(zone[0], [zone])]
     zones = ", ".join(
         f'{{"name": "{n}", "center": Vector3({fmt(gx(x))}, {fmt(ter.lift(x, z))}, {fmt(gz(z))}), "radius": {fmt(r)}, '
-        f'"scavs": {s}, "raiders": {rd}, "trickle": {fmt(t)}{extra(n)}}}' for n, x, z, r, s, rd, t in AI_ZONES)
-    scavs = sum(z[4] for z in AI_ZONES) + AI_ROAMERS
-    raiders = sum(z[5] for z in AI_ZONES)
+        f'"scavs": {s}, "raiders": {rd}, "trickle": {fmt(t)}{extra(n)}}}' for n, x, z, r, s, rd, t in parts)
+    scavs = sum(z[4] for z in parts) + AI_ROAMERS
+    raiders = sum(z[5] for z in parts)
     # Scavs 2.0 (owner: about 30 at the start once the boss and snipers are in): the zones' AI and the roamers at
     # the start, then 13 more scavs (0.35.7, owner: half at the start; one every 30-45 s, into every scav zone by trickle weight) and 3 more Raiders trickle into the hot zones.
     return (f'metadata/spawner = {{"zones": [{zones}], "roamers": {AI_ROAMERS}, "snipers": {AI_SNIPERS}, "initial_count": 0, '

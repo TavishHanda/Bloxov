@@ -448,18 +448,28 @@ const RETRY_WAIT := 5.0
 var _next_raider_try := 0.0
 
 
-## A zone for a later arrival, picked by "trickle" weight among zones that start with that kind of AI (or have "later_" +
+## How many have come in at each zone so far (name -> count), the start included.
+var _sent := {}
+
+
+## How likely a later arrival goes to `zone`: its "trickle", shared by everyone sent there already (0.41.96: so they fill
+## the map evenly, not one zone four times over by luck). Sent, not alive: a zone you cleared doesn't fill up behind you.
+func _pull(zone: Dictionary) -> float:
+	return float(zone.get("trickle", 0.0)) / (1.0 + float(_sent.get(String(zone.get("name", "")), 0)))
+
+
+## A zone for a later arrival, picked by "trickle" weight (_pull) among zones that start with that kind of AI (or have "later_" +
 ## kind: the park's Hub, whose scav at the start went to The Works).
 func _trickle_zone(kind: String) -> Dictionary:
 	var total := 0.0
 	var gets := func(zone: Dictionary) -> bool: return int(zone.get(kind, 0)) > 0 or bool(zone.get("later_" + kind, false))
 	for zone: Dictionary in zones:
 		if gets.call(zone):
-			total += float(zone.get("trickle", 0.0))
+			total += _pull(zone)
 	var roll := randf() * total
 	for zone in zones:
 		if gets.call(zone) and float(zone.get("trickle", 0.0)) > 0.0:
-			roll -= float(zone.get("trickle", 0.0))
+			roll -= _pull(zone)
 			if roll <= 0.0:
 				return zone
 	return {}
@@ -489,8 +499,11 @@ func _spawn(scene: PackedScene, zone: Dictionary = {}, duo := true, building := 
 	if zone_name != "" and not inside.is_empty() and not outside.is_empty():
 		var first := inside if randf() < indoor_chance else outside
 		points = _usable_points(first, players, bots)
-		if points.is_empty():
-			points = _usable_points(outside if first == inside else inside, players, bots)
+		# (0.41.96: also when somebody is already by every one of them, except where the AI keep inside)
+		if points.is_empty() or (not shelter and _room_at(points) < SPREAD):
+			var others := _usable_points(outside if first == inside else inside, players, bots)
+			if points.is_empty() or _room_at(others) > _room_at(points):
+				points = others
 	else:
 		points = _usable_points(candidates, players, bots)
 	if points.is_empty() and not bots.is_empty() and _elapsed <= 0.0:
@@ -502,7 +515,7 @@ func _spawn(scene: PackedScene, zone: Dictionary = {}, duo := true, building := 
 	var enemies := RaidScope.nodes(self, &"enemies")
 	var free := points.filter(func(m: Marker3D) -> bool:
 		return enemies.all(func(e: Node) -> bool: return (e as Node3D).global_position.distance_to(m.global_position) > 2.5))
-	var picked: Marker3D = (free if not free.is_empty() else points).pick_random()
+	var picked: Marker3D = _spread_out(free if not free.is_empty() else points).pick_random()
 	var spot := picked.global_position
 	if free.is_empty():
 		spot = clear_spot_near(spot, Vector3(randf_range(-2.0, 2.0), 0, randf_range(-2.0, 2.0)))
@@ -514,6 +527,7 @@ func _spawn(scene: PackedScene, zone: Dictionary = {}, duo := true, building := 
 	enemy.rotation.y = randf() * TAU
 	enemy._wander_time = randf_range(0.0, 8.0)
 	if zone_name != "":
+		_sent[zone_name] = int(_sent.get(zone_name, 0)) + 1
 		enemy.home_center = zone.get("center", spot)
 		enemy.home_radius = float(zone.get("radius", 0.0))
 		enemy.home_height = float(zone.get("height", 0.0))
@@ -549,6 +563,42 @@ func _spawn(scene: PackedScene, zone: Dictionary = {}, duo := true, building := 
 			if randf() < float(scav_keys[id]):
 				enemy.extra_drops = enemy.extra_drops + PackedStringArray([id])
 	return true
+
+
+## Enemies come in at least this far (m) from every other one when a spot allows it (0.41.96, owner: they were "always
+## grouped up together": each used to take any spot nobody was standing on, often the next room's).
+const SPREAD := 35.0
+
+
+## The spots of `points` that are SPREAD from every living enemy; if none is, the one with the most room.
+func _spread_out(points: Array) -> Array:
+	var apart := points.filter(func(m: Marker3D) -> bool: return _room_round(m.global_position) >= SPREAD)
+	if not apart.is_empty():
+		return apart
+	var best: Marker3D = points[0]
+	for m: Marker3D in points:
+		if _room_round(m.global_position) > _room_round(best.global_position):
+			best = m
+	return [best]
+
+
+## The most room any of these spots has (0 with no spots).
+func _room_at(points: Array) -> float:
+	var most := 0.0
+	for m: Marker3D in points:
+		most = maxf(most, _room_round(m.global_position))
+	return most
+
+
+## How far the nearest living enemy is from `at`. Height counts three times: a floor up is another place to clear.
+func _room_round(at: Vector3) -> float:
+	var nearest := 1000.0
+	for node in RaidScope.nodes(self, &"enemies"):
+		var other := node as Scav
+		if other != null and other.state != Scav.State.DEAD:
+			var gap := other.global_position - at
+			nearest = minf(nearest, Vector3(gap.x, gap.y * 3.0, gap.z).length())
+	return nearest
 
 
 ## The room spots (indoor markers) of the building called `building`.

@@ -10200,7 +10200,7 @@ func _section_riptide() -> void:
 		RaidMap._scale_ai(cut, _ai_scale_was)
 		var cut_zones: Array = cut.get("zones")
 		_check(int(cut.get("max_alive")) == roundi((spawner.max_alive - 9) * _ai_scale_was) + 9 and int(cut_zones[0].scavs) < int(spawner.zones[0].scavs)
-			and spawner.zones[0].scavs == 5, "playtest: Riptide's AI cut to %d%% (max alive %d)" % [roundi(_ai_scale_was * 100), cut.get("max_alive")])
+			and spawner.zones[0].scavs == 1, "playtest: Riptide's AI cut to %d%% (max alive %d)" % [roundi(_ai_scale_was * 100), cut.get("max_alive")])
 		cut.free()
 	# 0.33.3: 15-minute raids (owner), and the sub bay shut until its power switch is thrown (which opens it)
 	var fake := Node.new()
@@ -10896,7 +10896,7 @@ func _section_old_bloxov() -> void:
 	var zone_spots := {}
 	for m: Node in spawner.get_children():
 		zone_spots[m.get_meta("zone", "")] = zone_spots.get(m.get_meta("zone", ""), 0) + 1
-	_check(zone_names.has("PoliceBank") and zone_names.has("SouthEast") and start_ai >= 15 and start_ai <= 30
+	_check(zone_names.has("Bank") and zone_names.has("Police") and zone_names.has("SouthEast") and start_ai >= 15 and start_ai <= 30
 		and spawner.roamers == 2 and spawner.max_alive >= 30,
 		"Scavs 2.0: the map has AI zones (%s), %d AI at the start, 2 roamers" % [zone_names, start_ai])
 	_check(spawner.zones.all(func(z: Dictionary) -> bool: return zone_spots.get(z.name, 0) > int(z.scavs) + int(z.raiders)),
@@ -11290,6 +11290,17 @@ func _section_old_bloxov() -> void:
 	var zoned := ai.filter(func(e: Node) -> bool: return (e as Scav).home_radius > 0.0 and not (e as Scav).holds_position)
 	_check(ai.size() == start_ai + spawner.snipers + 4 and zoned.size() == start_ai - spawner.roamers + 4 and snipers.size() == 2,
 		"the raid starts with %d AI, %d of them in zones, plus 2 snipers and the boss with 3 guards (%d, %d, %d)" % [start_ai, start_ai - spawner.roamers, ai.size(), zoned.size(), snipers.size()])
+	# (0.41.96, owner: the city's enemies were "always grouped up together") At the start nobody stands by another group,
+	# and the city hasn't more than half of them.
+	var bunched: Array[String] = []
+	var in_city := 0
+	for e: Scav in ai:
+		in_city += 1 if Vector2(e.global_position.x + 80.0, e.global_position.z + 70.0).length() < 85.0 else 0
+		for other: Scav in ai:
+			var group: Scav = e.leader if e.leader != null else e
+			if other != group and other.leader != group and e.global_position.distance_to(other.global_position) < 18.0:
+				bunched.append("%s by %s" % [e.body_name, other.body_name])
+	_check(bunched.is_empty() and in_city <= ai.size() / 2.0, "the enemies start spread out (%d of %d in the city, bunched %s)" % [in_city, ai.size(), bunched])
 	var the_boss: Scav = spawner.boss_spawned
 	var guards := ai.filter(func(e: Node) -> bool: return (e as Scav).leader == the_boss and the_boss != null)
 	_check(the_boss != null and the_boss.net_kind == 3 and guards.size() == 3 and spawner.boss.zone == "TownHall"
@@ -14538,6 +14549,18 @@ func _section_zones() -> void:
 		spawner.tick(1.0)
 	_check(in_zone.call(hot).size() >= 7 and in_zone.call(quiet).size() == 1 and spawner.raiders_spawned == 2,
 		"later arrivals (scavs and the 0:30 Raider) all go to the hot zone (hot %d, quiet %d)" % [in_zone.call(hot).size(), in_zone.call(quiet).size()])
+	# 0.41.96 (owner: "always grouped up together"): a new one takes the spot with room round it, and the zones share out.
+	var near_spot := Marker3D.new()
+	var far_spot := Marker3D.new()
+	near_spot.position = quiet.center + Vector3(0, 0, 4)
+	far_spot.position = quiet.center + Vector3(0, 0, 60)
+	spawner.add_child(near_spot)
+	spawner.add_child(far_spot)
+	_check(spawner._spread_out([near_spot, far_spot]) == [far_spot] and spawner._spread_out([near_spot]) == [near_spot],
+		"an enemy comes in away from the others when it can, and still comes in when it can't")
+	near_spot.free()
+	far_spot.free()
+	_check(spawner._pull(hot) < float(hot.trickle) / 5.0, "a zone that already got its share gets fewer of the later ones")
 	# 0.12.23 (owner): a zone's AI start inside its buildings about half the time (indoor_chance).
 	var indoor := Marker3D.new()
 	indoor.position = quiet.center + Vector3(0, 0, 8)
