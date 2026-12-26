@@ -6,7 +6,7 @@ const RAID_SCENE := "res://scenes/main.tscn"
 ## Selling (0.15.18; softer and quieter in 0.15.24, owner): two quiet low notes.
 const SELL_SOUND := preload("res://audio/sell.wav")
 ## The traders (0.16.0): stock, prices and levels are in Traders.
-const FREE_KIT_HINT := "A free pistol, 30 rounds, a bandage and a small backpack, only when you carry nothing at all. Offline it starts a solo raid; online it goes on you so you can queue with your party."
+const FREE_KIT_HINT := "A free pistol, 30 rounds, a bandage and a small backpack, only when you carry nothing at all. It goes on you, then you pick your map on the war table."
 
 ## REPLAY TUTORIAL in the OPTIONS window (the walkable hideout starts it there and then).
 signal replay_tutorial
@@ -109,6 +109,7 @@ var _queue_button: Button
 var _queue_info: Label
 ## When the current queue wait began (reset every refresh while not queued), for the "Finding a raid... 0:42" line.
 var _queue_since_msec := 0
+var _was_queued := false
 var _start_now_button: Button
 var _online_status: Label
 var _reload_button: Button   # web only: shown when the server says an update is out (0.35.14)
@@ -1035,22 +1036,17 @@ func take_free_kit() -> bool:
 	return true
 
 
-## RAID WITH FREE KIT: the kit goes on you and the (solo) raid starts. Online (0.16.3, owner: you couldn't go
-## online with the free kit) it's TAKE FREE KIT: the kit goes on you and you queue with your party as usual.
+## RAID WITH FREE KIT: the kit goes on you and the war table's map comes up, so you pick where you go before the raid
+## starts (0.41.65, owner). Its own button then starts it (solo) or queues (online, 0.16.3: you couldn't go online with
+## the free kit). The free kit's place in the NO GEAR warning does the same.
 func start_with_free_kit() -> void:
-	if Network.main.is_client():
-		take_free_kit()
-		return
-	if GameSettings.pvp_stash_on() and Profile.mode == Profile.ONLINE:
-		if raid_allowed(true):   # (PvP: sign in first; the kit goes on, then the queue)
-			take_free_kit()
-			show_online()
-		return
-	if not raid_allowed(false):
-		return
+	var online := Network.main.is_client()
+	if not online:
+		var pvp := GameSettings.pvp_stash_on() and Profile.mode == Profile.ONLINE
+		if not raid_allowed(pvp):   # (PvP: sign in first)
+			return
 	if take_free_kit():
-		Network.main.go_offline()
-		start_raid()
+		open_map_select()
 
 
 ## START RAID (0.18.10, owner: "lag when going into raid?"): the raid scene and the map take a couple of seconds to
@@ -1130,23 +1126,65 @@ func _warm_raid() -> void:
 
 
 # --- Raiding with nothing on you (0.21.16, owner: "you should get a warning but allow them to continue") ----
+# (0.41.65, owner) and with a kit that's missing the bare essentials: a gun, ammo for it, healing, a backpack.
 
-## Runs `go` (what starts the raid or the queue), or, with nothing on you at all, asks first.
+## Runs `go` (what starts the raid or the queue), or, with something essential missing, asks first.
 func check_gear(go: Callable) -> void:
-	if not _no_gear():
+	if _no_gear():
+		_ask_before(go, "NO GEAR", "You're not carrying anything: no gun, no meds, no backpack. Go into the raid anyway?",
+			"GO ANYWAY", can_take_free_kit())
+		return
+	var missing := missing_essentials()
+	if missing.is_empty():
 		go.call()
 		return
-	_ask_before(go, "NO GEAR", "You're not carrying anything: no gun, no meds, no backpack. Go into the raid anyway?",
-		"GO ANYWAY", can_take_free_kit())
+	_ask_before(go, "MISSING GEAR", "• %s\n\nGo into the raid anyway?" % "\n• ".join(missing), "GO ANYWAY", false)
 
 
-## START RAID (solo) asks "are you sure?" first (0.25.20, owner: in case of a misclick). With nothing on you, the
-## NO GEAR warning asks instead (one question, not two).
+## START RAID (solo) asks "are you sure?" first (0.25.20, owner: in case of a misclick). With something missing, that
+## warning asks instead (one question, not two).
 func confirm_raid(go: Callable) -> void:
-	if _no_gear():
+	if _no_gear() or not missing_essentials().is_empty():
 		check_gear(go)
 		return
 	_ask_before(go, "START RAID?", "Head out as %s on a solo raid against the AI with this loadout?" % Characters.LIST[str(Profile.characters.get("selected", "vega"))]["name"], "START RAID", false)
+
+
+## What the kit lacks of the bare essentials, a line each ([] = nothing). Spare rounds count wherever they're carried
+## (a reload takes them from the secure pocket too); rounds already in the gun aren't spares.
+func missing_essentials() -> PackedStringArray:
+	var missing := PackedStringArray()
+	var guns: Array[ItemStack] = []
+	for slot in ["primary", "secondary"]:
+		if inventory.equipped(slot) != null:
+			guns.append(inventory.equipped(slot))
+	if guns.is_empty():
+		missing.append("No gun")
+	var by_ammo := {}   # ammo id -> the guns that take it
+	for gun in guns:
+		var ammo := str(ItemDB.item(gun.id)["ammo"])
+		by_ammo[ammo] = by_ammo.get(ammo, []) + [gun]
+	for ammo: String in by_ammo:
+		if inventory.count_of(ammo) > 0:
+			continue
+		var names := PackedStringArray()
+		var loaded := 0
+		for gun: ItemStack in by_ammo[ammo]:
+			names.append(ItemDB.display_name(gun.id))
+			loaded += gun.loaded
+		var which := " and ".join(names)
+		if loaded == 0:
+			missing.append("No ammo for your %s" % which)
+		else:
+			missing.append("No spare ammo for your %s (only %d loaded)" % [which, loaded])
+	var meds := false
+	for grid in inventory.grids():
+		meds = meds or grid.stacks.any(func(stack: ItemStack) -> bool: return ItemDB.kind(stack.id) == "heal")
+	if not meds:
+		missing.append("Nothing to heal with")
+	if inventory.equipped("backpack") == null:
+		missing.append("No backpack")
+	return missing
 
 
 ## Nothing on you but what's in the secure pocket (if anything).
@@ -1219,7 +1257,7 @@ func _build_gear_warning() -> void:
 	LootUI.style_button(kit)
 	kit.pressed.connect(func() -> void:
 		close_gear_warning()
-		take_free_kit())
+		start_with_free_kit())
 	buttons.add_child(kit)
 	var go := Button.new()
 	go.name = "Go"
@@ -2511,6 +2549,10 @@ func _refresh_online() -> void:
 	_refresh()   # (the free kit button reads TAKE FREE KIT while online)
 	if not net.queued:
 		_queue_since_msec = Time.get_ticks_msec()
+	# (0.41.65) only the leader presses QUEUE, so the rest of a party hear what they're missing as it starts
+	if net.queued and not _was_queued and online and not net.is_leader and not missing_essentials().is_empty():
+		_message("Before this raid: " + ", ".join(missing_essentials()).to_lower())
+	_was_queued = net.queued
 	_update_map_go()
 	_offline_box.visible = not online
 	_online_box.visible = online
