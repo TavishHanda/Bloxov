@@ -7,14 +7,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.41.85 (Clear of the notch)
-For the phone release (owner, 2026-12-26). Only the phone apps change; computers and the web game look the same. No net version change.
-- **Nothing hides behind the camera notch** (`scripts/safe_area.gd`): the touch buttons, stick, health, ammo, kill feed, extract list,
-  pings, menus and loading screen stay in from the left and right edges by as much as the phone asks. The game's picture still
-  fills the whole screen. The gap is the same on both sides, so nothing jumps when the phone is turned round.
-- Buttons a player has moved keep their place.
-
-## 0.41.84 (Behind the counter)
+## 0.41.85 (Behind the counter)
 The owner (2026-12-26): the phone release is the full game with online raids and gem sales. This is the buying part, built and
 **switched off** until both store accounts exist. Nothing players see changed. No net version change.
 - **Gems through Apple and Google** (`scripts/phone_store.gd`): the store's own sheet and prices, then our card says when the gems
@@ -24,6 +17,19 @@ The owner (2026-12-26): the phone release is the full game with online raids and
 - **Google's upload file** (`tools/build_phone.sh aab`) with Google's purchase plugin, and our own small App Store part for the
   iPhone app (`tools/ios_store/`). "Phone builds" on GitHub makes both.
 - "Download my PvP data" includes gem purchases.
+- **Nothing hides behind a phone's camera notch** (`scripts/safe_area.gd`, phone apps only): the touch buttons, stick, health, ammo,
+  kill feed, extract list, pings, menus and loading screen stay in from the left and right edges by as much as the phone asks.
+  The picture still fills the screen, and nothing jumps when the phone is turned round.
+
+## 0.41.84 (Easy to find)
+The owner (2026-12-26): "I want to make sure my SEO is like the best of the best." The website only; the game itself is
+unchanged. No net version change.
+- **Google no longer sees an error on the home page.** Its crawler can't run 3D games, so it got Godot's "Error ... features
+  are missing" box over a loading bar that never ended, and Google can leave out pages that show an error. That box now says in
+  plain words what the browser needs and points to the text pages, for people too, and the loading bar stops.
+- **Bing is told when a page changes** (IndexNow), right after the site updates.
+- Search engines may show the pages' pictures full size, and the sitemap no longer gives the home page a new date every release.
+- The loading screen's text says bosses across three maps; it still only named Bon.
 
 ## 0.41.83 (Room for a crowd)
 The owner (2026-12-26): "get OVH ready for the Steam launch, because in case I get a player surge, I don't want anything going
