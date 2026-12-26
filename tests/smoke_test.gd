@@ -3487,6 +3487,7 @@ func _saved_loadouts(hideout: Node) -> void:
 
 
 func _section_hideout_world() -> void:
+	Profile.tutorial["step"] = maxi(int(Profile.tutorial["step"]), 1)   # (the tutorial's offer would hold you still)
 	# The walkable hideout (0.21.0): the game starts in it; walk to a station, E opens the hideout menu there.
 	# The main screen (0.21.13): the game opens on it; PLAY goes to the walkable hideout.
 	_check(ProjectSettings.get_setting("application/run/main_scene") == "res://scenes/title.tscn", "the game opens on the main screen")
@@ -5540,6 +5541,8 @@ func _section_tutorial() -> void:
 	# Raid tips: once each, off with the switch.
 	var tips: RaidTips = main.get_node("HUD").tips
 	Profile.tutorial = Profile.fresh_tutorial()
+	raid.time_left = raid.raid_time   # (nothing else due: a full clock, a loaded gun)
+	gun.in_mag = 5
 	tips._raid_time = 3.0
 	tips._showing = ""
 	tips._queue.clear()
@@ -5602,7 +5605,9 @@ func _section_training() -> void:
 	var map: MapHUD = yard.get_node("HUD").map_hud
 	_check(guide.step_id() == "look" and me.inventory.all_stacks().is_empty() and guide.card.title() == "LOOK AROUND",
 		"the practice raid starts with nothing on you, on looking around")
-	_check(not RaidTips.on(), "no raid tips over it")
+	var own_tips: RaidTips = yard.get_node("HUD").tips
+	own_tips.want("start")
+	_check(own_tips._queue.is_empty() and RaidTips.on(), "no raid tips over it")
 	_check(not yard.get_node("Level").get_children().is_empty() and yard.get_node("EnemySpawner").scavs_spawned == 0, "no enemies until the fight")
 	# Every step's words, for keys and for touch.
 	var clean := true

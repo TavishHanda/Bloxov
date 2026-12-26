@@ -80,7 +80,7 @@ func _ready() -> void:
 
 
 static func on() -> bool:
-	return not RaidMap.training and Profile.tutorial.get("tips", false) == true
+	return Profile.tutorial.get("tips", false) == true
 
 
 static func seen(id: String) -> bool:
@@ -89,7 +89,7 @@ static func seen(id: String) -> bool:
 
 ## Shows tip `id` (after any already queued) unless it was seen before or tips are off.
 func want(id: String) -> void:
-	if not on() or seen(id) or _queue.has(id) or _showing == id:
+	if not on() or RaidMap.training or seen(id) or _queue.has(id) or _showing == id:
 		return
 	if id in ["hurt", "empty", "clock"]:   # (0.41.33: they can't wait their turn; you'd be dead by then)
 		_queue.push_front(id)
@@ -108,7 +108,7 @@ func card_bottom() -> float:
 
 
 func _process(delta: float) -> void:
-	if not on():
+	if not on() or RaidMap.training:   # (the practice raid has its own card)
 		_queue.clear()
 		_showing = ""
 		_card.visible = false

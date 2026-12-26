@@ -599,7 +599,6 @@ func _build_leave() -> void:
 func start_training() -> void:
 	leave_button.text = "LEAVE TRAINING"
 	(leave_confirm.get_child(0) as Label).text = "Leave the practice raid? You can play it again from OPTIONS, REPLAY TUTORIAL."
-	quest_tracker.visible = false
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not TouchInput.active:
 		resume_pending = true
 
@@ -664,8 +663,8 @@ func _fit_menu() -> void:
 
 ## The quest tracker shows (freshly filled) with the pause menu.
 func _show_quests() -> void:
-	quest_tracker.visible = menu.visible
-	if menu.visible:
+	quest_tracker.visible = menu.visible and not RaidMap.training
+	if quest_tracker.visible:
 		quest_tracker.refresh(menu)
 
 
