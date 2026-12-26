@@ -4445,6 +4445,9 @@ func _section_hideout_world() -> void:
 	barfly["settle"] = 1.0
 	for i in 20:
 		hcrew._pose(barfly, 0.1)
+	for m: Dictionary in hcrew.members:   # (the others out of the way again: chance can put one by the bar, and they'd be picked)
+		if m.has("act") and not is_same(m, barfly) and (m["model"] as Node3D).position.y > -20.0:
+			(m["model"] as Node3D).position += Vector3.DOWN * 40.0
 	var stool := crew_level.get_node("Seats/Seat16") as Node3D
 	var look_from := func(at: Vector3) -> void:
 		var to: Vector3 = at - walker.camera.global_position
