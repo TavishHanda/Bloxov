@@ -23,7 +23,7 @@ Links both stores ask for:
 | PvE (solo) progress, settings | the device only | gameplay | not collected | on the device |
 
 Not collected: email, real name, phone, location, contacts, photos, device ids, ad ids, purchases (none yet),
-crash logs or analytics in the app (Cloudflare Web Analytics is on bloxov.com only, cookieless; leave it out of the
+crash logs or analytics in the app (Cloudflare Web Analytics, with the visitor steps of 0.41.54, is on bloxov.com only, cookieless; leave it out of the
 phone builds).
 
 ## Apple: App Privacy ("nutrition label")
