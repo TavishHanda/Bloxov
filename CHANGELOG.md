@@ -16,6 +16,11 @@ door is the same size, opens the same way and stops the same bullets. No net ver
 - **Every inner doorway in those houses has a wooden frame**, also where the door is broken or missing.
 - Made by `art_source/scripts/make_house_doors.py`, one picture and one draw call each.
 
+## 0.41.70: Less loose ammo
+- Looting turns up about 20% less ammo on all three maps: ordinary crates, lockers and field caches roll it less
+  often and hold junk or food instead. Gun stores, police, armories and bunkers keep their extra ammo, and bodies
+  drop the same as before. (net version 77)
+
 ## 0.41.69 (Button guide)
 The owner (2026-12-26), on watching new players: "when they look at the screen and trying to look at the entire layout, they
 just don't know what each button does. So I think that's a very big priority." And the tutorial "should not be longer than 5
