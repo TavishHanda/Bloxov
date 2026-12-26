@@ -632,6 +632,30 @@ func _section_knife() -> void:
 		if is_instance_valid(victim):
 			victim.queue_free()
 	player.head.rotation.x = 0.0
+	# A swing at a window smashes it (owner, 2026-12-25), but not one with a wall in the way.
+	var eye: Camera3D = player.knife.camera
+	var glass := BoxMap.new()
+	glass.window_panes = PackedFloat32Array([0, 0, 0, 1, 1, 0])
+	main.add_child(glass)
+	glass.global_position = eye.global_position - eye.global_basis.z * 1.2
+	glass.global_rotation.y = player.global_rotation.y
+	var wall := StaticBody3D.new()
+	var wall_shape := CollisionShape3D.new()
+	wall_shape.shape = BoxShape3D.new()
+	wall.add_child(wall_shape)
+	main.add_child(wall)
+	wall.global_position = eye.global_position - eye.global_basis.z * 0.7
+	await physics_frame
+	await physics_frame
+	player.knife.swing()
+	await create_timer(player.knife.swing_time + 0.1).timeout
+	_check(glass.pane_whole(0), "the knife doesn't reach glass through a wall")
+	wall.free()
+	await physics_frame
+	player.knife.swing()
+	await create_timer(player.knife.swing_time + 0.1).timeout
+	_check(not glass.pane_whole(0), "a swing at a window smashes it")
+	glass.free()
 	if shooter != null and is_instance_valid(shooter):
 		shooter.process_mode = Node.PROCESS_MODE_INHERIT
 
