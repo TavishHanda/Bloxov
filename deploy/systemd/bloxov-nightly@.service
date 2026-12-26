@@ -1,0 +1,10 @@
+[Unit]
+Description=Bloxov: a fresh start for pool %i, one server at a time
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+TimeoutStartSec=6h
+ExecStart=/opt/bloxov/deploy/update.sh %i --restart

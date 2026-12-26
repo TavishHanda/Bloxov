@@ -9,3 +9,4 @@ tools
 *.md
 heroku.yml
 server/node_modules
+deploy

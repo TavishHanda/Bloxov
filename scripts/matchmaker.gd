@@ -22,6 +22,8 @@ const MAX_PLAYERS := 6
 ## docs/HOSTING_CAPACITY.md): 4 take up to ~490 MB and 60-80% of a processor core; a 5th runs out of memory. The next
 ## group waits in the queue. Raise it only on a bigger box, and measure again: one server process uses one core.
 const MAX_RAIDS := 4
+## People sent here from another server's line wait at least this long for the rest of that line (0.41.83).
+const ARRIVE_WAIT := 4.0
 ## A raid is closed this long after its clock runs out, even if a player never said they left.
 const RAID_GRACE := 120.0
 ## Seconds a lone player waits in the queue before AI PMCs fill the raid (owner 2026-11-21: one minute, was 90).
@@ -65,6 +67,15 @@ var countdown_left := -1.0
 var countdowns := {}
 ## Parties whose members need a fresh party update (Network sends them, then clears this).
 var changed_parties := {}
+
+## Raids at once on this server (the host can set its own, BLOXOV_MAX_RAIDS).
+var max_raids := MAX_RAIDS
+## No new raids here: the server is being emptied for an update (ServerRing).
+var closed := false
+## Maps whose raid should have started but every raid here is taken -> the parties who'd be in it (after tick).
+var no_room := {}
+## With several servers on the host, every party code starts with its server's letter, so no two are the same.
+var code_letter := ""
 
 var _clock := 0.0
 var _next_raid_id := 1
@@ -198,7 +209,7 @@ func set_map(peer: int, map: int) -> String:
 ## Starts a raid right away with just your party (no queue). Returns the raid id, or 0 with `why` filled in.
 func start_now(peer: int, why: Array = []) -> int:
 	var problem := _leader_problem(peer)
-	if problem == "" and raids.size() >= MAX_RAIDS:
+	if problem == "" and not has_room():
 		problem = "The server is full right now. Try again in a minute."
 	if problem != "":
 		why.append(problem)
@@ -247,7 +258,9 @@ func tick(delta: float) -> Array[int]:
 			raids.erase(id)
 	# Each map has its own queue (0.33.8): a raid needs MIN_PLAYERS waiting for the same map, or (AI PMCs on) one
 	# player who has waited bot_wait.
-	for map in map_count:
+	# (0.41.83) Whoever has waited longest is looked at first: with every raid taken, the next free one is theirs.
+	no_room.clear()
+	for map: int in _maps_by_wait():
 		var waiting := queued_count(map)
 		var lone := waiting < MIN_PLAYERS
 		var bots := bots_for_map(map)
@@ -262,7 +275,7 @@ func tick(delta: float) -> Array[int]:
 			countdowns[map] = minf(countdowns[map], length)   # a second player joined the lone wait: the short one
 		_lone[map] = lone
 		countdowns[map] -= delta
-		if (countdowns[map] <= 0.0 or waiting >= MAX_PLAYERS) and raids.size() < MAX_RAIDS:
+		if countdowns[map] <= 0.0 or waiting >= MAX_PLAYERS:
 			# Everyone who fits, first come first served, without splitting a party.
 			var picked: Array = []
 			var count := 0
@@ -271,6 +284,9 @@ func tick(delta: float) -> Array[int]:
 				if count + size <= MAX_PLAYERS:
 					picked.append(code)
 					count += size
+			if not has_room():
+				no_room[map] = picked
+				continue
 			started.append(_start_raid(picked, bots))
 			countdowns.erase(map)
 			_lone.erase(map)
@@ -278,6 +294,59 @@ func tick(delta: float) -> Array[int]:
 	for map in countdowns:
 		countdown_left = countdowns[map] if countdown_left < 0.0 else minf(countdown_left, countdowns[map])
 	return started
+
+
+## Whether another raid can start on this server.
+func has_room() -> bool:
+	return not closed and raids.size() < max_raids
+
+
+## Every map, the one with the longest-waiting party first (maps nobody waits for last, in order).
+func _maps_by_wait() -> Array:
+	var since := {}
+	for map in map_count:
+		var waiting := _queued_parties(map)
+		since[map] = float(parties[waiting[0]]["queued_at"]) if not waiting.is_empty() else INF
+	var maps := range(map_count)
+	maps.sort_custom(func(a: int, b: int) -> bool: return since[a] < since[b] or (since[a] == since[b] and a < b))
+	return maps
+
+
+## How many players waiting (on any map) are ahead of `peer`'s party: with every raid taken, the queue says this.
+func ahead_of(peer: int) -> int:
+	var ahead := 0
+	for code: String in _queued_parties():
+		if code == players[peer]["party"]:
+			break
+		ahead += parties[code]["members"].size()
+	return ahead
+
+
+## Codes of the parties a friend can still join (ServerRing tells the other servers).
+func open_parties() -> Array:
+	return parties.keys().filter(func(code: String) -> bool: return parties[code]["members"].size() < MAX_PARTY)
+
+
+## A party that came from another server keeps the code its leader may have given a friend (unless it's taken here).
+func take_code(peer: int, code: String) -> void:
+	var old: String = players[peer]["party"]
+	if parties.has(code) or code.length() != 4 or parties[old]["members"].size() != 1:
+		return
+	parties[code] = parties[old]
+	parties.erase(old)
+	changed_parties.erase(old)
+	players[peer]["party"] = code
+	changed_parties[code] = true
+
+
+## Someone queued for `map` waited `seconds` already on another server: this queue's countdown takes that off,
+## down to ARRIVE_WAIT, so the rest of the same line gets here before the raid starts half full.
+func already_waited(map: int, seconds: float) -> void:
+	var lone := queued_count(map) < MIN_PLAYERS
+	var full := bot_wait if lone else queue_countdown
+	var left := maxf(full - seconds, minf(ARRIVE_WAIT, full))
+	countdowns[map] = minf(float(countdowns.get(map, INF)), left)
+	_lone[map] = lone
 
 
 ## Whether `map`'s raids get AI PMCs.
@@ -355,7 +424,7 @@ func _queued_parties(map := -1) -> Array:
 	var list := []
 	for code in parties:
 		var party: Dictionary = parties[code]
-		if party["queued"] and (map < 0 or int(party.get("map", 0)) == map) and party["members"].all(func(p: int) -> bool: return players[p]["raid"] == 0):
+		if party["queued"] and not party.get("moving", false) and (map < 0 or int(party.get("map", 0)) == map) and party["members"].all(func(p: int) -> bool: return players[p]["raid"] == 0):
 			list.append(code)
 	list.sort_custom(func(a: String, b: String) -> bool: return parties[a]["queued_at"] < parties[b]["queued_at"])
 	return list
@@ -364,8 +433,8 @@ func _queued_parties(map := -1) -> Array:
 func _new_party(peer: int) -> void:
 	var code := ""
 	while code == "" or parties.has(code):
-		code = ""
-		for i in 4:
+		code = code_letter
+		for i in 4 - code_letter.length():
 			code += CODE_LETTERS[randi() % CODE_LETTERS.length()]
 	parties[code] = {"members": [peer], "queued": false, "queued_at": 0.0, "map": 0}
 	players[peer]["party"] = code

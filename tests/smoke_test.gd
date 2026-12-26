@@ -20,7 +20,7 @@ const SECTIONS: Array[String] = [
 	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "fog_sight", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "ai_stares", "hud", "touch", "free_cam", "comfort", "pings",
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "map_holes", "through_walls", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "training", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
-	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
+	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "server_ring", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
 	"sound", "sound_polish", "netlock", "mapmodels", "web_packs", "web_engine", "visit_steps", "draw_calls", "raid_prep",
 ]
 ## Sections that build on what an earlier one left behind. Running one also runs these (recursively).
@@ -7408,6 +7408,143 @@ func _section_pvp_accounts() -> void:
 	_check(server.accounts.by_peer.is_empty(), "everyone gone: no one left signed in")
 	server.multiplayer.multiplayer_peer.close()
 	for n in [server, a, b]:
+		n.get_parent().queue_free()
+
+
+func _section_server_ring() -> void:
+	# Several game servers on one host (0.41.83, ServerRing): two whole servers sharing one database (FakeStash.share).
+	# The queue goes where a raid is free, a friend's code and an account in a raid are found on the other server, the
+	# stash comes along, tickets can't be made up, a server empties itself for an update, and with every raid taken the
+	# queue says how many are ahead.
+	var s1 := _net_peer("RingOne")
+	var s2 := _net_peer("RingTwo")
+	var a := _net_peer("RingA")
+	var b := _net_peer("RingB")
+	var one := FakeStash.new()
+	var two := FakeStash.new()
+	two.share(one)
+	var stashes := [one, two]
+	var servers := [s1, s2]
+	for i in 2:
+		servers[i].start_server(19101 + i)
+		servers[i].use_stash(stashes[i])
+		servers[i].accounts.boot = "ring%d" % (i + 1)
+		stashes[i].token = "test secret"
+		servers[i].use_ring(ServerRing.make(servers[i], stashes[i], i + 1))
+		servers[i].matchmaker.queue_countdown = 1.0
+		servers[i].matchmaker.bot_wait = 1.0
+	var said := {a: [], b: []}
+	var lost := []
+	for c: Network in [a, b]:
+		c.seat_urls = {1: "localhost:19101", 2: "localhost:19102"}
+		c.account_result.connect(func(action: String, ok: bool, data: Dictionary) -> void: said[c].append([action, ok, data]))
+		c.connection_lost.connect(func() -> void: lost.append(c))
+		c.connect_failed.connect(func(_why: String) -> void: lost.append(c))
+	await _until(func() -> bool: return s1.ring.others.size() == 1 and s2.ring.others.size() == 1, 5.0)
+	_check(s1.ring.others.size() == 1 and int(s1.ring.others[0]["seat"]) == 2 and s1.matchmaker.code_letter != s2.matchmaker.code_letter,
+		"two servers on one host hear of each other, and their party codes can't be the same")
+
+	# A friend's code from the other server.
+	a.go_online("localhost:19101", "Alpha")
+	a.account("sign_up", {"username": "ring_a", "password": "long password 1"})
+	await _until(func() -> bool: return a.signed_in())
+	var changed: Dictionary = a.online_profile.duplicate(true)
+	changed["money"] = 43210
+	a.save_online(changed)
+	b.go_online("localhost:19102", "Bravo")
+	b.account("sign_up", {"username": "ring_b", "password": "long password 2"})
+	await _until(func() -> bool: return b.signed_in() and b.party_code != "")
+	await _until(func() -> bool: return (s1.ring.others[0]["status"].get("parties", []) as Array).has(b.party_code), 5.0)
+	var b_code := b.party_code
+	a.join_party(b_code)
+	await _until(func() -> bool: return a.party_names.size() == 2 and a.signed_in() and not a._moved, 8.0)
+	_check(a.party_names.size() == 2 and a.party_code == b_code and not a.is_leader and s1.matchmaker.players.is_empty()
+		and s2.matchmaker.players.size() == 2, "a friend's party code works from another server: you're taken there")
+	_check(int(a.online_profile["money"]) == 43210 and one.live_on.values() == ["ring2", "ring2"] and lost.is_empty(),
+		"...signed in there with everything saved, without the game seeing a lost connection")
+
+	# No raid free here, one free there: the whole party goes, queued, with the same code and leader.
+	s2.matchmaker.max_raids = 0
+	await _until(func() -> bool: return int(s1.ring.others[0]["status"]["max_raids"]) == 0, 5.0)
+	b.set_queued(true)
+	await _until(func() -> bool: return a.in_raid and b.in_raid, 15.0)
+	_check(a.in_raid and b.in_raid and s1.matchmaker.raids.size() == 1 and s2.matchmaker.players.is_empty(),
+		"with no raid free on their server, a queued party goes to one that has")
+	_check(b.party_code == b_code and b.is_leader and a.teammates == [b.multiplayer.get_unique_id()] and not b.issued_kit.is_empty(),
+		"...still the same party, its leader and its code, with their kits issued there")
+
+	# Dropped out of the raid, back through the front door onto the wrong server.
+	var a_old: int = a.multiplayer.get_unique_id()
+	s1.multiplayer.multiplayer_peer.disconnect_peer(a_old)
+	await _until(func() -> bool: return a.mode == Network.Mode.OFFLINE)
+	a._address = "localhost:19102"
+	a._rejoin_next = 0.0
+	await _until(func() -> bool: return a.in_raid, 12.0)
+	_check(a.in_raid and s1.accounts.in_raid(a.multiplayer.get_unique_id()) and s1.matchmaker.raids.size() == 1
+		and one.live_on.values() == ["ring1", "ring1"], "a player who dropped out of a raid is taken back to the server it's on")
+	# The same account on another computer, on the other server: found where it plays, not twice.
+	var c := _net_peer("RingC")
+	c.seat_urls = a.seat_urls
+	said[c] = []
+	c.account_result.connect(func(action: String, ok: bool, data: Dictionary) -> void: said[c].append([action, ok, data]))
+	c.go_online("localhost:19102", "Alpha")
+	c.account("sign_in", {"username": "ring_a", "password": "long password 1"})
+	await _until(func() -> bool: return not said[c].is_empty(), 8.0)
+	_check(not said[c].is_empty() and said[c][0][2].get("error") == "raid_waiting" and not c.signed_in() and s2.accounts.by_peer.is_empty(),
+		"signing in on another server while the account is in a raid asks about that raid")
+	a._token = said[c][0][2]["token"]   # (that sign-in ended the session `a` had, as it always has)
+	c.go_offline()
+
+	# Every raid taken everywhere: how many are ahead. Oldest first when one frees up.
+	s1.matchmaker.max_raids = 1
+	var d := _net_peer("RingD")
+	var e := _net_peer("RingE")
+	for n: Network in [d, e]:
+		n.seat_urls = a.seat_urls
+		n.go_online("localhost:19101", "Waiter")
+		await _until(func() -> bool: return n.is_client() and n.party_code != "")
+	d.set_map(1)
+	d.set_queued(true)
+	await _until(func() -> bool: return d.queued and d.queue_ahead == 0, 5.0)
+	e.set_queued(true)
+	await _until(func() -> bool: return e.queue_ahead == 1, 5.0)
+	_check(d.queue_ahead == 0 and e.queue_ahead == 1, "with every raid full, the queue says how many are ahead (%d, %d)" % [d.queue_ahead, e.queue_ahead])
+	for p: Network in [a, b]:
+		p.leave_raid()
+	await _until(func() -> bool: return d.in_raid, 8.0)
+	_check(d.in_raid and not e.in_raid, "...and the one who waited longest gets the next raid, whatever map it's on")
+	e.set_queued(false)
+	d.leave_raid()
+
+	# Emptied for an update: everyone in the hideout goes to the other server, and new raids start there.
+	s2.matchmaker.max_raids = 2
+	one.servers["ring1"]["drain"] = true
+	await _until(func() -> bool: return s1.matchmaker.players.is_empty() and s2.matchmaker.players.size() == 4 and s2.accounts.by_peer.size() == 2, 12.0)
+	_check(s1.ring.draining and s1.matchmaker.players.is_empty() and s2.matchmaker.players.size() == 4 and s2.accounts.by_peer.size() == 2,
+		"a server being emptied sends everyone in the hideout to the others")
+	_check(s2.ring.best_seat(0) == 0, "...and nobody is sent back to it")
+
+	# Tickets: only ours, only for this server.
+	var good := s1.ring.write_ticket({"go": "queue", "code": "ABCD", "size": 1, "index": 0, "map": 0, "waited": 0.0, "signed": false}, 2)
+	_check(s2.ring.read_ticket(good).get("code") == "ABCD" and s1.ring.read_ticket(good).is_empty()
+		and s2.ring.read_ticket("x" + good).is_empty() and s2.ring.read_ticket("a.b").is_empty() and s2.ring.read_ticket("").is_empty(),
+		"a ticket counts only on the server it's for, and only as it was written")
+
+	# A server that was out of reach while another took the account: its old copy changes nothing.
+	var peer: int = s2.accounts.by_peer.keys()[0]
+	var record: Dictionary = s2.accounts.by_peer[peer]
+	one.live_on[record["account_id"]] = "ring1"
+	var kept: int = one.profiles[record["account_id"]]["revision"]
+	s2.accounts._persist(record)
+	await _until(func() -> bool: return not s2.accounts.by_peer.has(peer))
+	_check(not s2.accounts.by_peer.has(peer) and int(one.profiles[record["account_id"]]["revision"]) == kept,
+		"a server that lost an account to another can't overwrite its stash")
+	for n: Network in [a, b, d, e]:
+		n.go_offline()
+	await _until(func() -> bool: return s2.matchmaker.players.is_empty(), 5.0)
+	for n: Network in [s1, s2]:
+		n.multiplayer.multiplayer_peer.close()
+	for n: Network in [s1, s2, a, b, c, d, e]:
 		n.get_parent().queue_free()
 
 

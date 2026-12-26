@@ -13,6 +13,10 @@ the same money buys elsewhere.
 
 ## 0. What the server holds now (0.41.82, 2026-12-26)
 
+**Several servers on one machine since 0.41.83** (`docs/OVH_MOVE.md`): 4 raids per core, so a 4-core machine is about 12 to 16
+raids (72 to 96 players raiding), to be measured on the real one. A game server there takes 250 to 450 MB; the API, database
+and front door about 150 MB together.
+
 **Heroku Basic: 4 raids at once = 24 players raiding** (`MAX_RAIDS` 4). `MAX_ONLINE` stays 40. AI PMCs fill raids, so
 4 raids can also be 4 lone players.
 

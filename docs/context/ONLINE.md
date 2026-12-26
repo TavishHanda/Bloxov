@@ -38,6 +38,23 @@ Accounts and the PvP stash: `docs/archive/STASH_UPDATE_PLAN.md`.
   header). A Godot upgrade may need that patch redone: if it doesn't apply, the engine build fails and CI uses the stock one.
   Extend the smoke test when adding gameplay.
 
+## Several game servers (0.41.83)
+One game server uses one core and holds 4 raids, so a bigger machine runs several whole servers ("seats"). Heroku runs one with
+no seat and none of this. On our own host (`deploy/`, how-to: `docs/OVH_MOVE.md`):
+`Caddy (TLS) -> door (server/src/door.js) -> game1..8 -> Stash API -> Postgres`, all containers of one image.
+- **A pool** is one set of those, with its own database, address and version. PC and phones are two pools (`setup.sh` twice).
+- `scripts/server_ring.gd` (made when `BLOXOV_SEAT` is set) tells the Stash API every second how full it is and hears about
+  the others. It sends a party on by letting go of the account, then `_move` (seat + signed ticket) to the client, which
+  reconnects to `<address>/s/<seat>`, resumes with its token and hands the ticket in (`_arrive`).
+- **An account is on one server at a time:** `accounts.live_on` = that server's run (`boot`); saves from any other are refused
+  (`not_owner`) and a sign-in elsewhere answers `elsewhere`. A run that stopped checking in, or was restarted, owns nothing.
+- **Net versions side by side:** clients connect with `?net=<n>`, and the door and the ring only pair equal ones.
+- **Updates:** CI tags the image `live`; `deploy/update.sh` drains and restarts one seat at a time.
+- Settings per server: `BLOXOV_MAX_RAIDS`, `BLOXOV_MAX_ONLINE`. New per-process state (a cache, a counter) is per seat: ask
+  whether it must be shared.
+- Who hosts the game: the repository variable `OVH_ON` (web.yml, job `server_image`).
+- Smoke section `server_ring`; `server/test/door.test.js`. Host names under 4 letters don't work in Godot (hence `stash-api`).
+
 ## Cloudflare (0.41.51)
 bloxov.com is GitHub Pages behind Cloudflare (Free plan). By itself Cloudflare keeps .js and pictures but not .wasm or
 .pck, and GitHub's max-age=600 lets it keep anything for only 10 minutes. Cache Rules in the owner's dashboard fix that:

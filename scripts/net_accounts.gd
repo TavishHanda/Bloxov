@@ -39,12 +39,16 @@ const KICKS_TO_BAN := 2
 ## BLOXOV_TEST_WALLET setting ("name1,name2"). Empty on a normal server.
 var test_wallet: Array[String] = []
 var _wallet_n := 0
+## Username -> server time we last sent them on to the server their account is on (ServerRing). Not again for this long.
+var _sent_on := {}
+const SENT_ON_WAIT := 12.0
 
 
 func _init(owner: Node, stash_api: StashClient) -> void:
 	net = owner
 	api = stash_api
-	boot = "%x" % (int(Time.get_unix_time_from_system()) % 0xFFFFFF)
+	# (0.41.83: with the seat, so servers that start in the same second don't share one)
+	boot = "%x%s" % [int(Time.get_unix_time_from_system()) % 0xFFFFFF, OS.get_environment("BLOXOV_SEAT").strip_edges().left(3)]
 	for who in OS.get_environment("BLOXOV_TEST_WALLET").split(",", false):
 		test_wallet.append(who.strip_edges().to_lower())
 
@@ -147,10 +151,25 @@ func handle(peer: int, action: String, fields: Dictionary) -> void:
 			return
 		_:
 			return
-	if not net.matchmaker.players.has(peer):
+	# Sent there a moment ago and back here: that server has just gone down. Its raid is lost once it's back or given up
+	# on (a few seconds), so ask again until then instead of sending them round in circles.
+	while action == "resume" and reply.has("elsewhere") and net._now() - float(_sent_on.get(reply["username"], -INF)) < SENT_ON_WAIT:
+		await net.get_tree().create_timer(1.5).timeout
+		if not net.matchmaker.players.has(peer):
+			return
+		reply = await api.request("resume", {"token": reply["token"]})
+	if not net.matchmaker.players.has(peer) or (net.ring != null and net.ring.leaving.has(peer)):
+		if net.ring != null and reply.has("account_id") and not by_account.has(reply["account_id"]):
+			api.request("release", {"account_id": reply["account_id"]})
 		return   # (gone while the API answered)
 	if reply.has("error"):
 		_answer(peer, action, reply)
+		return
+	if reply.has("elsewhere"):
+		# (0.41.83) The account is on another of the host's servers: their game carries on signing in there (that server
+		# asks about the raid it's in, or whether to take over).
+		_sent_on[reply["username"]] = net._now()
+		net.send_to_seat(peer, int(reply["elsewhere"]), str(reply["token"]))
 		return
 	var other: int = by_account.get(reply["account_id"], 0)
 	if other != 0 and other != peer and in_raid(other) and net.can_rejoin(other):
@@ -295,6 +314,39 @@ func sign_out(peer: int) -> void:
 	if by_account.get(record["account_id"]) == peer:
 		by_account.erase(record["account_id"])
 	net.recheck_look(peer)
+	if net.ring != null:
+		let_go(record)
+
+
+## (0.41.83, several servers) Once the last of a player who left is saved, any server may have the account. Waits for that
+## (at most 20 s: a database that's down). Nothing is let go if they've signed in here again meanwhile.
+func let_go(record: Dictionary) -> void:
+	if record.get("let_go", false):
+		while not record.get("gone", false):
+			await net.get_tree().process_frame
+		return
+	record["let_go"] = true
+	var until: float = net._now() + 20.0
+	while net._now() < until and (record["busy"] or record["wallet_busy"]):
+		await net.get_tree().process_frame
+	if not by_account.has(record["account_id"]):
+		await api.request("release", {"account_id": record["account_id"]})
+	record["gone"] = true
+
+
+## (0.41.83) Another server has this account now (this one had been out of reach): our copy is old. The player goes.
+func _lost_to_other(record: Dictionary) -> void:
+	record["results"].clear()
+	record["dirty"] = false
+	var peer: int = by_account.get(record["account_id"], 0)
+	if peer == 0 or by_peer.get(peer) != record:
+		return
+	net._log("%s: another server has this account now" % record["username"])
+	by_peer.erase(peer)
+	by_account.erase(record["account_id"])
+	if net._peer_open(peer):
+		net._account_result.rpc_id(peer, "signed_out", false, {"error": "taken_over"})
+		net.multiplayer.multiplayer_peer.disconnect_peer(peer)
 
 
 ## The hideout's whole PvP profile from the client (until the server runs the hideout, plan Phase 3). Not during a
@@ -537,6 +589,9 @@ func _persist(record: Dictionary) -> void:
 		elif reply.get("error") == "conflict":
 			record["revision"] = int(reply.get("revision", record["revision"]))
 			record["dirty"] = true
+		elif reply.get("error") == "not_owner":
+			_lost_to_other(record)
+			break
 		else:
 			tries += 1
 			net._log("saving %s's stash failed (%s), try %d" % [record["username"], reply.get("error", "?"), tries])

@@ -1,0 +1,9 @@
+[Unit]
+Description=Bloxov: a fresh start for pool %i, one server at a time
+
+[Timer]
+# 2:30 am in Alberta in winter, 3:30 in summer
+OnCalendar=*-*-* 09:30:00 UTC
+
+[Install]
+WantedBy=timers.target

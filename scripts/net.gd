@@ -112,8 +112,11 @@ const QUEUE_RATE := 2.0
 const STATS_EVERY := 300.0
 ## Seconds a teammate holds F to revive a downed player (owner, 0.9.2).
 const REVIVE_TIME := 5.0
-## Players online at once (in the hideout or raids). Keeps a flood of fake players from swamping the server.
+## Players online at once (in the hideout or raids). Keeps a flood of fake players from swamping the server. A host can set
+## its own (BLOXOV_MAX_ONLINE).
 const MAX_ONLINE := 40
+## With several servers (ServerRing): this many more get in, for players another server sent here.
+const MOVE_ROOM := 20
 ## A player's health (Health.max_health) and what a revive stands them up with (PlayerBase.revive_health); kept here
 ## because this autoload can't load the player scripts (the smoke test checks they match).
 ## A signed-in player who drops out of a raid keeps their place this long (owner, 2026-11-04): their body stays (it
@@ -151,6 +154,8 @@ var queued := false
 ## Players waiting in the queue, and seconds until their raid starts (-1 = waiting for more players).
 var queue_waiting := 0
 var queue_countdown := -1.0
+## With every raid taken: how many players are ahead of us in the queue (-1 = raids are free).
+var queue_ahead := -1
 var in_raid := false
 ## Shared by everyone in the raid so they all get the same open extracts.
 var raid_seed := 0
@@ -190,6 +195,17 @@ var _noise_sent := -NOISE_GAP
 var _address := ""
 var _player_name := ""
 var _token := ""
+## Client (0.41.83): the server is sending us to another of its servers ("" = no): the ticket to hand in there. While
+## `_moving`, the hideout keeps showing us online.
+var _moving := false
+var _moved := false
+## Moved while queued: our party isn't back together on the other server yet, so it's not "out of the queue" until then.
+var _keep_queue := 0.0
+## The tests have no front door: seat -> that server's own address.
+var seat_urls := {}
+var _ticket := ""
+## Client: the address the game was told to connect to (_address may have a server's "/s/2" after it).
+var _base_address := ""
 ## Client: trying to get back into our raid until this time (0 = not trying), next try at _rejoin_next.
 var _rejoin_until := 0.0
 var _rejoin_next := 0.0
@@ -249,6 +265,9 @@ static var main: Network
 
 # Server only.
 var matchmaker := Matchmaker.new()
+var max_online := MAX_ONLINE
+## The host's other servers (several game servers on one machine), or null when this is the only one.
+var ring: ServerRing
 ## peer -> latest state, for players in a raid.
 var _player_states := {}
 ## raid id -> RaidWorld (that raid's map on the server, for checking shots).
@@ -410,6 +429,10 @@ func start_server(port: int) -> Error:
 	multiplayer.peer_disconnected.connect(_on_peer_left)
 	mode = Mode.SERVER
 	matchmaker.raid_time = RAID_TIME
+	if OS.get_environment("BLOXOV_MAX_RAIDS").is_valid_int():
+		matchmaker.max_raids = clampi(OS.get_environment("BLOXOV_MAX_RAIDS").to_int(), 1, 20)
+	if OS.get_environment("BLOXOV_MAX_ONLINE").is_valid_int():
+		max_online = clampi(OS.get_environment("BLOXOV_MAX_ONLINE").to_int(), 1, 500)
 	if PLAYTEST_RAID_TIME > 0.0:
 		matchmaker.map_times[1] = PLAYTEST_RAID_TIME   # Riptide
 	guard.log_func = _log
@@ -417,6 +440,7 @@ func start_server(port: int) -> Error:
 	var api := StashClient.from_environment()
 	if api != null:
 		use_stash(api)
+		use_ring(ServerRing.from_environment(self, api))
 	_log("v%s (net %d) listening on port %d%s" % [version(), net_version(), port, " (player history on)" if _stats_url != "" else ""])
 	return OK
 
@@ -445,6 +469,25 @@ func use_stash(api: StashClient) -> void:
 	_log("PvP accounts on")
 
 
+## Server (0.41.83): one of several on this host (needs the Stash API, through which they hear of each other).
+func use_ring(new_ring: ServerRing) -> void:
+	if new_ring == null:
+		return
+	ring = new_ring
+	ring.api.server = accounts.boot
+	matchmaker.code_letter = Matchmaker.CODE_LETTERS[ring.seat % Matchmaker.CODE_LETTERS.length()]
+	add_child(ring)
+	_log("server %d of several" % ring.seat)
+
+
+## Server: sends `peer` on to the server on `seat`, to sign in there with `token` (their account is there).
+func send_to_seat(peer: int, seat: int, token: String) -> void:
+	if ring != null:
+		ring.leaving[peer] = _now()
+	if _peer_open(peer):
+		_move.rpc_id(peer, seat, "", token)
+
+
 ## The server only relays states shaped like RemotePlayer.capture()'s: [position, yaw, pitch, lean, flags]
 ## (a broken or tampered game can't crash the others). Kept here, not in RemotePlayer: this autoload must not
 ## depend on the player scripts, or a fresh project import fails (they preload sounds not imported yet).
@@ -466,8 +509,8 @@ func join_problem(client_net: String) -> String:
 		return REASON_UPDATE
 	if int(client_net) > net_version():
 		return REASON_SERVER_UPDATING
-	if matchmaker.players.size() >= MAX_ONLINE:
-		return "The server is full right now (%d players). Try again in a few minutes." % MAX_ONLINE
+	if matchmaker.players.size() >= max_online + (MOVE_ROOM if ring != null else 0):
+		return "The server is full right now. PvE still works, and you can try PvP again in a few minutes."
 	return ""
 
 
@@ -502,7 +545,10 @@ func _hello(client_net: String, player_name: String, look := "") -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _join_party(code: String) -> void:
-	_server_call(func(peer: int) -> String: return matchmaker.join_party(peer, code))
+	_server_call(func(peer: int) -> String:
+		if ring != null and ring.find_party(peer, code):
+			return ""   # (it's on another server, and they're on the way there)
+		return matchmaker.join_party(peer, code))
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -516,7 +562,11 @@ func _leave_party() -> void:
 func _set_queued(on: bool) -> void:
 	_server_call(func(peer: int) -> String:
 		var problem := _party_not_back(peer) if on else ""
-		return problem if problem != "" else matchmaker.set_queued(peer, on))
+		if problem == "":
+			problem = matchmaker.set_queued(peer, on)
+		if problem == "" and on and ring != null:
+			ring.place(peer)
+		return problem)
 
 
 ## Why `peer`'s party can't raid yet ("" = it can): someone is still on the end screen of a raid the server has closed.
@@ -541,6 +591,8 @@ func _start_now() -> void:
 		var problem := _party_not_back(peer)
 		if problem != "":
 			return problem
+		if ring != null and ring.start_elsewhere(peer):
+			return ""
 		var why := []
 		var id := matchmaker.start_now(peer, why)
 		if id != 0:
@@ -716,7 +768,7 @@ func _hurt(victim: int, amount: int, head: bool, head_part := -1) -> void:
 ## 0 = drop it (offline, not a known player, being kicked, or over the limit).
 func _sender(kind: String) -> int:
 	var peer := multiplayer.get_remote_sender_id()
-	if mode != Mode.SERVER or not matchmaker.players.has(peer) or _kicked.has(peer):
+	if mode != Mode.SERVER or not matchmaker.players.has(peer) or _kicked.has(peer) or (ring != null and ring.leaving.has(peer)):
 		return 0
 	if not guard.allow(peer, kind, _now()):
 		_caught(peer, "flood", kind)
@@ -1574,6 +1626,8 @@ func _drop(peer: int) -> void:
 	_not_back.erase(peer)
 	_reviving.erase(peer)
 	_kicked.erase(peer)
+	if ring != null:
+		ring.leaving.erase(peer)
 	_fix_sent.erase(peer)
 	_carried.erase(peer)
 	_fitted.erase(peer)
@@ -1738,7 +1792,9 @@ func _send_stats() -> void:
 		add_child(_stats_http)
 	if _stats_http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
 		return
-	var body := matchmaker.stats_data()
+	if ring != null and ring.seat != 1:
+		return   # (the first server sends everyone's)
+	var body := ring.totals() if ring != null else matchmaker.stats_data()
 	body["version"] = version()
 	body["net_version"] = net_version()
 	var err := _stats_http.request(_stats_url, ["Content-Type: application/json"], HTTPClient.METHOD_POST, JSON.stringify(body))
@@ -1802,11 +1858,13 @@ func _process(delta: float) -> void:
 	_queue_send_left -= delta
 	if _queue_send_left <= 0.0:
 		_queue_send_left = 1.0 / QUEUE_RATE
+		var full := not matchmaker.has_room() and (ring == null or ring.all_full())
 		for peer in matchmaker.players:
 			if matchmaker.players[peer]["raid"] == 0 and _peer_open(peer):
 				# (0.33.8) each map has its own queue: a player hears about their party's
 				var map := int(matchmaker.party_of(peer).get("map", 0))
-				_queue_status.rpc_id(peer, matchmaker.queued_count(map), matchmaker.countdown_for(map))
+				_queue_status.rpc_id(peer, matchmaker.queued_count(map), matchmaker.countdown_for(map),
+					matchmaker.ahead_of(peer) if full and matchmaker.party_of(peer).get("queued", false) else -1)
 	_send_left -= delta
 	if _send_left > 0.0:
 		return
@@ -1835,9 +1893,15 @@ func _process(delta: float) -> void:
 
 ## Connects to a server. Emits `connected` or `connect_failed`.
 func go_online(address: String, player_name: String) -> void:
+	_moving = false
+	_connect_to(address, player_name)
+
+
+func _connect_to(address: String, player_name: String) -> void:
 	update_needed = false
-	go_offline()
+	_disconnect()
 	_address = address
+	_base_address = address.get_slice("/s/", 0)
 	_player_name = player_name
 	address = address.strip_edges()
 	if not address.contains("://"):
@@ -1845,7 +1909,8 @@ func go_online(address: String, player_name: String) -> void:
 		var local := address.begins_with("localhost") or address.begins_with("127.") or address.begins_with("192.168.")
 		address = ("ws://" if local else "wss://") + address
 	var peer := WebSocketMultiplayerPeer.new()
-	var err := peer.create_client(address)
+	# (the net version, so a front door with old and new servers side by side picks one we can play on: server/src/door.js)
+	var err := peer.create_client(address.trim_suffix("/") + ("" if address.contains("/s/") else "/") + "?net=%d" % net_version())
 	if err != OK:
 		connect_failed.emit("Couldn't connect to %s." % address)
 		return
@@ -1857,6 +1922,11 @@ func go_online(address: String, player_name: String) -> void:
 
 ## Disconnects (going back to solo play, or cancelling a connection attempt).
 func go_offline() -> void:
+	_moving = false
+	_disconnect()
+
+
+func _disconnect() -> void:
 	if mode == Mode.SERVER:
 		return
 	_send_save(true)
@@ -1871,11 +1941,15 @@ func go_offline() -> void:
 	mode = Mode.OFFLINE
 	in_raid = false
 	raid_return = {}
+	if _moving:
+		return   # (on the way to another server: we stay who we are)
+	_ticket = ""
 	account_name = ""
 	wallet = {}
 	if _rejoin_until <= 0.0:
 		issued_kit = {}   # (kept while getting back into the raid: it's still what we went in with)
 	queued = false
+	queue_ahead = -1
 	party_code = ""
 	hideout_mates = {}
 	hideout_host = []
@@ -1897,6 +1971,7 @@ func leave_party() -> void:
 func set_queued(on: bool) -> void:
 	if is_client():
 		_send_save(true)   # (the raid's kit is issued from the server's copy)
+		_keep_queue = 0.0
 		_set_queued.rpc_id(1, on)
 
 
@@ -2158,12 +2233,18 @@ func recheck_look(peer: int) -> void:
 
 
 func _on_connection_failed() -> void:
+	if _moving:
+		_move_failed()
+		return
 	# Not while the network is being polled (that's where this signal comes from).
 	go_offline.call_deferred()
 	connect_failed.emit("Couldn't reach the server.")
 
 
 func _on_server_disconnected() -> void:
+	if _moving:
+		_move_failed()
+		return
 	var was_online := mode == Mode.CLIENT
 	if in_online_raid() and signed_in() and _token != "":
 		# PvP: the server keeps our place for RECONNECT_TIME; keep trying to get back in (a little less, to be safe).
@@ -2181,16 +2262,61 @@ func _welcome(has_accounts := false) -> void:
 	mode = Mode.CLIENT
 	in_raid = false
 	accounts_on = has_accounts
-	connected.emit()
+	var moved := _moving
+	_moving = false
+	_moved = moved and account_name != ""
+	_keep_queue = _now() + 6.0 if moved and queued else 0.0
+	if not moved:
+		connected.emit()
+	if _ticket != "":
+		_arrive.rpc_id(1, _ticket)
+		_ticket = ""
 	if _rejoin_until > 0.0 and accounts_on and _token != "":
 		_account.rpc_id(1, "resume", {"token": _token, "take_over": true, "rejoin": true})
 		_pending_account = []
+		return
+	if _moved:
+		_account.rpc_id(1, "resume", {"token": _token})
 		return
 	if not _pending_account.is_empty() and accounts_on:
 		_account.rpc_id(1, _pending_account[0], _pending_account[1])
 	elif not _pending_account.is_empty():
 		account_result.emit(_pending_account[0], false, {"error": "no_accounts"})
 	_pending_account = []
+
+
+## Client (0.41.83): the host has several servers, and where we belong is another one: a friend's party, a raid that's
+## free, or our own character in a raid. We go there by ourselves; `token` is for an account that's only signed in there.
+@rpc("authority", "call_remote", "reliable")
+func _move(seat: int, ticket: String, token: String) -> void:
+	if in_raid or seat < 1:
+		return
+	if token != "":
+		_token = token
+		if _rejoin_until <= 0.0:
+			_pending_account = ["resume", {"token": token}]
+	_rejoin_next = _now() + 4.0
+	_ticket = ticket
+	_moving = true
+	(func() -> void:
+		if _moving:   # (not if they went offline themselves this very moment)
+			_connect_to(seat_urls.get(seat, _base_address + "/s/%d" % seat), _player_name)).call_deferred()
+
+
+## Client: the other server couldn't be reached. As with any lost connection, the hideout signs back in.
+func _move_failed() -> void:
+	_moving = false
+	_pending_account = []
+	go_offline.call_deferred()
+	connection_lost.emit.call_deferred()
+
+
+## Server: a player another server sent here hands in their ticket (ServerRing puts their party together again).
+@rpc("any_peer", "call_remote", "reliable")
+func _arrive(ticket: String) -> void:
+	var peer := _sender("lobby")
+	if peer != 0 and ring != null:
+		ring.arrive(peer, ticket)
 
 
 # --- PvP accounts (Stash update, 0.31) ------------------------------------------------
@@ -2294,6 +2420,11 @@ func _account(action: String, fields: Dictionary) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _account_result(action: String, ok: bool, data: Dictionary) -> void:
+	if _moved and action == "resume":
+		_moved = false
+		data["moved"] = true
+		if not ok:
+			account_name = ""
 	if data.get("wallet") is Dictionary:
 		wallet = data["wallet"]
 		wallet_tester = data.get("test") == true
@@ -2354,6 +2485,7 @@ func _final_kit(loadout: Dictionary) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _rejected(reason: String) -> void:
 	var was_in_raid := in_online_raid()
+	_moving = false
 	go_offline.call_deferred()
 	update_needed = reason == REASON_UPDATE
 	connect_failed.emit(reason_text(reason))
@@ -2483,12 +2615,14 @@ func _party(code: String, member_names: PackedStringArray, leader: bool, is_queu
 	party_code = code
 	party_names = member_names
 	is_leader = leader
-	queued = is_queued
+	if is_queued or _now() >= _keep_queue:
+		queued = is_queued
 	party_changed.emit()
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
-func _queue_status(waiting: int, countdown: float) -> void:
+func _queue_status(waiting: int, countdown: float, ahead := -1) -> void:
+	queue_ahead = ahead
 	queue_waiting = waiting
 	queue_countdown = countdown
 	queue_changed.emit()

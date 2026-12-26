@@ -1789,7 +1789,7 @@ func _update_map_go() -> void:
 		map_select.set_go("IN QUEUE" if net.queued else "WAITING", "Your party's leader starts the queue.", false)
 	elif net.queued:
 		var waited := int((Time.get_ticks_msec() - _queue_since_msec) / 1000.0)
-		map_select.set_go("LEAVE QUEUE", "Finding a raid... %d:%02d" % [waited / 60, waited % 60], true, true)
+		map_select.set_go("LEAVE QUEUE", _queue_line(waited), true, true)
 	else:
 		map_select.set_go("QUEUE", "%d player%s in the queue right now" % [net.queue_waiting, "" if net.queue_waiting == 1 else "s"], true)
 
@@ -2196,7 +2196,8 @@ func _on_account(action: String, ok: bool, data: Dictionary) -> void:
 			_show_recovery_code(data["recovery_code"])
 		else:
 			signin_panel.visible = false
-			_message("Signed in as %s" % data.get("username", "") if not data.get("gave_up", false) else "You gave up the raid: what you carried is lost.")
+			if not data.get("moved", false):   # (0.41.83: sent on to another of our servers: nothing to say)
+				_message("Signed in as %s" % data.get("username", "") if not data.get("gave_up", false) else "You gave up the raid: what you carried is lost.")
 			if _going_back and data.get("rejoin") != true:
 				_message("The raid ended without you: what you carried is lost.")
 			_going_back = false
@@ -2582,12 +2583,25 @@ func _on_connection_lost() -> void:
 		_signin_note.text = "Lost the connection to the server. Sign in again to keep playing PvP."
 
 
+## What the queue says while you wait: normally the time, and with every raid taken (0.41.83) your place in line.
+func _queue_line(waited: int) -> String:
+	var time := "%d:%02d" % [waited / 60, waited % 60]
+	var ahead := Network.main.queue_ahead
+	if ahead < 0:
+		return "Finding a raid... " + time
+	if ahead == 0:
+		return "All raids are full. You're next in line. " + time
+	return "All raids are full. %d player%s ahead of you. %s" % [ahead, "" if ahead == 1 else "s", time]
+
+
 ## The ONLINE button says where you are, so you know even with the panel closed.
 func online_status() -> String:
 	var net := Network.main
 	if not net.is_client():
 		return "ONLINE"
 	if net.queued:   # (0.38.13, owner: it just says IN QUEUE while it looks for players, no countdown)
+		if net.queue_ahead >= 0:
+			return "IN LINE (%d AHEAD)" % net.queue_ahead
 		return "IN QUEUE (%d/%d)" % [net.queue_waiting, Matchmaker.MAX_PLAYERS]
 	return "ONLINE ●"
 
@@ -2633,7 +2647,7 @@ func _refresh_online() -> void:
 	elif net.queued:
 		# Honest wording (0.36.3): no promise of other players; the raid may be filled with AI PMCs.
 		var waited := int((Time.get_ticks_msec() - _queue_since_msec) / 1000.0)
-		_queue_info.text = "Finding a raid... %d:%02d" % [waited / 60, waited % 60]
+		_queue_info.text = _queue_line(waited)
 	else:
 		_queue_info.text = "%d player%s in the queue right now" % [net.queue_waiting, "" if net.queue_waiting == 1 else "s"]
 
