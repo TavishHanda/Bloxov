@@ -286,7 +286,7 @@ func _process(delta: float) -> void:
 		resume_pending = false
 	if _resume_hint == null:
 		_resume_hint = Label.new()
-		_resume_hint.text = "Click to keep playing"
+		_resume_hint.text = "Click to keep playing" if not RaidMap.training else "Click to play"
 		_resume_hint.add_theme_font_size_override("font_size", 22)
 		_resume_hint.add_theme_color_override("font_outline_color", Color.BLACK)
 		_resume_hint.add_theme_constant_override("outline_size", 6)
@@ -594,6 +594,15 @@ func _build_leave() -> void:
 	_build_keys_page(box)
 
 
+## The practice raid (Training): the pause menu leaves it without losing anything, and it starts on one click instead
+## of in the pause menu.
+func start_training() -> void:
+	leave_button.text = "LEAVE TRAINING"
+	(leave_confirm.get_child(0) as Label).text = "Leave the practice raid? You can play it again from OPTIONS, REPLAY TUTORIAL."
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not TouchInput.active:
+		resume_pending = true
+
+
 ## CONTROLS in the pause menu (keys can be changed mid-raid, same editor as OPTIONS): swaps the menu's rows for the key list
 ## and a BACK button. Not with touch controls (they have their own layout).
 func _build_keys_page(box: Container) -> void:
@@ -654,8 +663,8 @@ func _fit_menu() -> void:
 
 ## The quest tracker shows (freshly filled) with the pause menu.
 func _show_quests() -> void:
-	quest_tracker.visible = menu.visible
-	if menu.visible:
+	quest_tracker.visible = menu.visible and not RaidMap.training
+	if quest_tracker.visible:
 		quest_tracker.refresh(menu)
 
 

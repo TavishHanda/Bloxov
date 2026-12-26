@@ -35,6 +35,12 @@ static func build(stack: ItemStack) -> GroundItemLook:
 		PixelModel.make_crisp(model)
 		model.rotation_degrees = other[1]
 		model.scale = Vector3.ONE * float(other[2])
+	elif not ResourceLoader.exists(MODELS % stack.id):
+		# (0.41.68: dropped in the practice raid before the web build has downloaded the models: a plain box)
+		var plain := MeshInstance3D.new()
+		plain.mesh = BoxMesh.new()
+		(plain.mesh as BoxMesh).size = Vector3(0.3, 0.2, 0.3)
+		model = plain
 	else:
 		model = (load(MODELS % stack.id) as PackedScene).instantiate()
 		for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):

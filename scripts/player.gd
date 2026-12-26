@@ -143,8 +143,11 @@ func _ready() -> void:
 	# Bring in the loadout from the hideout (or the starter kit on a new profile).
 	if not at_range:
 		Profile.load_profile()
-		Profile.apply_inventory(inventory, Profile.loadout)
-		Profile.raid_begun()
+		if RaidMap.training:   # (the practice raid: you bring nothing, and your loadout stays home)
+			Profile.apply_inventory(inventory, {})
+		else:
+			Profile.apply_inventory(inventory, Profile.loadout)
+			Profile.raid_begun()
 	health.damaged.connect(_on_damaged)
 	health.armor_hit.connect(_on_armor_hit)
 	health.died.connect(_on_died)
