@@ -14,6 +14,18 @@ white, like rectangles". They were loose paper. No net version change.
   scraps that blew about in town.
 - The cans, bottles, cardboard boxes, posters and the leaves falling off the trees are all still there.
 
+## 0.41.63 (Solid walls)
+The owner (2026-12-26): "make sure the hit and registering on PvE is good and that you don't get shot through walls", and "I
+just saw a guy through the wall". 1.5 million shot lines per map, plus live fights and enemies watched up close. Net version 76.
+- **Frontlines: fewer shots through things that look solid.** The churchyard's stone wall stopped no shots at all; the junkyard
+  cars' sides, the gas station's fallen roof and the broken tops of ruined walls let some through. Places where an enemy
+  could shoot you while you saw none of it went from 2,338 to 516 (thin edges of props).
+- **The AI can't see through painted glass:** the church's and bell tower's stained glass, Riptide's bus shelter, and planter shrubs.
+- **Enemies' guns and hands don't stick out through walls:** up against one they pull the gun in, like other players do.
+- **Raiders, AI PMCs and snipers bump into doors:** they walked straight through them, so one could stand inside a door.
+- **Headshots on a looting enemy count:** bent over a container, its head was drawn in front of its head hitbox.
+- Your knife doesn't reach through a shut door.
+
 ## 0.41.62 (Lost in the fog)
 The owner (2026-12-26): "make sure the AI on Frontlines can't see you like through the fog. If they're too far and the fog
 is in the way, they can't shoot you or follow you."

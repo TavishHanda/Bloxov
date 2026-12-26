@@ -18,7 +18,7 @@ extends SceneTree
 ## Every section, in the order they run.
 const SECTIONS: Array[String] = [
 	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "fog_sight", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam", "comfort", "pings",
-	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "map_holes", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
+	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "map_holes", "through_walls", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
 	"sound", "sound_polish", "netlock", "mapmodels", "web_packs", "web_engine", "visit_steps", "draw_calls", "raid_prep",
@@ -771,6 +771,77 @@ func _section_stealth() -> void:
 	await create_timer(player.stamina_regen_delay + 2.0).timeout
 	_check(player.stamina > 20.0, "stamina regenerates (%.0f)" % player.stamina)
 	player.noise_made.disconnect(on_noise)
+
+
+func _section_through_walls() -> void:
+	# 0.41.63 (owner: "make sure ... you don't get shot through walls", "I just saw a guy through the wall").
+	var up := Vector3(0, 1000, 0)   # (Frontlines' blocks alone, far over the test map)
+	var map := (load("res://scenes/maps/old_bloxov.tscn") as PackedScene).instantiate()
+	var blocks := map.get_node("Level/Blocks") as BoxMap
+	blocks.owner = null
+	blocks.get_parent().remove_child(blocks)
+	blocks.position += up
+	# (its creek isn't the test map's: the raid's ambience would start playing it)
+	var ambience := player.get_node("Ambience") as Ambience
+	ambience.set_process(false)
+	main.add_child(blocks)
+	await physics_frame
+	await physics_frame
+	var space := player.get_world_3d().direct_space_state
+	var clear := func(from: Vector3, to: Vector3, mask: int) -> bool:
+		return space.intersect_ray(PhysicsRayQueryParameters3D.create(from + up, to + up, mask)).is_empty()
+	_check(not clear.call(Vector3(4, 2.2, -115), Vector3(4, 2.2, -121), 1), "the churchyard's stone wall stops shots")
+	var lancet := [Vector3(-16.5, 4.9, -143), Vector3(-13.8, 4.9, -143)]
+	_check(not clear.call(lancet[0], lancet[1], BoxMap.BUSH_LAYER) and clear.call(lancet[0], lancet[1], 1),
+		"the AI can't see through the church's stained glass (shots still go through it)")
+	blocks.free()
+	map.free()
+	ambience.set_process(true)
+	# Every enemy bumps into doors (Raiders and AI PMCs used to walk through them), and a knife doesn't reach through one.
+	var no_doors: Array[String] = []
+	for file in DirAccess.get_files_at("res://scenes"):
+		var path := "res://scenes/" + file.trim_suffix(".remap")
+		if not path.ends_with(".tscn") or not FileAccess.get_file_as_string("res://scenes/" + file).contains("collision_mask"):
+			continue
+		var enemy := (load(path) as PackedScene).instantiate()
+		if enemy is Scav and (enemy as Scav).collision_mask & Door.LAYER == 0:
+			no_doors.append(file)
+		enemy.free()
+	_check(no_doors.is_empty(), "every enemy bumps into doors, not through them (%s)" % [no_doors])
+	# A wall right in front of an enemy: its gun comes in to its chest instead of out the other side.
+	player.teleport_to(Vector3(0, 0.1, -10))
+	var raider := _spawn(RAIDER_SCENE, Vector3(0, 0.1, -16)) as Scav
+	raider.set_physics_process(false)
+	var reach := func() -> float: return -raider.to_local(raider.muzzle.global_position).z
+	for i in 60:
+		await physics_frame
+	var held_out: float = reach.call()
+	var wall := StaticBody3D.new()
+	var wall_shape := CollisionShape3D.new()
+	wall_shape.shape = BoxShape3D.new()
+	(wall_shape.shape as BoxShape3D).size = Vector3(3, 3, 0.2)
+	wall.add_child(wall_shape)
+	main.add_child(wall)
+	wall.global_position = raider.to_global(Vector3(0, 1.4, -0.52))
+	for i in 60:
+		await physics_frame
+	_check(held_out > 0.6 and reach.call() < 0.45,
+		"up against a wall an enemy pulls its gun in (%.2f m ahead, was %.2f)" % [reach.call(), held_out])
+	wall.free()
+	# Bent over a container, its head hitbox is where its head is.
+	raider.state = Scav.State.IDLE
+	raider._looting_left = 9.0
+	for i in 40:
+		await physics_frame
+	var head: Vector3 = (raider.body_pose._joints["Neck"] as Node3D).global_transform * BodyPose.HEAD_MID
+	var off := head.distance_to((raider.get_node("HeadShape") as Node3D).global_position)
+	_check(off < 0.12, "a looting enemy's head hitbox leans in with its head (%.2f m off)" % off)
+	raider._looting_left = 0.0
+	for i in 40:
+		await physics_frame
+	_check(absf((raider.get_node("HeadShape") as Node3D).position.z) < 0.001, "...and goes back as it straightens up")
+	raider.queue_free()
+	await physics_frame
 
 
 ## The hitbox sweep of Riptide and the park (2026-12-23): the holes and see-through spots it found stay shut.
