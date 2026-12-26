@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The raid's wind (0.41.91, owner picked "wind in the trees" and wanted it quiet): two loops cut from real
+"""The raid's wind (0.41.94, owner picked "wind in the trees" and wanted it quiet): two loops cut from real
 recordings of wind in trees, written to audio/ambience/.
   raid_air.wav  the steady bed (treetops)       wind.wav  the gusts (one tree) over it
 The pieces are in art_source/sounds/recordings (see its README). Needs numpy. Run from the repo root:
