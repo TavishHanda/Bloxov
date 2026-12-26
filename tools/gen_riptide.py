@@ -2935,7 +2935,11 @@ def lab_props():
 # Zones (name, x, y, z, radius, scavs, raiders, trickle): few on the shore, more on the ship, the bosses below.
 # (0.35.34, owner: three bosses. Fore and Aft are Ace's and Orbit's patrols in the lower hull, the pump room end and the
 # engine room end; nothing else starts there. The hold keeps 2 scavs, was 4, as the bosses' crews moved in.)
-AI_ZONES = [("Landing", -105.0, SHORE, 0.0, 100.0, 5, 0, 0.8), ("Deck", 48.0, DECK, -30.0, 70.0, 4, 0, 1.0),
+# (0.41.105, owner: enemies "always grouped up together") The Landing and the ship's deck are split into parts, so their AI
+# patrol apart instead of meeting at the same loot. Same numbers as before: 5 on the shore, 4 on the deck.
+AI_ZONES = [("Landing North", -105.0, SHORE, -95.0, 42.0, 1, 0, 0.25), ("Landing", -95.0, SHORE, -8.0, 48.0, 2, 0, 0.3),
+            ("Landing South", -82.0, SHORE, 92.0, 50.0, 2, 0, 0.25),
+            ("Deck Fore", 48.0, DECK, -62.0, 42.0, 2, 0, 0.5), ("Deck", 48.0, DECK, 26.0, 44.0, 2, 0, 0.5),
             ("Tower", 48.0, DECK2, 90.0, 26.0, 0, 2, 1.0), ("Hold", 48.0, HULL_A, 0.0, 80.0, 2, 0, 1.0),
             ("Lab", 48.0, LAB2, 30.0, 70.0, 0, 2, 1.5),
             ("Fore", 48.0, (HULL_A + HULL_B) / 2, -60.0, 40.0, 0, 0, 0.0),
@@ -2953,11 +2957,11 @@ AI_GUARDS = 2
 # (0.35.34, owner: Riptide's own scavs and Raiders, "different skins/names") Deckhands and Exion Troopers.
 AI_LOOKS = {"scav": "res://scenes/deckhand.tscn", "raider": "res://scenes/trooper.tscn"}
 ZONE_SPOTS = {
-    "Landing": [(-115.0, SHORE, -127.0), (-100.0, SHORE, -99.0), (-134.0, SHORE, -85.0), (-70.0, SHORE, -40.0),
-                (-110.0, SHORE, 0.0), (-62.0, SHORE, 0.0), (-80.0, SHORE, 104.0), (-112.0, SHORE, 104.0),
-                (-74.0, SHORE, 130.0), (-51.0, SHORE, 84.0)],
-    "Deck": [(40.0, DECK, -58.0), (56.0, DECK, -40.0), (36.0, DECK, -6.0), (60.0, DECK, 6.0), (44.0, DECK, 52.0),
-             (54.0, DECK, 71.0), (48.0, FORECASTLE, -95.5), (48.0, DRILL, -10.0)],
+    "Landing North": [(-115.0, SHORE, -127.0), (-100.0, SHORE, -99.0), (-134.0, SHORE, -85.0)],
+    "Landing": [(-70.0, SHORE, -40.0), (-110.0, SHORE, 0.0), (-62.0, SHORE, 0.0)],
+    "Landing South": [(-80.0, SHORE, 104.0), (-112.0, SHORE, 104.0), (-74.0, SHORE, 130.0), (-51.0, SHORE, 84.0)],
+    "Deck Fore": [(40.0, DECK, -58.0), (56.0, DECK, -40.0), (48.0, FORECASTLE, -95.5)],
+    "Deck": [(36.0, DECK, -6.0), (60.0, DECK, 6.0), (44.0, DECK, 52.0), (54.0, DECK, 71.0), (48.0, DRILL, -10.0)],
     "Tower": [(38.5, DECK2, 88.0), (48.0, DECK2, 102.0), (39.0, DECK3, 102.5), (48.0, DECK4, 78.0), (44.0, DECK, 102.0)],
     "Hold": [(48.0, HULL_A, -60.0), (33.0, HULL_A, -30.0), (63.0, HULL_A, 10.0), (48.0, HULL_A, 40.0),
              (40.0, HULL_B, 50.0), (56.0, HULL_B, -80.0), (48.0, HULL_B, -20.0), (40.0, HULL_A, 86.0)],

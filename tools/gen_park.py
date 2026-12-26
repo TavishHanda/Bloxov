@@ -3781,14 +3781,18 @@ def open_ground():
 
 # Zones: (name, u, v, y, radius, scavs, raiders, trickle, height). height: how far up or down from y the zone reaches (0 =
 # any): The Works lie under Volt's coaster and tower, so his zone stops at the ground and theirs under it.
+# (0.41.105, owner: enemies "always grouped up together") Later arrivals go more to the zones with several buildings and
+# less to those with one (the Midway's three or four all sat in the Prize Shop), and some to the east lawn's two
+# huts, which nobody ever held. The totals are the same.
 AI_ZONES = [
-    ("Hub", 180, 180, 0.0, 40, 0, 0, 1.0, 0.0),   # (its scav at the start went to The Works: LATER_SCAVS)
-    ("Frontier", 130, 255, 0.0, 40, 1, 0, 1.0, 0.0),
-    ("Midway", 238, 255, 0.0, 40, 1, 0, 1.0, 0.0),
+    ("Hub", 180, 180, 0.0, 40, 0, 0, 1.1, 0.0),   # (its scav at the start went to The Works: LATER_SCAVS)
+    ("Frontier", 130, 255, 0.0, 40, 1, 0, 1.4, 0.0),
+    ("Midway", 238, 255, 0.0, 40, 1, 0, 0.4, 0.0),
     ("Volt", 125, 95, 0.0, 85, 0, 0, 0.0, 3.5),   # (his troops, TROOP_POSTS; was the coaster's scavs)
-    ("Haunted", 56, 226, 0.0, 26, 1, 0, 0.8, 0.0),
-    ("Splash", 293, 262, 0.0, 35, 1, 0, 0.8, 0.0),
-    ("Hotel", 15, 175, 0.0, 90, 1, 0, 0.8, 0.0),
+    ("Haunted", 56, 226, 0.0, 26, 1, 0, 0.5, 0.0),
+    ("Splash", 293, 262, 0.0, 35, 1, 0, 0.7, 0.0),
+    ("East Lawn", 300, 163, 0.0, 34, 0, 0, 0.7, 0.0),   # (the Wheel Hut and the Shooting Gallery: later scavs only)
+    ("Hotel", 15, 175, 0.0, 90, 1, 0, 1.4, 0.0),
     ("Backlot", 286, 68, 0.0, 44, 0, 1, 1.5, 0.0),
     ("Gate", 180, 300, 0.0, 26, 0, 0, 0.6, 0.0),
     # The Works (owner, 2026-12-23: "raiders and scavs more on outskirts and the volts troops more on inner part"): a scav and
@@ -3796,7 +3800,7 @@ AI_ZONES = [
     ("Works", 130, 97, WORKS_Y + 2.0, 70, 1, 1, 1.0, 3.0),
     ("Works Inner", 158.5, 99, WORKS_Y + 2.0, 50, 0, 0, 0.0, 3.0),
 ]
-LATER_SCAVS = {"Hub"}   # no scav there at the start, but later ones still come (its trickle)
+LATER_SCAVS = {"Hub", "East Lawn"}   # no scav there at the start, but later ones still come (its trickle)
 ZONE_SPOTS = {
     "Hub": [(180, 160), (200, 180), (160, 180), (180, 212), (150, 170)],
     "Frontier": [(125, 256), (150, 285), (112, 232), (134, 240)],
@@ -3833,8 +3837,8 @@ INDOOR_SPOTS = {
     "Control Room": ("Backlot", [(268.4, 47.9, 0.0), (254.1, 59.6, 0.0), (282.7, 59.6, 0.0), (254.1, 40.1, 0.0), (282.7, 41.4, 0.0), (269.7, 60.9, 0.0)]),
     "Warehouse": ("Backlot", [(306.4, 48.5, 0.0), (322.0, 60.2, 0.0), (322.0, 38.1, 0.0), (292.1, 60.2, 0.0), (292.1, 38.1, 0.0)]),
     "Staff Offices": ("Backlot", [(309.1, 86.5, 0.0), (296.1, 98.2, 4.0), (322.1, 98.2, 4.0), (296.1, 76.1, 4.0), (322.1, 76.1, 4.0), (309.1, 98.2, 4.0)]),
-    "Wheel Hut": ("", [(295.2, 187.4, 0.0), (304.3, 190.0, 0.0), (286.1, 190.0, 0.0)]),
-    "Shooting Gallery": ("", [(304.6, 139.3, 0.0), (312.4, 135.4, 0.0), (298.1, 134.1, 0.0), (305.9, 134.1, 0.0)]),
+    "Wheel Hut": ("East Lawn", [(295.2, 187.4, 0.0), (304.3, 190.0, 0.0), (286.1, 190.0, 0.0)]),
+    "Shooting Gallery": ("East Lawn", [(304.6, 139.3, 0.0), (312.4, 135.4, 0.0), (298.1, 134.1, 0.0), (305.9, 134.1, 0.0)]),
 }
 # Volt's own people (0.40.66, owner approved 2026-12-22): 8 troops round his tower, by when they come (s) and where, and
 # his two guards on the tower: the top of the stairs (0), the middle balcony and the landing behind it (1).

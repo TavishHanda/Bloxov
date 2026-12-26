@@ -49,13 +49,13 @@ var touch: TouchControls
 var _touch_rows: Array[Control] = []
 
 var _indicator_time := 0.0
-## Escape closed the inventory (0.13.9): back to playing, not the pause menu. A browser won't take the mouse back
-## on Escape (it only does on a click or another key), so until it's captured again a "click to keep playing"
-## hint shows instead of the menu.
+## Playing, as soon as we have the mouse (the raid just started, or Escape closed the inventory): no pause menu meanwhile.
+## MouseGrab takes it: at once on desktop, in a browser sometimes only with the next key or click (then a hint says so).
 var resume_pending := false
-## The "Click to keep playing" hint came from pressing Escape in the pause menu: the game stays paused under it.
+## The same from the start of the raid or the pause menu: offline the game stays paused until we have the mouse.
 var _resume_from_menu := false
 var _resume_hint: Label
+var mouse_grab: MouseGrab
 ## PLAY/click-to-resume keeps asking for the mouse until this time (msec, 0.15.13): a browser refuses it for about a
 ## second after Escape let it go, so one quick click used to do nothing (owner: PLAY felt unresponsive).
 var _capture_until := 0
@@ -207,6 +207,16 @@ func _ready() -> void:
 			KillFeedHUD.display_name(victim, true), mine, ours))
 	death_cause = DeathCause.new(player)
 	raid.ended.connect(_on_raid_ended)
+	mouse_grab = MouseGrab.new(wants_mouse)
+	add_child(mouse_grab)
+	if MouseGrab.can_take():   # (straight into the raid once the loading screen is gone, no PLAY to press)
+		resume_pending = true
+		_resume_from_menu = true
+
+
+## Waiting for the mouse to play on. (PLAY and clicks outside the pause menu ask for it themselves: _capture_mouse.)
+func wants_mouse() -> bool:
+	return resume_pending and _capture_until == 0 and get_parent().get_node_or_null("LoadingCover") == null
 
 
 func _input(event: InputEvent) -> void:
@@ -224,8 +234,8 @@ func _input(event: InputEvent) -> void:
 			if leave_confirm != null and leave_confirm.visible:
 				cancel_leave()
 			elif OS.has_feature("web"):
-				# A browser never gives the mouse back on an Escape press, only on a click: hide the menu and
-				# show "Click to keep playing" (still paused offline until that click).
+				# A browser never gives the mouse back on an Escape press, only on another key or a click: hide the menu
+				# and say so (still paused offline until then).
 				resume_pending = true
 				_resume_from_menu = true
 			else:
@@ -288,7 +298,7 @@ func _process(delta: float) -> void:
 		resume_pending = false
 	if _resume_hint == null:
 		_resume_hint = Label.new()
-		_resume_hint.text = "Click to keep playing" if not RaidMap.training else "Click to play"
+		_resume_hint.text = "Click or press any key to play"
 		_resume_hint.add_theme_font_size_override("font_size", 22)
 		_resume_hint.add_theme_color_override("font_outline_color", Color.BLACK)
 		_resume_hint.add_theme_constant_override("outline_size", 6)
@@ -297,7 +307,7 @@ func _process(delta: float) -> void:
 		_resume_hint.grow_vertical = Control.GROW_DIRECTION_BOTH
 		_resume_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(_resume_hint)
-	_resume_hint.visible = resume_pending
+	_resume_hint.visible = resume_pending and mouse_grab.hint_due
 	TouchInput.screen_free = captured and not other_screen_open and not player.controls_locked() and not touch.editing
 	menu.visible = not captured and not other_screen_open and not player.controls_locked() and not resume_pending and not touch.editing
 	for row in _touch_rows:

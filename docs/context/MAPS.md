@@ -158,7 +158,7 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
 - Frontlines' ground (0.41.101): `python3 art_source/scripts/make_ground.py` paints the tiles (`drift.png` = the noises for tint and ragged
   edges; the roads still use `macro.png` and `dither.png`), then import. The grass's two tints are `grass_cool` / `grass_warm` in
   `assets/materials/ground.tres`; the tufts read them from there. If the grass tile's tones change, set `grass_mean` in `ground.gdshader`.
-- Ruins and rubble (0.41.104): `make_outdoor.py` `masonry()` draws a broken wall as two leaves with their own stepped tops, `heap()` a mound of
+- Ruins and rubble (0.41.108): `make_outdoor.py` `masonry()` draws a broken wall as two leaves with their own stepped tops, `heap()` a mound of
   rubble; a new masonry look is one row in `MASONRY`. Broken faces and debris use `brick_core`, `stone_core` or `rubble_core` (concrete), picked by
   `core_of()` in `make_building.py`. The kit atlas is **full** (256 cells): a new kit texture takes the cell of a look the owner turned down (put
   the new name in its place in `art_source/textures/kit_atlas.json` and the old one in `NOT_IN_ATLAS`).
