@@ -66,8 +66,7 @@ func hear_noise(pos: Vector3, radius: float, gunshot := false) -> void:
 	if loud and not _is_responding() and not _fight_ticket(pos):
 		_hold_alert(pos)
 		return
-	var offset := Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, 1.0)).normalized() * randf() * noise_uncertainty
-	_goal = pos + offset
+	_goal = _spot_near(pos)
 	_looting_left = 0.0   # (0.40.28: off to look: no longer bent over a container, so no slower spotting)
 	# First it snaps round to look where the sound came from (0.12.30, owner: walking right past them, they never
 	# looked); then it walks over. (Not again for every footstep it's already looking toward.)
@@ -261,6 +260,54 @@ func _call_for_help(known_pos: Vector3) -> bool:
 	return called
 
 
+## How far apart (m) AI that come at the same player like to stay (0.41.107).
+const APART := 5.0
+
+
+## The other AI of its own side that are still alive.
+func _friends() -> Array[Node]:
+	var friends: Array[Node] = []
+	for node in RaidScope.nodes(self, &"enemies"):
+		var other := node as Scav
+		if other != null and other != self and other.faction == faction and other.state != State.DEAD:
+			friends.append(other)
+	return friends
+
+
+## Where it goes to look for whoever's at `pos`: within `noise_uncertainty` m of there. With friends going to the same
+## place (0.41.107, owner: swarming you, they should be "somewhat separated") it takes a spot of its own a few meters
+## round it, in the same room or yard, so they come at you spread out.
+const OWN_SPOT := Vector2(4.0, 8.0)
+func _spot_near(pos: Vector3) -> Vector3:
+	var spot := pos + Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, 1.0)).normalized() * randf() * noise_uncertainty
+	var theirs: Array[Vector3] = []
+	for other: Scav in _friends():
+		if other.state == State.INVESTIGATE and _flat(other._goal - pos).length() < OWN_SPOT.y * 2.0:
+			theirs.append(other._goal)
+		elif other.state in [State.ALERT, State.ENGAGE] and _flat(other.global_position - pos).length() < OWN_SPOT.y * 2.0:
+			theirs.append(other.global_position)
+	if theirs.is_empty():
+		return spot
+	var room := func(at: Vector3) -> float:
+		var nearest := APART
+		for p in theirs:
+			nearest = minf(nearest, _flat(p - at).length())
+		return nearest
+	var most: float = room.call(spot)
+	var space := get_world_3d().direct_space_state
+	for i in 8:
+		if most >= APART:
+			break
+		var at := AINav.closest(self, pos + Vector3(randf_range(OWN_SPOT.x, OWN_SPOT.y), 0, 0).rotated(Vector3.UP, randf() * TAU))
+		if at == Vector3.ZERO or absf(at.y - pos.y) > 1.8 or _flat(at - pos).length() > OWN_SPOT.y + 1.0:
+			continue
+		var has: float = room.call(at)
+		if has > most and space.intersect_ray(PhysicsRayQueryParameters3D.create(pos + Vector3.UP, at + Vector3.UP, 1)).is_empty():
+			most = has
+			spot = at
+	return spot
+
+
 ## Whether it would come over to a fight at `pos` if called (0.40.28; answer_call's own checks, before any ticket).
 func _would_answer(pos: Vector3) -> bool:
 	return (not puppet and not holds_position and state in [State.IDLE, State.INVESTIGATE, State.SEARCH]
@@ -281,7 +328,7 @@ func answer_call(pos: Vector3) -> bool:
 	if not _is_responding() and (_responders() >= max_responders or not _fight_ticket(pos)):
 		_hold_alert(pos)
 		return false
-	_goal = pos + Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, 1.0)).normalized() * randf() * noise_uncertainty
+	_goal = _spot_near(pos)
 	_looting_left = 0.0
 	_answering_call = true
 	_set_state(State.INVESTIGATE)

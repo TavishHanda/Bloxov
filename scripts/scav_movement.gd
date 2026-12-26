@@ -328,6 +328,9 @@ var _dodge_dir := 0.0
 
 ## In a fight, friends keep a step apart instead of standing inside each other (Bon's guards can walk through him
 ## on patrol, so they don't box him in): a gentle push away from anyone closer than 1.5 m (0.12.29).
+## (0.41.107, owner: "even when u get swarmed they are like somewhat separated": out in the open and not on its way to
+## cover, they also drift apart until they're APART m from each other, as long as there's floor that way.)
+const DRIFT := 1.2
 var _apart := Vector3.ZERO
 var _apart_check_left := 0.0
 func _separation(delta: float) -> Vector3:
@@ -335,6 +338,7 @@ func _separation(delta: float) -> Vector3:
 	if _apart_check_left <= 0.0:
 		_apart_check_left = 0.2
 		_apart = Vector3.ZERO
+		var drift := Vector3.ZERO
 		for node in RaidScope.nodes(self, &"enemies"):
 			var other := node as Scav
 			if other == null or other == self or other.state == State.DEAD:
@@ -343,7 +347,36 @@ func _separation(delta: float) -> Vector3:
 			var d := away.length()
 			if d < 1.5:
 				_apart += (away / d if d > 0.01 else Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)) * (1.5 - d) * 2.0
+			elif d < APART and other.faction == faction and absf(other.global_position.y - global_position.y) < ARRIVE_HEIGHT:
+				drift += away / d * (APART - d) / APART
+		if _apart == Vector3.ZERO and drift.length() > 0.1 and _cover_phase == Cover.NONE and not holds_position and not never_cover:
+			drift = drift.limit_length(1.0) * DRIFT
+			var step := global_position + drift.normalized()
+			var floor_there := AINav.closest(self, step)
+			if _flat(floor_there - step).length() < 0.3 and absf(floor_there.y - global_position.y) < 0.6:
+				_apart = drift
 	return _apart
+
+
+## Coming over to you behind a friend who's going the same way (0.41.107): it hangs back until they're APART m ahead,
+## so they don't come round the corner as one clump.
+const FILE_PACE := 0.45
+var _behind := false
+var _behind_check_left := 0.0
+func _file_in(delta: float, move: Vector3) -> Vector3:
+	_behind_check_left -= delta
+	if _behind_check_left <= 0.0:
+		_behind_check_left = 0.3
+		_behind = false
+		var way := _flat(move).normalized()
+		for other: Scav in _friends():
+			var ahead := _flat(other.global_position - global_position)
+			var going := _flat(other.velocity)
+			if (ahead.length() < APART and absf(other.global_position.y - global_position.y) < ARRIVE_HEIGHT
+					and ahead.normalized().dot(way) > 0.5 and going.length() > 0.5 and going.normalized().dot(way) > 0.5):
+				_behind = true
+				break
+	return move * FILE_PACE if _behind else move
 
 
 ## Raiders closing in on where they think you are (investigating, or chasing without seeing you) move quietly.

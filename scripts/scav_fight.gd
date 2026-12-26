@@ -580,6 +580,8 @@ func _side_step(to_target: Vector3) -> Vector3:
 		_stepped_at = _alive_time
 		if _flat(global_position + right * _step_side * 4.0 - _step_home).length() > STEP_ROOM:
 			_step_side = -_step_side
+	if not never_cover and _crowded(global_position - right * _step_side * 4.0) < _crowded(global_position + right * _step_side * 4.0):
+		_step_side = -_step_side   # (0.41.107: away from a friend, not into them)
 	for s: float in [_step_side, -_step_side]:
 		var spot := _stop_spot(global_position + right * s * 4.0 + forward * (0.0 if is_hurt() and not never_cover else 1.0))
 		if spot != Vector3.ZERO and _flat(spot - global_position).length() > 2.0:
@@ -683,8 +685,8 @@ func _find_advance_cover(goal: Vector3) -> Vector3:
 			if spot == Vector3.ZERO:
 				continue
 			var left := _flat(goal - spot).length()
-			if left >= best_left or left < shoot_range * 0.5:
-				continue
+			if left >= best_left or left < shoot_range * 0.5 or _crowded(spot) > 0.0:
+				continue   # (0.41.107: nor beside a friend)
 			var query := PhysicsRayQueryParameters3D.create(eyes, spot + Vector3(0, 1.3, 0), 1)
 			if space.intersect_ray(query).is_empty():
 				continue  # it would be in view there
@@ -964,16 +966,17 @@ func _find_cover(radius := -1.0, farther := 0.0) -> Vector3:
 		var hides := _hides_at(space, eyes, spot)
 		if hides == 0 or _spot_taken(spot) or _flat(spot - _target.global_position).length() < my_dist + farther:
 			continue  # the target could see it there, or a friend is already hiding there
+		var extra := (3.0 if hides == 1 else 0.0) + _crowded(spot)
 		# (Low cover, where it has to crouch, counts as a few meters farther: it prefers a spot it can stand at.)
-		if _flat(spot - global_position).length() + (3.0 if hides == 1 else 0.0) >= best_walk:
+		if _flat(spot - global_position).length() + extra >= best_walk:
 			continue   # (can't beat the best so far even in a straight line: no path worked out, 0.40.28)
 		var way := AINav.path(self, global_position, spot)
 		var walk := AINav.path_length(way)
 		if not _gets_to(way, spot):
 			continue
-		if walk <= radius * 1.6 and walk + (3.0 if hides == 1 else 0.0) < best_walk:
+		if walk <= radius * 1.6 and walk + extra < best_walk:
 			best = spot
-			best_walk = walk + (3.0 if hides == 1 else 0.0)
+			best_walk = walk + extra
 			_found_low = hides == 1
 	if best != Vector3.INF:
 		return best
@@ -986,15 +989,16 @@ func _find_cover(radius := -1.0, farther := 0.0) -> Vector3:
 			if _hides_at(space, eyes, spot) != 2 or _spot_taken(spot) or _flat(spot - _target.global_position).length() < my_dist + farther:
 				continue  # the target could see it there, or a friend is already hiding there
 			# Judge by walking distance: a spot inside a building may be close in a straight line but far around.
-			if _flat(spot - global_position).length() >= best_walk:
+			var extra := _crowded(spot)
+			if _flat(spot - global_position).length() + extra >= best_walk:
 				continue
 			var way := AINav.path(self, global_position, spot)
 			var walk := AINav.path_length(way)
 			if not _gets_to(way, spot):
 				continue
-			if walk <= ring * 1.6 and walk < best_walk:
+			if walk <= ring * 1.6 and walk + extra < best_walk:
 				best = spot
-				best_walk = walk
+				best_walk = walk + extra
 		if best != Vector3.INF:
 			break
 	return best
@@ -1032,6 +1036,17 @@ func _spot_taken(spot: Vector3) -> bool:
 		if other._cover_phase != Cover.NONE and _flat(other._cover_point - spot).length() < 2.0:
 			return true
 	return false
+
+
+## How much a friend near `spot` counts against it, in meters of extra walk (0.41.107): 0 with nobody within APART m,
+## so it takes cover of its own a little farther off rather than next to a friend, but next to one rather than none.
+func _crowded(spot: Vector3) -> float:
+	var nearest := APART
+	for other: Scav in _friends():
+		nearest = minf(nearest, _flat(other.global_position - spot).length())
+		if other._cover_phase != Cover.NONE:
+			nearest = minf(nearest, _flat(other._cover_point - spot).length())
+	return (APART - nearest) * 1.5
 
 
 ## Whether `spot` is hidden from `eyes`: 2 standing up, 1 only crouched (low cover), 0 not at all.
