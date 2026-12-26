@@ -3990,6 +3990,24 @@ func _section_hideout_world() -> void:
 	_check(world.menu_open(), "Tab opens the menu")
 	world._unhandled_input(tab)
 	_check(not world.menu_open(), "Tab again closes it")
+	# (0.41.55) It fades and slides in and out, but counts as open or closed at once, and only the open one takes clicks.
+	world._menu_shown = 0.0
+	world._place_menu()
+	world.open_menu()
+	world._move_menu(0.016)
+	var coming: float = world._menu_shown
+	var clicks: bool = world.menu.mouse_behavior_recursive != Control.MOUSE_BEHAVIOR_DISABLED
+	for i in 24:
+		world._move_menu(0.016)
+	var there: bool = world._menu_shown == 1.0 and world.menu.position.y == 0.0
+	world.close_menu()
+	world._move_menu(0.016)
+	var going: bool = world._menu_layer.visible and world._menu_shown < 1.0 and not walker.locked \
+		and world.menu.mouse_behavior_recursive == Control.MOUSE_BEHAVIOR_DISABLED
+	for i in 24:
+		world._move_menu(0.016)
+	_check(coming > 0.0 and coming < 0.5 and clicks and there and going and not world._menu_layer.visible,
+		"the menu slides and fades in (%.2f after a frame) and out, clickable and closed right away" % coming)
 	# TEMP playtest (0.35.29): the free camera works in the hideout too (F2), and the menu ends it.
 	if FreeCam.playtest_anywhere:
 		var f2 := InputEventAction.new()
@@ -4415,6 +4433,49 @@ func _section_hideout_world() -> void:
 	walker.global_position += Vector3(0.0, 0.0, 12.0)
 	world._greet()
 	_check(world._greeted == "" and not talk_box.visible, "leave the counter: next time they say something new")
+	# (0.41.55) USE does what you look at: someone sat beside a free seat, looked at and then the seat. Sat down there, it
+	# talks to them while you look at them and gets you up when you don't.
+	var barfly: Dictionary = hcrew.members.filter(func(m: Dictionary) -> bool: return m["id"] == "roam_b")[0]
+	var bar_act := hcrew.act_named("bar_a")
+	hcrew._leave(barfly)
+	barfly["path"] = PackedVector3Array()
+	(barfly["model"] as Node3D).position = bar_act["at"]
+	(barfly["model"] as Node3D).rotation.y = bar_act["turn"]
+	hcrew._arrive(barfly, bar_act)
+	barfly["settle"] = 1.0
+	for i in 20:
+		hcrew._pose(barfly, 0.1)
+	var stool := crew_level.get_node("Seats/Seat16") as Node3D
+	var look_from := func(at: Vector3) -> void:
+		var to: Vector3 = at - walker.camera.global_position
+		walker.rotation.y = atan2(-to.x, -to.z)
+		walker._pitch = 0.0
+		walker.look(0.0, -atan2(to.y, Vector2(to.x, to.z).length()))
+		walker.force_update_transform()
+		world._process(0.0)
+	var barfly_line := hcrew.body(barfly)
+	var between := ((bar_act["seat"] as Node3D).global_position + stool.global_position) * 0.5
+	walker.global_position = between + stool.global_basis.z * 0.9 - Vector3.UP * 0.7
+	walker.force_update_transform()
+	look_from.call(barfly_line[1])
+	var picks: Array = [world._prompt.text]
+	look_from.call(stool.global_position)
+	picks.append(world._prompt.text)
+	_check(picks[0] == "Talk to " + CrewTalk.name_of("roam_b") and world.seat == stool and picks[1] == "Sit down",
+		"USE does what you look at: the one on the next stool, or the free stool (%s)" % [picks])
+	world.use_station()
+	walker.force_update_transform()
+	look_from.call(barfly_line[1])
+	picks = [world._prompt.text, world._up_prompt.text]
+	world._unhandled_input(use)
+	var still_sat := toys.seat == stool and talk_box.visible and is_same(hcrew.talking, barfly)
+	look_from.call(barfly_line[1] + Vector3(0.0, 9.0, 0.0))
+	picks.append(world._prompt.text)
+	world._unhandled_input(use)
+	_check(still_sat and picks == ["Talk to " + CrewTalk.name_of("roam_b"), "Get up", "Get up"] and toys.seat == null,
+		"sat down: F talks to the one you look at, the prompt says how to get up, and looking away F gets you up (%s)" % [picks])
+	hcrew.stop_talking()
+	talk_box.hush()
 	world.crew = own_crew
 	# (0.41.46) They wander: the same walk goes different routes, some of them with a stop or two, always ending there.
 	var wander: Dictionary = crew_only[0]
@@ -9667,7 +9728,7 @@ func _section_riptide() -> void:
 	for who: String in ["guard_riptide", "trooper", "pmc_ai", "deckhand"]:
 		var lost := _left_on_stairs(world, who)
 		_check(lost._stop_spot(Vector3(64.1, 0, 63)) == Vector3.ZERO, "%s: a spot on the stairs is no place to stop" % who)
-		# (0.41.XX, owner: "a lot of fights happen around the stairways") trading shots there, it walks off them firing
+		# (0.41.57, owner: "a lot of fights happen around the stairways") trading shots there, it walks off them firing
 		lost.tactic = Scav.Tactic.STAND
 		lost._fight_off_stairs()
 		_check(lost._reposition_to != Vector3.INF and not Stairs.covers(flights, lost._reposition_to), "%s fighting on the stairs heads off them (%s)" % [who, lost._reposition_to])
