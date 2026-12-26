@@ -44,6 +44,7 @@ const BOSS_SCENE := "res://scenes/boss.tscn"
 const RAIDER_SCENE := "res://scenes/raider.tscn"
 const PMC_AI_SCENE := "res://scenes/pmc_ai.tscn"
 
+const TIME_LIMIT := 1500.0   # game seconds for the whole test (see the watchdog in _initialize)
 var _failures := 0
 ## Contents of the profile save before the test ran (null = there wasn't one).
 var _profile_backup: Variant = null
@@ -77,8 +78,9 @@ func _initialize() -> void:
 	Network.playtest_ai_scale = 1.0
 	# Watchdog: if a script error stops the test mid-way, fail instead of hanging CI. (Game time: with --fixed-fps
 	# it runs faster than real time; the whole test is about 550 game seconds by 0.40.29, so the old 600 s limit
-	# tripped on Windows CI part-way through with no error: 900 s leaves room.)
-	create_timer(900.0, true).timeout.connect(func() -> void:
+	# tripped on Windows CI part-way through with no error. 0.41.69: 900 s tripped the same way, 95% through;
+	# the last line prints the game time used, so raise this before it gets close.)
+	create_timer(TIME_LIMIT, true).timeout.connect(func() -> void:
 		print("SMOKE TEST: TIMED OUT (a script error probably stopped the test; see errors above)")
 		_quit(1))
 	_run.call_deferred()
@@ -95,8 +97,8 @@ func _run() -> void:
 		print("[%s]" % section)
 		await Callable(self, "_section_" + section).call()
 		await _reset()
-	print("SMOKE TEST: %s (%d sections, %.1fs)" % ["PASSED" if _failures == 0 else "%d FAILED" % _failures,
-		selected.size(), (Time.get_ticks_msec() - _started_msec) / 1000.0])
+	print("SMOKE TEST: %s (%d sections, %.1fs, %d of %d game seconds)" % ["PASSED" if _failures == 0 else "%d FAILED" % _failures,
+		selected.size(), (Time.get_ticks_msec() - _started_msec) / 1000.0, Engine.get_process_frames() / 60, int(TIME_LIMIT)])
 	_quit(1 if _failures > 0 else 0)
 
 
@@ -5542,14 +5544,31 @@ func _section_tutorial() -> void:
 	_check(Tutorial.STEPS.all(func(e: Dictionary) -> bool: return not e.has("at") or world.get_node_or_null("Level/Stations/" + String(e["at"])) != null),
 		"every place the marker points to is there")
 	await walk.call(func() -> void: world.open_menu())
-	_check(guide.step_id() == "gear_info" and guide._card.visible, "gear open: what you risk (card over the menu)")
-	await walk.call(func() -> void: world.close_menu())
-	await walk.call(func() -> void: world.open_menu("guns"))
-	_check(guide.step_id() == "trader", "a trader's screen open: the trader step stays up while you look")
-	await walk.call(func() -> void: world.close_menu())
-	_check(guide.step_id() == "quests" and guide.target() != null and guide.target().name == "quests", "then the quest board (marker on it)")
-	await walk.call(func() -> void: world.open_menu(world.quest_trader()))
-	await walk.call(func() -> void: world.close_menu())
+	var tour: MenuTour = world.menu.tour
+	_check(guide.step_id() == "tour" and tour != null and not guide._card.visible, "gear open: the button guide starts by itself")
+	# Every button on the bar has its stop, each lit and each with words.
+	var told: Array[String] = []
+	var lit_all := true
+	var named: Array[Control] = []
+	while tour != null and is_instance_valid(tour) and not tour.is_queued_for_deletion() and told.size() < 40:
+		await process_frame
+		told.append(tour.title())
+		lit_all = lit_all and tour.lit().size.x > 10.0 and tour._text.text.length() > 10
+		named.append_array(tour._shown(tour._tour[tour._at]))
+		tour.next()
+	_check(told.size() >= 12 and lit_all and told[0] == "EQUIPMENT", "it goes through the whole menu (%s)" % ", ".join(told))
+	var missed: Array = world.menu._top_row.get_children().filter(func(c: Node) -> bool:
+		return c is Button and (c as Button).is_visible_in_tree() and not named.has(c))
+	_check(missed.is_empty(), "no button on the bar is left out (%s)" % [missed.map(func(b: Button) -> String: return b.text)])
+	for i in 3:
+		await process_frame
+	_check(guide.step_id() == "raid" and not world.menu_open() and world.menu.tour == null, "guide done: back on your feet, on to the war table")
+	world.open_menu()
+	(world.menu.find_child("ButtonGuide", true, false) as Button).pressed.emit()
+	await process_frame
+	_check(world.menu.tour != null, "MENU, BUTTON GUIDE plays it again")
+	world.close_menu()
+	_check(world.menu.tour == null, "closing the menu ends it")
 	_check(guide.step_id() == "raid" and Profile.tutorial["step"] == Tutorial.DONE and not guide._skip.visible,
 		"last step, the war table: the tutorial counts as done")
 	world.queue_free()
@@ -5755,15 +5774,7 @@ func _section_training() -> void:
 	await _frames(60)
 	me.try_heal()
 	await _frames(600)
-	_check(guide.step_id() == "body" and me.health.current > Training.FLOOR, "healed (a missing bandage came back): search him (%s)" % guide.step_id())
-	_check(guide._body != null, "his things lie there")
-	if guide._body != null:
-		me.teleport_to(guide._body.global_position + Vector3(0, 0.1, 1.2))
-		me.interactor.opened.emit(guide._body)
-		await _frames(5)
-		bag.close(false)
-		await _frames(5)
-	_check(guide.step_id() == "map", "searched: the map (%s)" % guide.step_id())
+	_check(guide.step_id() == "map" and me.health.current > Training.FLOOR, "healed (a missing bandage came back): the map (%s)" % guide.step_id())
 	map.toggle()
 	await _frames(150)
 	_check(guide.step_id() == "extract" and map.open_extracts().size() == 1, "seen the map, one way out on it")

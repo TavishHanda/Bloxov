@@ -74,6 +74,10 @@ var _account_button: Button
 ## it); `_menu_box` holds the buttons.
 var _menu_layer: Control
 var _menu_panel: PanelContainer
+## The trader beside your stash, the way back to the 3D hideout, and the button guide while it's up (MenuTour).
+var trader_column: Control
+var back_button: Button
+var tour: MenuTour
 var _menu_box: VBoxContainer
 var _menu_button: Button
 var _traders_button: Button
@@ -170,7 +174,8 @@ func _ready() -> void:
 	add_child(screen)
 	screen.set_top_margin(56)
 	screen.open_stash(Profile.stash)
-	screen.add_column(_build_trader())
+	trader_column = _build_trader()
+	screen.add_column(trader_column)
 	# A trader's own screen (0.21.4, owner): what you get walking up to one in the 3D hideout. The trader column
 	# beside the stash stays too.
 	trader_screen = TraderScreen.new(self)
@@ -1381,6 +1386,7 @@ func add_back_button(text: String, tip: String, on_press: Callable) -> Button:
 	_slim(back)
 	_top_row.add_child(back)
 	_top_row.move_child(back, 0)
+	back_button = back
 	return back
 
 
@@ -1567,6 +1573,15 @@ func _build_top_bar() -> void:
 		else:
 			open_loadouts())
 	_menu_box.add_child(loadouts_button)
+	# BUTTON GUIDE (0.41.69): the tutorial's quick look at what everything here is, any time.
+	var guide_button := Button.new()
+	guide_button.name = "ButtonGuide"
+	guide_button.text = "BUTTON GUIDE"
+	guide_button.tooltip_text = "What everything on this screen does, one thing at a time"
+	guide_button.focus_mode = Control.FOCUS_NONE
+	LootUI.style_button(guide_button)
+	guide_button.pressed.connect(func() -> void: start_tour.call_deferred())
+	_menu_box.add_child(guide_button)
 	for item: Node in _menu_box.get_children():
 		(item as Button).pressed.connect(close_menu_dropdown)
 	# The free kit on the bar itself, in green, by MENU (0.40.27, owner: "a really big button that's hidden"). Only
@@ -1681,6 +1696,21 @@ func _build_menu_dropdown() -> void:
 	_menu_box.add_theme_constant_override("separation", 6)
 	margin.add_child(_menu_box)
 	add_child.call_deferred(_menu_layer)   # (after the bar and the screens, so it draws over them)
+
+
+## The button guide (MenuTour), over your gear screen.
+func start_tour() -> void:
+	end_tour()
+	close_windows()
+	show_screen("gear")
+	tour = MenuTour.new(self)
+	tour.finished.connect(func() -> void: tour = null)
+	add_child(tour)
+
+
+func end_tour() -> void:
+	if tour != null:
+		tour.finish()
 
 
 func open_menu_dropdown() -> void:
