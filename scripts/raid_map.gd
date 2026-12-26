@@ -9,6 +9,10 @@ extends Node3D
 
 ## The map every raid uses. "" = the built-in test map (the smoke test uses that, its checks are built around it).
 static var scene_path := FRONTLINES
+## (0.41.68) The next raid is the tutorial's practice raid (Training), on its own little yard. Off again when it's over.
+## The yard isn't in scenes/maps/: the web build downloads those late, and a new player shouldn't wait for them.
+static var training := false
+const TRAINING := "res://scenes/training.tscn"
 
 const FRONTLINES := "res://scenes/maps/old_bloxov.tscn"
 ## The maps a raid can be on (map 2, Riptide). Solo: the hideout's MAP button. Online (0.33.8):
@@ -16,6 +20,11 @@ const FRONTLINES := "res://scenes/maps/old_bloxov.tscn"
 ## only add to the end. (Map 3, 0.40.2: the amusement park; "THE PARK" is a working name.)
 const MAPS := [["FRONTLINES", FRONTLINES], ["RIPTIDE", "res://scenes/maps/riptide.tscn"],
 		["THE PARK", "res://scenes/maps/park.tscn"]]
+
+
+## The map this raid is on.
+static func path() -> String:
+	return TRAINING if training else scene_path
 
 
 ## Which of MAPS this raid is on (-1: none of them, the tests' small map).
@@ -39,12 +48,15 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_SCENE_INSTANTIATED:
 		ShaderWarm.stop()   # (the raid builds whatever is left itself)
 		Look.apply(self)
-		load_map(self, scene_path)
+		load_map(self, path())
 		LoadingScreen.cover(self)
 	elif what == NOTIFICATION_READY:
 		Look.hide_behind_fog(self, get_node("Level"))
 		RaidPrep.release()   # (0.36.35: the raid has what was got ready for it now)
 	elif what == NOTIFICATION_EXIT_TREE:
+		if training:
+			training = false
+			return
 		RaidPrep.prepare_now(scene_path)   # (0.36.35: keep what this raid loaded for the next one)
 
 
@@ -63,6 +75,8 @@ static func load_map(raid: Node, path: String) -> void:
 	for key in ["minimap", "map_name", "kill_height", "no_breath", "stairs"]:
 		if map.has_meta(key):
 			raid.set_meta(key, map.get_meta(key))
+	if path == TRAINING:
+		raid.set_meta("minimap", TrainingYard.minimap())
 	var spawner := raid.get_node_or_null("EnemySpawner")
 	_move_contents(map.get_node_or_null(ENEMY_SPAWNS), spawner)
 	if spawner != null:

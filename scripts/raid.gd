@@ -38,8 +38,11 @@ func _ready() -> void:
 	# Online, the server runs the clock (you may join a raid that's already going).
 	time_left = Network.main.raid_time_left if Network.main.in_online_raid() else raid_time
 	player.health.died.connect(_on_player_died)
-	_set_leave_warning(true)
 	Quests.raid_started()
+	if RaidMap.training:   # (nothing in the practice raid counts or is saved: Training)
+		_start_training()
+		return
+	_set_leave_warning(true)
 	VisitSteps.reach(VisitSteps.RAID_ONLINE if Network.main.in_online_raid() else VisitSteps.RAID_OFFLINE)
 	_kit_worth = OnlineProfile.worth(Profile.capture_inventory(player.inventory))
 	_solo = not Network.main.in_online_raid() and Profile.mode == Profile.SOLO
@@ -83,6 +86,15 @@ func _ready() -> void:
 			SoloRaid.restore_map.call_deferred(self, back)
 	Network.main.raid_return = {}
 	(func() -> void: SoloRaid.returning = {}).call_deferred()   # (the spawner reads it too)
+
+
+## The practice raid: at its one spawn, with its one extract open.
+func _start_training() -> void:
+	player.teleport_to((spawn_points.get_child(0) as Node3D).global_position)
+	player.face_towards(Vector3.ZERO)
+	for zone in get_extracts():
+		zone.set_open(true)
+		zone.extracted.connect(_on_extracted)
 
 
 ## Back in a raid the game closed in the middle of (0.40.63): where we were, as we were. `back`: SoloRaid.capture, or
@@ -203,6 +215,10 @@ func _notification(what: int) -> void:
 func leave() -> void:
 	if result != "":
 		return
+	if RaidMap.training:
+		result = "left"
+		Training.go_home(get_tree())
+		return
 	result = "left"
 	player.health.kill()
 	_finish()
@@ -241,6 +257,8 @@ func gained() -> int:
 
 
 func _finish() -> void:
+	if RaidMap.training:   # (Training puts its own last card up)
+		return
 	VisitSteps.reach(VisitSteps.RAID_FINISHED)
 	if _solo:
 		SoloRaid.clear()   # (before the profile is saved: what we carry must never be in both)

@@ -75,3 +75,8 @@ Phases so far: 0.5 guns, 0.6 scavs, 0.7 multiplayer (to 0.7.11), 0.8 HUD & inven
   **What USE picks in the hideout** (0.41.55, owner 2026-12-25; not a phase): `HideoutWorld._pick` scores everything in reach
   with `scripts/use_aim.gd` (how far off your view it is, then distance). A new thing to use goes in its `scores`. Sitting,
   only people (`HideoutCrew.SEATED_WIDE`). The menu's slide is `_move_menu`; ask `menu_open()`, never the layer's `visible`.
+  **Practice raid** (0.41.68, owner 2026-12-26; not a phase): `RaidMap.training` (set by `Hideout.start_training`, off again as the
+  raid scene goes) makes main.tscn load `scenes/training.tscn` instead of a map. It's outside `scenes/maps/` so it isn't in a late
+  web pack: use only art from the main pack in it. `training_yard.gd` = the blocks and gates, `training.gd` = the steps (a new
+  control worth teaching goes in `STEPS`, with touch words), `coach_card.gd` = the card (the hideout walk, `tutorial.gd`, uses it
+  too). Anything a raid saves or counts must be skipped while it's on (`Raid._start_training`). Smoke section `training`.

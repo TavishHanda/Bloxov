@@ -13,6 +13,7 @@ const MAP_NAME := "Bloxov Frontlines"
 const MAP_SCREENS := {
 	"res://scenes/maps/riptide.tscn": ["res://assets/textures/loading_riptide.jpg", "Riptide"],
 	"res://scenes/maps/park.tscn": ["res://assets/textures/loading_park.jpg", "The Park"],
+	RaidMap.TRAINING: ["res://assets/textures/loading_training.jpg", "Training Yard"],
 }
 ## How long the raid keeps it up at least (seconds, counted once the raid is drawing) and how long the fade takes.
 const HOLD := 0.8
@@ -92,7 +93,7 @@ static func _again() -> LoadingScreen:
 
 func _ready() -> void:
 	var picture := TextureRect.new()
-	var screen_info: Array = MAP_SCREENS.get(RaidMap.scene_path, [PICTURE, MAP_NAME])
+	var screen_info: Array = MAP_SCREENS.get(RaidMap.path(), [PICTURE, MAP_NAME])
 	picture.texture = load(screen_info[0])
 	picture.set_anchors_preset(Control.PRESET_FULL_RECT)
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -133,7 +134,7 @@ func _ready() -> void:
 	bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	column.add_child(bar)
 	var tip_label := Label.new()
-	tip_label.text = "TIP: " + tip
+	tip_label.text = "TIP: " + tip if not RaidMap.training else "A practice raid. Nothing in here counts, and you can't die."
 	tip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	HudStyle.style_label(tip_label, 22, HudStyle.INK, false)
 	tip_label.add_theme_font_override("font", HudStyle.tape_font())
@@ -146,7 +147,7 @@ func _ready() -> void:
 		HudStyle.style_label(setup, 18, HudStyle.INK, false)
 		column.add_child(setup)
 	entering = Label.new()
-	entering.text = "ENTERING THE RAID..."
+	entering.text = "ENTERING THE RAID..." if not RaidMap.training else "ENTERING THE TRAINING YARD..."
 	entering.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	HudStyle.style_label(entering, 30, HudStyle.BRASS)
 	column.add_child(entering)
@@ -189,10 +190,11 @@ func entering_now() -> void:
 func _fade_out() -> void:
 	var tree := get_tree()
 	await settle(tree, HOLD)
-	setup_done()
+	if not RaidMap.training:   # (the yard shows only a few of a raid's materials)
+		setup_done()
 	if started_usec != 0:
 		if OS.is_debug_build():
-			print("Raid load (%s): %.1f s from START RAID to playing" % [RaidMap.scene_path.get_file().get_basename(),
+			print("Raid load (%s): %.1f s from START RAID to playing" % [RaidMap.path().get_file().get_basename(),
 				(Time.get_ticks_usec() - started_usec) / 1e6])
 		started_usec = 0
 	var tween := create_tween()
