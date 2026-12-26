@@ -1,4 +1,4 @@
--- 0.41.82: several game servers share one database (docs/context/ONLINE.md, "Several game servers"). Each one checks in
+-- 0.41.83: several game servers share one database (docs/context/ONLINE.md, "Several game servers"). Each one checks in
 -- every second; an account belongs to the server its player is on, so nobody plays the same account on two at once.
 -- Unused while there is one game server without a seat (Heroku): live_on stays null there.
 

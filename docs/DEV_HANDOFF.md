@@ -109,9 +109,9 @@ standing rules) and you're caught up. Where this file and the code disagree, the
   the Fly.io setup was deleted in 0.35.1). The server must run the **same version** as the web build (it rejects mismatched clients), so
   every push redeploys both.
 - Heroku: app `bloxov-server`, one Basic dyno (flat ~$7/month, covered by the owner's student credit; usage can't
-  spike: one dyno, `MAX_ONLINE` 40, `Matchmaker.MAX_RAIDS` 3). Kill switch: Heroku → Resources → turn the dyno off.
-  The server runs a **stripped "Server" pack** (no graphics, built by CI): 512 MB holds **3** busy raids (~490 MB
-  measured at 0.41.79). Capacity numbers, cheaper hosts and the migration sketch: `docs/HOSTING_CAPACITY.md`.
+  spike: one dyno, `MAX_ONLINE` 40, `Matchmaker.MAX_RAIDS` 4). Kill switch: Heroku → Resources → turn the dyno off.
+  The server runs a **stripped "Server" pack** (no graphics, built by CI): 512 MB holds **4** busy raids (~490 MB
+  measured at 0.41.82). Capacity numbers, cheaper hosts and the migration sketch: `docs/HOSTING_CAPACITY.md`.
   The Docker image (`Dockerfile`, `heroku.yml`) downloads Godot 4.7.2 and imports the project at build time.
 - **Database (built, 0.31.x):** Heroku Postgres via `DATABASE_URL`; `server/` is the Stash API (Node + `pg`, one
   migration in `server/migrations/`). `server/start.sh` runs it beside the game server on 127.0.0.1 and restarts it;

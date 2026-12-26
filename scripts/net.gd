@@ -195,7 +195,7 @@ var _noise_sent := -NOISE_GAP
 var _address := ""
 var _player_name := ""
 var _token := ""
-## Client (0.41.82): the server is sending us to another of its servers ("" = no): the ticket to hand in there. While
+## Client (0.41.83): the server is sending us to another of its servers ("" = no): the ticket to hand in there. While
 ## `_moving`, the hideout keeps showing us online.
 var _moving := false
 var _moved := false
@@ -469,7 +469,7 @@ func use_stash(api: StashClient) -> void:
 	_log("PvP accounts on")
 
 
-## Server (0.41.82): one of several on this host (needs the Stash API, through which they hear of each other).
+## Server (0.41.83): one of several on this host (needs the Stash API, through which they hear of each other).
 func use_ring(new_ring: ServerRing) -> void:
 	if new_ring == null:
 		return
@@ -2285,7 +2285,7 @@ func _welcome(has_accounts := false) -> void:
 	_pending_account = []
 
 
-## Client (0.41.82): the host has several servers, and where we belong is another one: a friend's party, a raid that's
+## Client (0.41.83): the host has several servers, and where we belong is another one: a friend's party, a raid that's
 ## free, or our own character in a raid. We go there by ourselves; `token` is for an account that's only signed in there.
 @rpc("authority", "call_remote", "reliable")
 func _move(seat: int, ticket: String, token: String) -> void:

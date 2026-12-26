@@ -20,4 +20,5 @@ fi
 # maps load at start, and keeps ~100 MB it no longer uses (docs/HOSTING_CAPACITY.md).
 export MALLOC_TRIM_THRESHOLD_=131072 MALLOC_MMAP_THRESHOLD_=131072
 # 60 frames a second is all it needs (physics runs at 60); with no limit it does the per-frame work over and over.
-exec godot --headless --max-fps 60 --main-pack /game/bloxov_server.pck -- --server "$@"
+# (Godot's release build runs the .pck with its own name beside it: /game/bloxov_server.pck.)
+exec /game/bloxov_server --headless --max-fps 60 -- --server "$@"

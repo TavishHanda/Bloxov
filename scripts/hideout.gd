@@ -2196,7 +2196,7 @@ func _on_account(action: String, ok: bool, data: Dictionary) -> void:
 			_show_recovery_code(data["recovery_code"])
 		else:
 			signin_panel.visible = false
-			if not data.get("moved", false):   # (0.41.82: sent on to another of our servers: nothing to say)
+			if not data.get("moved", false):   # (0.41.83: sent on to another of our servers: nothing to say)
 				_message("Signed in as %s" % data.get("username", "") if not data.get("gave_up", false) else "You gave up the raid: what you carried is lost.")
 			if _going_back and data.get("rejoin") != true:
 				_message("The raid ended without you: what you carried is lost.")
@@ -2583,7 +2583,7 @@ func _on_connection_lost() -> void:
 		_signin_note.text = "Lost the connection to the server. Sign in again to keep playing PvP."
 
 
-## What the queue says while you wait: normally the time, and with every raid taken (0.41.82) your place in line.
+## What the queue says while you wait: normally the time, and with every raid taken (0.41.83) your place in line.
 func _queue_line(waited: int) -> String:
 	var time := "%d:%02d" % [waited / 60, waited % 60]
 	var ahead := Network.main.queue_ahead

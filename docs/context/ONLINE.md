@@ -38,8 +38,8 @@ Accounts and the PvP stash: `docs/archive/STASH_UPDATE_PLAN.md`.
   header). A Godot upgrade may need that patch redone: if it doesn't apply, the engine build fails and CI uses the stock one.
   Extend the smoke test when adding gameplay.
 
-## Several game servers (0.41.82)
-One game server uses one core and holds 3 raids, so a bigger machine runs several whole servers ("seats"). Heroku runs one with
+## Several game servers (0.41.83)
+One game server uses one core and holds 4 raids, so a bigger machine runs several whole servers ("seats"). Heroku runs one with
 no seat and none of this. On our own host (`deploy/`, how-to: `docs/OVH_MOVE.md`):
 `Caddy (TLS) -> door (server/src/door.js) -> game1..8 -> Stash API -> Postgres`, all containers of one image.
 - **A pool** is one set of those, with its own database, address and version. PC and phones are two pools (`setup.sh` twice).

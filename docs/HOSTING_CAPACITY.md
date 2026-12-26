@@ -1,6 +1,6 @@
 # Hosting capacity and cheaper alternatives
 
-**Status:** planning note. **Section 0 is current (measured 2026-12-26 at 0.41.79)**; sections 1 and 2 are the November
+**Status:** planning note. **Section 0 is current (measured 2026-12-26 at 0.41.82)**; sections 1 and 2 are the November
 measurements (0.30.x) and are kept for history: their "4 raids fit" is no longer true. Nothing migrated.
 **Read with:** `docs/DEV_HANDOFF.md` §5 (current hosting), `docs/archive/STASH_UPDATE_PLAN.md` §5 (the API and database, now
 built).
@@ -11,42 +11,45 @@ the same money buys elsewhere.
 
 ---
 
-## 0. What the server holds now (0.41.79, 2026-12-26)
+## 0. What the server holds now (0.41.82, 2026-12-26)
 
-**Several servers on one machine since 0.41.82** (`docs/OVH_MOVE.md`): 3 raids per core, so a 4-core machine is about 9 to 12
-raids (54 to 72 players raiding), to be measured on the real one. An idle game server there takes about 225 MB and one with
-3 raids about 360 MB; the API, database and front door about 150 MB together.
+**Several servers on one machine since 0.41.83** (`docs/OVH_MOVE.md`): 4 raids per core, so a 4-core machine is about 12 to 16
+raids (72 to 96 players raiding), to be measured on the real one. A game server there takes 250 to 450 MB; the API, database
+and front door about 150 MB together.
 
-**Heroku Basic: 3 raids at once = 18 players raiding** (`MAX_RAIDS` 3). `MAX_ONLINE` stays 40. AI PMCs fill raids, so
-3 raids can also be 3 lone players.
+**Heroku Basic: 4 raids at once = 24 players raiding** (`MAX_RAIDS` 4). `MAX_ONLINE` stays 40. AI PMCs fill raids, so
+4 raids can also be 4 lone players.
 
 How: the real server pack with the Stash API and a Postgres, in a container-style memory limit, with real network clients that
 walk the navigation mesh, send 20 states a second and shoot at AI. Sandbox: one 2.1 GHz Xeon core for the server.
 "Memory" is the peak of game server + Stash API; "CPU" is of one core.
 
-| Raids | 0.41.73 memory | 0.41.79 memory | CPU | Player updates (50 ms is perfect) |
-| --- | --- | --- | --- | --- |
-| 0 | 440 MB | 334 MB | | |
-| 2 (12 players) | 471 MB | 408 MB | 63-67% | p95 58 ms |
-| 3 (18 players) | 555 MB Frontlines, 744 MB park | **426-493 MB** | 56% park, 88-96% Frontlines / Riptide | p95 54-82 ms |
-| 4 (24 players) | 670 MB | 524-532 MB | 98-100% | p95 76-81 ms, over 100 ms 1-2% |
+| Raids | 0.41.73 memory | 0.41.79 memory, CPU | 0.41.82 memory | 0.41.82 CPU | Player updates now (50 ms is perfect) |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 440 MB | 334 MB | 298 MB | | |
+| 3 (18 players) | 555 MB Frontlines, 744 MB park | 426-493 MB, 88-96% | 433-446 MB | 56% Frontlines | p95 61-71 ms |
+| 4 Frontlines (24 players) | 670 MB | 532 MB, 98-100% | **488-493 MB** | 61-81% | p95 64-104 ms |
+| 4 Riptide | | 524 MB, 98-100% | 412 MB | 79-86% | p95 86-112 ms |
+| 4 park | | | 467 MB | 39% | p95 53 ms |
+| 4 on all three maps | | | 467 MB | 63% | p95 62 ms |
 
-- Three raids ran under a hard 512 MB limit with no swap, also for 7 minutes with a raid ending and a new one starting every
-  half minute (489 MB peak). Heroku itself only slows down past 512 MB (swap) and restarts the dyno at 1 GB.
+- What made the difference (0.41.82): AI bodies aren't posed on the server (`Scav._unseen`), the sea check looks only at the
+  water near by, and the server runs Godot's release build, not the editor (~70 MB less with 4 raids, ~6% less CPU).
+- Four raids ran under a hard 512 MB limit with no swap, also for 4 minutes with raids ending and new ones starting (493 MB
+  peak). **A 5th doesn't fit** (~45-50 MB a raid). Heroku itself only slows down past 512 MB (swap) and restarts the dyno at 1 GB.
 - **Not measured: Heroku's processor.** Basic is a share of a busy machine, with no promise of a whole core. Held to
-  two thirds of a core, 2 raids run well (p95 76 ms) and 3 get 15 updates a second instead of 20; at half a core even 2
-  raids get 13. The live server's log says how it does: "server frames (last 5 min): slowest ..., N slower than 50 ms".
+  two thirds of a core, 3 raids run well (p95 71 ms) and 4 get 14 updates a second instead of 20. The live server's log says how it does: "server frames (last 5 min): slowest ..., N slower than 50 ms".
 - What grew since November: the server holds all three maps ready since 0.39.45, and a third map exists.
 - **One server process uses one core.** More cores do nothing until several processes share the players out (not built).
 
-Estimates from about 3 raids a core and 50-60 MB a raid (not measured; a faster core holds more):
+Estimates from about 4 raids a core and 45-50 MB a raid (not measured; a faster core holds more):
 
 | Host | Raiding at once |
 | --- | --- |
-| Heroku Standard-2X (1 GB, $50) | 18-24: the processor is the limit |
-| Heroku Performance-M (2.5 GB, 2 cores, $250) | 18-24, about 36 with several processes |
-| OVH VPS-2 (8 GB, 4 cores) | 18-24, about 60-70 with several processes |
-| OVH VPS-3 (12 GB, 6 cores) | 18-24, about 100 with several processes |
+| Heroku Standard-2X (1 GB, $50) | 24-30: the processor is the limit |
+| Heroku Performance-M (2.5 GB, 2 cores, $250) | 24-30, about 48 with several processes |
+| OVH VPS-2 (8 GB, 4 cores) | 24-30, about 90 with several processes |
+| OVH VPS-3 (12 GB, 6 cores) | 24-30, about 130 with several processes |
 
 ---
 
@@ -85,7 +88,7 @@ raid before 0.30.6):
 
 **Done in 0.30.9: the server runs a stripped pack.** Godot's "Dedicated Server" export (preset "Server",
 *Strip Visuals*: meshes become `PlaceholderMesh` with their bounds, textures and materials placeholders); the
-Dockerfile exports it and runs `godot --headless --main-pack bloxov_server.pck -- --server`. Measured on Linux
+Dockerfile exports it and runs it on Godot's release build (0.41.82: `bloxov_server --headless -- --server`, the .pck beside it). Measured on Linux
 (RSS, six players and two minutes of AI per raid):
 
 | Raids | Project folder (before) | Stripped pack |
@@ -123,7 +126,7 @@ The caps are constants, not measurements:
 | What | Constant | Value |
 | --- | --- | --- |
 | Players online at once | `MAX_ONLINE` (`scripts/net.gd`) | 40 |
-| Raid lobbies at once | `MAX_RAIDS` (`scripts/matchmaker.gd`) | 3 since 0.41.79 (4 from 0.30.9, 2 in 0.30.5-0.30.8) |
+| Raid lobbies at once | `MAX_RAIDS` (`scripts/matchmaker.gd`) | 4 since 0.41.82 (3 in 0.41.79-0.41.80, 4 from 0.30.9, 2 in 0.30.5-0.30.8) |
 | Players per raid | `MAX_PLAYERS` (`scripts/matchmaker.gd`) | 6 |
 | Party size | `MAX_PARTY` (`scripts/matchmaker.gd`) | 2 |
 

@@ -1,6 +1,6 @@
 class_name ServerRing
 extends Node
-## Several game servers on one host (0.41.82; docs/context/ONLINE.md, "Several game servers"). One game server uses one
+## Several game servers on one host (0.41.83; docs/context/ONLINE.md, "Several game servers"). One game server uses one
 ## processor core and holds a few raids, so a bigger machine runs several, each a whole server with its own players,
 ## parties, queue and raids. This node is one server's line to the others: it checks in with the Stash API every second
 ## ("beat": how full it is, and how full they are) and sends players over when the other one is where they belong:

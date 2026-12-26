@@ -18,11 +18,11 @@ extends RefCounted
 const MAX_PARTY := 2
 const MIN_PLAYERS := 2
 const MAX_PLAYERS := 6
-## Raids at once on one server: what Heroku's 512 MB Basic dyno really holds, measured with full raids (0.41.79,
-## docs/HOSTING_CAPACITY.md): 3 take up to ~490 MB and nearly a whole processor core; a 4th runs out of both. The next
+## Raids at once on one server: what Heroku's 512 MB Basic dyno really holds, measured with full raids (0.41.82,
+## docs/HOSTING_CAPACITY.md): 4 take up to ~490 MB and 60-80% of a processor core; a 5th runs out of memory. The next
 ## group waits in the queue. Raise it only on a bigger box, and measure again: one server process uses one core.
-const MAX_RAIDS := 3
-## People sent here from another server's line wait at least this long for the rest of that line (0.41.82).
+const MAX_RAIDS := 4
+## People sent here from another server's line wait at least this long for the rest of that line (0.41.83).
 const ARRIVE_WAIT := 4.0
 ## A raid is closed this long after its clock runs out, even if a player never said they left.
 const RAID_GRACE := 120.0
@@ -258,7 +258,7 @@ func tick(delta: float) -> Array[int]:
 			raids.erase(id)
 	# Each map has its own queue (0.33.8): a raid needs MIN_PLAYERS waiting for the same map, or (AI PMCs on) one
 	# player who has waited bot_wait.
-	# (0.41.82) Whoever has waited longest is looked at first: with every raid taken, the next free one is theirs.
+	# (0.41.83) Whoever has waited longest is looked at first: with every raid taken, the next free one is theirs.
 	no_room.clear()
 	for map: int in _maps_by_wait():
 		var waiting := queued_count(map)

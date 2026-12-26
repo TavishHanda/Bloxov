@@ -1,5 +1,5 @@
 'use strict';
-// The front door (0.41.82; docs/context/ONLINE.md, "Several game servers"): players connect to one address, and this
+// The front door (0.41.83; docs/context/ONLINE.md, "Several game servers"): players connect to one address, and this
 // hands each connection to one of the game servers on the host. Caddy (deploy/Caddyfile) does the TLS in front of it.
 //
 //   /          the first server with room: they fill up one after the other, so people who are on at the same time

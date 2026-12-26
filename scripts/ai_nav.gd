@@ -25,6 +25,7 @@ static func path(node: Node3D, from: Vector3, to: Vector3) -> PackedVector3Array
 	query.start_position = from
 	query.target_position = to
 	query.path_search_max_polygons = 0
+	query.metadata_flags = NavigationPathQueryParameters3D.PATH_METADATA_INCLUDE_NONE   # (0.41.82: only the points are used)
 	var result := NavigationPathQueryResult3D.new()
 	NavigationServer3D.query_path(query, result)
 	return result.path

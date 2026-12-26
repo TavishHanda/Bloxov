@@ -11,7 +11,7 @@ var sessions := {}   # token -> id
 var results: Array = []
 var saves := 0
 var _next := 0
-## Several servers (0.41.82): which server's run has each account, and every server's last beat (boot -> {seat, status,
+## Several servers (0.41.83): which server's run has each account, and every server's last beat (boot -> {seat, status,
 ## drain}). `share` makes this one the same database as another FakeStash.
 var live_on := {}
 var servers := {}

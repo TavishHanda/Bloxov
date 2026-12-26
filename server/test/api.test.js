@@ -253,7 +253,7 @@ test('stash api', { skip: !URL && 'TEST_DATABASE_URL not set' }, async (t) => {
     server.close();
   });
 
-  // Several game servers on one host (0.41.82, ServerRing): who has an account, and servers checking in.
+  // Several game servers on one host (0.41.83, ServerRing): who has an account, and servers checking in.
   await t.test('one server at a time has an account', async () => {
     await api.beat({ server: 'one', seat: 1, status: { online: 3 } });
     const seen = await api.beat({ server: 'two', seat: 2, status: { online: 5, raids: 1 } });

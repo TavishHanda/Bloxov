@@ -47,7 +47,7 @@ const SENT_ON_WAIT := 12.0
 func _init(owner: Node, stash_api: StashClient) -> void:
 	net = owner
 	api = stash_api
-	# (0.41.82: with the seat, so servers that start in the same second don't share one)
+	# (0.41.83: with the seat, so servers that start in the same second don't share one)
 	boot = "%x%s" % [int(Time.get_unix_time_from_system()) % 0xFFFFFF, OS.get_environment("BLOXOV_SEAT").strip_edges().left(3)]
 	for who in OS.get_environment("BLOXOV_TEST_WALLET").split(",", false):
 		test_wallet.append(who.strip_edges().to_lower())
@@ -166,7 +166,7 @@ func handle(peer: int, action: String, fields: Dictionary) -> void:
 		_answer(peer, action, reply)
 		return
 	if reply.has("elsewhere"):
-		# (0.41.82) The account is on another of the host's servers: their game carries on signing in there (that server
+		# (0.41.83) The account is on another of the host's servers: their game carries on signing in there (that server
 		# asks about the raid it's in, or whether to take over).
 		_sent_on[reply["username"]] = net._now()
 		net.send_to_seat(peer, int(reply["elsewhere"]), str(reply["token"]))
@@ -318,7 +318,7 @@ func sign_out(peer: int) -> void:
 		let_go(record)
 
 
-## (0.41.82, several servers) Once the last of a player who left is saved, any server may have the account. Waits for that
+## (0.41.83, several servers) Once the last of a player who left is saved, any server may have the account. Waits for that
 ## (at most 20 s: a database that's down). Nothing is let go if they've signed in here again meanwhile.
 func let_go(record: Dictionary) -> void:
 	if record.get("let_go", false):
@@ -334,7 +334,7 @@ func let_go(record: Dictionary) -> void:
 	record["gone"] = true
 
 
-## (0.41.82) Another server has this account now (this one had been out of reach): our copy is old. The player goes.
+## (0.41.83) Another server has this account now (this one had been out of reach): our copy is old. The player goes.
 func _lost_to_other(record: Dictionary) -> void:
 	record["results"].clear()
 	record["dirty"] = false

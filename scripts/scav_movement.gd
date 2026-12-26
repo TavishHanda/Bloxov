@@ -398,6 +398,11 @@ func _arrived(goal: Vector3) -> bool:
 ## The map's deep water (SwimZone; none on most maps), looked up once.
 var _water: Array[Node] = []
 var _water_known := false
+## The ones within WATER_NEAR m of where it was when it last looked (0.41.82: Riptide has some 80, and going through them
+## all every step was a fifth of its raid's cost on the server). Looked up again once it's half as far away.
+const WATER_NEAR := 24.0
+var _water_near: Array[SwimZone] = []
+var _water_near_at := Vector3.INF
 
 
 ## Deep water (0.35.3, Riptide; owner: "if scavs fall in the water they walk on the ground in the water... we need
@@ -412,7 +417,19 @@ func _keep_out_of_water(move: Vector3, reach: float) -> Vector3:
 	if _water.is_empty() or flat.length() < 0.1 or not is_on_floor():
 		return move
 	var ahead := global_position + flat.normalized() * (0.9 + reach)
-	if not _water.any(func(zone: SwimZone) -> bool: return zone.covers(ahead)):
+	if _flat(ahead - _water_near_at).length_squared() > WATER_NEAR * WATER_NEAR * 0.25:
+		_water_near_at = ahead
+		_water_near.clear()
+		for zone: SwimZone in _water:
+			var off := (ahead - zone.global_position).abs() - zone.size * 0.5
+			if off.x <= WATER_NEAR and off.z <= WATER_NEAR:
+				_water_near.append(zone)
+	var over_water := false
+	for zone in _water_near:
+		if zone.covers(ahead):
+			over_water = true
+			break
+	if not over_water:
 		return move
 	var query := PhysicsRayQueryParameters3D.create(ahead + Vector3(0, 0.6, 0), ahead - Vector3(0, 2.0, 0), 1, [get_rid()])
 	if not get_world_3d().direct_space_state.intersect_ray(query).is_empty():
