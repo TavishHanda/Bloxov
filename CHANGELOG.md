@@ -16,6 +16,13 @@ No net version change. How fast you move is unchanged.
   is quicker than before to meet them. The hideout uses the same pace.
 - What other players and the AI hear (how often and how far) is unchanged.
 
+## 0.41.103 (Wind in the trees)
+The owner (2026-12-26): the wind "sounds like an ocean", then picked wind in the trees from three takes and asked for it
+to be quiet. Sound only, no net version change.
+- **New raid wind** on every map, cut from real recordings of wind in trees: leaves rustling, with gusts that come and
+  go unevenly. It replaces the computer noise that swelled on a steady beat like surf.
+- **Quieter:** 5 dB under the old wind. The Ambience slider still changes it.
+
 ## 0.41.101 (Green meadow)
 The owner (2026-12-26), on Frontlines' grass and dirt: "they're like throwing me off"; picked B, "green meadow", from three looks
 rendered in the map. Looks only: no net version change, nothing moved.
