@@ -19,6 +19,15 @@ just saw a guy through the wall". 1.5 million shot lines per map, plus live figh
 - **Headshots on a looting enemy count:** bent over a container, its head was drawn in front of its head hitbox.
 - Your knife doesn't reach through a shut door.
 
+## 0.41.62 (Lost in the fog)
+The owner (2026-12-26): "make sure the AI on Frontlines can't see you like through the fog. If they're too far and the fog
+is in the way, they can't shoot you or follow you."
+- **Every enemy on Frontlines sees 70 m at most** (`Look.AI_FOG_SIGHT`: 0.7 of where the fog turns solid): Scavs, Raiders,
+  snipers, Bon and AI PMCs. They saw up to 100 m, but on screen a person is a faint shape at 75 m and gone by 85-90 m.
+- **Past that they can't shoot at you or follow you:** they go by where they last saw you. Shoot one from inside the fog
+  and it only knows roughly where from, and a boss gets out of sight instead of running straight at you.
+- Hearing is as it was, and so are Riptide and the park (no fog there).
+
 ## 0.41.61 (Fire mode)
 The owner (2026-12-26): add an icon by the ammo that tells you whether the gun is single fire, burst or automatic.
 - **Three little bullets at the bottom right of the ammo plate:** all three lit means full auto (hold the trigger), one lit

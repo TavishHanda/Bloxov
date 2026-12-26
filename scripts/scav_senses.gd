@@ -130,7 +130,27 @@ func _set_investigate_limit() -> void:
 ## it was and never fired back.)
 func _sight_reach() -> float:
 	var reach := maxf(sight_range, shoot_range) if state in [State.ALERT, State.ENGAGE] else sight_range
-	return minf(reach, Look.sight_limit(self))   # (nobody sees through the fog)
+	return minf(reach, Look.ai_sight_limit(self))   # (nobody sees through the fog)
+
+
+## How far it can shoot at someone: its gun's range, or as far as the fog lets it see (0.41.62).
+func _fire_reach() -> float:
+	return minf(shoot_range, Look.ai_sight_limit(self))
+
+
+## Whether the fog hides `pos` from it (0.41.62).
+func _fogged(pos: Vector3) -> bool:
+	return _flat(pos - global_position).length() >= Look.ai_sight_limit(self)
+
+
+## Where it thinks a shot from `shooter_pos` came from: right there, or through the fog only roughly (0.41.62), as with
+## a near miss: the farther, the rougher.
+func _shot_guess(shooter_pos: Vector3) -> Vector3:
+	return _rough_spot(shooter_pos) if _fogged(shooter_pos) else shooter_pos
+
+
+func _rough_spot(pos: Vector3) -> Vector3:
+	return pos + Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, 1.0)) * global_position.distance_to(pos) * 0.15
 
 
 ## Fills the spot meter while the target is in view (by distance, stance, movement); true once it's noticed.
@@ -181,9 +201,7 @@ func notice_near_miss(shooter_pos: Vector3) -> void:
 	if state not in [State.IDLE, State.INVESTIGATE, State.SEARCH]:
 		return
 	# The farther the shooter, the rougher its guess.
-	var spread := global_position.distance_to(shooter_pos) * 0.15
-	var guess := shooter_pos + Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, 1.0)) * spread
-	_alert(guess, startle_reaction_time)
+	_alert(_rough_spot(shooter_pos), startle_reaction_time)
 
 
 ## An AI PMC fired at `pos` (0.36.13, owner: a bot's shots pull 1 scav, not 4). Unaware and in earshot, it goes and

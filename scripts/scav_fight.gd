@@ -166,7 +166,7 @@ func _give_orders(delta: float) -> void:
 
 ## You just went behind something (bosses, `corner_fire`): it fires at that corner a moment.
 func _try_corner_fire() -> bool:
-	if corner_fire <= 0.0 or _corner_done or _lost_sight_time > 1.0 or global_position.distance_to(_suppress_at) > shoot_range * 0.8:
+	if corner_fire <= 0.0 or _corner_done or _lost_sight_time > 1.0 or global_position.distance_to(_suppress_at) > _fire_reach() * 0.8:
 		return false
 	_corner_done = true
 	var at := _suppress_at + Vector3(0, 1.1, 0)
@@ -377,7 +377,7 @@ var _no_rush_left := 0.0
 
 
 func _sniped_boss(dist: float) -> bool:
-	return never_cover and not holds_position and _target != null and is_instance_valid(_target) and dist > shoot_range
+	return never_cover and not holds_position and _target != null and is_instance_valid(_target) and dist > _fire_reach()
 
 
 ## Where on its way to you it comes inside its range, INF if it can't get there (no way, too far a run, out of its area).
@@ -445,7 +445,8 @@ func _decide(sees: bool, to_target: Vector3, dist: float) -> void:
 		# away that the shooter can't see, then lies low for a while (FLEE_TIME) before it goes looking.
 		# (A boss runs at you instead if it can get in range, and hides anywhere you can't see, 0.40.57.)
 		var boss := _sniped_boss(dist)
-		if was_hit and boss and _no_rush_left <= 0.0:
+		# (0.41.62: not at someone the fog hides, though: then he only gets out of sight.)
+		if was_hit and boss and _no_rush_left <= 0.0 and not _fogged(_target.global_position):
 			_rush_to = _rush_spot()
 			if _rush_to != Vector3.INF:
 				_last_seen = _target.global_position
@@ -453,7 +454,7 @@ func _decide(sees: bool, to_target: Vector3, dist: float) -> void:
 				tactic = Tactic.PURSUE
 				_bark("push")
 				return
-		if was_hit and _target != null and dist > shoot_range and not holds_position:
+		if was_hit and _target != null and dist > _fire_reach() and not holds_position:
 			var away := _find_cover(HIT_COVER_RADIUS) if not boss else Vector3.INF   # (0.41.34: right beside it first)
 			if away == Vector3.INF:
 				away = _find_cover(cover_search_radius * 2.0, 0.0 if boss else 8.0)
@@ -1731,7 +1732,7 @@ func _try_suppress() -> bool:
 	if not _may_suppress or _lost_sight_time > 1.0:
 		return false
 	_may_suppress = false   # (decided once each time it loses you)
-	if randf() > suppress_chance or global_position.distance_to(_last_seen) > shoot_range * 0.8:
+	if randf() > suppress_chance or global_position.distance_to(_last_seen) > _fire_reach() * 0.8:
 		return false
 	if _door_in_way(_suppress_at + Vector3(0, 1.1, 0)):
 		return false   # (gone through a door and shut it: nothing to pin down, 0.23.2)
