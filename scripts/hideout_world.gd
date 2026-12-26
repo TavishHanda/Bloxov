@@ -182,6 +182,7 @@ func _ready() -> void:
 	menu.rejoin_asked.connect(open_menu)   # (0.40.63: the game closed in a raid)
 	start_tutorial()
 	_first_pick()
+	_tell_gift()
 	_title_sign_in()
 
 
@@ -197,6 +198,20 @@ func _first_pick() -> void:
 		return
 	open_menu()
 	menu.open_characters()
+
+
+## The starter kit gift card (Profile.gift_waiting), after a new player's walk round.
+func _tell_gift() -> void:
+	if not Profile.gift_waiting or not is_inside_tree():
+		return
+	if tutorial != null and not tutorial.is_queued_for_deletion():
+		if not tutorial.tree_exited.is_connected(_tell_gift):
+			tutorial.tree_exited.connect(_tell_gift, CONNECT_ONE_SHOT)
+		return
+	if Profile.mode != Profile.SOLO:
+		return
+	open_menu()
+	menu.show_gift()
 
 
 ## PLAY PvP on the main screen: open the menu on it (after a new player's walk round).

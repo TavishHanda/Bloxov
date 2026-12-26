@@ -7,6 +7,15 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.41.67 (Kitted out)
+The owner (2026-12-25): new players "start with the bare bones and it looks so unfun to play". No net version change.
+- **A new PvE player starts properly geared:** wearing a Hound, a Stinger, light armor, an old helmet and a medium
+  backpack with a medkit, spare rounds and a bandage. In the stash: two more Hounds, two more Stingers, attachments,
+  ammo and meds. It is the kit PvP already starts with. Money is unchanged ($65,000).
+- **The same after an expedition**, when the PvE stash starts over.
+- **A one-time gift for players who had just started:** a PvE save with 10 raids or fewer (and no expedition) gets all
+  of the above added to its stash the next time the game opens, with a card saying so.
+
 ## 0.41.66 (Branching out)
 The owner (2026-12-26): "can you please make the skill tree like more modern as well? The skill tree page looks so bad."
 Looks and layout only: the skills, their numbers, costs and the reset price are the same. No net version change.
