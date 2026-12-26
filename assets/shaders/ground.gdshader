@@ -1,4 +1,4 @@
-// The ground (World art 0.17, outdoor step 2; repainted 0.41.98): BoxMap's height grid and the outdoor kit's earth banks
+// The ground (World art 0.17, outdoor step 2; repainted 0.41.101): BoxMap's height grid and the outdoor kit's earth banks
 // and crater rims. Pixel tiles (art_source/scripts/make_ground.py, 128 px for 4 m) picked per pixel by world position:
 // grass whose tint drifts from cool to warm across the map, bare earth on steep slopes, and what the generator painted
 // into the splat map (tools/gen_old_bloxov.py: R worn earth, G mud, B scorched earth, A gravel). Edges between them are

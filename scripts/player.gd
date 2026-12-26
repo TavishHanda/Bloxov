@@ -139,6 +139,8 @@ func _ready() -> void:
 	fists.name = "FistHands"
 	fists.player = self
 	camera.add_child(fists)
+	if not at_range and OwnShadow.wanted():
+		add_child(OwnShadow.new(self))
 	inventory.equipment_changed.connect(_on_equipment_changed)
 	# Bring in the loadout from the hideout (or the starter kit on a new profile).
 	if not at_range:

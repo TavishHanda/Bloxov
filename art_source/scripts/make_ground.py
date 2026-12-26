@@ -1,4 +1,4 @@
-"""Bloxov Frontlines ground textures (World art 0.17, outdoor step 2; grass and dirt repainted in 0.41.98).
+"""Bloxov Frontlines ground textures (World art 0.17, outdoor step 2; grass and dirt repainted in 0.41.101).
 
 The ground (BoxMap's height grid, and the outdoor kit's earth banks and crater rims) is drawn by one shader,
 assets/shaders/ground.gdshader (material assets/materials/ground.tres): grass, bare earth on steep slopes and worn
