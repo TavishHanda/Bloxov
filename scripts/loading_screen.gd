@@ -4,7 +4,7 @@ extends Control
 ## afternoon look, the map's name, a random tip and ENTERING THE RAID. The hideout puts it up when START RAID is
 ## pressed; the web build can't draw while the raid loads, so it's a still picture, not a moving bar. The raid then
 ## puts the same screen (same tip) over its first second, while it settles (shaders, the AI's map), and fades it out.
-## The picture is `tools/render_views.gd`'s "town" view with the current look, saved as a .jpg.
+## The pictures are made by `tools/render_loading.gd` (its header has the three views).
 
 const PICTURE := "res://assets/textures/loading_battlegrounds.jpg"
 const MAP_NAME := "Bloxov Frontlines"
