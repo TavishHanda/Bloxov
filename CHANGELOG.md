@@ -7,6 +7,16 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.41.54 (Who's really playing)
+The owner (2026-12-25) saw few people online on the player sheet and couldn't tell whether visitors play offline or just
+leave. Approved: anonymous counts of how far they get.
+- **bloxov.com counts visitor steps:** in the hideout, started a raid (offline or online), finished one, signed in.
+  Totals only, once per page load. They show on the Cloudflare Web Analytics page as `/step/...` beside the visits, so
+  nothing new to pay for or set up. How to read them: `docs/PLAYER_HISTORY.md`.
+- Website only: the Steam and phone versions still have no analytics. The privacy page (in the game and on the site)
+  says what's counted.
+- A gameplay test that failed at random (an AI PMC on the stairs drawn into another fight) now tries again with a new one.
+
 ## 0.41.51 (Kept close)
 The owner (2026-12-25): "let's increase the cache hit rate". Nothing changes in how the game plays. No net version change.
 - **The big game files can be kept by Cloudflare, close to each player:** the engine files now carry a name made from what's

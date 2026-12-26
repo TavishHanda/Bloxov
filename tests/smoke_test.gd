@@ -21,7 +21,7 @@ const SECTIONS: Array[String] = [
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "map_holes", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
-	"sound", "sound_polish", "netlock", "mapmodels", "web_packs", "web_engine", "draw_calls", "raid_prep",
+	"sound", "sound_polish", "netlock", "mapmodels", "web_packs", "web_engine", "visit_steps", "draw_calls", "raid_prep",
 ]
 ## Sections that build on what an earlier one left behind. Running one also runs these (recursively).
 const NEEDS := {
@@ -9456,6 +9456,18 @@ func _section_leave_raid() -> void:
 	await _frames(2)
 
 
+## An AI `who` left standing halfway down the hold's aft stairs on Riptide, with nowhere to go.
+func _left_on_stairs(world: RaidWorld, who: String) -> Scav:
+	var lost := (load("res://scenes/%s.tscn" % who) as PackedScene).instantiate() as Scav
+	world.raid.add_child(lost)
+	lost.global_position = Vector3(64.1, 0.1, 63.0)
+	lost._wander_dir = Vector3.ZERO
+	lost._wander_time = 60.0
+	if lost is PmcAI:
+		(lost as PmcAI)._set_plan(PmcAI.Plan.HOLD, 60.0)
+	return lost
+
+
 func _section_riptide() -> void:
 	# Map 2 (2026-11-09): Riptide, the Leviathan and Site Zero under it, a gray box built by tools/gen_riptide.py. A
 	# solo raid can pick it in the hideout (RaidMap.MAPS); online raids stay on Frontlines for now.
@@ -9653,20 +9665,24 @@ func _section_riptide() -> void:
 		return m is Marker3D and Stairs.covers(flights, (m as Marker3D).global_position))
 	_check(starts_on.is_empty(), "no AI on Riptide starts on the stairs (%s)" % [starts_on])
 	for who: String in ["guard_riptide", "trooper", "pmc_ai", "deckhand"]:
-		var lost := (load("res://scenes/%s.tscn" % who) as PackedScene).instantiate() as Scav
-		world.raid.add_child(lost)
-		lost.global_position = Vector3(64.1, 0.1, 63.0)   # (halfway down the hold's aft stairs)
-		lost._wander_dir = Vector3.ZERO
-		lost._wander_time = 60.0
-		if lost is PmcAI:
-			(lost as PmcAI)._set_plan(PmcAI.Plan.HOLD, 60.0)
+		var lost := _left_on_stairs(world, who)
 		var keeps_off := who != "deckhand"
 		var landing := lost._stop_spot(Vector3(64.1, 0, 63))
 		_check((landing == Vector3.ZERO) == keeps_off, "%s: a spot on the stairs is %s" % [who, "no place to stop" if keeps_off else "as good as any (unchanged)"])
-		for i in 600:
-			await physics_frame
-			if keeps_off and not lost.on_stairs():
+		# (0.41.54: about 1 time in 25 the raid's other AI drew the PMC into a fight or it went after a noise, and then it
+		# rightly stays on the stairs a while. That says nothing about this, so another one is left there, up to 4 times;
+		# one that nothing disturbs and that stays there fails at once.)
+		for attempt in 4:
+			var disturbed := false
+			for i in 600:
+				await physics_frame
+				disturbed = disturbed or lost.state != Scav.State.IDLE
+				if keeps_off and not lost.on_stairs():
+					break
+			if not keeps_off or not lost.on_stairs() or not disturbed or attempt == 3:
 				break
+			lost.free()
+			lost = _left_on_stairs(world, who)
 		_check(Stairs.covers(flights, lost.global_position) != keeps_off, "%s left standing on the stairs %s" % [who, "steps off them" if keeps_off else "stays (unchanged)"])
 		lost.free()
 	# The war on the shore (0.41.0, owner: "war torn shore for riptide makes sense a lot"): its ways through
@@ -16561,6 +16577,23 @@ func _section_draw_calls() -> void:
 	var one: Mesh = joined.get_meta(&"meshes").get(Layered.key(body))
 	_check(one != null and one.get_surface_count() == 1 and body.mesh.get_surface_count() > 1, "a held gun's body is one draw call")
 	gun.free()
+
+
+## Visitor steps (0.41.54): counted once each, names only, and the page's script is in place before Cloudflare's.
+func _section_visit_steps() -> void:
+	_check(VisitSteps.reached.has(VisitSteps.RAID_OFFLINE), "starting an offline raid counts as a visitor step")
+	var before := VisitSteps.reached.duplicate()
+	VisitSteps.reached.clear()
+	VisitSteps.reach(VisitSteps.SIGNED_IN)
+	VisitSteps.reach(VisitSteps.SIGNED_IN)
+	VisitSteps.reach("tavish")
+	_check(VisitSteps.reached == [VisitSteps.SIGNED_IN], "a step counts once, and only the known steps count")
+	VisitSteps.reached = before
+	var plain := RegEx.create_from_string("^[a-z0-9-]+$")
+	_check(VisitSteps.ALL.all(func(s: String) -> bool: return plain.search(s) != null), "step names are safe in a web address")
+	_check(FileAccess.get_file_as_string("res://web/seo/steps.js").contains("window.bloxovStep = function")
+		and FileAccess.get_file_as_string("res://tools/web_seo.py").contains('"steps.js"'), "the web page has the step counter")
+	_check(TitleScreen.PRIVACY.contains("start a raid, finish one and sign in"), "the privacy page says steps are counted")
 
 
 ## The slim web engine (0.36.34, tools/web_engine): the web build's engine leaves out classes and modules Bloxov
