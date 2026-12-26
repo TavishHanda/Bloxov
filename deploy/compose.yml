@@ -53,6 +53,9 @@ services:
       STASH_API_TOKEN: ${STASH_API_TOKEN}
       STEAM_WEB_API_KEY: ${STEAM_WEB_API_KEY:-}
       STEAM_APP_ID: ${STEAM_APP_ID:-}
+      # (gem sales on Steam: empty = off, test, on; the test accounts for "test")
+      STEAM_GEMS: ${STEAM_GEMS:-}
+      BLOXOV_TEST_WALLET: ${BLOXOV_TEST_WALLET:-}
       # (gem sales in the phone apps, for the phones' pool: server/src/purchases.js)
       PHONE_APP_ID: ${PHONE_APP_ID:-}
       GOOGLE_PLAY_SERVICE_ACCOUNT: ${GOOGLE_PLAY_SERVICE_ACCOUNT:-}

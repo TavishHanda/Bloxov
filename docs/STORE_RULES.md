@@ -123,7 +123,7 @@ allowed on all three platforms if it follows these rules:
 - **Phones:** the currency is sold only through Apple In-App Purchase / Google Play Billing. No links or buttons
   inside the app pointing to a cheaper web store, unless the store's current rules for that country allow it.
 - **Steam:** in-game purchases in the Steam build go through Steam's own microtransaction system (Steam Wallet),
-  not an outside payment page.
+  not an outside payment page (built, switched off: `docs/context/WALLET.md`, "Steam purchases").
 - **Web:** any payment provider works (it isn't a store app), but the same no-cash-out rules apply.
 - Show the real-money price of each currency pack before buying. Make it clear what the currency buys.
 - **No cash-out:** the currency and anything bought with it can never be turned back into real money, sent to
