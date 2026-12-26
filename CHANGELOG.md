@@ -16,6 +16,12 @@ is in the way, they can't shoot you or follow you."
   and it only knows roughly where from, and a boss gets out of sight instead of running straight at you.
 - Hearing is as it was, and so are Riptide and the park (no fog there).
 
+## 0.41.60 (Smash)
+The owner (2026-12-25): "When you're in front of a window and you melee it, make sure that it breaks". No net version change.
+
+- **A knife swing smashes the window in front of you,** on every map, solo and online. A wall, a shut door or a person
+  in the way stops the blade first.
+
 ## 0.41.59 (Room to breathe)
 The owner (2026-12-25): "the walls and stuff do seem a little squished to me... I don't want it to take too long to walk end
 to end either".

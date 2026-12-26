@@ -104,14 +104,17 @@ static func pose_swing(hands: Node3D, t: float, backhand: bool) -> void:
 
 
 func _strike() -> void:
+	var smashed := _smash_window()
 	if Network.main.in_online_raid():
 		# Online, the server decides what the blade reached (hit marker and sounds come when it confirms).
 		Network.main.send_knife(camera.global_position, -camera.global_basis.z)
-		_strike_world()   # (looks and sound only; the server judges hits on people)
+		if not smashed:
+			_strike_world()   # (looks and sound only; the server judges hits on people)
 		return
 	var target := _find_target()
 	if target.is_empty():
-		_strike_world()
+		if not smashed:
+			_strike_world()
 		return
 	var health: Health = target.health
 	var victim: Node3D = target.node
@@ -124,6 +127,24 @@ func _strike() -> void:
 	if health.is_dead:
 		Effects.sound(get_tree().current_scene, KILL_SOUND, -6.0, 0.0)
 	hit_confirmed.emit(health.is_dead, false)
+
+
+## A window in front of the blade smashes (owner, 2026-12-25), with the same small fan as a stab. Never through a
+## wall, a shut door or a person: each ray only breaks glass that is the first thing it meets.
+func _smash_window() -> bool:
+	var space := get_world_3d().direct_space_state
+	var from := camera.global_position
+	var forward := -camera.global_basis.z
+	for angle in [0.0, 0.25, -0.25]:
+		var dir := forward.rotated(camera.global_basis.y, angle)
+		var query := PhysicsRayQueryParameters3D.create(from, from + dir * reach, 1 | 4 | Door.LAYER | BoxMap.WINDOW_LAYER,
+			[player.get_rid()])
+		var hit := space.intersect_ray(query)
+		# (The layer first: break_window_at counts the shape, which only means a pane on the glass body.)
+		var body := hit.get("collider") as CollisionObject3D
+		if body != null and body.collision_layer == BoxMap.WINDOW_LAYER and BoxMap.break_window_at(body, hit["shape"]) >= 0:
+			return true
+	return false
 
 
 ## The blade meets the world, not a person (sound polish): a strike and a few sparks (or dust, or a splash).
