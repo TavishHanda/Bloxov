@@ -166,6 +166,15 @@ jobs:
         with:
           path: build/web
 
+      # Which text pages changed, for the deploy job to tell Bing about (tools/web_seo.py; no file when none did).
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main'
+        with:
+          name: indexnow
+          path: build/indexnow.json
+          if-no-files-found: ignore
+          retention-days: 1
+
   # The Stash API (server/: PvP accounts and the online stash, Stash update 0.31) against a real Postgres.
   stash_api:
     runs-on: ubuntu-latest
@@ -276,6 +285,17 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+      # IndexNow (0.41.84): Bing and others look at changed pages sooner. A miss never fails the deploy.
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: indexnow
+          merge-multiple: true
+      - continue-on-error: true
+        run: |
+          test -f indexnow.json || { echo "No page changed"; exit 0; }
+          curl -sS --max-time 30 -w '%{http_code}\n' -H 'Content-Type: application/json; charset=utf-8' \
+            --data @indexnow.json https://api.indexnow.org/indexnow
 
   # Does this run deploy the game server? A deploy restarts it and kicks players out of their raids, so it is rare:
   #   - right away: the push raises config/net_version (compared with the commit the server really runs), changes

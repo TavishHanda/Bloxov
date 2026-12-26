@@ -58,6 +58,10 @@ and the map drawings are read from the game's files; the sentences aren't. So wh
 fix the sentences, move that page's `updated` date, and add a big update to `updates.html`. A broken link or a gun missing
 from the page fails the build. Look: `python3 tools/site_pages.py --relative <folder>`, then open it.
 
+Google's crawler has no WebGL: on the home page it always gets the "can't run the game" box (`web/seo/cant_run.js`), so
+keep that free of the word "error" and keep the intro text above it. IndexNow (0.41.84): `web_seo.py` compares the new sitemap
+with the live one and the deploy job tells Bing which pages changed, so a page's `updated` date is what triggers it.
+
 ## The Steam version (0.39.43)
 `scripts/steam_build.gd` (APP_ID there; 480 = Valve's test app until Bloxov's exists). GodotSteam is downloaded by
 `tools/get_godotsteam.sh` (desktop CI only; never committed, excluded from the Web and Server presets). Steam sign-in:
