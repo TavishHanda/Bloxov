@@ -199,7 +199,7 @@ fetch("version.txt", {cache: "no-store"}).then(function (r) { return r.ok ? r.te
   if (!v || v === window.BLOXOV_VERSION) return;
   var url = new URL(location.href);
   if (url.searchParams.get("v") === v) return;  // already tried; avoid a reload loop
-  // (0.41.90) No WebGL: nothing to update, only a message to show. Google's crawler, which may keep an old
+  // (0.41.92) No WebGL: nothing to update, only a message to show. Google's crawler, which may keep an old
   // version.txt for weeks, was being sent away from the page it was reading.
   if (!document.createElement("canvas").getContext("webgl2")) return;
   url.searchParams.set("v", v);

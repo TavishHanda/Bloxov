@@ -77,7 +77,7 @@ from the page fails the build. Look: `python3 tools/site_pages.py --relative <fo
 
 Google's crawler has no WebGL: on the home page it always gets the "can't run the game" box (`web/seo/cant_run.js`), so
 keep that free of the word "error" and keep the intro text above it. It also downloads none of the game (0.41.89, `cache_bust.py`).
-`robots.txt` keeps crawlers off the packs, the wasm and `version.txt` (0.41.90): Google keeps old copies of files for weeks, and
+`robots.txt` keeps crawlers off the packs, the wasm and `version.txt` (0.41.92): Google keeps old copies of files for weeks, and
 an old `version.txt` made the page reload itself while Google was reading it. IndexNow (0.41.84): `web_seo.py` compares the new sitemap
 with the live one and the deploy job tells Bing which pages changed, so a page's `updated` date is what triggers it.
 
