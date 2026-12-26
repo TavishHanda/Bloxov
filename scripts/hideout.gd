@@ -1166,6 +1166,15 @@ func _ask_before(go: Callable, title: String, text: String, go_text: String, fre
 	gear_warning.move_to_front()   # (OPTIONS or LOADOUTS left open would hide it: START RAID looked dead)
 
 
+## Tells a player the starter kit gift (Profile.GIFT_KEY) is in their stash. Once.
+func show_gift() -> void:
+	Profile.gift_waiting = false
+	_reload_stash()
+	_ask_before(func() -> void: pass, "A STARTER KIT FOR YOU",
+		"New gear is in your PvE stash: guns, armor, a helmet, a backpack, ammo and meds. Equip it before your next raid.",
+		"OK", false)
+
+
 func _build_gear_warning() -> void:
 	gear_warning = PanelContainer.new()
 	gear_warning.name = "GearWarning"
