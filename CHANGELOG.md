@@ -7,7 +7,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.41.53 (Pick your war)
+## 0.41.58 (Pick your war)
 The owner (2026-12-25), on the Steam version: "give you an option to pick PvE or PvP". No net version change.
 - **The main screen asks PvE or PvP:** two big cards say what each one is and where its stash is kept. PvE is solo and
   offline with no account; PvP is online with its own stash. A new player picks one before PLAY.
@@ -15,6 +15,37 @@ The owner (2026-12-25), on the Steam version: "give you an option to pick PvE or
 - **PLAY PvP signs you in:** by itself if this computer remembers you, with your Steam account in the Steam version, else
   with a username and password. The cards take the place of the two SIGN IN buttons.
 - The website is unchanged: it still goes straight into the hideout.
+
+## 0.41.55 (Pull up a chair)
+The owner (2026-12-25): "when you're pressing F to like talk to people versus sitting down, like the hitboxes on those, and
+then when you're sitting down, you can't really talk to people as well" and, on a move between the hideout and the menu,
+"go ahead and build the transition ... in raids and everything, instant". No net version change.
+- **F does what you look at:** with a person, a seat, the cat or a station close together, it's the one you look at most
+  directly, not whichever is nearest. Beside someone sat down, the free seat next to them can be picked now.
+- **People are as big as they are:** talking goes by their body as they sit, stand or lie, not the spot under them, and not
+  through walls. Someone asleep keeps talking while you look at them.
+- **Talk while sitting:** look at someone near you and F talks to them. The prompt says how to get up under it (jump; walking
+  off works too), and looking away F gets you up as before. On touch: TALK, and a GET UP button.
+- **The menu slides and fades in** over the hideout in about a fifth of a second, and back out. It takes clicks from the first
+  frame, and closing it you can walk at once. With camera motion off it only fades. Your bag in a raid still opens instantly.
+
+## 0.41.54 (Who's really playing)
+The owner (2026-12-25) saw few people online on the player sheet and couldn't tell whether visitors play offline or just
+leave. Approved: anonymous counts of how far they get.
+- **bloxov.com counts visitor steps:** in the hideout, started a raid (offline or online), finished one, signed in.
+  Totals only, once per page load. They show on the Cloudflare Web Analytics page as `/step/...` beside the visits, so
+  nothing new to pay for or set up. How to read them: `docs/PLAYER_HISTORY.md`.
+- Website only: the Steam and phone versions still have no analytics. The privacy page (in the game and on the site)
+  says what's counted.
+- A gameplay test that failed at random (an AI PMC on the stairs drawn into another fight) now tries again with a new one.
+
+## 0.41.51 (Kept close)
+The owner (2026-12-25): "let's increase the cache hit rate". Nothing changes in how the game plays. No net version change.
+- **The big game files can be kept by Cloudflare, close to each player:** the engine files now carry a name made from what's
+  in them, like the art packs already did, so a kept copy is always the right one and an update never mixes with an old one.
+- If a "not found" ever gets kept in the middle of an update, the page goes past it to the real file by itself.
+- The web page carries the game server's address, so the game no longer asks the site for it on every start; runs from the
+  editor don't ask either.
 
 ## 0.41.47 (The trophy case)
 The owner (2026-12-25): "The trophies case looks outdated. I also want to add like new trophies for all the new stuff we

@@ -115,13 +115,13 @@ func _process(delta: float) -> void:
 
 # --- Sitting ---------------------------------------------------------------------------------
 
-## The seat you're next to and looking roughly at, or null.
+## The seat you're next to and looking at (of several, the one you look at most directly), or null.
 func seat_in_reach() -> Node3D:
 	var level := get_parent().get_node_or_null("Level")
 	if level == null or not level.has_node("Seats") or busy():
 		return null
 	var best: Node3D = null
-	var best_d := SEAT_REACH
+	var best_score := INF
 	for node: Node in level.get_node("Seats").get_children():
 		var marker := node as Node3D
 		if marker.has_meta(&"taken"):
@@ -131,10 +131,19 @@ func seat_in_reach() -> Node3D:
 			continue                       # (0.25.37, owner: "i can sit on snack bar chairs from upstairs")
 		to.y = 0.0
 		var d := to.length()
-		if d < best_d and (d < 0.5 or walker.facing().dot(to / d) > 0.3):
+		if d >= SEAT_REACH or (d >= 0.5 and walker.facing().dot(to / d) <= 0.3):
+			continue
+		var score := UseAim.score(seat_off(marker), d, false)
+		if score < best_score:
 			best = marker
-			best_d = d
+			best_score = score
 	return best
+
+
+## How far off your view a seat is (UseAim.off).
+func seat_off(marker: Node3D) -> float:
+	var at := marker.global_position
+	return UseAim.off(walker.camera, at, at + Vector3.UP * UseAim.SEAT_BACK, UseAim.SEAT)
 
 
 func sit(on: Node3D) -> void:

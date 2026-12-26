@@ -54,7 +54,7 @@ static var fullscreen := true
 ## Last server and name used to go online from the hideout.
 static var server_address := ""
 static var player_name := ""
-## The mode played last, Profile.SOLO or ONLINE ("" = never picked): the main screen opens on it (0.41.53).
+## The mode played last, Profile.SOLO or ONLINE ("" = never picked): the main screen opens on it (0.41.58).
 static var play_mode := ""
 
 const LOW := 0

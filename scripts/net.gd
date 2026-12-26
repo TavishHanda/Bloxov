@@ -2301,6 +2301,7 @@ func _account_result(action: String, ok: bool, data: Dictionary) -> void:
 			Characters.set_owned(wallet["owned"])
 	if ok and data.get("username") is String and data.get("profile") is Dictionary:
 		account_name = data["username"]
+		VisitSteps.reach(VisitSteps.SIGNED_IN)
 		online_profile = data["profile"]
 		if data.get("token") is String:
 			_token = data["token"]

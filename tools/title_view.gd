@@ -1,5 +1,5 @@
 extends SceneTree
-## Screenshots of the main screen's PvE / PvP cards (0.41.53): nothing picked, each picked, and PLAY PvP's arrival in the
+## Screenshots of the main screen's PvE / PvP cards (0.41.58): nothing picked, each picked, and PLAY PvP's arrival in the
 ## hideout. SIZE is the --resolution:
 ##   xvfb-run -a godot --rendering-driver opengl3 --resolution 1280x720 -s tools/title_view.gd -- [out=/tmp/title_]
 
