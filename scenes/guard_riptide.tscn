@@ -1,14 +1,19 @@
 [gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/trooper.tscn" id="1_trooper"]
+[ext_resource type="PackedScene" path="res://assets/models/characters/exion_guard.glb" id="2_model"]
+[ext_resource type="PackedScene" path="res://assets/models/characters/trooper.glb" id="3_kneel"]
 
 [node name="Trooper" instance=ExtResource("1_trooper")]
+body_model = ExtResource("2_model")
+kneel_model = ExtResource("3_kneel")
 heals = 1
 burst_size = 3
 shotgun_damage = 0
 accuracy_near = 0.6
 accuracy_far = 0.27
 accuracy_long = 0.16
+net_kind = 14
 body_name = "Guard"
 armor = "armor_light"
 helmet = "helmet_basic"

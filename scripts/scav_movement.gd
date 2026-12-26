@@ -305,12 +305,21 @@ func _setup_kneel() -> void:
 	# (Bon's model is scaled up: measured in the model's frame, then scaled like it.)
 	var grow := model.scale.y
 	body_pose.crouch_head = ($HeadShape as CollisionShape3D).position.y * CROUCH_HEIGHT / grow
-	var key := "%s %.3f" % [model.scene_file_path, grow]
+	var key := "%s %.3f" % [kneel_model.resource_path if kneel_model != null else model.scene_file_path, grow]
 	if not _kneel_parts.has(key):
 		var parts := []
-		for part: Array in body_pose.measure({"crouch": 1.0}):
+		var stand_in := kneel_model.instantiate() as Node3D if kneel_model != null else null
+		if stand_in != null:
+			stand_in.transform = model.transform
+			add_child(stand_in)
+		var pose := body_pose if stand_in == null else BodyPose.new(stand_in)
+		if stand_in != null:
+			pose.crouch_head = body_pose.crouch_head
+		for part: Array in pose.measure({"crouch": 1.0}):
 			parts.append([model.position + part[0] * grow, part[1] * grow, part[2], part[3]])
 		_kneel_parts[key] = parts
+		if stand_in != null:
+			stand_in.free()
 	_kneel = _kneel_parts[key]
 
 

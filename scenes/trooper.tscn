@@ -69,7 +69,8 @@ helmet = "helmet_basic"
 burst_color = Color(0.66, 0.6, 0.42, 1)
 suppress_chance = 1.0
 net_kind = 5
-voice_pitch = 0.85
+voice_pitch = 1.0
+voice_set = "soldier"
 
 [node name="BodyShape" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.675, 0)

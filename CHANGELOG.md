@@ -16,6 +16,22 @@ free to stop on the stairs. They spent 34% of their fights there; bosses, guards
   and doesn't pick a spot on them to peek out from. (Firing on the move, it misses more.)
 - They still come after you over the stairs. In the test raids, enemies' fight time spent on the stairs went from 22% to 13%.
 
+## 0.41.56 (Faces of Riptide)
+The owner (2026-12-25): make Riptide's enemies "a bit more different", with "special voices"; saw the looks and heard the
+voices first ("The new people look good"), then "make sure the models are polished". Net version 75.
+- **Raijin** is black and purple with a demon mask, gold horns and a ring of storm drums on his back.
+- **Ace** wears a red flight jacket and helmet, a dark visor and a long white scarf, with a spade on his back.
+- **Orbit** wears a cream coat and a black helmet with one big green eye, and carries a radio pack with an antenna.
+- **Guards** have a white helmet and a white X1 plate, so a white helmet means a boss is near. **Troopers** are green with
+  amber eyes. **Deckhands** wear work clothes and always show their face.
+- **New voices:** Raijin growls with a drum on the beat, Ace is quick and cocky, Orbit talks over a radio, and troopers and
+  guards bark inside a gas mask. As loud as before, so nobody is heard from further away.
+- Their loot bags and the bosses' pictures on the war table match.
+- **Fixed:** online, the bosses' guards were drawn as Troopers.
+- Health, aim, how they fight and where bullets hit are unchanged. Drums, scarf and antenna don't stop bullets.
+- For devs: `make_character.py` `settle` and `UV_INSET` stop flickering faces and coloured dashes along edges (only the six
+  models in `SETTLED`); `Scav.kneel_model`; `tools/enemy_pose_sheet.gd`, `riptide_crew_view.gd`, `gen_boss_portraits.gd`.
+
 ## 0.41.55 (Pull up a chair)
 The owner (2026-12-25): "when you're pressing F to like talk to people versus sitting down, like the hitboxes on those, and
 then when you're sitting down, you can't really talk to people as well" and, on a move between the hideout and the menu,

@@ -397,6 +397,9 @@ var pmc_tier := ""
 ## Its own character model instead of the scene's (the Riptide bosses: their scenes inherit Bon's, raider.glb): swapped
 ## in as the scene is made, in the same place and size (`_notification`). Null = the scene's own. Looks only.
 @export var body_model: PackedScene
+## The model its kneeling hitboxes are measured from, when that isn't the one it wears: a new look (Riptide's bosses and
+## guards, 2026-12-25) keeps the hitboxes it had. Empty = its own model.
+@export var kneel_model: PackedScene
 ## Its own outfit (slot -> option of its model's "Slot__option" parts, PixelModel), the same every raid and on every
 ## screen; slots left out are picked from the seed like any AI's. Empty = a random mix. Looks only.
 @export var fixed_outfit := {}
