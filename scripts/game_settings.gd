@@ -77,6 +77,8 @@ const RENDER_SCALE := [0.7, 0.85, 1.0]
 ## sooner: on HIGH the busiest Frontlines view draws about 14% fewer triangles.
 const LOD_PIXELS := [8.0, 6.0, 4.0]
 
+## Saved keys have had their old C crouch moved to Ctrl (computer versions, once: C can be picked again after).
+static var ctrl_crouch := false
 static var _loaded := false
 
 
@@ -91,6 +93,7 @@ static func load_settings() -> void:
 	var from_file := cfg.load(PATH) == OK
 	if not from_file and web != "":
 		cfg = from_text(web)
+	var codes := {}   # the saved keys
 	if from_file or web != "":
 		volume = cfg.get_value("audio", "volume", volume)
 		for key: String in mix:
@@ -116,11 +119,14 @@ static func load_settings() -> void:
 		play_mode = str(cfg.get_value("online", "play_mode", play_mode))
 		app_test_joined = cfg.get_value("online", "app_test_joined", false) == true
 		# Rebound controls (0.26.0).
-		var codes := {}
+		ctrl_crouch = cfg.get_value("controls", "ctrl_crouch", ctrl_crouch) == true
 		if cfg.has_section("keys"):
 			for action in cfg.get_section_keys("keys"):
 				codes[action] = cfg.get_value("keys", action)
-		Keybinds.load_saved(codes)
+	if not OS.has_feature("web") and not ctrl_crouch:
+		Keybinds.move_crouch_to_ctrl(codes)
+		ctrl_crouch = true
+	Keybinds.load_saved(codes)   # (with nothing saved too: the computer version's defaults aren't all in the input map)
 	fullscreen = cfg.get_value("graphics", "fullscreen", fullscreen)
 	if not cfg.has_section_key("graphics", "quality"):
 		graphics = LOW if is_phone() else HIGH
@@ -452,6 +458,7 @@ static func _current() -> ConfigFile:
 	cfg.set_value("graphics", "max_fps", max_fps)
 	cfg.set_value("graphics", "vsync", vsync)
 	cfg.set_value("controls", "lean_toggle", lean_toggle)
+	cfg.set_value("controls", "ctrl_crouch", ctrl_crouch)
 	cfg.set_value("touch", "auto_ads", TouchInput.auto_ads)
 	cfg.set_value("touch", "lean", int(TouchInput.lean))
 	cfg.set_value("touch", "layout", TouchInput.layout_text())
