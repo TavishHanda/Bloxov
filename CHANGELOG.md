@@ -15,6 +15,11 @@ The owner (2026-12-26): "The loading screen pictures are so low quality. It look
 - **A smaller first download on the web** (about 1.4 MB less): Riptide's and The Park's pictures were stored uncompressed.
 - Looks only: nothing about how the game plays changed.
 
+## 0.41.70: Less loose ammo
+- Looting turns up about 20% less ammo on all three maps: ordinary crates, lockers and field caches roll it less
+  often and hold junk or food instead. Gun stores, police, armories and bunkers keep their extra ammo, and bodies
+  drop the same as before. (net version 77)
+
 ## 0.41.69 (Button guide)
 The owner (2026-12-26), on watching new players: "when they look at the screen and trying to look at the entire layout, they
 just don't know what each button does. So I think that's a very big priority." And the tutorial "should not be longer than 5
