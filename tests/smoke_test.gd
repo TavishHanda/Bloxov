@@ -15622,6 +15622,48 @@ func _section_scav_looting() -> void:
 	tester.queue_free()
 
 
+func _check_swarm_apart() -> void:
+	# 0.41.110 (owner: "even when u get swarmed they are like somewhat separated"): four scavs called to one place each
+	# head for a spot of their own, one walking right behind another hangs back, and two standing close drift apart.
+	var at := Vector3(-15, 0.1, 0)
+	var crew: Array[Scav] = []
+	for x in [-24.0, -20.0, -10.0, -6.0]:
+		crew.append(_spawn(SCAV_SCENE, Vector3(x, 0.1, 6)) as Scav)
+	await physics_frame
+	for s in crew:
+		s._set_state(Scav.State.IDLE)
+	var closest := INF
+	var farthest := 0.0
+	for s in crew:
+		s._goal = s._spot_near(at)
+		s.state = Scav.State.INVESTIGATE
+		farthest = maxf(farthest, s._flat(s._goal - at).length())
+	for i in crew.size():
+		for j in i:
+			closest = minf(closest, crew[i]._flat(crew[i]._goal - crew[j]._goal).length())
+	_check(closest > 2.0 and farthest < 10.0,
+		"four scavs called to one place head for spots of their own (%.1f m apart at the least, %.1f m from it at most)" % [closest, farthest])
+	for s in crew:
+		s.set_physics_process(false)
+	crew[0].global_position = Vector3(-15, 0.1, 4)
+	crew[1].global_position = Vector3(-15, 0.1, 7)
+	for s in [crew[2], crew[3]]:
+		s.global_position = Vector3(-40, 0.1, 40)
+	crew[0].velocity = Vector3(0, 0, -3)
+	crew[1].velocity = Vector3(0, 0, -3)
+	var go := Vector3(0, 0, -3)
+	_check(crew[1]._file_in(1.0, go).length() < 2.0 and crew[0]._file_in(1.0, go).length() > 2.9,
+		"the one behind hangs back, the one in front doesn't")
+	crew[0]._cover_phase = Scav.Cover.NONE
+	crew[1]._cover_phase = Scav.Cover.NONE
+	_check(crew[0]._separation(1.0).z < -0.1 and crew[1]._separation(1.0).z > 0.1, "two scavs 3 m apart in a fight drift apart")
+	crew[1]._cover_phase = Scav.Cover.HOLDING
+	_check(crew[1]._separation(1.0) == Vector3.ZERO, "...but not out of cover")
+	for s in crew:
+		s.queue_free()
+	await physics_frame
+
+
 func _section_cover() -> void:
 	# 0.15.26 (owner): sniped from beyond its range with no way to shoot back, it runs off and lies low.
 	player.teleport_to(Vector3(-30, 0.1, -30))
@@ -15684,6 +15726,7 @@ func _section_cover() -> void:
 		"two scavs side by side head for different cover spots (%.1f m apart)" % pair[0]._cover_point.distance_to(pair[1]._cover_point))
 	for s in pair:
 		s.queue_free()
+	await _check_swarm_apart()
 	# Fights from cover (0.12.6, owner): even while you keep shooting, between its bursts it gets to cover, then
 	# peeks out to shoot from where it could see you, and ducks back in.
 	var fighter := _spawn(SCAV_SCENE, Vector3(-8, 0.1, -10.5)) as Scav   # (cover a few steps away, 0.41.34)
