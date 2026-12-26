@@ -110,8 +110,12 @@ jobs:
           mkdir -p build/server
           godot --headless --export-pack "Server" build/server/bloxov_server.pck 2>&1 | tail -3
           # Run from outside the project, so only the pack is the game (as on Heroku).
+          # As many raids as Matchmaker.MAX_RAIDS, in the memory Heroku's 512 MB leaves beside the Stash API (~48 MB),
+          # with the memory settings of server/start.sh (0.41.79, docs/HOSTING_CAPACITY.md).
+          raids=$(sed -n 's/^const MAX_RAIDS := //p' scripts/matchmaker.gd)
+          export $(sed -n 's/^export \(MALLOC_.*\)/\1/p' server/start.sh)
           (cd /tmp && godot --headless --main-pack "$GITHUB_WORKSPACE/build/server/bloxov_server.pck" \
-            -s "$GITHUB_WORKSPACE/tools/server_pack_check.gd" -- 4) 2>&1 | tee pack.log
+            -s "$GITHUB_WORKSPACE/tools/server_pack_check.gd" -- "$raids" -1 464) 2>&1 | tee pack.log
           grep -q "SERVER PACK: OK" pack.log
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" pack.log | grep -v "still in use at exit"; then
             echo "::error::The server pack reported errors (see above)"

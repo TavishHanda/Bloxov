@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Builds the phone apps (0.41.78). Run from the repo root after `godot --headless --import`:
+# Builds the phone apps (0.41.81). Run from the repo root after `godot --headless --import`:
 #   tools/build_phone.sh apk   a test build for Android phones: installs next to a store version (its own app id)
 #   tools/build_phone.sh ios   the Xcode project (any computer); compiling it needs a Mac with Xcode
-# The app's version number comes from project.godot, and its build number from that: 0.41.78 -> 4178.
+# The app's version number comes from project.godot, and its build number from that: 0.41.81 -> 4181.
 #
 # apk needs the Android SDK and Java 17+ set in Godot's editor settings, and a key to sign with:
 #   ANDROID_KEYSTORE (file), ANDROID_KEYSTORE_USER, ANDROID_KEYSTORE_PASSWORD

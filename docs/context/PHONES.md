@@ -8,7 +8,7 @@ Store rules: `docs/STORE_RULES.md`. Touch controls: `docs/context/CONTROLS.md`.
 - **App id:** `com.bloxov.game` on both stores; it can never change after the first upload. Test builds are
   `com.bloxov.game.test`, so they sit next to the store version.
 - **Building:** `tools/build_phone.sh apk` / `ios` (its header has what it needs). Both export on Linux; compiling the iPhone
-  app needs Xcode, which GitHub's Mac machines have (free for this public repo). Build number = version (0.41.78 -> 4178):
+  app needs Xcode, which GitHub's Mac machines have (free for this public repo). Build number = version (0.41.81 -> 4181):
   the stores refuse a number they've seen.
 - **Checking:** "Phone builds" on GitHub opens the Android app on an emulator and the iPhone app on a simulator and keeps
   their pictures. Neither says anything about speed, heat or memory: that takes real phones.

@@ -1,6 +1,6 @@
 class_name PhoneApp
 extends RefCounted
-## What only the phone app needs (0.41.78; the web game on a phone doesn't use it): Android's Back button, and
+## What only the phone app needs (0.41.81; the web game on a phone doesn't use it): Android's Back button, and
 ## leaving the app for a call or another app in the middle of a raid. The builds: tools/build_phone.sh.
 
 const RAID_SCENE := "res://scenes/main.tscn"

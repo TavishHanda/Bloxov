@@ -71,6 +71,7 @@ const SURFACE_BY_COLOUR := {
 ## Colours nobody stands on (tree tops, bushes, water, the map's edge).
 const SURFACE_SKIP := ["leaves", "bush", "water", "boundary"]
 const SURFACE_CELL := 8.0
+const SURFACE_WIDE := 200
 
 @export var boxes := PackedFloat32Array()
 @export var colors := PackedColorArray()
@@ -154,6 +155,9 @@ var _shots_to := 0
 ## surface_at's lookup: boxes near each SURFACE_CELL square (Vector2i -> PackedInt32Array of box starts), and each
 ## box's inverse transform.
 var _surface_cells := {}
+## The boxes too big to list square by square (over SURFACE_WIDE squares: the park's grounds), box start -> its squares
+## (Rect2i). (0.41.79: listed in every square they cover they took 51 MB in each park raid, on the server and off it.)
+var _surface_wide := {}
 var _trunk_cells := {}   # (map square -> the trunks' box indices in it: trees_between)
 var _surface_inverse := {}
 
@@ -545,12 +549,30 @@ func _index_surfaces() -> void:
 		var reach := Vector2(boxes[i + 3], boxes[i + 5]).length() / 2.0 + 0.3
 		var c0 := Vector2i(floori((boxes[i] - reach) / SURFACE_CELL), floori((boxes[i + 2] - reach) / SURFACE_CELL))
 		var c1 := Vector2i(floori((boxes[i] + reach) / SURFACE_CELL), floori((boxes[i + 2] + reach) / SURFACE_CELL))
+		if (c1.x - c0.x + 1) * (c1.y - c0.y + 1) > SURFACE_WIDE:
+			_surface_wide[i] = Rect2i(c0, c1 - c0 + Vector2i.ONE)
+			continue
 		for cx in range(c0.x, c1.x + 1):
 			for cz in range(c0.y, c1.y + 1):
 				var key := Vector2i(cx, cz)
 				var list: PackedInt32Array = _surface_cells.get(key, PackedInt32Array())
 				list.append(i)
 				_surface_cells[key] = list   # (packed arrays are copied: put it back)
+
+
+## The boxes over the map square `local` (a point in this map's space) is in, in the order of `boxes`.
+func _boxes_near(local: Vector3) -> PackedInt32Array:
+	var cell := Vector2i(floori(local.x / SURFACE_CELL), floori(local.z / SURFACE_CELL))
+	var list: PackedInt32Array = _surface_cells.get(cell, PackedInt32Array())
+	var wide := PackedInt32Array()
+	for i: int in _surface_wide:
+		if (_surface_wide[i] as Rect2i).has_point(cell):
+			wide.append(i)
+	if wide.is_empty():
+		return list
+	wide.append_array(list)   # (a new list: the square's own mustn't grow)
+	wide.sort()
+	return wide
 
 
 ## What world point `feet` stands on (0.20.0): the top of a box at most a step below or above it (the highest), by
@@ -560,7 +582,7 @@ func surface_at(feet: Vector3) -> int:
 	var local := to_local(feet)
 	var best := -INF
 	var surface := -1
-	for i in _surface_cells.get(Vector2i(floori(local.x / SURFACE_CELL), floori(local.z / SURFACE_CELL)), PackedInt32Array()):
+	for i in _boxes_near(local):
 		var p: Vector3 = (_surface_inverse[i] as Transform3D) * local
 		if absf(p.x) > 0.5 + 0.15 / boxes[i + 3] or absf(p.z) > 0.5 + 0.15 / boxes[i + 5]:
 			continue
@@ -648,7 +670,7 @@ func nearest_water(pos: Vector3) -> Vector3:
 ## plain wall by its building, else the ground.
 func surface_hit(point: Vector3) -> int:
 	var local := to_local(point)
-	for i in _surface_cells.get(Vector2i(floori(local.x / SURFACE_CELL), floori(local.z / SURFACE_CELL)), PackedInt32Array()):
+	for i in _boxes_near(local):
 		var p: Vector3 = (_surface_inverse[i] as Transform3D) * local
 		if absf(p.x) > 0.5 + 0.1 / boxes[i + 3] or absf(p.y) > 0.5 + 0.1 / boxes[i + 4] or absf(p.z) > 0.5 + 0.1 / boxes[i + 5]:
 			continue

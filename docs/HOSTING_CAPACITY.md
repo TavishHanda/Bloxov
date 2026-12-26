@@ -1,12 +1,48 @@
 # Hosting capacity and cheaper alternatives
 
-**Status:** planning note, measured 2026-11-06, updated 2026-11-11 after 0.30.5–0.34.8. Nothing migrated.
+**Status:** planning note. **Section 0 is current (measured 2026-12-26 at 0.41.79)**; sections 1 and 2 are the November
+measurements (0.30.x) and are kept for history: their "4 raids fit" is no longer true. Nothing migrated.
 **Read with:** `docs/DEV_HANDOFF.md` §5 (current hosting), `docs/archive/STASH_UPDATE_PLAN.md` §5 (the API and database, now
 built).
 
 This note exists because the Stash update added a database and an API to the same dyno, so the hosting bill and the
 server's real capacity both matter. It records what the server actually uses, what the current caps mean, and what
 the same money buys elsewhere.
+
+---
+
+## 0. What the server holds now (0.41.79, 2026-12-26)
+
+**Heroku Basic: 3 raids at once = 18 players raiding** (`MAX_RAIDS` 3). `MAX_ONLINE` stays 40. AI PMCs fill raids, so
+3 raids can also be 3 lone players.
+
+How: the real server pack with the Stash API and a Postgres, in a container-style memory limit, with real network clients that
+walk the navigation mesh, send 20 states a second and shoot at AI. Sandbox: one 2.1 GHz Xeon core for the server.
+"Memory" is the peak of game server + Stash API; "CPU" is of one core.
+
+| Raids | 0.41.73 memory | 0.41.79 memory | CPU | Player updates (50 ms is perfect) |
+| --- | --- | --- | --- | --- |
+| 0 | 440 MB | 334 MB | | |
+| 2 (12 players) | 471 MB | 408 MB | 63-67% | p95 58 ms |
+| 3 (18 players) | 555 MB Frontlines, 744 MB park | **426-493 MB** | 56% park, 88-96% Frontlines / Riptide | p95 54-82 ms |
+| 4 (24 players) | 670 MB | 524-532 MB | 98-100% | p95 76-81 ms, over 100 ms 1-2% |
+
+- Three raids ran under a hard 512 MB limit with no swap, also for 7 minutes with a raid ending and a new one starting every
+  half minute (489 MB peak). Heroku itself only slows down past 512 MB (swap) and restarts the dyno at 1 GB.
+- **Not measured: Heroku's processor.** Basic is a share of a busy machine, with no promise of a whole core. Held to
+  two thirds of a core, 2 raids run well (p95 76 ms) and 3 get 15 updates a second instead of 20; at half a core even 2
+  raids get 13. The live server's log says how it does: "server frames (last 5 min): slowest ..., N slower than 50 ms".
+- What grew since November: the server holds all three maps ready since 0.39.45, and a third map exists.
+- **One server process uses one core.** More cores do nothing until several processes share the players out (not built).
+
+Estimates from about 3 raids a core and 50-60 MB a raid (not measured; a faster core holds more):
+
+| Host | Raiding at once |
+| --- | --- |
+| Heroku Standard-2X (1 GB, $50) | 18-24: the processor is the limit |
+| Heroku Performance-M (2.5 GB, 2 cores, $250) | 18-24, about 36 with several processes |
+| OVH VPS-2 (8 GB, 4 cores) | 18-24, about 60-70 with several processes |
+| OVH VPS-3 (12 GB, 6 cores) | 18-24, about 100 with several processes |
 
 ---
 
@@ -83,13 +119,13 @@ The caps are constants, not measurements:
 | What | Constant | Value |
 | --- | --- | --- |
 | Players online at once | `MAX_ONLINE` (`scripts/net.gd`) | 40 |
-| Raid lobbies at once | `MAX_RAIDS` (`scripts/matchmaker.gd`) | 4 (2 in 0.30.5-0.30.8) |
+| Raid lobbies at once | `MAX_RAIDS` (`scripts/matchmaker.gd`) | 3 since 0.41.79 (4 from 0.30.9, 2 in 0.30.5-0.30.8) |
 | Players per raid | `MAX_PLAYERS` (`scripts/matchmaker.gd`) | 6 |
 | Party size | `MAX_PARTY` (`scripts/matchmaker.gd`) | 2 |
 
-So the ceiling is 4 lobbies × 6 = 24 raiding, 40 online total.
+So the ceiling is 3 lobbies × 6 = 18 raiding, 40 online total.
 
-**History:** before the stripped pack, a 512 MB Basic dyno held ~2 raids, so 0.30.5 set `MAX_RAIDS = 2`. 0.30.6
+**History (to 0.41.75):** before the stripped pack, a 512 MB Basic dyno held ~2 raids, so 0.30.5 set `MAX_RAIDS = 2`. 0.30.6
 shared the map's collision triangles, and 0.30.9 moved the server to a stripped pack (no graphics) and set it back to
 4 (~440 MB measured). Four raids now fit with ~70 MB of headroom; CI's `tools/server_pack_check.gd` runs four busy
 raids inside the pack before every deploy. Raise `MAX_RAIDS` only after moving to a box with more RAM.

@@ -111,6 +111,8 @@ var _hideout_wait := 0.5
 
 
 func _ready() -> void:
+	if OS.get_cmdline_user_args().has("--server"):
+		return   # (0.41.79: the game server drops this scene at once; nothing here is for it, least of all the hideout)
 	get_tree().paused = false
 	GameSettings.load_settings()
 	SteamBuild.start()   # (the Steam version: the overlay and Steam Cloud from here on; nothing elsewhere, 0.39.43)

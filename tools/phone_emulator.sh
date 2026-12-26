@@ -7,6 +7,8 @@ mkdir -p "$out"
 adb install -r "$apk" || exit 1
 adb logcat -c
 adb shell settings put secure immersive_mode_confirmations confirmed   # (Android's own "Viewing full screen" card)
+# (Android restarted the game when it was opened seconds after the emulator started, while it was still setting itself up.)
+sleep 60
 adb shell monkey -p "$app" -c android.intent.category.LAUNCHER 1
 shot() { adb exec-out screencap -p > "$out/$1.png"; }
 alive() { adb shell pidof "$app" > /dev/null || { echo "::error::the game isn't running ($1)"; adb logcat -d > "$out/logcat.txt"; grep -iE "FATAL|godot|DEBUG  " "$out/logcat.txt" | tail -80; exit 1; }; }
