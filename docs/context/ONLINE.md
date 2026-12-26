@@ -51,6 +51,13 @@ bloxov.com is GitHub Pages behind Cloudflare (Free plan). By itself Cloudflare k
 
 The hit rate Cloudflare shows counts requests, bots and "not found" too, so look at the share of data served from cache.
 
+## The text pages (0.41.77)
+Guide, maps, guns, bosses, updates and FAQ for Google and new players: written in `web/pages/*.html` (first line = title,
+description, picture and `updated` date), built by `tools/site_pages.py` during `web_seo.py`. Gun stats, prices, boss health
+and the map drawings are read from the game's files; the sentences aren't. So when a map, extract, boss, gun or rule changes,
+fix the sentences, move that page's `updated` date, and add a big update to `updates.html`. A broken link or a gun missing
+from the page fails the build. Look: `python3 tools/site_pages.py --relative <folder>`, then open it.
+
 ## The Steam version (0.39.43)
 `scripts/steam_build.gd` (APP_ID there; 480 = Valve's test app until Bloxov's exists). GodotSteam is downloaded by
 `tools/get_godotsteam.sh` (desktop CI only; never committed, excluded from the Web and Server presets). Steam sign-in:

@@ -1,0 +1,73 @@
+/* The website's text pages (web/pages, built by tools/site_pages.py). The look is the link preview's: dusk brown,
+   the game's cream pixel letters and its red line. */
+@font-face{font-family:"Bloxov Jersey";src:url(bloxov-jersey.woff2) format("woff2");font-display:swap}
+:root{color-scheme:dark;--bg:#1b1416;--deep:#120d0f;--panel:#2b2024;--line:#46363b;--ink:#efe6c4;--dim:#c3b69c;--brass:#eab04c;--red:#d33b2c;--exit:#57e07a}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 system-ui,"Segoe UI",Roboto,"Noto Sans",sans-serif;overflow-x:clip}
+h1,h2,h3,.mark,.play{font-family:"Bloxov Jersey","Arial Narrow",sans-serif;font-weight:400;line-height:1.05;text-wrap:balance}
+a{color:var(--brass)}
+a:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+img,svg{max-width:100%;height:auto;display:block}
+.top{display:flex;align-items:center;gap:8px 24px;flex-wrap:wrap;padding:10px max(16px,4vw);background:var(--deep)}
+.mark{font-size:34px;color:var(--ink);text-decoration:none;border-bottom:4px solid var(--red)}
+.top nav{display:flex;flex:1;gap:4px 20px;flex-wrap:wrap}
+nav a{color:var(--ink);text-decoration:none;padding:9px 0}
+nav a:hover,nav a[aria-current]{color:var(--brass);text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:3px}
+.play{display:inline-block;background:var(--red);color:#fff;font-size:26px;padding:9px 18px 11px;text-decoration:none;box-shadow:inset 3px 3px 0 #ffffff38,inset -3px -3px 0 #00000052}
+.play:hover{background:#e14a3a}
+.hero{position:relative;background:var(--deep)}
+.hero>img{width:100%;height:clamp(340px,56vh,600px);object-fit:cover;object-position:var(--at,50% 50%)}
+.over{position:absolute;inset:auto 0 0;padding:110px max(16px,4vw) 26px;background:linear-gradient(#1b141600,#1b1416d9 55%,#1b1416)}
+.over>div{max-width:1160px;margin:auto}
+h1{font-size:clamp(40px,6.4vw,76px);margin:4px 0 8px}
+.over p{max-width:62ch;margin:0;font-size:19px;line-height:1.5}
+.over .crumbs{font-size:15px;color:var(--dim)}
+.crumbs a{color:var(--ink)}
+.body{max-width:1192px;margin:auto;padding:14px max(16px,1vw) 40px}
+.body>p,.body>ul,.body>ol,section>p,section>ul,section>ol{max-width:70ch}
+h2{font-size:clamp(32px,4vw,44px);margin:56px 0 12px;padding-top:18px;border-top:4px solid var(--red)}
+.body>h2:first-child{margin-top:18px}
+h3{font-size:28px;margin:28px 0 6px;color:var(--brass)}
+li{margin:7px 0}
+kbd{font:600 15px/1 system-ui,sans-serif;background:var(--ink);color:#1d1b22;padding:4px 8px;box-shadow:inset 0 -3px 0 #00000040;white-space:nowrap}
+.shot{margin:26px 0}
+.shot figcaption{color:var(--dim);font-size:15px;padding-top:8px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:16px}
+th,td{text-align:left;padding:10px 14px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--dim);font-weight:600}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.wide{min-width:720px}
+.swipe{display:none}
+.guns td:first-child,.guns th:first-child{position:sticky;left:0;background:var(--bg);font-weight:600}
+.cards{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));margin:22px 0}
+.cards>*{background:var(--panel);padding:18px 20px;box-shadow:inset 3px 3px 0 #ffffff12,inset -3px -3px 0 #00000059}
+.cards h3{margin:0 0 6px}
+.cards p{margin:8px 0}
+.cards img{margin:0 auto 10px}
+.gun img{height:120px;object-fit:contain}
+.map-card{color:var(--ink);text-decoration:none;padding:0 0 14px!important}
+.map-card img{width:100%;aspect-ratio:16/9;object-fit:cover}
+.map-card h3,.map-card p{margin-inline:20px}
+.map-card:hover h3{text-decoration:underline}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:12px 0 0;font-size:16px}
+dt{color:var(--dim)}
+dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.boss{display:grid;grid-template-columns:200px 1fr;gap:12px 34px;align-items:start}
+.boss>div>:first-child{margin-top:0}
+.boss>img{width:200px;background:var(--panel)}
+.chart{margin:22px 0;background:var(--deep)}
+.chart svg{width:100%;min-width:680px;max-width:900px;margin:auto}
+.chart text{font-family:"Bloxov Jersey","Arial Narrow",sans-serif}
+details{border-bottom:1px solid var(--line);max-width:76ch}
+.dated{color:var(--dim);font-size:15px;margin-top:48px}
+time{color:var(--dim)}
+.go{background:var(--red);color:#fff;padding:40px max(16px,4vw) 46px;text-align:center}
+.go h2{border:0;margin:0;padding:0;font-size:48px}
+.go p{margin:8px auto 20px}
+.go .play{background:var(--deep)}
+footer{background:var(--deep);padding:26px max(16px,4vw) 40px;color:var(--dim);font-size:15px}
+footer nav{display:flex;flex-wrap:wrap;gap:2px 24px;font-size:17px}
+@media(max-width:640px){.swipe{display:inline}body{font-size:16px}.top nav{order:3;flex-basis:100%;gap:0 18px}.top .play{margin-left:auto;font-size:22px}.boss{grid-template-columns:1fr}.boss>img{width:150px}.hero>img{height:430px}.over p{font-size:17px}}
+@media print{.go,.top{display:none}}

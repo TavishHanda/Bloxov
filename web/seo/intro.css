@@ -14,3 +14,5 @@
 @keyframes bloxov-slide{from{transform:translateX(0);}to{transform:translateX(233.4%);}}
 #status.bloxov-out{opacity:0;pointer-events:none;transition:opacity .35s;}
 @media (max-aspect-ratio:999/1000){#bloxov-wait{top:calc(50% + 34px + min(18.75vw,33.33vh));}}
+#intro nav{margin-top:7px;font-size:13px;line-height:1.7;}
+#intro nav a{display:inline-block;margin:0 7px;color:#f0c873;}
