@@ -34,6 +34,9 @@ __pycache__/
 !assets/models/characters/*.glb.import
 # (0.40.22) the raid's loading picture is stored lossy for the web's first download (lossless was 0.86 MB)
 !assets/textures/loading_battlegrounds.jpg.import
+# (0.41.69) and the other two maps' (lossless they were 2.7 MB of the first download)
+!assets/textures/loading_riptide.jpg.import
+!assets/textures/loading_park.jpg.import
 !assets/models/props/cars/*.glb.import
 !assets/models/props/truck/*.glb.import
 !assets/models/props/haven/*.glb.import
