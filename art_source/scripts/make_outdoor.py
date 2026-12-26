@@ -1183,7 +1183,6 @@ def draw_ruin(b, piece, rng):
     first = len(b.faces)
     plaster = rng.choice(PLASTERS) if rng.random() < 0.6 else None
     window = rng.random() < 0.6
-    if os.environ.get("RUIN") == "B": plaster, window = None, False
     patches = []
     for k, box in enumerate(piece["boxes"]):
         s = box["size"]
@@ -1217,7 +1216,7 @@ def draw_ruin(b, piece, rng):
         else:                                            # a heap of fallen wall
             f0, f1 = heap(b, box, look, rng)
             shape(b, f0, k, upto=f1)
-    weathered(b, first, rng, (0.62, 0.60, 0.62) if os.environ.get("RUIN") == "D" else rng.choice(RUIN_TONES[look]))
+    weathered(b, first, rng, rng.choice(RUIN_TONES[look]))
     for p0, p1, tone in patches:
         for i in range(p0, p1):
             b.colors[i] = [tuple(v * t for v, t in zip(c, tone)) for c in b.colors[i]]
