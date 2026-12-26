@@ -27,7 +27,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "web" / "pages"
 SITE = "https://bloxov.com"
-ORDER = ["guide", "maps", "maps/frontlines", "maps/the-park", "maps/riptide", "guns", "bosses", "updates", "faq"]
+ORDER = ["guide", "maps", "maps/frontlines", "maps/the-park", "maps/riptide", "guns", "bosses", "updates", "faq",
+         "browser-extraction-shooter"]
 HEADER = ["guide", "maps", "guns", "bosses", "updates", "faq"]
 HEALTH = 100   # scenes/player.tscn; checked in game_data()
 
