@@ -116,6 +116,12 @@ func _ready() -> void:
 	_build_edit_bar()
 
 
+## The phone app went to the background (a call, another app): come back to the pause menu, not into a fight.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		PhoneApp.pause_raid()
+
+
 func _exit_tree() -> void:
 	_release_all()
 	Input.emulate_mouse_from_touch = true

@@ -59,3 +59,9 @@ addons/godotsteam/
 
 # The Stash API's packages (server/, installed by npm ci)
 server/node_modules/
+
+# Signing keys (the repo is public).
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
