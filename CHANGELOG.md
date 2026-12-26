@@ -14,6 +14,14 @@ to be quiet. Sound only, no net version change.
   go unevenly. It replaces the computer noise that swelled on a steady beat like surf.
 - **Quieter:** 5 dB under the old wind. The Ambience slider still changes it.
 
+## 0.41.92 (Hold still)
+The owner (2026-12-26): Google's test of bloxov.com still said "Something went wrong" after 0.41.89. The website only; the game
+itself is unchanged. No net version change.
+- **The home page no longer reloads itself while Google reads it.** The page checks for a newer version and reloads to get it.
+  Google keeps old copies of small files for weeks, so its copy of that check could always say "out of date".
+- **Crawlers are told to leave the game's files alone** (`robots.txt`): the packs, the engine and the version file.
+- When the game's files don't arrive, players now read what to do instead of a bare "Failed to fetch".
+
 ## 0.41.90 (Duck with Ctrl)
 The owner (2026-12-26): "make control the default crouch button" on the Steam version. No net version change.
 - **Computer version:** crouch is now **Ctrl** by default (it was C), and RESET KEYS gives Ctrl. Saved settings that still
