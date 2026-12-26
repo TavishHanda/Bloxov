@@ -115,6 +115,13 @@ func _weaving(delta: float, move: Vector3, to_target: Vector3, speed: float) -> 
 	return move * sqrt(1.0 - weave * weave) + side * speed * weave
 
 
+## Trading shots, but on the stairs (owner, 2026-12-25: "a lot of fights happen around the stairways because of where
+## people stand and how they react"): it keeps firing and walks off them (`keeps_off_stairs`).
+func _fight_off_stairs() -> void:
+	if tactic == Tactic.STAND and not holds_position and on_stairs():
+		_reposition_to = _way_off_stairs()
+
+
 ## Too close for a commander (`stand_off`): a step back, if there's room behind him.
 func _back_off(to_target: Vector3, dist: float) -> Vector3:
 	if dist >= stand_off.x:
@@ -229,6 +236,7 @@ func _fight(delta: float, sees: bool, to_target: Vector3, dist: float) -> Vector
 		_lost_sight_time += delta
 	if tactic == Tactic.NONE or _should_rethink(sees, dist):
 		_decide(sees, to_target, dist)
+		_fight_off_stairs()
 		if _cover_phase != Cover.NONE:
 			return _update_cover(delta, sees, to_target, dist)
 	match tactic:
@@ -706,10 +714,10 @@ func _try_take_cover(radius := -1.0) -> void:
 		_cover_phase = Cover.MOVING
 		_note_move_start()
 		_bark("cover", 0.35)
-		# Where it stands now can see you: that's where it peeks out from.
-		_peek_point = global_position
+		# Where it stands now can see you: that's where it peeks out from (not from the stairs: a step out of its cover).
+		_peek_point = global_position if not on_stairs() else _peek_by(spot)
 		# (Too far to shoot back from there: no point peeking out, it moves up cover to cover instead.)
-		_peeks_left = peeks if _target != null and global_position.distance_to(_target.global_position) <= shoot_range else 0
+		_peeks_left = peeks if _peek_point != Vector3.INF and _target != null and global_position.distance_to(_target.global_position) <= shoot_range else 0
 		if _target != null and _can_chase(global_position.distance_to(_target.global_position)):
 			_peeks_left = mini(_peeks_left, 1)   # in chase range: one peek, then it comes after you
 	else:

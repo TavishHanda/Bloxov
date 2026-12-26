@@ -38,6 +38,19 @@ Accounts and the PvP stash: `docs/archive/STASH_UPDATE_PLAN.md`.
   header). A Godot upgrade may need that patch redone: if it doesn't apply, the engine build fails and CI uses the stock one.
   Extend the smoke test when adding gameplay.
 
+## Cloudflare (0.41.51)
+bloxov.com is GitHub Pages behind Cloudflare (Free plan). By itself Cloudflare keeps .js and pictures but not .wasm or
+.pck, and GitHub's max-age=600 lets it keep anything for only 10 minutes. Cache Rules in the owner's dashboard fix that:
+- **Game files:** paths starting `/pack-`, `/engine-`, `/index-` or `/move_in-`: kept for a year. Safe only because
+  those names change whenever the content does (`tools/cache_bust.py`): **never put a file under one of these names whose
+  content can change.** Pack names come from their sources, so a Godot upgrade must change them (put the version in the
+  digest in `split_pck.split`), or players keep packs from the old Godot.
+- **Pictures:** `/brand/` and the icons: kept for a day.
+- **Never kept:** the page itself, `version.txt` and `server.json`, so an update or a server move is seen at once.
+- Something wrong stuck there: dashboard > Caching > Configuration > Purge Everything.
+
+The hit rate Cloudflare shows counts requests, bots and "not found" too, so look at the share of data served from cache.
+
 ## The Steam version (0.39.43)
 `scripts/steam_build.gd` (APP_ID there; 480 = Valve's test app until Bloxov's exists). GodotSteam is downloaded by
 `tools/get_godotsteam.sh` (desktop CI only; never committed, excluded from the Web and Server presets). Steam sign-in:
@@ -45,6 +58,9 @@ the game sends a Web API ticket (identity `bloxov`) through the `_account` RPC (
 `steam_link`, `steam_unlink`); the Stash API checks it with Steam (`server/src/api.js`, env `STEAM_WEB_API_KEY` +
 `STEAM_APP_ID` on Heroku; unset = `steam_off`) and keeps the Steam ID in `credentials` (kind `steam`). Steam Cloud
 holds the PvE save (`Profile._write` / `load_profile`).
+The main screen (0.41.58; the web skips it) asks PvE or PvP: `scripts/mode_card.gd` in `title_screen.gd`, the last mode in
+`GameSettings.play_mode` (`Hideout.switch_mode` keeps it too). PLAY PvP sets `TitleScreen.account_wish`: a remembered
+session resumes, else Steam sign-in when Steam runs, else the sign-in panel. Pictures: `tools/title_view.gd`.
 
 ## Coming back to a raid (0.40.63)
 The server keeps a dropped PvP player's place for `Network.RECONNECT_TIME` (3 min). `_away` = the connection is gone,
@@ -58,8 +74,9 @@ itself (`resume` with `rejoin`); one that was closed signs in, gets `raid_waitin
 ## Server address (0.40.16)
 One place: `scripts/server_address.gd`. Clients connect to `ServerAddress.current()` = the address last read from the
 site's `server.json` (cached in `user://server_address.json`), else `ServerAddress.BUILT_IN` (`Network.DEFAULT_ADDRESS`).
-At startup (not on the server, not headless) the client fetches it in the background (4 s timeout, no waiting on the
-title): web asks the page's own folder (same origin), desktop/Steam asks `https://bloxov.com/server.json` then the
+The web page carries the address itself (`window.BLOXOV_SERVER`, written by `cache_bust.py`, 0.41.51). Otherwise, at
+startup (not on the server, headless or from the editor) the client fetches it in the background (4 s timeout, no waiting on the
+title): web falls back to the page's own folder (same origin), desktop/Steam asks `https://bloxov.com/server.json` then the
 github.io copy. The file is `web/server.json` (`{"address": "wss://host"}`), copied into the site by web.yml. Only plain
 `wss://host[:port]` values are accepted. **To move the server:** deploy the new server, edit `web/server.json`, push;
 shipped builds follow within one launch. Keep the old server up a few days for players on cached values.

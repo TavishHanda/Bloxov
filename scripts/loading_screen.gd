@@ -235,6 +235,7 @@ static func settle(tree: SceneTree, at_least := 0.0, at_most := SETTLE_MAX) -> v
 
 ## (0.41.25) The hideout is drawn: the web page fades out its loading picture (web/seo/intro.html). Nothing elsewhere.
 static func page_done() -> void:
+	VisitSteps.reach(VisitSteps.HIDEOUT)
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("window.BLOXOV_IN && window.BLOXOV_IN()", true)
 

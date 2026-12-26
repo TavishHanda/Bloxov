@@ -20,6 +20,9 @@ const PLAYER := preload("res://scenes/player.tscn")
 const DUMMY := preload("res://scenes/target_dummy.tscn")
 const FLOOR_GAP := 1.5     # (0.25.37) how far over or under you a station can be and still be on your floor
 ## What each station is called on the USE prompt (traders take their names from Traders.LIST).
+const MENU_IN := 16.0        # how quickly the menu comes up (about a fifth of a second) and goes
+const MENU_OUT := 22.0
+const MENU_SLIDE := 36.0     # pixels it slides up
 const STATION_NAMES := {"stash": "Stash", "wardrobe": "Wardrobe", "workbench": "Workbench", "war_table": "War table",
 	"quests": "Quests", "stats": "Stats", "range": "Shooting range", "darts": "Darts", "radio": "Radio",
 	"lights": "Lights", "jukebox": "Jukebox", "sink": "Sink", "bag": "Punching bag", "garage": "The truck"}
@@ -37,8 +40,12 @@ var _cam_label: Label
 ## Today's hideout screen, kept the whole time (hidden while you walk round).
 var menu: Control
 var _menu_layer: CanvasLayer
+var _menu_shade: ColorRect
+var _menu_up := true
+var _menu_shown := 1.0       # 0 = gone, 1 = all there (moves between them: _move_menu)
 var _hud: CanvasLayer
 var _prompt: UsePrompt
+var _up_prompt: UsePrompt   # (how to get up, while USE is talking to someone)
 var _use_button: Button
 var _menu_button: MenuHint
 var _crosshair: Control
@@ -155,6 +162,11 @@ func _ready() -> void:
 	_menu_layer = CanvasLayer.new()
 	_menu_layer.layer = 5
 	add_child(_menu_layer)
+	_menu_shade = ColorRect.new()
+	_menu_shade.color = Color(0.1, 0.11, 0.1)   # (the menu's own background, so the slide leaves no gap under it)
+	_menu_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_menu_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_menu_layer.add_child(_menu_shade)
 	menu = MENU.instantiate()
 	_menu_layer.add_child(menu)
 	menu.add_back_button("< HIDEOUT", "Back to walking round the hideout (%s)" % menu_key(), close_menu)
@@ -164,6 +176,8 @@ func _ready() -> void:
 	else:
 		_walk_when_owner = TabLock.state() != "owner"
 		close_menu()
+		_menu_shown = 1.0 if _menu_up else 0.0   # (you start walking: no menu fading away first)
+		_place_menu()
 	menu.replay_tutorial.connect(start_tutorial)
 	menu.rejoin_asked.connect(open_menu)   # (0.40.63: the game closed in a raid)
 	start_tutorial()
@@ -185,7 +199,7 @@ func _first_pick() -> void:
 	menu.open_characters()
 
 
-## A sign-in button on the main screen: open the menu on it (after a new player's walk round).
+## PLAY PvP on the main screen: open the menu on it (after a new player's walk round).
 func _title_sign_in() -> void:
 	if TitleScreen.account_wish == "" or not is_inside_tree():
 		return
@@ -226,6 +240,10 @@ func _build_hud() -> void:
 	_hud.add_child(labels)
 	_prompt = UsePrompt.new()
 	_hud.add_child(_prompt)
+	_up_prompt = UsePrompt.new()
+	_up_prompt.name = "UpPrompt"
+	_up_prompt.position.y += UsePrompt.HEIGHT + 12.0
+	_hud.add_child(_up_prompt)
 	_click_hint = Label.new()
 	_click_hint.text = "Click to look around"
 	_click_hint.set_anchors_preset(Control.PRESET_CENTER)
@@ -270,7 +288,8 @@ func _build_hud() -> void:
 	_hud.add_child(_cam_label)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_move_menu(delta)
 	if _walk_when_owner and TabLock.state() == "owner":
 		_walk_when_owner = false
 		close_menu()
@@ -316,26 +335,10 @@ func _process(_delta: float) -> void:
 		return
 	_crosshair.visible = true
 	var free := not menu_open() and not toys.busy()
-	station = _station_in_reach() if free else null
-	cat_near = free and cat.in_reach()
-	if cat_near and station != null:   # (the cat by a station: whichever's nearer is what USE does)
-		if station.global_position.distance_to(walker.global_position) < cat.global_position.distance_to(walker.global_position):
-			cat_near = false
-		else:
-			station = null
-	person = crew.in_reach() if free and not cat_near else {}
-	if not person.is_empty() and station != null:   # (one of them by a station: whichever's nearer)
-		if station.global_position.distance_to(walker.global_position) < (person["model"] as Node3D).global_position.distance_to(walker.global_position):
-			person = {}
-		else:
-			station = null
+	_pick(free)
 	_greet()
-	decor_near = free and station == null and person.is_empty() and not cat_near and not HostView.active() and decor.in_reach()   # (visiting: not your corner)
-	seat = toys.seat_in_reach() if free and station == null and person.is_empty() and not cat_near and not decor_near else null
-	trophies_near = free and station == null and person.is_empty() and not cat_near and not decor_near and seat == null \
-		and not HostView.active() and trophies.in_reach(walker.camera.global_position, -walker.camera.global_basis.z)
 	_use_button.visible = TouchInput.active and (station != null or seat != null or cat_near or decor_near or trophies_near or not person.is_empty() or toys.busy())
-	_use_button.text = "GET UP" if toys.seat != null else "STOP" if toys.darts else "USE"
+	_use_button.text = "TALK" if not person.is_empty() else "GET UP" if toys.seat != null else "STOP" if toys.darts else "USE"
 	_menu_button.show_key(menu_key(), TouchInput.active)
 	var words := ""
 	var key := "" if TouchInput.active else use_key()
@@ -358,6 +361,8 @@ func _process(_delta: float) -> void:
 		else:
 			key = ""
 	_prompt.say(words, key)
+	# Sitting and looking at someone: USE talks to them, so the way up is said under it (jump; touch has its own button).
+	_up_prompt.say("Get up" if toys.seat != null and not person.is_empty() and not TouchInput.active else "", Keybinds.cap("jump"))
 	_click_hint.visible = not menu_open() and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not TouchInput.active
 
 
@@ -400,6 +405,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not TouchInput.active and not GameSettings.is_phone():
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		return   # (flying: no using things; the menu keys still open the menu, which ends it)
+	if not menu_open() and toys.seat != null and not person.is_empty() and event.is_action_pressed("interact"):
+		use_station()   # (sat with someone: talk; jump, Esc or walking off gets you up)
+		get_viewport().set_input_as_handled()
+		return
 	if not menu_open() and toys.handle_input(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -415,6 +424,60 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("interact") and (station != null or seat != null or cat_near or decor_near or trophies_near or not person.is_empty()):
 		use_station()
 		get_viewport().set_input_as_handled()
+
+
+## What USE would do now: of everything in reach, the one thing you're looking at most directly (UseAim). Sitting, only
+## the people round you.
+func _pick(free: bool) -> void:
+	var was_station := station
+	var was_person: String = person.get("id", "")
+	var was_seat := seat
+	station = _station_in_reach() if free else null
+	cat_near = free and cat.in_reach()
+	decor_near = free and not HostView.active() and decor.in_reach()   # (visiting: not your corner)
+	seat = toys.seat_in_reach() if free else null
+	trophies_near = free and not HostView.active() and trophies.in_reach(walker.camera.global_position, -walker.camera.global_basis.z)
+	if toys.seat != null and not menu_open():
+		person = crew.in_reach(HideoutCrew.SEATED_REACH, HideoutCrew.SEATED_WIDE)
+		return
+	person = crew.in_reach() if free else {}
+	var best := ""
+	var best_score := INF
+	var scores := {}
+	if station != null:
+		scores["station"] = _use_score(station.global_position, 1.8, UseAim.STATION, station == was_station) \
+			if not station.has_meta("aim") else UseAim.score(0.0, aim_distance(station), station == was_station)
+	if not person.is_empty():
+		var line := crew.body(person)
+		scores["person"] = _use_score(line[0], line[1].y - line[0].y, UseAim.BODY, person["id"] == was_person, line[1])
+	if cat_near:
+		scores["cat"] = _use_score(cat.global_position, 0.3, 0.25, false)
+	if decor_near:
+		scores["decor"] = _use_score(decor.to_global(HideoutDecor.AIM), 0.5, UseAim.STATION, false)
+	if seat != null:
+		scores["seat"] = _use_score(seat.global_position, UseAim.SEAT_BACK, UseAim.SEAT, seat == was_seat)
+	if trophies_near:
+		scores["trophies"] = UseAim.score(0.0, trophies.global_position.distance_to(walker.global_position), false)
+	for id: String in scores:
+		if float(scores[id]) < best_score:
+			best = id
+			best_score = scores[id]
+	if best != "station":
+		station = null
+	if best != "person":
+		person = {}
+	if best != "seat":
+		seat = null
+	cat_near = best == "cat"
+	decor_near = best == "decor"
+	trophies_near = best == "trophies"
+
+
+## UseAim's score of something standing `tall` metres up from `low` (or reaching to `top`).
+func _use_score(low: Vector3, tall: float, radius: float, picked: bool, top := Vector3.INF) -> float:
+	var to := low - walker.global_position
+	return UseAim.score(UseAim.off(walker.camera, low, top if top != Vector3.INF else low + Vector3.UP * tall, radius),
+		Vector2(to.x, to.z).length(), picked)
 
 
 ## A trader says hello when you come up to their counter and look at them (USE still opens their screen). What anyone
@@ -468,8 +531,30 @@ func close_decor() -> void:
 		walker.locked = false
 
 
+## Open as far as anything else is concerned (it may still be fading out after it closed).
 func menu_open() -> bool:
-	return _menu_layer.visible
+	return _menu_up
+
+
+## The menu coming up over the hideout and going away again (0.41.55, owner): fades in while it slides up, and back.
+## Looks only: it takes clicks from the first frame, and closing it you walk at once. Never in a raid (its bag is
+## LootUI alone).
+func _move_menu(delta: float) -> void:
+	var goal := 1.0 if _menu_up else 0.0
+	if _menu_shown == goal:
+		return
+	# (a slow frame counts as a short one: building the screens takes a moment, and the move would be over unseen)
+	_menu_shown = lerpf(_menu_shown, goal, 1.0 - exp(-minf(delta, 1.0 / 30.0) * (MENU_IN if _menu_up else MENU_OUT)))
+	if absf(_menu_shown - goal) < 0.01:
+		_menu_shown = goal
+	_place_menu()
+
+
+func _place_menu() -> void:
+	_menu_layer.visible = _menu_shown > 0.0
+	_menu_shade.color.a = _menu_shown
+	menu.modulate.a = _menu_shown
+	menu.position.y = (1.0 - _menu_shown) * MENU_SLIDE if GameSettings.camera_motion else 0.0
 
 
 ## Opens the hideout menu, on `at`'s tab if it's a trader.
@@ -481,8 +566,10 @@ func open_menu(at := "") -> void:
 	toys.stand_up()
 	crew.stop_talking()
 	talk_box.hush()
+	_menu_up = true
 	_menu_layer.visible = true
 	menu.visible = true
+	menu.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_INHERITED
 	_hud.visible = false
 	walker.locked = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -504,7 +591,8 @@ func open_menu(at := "") -> void:
 func close_menu() -> void:
 	if TabLock.state() != "owner":
 		return
-	_menu_layer.visible = false
+	_menu_up = false
+	menu.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED   # (fading out: nothing on it takes a click)
 	_hud.visible = true
 	walker.locked = false
 	menu.close_windows()   # (or they'd be over the next station's screen)
@@ -515,7 +603,7 @@ func close_menu() -> void:
 
 
 func use_station() -> void:
-	if toys.busy():
+	if toys.busy() and person.is_empty():
 		toys.stand_up()
 		return
 	if station == null:

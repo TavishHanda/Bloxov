@@ -246,8 +246,9 @@ enum State { IDLE, ALERT, ENGAGE, DEAD, INVESTIGATE, SEARCH }
 ## the open with someone farther than that shooting or in sight it makes for cover or the nearest building.
 @export var shelter := false
 ## (0.41.17, owner: "Stairways should be something that they go to just like move around the map ... make sure they
-## don't chill near the stairway") The AI PMCs, Riptide's bosses with their guards and its Raiders (0.41.19): walks the map's stairs (Stairs)
-## but never picks a spot to stop at on or right by them, and steps off if it ends up standing there.
+## don't chill near the stairway") The AI PMCs and all of Riptide's enemies that walk about (Raiders since 0.41.19,
+## deckhands since 0.41.57) walk the map's stairs (Stairs) but never pick a spot to stop at on or right by them, and step
+## off if they end up standing there; trading shots there, they walk off them shooting.
 @export var keeps_off_stairs := false
 var shelter_buildings: Array = []
 const SHELTER_RANGE := 30.0
@@ -396,6 +397,9 @@ var pmc_tier := ""
 ## Its own character model instead of the scene's (the Riptide bosses: their scenes inherit Bon's, raider.glb): swapped
 ## in as the scene is made, in the same place and size (`_notification`). Null = the scene's own. Looks only.
 @export var body_model: PackedScene
+## The model its kneeling hitboxes are measured from, when that isn't the one it wears: a new look (Riptide's bosses and
+## guards, 2026-12-25) keeps the hitboxes it had. Empty = its own model.
+@export var kneel_model: PackedScene
 ## Its own outfit (slot -> option of its model's "Slot__option" parts, PixelModel), the same every raid and on every
 ## screen; slots left out are picked from the seed like any AI's. Empty = a random mix. Looks only.
 @export var fixed_outfit := {}

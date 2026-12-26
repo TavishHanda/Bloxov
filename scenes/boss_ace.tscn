@@ -1,15 +1,17 @@
 [gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/boss.tscn" id="1_boss"]
-[ext_resource type="PackedScene" path="res://assets/models/characters/pmc.glb" id="2_model"]
+[ext_resource type="PackedScene" path="res://assets/models/characters/ace.glb" id="2_model"]
+[ext_resource type="PackedScene" path="res://assets/models/characters/pmc.glb" id="3_kneel"]
 
 [node name="Boss" instance=ExtResource("1_boss")]
 keeps_off_stairs = true
 net_kind = 11
-voice_pitch = 1.05
-voice_set = ""
+voice_pitch = 1.0
+voice_set = "ace"
 body_model = ExtResource("2_model")
-fixed_outfit = {"Boots": "coyote", "Eyes": "glasses", "Gloves": "tan", "Hat": "helmet_tan", "Head": "tan", "Mask": "gaiter_tan", "Pants": "tan", "Top": "tan", "Vest": "black"}
+kneel_model = ExtResource("3_kneel")
+fixed_outfit = {"Boots": "ace", "Gloves": "ace", "Hat": "ace", "Head": "ace", "Pants": "ace", "Top": "ace", "Vest": "ace"}
 body_name = "Ace"
 extra_drops = PackedStringArray("intel_exion")
 min_drops = 5

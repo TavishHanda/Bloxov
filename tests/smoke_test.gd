@@ -21,7 +21,7 @@ const SECTIONS: Array[String] = [
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "map_holes", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
-	"sound", "sound_polish", "netlock", "mapmodels", "web_packs", "web_engine", "draw_calls", "raid_prep",
+	"sound", "sound_polish", "netlock", "mapmodels", "web_packs", "web_engine", "visit_steps", "draw_calls", "raid_prep",
 ]
 ## Sections that build on what an earlier one left behind. Running one also runs these (recursively).
 const NEEDS := {
@@ -3403,7 +3403,9 @@ func _section_hideout_world() -> void:
 	for node: Node in title._main_box.find_children("*", "Button", true, false):
 		if node is Button:
 			title_buttons.append(String((node as Button).text))
-	_check(title_buttons.slice(0, 5) == ["PLAY", "SIGN IN FOR PvP", "OPTIONS", "PRIVACY", "CREDITS"], "main screen: PLAY, SIGN IN, OPTIONS, PRIVACY, CREDITS %s" % str(title_buttons))
+	title_buttons.assign(title_buttons.filter(func(t: String) -> bool: return t != ""))   # (the cards' words are labels)
+	_check(title_buttons.slice(1, 4) == ["OPTIONS", "PRIVACY", "CREDITS"] and title_buttons[0] == title._play_button.text,
+		"main screen: PLAY, OPTIONS, PRIVACY, CREDITS %s" % str(title_buttons))
 	# 0.40.11 (owner: load in instantly): no loading bar; PLAY is up straight away and the shaders build behind it
 	# (headless: nothing to build). The load-times line knows the game is running and the raid is ready.
 	_check(title.ready_to_play and title._play_button.visible and ShaderWarm.is_ready() and ShaderWarm.is_done()
@@ -3411,9 +3413,25 @@ func _section_hideout_world() -> void:
 		and StartupTimes.line().contains("game files") and StartupTimes.line().contains("raid files"),
 		"main screen: PLAY is up straight away, the load-times line has every part")
 	ShaderWarm.skip_hideout()   # (nothing running headless: does nothing)
-	# 0.40.62: SIGN IN on the main screen ends at PvP's sign-in in the hideout.
-	_check(title._account_row.visible == GameSettings.pvp_stash_on() and TitleScreen.account_wish == "",
-		"main screen: the sign-in row shows when PvP is on")
+	# 0.41.58: PvE or PvP: a new player picks a card first; the pick is kept, and PvP ends at its sign-in in the hideout.
+	_check(title._modes.visible == GameSettings.pvp_stash_on() and TitleScreen.account_wish == "",
+		"main screen: the PvE and PvP cards show when PvP is on")
+	var had_forced := GameSettings.pvp_stash_forced
+	var had_mode := GameSettings.play_mode
+	GameSettings.pvp_stash_forced = true
+	GameSettings.play_mode = ""
+	title._show_pick()
+	_check(title._play_button.disabled and title._play_button.text == "PICK PvE OR PvP" and title.cards.size() == 2,
+		"main screen: a new player picks PvE or PvP before PLAY")
+	(title.cards[Profile.ONLINE] as ModeCard).pressed.emit()
+	_check(not title._play_button.disabled and title._play_button.text == "PLAY PvP" and title.cards[Profile.ONLINE].button_pressed
+		and not title.cards[Profile.SOLO].button_pressed, "main screen: the PvP card makes it PLAY PvP")
+	(title.cards[Profile.SOLO] as ModeCard).pressed.emit()
+	_check(title._play_button.text == "PLAY PvE" and title.cards[Profile.SOLO].button_pressed and not title.cards[Profile.ONLINE].button_pressed
+		and GameSettings.from_text(GameSettings.save_text()).get_value("online", "play_mode", "") == Profile.SOLO,
+		"main screen: the PvE card switches it, and the pick is saved")
+	GameSettings.pvp_stash_forced = had_forced
+	GameSettings.set_play_mode(had_mode)
 	# 0.21.15: the dusk town behind it fills the screen and drifts (0.21.20: in a shader, so it's smooth).
 	var title_bg := title._background
 	var screen := title.get_viewport().get_visible_rect().size
@@ -3570,7 +3588,7 @@ func _section_hideout_world() -> void:
 	NavigationServer3D.free_rid(hall_floor)
 	NavigationServer3D.free_rid(hall_map)
 	_check(no_way.is_empty(), "you can walk round the low table and on to every tunnel %s" % str(no_way))
-	# (0.41.57) Nothing you can't see sticks out of the walls where a tunnel starts: a ball along each side, over the props.
+	# (0.41.59) Nothing you can't see sticks out of the walls where a tunnel starts: a ball along each side, over the props.
 	var unseen: Array[String] = []
 	for row: Array in [["mess", Vector3(4.6, 2.7, 9.8), Vector3(0, 0, 6)], ["mess", Vector3(-4.6, 2.7, 9.8), Vector3(0, 0, 6)],
 			["armory", Vector3(9.8, 2.7, 4.6), Vector3(4, 0, 0)], ["armory", Vector3(9.8, 2.7, -4.6), Vector3(4, 0, 0)],
@@ -4004,6 +4022,24 @@ func _section_hideout_world() -> void:
 	_check(world.menu_open(), "Tab opens the menu")
 	world._unhandled_input(tab)
 	_check(not world.menu_open(), "Tab again closes it")
+	# (0.41.55) It fades and slides in and out, but counts as open or closed at once, and only the open one takes clicks.
+	world._menu_shown = 0.0
+	world._place_menu()
+	world.open_menu()
+	world._move_menu(0.016)
+	var coming: float = world._menu_shown
+	var clicks: bool = world.menu.mouse_behavior_recursive != Control.MOUSE_BEHAVIOR_DISABLED
+	for i in 24:
+		world._move_menu(0.016)
+	var there: bool = world._menu_shown == 1.0 and world.menu.position.y == 0.0
+	world.close_menu()
+	world._move_menu(0.016)
+	var going: bool = world._menu_layer.visible and world._menu_shown < 1.0 and not walker.locked \
+		and world.menu.mouse_behavior_recursive == Control.MOUSE_BEHAVIOR_DISABLED
+	for i in 24:
+		world._move_menu(0.016)
+	_check(coming > 0.0 and coming < 0.5 and clicks and there and going and not world._menu_layer.visible,
+		"the menu slides and fades in (%.2f after a frame) and out, clickable and closed right away" % coming)
 	# TEMP playtest (0.35.29): the free camera works in the hideout too (F2), and the menu ends it.
 	if FreeCam.playtest_anywhere:
 		var f2 := InputEventAction.new()
@@ -4386,6 +4422,8 @@ func _section_hideout_world() -> void:
 	chat_model.rotation.y = war_act["turn"]
 	walker.global_position = chat_model.global_position + Vector3(1.6, 0.0, 0.0)
 	walker.rotation.y = PI / 2.0   # (facing -x: at them)
+	for i in 20:   # (0.41.56: up from wherever chance had them, lying down or sat, before you look at them)
+		hcrew._pose(chatty, 0.1)
 	var found := hcrew.in_reach()
 	var wait_before := float(chatty["wait"])
 	var said := hcrew.talk(chatty)
@@ -4429,6 +4467,52 @@ func _section_hideout_world() -> void:
 	walker.global_position += Vector3(0.0, 0.0, 12.0)
 	world._greet()
 	_check(world._greeted == "" and not talk_box.visible, "leave the counter: next time they say something new")
+	# (0.41.55) USE does what you look at: someone sat beside a free seat, looked at and then the seat. Sat down there, it
+	# talks to them while you look at them and gets you up when you don't.
+	var barfly: Dictionary = hcrew.members.filter(func(m: Dictionary) -> bool: return m["id"] == "roam_b")[0]
+	var bar_act := hcrew.act_named("bar_a")
+	hcrew._leave(barfly)
+	barfly["path"] = PackedVector3Array()
+	(barfly["model"] as Node3D).position = bar_act["at"]
+	(barfly["model"] as Node3D).rotation.y = bar_act["turn"]
+	hcrew._arrive(barfly, bar_act)
+	barfly["settle"] = 1.0
+	for i in 20:
+		hcrew._pose(barfly, 0.1)
+	for m: Dictionary in hcrew.members:   # (the others out of the way again: chance can put one by the bar, and they'd be picked)
+		if m.has("act") and not is_same(m, barfly) and (m["model"] as Node3D).position.y > -20.0:
+			(m["model"] as Node3D).position += Vector3.DOWN * 40.0
+	var stool := crew_level.get_node("Seats/Seat16") as Node3D
+	var look_from := func(at: Vector3) -> void:
+		var to: Vector3 = at - walker.camera.global_position
+		walker.rotation.y = atan2(-to.x, -to.z)
+		walker._pitch = 0.0
+		walker.look(0.0, -atan2(to.y, Vector2(to.x, to.z).length()))
+		walker.force_update_transform()
+		world._process(0.0)
+	var barfly_line := hcrew.body(barfly)
+	var between := ((bar_act["seat"] as Node3D).global_position + stool.global_position) * 0.5
+	walker.global_position = between + stool.global_basis.z * 0.9 - Vector3.UP * 0.7
+	walker.force_update_transform()
+	look_from.call(barfly_line[1])
+	var picks: Array = [world._prompt.text]
+	look_from.call(stool.global_position)
+	picks.append(world._prompt.text)
+	_check(picks[0] == "Talk to " + CrewTalk.name_of("roam_b") and world.seat == stool and picks[1] == "Sit down",
+		"USE does what you look at: the one on the next stool, or the free stool (%s)" % [picks])
+	world.use_station()
+	walker.force_update_transform()
+	look_from.call(barfly_line[1])
+	picks = [world._prompt.text, world._up_prompt.text]
+	world._unhandled_input(use)
+	var still_sat := toys.seat == stool and talk_box.visible and is_same(hcrew.talking, barfly)
+	look_from.call(barfly_line[1] + Vector3(0.0, 9.0, 0.0))
+	picks.append(world._prompt.text)
+	world._unhandled_input(use)
+	_check(still_sat and picks == ["Talk to " + CrewTalk.name_of("roam_b"), "Get up", "Get up"] and toys.seat == null,
+		"sat down: F talks to the one you look at, the prompt says how to get up, and looking away F gets you up (%s)" % [picks])
+	hcrew.stop_talking()
+	talk_box.hush()
 	world.crew = own_crew
 	# (0.41.46) They wander: the same walk goes different routes, some of them with a stop or two, always ending there.
 	var wander: Dictionary = crew_only[0]
@@ -5572,7 +5656,8 @@ func _section_stash_modes() -> void:
 	# 0.40.62: SIGN IN on the main screen, arriving from a PvE stash.
 	hideout.switch_mode(Profile.SOLO)
 	hideout.sign_in_from_title("account")
-	_check(Profile.mode == Profile.ONLINE and hideout.signin_panel.visible, "the main screen's SIGN IN opens PvP's sign-in")
+	_check(Profile.mode == Profile.ONLINE and hideout.signin_panel.visible, "PLAY PvP on the main screen opens PvP's sign-in")
+	_check(GameSettings.play_mode == Profile.ONLINE, "...and the main screen will open on PvP next time")
 	# CREATE ACCOUNT has its own page with a confirm box (owner, 2026-11-07); passwords that differ aren't sent.
 	(hideout.signin_panel.find_child("SignUp", true, false) as Button).pressed.emit()
 	await process_frame
@@ -9470,6 +9555,18 @@ func _section_leave_raid() -> void:
 	await _frames(2)
 
 
+## An AI `who` left standing halfway down the hold's aft stairs on Riptide, with nowhere to go.
+func _left_on_stairs(world: RaidWorld, who: String) -> Scav:
+	var lost := (load("res://scenes/%s.tscn" % who) as PackedScene).instantiate() as Scav
+	world.raid.add_child(lost)
+	lost.global_position = Vector3(64.1, 0.1, 63.0)
+	lost._wander_dir = Vector3.ZERO
+	lost._wander_time = 60.0
+	if lost is PmcAI:
+		(lost as PmcAI)._set_plan(PmcAI.Plan.HOLD, 60.0)
+	return lost
+
+
 func _section_riptide() -> void:
 	# Map 2 (2026-11-09): Riptide, the Leviathan and Site Zero under it, a gray box built by tools/gen_riptide.py. A
 	# solo raid can pick it in the hideout (RaidMap.MAPS); online raids stay on Frontlines for now.
@@ -9667,21 +9764,29 @@ func _section_riptide() -> void:
 		return m is Marker3D and Stairs.covers(flights, (m as Marker3D).global_position))
 	_check(starts_on.is_empty(), "no AI on Riptide starts on the stairs (%s)" % [starts_on])
 	for who: String in ["guard_riptide", "trooper", "pmc_ai", "deckhand"]:
-		var lost := (load("res://scenes/%s.tscn" % who) as PackedScene).instantiate() as Scav
-		world.raid.add_child(lost)
-		lost.global_position = Vector3(64.1, 0.1, 63.0)   # (halfway down the hold's aft stairs)
-		lost._wander_dir = Vector3.ZERO
-		lost._wander_time = 60.0
-		if lost is PmcAI:
-			(lost as PmcAI)._set_plan(PmcAI.Plan.HOLD, 60.0)
-		var keeps_off := who != "deckhand"
-		var landing := lost._stop_spot(Vector3(64.1, 0, 63))
-		_check((landing == Vector3.ZERO) == keeps_off, "%s: a spot on the stairs is %s" % [who, "no place to stop" if keeps_off else "as good as any (unchanged)"])
-		for i in 600:
-			await physics_frame
-			if keeps_off and not lost.on_stairs():
+		var lost := _left_on_stairs(world, who)
+		_check(lost._stop_spot(Vector3(64.1, 0, 63)) == Vector3.ZERO, "%s: a spot on the stairs is no place to stop" % who)
+		# (0.41.57, owner: "a lot of fights happen around the stairways") trading shots there, it walks off them firing
+		lost.tactic = Scav.Tactic.STAND
+		lost._fight_off_stairs()
+		_check(lost._reposition_to != Vector3.INF and not Stairs.covers(flights, lost._reposition_to), "%s fighting on the stairs heads off them (%s)" % [who, lost._reposition_to])
+		lost.tactic = Scav.Tactic.NONE
+		lost._reposition_to = Vector3.INF
+		# (0.41.54: about 1 time in 25 the raid's other AI drew the PMC into a fight or it went after a noise, and then it
+		# rightly stays on the stairs a while. That says nothing about this, so another one is left there, up to 4 times;
+		# one that nothing disturbs and that stays there fails at once.)
+		for attempt in 4:
+			var disturbed := false
+			for i in 600:
+				await physics_frame
+				disturbed = disturbed or lost.state != Scav.State.IDLE
+				if not lost.on_stairs():
+					break
+			if not lost.on_stairs() or not disturbed or attempt == 3:
 				break
-		_check(Stairs.covers(flights, lost.global_position) != keeps_off, "%s left standing on the stairs %s" % [who, "steps off them" if keeps_off else "stays (unchanged)"])
+			lost.free()
+			lost = _left_on_stairs(world, who)
+		_check(not Stairs.covers(flights, lost.global_position), "%s left standing on the stairs steps off them" % who)
 		lost.free()
 	# The war on the shore (0.41.0, owner: "war torn shore for riptide makes sense a lot"): its ways through
 	cut_off.clear()
@@ -9834,6 +9939,22 @@ func _section_riptide() -> void:
 	_check(boss_looks.boss[1] == "bon" and ["boss_raijin", "boss_ace", "boss_orbit"].all(func(who: String) -> bool:
 			return boss_looks[who][0] != boss_looks.boss[0] and boss_looks[who][1] != "bon" and boss_looks[who][3]),
 		"Raijin, Ace and Orbit have their own bodies, outfits and voices (%s)" % [boss_looks])
+	# (0.41.56) Every callout of Riptide's own voices is there, three takes each, and the guards have a puppet of their own.
+	var unsaid := []
+	var speakers := {"raijin": "boss_raijin", "ace": "boss_ace", "orbit": "boss_orbit", "soldier": "trooper"}
+	for who: String in speakers:
+		var scene: String = speakers[who]
+		var one := (load("res://scenes/%s.tscn" % scene) as PackedScene).instantiate() as Scav
+		if one.voice_set != who or one.voice_pitch != 1.0:
+			unsaid.append(scene)
+		one.free()
+		for kind: String in Scav.VOICE:
+			for take in ["", "_2", "_3"]:
+				if not ResourceLoader.exists("res://audio/voice/%s/%s%s.wav" % [who, kind, take]):
+					unsaid.append("%s/%s%s" % [who, kind, take])
+	_check(unsaid.is_empty(), "Riptide's bosses and soldiers have a full voice of their own (missing: %s)" % [unsaid])
+	_check(hp.guard_riptide[6] == 14 and NetRaid.ENEMY_SCENES[14].resource_path == "res://scenes/guard_riptide.tscn",
+		"online the bosses' guards show as guards")
 	_check(boss_looks.boss_raijin[4] != boss_looks.boss_ace[4] and boss_looks.boss_ace[4] != boss_looks.boss_orbit[4],
 		"and they don't look alike")
 	_check(["boss", "boss_raijin", "boss_ace", "boss_orbit"].all(func(who: String) -> bool:
@@ -16575,6 +16696,23 @@ func _section_draw_calls() -> void:
 	var one: Mesh = joined.get_meta(&"meshes").get(Layered.key(body))
 	_check(one != null and one.get_surface_count() == 1 and body.mesh.get_surface_count() > 1, "a held gun's body is one draw call")
 	gun.free()
+
+
+## Visitor steps (0.41.54): counted once each, names only, and the page's script is in place before Cloudflare's.
+func _section_visit_steps() -> void:
+	_check(VisitSteps.reached.has(VisitSteps.RAID_OFFLINE), "starting an offline raid counts as a visitor step")
+	var before := VisitSteps.reached.duplicate()
+	VisitSteps.reached.clear()
+	VisitSteps.reach(VisitSteps.SIGNED_IN)
+	VisitSteps.reach(VisitSteps.SIGNED_IN)
+	VisitSteps.reach("tavish")
+	_check(VisitSteps.reached == [VisitSteps.SIGNED_IN], "a step counts once, and only the known steps count")
+	VisitSteps.reached = before
+	var plain := RegEx.create_from_string("^[a-z0-9-]+$")
+	_check(VisitSteps.ALL.all(func(s: String) -> bool: return plain.search(s) != null), "step names are safe in a web address")
+	_check(FileAccess.get_file_as_string("res://web/seo/steps.js").contains("window.bloxovStep = function")
+		and FileAccess.get_file_as_string("res://tools/web_seo.py").contains('"steps.js"'), "the web page has the step counter")
+	_check(TitleScreen.PRIVACY.contains("start a raid, finish one and sign in"), "the privacy page says steps are counted")
 
 
 ## The slim web engine (0.36.34, tools/web_engine): the web build's engine leaves out classes and modules Bloxov

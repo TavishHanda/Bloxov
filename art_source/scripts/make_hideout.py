@@ -45,7 +45,7 @@ DART_RINGS = (0.012, 0.028, 0.090, 0.106, 0.152, 0.170, 0.225)   # bull, outer b
 DART_LINE = -2.57                                  # the throw line (x): 2.37 m from the board, like a real oche
 RADIO = (-3.1, 24.4)
 SWITCH = (4.96, 1.3, 25.85)                        # the bunks' light switch, on the right wall
-# Half the width of the mess and the armory (0.41.57, owner: "the walls and stuff do seem a little squished to me"): as
+# Half the width of the mess and the armory (0.41.59, owner: "the walls and stuff do seem a little squished to me"): as
 # wide and high as the traders' hall now, no longer than before. And half their crew corridor's.
 HALL_HW, HALL_SPRING, HALL_CROWN = 5.0, 3.4, 6.2
 CREW_HW = 1.5
@@ -937,7 +937,7 @@ def wall_rows(put, outline, C, f_at, base_at, tunnels, top):
         f = f_at(base_at(mx, mz) + 2.2)
         pa = (C[0] + (p[0] - C[0]) * f, C[1] + (p[1] - C[1]) * f)
         pb = (C[0] + (q[0] - C[0]) * f, C[1] + (q[1] - C[1]) * f)
-        # (0.41.57: where the rock goes in behind a tunnel's mouth the tunnel's own walls stand; the rock's boxes there
+        # (0.41.59: where the rock goes in behind a tunnel's mouth the tunnel's own walls stand; the rock's boxes there
         # poked up to 1.4 m into the tunnel, walls you bumped into and couldn't see)
         n = 40
         bare = [k for k in range(n + 1) if not any(t.walled(pa[0] + (pb[0] - pa[0]) * k / n, pa[1] + (pb[1] - pa[1]) * k / n)
