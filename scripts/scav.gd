@@ -402,7 +402,7 @@ func _on_damaged(_amount: int, source_position: Vector3) -> void:
 		_knockback = push.normalized() * 3.0
 	# Getting shot while unaware: it knows roughly where that came from.
 	if state in [State.IDLE, State.INVESTIGATE, State.SEARCH]:
-		_alert(source_position, startle_reaction_time)
+		_alert(_shot_guess(source_position), startle_reaction_time)
 
 
 ## Hit by another AI's shot (0.36.10, AI PMCs fight AI): the same hit a player's bullet is (its health, through its

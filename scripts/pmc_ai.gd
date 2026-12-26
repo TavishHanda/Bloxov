@@ -1161,7 +1161,7 @@ func _player_in_fight() -> bool:
 		return true
 	for node in RaidScope.nodes(self, &"player"):
 		var someone := node as Player
-		if someone != null and not someone.out_of_fight() and someone.global_position.distance_to(global_position) < minf(sight_range, Look.sight_limit(self)):
+		if someone != null and not someone.out_of_fight() and someone.global_position.distance_to(global_position) < minf(sight_range, Look.ai_sight_limit(self)):
 			return true
 	return false
 
@@ -1408,7 +1408,7 @@ func _on_damaged(amount: int, source_position: Vector3) -> void:
 		if not _can_see:
 			_hit_unseen_left = 1.5
 			if state == State.ENGAGE:
-				_last_seen = source_position   # (where the shot came from: it watches that way from cover)
+				_last_seen = _shot_guess(source_position)   # (where the shot came from: it watches that way from cover)
 	_hit_now = true
 	super(amount, source_position)
 	_hit_now = false
