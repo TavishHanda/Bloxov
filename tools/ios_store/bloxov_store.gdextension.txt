@@ -1,0 +1,8 @@
+[configuration]
+
+entry_symbol = "bloxov_store_init"
+compatibility_minimum = "4.7"
+
+[libraries]
+
+ios = "res://addons/BloxovStore/BloxovStore.xcframework"

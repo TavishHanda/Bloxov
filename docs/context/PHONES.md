@@ -16,5 +16,10 @@ Store rules: `docs/STORE_RULES.md`. Touch controls: `docs/context/CONTROLS.md`.
   Google upload key and Apple's certificates get made with the store accounts, and live in GitHub's secrets.
 - `application/app_store_team_id` in the iOS preset is a stand-in until there's an Apple account (`APPLE_TEAM_ID` replaces it).
 - Changing `export_presets.cfg` restarts the game server on merge (`tools/server_deploy_check.sh`).
-- **Not done yet:** the Play upload format (`.aab`, needs Godot's Gradle build), signing for the stores, in-app purchases,
-  the separate phone accounts, keeping buttons clear of camera notches, tuning on real phones.
+- **For the stores:** `tools/build_phone.sh aab` makes Google's upload file (Godot's Gradle build, with Google's purchase plugin,
+  which `tools/get_play_billing.sh` builds from its pinned source). `ios` puts the App Store part in when `addons/BloxovStore/`
+  is there: `tools/ios_store/build.sh` makes it on a Mac, `build.sh test` tries its Godot side on Linux. It's our own because
+  the ready-made plugins either had no downloads left (GodotApplePlugins, 2026-12) or can't say which account a purchase is
+  for. How buying works: `docs/context/WALLET.md`, "Phone purchases".
+- **Not done yet:** signing and uploading to the stores (needs the accounts), the separate phone accounts (`docs/OVH_MOVE.md`),
+  keeping buttons clear of camera notches, tuning on real phones.

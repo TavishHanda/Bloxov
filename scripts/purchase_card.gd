@@ -9,7 +9,8 @@ extends Control
 ##
 ## An item is a Dictionary: "name", "icon" (a PixelIcons id) or "texture", "price", "currency" ("cash", "gem" or "token"),
 ## "have" (before buying), and if wanted "detail" (what changes), "extra" (what else it uses up),
-## "use" ([button text, Callable]: put it on right away).
+## "use" ([button text, Callable]: put it on right away). Gems bought with real money have "paid" (the price as the phone's
+## store writes it) instead of a price in "currency", and their first step is the store's own sheet.
 
 enum Step { CLOSED, ASK, WAITING, DONE, FAILED }
 
@@ -140,8 +141,8 @@ func _fill() -> void:
 			if _slow:
 				_button("Close", "CLOSE", HudStyle.FACE_HI, close)
 		Step.DONE:
-			_row("PAID", _words(int(item.get("price", 0))), HudStyle.INK_DIM)
-			_row("YOU HAVE LEFT", _words(int(item["left"])), HudStyle.INK)
+			_row("PAID", str(item.get("paid", _words(int(item.get("price", 0))))), HudStyle.INK_DIM)
+			_row("YOU NOW HAVE" if item.has("paid") else "YOU HAVE LEFT", _words(int(item["left"])), HudStyle.INK)
 			if item.has("use"):
 				var use: Array = item["use"]
 				_button("Use", str(use[0]), HudStyle.LIFE, func() -> void:

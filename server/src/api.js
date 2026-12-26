@@ -10,6 +10,7 @@
 // Argon2id; scrypt is the other hash OWASP recommends, and switching later only needs a prefix check on login.
 
 const crypto = require('node:crypto');
+const { Purchases, PurchaseError } = require('./purchases');
 
 const SCRYPT = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 const SESSION_DAYS = 30;
@@ -115,10 +116,12 @@ function walletOut(row) {
 
 class StashApi {
   // `steam`: async (ticket hex) -> Steam ID string, or null for a ticket Steam refused; leave it out for no Steam.
-  constructor(pool, { now = () => new Date(), steam = null } = {}) {
+  // `stores`: the phone stores gems are sold in (purchases.js storesFromEnvironment); none by default.
+  constructor(pool, { now = () => new Date(), steam = null, stores = {} } = {}) {
     this.pool = pool;
     this.now = now;
     this.steam = steam;
+    this.purchases = new Purchases(pool, (work) => this._tx(work), stores);
   }
 
   async _steamId(ticket) {
@@ -525,6 +528,8 @@ class StashApi {
     const wallet = await this.pool.query('select tokens, gems, owned, pass, updated_at from wallets where account_id = $1', [account_id]);
     const ledger = await this.pool.query(`select reason, tokens_delta, gems_delta, tokens_after, gems_after, created_at
       from wallet_ledger where account_id = $1 order by created_at desc limit 1000`, [account_id]);
+    const bought = await this.pool.query(`select store, order_id, product, gems, state, purchased_at, refunded_at
+      from purchases where account_id = $1 order by created_at desc limit 1000`, [account_id]);
     return {
       format: 'bloxov-pvp-data',
       exported_at: this.now().toISOString(),
@@ -535,6 +540,7 @@ class StashApi {
       linked_accounts: linked.rows,
       wallet: wallet.rowCount ? wallet.rows[0] : null,
       wallet_history: ledger.rows,
+      purchases: bought.rows,
     };
   }
 
@@ -579,6 +585,17 @@ class StashApi {
         values ($1, $2, $3, $4, $5, $6, $7, $8)`, [account_id, ref, reason, dt, dg, newTokens, newGems, JSON.stringify({ ...detail, own })]);
       return { wallet: { tokens: newTokens, gems: newGems, owned, pass: newPass } };
     });
+  }
+
+  // Gems bought in a phone store (purchases.js): `store` 'apple' or 'google', `proof` what that store gave the phone.
+  async purchase({ account_id, store, proof }) {
+    try {
+      const result = await this.purchases.credit({ account_id, store, proof });
+      return { ...result, ...(await this.wallet({ account_id })) };
+    } catch (err) {
+      if (err instanceof PurchaseError) throw new ApiError(err.code, err.status);
+      throw err;
+    }
   }
 
   // The daily clean-up: accounts past their 30-day grace go for good; accounts unused for 12 months start the grace.

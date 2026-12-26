@@ -278,6 +278,21 @@ func _wallet(body: Dictionary) -> Dictionary:
 	return {"wallet": _wallet_of(str(body.get("account_id", ""))).duplicate(true)}
 
 
+## A phone store purchase (server/src/purchases.js). A test proof is "<gems>:<anything>"; "bad" is one the store denies.
+func _purchase(body: Dictionary) -> Dictionary:
+	var proof := str(body.get("proof", ""))
+	if not body.get("store") in ["apple", "google"]:
+		return {"error": "store_off"}
+	if not proof.contains(":"):
+		return {"error": "bad_purchase"}
+	var wallet := _wallet_of(str(body.get("account_id", "")))
+	var repeat := wallet_refs.has("buy:" + proof)
+	var gems := 0 if repeat else int(proof.get_slice(":", 0))
+	wallet_refs["buy:" + proof] = true
+	wallet["gems"] = int(wallet["gems"]) + gems
+	return {"wallet": wallet.duplicate(true), "gems": gems, "repeat": repeat}
+
+
 func _wallet_apply(body: Dictionary) -> Dictionary:
 	var wallet := _wallet_of(str(body.get("account_id", "")))
 	var ref := str(body.get("ref", ""))

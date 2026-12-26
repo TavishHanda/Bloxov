@@ -53,6 +53,12 @@ services:
       STASH_API_TOKEN: ${STASH_API_TOKEN}
       STEAM_WEB_API_KEY: ${STEAM_WEB_API_KEY:-}
       STEAM_APP_ID: ${STEAM_APP_ID:-}
+      # (gem sales in the phone apps, for the phones' pool: server/src/purchases.js)
+      PHONE_APP_ID: ${PHONE_APP_ID:-}
+      GOOGLE_PLAY_SERVICE_ACCOUNT: ${GOOGLE_PLAY_SERVICE_ACCOUNT:-}
+      APPLE_IAP_KEY: ${APPLE_IAP_KEY:-}
+      APPLE_IAP_KEY_ID: ${APPLE_IAP_KEY_ID:-}
+      APPLE_IAP_ISSUER: ${APPLE_IAP_ISSUER:-}
     networks:
       inside: { aliases: [stash-api] }   # (Godot refuses host names shorter than 4 letters, like "api")
 
