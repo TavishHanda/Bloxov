@@ -3931,9 +3931,23 @@ func _section_hideout_world() -> void:
 	tree_c["lvl_points"] = 5
 	tree.refresh()
 	var nodes_ok: bool = tree.visible and (tree._nodes["u0"] as Array).size() == Characters.UPSIDE_MAX \
-		and not tree._nodes.has("d0") and (tree._nodes["p"] as Array).size() == 3 and tree._downsides.text.begins_with("DOWNSIDES")
+		and not tree._nodes.has("d0") and (tree._nodes["p"] as Array).size() == 3 and tree._downsides.get_child_count() == 3
 	_check(nodes_ok and (tree._nodes["u0"][0] as Button).get_meta("state") == "next" and (tree._nodes["u0"][1] as Button).get_meta("state") == "locked"
 		and (tree._nodes["p"][0] as Button).get_meta("state") == "owned", "the skill tree: 12 + 12 upside steps and the passive's 3 ranks; the downsides shown, not bought")
+	var pictures := true
+	for id: String in Characters.LIST:
+		for i in 2:
+			var stat := str(Characters.LIST[id]["traits"][i][0])
+			pictures = pictures and SkillTree.SKILLS.has(stat) and SkillIcons.ICONS.has(stat)
+		pictures = pictures and SkillIcons.ICONS.has(Characters.LIST[id]["passive"])
+	_check(pictures, "every character's skills have a name and a picture on the skill tree")
+	(tree._nodes["p"][2] as Button).pressed.emit()
+	_check(tree.picked == "p" and int(tree_c["spent"]["p"]) == 0, "pressing the tree shows a skill, it doesn't spend points")
+	tree.pick("u0")
+	tree._upgrade.pressed.emit()
+	_check(int(tree_c["spent"]["u0"]) == 1, "UPGRADE buys the next step of the skill shown")
+	Characters.reset_points(tree_state, "vega")
+	tree.refresh()
 	tree.buy("u0", 2)
 	_check(int(tree_c["spent"]["u0"]) == 0, "a branch is bought from the bottom up")
 	tree.buy("u0", 0)
