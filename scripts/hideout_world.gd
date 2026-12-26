@@ -101,6 +101,13 @@ var _decor_layer: CanvasLayer
 ## (0.41.25) The browser hadn't yet said this is the only tab playing when we walked in: the menu shows its Loading
 ## notice until it does, then you're walking round.
 var _walk_when_owner := false
+## Takes the mouse while you walk round. In a browser that hasn't given it yet, moving the mouse this far (pixels) brings
+## up the "press any key" line.
+var mouse_grab: MouseGrab
+## Escape: resume, options, main menu, quit.
+var game_menu: GameMenu
+var _was_locked := false
+const HINT_MOVE := 250.0
 
 
 func _ready() -> void:
@@ -144,6 +151,16 @@ func _ready() -> void:
 	cat.setup(level, walker)         # (the hideout's cat: wanders, naps by the stove, you can pet it)
 	_build_hud()
 	_build_range(level)
+	game_menu = GameMenu.new()
+	add_child(game_menu)
+	game_menu.resumed.connect(close_game_menu)
+	game_menu.title_asked.connect(_to_title)
+	game_menu.quit_asked.connect(_quit)
+	game_menu.replay_asked.connect(func() -> void:
+		close_game_menu()
+		start_tutorial())
+	mouse_grab = MouseGrab.new(wants_mouse)
+	add_child(mouse_grab)
 	_build_boards(level)
 	trophies = HideoutTrophies.new()
 	trophies.name = "Trophies"
@@ -263,12 +280,13 @@ func _build_hud() -> void:
 	_up_prompt.position.y += UsePrompt.HEIGHT + 12.0
 	_hud.add_child(_up_prompt)
 	_click_hint = Label.new()
-	_click_hint.text = "Click to look around"
+	_click_hint.text = "Click or press any key"   # (browser only, and only if nothing was pressed yet: MouseGrab)
 	_click_hint.set_anchors_preset(Control.PRESET_CENTER)
 	_click_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_click_hint.position = Vector2(-200, 30)
 	_click_hint.size = Vector2(400, 30)
 	HudStyle.style_label(_click_hint, 20)
+	_click_hint.visible = false
 	_hud.add_child(_click_hint)
 	talk_box = TalkBox.new()
 	_hud.add_child(talk_box)
@@ -326,12 +344,12 @@ func _process(delta: float) -> void:
 	# The mouse is only grabbed while you walk round (or shoot at the range): never with the menu up (0.21.10, owner:
 	# on a first load the menu could show before the tab check let it close, with you still free to walk, so a click
 	# on the stash grabbed the mouse).
-	if menu_open():
+	if menu_open() or game_menu.visible:
 		walker.locked = true
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var asking := is_instance_valid(_test_card)
-	touch.walking = not menu_open() and not in_range() and not decorating() and not asking
+	touch.walking = not menu_open() and not game_menu.visible and not in_range() and not decorating() and not asking
 	_test_button.visible = AppTest.button_on() and not asking and not is_instance_valid(tutorial) and not free_cam.active
 	if decorating():
 		walker.locked = true
@@ -362,7 +380,7 @@ func _process(delta: float) -> void:
 			Keybinds.cap("cam_time"), Keybinds.cap("free_cam")]
 		return
 	_crosshair.visible = true
-	var free := not menu_open() and not toys.busy()
+	var free := not menu_open() and not game_menu.visible and not toys.busy()
 	_pick(free)
 	_greet()
 	_use_button.visible = TouchInput.active and (station != null or seat != null or cat_near or decor_near or trophies_near or not person.is_empty() or toys.busy())
@@ -391,7 +409,18 @@ func _process(delta: float) -> void:
 	_prompt.say(words, key)
 	# Sitting and looking at someone: USE talks to them, so the way up is said under it (jump; touch has its own button).
 	_up_prompt.say("Get up" if toys.seat != null and not person.is_empty() and not TouchInput.active else "", Keybinds.cap("jump"))
-	_click_hint.visible = not menu_open() and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not TouchInput.active
+	_click_hint.visible = mouse_grab.hint_due and mouse_grab.moved > HINT_MOVE
+
+
+## Walking round, sitting, flying the free camera or shooting at the range: the mouse looks round, so the game should have
+## it (MouseGrab takes it). Any menu, picker or card on screen has the pointer instead.
+func wants_mouse() -> bool:
+	if menu_open() or game_menu.visible or decorating() or is_instance_valid(_test_card) or TabLock.state() != "owner" \
+			or get_node_or_null("Curtain") != null:
+		return false
+	if in_range():
+		return not _picker.visible
+	return free_cam.active or not walker.locked
 
 
 func _input(event: InputEvent) -> void:
@@ -402,19 +431,21 @@ func _input(event: InputEvent) -> void:
 		leave_range()
 	elif event.is_action_pressed("interact") or event.is_action_pressed("ui_cancel"):
 		_show_picker()
-	elif Keybinds.is_click(event) \
-			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not TouchInput.active and not GameSettings.is_phone():
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	else:
 		return
 	get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if game_menu.visible:   # (nothing behind it hears a key)
+		if event.is_action_pressed("ui_cancel"):
+			game_menu.back()
+			get_viewport().set_input_as_handled()
+		return
 	if decorating():
 		return   # (the picker's keys: DecorPicker)
 	if in_range():
-		if _picker.visible and event.is_action_pressed("inventory"):
+		if _picker.visible and (event.is_action_pressed("inventory") or event.is_action_pressed("ui_cancel")):
 			leave_range()
 			get_viewport().set_input_as_handled()
 		return
@@ -429,9 +460,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("cam_time"):
 			free_cam.cycle_time()
 			get_viewport().set_input_as_handled()
-		elif Keybinds.is_click(event) \
-				and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not TouchInput.active and not GameSettings.is_phone():
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		return   # (flying: no using things; the menu keys still open the menu, which ends it)
 	if not menu_open() and toys.seat != null and not person.is_empty() and event.is_action_pressed("interact"):
 		use_station()   # (sat with someone: talk; jump, Esc or walking off gets you up)
@@ -446,8 +474,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			open_menu()
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("ui_cancel") and not menu_open():
-		open_menu()
+	elif event.is_action_pressed("ui_cancel"):
+		# (the stash menu's own windows closed first, if any was open: Hideout. And not with a raid already loading.)
+		if not menu_open():
+			open_game_menu()
+		elif not menu.raid_loading():
+			close_menu()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("interact") and (station != null or seat != null or cat_near or decor_near or trophies_near or not person.is_empty()):
 		use_station()
@@ -559,6 +591,34 @@ func close_decor() -> void:
 		walker.locked = false
 
 
+## Escape while walking round.
+func open_game_menu() -> void:
+	free_cam.stop()
+	_was_locked = walker.locked   # (a new player's first card may be up behind it)
+	walker.locked = true
+	_hud.visible = false
+	game_menu.open()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func close_game_menu() -> void:
+	if not game_menu.visible:
+		return
+	game_menu.visible = false
+	walker.locked = _was_locked
+	_hud.visible = not menu_open()
+
+
+func _to_title() -> void:
+	menu.leave_for_title()
+	get_tree().change_scene_to_file("res://scenes/title.tscn")
+
+
+func _quit() -> void:
+	menu.leave_for_title()
+	get_tree().quit()
+
+
 ## Open as far as anything else is concerned (it may still be fading out after it closed).
 func menu_open() -> bool:
 	return _menu_up
@@ -587,6 +647,8 @@ func _place_menu() -> void:
 
 ## Opens the hideout menu, on `at`'s tab if it's a trader.
 func open_menu(at := "") -> void:
+	if game_menu != null:
+		close_game_menu()   # (something else asked for it: a party invite, a rejoin)
 	MenuHint.opened = true
 	_walk_when_owner = false
 	if free_cam != null:
