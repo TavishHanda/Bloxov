@@ -3588,6 +3588,20 @@ func _section_hideout_world() -> void:
 	NavigationServer3D.free_rid(hall_floor)
 	NavigationServer3D.free_rid(hall_map)
 	_check(no_way.is_empty(), "you can walk round the low table and on to every tunnel %s" % str(no_way))
+	# (0.41.59) Nothing you can't see sticks out of the walls where a tunnel starts: a ball along each side, over the props.
+	var unseen: Array[String] = []
+	for row: Array in [["mess", Vector3(4.6, 2.7, 9.8), Vector3(0, 0, 6)], ["mess", Vector3(-4.6, 2.7, 9.8), Vector3(0, 0, 6)],
+			["armory", Vector3(9.8, 2.7, 4.6), Vector3(4, 0, 0)], ["armory", Vector3(9.8, 2.7, -4.6), Vector3(4, 0, 0)],
+			["market", Vector3(-9.8, 2.7, 4.6), Vector3(-4, 0, 0)], ["market", Vector3(-9.8, 2.7, -4.6), Vector3(-4, 0, 0)],
+			["range", Vector3(2.6, 2.3, -11.3), Vector3(0, 0, -5)], ["range", Vector3(-2.6, 2.3, -11.3), Vector3(0, 0, -5)]]:
+		var along := PhysicsShapeQueryParameters3D.new()
+		along.shape = body_shape
+		along.transform.origin = world.global_position + row[1]
+		along.motion = row[2]
+		along.collision_mask = 1
+		if space.cast_motion(along)[0] < 1.0:
+			unseen.append("%s from %s" % [row[0], row[1]])
+	_check(unseen.is_empty(), "no invisible walls at the tunnels' mouths %s" % str(unseen))
 	# The corner pillars (0.28.3, owner: "i wanna make sure we can get behind them"): open floor behind each.
 	var behind_bad: Array[String] = []
 	for p: Vector2 in [Vector2(7.4, 7.4), Vector2(-8.4, -9.4)]:
@@ -3602,7 +3616,7 @@ func _section_hideout_world() -> void:
 	_check(behind_bad.is_empty(), "there's open floor behind the corner pillars %s" % str(behind_bad))
 	# The top bunk (0.25.15, owner: "make sure we can jump on the top bunk"): walk at it from the aisle, jumping, up
 	# the footlocker and the crates onto the mattress.
-	walker.global_position = world.global_position + Vector3(0.4, 0.05, 29.6)
+	walker.global_position = world.global_position + Vector3(0.9, 0.05, 29.6)
 	walker.rotation = Vector3(0, -PI / 2, 0)   # (facing east, at the bunk with the steps)
 	walker.velocity = Vector3.ZERO
 	for i in 10:
@@ -4764,7 +4778,7 @@ func _section_hideout_world() -> void:
 		"your corner: saves clean, locked options stay locked, an unlocked one goes up and is saved, nothing collides")
 	var headless_decor: HideoutDecor = world.decor
 	world.decor = corner
-	walker.global_position = corner.global_transform * Vector3(-1.4, 0.0, 28.9)
+	walker.global_position = corner.global_transform * Vector3(-1.9, 0.0, 28.9)
 	walker.rotation.y = PI * 0.5   # (facing -x: at the bunk)
 	world._process(0.0)
 	var corner_prompt: String = world._prompt.text

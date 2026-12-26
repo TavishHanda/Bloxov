@@ -12,7 +12,7 @@ extends Node3D
 
 const LOOK_REACH := 3.4         # metres: you see what a trophy is from this close
 const LOOK_CONE := 0.985        # (the dot of your view and the way to it)
-const SPOT := Vector3(26.8, 0.0, 3.93)   # (hideout coordinates: the armory's end, clear of the wall's rib and the duffels)
+const SPOT := Vector3(26.8, 0.0, 4.43)   # (hideout coordinates: the armory's end, clear of the wall's rib and the duffels)
 const BACK := -0.21             # the shelves' back (z)
 ## Each kind of look: the shelves' tops and middles (highest first), half a shelf's depth and the width for trophies.
 const CASE := {"y": [1.86, 1.45, 1.03, 0.63, 0.2], "z": [0.0, 0.0, 0.0, 0.0, 0.0], "half": 0.21, "width": 2.7, "high": 2.8}

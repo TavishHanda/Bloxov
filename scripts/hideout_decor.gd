@@ -7,12 +7,12 @@ extends Node3D
 ## Looks only: nothing collides, nothing's sent online, and a headless run (the server, the tests) builds none of it
 ## unless `force_reacts` is set.
 
-const BUNK := Vector3(-3.4, 0.0, 29.6)      # your bunk (make_hideout.py LAY.bunk_list[1]; foot at the wall)
-const WALL_X := -4.43                        # the quarters' west wall
-const SIGN := Vector3(-1.15, 2.58, 29.6)      # the front of the board over your door (hideout_living_room.py your_room)
+const BUNK := Vector3(-3.9, 0.0, 29.6)      # your bunk (make_hideout.py LAY.bunk_list[1]; foot at the wall)
+const WALL_X := -4.93                        # the quarters' west wall
+const SIGN := Vector3(-1.39, 2.58, 29.6)      # the front of the board over your door (hideout_living_room.py your_room)
 const SIGN_WIDTH := 1.56                     # metres of it a name may take up
 const REACH := 2.4                           # metres from the corner you can decorate it from
-const AIM := Vector3(-3.3, 0.9, 28.9)        # the middle of the corner (what you look at to decorate)
+const AIM := Vector3(-3.8, 0.9, 28.9)        # the middle of the corner (what you look at to decorate)
 
 var walker: Node3D
 var spots := {}                              # spot -> its Node3D (rebuilt by refresh)
@@ -107,7 +107,7 @@ func _build(spot: String, id: String) -> Node3D:
 			_flag(n, id)
 			return n
 		"rug":
-			var n := _spot_node("Rug", Vector3(-2.2, 0.0, BUNK.z - 0.1), PI * 0.5)
+			var n := _spot_node("Rug", Vector3(-2.5, 0.0, BUNK.z - 0.1), PI * 0.5)
 			_rug(n, id)
 			return n
 		"lamp":
@@ -116,7 +116,7 @@ func _build(spot: String, id: String) -> Node3D:
 			_lamp(n, id)
 			return n
 		"plant":
-			var n := _spot_node("Plant", Vector3(-4.1, 0.0, 28.78), PI * 0.5)
+			var n := _spot_node("Plant", Vector3(-4.6, 0.0, 28.78), PI * 0.5)
 			_plant(n, id)
 			return n
 		"blanket":
