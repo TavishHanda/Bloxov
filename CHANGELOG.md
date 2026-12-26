@@ -12,6 +12,17 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
   often and hold junk or food instead. Gun stores, police, armories and bunkers keep their extra ammo, and bodies
   drop the same as before. (net version 77)
 
+## 0.41.69 (Button guide)
+The owner (2026-12-26), on watching new players: "when they look at the screen and trying to look at the entire layout, they
+just don't know what each button does. So I think that's a very big priority." And the tutorial "should not be longer than 5
+minutes". No net version change.
+- **A guide through the menu:** the screen goes dark except for one part, with its name and one line on what it's for. Click
+  anywhere for the next one, SKIP to stop. It covers your gear, the stash, the trader and every button on the bar: 14 stops,
+  about a minute. On phones it covers the tabs too.
+- **It's part of the tutorial** (the first time you open the menu after the practice raid), and **MENU > BUTTON GUIDE** plays it
+  any time.
+- **The whole tutorial is shorter,** meant to stay under 5 minutes: far fewer words in the practice raid, no step for searching
+  a body (a raid tip has it), and the menu guide replaces the separate walks to a trader and the quest board.
 ## 0.41.68 (Practice raid)
 The owner (2026-12-26): "The tutorial is not enough for someone who doesn't play extraction shooters or games at all. Like,
 they barely know what to do." No net version change.

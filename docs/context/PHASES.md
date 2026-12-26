@@ -80,3 +80,6 @@ Phases so far: 0.5 guns, 0.6 scavs, 0.7 multiplayer (to 0.7.11), 0.8 HUD & inven
   web pack: use only art from the main pack in it. `training_yard.gd` = the blocks and gates, `training.gd` = the steps (a new
   control worth teaching goes in `STEPS`, with touch words), `coach_card.gd` = the card (the hideout walk, `tutorial.gd`, uses it
   too). Anything a raid saves or counts must be skipped while it's on (`Raid._start_training`). Smoke section `training`.
+  **Button guide** (0.41.69): `menu_tour.gd` lights up one part of the hideout menu at a time; a new button on the bar needs a
+  line in its `_stops` (the smoke test fails without one). The practice raid, the guide and the walk together must stay under 5
+  minutes for a beginner (owner): cut something before adding a step.

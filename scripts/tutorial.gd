@@ -2,8 +2,8 @@ class_name Tutorial
 extends CanvasLayer
 ## The new-player tutorial in the hideout (0.24.0; 0.41.68, owner: "not enough for someone who doesn't play extraction
 ## shooters or games at all"). First an offer: the practice raid (Training), where you do everything a raid asks of you
-## once, or straight on for someone who knows shooters. Then a walk round what the hideout is for: your stash and what
-## you risk, the traders, the quests, and the war table with what a first raid should be. One step at a time on a card
+## once, or straight on for someone who knows shooters. Then a walk round what the hideout is for: what every
+## button in the menu does (MenuTour), and the war table with what a first raid should be. One step at a time on a card
 ## at the top of the screen (CoachCard); a marker shows where to go. SKIP TUTORIAL ends it any time;
 ## OPTIONS on the main screen has REPLAY TUTORIAL and the raid tips switch.
 ## In the first raids, short one-time tips (RaidTips) come up the first time each thing happens.
@@ -16,26 +16,19 @@ const DONE := Profile.TUTORIAL_DONE
 ## "at": the station the marker points to; "caps": what to press (CoachCard); keys are filled in (keys()).
 ## (Step 1 is where Training.mark_done puts you.)
 const STEPS: Array[Dictionary] = [
-	{"id": "offer", "title": "NEW HERE?", "text": "Learn a raid in a practice yard, one thing at a time. About 5 minutes, and nothing can go wrong."},
+	{"id": "offer", "title": "NEW HERE?", "text": "Learn a raid in a practice yard, one thing at a time."},
 	{"id": "gear", "at": "stash", "title": "THIS IS HOME", "caps": ["inventory"],
 		"text": "Nobody can hurt you here. Press {tab} to see what you own.",
 		"hint": "{move} to walk, the mouse to look, just like in a raid."},
-	{"id": "gear_info", "title": "WHAT YOU RISK", "caps": ["inventory"],
-		"text": "What you wear and carry goes into the raid. Die and it's gone, except the secure pocket. The stash is always safe. {tab} to close."},
-	{"id": "trader", "at": "guns", "title": "MEET A TRADER", "caps": ["interact"],
-		"text": "Traders buy your loot and sell you guns, ammo and bandages. Press {use} at a counter, {tab} to close."},
-	{"id": "quests", "at": "quests", "title": "FIND A JOB", "caps": ["interact"],
-		"text": "Quests give you something to do in a raid and pay well. Press {use} at the board, {tab} to close."},
+	{"id": "tour", "title": "WHAT'S WHAT", "caps": ["inventory"], "text": "Press {tab} for a quick look at what every button does."},
 	{"id": "raid", "at": "war_table", "title": "YOUR FIRST RAID", "caps": ["interact"],
-		"text": "Bring a gun, ammo, bandages and a backpack. Grab a little loot, then leave early: getting out is the win. Press {use} at the war table, then START RAID."},
+		"text": "Grab a little loot, then leave early: getting out is the win. Press {use} at the war table, then START RAID."},
 ]
 ## The same steps worded for the touch controls (0.29.9 raid, 0.29.10 hideout), where they differ.
 const TOUCH_STEPS := {
 	"gear": "Nobody can hurt you here. Tap MENU (top right) to see what you own.",
-	"gear_info": "What you wear and carry goes into the raid. Die and it's gone, except the secure pocket. The stash is always safe. < HIDEOUT to close.",
-	"trader": "Traders buy your loot and sell you guns, ammo and bandages. Tap USE at a counter, < HIDEOUT to close.",
-	"quests": "Quests give you something to do in a raid and pay well. Tap USE at the board, < HIDEOUT to close.",
-	"raid": "Bring a gun, ammo, bandages and a backpack. Grab a little loot, then leave early: getting out is the win. Tap USE at the war table, then START RAID.",
+	"tour": "Tap MENU (top right) for a quick look at what every button does.",
+	"raid": "Grab a little loot, then leave early: getting out is the win. Tap USE at the war table, then START RAID.",
 }
 const TOUCH_HINTS := {"gear": "Left thumb to walk, right thumb to look, just like in a raid."}
 
@@ -46,7 +39,7 @@ var _marker: Control
 ## The offer: a dark screen under the card, so a click anywhere else doesn't start the walking.
 var _offer: Control
 var _at := 0
-## This step's screen (a trader's, the quests) was opened.
+## The button guide was started.
 var _saw := false
 ## The wording on the card is for the touch controls.
 var _touch := false
@@ -139,7 +132,7 @@ func _build_offer() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	box.add_child(row)
-	row.add_child(_choice("Training", "PRACTICE RAID", "loading_training", "Never played a shooter, or not one like this? Learn it all in a safe yard, one thing at a time. 5 minutes.",
+	row.add_child(_choice("Training", "PRACTICE RAID", "loading_training", "Never played a shooter, or not one like this? Learn it all in a safe yard, one thing at a time. A few minutes.",
 		"START TRAINING", HudStyle.HAZARD, start_training))
 	row.add_child(_choice("Know", "I KNOW SHOOTERS", "title_dusk", "You've done this before. A quick look round your hideout, then your first raid.",
 		"SHOW ME THE HIDEOUT", HudStyle.FACE_HI, know_shooters))
@@ -217,6 +210,9 @@ func _go_to(step: int) -> void:
 	_close_offer()
 	_at = step
 	_saw = false
+	if step_id() == "tour" and _on_gear():
+		_saw = true
+		world.menu.start_tour()
 	Profile.tutorial["step"] = _at if _at < STEPS.size() - 1 else DONE
 	Profile.save_profile()
 	_show()
@@ -229,11 +225,18 @@ func _process(_delta: float) -> void:
 		_offer.visible = true
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		world.walker.locked = true
+	if step_id() == "tour" and not _saw and _on_gear():   # (left off here last time)
+		_go_to(_at)
 	if _at < STEPS.size() - 1 and _is_done(step_id()):
+		if step_id() == "tour":
+			if world.menu_open():
+				world.close_menu()   # (on to the war table, on foot)
 		_go_to(_at + 1)
 		_card.cheer()
 	elif TouchInput.active != _touch:
 		_show()
+	if step_id() == "tour":   # (the button guide has a card of its own)
+		_card.visible = not world.menu_open()
 	# At the range, under the range's own top line; over the menu, at the bottom (its top bar and headings stay clear).
 	_card.position.y = 52.0 if world.in_range() else 12.0
 	if world.menu_open():
@@ -245,13 +248,15 @@ func _process(_delta: float) -> void:
 func _is_done(id: String) -> bool:
 	match id:
 		"gear":
-			return world.menu_open()
-		"gear_info":
-			return not world.menu_open()
-		"trader", "quests":   # (the board opens the screen of the trader whose quests you're on)
-			_saw = _saw or (world.menu_open() and world.menu.trader_screen.visible)
-			return _saw and not world.menu_open()
+			return _on_gear()
+		"tour":   # (closing the menu ends the button guide too)
+			return _saw and world.menu.tour == null
 	return false
+
+
+## The menu is open on your own gear. (Someone who walks up to a trader first gets the trader, not the button guide.)
+func _on_gear() -> bool:
+	return world.menu_open() and world.menu.current_screen() == "gear"
 
 
 func _show() -> void:
