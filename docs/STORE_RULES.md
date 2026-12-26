@@ -11,6 +11,34 @@ Before shipping anything, check it against the list below. If a change would bre
 a compliant version to the owner instead (same as gameplay changes). If you're not sure, ask. Note in the
 CHANGELOG entry when a change was made for store reasons.
 
+## The owner's store decisions (2026-12-26)
+The goal: **the owner's home address and personal phone are on no store page.** Check this list before any release, store setting or new
+country, and **warn the owner first** if anything would break it.
+- **Google Play: non-trader, nothing for sale.** No gems, in-app purchases, Play Billing or paid app: Google shows a personal
+  developer's full address once they sell anything. The Android app has no GET GEMS and hides everything that
+  costs gems (`PhoneStore.ANDROID_SALES`, `sells_here`), and is built
+  without Google's purchase part (CI checks). If the owner wants to sell there: first an organization account (verified bloxov.com,
+  D-U-N-S number, mailbox address). Remind them.
+- **Google Play: never in the EEA or the UK**, on any track (closed, open, production, pre-registration): the 27 EU countries,
+  Iceland, Liechtenstein, Norway, the UK, any EU or UK region with its own row, and "Rest of World". Internal testing ignores
+  countries, so nobody from there may be invited to it; extra closed tracks can't be limited by country, so only the first one is used.
+- **App Store: gems are sold with Apple In-App Purchase, but not on the 27 EU storefronts**, and "future countries" stays off (no
+  pre-order either: it adds new countries by itself). The answer to the trader question is "not a trader". Adding an EU country
+  means declaring trader first, with an address (a PO box with proof is allowed) and a phone shown there.
+- **Never** put the home address or personal phone in a store field that's shown, on the website, in the game or in this repo. The public
+  email is contact@bloxov.com. (Both stores do need the real ones privately, for identity and payments.)
+- **Pointing Android players elsewhere** (Google's Payments policy, read 2026-12-26): no links or buttons in the app to another way
+  to pay, outside programs that have to be joined. Telling players outside the app is fine. The game doesn't mention it.
+- **Countries** (every country in both stores' own lists, checked 2026-12-26; the lists, reasons and how sure we are: the steps page
+  below). 112 are ticked in each store. Off until something is built or filed: US and Brazil (the app must read the store's age
+  group), UAE, Taiwan, Indonesia, Turkey, Egypt, Nigeria, South Africa, Rwanda, Georgia, the western Balkans, Moldova, and Saudi
+  Arabia on Apple. Off for good reason: China, Vietnam (licences), Russia, Belarus, Cuba, Iran, Sudan (sanctions), Venezuela, Iraq,
+  Afghanistan (war game bans).
+- **Dates and conditions:** India comes off by **May 13, 2027** unless a parent's permission for under 18s is built. South Korea comes
+  off if the rating form says 19+, New Zealand if Australia's rating is MA15+ or higher. Thailand needs a representative once Bloxov is big.
+- **Gem packs on iPhone have their own country list** and stay off everywhere until it's made (Japan shows a seller's address, for one).
+- The steps in both consoles: https://claude.ai/artifact/SkGV95MpYWdqWmzr2QgUYZ (the owner's project).
+
 ## What Bloxov must follow
 
 ### 1. Content and age rating
@@ -88,7 +116,7 @@ CHANGELOG entry when a change was made for store reasons.
 ### 5. Money: purchases, loot, gambling (Apple 3.1, 5.3; Google Payments, Gambling)
 - No real money in the game today. In-game money and trader prices are earned in play only.
 - **Anything digital sold for real money (currency, cosmetics, battle pass, stash space, skipping timers) must use
-  Apple In-App Purchase on iOS and Google Play Billing on Android.** No other payment methods inside the app, and
+  Apple In-App Purchase on iOS and Google Play Billing on Android.** (Nothing is sold on Android: the owner's decisions, above.) No other payment methods inside the app, and
   no buttons or links sending players to buy elsewhere (Apple has narrow, region-specific exceptions; don't rely
   on them without the owner checking).
 - **Paid random rewards (loot boxes, paid crates, gacha, mystery items) must show the odds of each item before the
@@ -104,7 +132,7 @@ CHANGELOG entry when a change was made for store reasons.
 
 #### Planned near release (owner, 2026-10-10): battle pass, skins and "a form of gambling"
 Way later, near release. When it comes up, design it to these rules from the start:
-- **Battle pass and skins:** sold only through Apple IAP / Google Play Billing (or premium currency bought that
+- **Battle pass and skins:** sold only through Apple IAP (nothing on Android) (or premium currency bought that
   way). Show exactly what each tier gives and the price before buying; a season-length pass is fine, an
   auto-renewing one is a subscription (clear terms + how to cancel). Skins are cosmetic, which keeps it simple.
 - **Gambling-style features** (crates, spins, case openings) are allowed only as *paid random rewards with odds
@@ -120,7 +148,7 @@ Way later, near release. When it comes up, design it to these rules from the sta
 #### Premium currency (owner plan, 2026-10-10)
 The owner plans an in-game currency bought with real money, used for the battle pass, skins and crates. That's
 allowed on all three platforms if it follows these rules:
-- **Phones:** the currency is sold only through Apple In-App Purchase / Google Play Billing. No links or buttons
+- **Phones:** the currency is sold only on iPhone, through Apple In-App Purchase; not on Android (above). No links or buttons
   inside the app pointing to a cheaper web store, unless the store's current rules for that country allow it.
 - **Steam:** in-game purchases in the Steam build go through Steam's own microtransaction system (Steam Wallet),
   not an outside payment page (built, switched off: `docs/context/WALLET.md`, "Steam purchases").

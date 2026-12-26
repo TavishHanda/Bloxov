@@ -2354,6 +2354,8 @@ func _show_signin_page(page: String) -> void:
 			button.call("Offline", "PLAY OFFLINE (PvE)", false, switch_mode.bind(Profile.SOLO))
 		"sign_up":
 			_signin_title.text = "PvP · CREATE ACCOUNT"
+			if PhoneApp.separate_note() != "":
+				hint.call(PhoneApp.separate_note())
 			hint.call("No email needed. Pick a username and a password of 10 or more characters; you'll get a recovery code to keep.")
 			edit.call("Username", "Username (3-20 letters, numbers, _ . -)", false, 20)
 			edit.call("Password", "Password (10+ characters)", true, 128)

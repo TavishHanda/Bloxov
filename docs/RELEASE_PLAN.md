@@ -29,7 +29,7 @@ Answers to the open questions at the bottom go into this file as they come in.
 - **Characters** (`BACKLOG.md`): named characters with lore and personality, not "scout/tank" classes; traits
   are **tradeoffs**, not pure buffs.
 - **Skins, skin boxes, gems, battle pass** (`ROADMAP.md`, `STORE_RULES.md` §5): the money rules are already
-  written: gems sold only through Steam Wallet (Steam), Apple / Google billing (phones), a web processor later;
+  written: gems sold only through Steam Wallet (Steam), Apple (iPhone; nothing is sold on Android), a web processor later;
   odds shown on every paid box; skins cosmetic only; gems never buy Ming's boxes or earned money.
 - **Release order stays:** web beta, then Steam Early Access, then phones (separate game).
 
@@ -105,6 +105,8 @@ launched during it gets buried.
   re-run and a playtest; the 2026-10 rule "boosts stay small" protects PvP.
 - **Server:** Heroku Basic holds 24 raiding at once (measured 0.41.82). The move to the OVH VPS is planned before Steam; a launch
   spike needs the multi-process setup in `docs/HOSTING_CAPACITY.md`.
+- **Phone stores** (owner, 2026-12-26; `STORE_RULES.md` "The owner's store decisions"): Google Play without any sales and outside the
+  EEA and UK; App Store with gems, outside the EU. No home address or phone on any store page. Check before every release.
 - **Store rules** (`STORE_RULES.md`): battle pass and gems sold only through each store's billing; show exactly
   what each tier gives and the price; paid random rewards show odds; a per-region switch for paid boxes; the age
   rating gets "In-Game Purchases". Pets and characters raise no store issue.

@@ -7,6 +7,19 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.41.107 (Not for sale)
+For store reasons (`docs/STORE_RULES.md`, "The owner's store decisions"). The owner (2026-12-26): nothing is sold on Google Play, and
+Bloxov isn't offered in the EEA or the UK there, or in the EU on the App Store, so that no store page shows a home address or phone.
+The web, Steam and iPhone keep selling as before. No net version change.
+- **The Android app has no GET GEMS tab**, and can't be sent to it from anywhere else in the game (`PhoneStore.sells_here`).
+- **Everything that costs gems is hidden on Android** (the owner's pick): gem-priced skins, guns and pets, the STASH SPACE tab, the
+  paid pass and its track, and the gem count. The free pass and everything bought with money stay.
+- **Phone players are told their account is separate** (`PhoneApp.separate_note`): in the app and in a phone's browser, when making an
+  account, on GET GEMS, on the purchase card and on the test card. Accounts, progress and purchases don't carry over.
+- **Google's upload file is built without Google's purchase part**, and GitHub's check now fails if it's ever in there.
+- The phone apps' build number has room for update 100 and up (`tools/build_phone.sh`): 0.41.107 is build 41107.
+- The "help test the Android app" card (still hidden) says where the test isn't open.
+
 ## 0.41.106 (Hands free)
 The owner (2026-12-26): "get rid of the click to look around feature completely" on Steam, "minimize it as much as possible in
 the browser", and on Escape opening the stash: "a big no-no", it should be "like options, quit the game". No net version change.

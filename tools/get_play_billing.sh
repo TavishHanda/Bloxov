@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Google Play purchases for the Android app: puts Godot's official plugin (GodotGooglePlayBilling, MIT, Google's Billing
 # Library 9.1) in addons/GodotGooglePlayBilling/, built from its source at the commit pinned here. tools/build_phone.sh aab
-# runs it. It isn't committed. Needs ANDROID_HOME (the Android SDK) and Java 17+; takes a minute or two.
+# runs it only with PLAY_BILLING=1: nothing is sold on Google Play (docs/STORE_RULES.md). It isn't committed. Needs ANDROID_HOME (the Android SDK) and Java 17+; takes a minute or two.
 set -euo pipefail
 COMMIT="e494f370ee591fa11823ad2749a070ed1149de99" # 3.3.0
 SHA256="f9fd5170923e0ed5a9c29c4b1f37e0b8d8394abb6ed81ab1bac8227729d5451b"

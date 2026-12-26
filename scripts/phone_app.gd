@@ -5,6 +5,19 @@ extends RefCounted
 
 const RAID_SCENE := "res://scenes/main.tscn"
 
+static var forced_note := ""   # ("app" or "web": tests and pictures)
+
+
+## Said before a player on a phone signs up or buys (owner, 2026-12-26): the phone app is its own game, with its own accounts.
+## "" on computers. It names no other platform or store: Apple doesn't allow that inside an app, and Google allows no pointers to
+## another place to pay (docs/STORE_RULES.md).
+static func separate_note() -> String:
+	if OS.has_feature("mobile") or forced_note == "app":
+		return "Bloxov on phones is a separate game with its own accounts. Accounts, progress and purchases don't carry over to or from any other version of Bloxov."
+	if OS.has_feature("web_android") or OS.has_feature("web_ios") or forced_note == "web":
+		return "A Bloxov phone app is coming, and it's a separate game. This account, your progress and anything you buy here won't carry over to it."
+	return ""
+
 
 ## Listens for the phone's own buttons (once; GameSettings.load_settings calls it).
 static func start() -> void:
