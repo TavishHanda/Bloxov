@@ -252,4 +252,6 @@ func _draw() -> void:
 		draw_circle(center, radius, Color(HudStyle.FACE, 0.6 if held else 0.38))
 		draw_arc(center, radius, 0.0, TAU, 48, HudStyle.HAZARD if held else Color(HudStyle.OUTLINE, 0.7), 3.0 if held else 2.0)
 		var label: String = "PRONE" if id == "crouch" and walker.is_prone else BUTTONS[id]["label"]
+		if id == "jump" and toys != null and toys.seat != null:
+			label = "GET UP"   # (sitting: USE may be talking to someone, this always gets you up)
 		HudStyle.draw_text(self, label, Vector2(center.x - radius, HudStyle.centered_baseline(center.y, 20)), 20, HudStyle.INK, radius * 2.0, 1)

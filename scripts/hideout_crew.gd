@@ -27,6 +27,10 @@ const NAV := preload("res://assets/hideout/nav.res")
 const WALK_SPEED := 2.4
 const LIKES := 4.0           # how much more often they pick their favourite
 const TALK_REACH := 2.3      # metres: how close you have to be to talk to one
+const SEATED_REACH := 3.0    # the same from a seat: you can't step closer, and the table's between you
+const TALK_WIDE := 0.45      # radians: how far beside them you can be looking and still talk
+const SEATED_WIDE := 0.12    # from a seat you look right at them (looking anywhere else, USE gets you up)
+const RIGHT_BY := 0.7        # metres: see _in_sight
 const TALK_TIME := 7.0       # seconds they stay with you after a line
 const TALK_AWAY := 3.5       # walk this far off and they get back to it
 const NAME_REACH := 4.5      # metres: their name shows over their head nearer than this
@@ -34,6 +38,7 @@ const STUCK_AFTER := 3.0     # seconds walking without getting closer: give up a
 const ROUNDABOUT := 0.7      # how often a walk goes round by somewhere else first
 const DETOUR_MOST := 60.0    # metres further than the straight way that's allowed to be
 const HALT := Vector2(2.0, 6.0)   # seconds they stop and look about there
+const SAT := ["sleep", "cards", "eat", "tv", "bar", "lounge"]   # (sat or lying down at these)
 const SETTLE := 0.6          # seconds to step into place once there
 ## Who lives here: their look (TraderLooks.CREW) and their favourite thing to do.
 const CREW := [["sleeper", "sleep"], ["cook", "cook"], ["cards_a", "cards_a"], ["cards_b", "cards_b"],
@@ -377,44 +382,68 @@ func _live(m: Dictionary, delta: float) -> void:
 
 ## Sat or lying down at it (they stay as they are to talk).
 func _sat(a: Dictionary) -> bool:
-	return a["kind"] in ["sleep", "cards", "eat", "tv", "bar", "lounge"]
+	return SAT.has(a["kind"])
 
 
-## The one of the crew you're close to and looking at (or {}). The traders are talked to at their counters instead.
-func in_reach() -> Dictionary:
-	if walker == null:
+## Where `m`'s body is right now, however they're sat, stood or lying: a line from low to the top of the head (world).
+## (0.41.55: it used to be the spot under them, which missed the ones sat down and lying in a bunk.)
+func body(m: Dictionary) -> PackedVector3Array:
+	var pose: BodyPose = m["pose"]
+	var neck := pose.joint("Neck")
+	var low := pose.joint("Spine").global_position
+	if not m.has("act") or not SAT.has(doing(m).get("kind", "")):
+		low = (m["model"] as Node3D).global_position + Vector3.UP * 0.4
+	return PackedVector3Array([low, neck.global_position + neck.global_basis.y.normalized() * 0.4])
+
+
+## How far `m` is from you across the floor (to the nearest part of them).
+func _away(m: Dictionary) -> float:
+	var line := body(m)
+	var at := walker.global_position
+	var near := Geometry3D.get_closest_point_to_segment(Vector3(at.x, line[0].y, at.z), line[0], line[1])
+	return Vector2(near.x - at.x, near.z - at.z).length()
+
+
+## The one of the crew within `reach` metres you're looking at, give or take `wide` radians (or {}): of several, the one
+## you look at most directly. Not through walls. The traders are talked to at their counters instead.
+func in_reach(reach := TALK_REACH, wide := TALK_WIDE) -> Dictionary:
+	var camera := walker.get(&"camera") as Camera3D if walker != null else null
+	if camera == null:
 		return {}
-	var ahead: Vector3 = walker.call(&"facing") if walker.has_method(&"facing") else Vector3.FORWARD
 	var best := {}
-	var best_d := TALK_REACH
+	var best_off := wide
 	for m: Dictionary in members:
-		if not m.has("act"):
+		if not m.has("act") or absf((m["model"] as Node3D).global_position.y - walker.global_position.y) > 1.2:
 			continue
-		var model: Node3D = m["model"]
-		var spot := model.global_position
-		if doing(m).get("kind", "") == "sleep":   # (lying: from their middle, not the foot of the bunk)
-			spot = model.to_global(Vector3(0, 0, 0.6))
-		var to := spot - walker.global_position
-		if absf(to.y) > 1.2:
+		if _away(m) > reach:
 			continue
-		to.y = 0.0
-		var d := to.length()
-		if d < best_d and (d < 0.7 or ahead.dot(to / d) > 0.6):
+		var line := body(m)
+		var off := UseAim.off(camera, line[0], line[1], UseAim.BODY)
+		if off < best_off and _in_sight(camera, line[1], (m["model"] as Node3D).global_position):
 			best = m
-			best_d = d
+			best_off = off
 	return best
 
 
+## No wall between you and `at` (their head; `feet` the other end). What they're lying on or stood right up against (the bunk, the stove) doesn't count.
+func _in_sight(camera: Camera3D, at: Vector3, feet: Vector3) -> bool:
+	var query := PhysicsRayQueryParameters3D.create(camera.global_position, at, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return true
+	var by: Vector3 = hit["position"]
+	return by.distance_to(Geometry3D.get_closest_point_to_segment(by, feet, at)) < RIGHT_BY
+
+
 ## Are you looking at `id` (0.41.46, owner: the talk boxes "only show up when u look at them")? Your view passes within
-## `wide` metres of them, somewhere from the knees to over the head.
+## `wide` metres of their body.
 func looked_at(id: String, camera: Camera3D, wide := 0.6) -> bool:
 	for m: Dictionary in members:
 		if m["id"] != id:
 			continue
-		var feet := (m["model"] as Node3D).global_position
+		var line := body(m)
 		var eye := camera.global_position
-		var ahead := -camera.global_basis.z
-		var near := Geometry3D.get_closest_points_between_segments(eye, eye + ahead * 6.0, feet + Vector3.UP * 0.4, feet + Vector3.UP * 1.9)
+		var near := Geometry3D.get_closest_points_between_segments(eye, eye - camera.global_basis.z * 6.0, line[0], line[1])
 		return near[0].distance_to(near[1]) < wide
 	return false
 
@@ -648,7 +677,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	if not talking.is_empty():
 		_talk_left -= delta
-		if _talk_left <= 0.0 or (walker != null and walker.global_position.distance_to((talking["model"] as Node3D).global_position) > TALK_AWAY):
+		if _talk_left <= 0.0 or (walker != null and _away(talking) > TALK_AWAY):
 			stop_talking()
 	_name_tags()
 	for m: Dictionary in members:
