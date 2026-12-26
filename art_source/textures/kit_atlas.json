@@ -45,7 +45,7 @@
 "wood_dark",
 "brass",
 "rubble_core",
-"clinic_panel",
+"stone_core",
 "grey_brick",
 "sandstone",
 "house_stone",
@@ -253,5 +253,6 @@
 "cz_leaf2",
 "roof_gravel",
 "roof_felt",
-"ceiling_plain"
+"ceiling_plain",
+"brick_core"
 ]

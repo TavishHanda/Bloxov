@@ -7,6 +7,17 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.41.108 (Rubble and brick)
+The owner (2026-12-26): the brick ruins on Frontlines are "too square", their brick "a little weird", and the "gray fuzzy texture"
+and the debris round the houses look "so off compared to everything". They picked look C of four. **Net version 79** (hitboxes changed).
+- **All 37 ruins have their own broken shape:** high at the corner that still holds, stepping down brick by brick to a ragged end.
+  Each has its own tone, damp foot and soot; some keep old plaster or a boarded-up window (solid: nothing shoots through it).
+- **Rubble is real broken brick and stone:** heaps, fallen blocks and loose bricks instead of gray boxes, at the ruins and the 20 rubble piles.
+- **The gray fuzz is gone everywhere on Frontlines** (`rubble_core` repainted), and three stone houses' debris now breaks into stone.
+  The brick is repainted too: mixed firings, softer mortar.
+- Hitboxes follow the new shapes. Ruins stay where they were. Measured at the ruins: about 4% fewer shots blocked at standing height, 3% crouched.
+- Same draw calls (within 3) and triangles (within 1%) in the views measured.
+
 ## 0.41.107 (Not for sale)
 For store reasons (`docs/STORE_RULES.md`, "The owner's store decisions"). The owner (2026-12-26): nothing is sold on Google Play, and
 Bloxov isn't offered in the EEA or the UK there, or in the EU on the App Store, so that no store page shows a home address or phone.
