@@ -20,6 +20,14 @@ they barely know what to do." No net version change.
   own, what you risk, a trader, the quest board (new), and what to bring and aim for in a first raid.
 - **Four more raid tips**, once each: your gun is empty, search who you beat, you can leave early, two minutes left.
 - Anyone who has played already still never gets it. REPLAY TUTORIAL in OPTIONS starts it from the top.
+## 0.41.66 (Branching out)
+The owner (2026-12-26): "can you please make the skill tree like more modern as well? The skill tree page looks so bad."
+Looks and layout only: the skills, their numbers, costs and the reset price are the same. No net version change.
+- **It looks like a tree now:** your character stands at the bottom and three glowing branches grow out of them, each in its
+  own colour, lit as far as you've bought. Every skill has its own picture (18 new ones, `scripts/skill_icons.gd`).
+- **A panel on the right explains the skill you press:** what it does in plain words, what you have now, what the next step
+  gives, how much comes from your level and how far it goes, with one big UPGRADE button that says what it costs.
+- Pressing the tree only shows a skill, so a stray tap can't spend a point; UPGRADE does. If you can't buy, it says why.
 
 ## 0.41.65 (Kit check)
 The owner (2026-12-25): warn players going in without ammo or the bare essentials, and have the free kit take you to the
