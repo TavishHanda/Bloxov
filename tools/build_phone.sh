@@ -30,6 +30,7 @@ sed -i "s|^version/code=.*|version/code=$code|; s|^application/version=\"\"|appl
 plugins='"res://addons/BloxovAge/plugin.cfg"'
 gradle_export() {
 	rm -rf "$out" addons/BloxovAge
+	mkdir -p addons
 	cp -r tools/android_age addons/BloxovAge
 	printf '\n[editor_plugins]\n\nenabled=PackedStringArray(%s)\n' "$plugins" >> project.godot
 	# (Maven's servers sometimes answer "too many requests": what was downloaded is kept, so a second try gets further)
