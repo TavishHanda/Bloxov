@@ -7,7 +7,8 @@ Godot's page is just a canvas, so search engines see almost nothing on it. This 
   3. adds the game's structured data (web/seo/game.json, schema.org VideoGame),
   4. puts a short intro (web/seo/intro.html + intro.css) on the loading screen; it sits inside Godot's
      #status overlay, so it goes away with the loading screen once the game starts,
-  5. copies web/robots.txt and writes sitemap.xml (the game page and the privacy page, dated today),
+  5. copies web/robots.txt, builds the text pages (0.41.77, tools/site_pages.py: guide, maps, guns, bosses, updates, FAQ;
+     intro.html links to them) and writes sitemap.xml (the game page dated today, the others when they last changed),
   6. gives search the site icon at sizes Google accepts (0.25.22): links web/brand/icon-48/96/192.png, swaps
      Godot's 256 px tab icon for the 192 px one and puts the 16/32/48 px favicon.ico at the site root
      (made by tools/make_web_branding.py; CI copies web/brand before this runs).
@@ -28,6 +29,9 @@ import re
 import shutil
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import site_pages  # noqa: E402
 
 SITE = "https://bloxov.com/"
 TITLE = "Bloxov: No Man's Land \u2013 Free Browser Extraction Shooter"
@@ -94,16 +98,18 @@ def main(build_dir: str) -> None:
     shutil.copy(SRC / "brand" / "favicon.ico", web / "favicon.ico")  # cache_bust.py keeps it
     if (web / "index.icon.png").exists():
         shutil.copy(SRC / "brand" / "icon-192.png", web / "index.icon.png")
+    pages = "".join("  <url><loc>%s</loc><lastmod>%s</lastmod></url>\n" % page for page in site_pages.build(web))
     today = datetime.date.today().isoformat()
     (web / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         "  <url><loc>%s</loc><lastmod>%s</lastmod></url>\n"
-        "  <url><loc>%sprivacy/</loc><lastmod>%s</lastmod></url>\n"
-        "</urlset>\n" % (SITE, today, SITE, today),
+        "%s"
+        "  <url><loc>%sprivacy/</loc></url>\n"
+        "</urlset>\n" % (SITE, today, pages, SITE),
         encoding="utf-8",
     )
-    print("web_seo: title, canonical, icons, structured data, intro, robots.txt and sitemap.xml done")
+    print("web_seo: title, canonical, icons, structured data, intro, text pages, robots.txt and sitemap.xml done")
 
 
 if __name__ == "__main__":
