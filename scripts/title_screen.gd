@@ -4,7 +4,7 @@ extends Node3D
 ## press PLAY you go to the hideout"): the game's name over a slow look round the hideout, and PLAY, OPTIONS,
 ## PRIVACY, CREDITS (QUIT on a computer build). 0.21.15 (owner picked look A, "Front line"): the town at dusk behind it,
 ## drifting slowly side to side (a still picture, tools/render_title_bg.gd, so phones don't draw a 3D scene here), with a
-## military red PLAY. Red is for this screen only: in the game yellow stays the "active" colour and red means danger. Under PLAY (which needs no account): SIGN IN FOR PvP, and in the Steam version SIGN IN WITH STEAM (0.40.62).
+## military red PLAY. Red is for this screen only: in the game yellow stays the "active" colour and red means danger. 
 ## The hideout loads in the background while you're here, so PLAY is quick.
 ## 0.30.8 (owner: "people keep lagging when entering the game, in the hideout, and in raid... I want a way more clean
 ## experience loading on to the site, getting in to the hideout without any lag"): the screen opens with a loading bar
@@ -22,6 +22,10 @@ extends Node3D
 ## 0.41.25 (owner: "do we even need that" PLAY button): on the web there's no PLAY to press any more. The page keeps its
 ## loading picture up (web/seo/intro.html) and this goes straight into the hideout, so web players never see this
 ## screen; the Steam and phone versions still open on it.
+## 0.41.58 (owner: on Steam "give you an option to pick PvE or PvP"): two big cards (ModeCard) say what each mode is and
+## where its stash is kept; PLAY starts the picked one. It opens on the one you played last (GameSettings.play_mode, which
+## also follows GO ONLINE / PLAY OFFLINE in the hideout); a new player has to pick. Other shooters hide this in a corner
+## button and players keep asking where PvE is. They replace the SIGN IN buttons: PvP signs you in, with Steam when it can.
 
 const HIDEOUT := "res://scenes/hideout_world.tscn"
 const BACKGROUND := preload("res://assets/textures/title_dusk.jpg")
@@ -78,7 +82,7 @@ Steam version: GodotSteam (godotsteam.com), MIT licence,
 Copyright (c) the GodotSteam authors and contributors.
 Steam and the Steam logo are trademarks of Valve Corporation."""
 
-## A sign-in button was pressed here: the hideout opens its sign-in for PvP ("account" or "steam"; "" = plain PLAY).
+## PLAY PvP was pressed: the hideout opens its sign-in ("account" or "steam"; "" = PvE).
 static var account_wish := ""
 
 var _time := 0.0
@@ -87,8 +91,9 @@ var _background: TextureRect
 var drift_offset := Vector2.ZERO
 var _ui: CanvasLayer
 var _main_box: VBoxContainer
-## The sign-in row under PLAY (PLAY itself is playing as a guest: no account needed).
-var _account_row: HBoxContainer
+## The PvE and PvP cards with the line under them, and the cards by mode (Profile.SOLO / ONLINE).
+var _modes: VBoxContainer
+var cards := {}
 ## The OPTIONS / PRIVACY / CREDITS (/ QUIT) row under that.
 var _row: HBoxContainer
 var _poster: CenterContainer
@@ -143,10 +148,10 @@ func _show_ready(fade: bool) -> void:
 	# (0.39.32) The raid's trees start building behind the buttons too, a few ms a frame (the hideout carries on).
 	add_child(preload("res://scripts/tree_prebuild.gd").new())
 	_play_button.visible = true
-	_account_row.visible = GameSettings.pvp_stash_on()
+	_modes.visible = GameSettings.pvp_stash_on()
 	_row.visible = true
 	if fade:
-		for node: CanvasItem in [_play_button, _account_row, _row]:
+		for node: CanvasItem in [_play_button, _modes, _row]:
 			node.modulate.a = 0.0
 			create_tween().tween_property(node, "modulate:a", 1.0, 0.4)
 
@@ -172,9 +177,28 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## Into the hideout and on to PvP's sign-in (a remembered account signs in by itself).
-func sign_in(how := "account") -> void:
-	account_wish = how
+## A card was pressed: PLAY says which mode it starts.
+func pick(mode: String) -> void:
+	GameSettings.set_play_mode(mode)
+	_show_pick()
+
+
+func _show_pick() -> void:
+	if not GameSettings.pvp_stash_on():
+		return
+	var mode := GameSettings.play_mode
+	for id: String in cards:
+		(cards[id] as ModeCard).button_pressed = id == mode
+	_play_button.disabled = not cards.has(mode)
+	_play_button.text = "PLAY " + str(ModeCard.MODES[mode]["title"]) if cards.has(mode) else "PICK PvE OR PvP"
+
+
+## PLAY: into the hideout, and for PvP on to its sign-in there. A remembered account signs in by itself; otherwise the
+## Steam version asks Steam, and anything else (or Steam not running) shows the username and password.
+func play_picked() -> void:
+	account_wish = ""
+	if GameSettings.pvp_stash_on() and GameSettings.play_mode == Profile.ONLINE:
+		account_wish = "steam" if SteamBuild.running() and SessionStore.read().is_empty() else "account"
 	play()
 
 
@@ -234,29 +258,36 @@ func _build_ui() -> void:
 	name_block.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	name_block.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	name_block.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	name_block.custom_minimum_size = Vector2(NAME_BLOCK.get_size()) * (720.0 / 1080.0)
+	name_block.custom_minimum_size = Vector2(NAME_BLOCK.get_size()) * (720.0 / 1080.0) * (0.62 if GameSettings.pvp_stash_on() else 1.0)
 	name_block.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	name_block.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_main_box.add_child(name_block)
 	var gap2 := Control.new()
-	gap2.custom_minimum_size.y = 26
+	gap2.custom_minimum_size.y = 2
 	_main_box.add_child(gap2)
-	_play_button = _button("PLAY", play, 46, ACCENT)
-	_play_button.custom_minimum_size = Vector2(340, 76)
-	_play_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	# Signing in is for PvP only: a remembered account shows its name, else SIGN IN (and Steam's own button).
-	_account_row = HBoxContainer.new()
-	_account_row.name = "Account"
-	_account_row.add_theme_constant_override("separation", 12)
-	_account_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_main_box.add_child(_account_row)
+	_modes = VBoxContainer.new()
+	_modes.name = "Modes"
+	_modes.add_theme_constant_override("separation", 10)
+	_main_box.add_child(_modes)
+	var card_row := HBoxContainer.new()
+	card_row.add_theme_constant_override("separation", 20)
+	card_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_modes.add_child(card_row)
+	for mode: String in ModeCard.MODES:
+		var card := ModeCard.new(mode)
+		card.pressed.connect(pick.bind(mode))
+		card_row.add_child(card)
+		cards[mode] = card
 	var remembered := str(SessionStore.read().get("username", ""))
-	if remembered != "":
-		_button("PvP: %s" % remembered, sign_in, 24, BUTTON_FACE, _account_row).name = "SignIn"
-	else:
-		_button("SIGN IN FOR PvP", sign_in, 24, BUTTON_FACE, _account_row).name = "SignIn"
-		if SteamBuild.running():
-			_button("SIGN IN WITH STEAM", sign_in.bind("steam"), 24, BUTTON_FACE, _account_row).name = "Steam"
+	(cards[Profile.ONLINE] as ModeCard).set_account_line("Signed in as %s." % remembered if remembered != ""
+		else "Sign in with Steam: no password." if SteamBuild.running() else "Needs a free account.")
+	var apart := UiKit.note("Two separate stashes: what you earn in one stays there. Switch any time, here or in the hideout.", HudStyle.INK)
+	apart.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_modes.add_child(apart)
+	_play_button = _button("PLAY", play_picked, 46, ACCENT)
+	_play_button.custom_minimum_size = Vector2(400, 72)
+	_play_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_show_pick()
 	_row = HBoxContainer.new()
 	_row.add_theme_constant_override("separation", 12)
 	_row.alignment = BoxContainer.ALIGNMENT_CENTER

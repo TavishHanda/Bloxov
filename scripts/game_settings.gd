@@ -54,6 +54,8 @@ static var fullscreen := true
 ## Last server and name used to go online from the hideout.
 static var server_address := ""
 static var player_name := ""
+## The mode played last, Profile.SOLO or ONLINE ("" = never picked): the main screen opens on it (0.41.58).
+static var play_mode := ""
 
 const LOW := 0
 const MEDIUM := 1
@@ -108,6 +110,7 @@ static func load_settings() -> void:
 		TouchInput.load_layout(str(cfg.get_value("touch", "layout", "")))
 		server_address = cfg.get_value("online", "server_address", server_address)
 		player_name = cfg.get_value("online", "player_name", player_name)
+		play_mode = str(cfg.get_value("online", "play_mode", play_mode))
 		# Rebound controls (0.26.0).
 		var codes := {}
 		if cfg.has_section("keys"):
@@ -300,6 +303,13 @@ static func set_online(address: String, online_name: String) -> void:
 	save()
 
 
+static func set_play_mode(mode: String) -> void:
+	if mode == play_mode:
+		return
+	play_mode = mode
+	save()
+
+
 static func set_graphics(value: int) -> void:
 	graphics = clampi(value, LOW, HIGH)
 	apply()
@@ -438,6 +448,7 @@ static func _current() -> ConfigFile:
 	cfg.set_value("touch", "layout", TouchInput.layout_text())
 	cfg.set_value("online", "server_address", server_address)
 	cfg.set_value("online", "player_name", player_name)
+	cfg.set_value("online", "play_mode", play_mode)
 	cfg.set_value("graphics", "quality", graphics)
 	cfg.set_value("graphics", "fullscreen", fullscreen)
 	var codes := Keybinds.saved()

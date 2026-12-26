@@ -1929,6 +1929,7 @@ func _ask_pvp_rejoin(data: Dictionary) -> void:
 func switch_mode(to: String) -> void:
 	if to == Profile.mode:
 		return
+	GameSettings.set_play_mode(to)   # (the main screen opens on the mode played last)
 	Profile.loadout = Profile.capture_inventory(inventory)
 	Profile.save_profile()   # (PvP and signed in: the last change goes to the server)
 	if to == Profile.ONLINE:
@@ -2028,7 +2029,7 @@ var _last_account := []
 var _steam_linked := false
 
 
-## SIGN IN on the main screen: over to PvP, which signs a remembered account in by itself and otherwise shows the
+## PLAY PvP on the main screen: over to PvP, which signs a remembered account in by itself and otherwise shows the
 ## sign-in panel ("steam": asks Steam straight away).
 func sign_in_from_title(how: String) -> void:
 	if not GameSettings.pvp_stash_on():

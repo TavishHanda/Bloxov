@@ -199,7 +199,7 @@ func _first_pick() -> void:
 	menu.open_characters()
 
 
-## A sign-in button on the main screen: open the menu on it (after a new player's walk round).
+## PLAY PvP on the main screen: open the menu on it (after a new player's walk round).
 func _title_sign_in() -> void:
 	if TitleScreen.account_wish == "" or not is_inside_tree():
 		return
