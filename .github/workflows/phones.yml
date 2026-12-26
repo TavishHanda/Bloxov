@@ -123,15 +123,29 @@ jobs:
           name: ios-project
       - name: Compile for a real iPhone (unsigned)
         run: |
+          set -o pipefail
           xcodebuild -version
           tar xzf ios.tgz
           xcodebuild -project ios/Bloxov.xcodeproj -scheme Bloxov -configuration Release -sdk iphoneos \
-            -derivedDataPath device CODE_SIGNING_ALLOWED=NO -quiet
+            -derivedDataPath device CODE_SIGNING_ALLOWED=NO -quiet 2>&1 | { grep -v 'warning:' || true; }
           du -sh device/Build/Products/Release-iphoneos/*.app
+
+  # (Godot's simulator library is for Intel Macs only, so this one needs an Intel machine.)
+  iphone-simulator:
+    needs: export
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ios-project
       - name: Compile for the simulator and open it
         run: |
+          set -o pipefail
+          xcodebuild -version
+          tar xzf ios.tgz
           xcodebuild -project ios/Bloxov.xcodeproj -scheme Bloxov -configuration Release -sdk iphonesimulator \
-            -derivedDataPath sim ARCHS=arm64 CODE_SIGNING_ALLOWED=NO -quiet
+            -derivedDataPath sim ARCHS=x86_64 CODE_SIGNING_ALLOWED=NO -quiet 2>&1 | { grep -v 'warning:' || true; }
           app=$(ls -d sim/Build/Products/Release-iphonesimulator/*.app)
           id=$(xcrun simctl list devices available | grep -E "iPhone 1[67]" | head -1 | grep -oE '[0-9A-F-]{36}')
           xcrun simctl boot "$id" && xcrun simctl bootstatus "$id"
