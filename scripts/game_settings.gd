@@ -56,6 +56,8 @@ static var server_address := ""
 static var player_name := ""
 ## The mode played last, Profile.SOLO or ONLINE ("" = never picked): the main screen opens on it (0.41.58).
 static var play_mode := ""
+## Opened Google's page for joining the Android app's test (AppTest): the hideout stops asking (0.41.88).
+static var app_test_joined := false
 
 const LOW := 0
 const MEDIUM := 1
@@ -112,6 +114,7 @@ static func load_settings() -> void:
 		server_address = cfg.get_value("online", "server_address", server_address)
 		player_name = cfg.get_value("online", "player_name", player_name)
 		play_mode = str(cfg.get_value("online", "play_mode", play_mode))
+		app_test_joined = cfg.get_value("online", "app_test_joined", false) == true
 		# Rebound controls (0.26.0).
 		var codes := {}
 		if cfg.has_section("keys"):
@@ -311,6 +314,11 @@ static func set_play_mode(mode: String) -> void:
 	save()
 
 
+static func set_app_test_joined() -> void:
+	app_test_joined = true
+	save()
+
+
 static func set_graphics(value: int) -> void:
 	graphics = clampi(value, LOW, HIGH)
 	apply()
@@ -450,6 +458,7 @@ static func _current() -> ConfigFile:
 	cfg.set_value("online", "server_address", server_address)
 	cfg.set_value("online", "player_name", player_name)
 	cfg.set_value("online", "play_mode", play_mode)
+	cfg.set_value("online", "app_test_joined", app_test_joined)
 	cfg.set_value("graphics", "quality", graphics)
 	cfg.set_value("graphics", "fullscreen", fullscreen)
 	var codes := Keybinds.saved()

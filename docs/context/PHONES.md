@@ -23,6 +23,10 @@ Store rules: `docs/STORE_RULES.md`. Touch controls: `docs/context/CONTROLS.md`.
   for. How buying works: `docs/context/WALLET.md`, "Phone purchases".
 - **Not done yet:** signing and uploading to the stores (needs the accounts), the separate phone accounts (`docs/OVH_MOVE.md`),
   tuning on real phones.
+- **Finding Google's 12 testers** (`scripts/app_test.gd`): a button for web players on Android phones, hidden until `GROUP_URL` and
+  `JOIN_URL` are filled in. To switch it on: make a Google Group that anyone can join but where only its owner sees the members,
+  add it to the closed test in Play Console, fill in both links, and add the testers' emails to the privacy page
+  (`web/privacy/`, `docs/STORE_RULES.md`). Take it out again after the release.
 - **Camera notches** (`scripts/safe_area.gd`): anything new at the left or right edge calls `SafeArea.fit(control)` once its
   anchors and offsets are set (never inside the hideout menu, which is already moved in); code that draws at an edge itself
   uses `SafeArea.side`. To see it on a PC: `SafeArea.set_side(109.0)` in a 1560x720 window is about an iPhone.
