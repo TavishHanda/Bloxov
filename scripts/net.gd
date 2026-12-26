@@ -2429,7 +2429,7 @@ func _account_result(action: String, ok: bool, data: Dictionary) -> void:
 		wallet = data["wallet"]
 		wallet_tester = data.get("test") == true
 		if wallet.get("owned") is Array:
-			Characters.set_owned(wallet["owned"])
+			Characters.set_owned(wallet["owned"], WalletRules.clean(wallet)["locked"])
 	if ok and data.get("username") is String and data.get("profile") is Dictionary:
 		account_name = data["username"]
 		VisitSteps.reach(VisitSteps.SIGNED_IN)

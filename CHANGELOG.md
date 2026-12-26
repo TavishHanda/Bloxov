@@ -7,6 +7,15 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.41.109 (Paid back)
+The owner (2026-12-26): what happens when somebody gets a refund for gems they already spent. One rule for every store. Nothing changes
+for players until gems are on sale. No net version change; it changes the accounts part, so the server restarts once.
+- **A refund locks what the gems bought**: skins, gun skins and pets, the newest first, only as many as it takes to cover the gems owed.
+  A locked look comes off, for others and on the player's own device.
+- **The shop says so**: the card reads LOCKED and "900 GEMS OWED" and leads to GET GEMS, which says why.
+- **The next gems pay it off first**, then everything unlocks and goes back on by itself.
+- **The paid pass's rewards wait** while gems are owed. The free ones don't, and stash space is never touched, so nobody loses gear.
+
 ## 0.41.108 (Rubble and brick)
 The owner (2026-12-26): the brick ruins on Frontlines are "too square", their brick "a little weird", and the "gray fuzzy texture"
 and the debris round the houses look "so off compared to everything". They picked look C of four. **Net version 79** (hitboxes changed).

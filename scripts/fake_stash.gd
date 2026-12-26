@@ -270,12 +270,43 @@ var wallet_refs := {}
 
 func _wallet_of(id: String) -> Dictionary:
 	if not wallets.has(id):
-		wallets[id] = {"tokens": 0, "gems": 0, "owned": [], "pass": {}}
+		wallets[id] = {"tokens": 0, "gems": 0, "owned": [], "pass": {}, "owed": 0}
 	return wallets[id]
 
 
+## A wallet as the API sends it: what a debt locks is the newest things bought with gems, as few as cover it.
+func _wallet_out(wallet: Dictionary) -> Dictionary:
+	var out := wallet.duplicate(true)
+	var bought: Array = out.get("gem_buys", [])
+	out.erase("gem_buys")
+	out["locked"] = []
+	var left := int(wallet["owed"])
+	for i in range(bought.size() - 1, -1, -1):
+		if left <= 0:
+			break
+		out["locked"].append(bought[i][0])
+		left -= int(bought[i][1])
+	return out
+
+
+## A store refunded `gems` of this account's: what's left is taken, the rest is owed.
+func refund(id: String, gems: int) -> void:
+	var wallet := _wallet_of(id)
+	var taken := mini(int(wallet["gems"]), gems)
+	wallet["gems"] = int(wallet["gems"]) - taken
+	wallet["owed"] = int(wallet["owed"]) + gems - taken
+
+
+## Adds gems, paying off what's owed first. Answers how many paid that off.
+func _add_gems(wallet: Dictionary, gems: int) -> int:
+	var paid := mini(int(wallet["owed"]), maxi(gems, 0))
+	wallet["owed"] = int(wallet["owed"]) - paid
+	wallet["gems"] = int(wallet["gems"]) + gems - paid
+	return paid
+
+
 func _wallet(body: Dictionary) -> Dictionary:
-	return {"wallet": _wallet_of(str(body.get("account_id", ""))).duplicate(true), "selling": selling.duplicate()}
+	return {"wallet": _wallet_out(_wallet_of(str(body.get("account_id", "")))), "selling": selling.duplicate()}
 
 
 ## Stores orders can be opened in (["steam"]), and the orders: number -> gems. Paid = the player has agreed.
@@ -309,8 +340,8 @@ func _purchase(body: Dictionary) -> Dictionary:
 	var repeat := wallet_refs.has("buy:" + proof)
 	var gems := 0 if repeat else int(proof.get_slice(":", 0))
 	wallet_refs["buy:" + proof] = true
-	wallet["gems"] = int(wallet["gems"]) + gems
-	return {"wallet": wallet.duplicate(true), "gems": gems, "repeat": repeat}
+	var paid := _add_gems(wallet, gems)
+	return {"wallet": _wallet_out(wallet), "gems": gems - paid, "owed_paid": paid, "repeat": repeat}
 
 
 func _wallet_apply(body: Dictionary) -> Dictionary:
@@ -319,17 +350,19 @@ func _wallet_apply(body: Dictionary) -> Dictionary:
 	if ref == "":
 		return {"error": "bad_wallet"}
 	if wallet_refs.has(ref):
-		return {"wallet": wallet.duplicate(true), "repeat": true}
+		return {"wallet": _wallet_out(wallet), "repeat": true}
 	var tokens := int(wallet["tokens"]) + int(body.get("tokens", 0))
 	var gems := int(wallet["gems"]) + int(body.get("gems", 0))
 	if tokens < 0 or gems < 0:
-		return {"error": "not_enough", "wallet": wallet.duplicate(true)}
+		return {"error": "not_enough", "wallet": _wallet_out(wallet)}
 	wallet_refs[ref] = true
 	wallet["tokens"] = tokens
-	wallet["gems"] = gems
+	_add_gems(wallet, int(body.get("gems", 0)))
+	if body.get("reason") == "shop_buy" and int(body.get("gems", 0)) < 0:
+		wallet.get_or_add("gem_buys", []).append([body["own"][0], -int(body["gems"])])
 	for id: Variant in body.get("own", []):
 		if not wallet["owned"].has(id):
 			wallet["owned"].append(id)
 	if body.get("pass") is Dictionary:
 		wallet["pass"] = body["pass"]
-	return {"wallet": wallet.duplicate(true)}
+	return {"wallet": _wallet_out(wallet)}
