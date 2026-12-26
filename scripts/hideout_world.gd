@@ -48,6 +48,8 @@ var _prompt: UsePrompt
 var _up_prompt: UsePrompt   # (how to get up, while USE is talking to someone)
 var _use_button: Button
 var _menu_button: MenuHint
+var _test_button: Button   # (HELP TEST THE APP: AppTest)
+var _test_card: AppTest
 var _crosshair: Control
 var _click_hint: Label
 ## Touch controls for walking round, and the range's (the raid's controls, for the shooter).
@@ -293,7 +295,13 @@ func _build_hud() -> void:
 	LootUI.style_button(_use_button, 30, HudStyle.HAZARD)
 	_use_button.pressed.connect(use_station)
 	_hud.add_child(_use_button)
-	touch.blockers = [_menu_button, _use_button]
+	_test_button = AppTest.make_button(func() -> void: _test_card = AppTest.open(self))
+	_test_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_test_button.position = Vector2(-182, 80)
+	_test_button.visible = false
+	SafeArea.fit(_test_button)
+	_hud.add_child(_test_button)
+	touch.blockers = [_menu_button, _use_button, _test_button]
 	_cam_label = Label.new()
 	_cam_label.name = "FreeCamStatus"
 	_cam_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -322,7 +330,9 @@ func _process(delta: float) -> void:
 		walker.locked = true
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	touch.walking = not menu_open() and not in_range() and not decorating()
+	var asking := is_instance_valid(_test_card)
+	touch.walking = not menu_open() and not in_range() and not decorating() and not asking
+	_test_button.visible = AppTest.button_on() and not asking and not is_instance_valid(tutorial) and not free_cam.active
 	if decorating():
 		walker.locked = true
 		_prompt.visible = false
