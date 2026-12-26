@@ -4599,6 +4599,9 @@ func _section_hideout_world() -> void:
 	_check(hcrew.talk(chatty)[1] != said[1], "talk again: their next line")
 	walker.global_position += Vector3(5.0, 0.0, 0.0)
 	hcrew._process(0.1)
+	for m: Dictionary in hcrew.members:   # (again: one who had somewhere to go is back up on their way there)
+		if m.has("act") and not is_same(m, chatty):
+			(m["model"] as Node3D).position.y = -40.0
 	_check(hcrew.talking.is_empty() and hcrew.in_reach().is_empty(), "walk off and they get back to it")
 	var talk_box: TalkBox = world.talk_box
 	talk_box.say("Rook", "Hello.")
