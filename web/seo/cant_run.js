@@ -3,6 +3,12 @@
 		const wait = document.getElementById('bloxov-wait');
 		if (wait) wait.remove();
 	}
+	// (0.41.92) The game's files didn't arrive or it didn't start. Crawlers land here too: robots.txt keeps the files from them.
+	function bloxovDidntLoad(err) {
+		const why = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+		setStatusNotice("The game didn't load.\nCheck your connection, then reload the page."
+			+ (why ? '\n(' + why.replace(/^error:?\s*/i, '') + ')' : ''));
+	}
 	function bloxovCantRun(missing) {
 		console.warn('Bloxov needs: ' + missing.join('; '));
 		bloxovNotLoading();

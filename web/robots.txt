@@ -1,4 +1,9 @@
+# The game's own files: crawlers can't play, and fetching tens of MB made Google's test of the home page give up.
+# version.txt: a crawler that kept an old copy would send the page round again to "update" it.
 User-agent: *
 Allow: /
+Disallow: /*.pck
+Disallow: /*.wasm
+Disallow: /version.txt
 
 Sitemap: https://bloxov.com/sitemap.xml
