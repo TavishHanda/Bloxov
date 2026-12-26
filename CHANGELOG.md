@@ -13,6 +13,17 @@ For the phone apps only; nothing changes on the web or Steam. No net version cha
   Bloxov can be offered there. It's never saved or sent anywhere.
 - **Under 13s play solo raids only**: no account, online raids or gems. Everyone else plays as before.
 
+## 0.41.108 (Rubble and brick)
+The owner (2026-12-26): the brick ruins on Frontlines are "too square", their brick "a little weird", and the "gray fuzzy texture"
+and the debris round the houses look "so off compared to everything". They picked look C of four. **Net version 79** (hitboxes changed).
+- **All 37 ruins have their own broken shape:** high at the corner that still holds, stepping down brick by brick to a ragged end.
+  Each has its own tone, damp foot and soot; some keep old plaster or a boarded-up window (solid: nothing shoots through it).
+- **Rubble is real broken brick and stone:** heaps, fallen blocks and loose bricks instead of gray boxes, at the ruins and the 20 rubble piles.
+- **The gray fuzz is gone everywhere on Frontlines** (`rubble_core` repainted), and three stone houses' debris now breaks into stone.
+  The brick is repainted too: mixed firings, softer mortar.
+- Hitboxes follow the new shapes. Ruins stay where they were. Measured at the ruins: about 4% fewer shots blocked at standing height, 3% crouched.
+- Same draw calls (within 3) and triangles (within 1%) in the views measured.
+
 ## 0.41.107 (Not for sale)
 For store reasons (`docs/STORE_RULES.md`, "The owner's store decisions"). The owner (2026-12-26): nothing is sold on Google Play, and
 Bloxov isn't offered in the EEA or the UK there, or in the EU on the App Store, so that no store page shows a home address or phone.

@@ -1916,12 +1916,20 @@ def dress_openings(ctx, openings):
 
 
 def paint_rubble_core(rng):
-    """Broken concrete (round 8, owner: rubble more 3D/textured): grey with pale aggregate and dark pits."""
-    c = Canvas(64, 64, "steel")
-    c.noise(0, 0, 64, 64, ["steel_light", "concrete"], 0.18, rng)
-    c.noise(0, 0, 64, 64, ["iron", "iron_dark"], 0.1, rng)
-    c.noise(0, 0, 64, 64, ["sand"], 0.04, rng)
-    c.blotch(["iron"], 5, rng, size=(2, 4))
+    """Broken concrete: lumps of a few close warm greys with darker cracks between them, a stone showing here and there
+    (0.41.90, owner: the old one, single light and dark pixels all over, read as "gray fuzzy")."""
+    c = Canvas(64, 64, "rcore")
+    seeds = [(rng.randrange(64), rng.randrange(64), rng.choice(("rcore", "rcore", "rcore_light", "rcore_dark"))) for _ in range(95)]
+    for y in range(64):
+        for x in range(64):
+            near = sorted(((min(abs(x - sx), 64 - abs(x - sx)) + 1.3 * min(abs(y - sy), 64 - abs(y - sy)), col) for sx, sy, col in seeds),
+                          key=lambda d: d[0])
+            crack = near[1][0] - near[0][0] < 0.6 and near[0][1] != near[1][1]
+            c.put(x, y, "rcore_crack" if crack else near[0][1])
+    for _ in range(26):                                # pebbles in it
+        x, y, col = rng.randrange(64), rng.randrange(64), rng.choice(("rcore_stone", "rcore_dark", "rcore_light"))
+        for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1))[:rng.choice((2, 4, 4))]:
+            c.put((x + dx) % 64, (y + dy) % 64, col)
     return c
 
 
@@ -1933,7 +1941,18 @@ def _rubble_mats():
     ext = cfg.get("ext", "ext_block")      # (round 11, owner: rubble should match the building, not red brick)
     if callable(ext):
         ext = ext((0.0, 0.5, 0.0))
-    return (ext, ext, "rubble_core")
+    return (ext, ext, core_of(ext))
+
+
+def core_of(skin):
+    """What a wall of `skin` shows where it broke (0.41.90, owner: the debris "looks so off compared to everything"): red
+    brick breaks into bricks, stone into stones, the rest into concrete."""
+    skin = skin.partition("@")[0]
+    if skin in ("brick", "house_brick", "brick_civic"):
+        return "brick_core"
+    if "stone" in skin or "granite" in skin or skin in ("sandstone", "st_stock", "brick_tan", "brick_ochre"):
+        return "stone_core"
+    return "rubble_core"
 
 
 def rubble_chunk(b, at, size, rng, mats, yaw=None):
@@ -1943,18 +1962,20 @@ def rubble_chunk(b, at, size, rng, mats, yaw=None):
     yaw = rng.uniform(0, 90) if yaw is None else yaw
     pitch = rng.uniform(-20, 20)
     skin = rng.choice(mats)
+    core = mats[-1] if mats[-1].endswith("_core") else "rubble_core"
+    tile = 1.0 if core == "rubble_core" else 2.0
     if skin == "brick" or max(size) < 0.3:
         b.box(at, size, yaw=yaw, pitch=pitch, style=no_bottom(skin, 1.0))
         return
     b.box(at, size, yaw=yaw, pitch=pitch, style=lambda n, m, q: None if n[1] < -0.7 else
-          ((skin, uv_world(2.0)) if n[1] > 0.7 else ("rubble_core", uv_world(1.0))))
+          ((skin, uv_world(2.0)) if n[1] > 0.7 else (core, uv_world(tile))))
     if max(size[0], size[2]) < 0.5:
         return
     for _ in range(rng.randint(2, 3)):                                  # lumps stuck on: a ragged outline
         o = rot((rng.uniform(-0.4, 0.4) * size[0], 0, rng.uniform(-0.4, 0.4) * size[2]), yaw, 0)
         lw, lh, ld = size[0] * rng.uniform(0.3, 0.5), size[1] * rng.uniform(0.4, 0.8), size[2] * rng.uniform(0.3, 0.5)
         b.box((at[0] + o[0], at[1] + size[1] * rng.uniform(0.1, 0.4), at[2] + o[2]), (lw, lh, ld),
-              yaw=yaw + rng.uniform(-35, 35), pitch=rng.uniform(-25, 25), style=no_bottom("rubble_core", 1.0))
+              yaw=yaw + rng.uniform(-35, 35), pitch=rng.uniform(-25, 25), style=no_bottom(core, tile))
     if rng.random() < 0.5:                                              # rebar
         o = rot((size[0] * 0.45, 0, rng.uniform(-0.3, 0.3) * size[2]), yaw, 0)
         b.box((at[0] + o[0], at[1] + size[1] * 0.2, at[2] + o[2]), (0.5, 0.025, 0.025), yaw=yaw + rng.uniform(-30, 30),
@@ -1988,7 +2009,7 @@ def prop_rubble_heap(ctx, c, s, k):
                          rng, mats)
     for _ in range(10):                                                    # loose bricks round the foot
         o = rot((rng.uniform(-0.65, 0.65) * s[0], 0, rng.uniform(-0.65, 0.65) * s[2]), yaw, 0)
-        rubble_chunk(ctx.b, (c[0] + o[0], y0 + 0.04, c[2] + o[2]), (0.22, 0.07, 0.11), rng, (mats[0], "rubble_core"))
+        rubble_chunk(ctx.b, (c[0] + o[0], y0 + 0.04, c[2] + o[2]), (0.22, 0.07, 0.11), rng, (mats[0], mats[-1]))
 
 
 PROPS_EXTRA = {"rubble": prop_rubble, "rubble_heap": prop_rubble_heap}
@@ -2022,7 +2043,10 @@ def dress_blast(ctx, o, P, out, ns, a0, a1, lo, hi, rng):
                 return (ext, uv_world())
             if face_in:
                 return (int_mat, uv_world())
-            return (cfg.get("core", "brick"), uv_world(1.0))
+            core = cfg.get("core", "brick")
+            if core == "rubble_core" and core_of(ext) != core:          # (a stone wall snaps into stones)
+                return core_of(ext), uv_world(2.0)
+            return core, uv_world(1.0)
         c = P(a, y, 0.0)
         b.box(c, (la, h, t) if ns else (t, h, la), style=st)
     # Sides: a stack of lumps whose stick-out changes, so the edge is ragged.
@@ -2073,7 +2097,7 @@ def dress_blast(ctx, o, P, out, ns, a0, a1, lo, hi, rng):
                      rng, mats)
     for _ in range(14):
         a = rng.uniform(a0 - 0.3, a1 + 0.3)
-        rubble_chunk(b, P(a, lo + 0.035, -rng.uniform(0.3, 2.6)), (0.2, 0.06, 0.1), rng, (ext, "rubble_core"))
+        rubble_chunk(b, P(a, lo + 0.035, -rng.uniform(0.3, 2.6)), (0.2, 0.06, 0.1), rng, (ext, core_of(ext)))
     p0, p1 = P(a0 + 0.1, lo + 0.012, -0.25), P(a1 - 0.1, lo + 0.012, -2.2)
     b.box(((p0[0] + p1[0]) / 2, lo + 0.012, (p0[2] + p1[2]) / 2), (abs(p1[0] - p0[0]), 0.02, abs(p1[2] - p0[2])),
           style=no_bottom("concrete", 2.0))
@@ -4941,7 +4965,8 @@ def clear_collection(name):
 ATLAS_COLS, ATLAS_ROWS, ATLAS_CELL = 16, 16, 64
 ATLAS_ORDER = os.path.join(ROOT, "art_source", "textures", "kit_atlas.json")
 ATLAS_PNG = os.path.join(ROOT, "assets", "textures", "kit_atlas.png")
-NOT_IN_ATLAS = ("glass",)        # see-through: its own material
+NOT_IN_ATLAS = ("glass",         # see-through: its own material
+                "clinic_panel")  # a look the owner turned down: its cell is stone_core's now (0.41.90, the atlas was full)
 
 
 def atlas_cell(i):
@@ -5272,7 +5297,11 @@ PALETTE.update({
     "charcoal_dark": "2b2c2f", "paper_green": "62785f", "paper_green_dk": "536850", "paper_cream": "c4b48c",
     "paper_cream_dk": "ad9e78", "paper_blue": "77879a", "paper_blue_dk": "66758a", "wine": "6b2a2f",
     "wine_dark": "521f24", "teal": "2f6a69", "teal_dark": "235251",
-    "hbrick": "86584a", "hbrick_dark": "754c40", "hbrick_light": "906454", "hbrick_mortar": "9a9080",
+    "hbrick": "86584a", "hbrick_dark": "754c40", "hbrick_light": "906454", "hbrick_mortar": "857b6d", "hbrick_mortar_dk": "71675b",
+    "hbrick_brown": "7a5744", "hbrick_burnt": "644940", "hbrick_under": "6c463b",
+    "bcore_mortar": "8a7f70", "bcore_mortar_dk": "766c60", "bcore_pit": "4a3a34",
+    "score_mortar": "837d70", "score_pit": "605c53",
+    "rcore": "85817a", "rcore_light": "8d8981", "rcore_dark": "7c7871", "rcore_crack": "68645e", "rcore_stone": "a39c8c",
     "granite": "7b7a75", "granite_dark": "6c6b67", "granite_light": "85847e", "granite_joint": "56554f",
 })
 
@@ -5357,18 +5386,27 @@ def paint_house_ceiling(rng):
 
 
 def paint_house_brick(rng):
-    """The family's house: soft red-brown brick (0.25 x 0.08 m... drawn 0.5 x 0.25), pale mortar, a few burnt
-    headers, muted for the sun (owner: masonry, not flat render)."""
+    """Old soft red-brown brick (0.25 x 0.125 m), weathered (0.41.90, owner: the brick looked "a little weird": every brick
+    the same, in a bright even net of mortar): bricks of several firings, each with a darker underside, mortar close to
+    them and washed out in places, a few spalled or burnt."""
     c = Canvas(64, 64, "hbrick_mortar")
+    c.blotch(["hbrick_mortar_dk"], 26, rng, size=(3, 7))
     for row in range(16):
         off = 4 if row % 2 else 0
         for k in range(8):
-            col = rng.choice(("hbrick", "hbrick", "hbrick_dark", "hbrick_light"))
-            x0 = k * 8 + off + 1
+            col = rng.choice(("hbrick",) * 5 + ("hbrick_dark",) * 2 + ("hbrick_light",) * 2 + ("hbrick_brown",) * 2 + ("hbrick_burnt",))
+            x0, y0 = k * 8 + off + 1, row * 4 + 1
             for xx in range(x0, x0 + 7):
-                for yy in range(row * 4 + 1, row * 4 + 4):
+                for yy in range(y0, y0 + 3):
                     c.put(xx % 64, yy, col)
-    c.blotch(["hbrick_dark"], 8, rng, size=(2, 5))
+                if col != "hbrick_burnt" and rng.random() < 0.8:
+                    c.put(xx % 64, y0, "hbrick_under" if col != "hbrick_light" else "hbrick")
+            if rng.random() < 0.16:                    # a corner gone
+                c.put((x0 + rng.choice((0, 6))) % 64, y0 + rng.choice((0, 2)), "hbrick_mortar_dk")
+            if rng.random() < 0.05:                    # its face spalled off
+                for xx in range(x0 + 1, x0 + 1 + rng.randint(3, 5)):
+                    c.put(xx % 64, y0 + 1, "hbrick_light")
+                    c.put(xx % 64, y0 + 2, "hbrick_under")
     return c
 
 
