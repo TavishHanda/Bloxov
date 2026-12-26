@@ -3,7 +3,7 @@ extends Control
 ## Bottom-right ammo (0.8.4, "Ammo Can"): a gunmetal plate with the loaded count big on the left and, on the right,
 ## the magazine as a row of brass cartridges (spent ones are empty sockets) over the reserve. Low on rounds =
 ## yellow, empty = red. Reloading: the cartridges fill back up and a strip of tape says so.
-## Bottom right of the plate (0.41.60): three little bullets for the fire mode, 1 lit = one shot a click, all 3 = full auto.
+## Bottom right of the plate (0.41.61): three little bullets for the fire mode, 1 lit = one shot a click, all 3 = full auto.
 ## Unarmed: a smaller plate with the knife and "Unarmed".
 
 const PLATE_SIZE := Vector2(206, 50)
