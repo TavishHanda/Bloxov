@@ -24,6 +24,7 @@ size = Vector3(0.16, 0.16, 0.02)
 collision_layer = 4
 collision_mask = 151
 script = ExtResource("1_scav")
+keeps_off_stairs = true
 weapon_drop_chance = 0.15
 loadout = "deckhand"
 body_name = "Deckhand Body"
