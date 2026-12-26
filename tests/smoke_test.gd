@@ -4210,7 +4210,7 @@ func _section_hideout_world() -> void:
 	_check(world.menu_open(), "Tab opens the menu")
 	world._unhandled_input(tab)
 	_check(not world.menu_open(), "Tab again closes it")
-	# Escape (0.41.100, owner: "right now it takes you to the stash screen, which is a big no-no"): the game menu.
+	# Escape (0.41.102, owner: "right now it takes you to the stash screen, which is a big no-no"): the game menu.
 	var esc_key := InputEventAction.new()
 	esc_key.action = "ui_cancel"
 	esc_key.pressed = true
