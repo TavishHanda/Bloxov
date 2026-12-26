@@ -5,6 +5,10 @@ extends "res://scripts/player_base.gd"
 ## Emitted for every sound the player makes that enemies can hear (footsteps, landing).
 signal noise_made(pos: Vector3, radius: float)
 ## Energy drink (0.14.5): seconds left of its boost (stamina comes back twice as fast, sprinting uses half).
+## Where in a step the foot lands: where the gun is lowest (the arms trail the head by ArmBob.LAG).
+const FOOTFALL := PI / 2.0 + ArmBob.LAG
+## Standing still, the stride waits this far (radians) short of a footfall.
+const FIRST_STEP := 0.5
 var drink_boost_left := 0.0
 
 var _spawn_position: Vector3
@@ -21,7 +25,11 @@ var _fall_speed := 0.0
 ## Where we last stood on the floor (0.30.4): fall damage is measured from here, not from `_fall_speed`. Jolt
 ## sometimes flings a body that's wedged between two solids at a huge speed for a frame; that isn't a fall.
 var _last_floor_y := 0.0
-var _bob_time := 0.0
+## Where you are in your steps (radians, one step per PI) and the last footfall played.
+var _step_phase := 0.0
+var _footfall := -1
+## Your own footsteps played so far (the smoke test counts them).
+var steps_heard := 0
 ## How much the arms swing with your steps (0 standing to 1 moving) and how far into a sprint's swing (ArmBob).
 var arm_swing := 0.0
 var arm_sprint := 0.0
@@ -723,18 +731,31 @@ func _target_velocity(input_dir: Vector2) -> Vector3:
 
 ## Where you are in your stride: one step per PI (the camera dips and the arms swing to it).
 func step_phase() -> float:
-	return _bob_time * 0.5
+	return _step_phase
+
+
+## Meters per step for how you're moving now.
+func _step_length() -> float:
+	if is_prone:   # (prone sets is_crouching too: check it first)
+		return prone_step
+	if is_crouching:
+		return crouch_step
+	return sprint_step if _sprinting else walk_step
 
 
 ## Head bob, strafe lean, landing dip and sprint FOV.
 func _update_camera_motion(delta: float, shake: float) -> void:
 	var speed := horizontal_speed() if is_on_floor() else 0.0
-	_bob_time += delta * speed * (1.9 if _sprinting else 2.2)
+	_step_phase += delta * speed / _step_length() * PI
 	var bob_amount := (sprint_bob if _sprinting else walk_bob) * minf(speed / walk_speed, 1.0) * (1.0 - 0.7 * gun.aim)
 	arm_swing = lerpf(arm_swing, minf(speed / walk_speed, 1.0), minf(delta * 8.0, 1.0))
 	arm_sprint = move_toward(arm_sprint, 1.0 if _sprinting else 0.0, delta * 5.0)
+	# Stood still with the arms at rest: wait just short of a footfall, so the first step comes soon after setting off.
+	if is_on_floor() and speed < 0.5 and arm_swing < 0.05:
+		_step_phase = FOOTFALL - FIRST_STEP
+		_footfall = -1
 	_landing_dip = lerpf(_landing_dip, 0.0, minf(delta * 8.0, 1.0))
-	var bob := Vector3(cos(_bob_time * 0.5) * bob_amount * 0.6, -absf(sin(_bob_time * 0.5)) * bob_amount - _landing_dip, 0.0)
+	var bob := Vector3(cos(_step_phase) * bob_amount * 0.6, -absf(sin(_step_phase)) * bob_amount - _landing_dip, 0.0)
 	if _climbing != null:
 		# On a ladder (0.32.1): the body rocks side to side and dips with each pull, two rungs a pull.
 		var pull := _climb_phase / (Ladder.RUNG_GAP * 2.0) * PI
@@ -814,27 +835,31 @@ func _update_stamina(delta: float) -> void:
 
 func _update_footsteps(delta: float) -> void:
 	var speed := horizontal_speed()
+	# Your own step sounds when the gun is at the bottom of its swing (0.41.93: on the same beat as what you see).
+	var footfall := floori((_step_phase - FOOTFALL) / PI)
+	var landed := footfall > _footfall
+	_footfall = footfall
 	if not is_on_floor() or speed < 0.5:
 		_stride_left = minf(_stride_left, 0.3)
 		return
+	if landed:
+		steps_heard += 1
+		_play_step(-18.0 if is_prone else (-16.0 if is_crouching else (-4.0 if _sprinting else -9.0)))
+	# What others pick up keeps its own spacing: how often and how far the AI hears you is unchanged.
 	_stride_left -= speed * delta
 	if _stride_left > 0.0:
 		return
 	if is_prone:   # (prone sets is_crouching too: check it first)
 		_stride_left = prone_stride
-		_play_step(-18.0)
 		_make_noise(prone_noise)
 	elif is_crouching:
 		_stride_left = crouch_stride
-		_play_step(-16.0)
 		_make_noise(crouch_noise)
 	elif _sprinting:
 		_stride_left = sprint_stride
-		_play_step(-4.0)
 		_make_noise(sprint_noise)
 	else:
 		_stride_left = walk_stride
-		_play_step(-9.0)
 		_make_noise(walk_noise)
 
 

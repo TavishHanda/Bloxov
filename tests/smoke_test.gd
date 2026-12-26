@@ -745,6 +745,20 @@ func _section_stealth() -> void:
 	Input.action_press("move_forward")
 	await create_timer(1.5).timeout
 	_check(not noises.is_empty() and noises.max() == player.walk_noise, "walking footsteps make noise (%d steps)" % noises.size())
+	# 0.41.93: your own step plays as the gun hits the bottom of its swing, one swing per step.
+	var heard: int = player.steps_heard
+	var off := 0.0
+	var moved := 0.0
+	for i in 90:
+		var before: int = player.steps_heard
+		var last := player.global_position
+		await physics_frame
+		moved += Vector2(player.global_position.x - last.x, player.global_position.z - last.z).length()
+		if player.steps_heard > before:
+			off = maxf(off, fposmod(player.step_phase() - player.FOOTFALL, PI))
+	heard = player.steps_heard - heard
+	_check(absi(heard - roundi(moved / player.walk_step)) <= 1 and off < 0.4,
+		"one footstep per swing of the gun, on its low point (%d steps in %.1f m, %.2f late)" % [heard, moved, off])
 	noises.clear()
 	player.set_crouching(true)
 	await create_timer(1.5).timeout
