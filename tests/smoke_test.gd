@@ -4390,6 +4390,8 @@ func _section_hideout_world() -> void:
 	chat_model.rotation.y = war_act["turn"]
 	walker.global_position = chat_model.global_position + Vector3(1.6, 0.0, 0.0)
 	walker.rotation.y = PI / 2.0   # (facing -x: at them)
+	for i in 20:   # (0.41.56: up from wherever chance had them, lying down or sat, before you look at them)
+		hcrew._pose(chatty, 0.1)
 	var found := hcrew.in_reach()
 	var wait_before := float(chatty["wait"])
 	var said := hcrew.talk(chatty)
