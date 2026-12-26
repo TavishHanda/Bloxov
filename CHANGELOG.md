@@ -16,6 +16,13 @@ The owner (2026-12-25): new players "start with the bare bones and it looks so u
 - **A one-time gift for players who had just started:** a PvE save with 10 raids or fewer (and no expedition) gets all
   of the above added to its stash the next time the game opens, with a card saying so.
 
+## 0.41.65 (Kit check)
+The owner (2026-12-25): warn players going in without ammo or the bare essentials, and have the free kit take you to the
+map screen first. No net version change.
+- **MISSING GEAR warning:** before a solo raid or queueing, it lists what you lack (a gun, spare ammo for it, something to
+  heal with, a backpack). GO ANYWAY still goes. In a party, members get a short message when the leader queues.
+- **RAID WITH FREE KIT opens the war table,** so you pick your map before the raid starts.
+
 ## 0.41.64 (Street sweeper)
 The owner (2026-12-25), on Frontlines: "little leaves or something that you're trying to add... they just look like gray,
 white, like rectangles". They were loose paper. No net version change.

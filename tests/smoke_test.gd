@@ -5090,9 +5090,19 @@ func _section_hideout() -> void:
 	_check(not hideout.gear_warning.visible and started[0] == 1, "GO ANYWAY starts it anyway")
 	hideout.check_gear(func() -> void: started[0] += 1)
 	(hideout.gear_warning.get_node("Margin/Column/Buttons/Back") as Button).pressed.emit()
+	# (0.41.65, owner) Carrying something but missing essentials: the warning names them. A full kit goes straight on.
 	hideout_inv.add("bandage", 1)
 	hideout.check_gear(func() -> void: started[0] += 10)
-	_check(not hideout.gear_warning.visible and started[0] == 11, "BACK starts nothing; carrying anything at all, no warning")
+	var lacking := (hideout.gear_warning.get_node("Margin/Column/Text") as Label).text
+	_check(hideout.gear_warning.visible and started[0] == 1 and lacking.contains("No gun") and lacking.contains("No backpack")
+		and not lacking.contains("heal"), "a bandage alone: told there's no gun and no backpack")
+	hideout.close_gear_warning()
+	hideout_inv.equip("secondary", ItemStack.new("pistol"))
+	_check("No ammo for your %s" % ItemDB.display_name("pistol") in hideout.missing_essentials(), "a gun with no rounds is named")
+	hideout_inv.equip("backpack", ItemStack.new("backpack_small"))
+	hideout_inv.add("pistol_ammo", 12)
+	hideout.check_gear(func() -> void: started[0] += 10)
+	_check(not hideout.gear_warning.visible and started[0] == 11, "with a gun, rounds, a bandage and a backpack, no warning")
 	# (0.25.20, owner) START RAID asks "are you sure?" first; BACK starts nothing, START RAID starts it.
 	var ask: Node = hideout.gear_warning.get_node("Margin/Column")
 	hideout.confirm_raid(func() -> void: started[0] += 100)
@@ -5120,6 +5130,9 @@ func _section_hideout() -> void:
 	(ask.get_node("Buttons/Go") as Button).pressed.emit()
 	_check(not hideout.gear_warning.visible and started[0] == 111, "pressing START RAID on the ask starts it")
 	hideout_inv.take("bandage", 1)
+	hideout_inv.take("pistol_ammo", 12)
+	hideout_inv.unequip("secondary")
+	hideout_inv.unequip("backpack")
 	hideout.confirm_raid(func() -> void: started[0] += 1000)
 	_check((ask.get_node("Title") as Label).text == "NO GEAR" and started[0] == 111, "with nothing on you, START RAID asks NO GEAR instead")
 	hideout.close_gear_warning()
@@ -5141,6 +5154,9 @@ func _section_hideout() -> void:
 	hideout.start_with_free_kit()
 	_check(hideout_inv.equipped("secondary") != null and Network.main.is_client() and hideout.is_inside_tree(),
 		"online, the free kit goes on you and you stay online in the hideout to queue")
+	_check(hideout.map_select.visible, "the free kit brings up the war table to pick the map (0.41.65)")
+	_check(hideout.missing_essentials().is_empty(), "the free kit is a complete kit")
+	hideout.map_select.close()
 	Network.main.mode = old_mode
 	hideout._refresh()
 	hideout.save_now()
