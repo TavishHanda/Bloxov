@@ -1,6 +1,6 @@
 class_name UseAim
 extends RefCounted
-## What USE picks in the hideout when several things are close together (0.41.52, owner: talking to people "versus sitting
+## What USE picks in the hideout when several things are close together (0.41.55, owner: talking to people "versus sitting
 ## down, like the hitboxes on those"): the thing you look at most directly. Each thing in reach is a line with a
 ## thickness (a person from low to head, a seat, a station), and the one your view passes closest to wins.
 

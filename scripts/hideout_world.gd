@@ -536,7 +536,7 @@ func menu_open() -> bool:
 	return _menu_up
 
 
-## The menu coming up over the hideout and going away again (0.41.52, owner): fades in while it slides up, and back.
+## The menu coming up over the hideout and going away again (0.41.55, owner): fades in while it slides up, and back.
 ## Looks only: it takes clicks from the first frame, and closing it you walk at once. Never in a raid (its bag is
 ## LootUI alone).
 func _move_menu(delta: float) -> void:
