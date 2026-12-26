@@ -3,7 +3,7 @@
 #   tools/build_phone.sh apk   a test build for Android phones: installs next to a store version (its own app id)
 #   tools/build_phone.sh aab   the file Google Play takes. Nothing is sold in it (the owner's rule: docs/STORE_RULES.md)
 #   tools/build_phone.sh ios   the Xcode project (any computer); compiling it needs a Mac with Xcode
-# The app's version number comes from project.godot, and its build number from that: 0.41.81 -> 4181.
+# The app's version number comes from project.godot, and its build number from that: 0.41.81 -> 41081.
 #
 # apk and aab need the Android SDK and Java 17+ set in Godot's editor settings, and a key to sign with:
 #   ANDROID_KEYSTORE (file), ANDROID_KEYSTORE_USER, ANDROID_KEYSTORE_PASSWORD
@@ -14,8 +14,8 @@ what="${1:?apk, aab or ios}"
 godot="${GODOT:-godot}"
 version=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
 IFS=. read -r major minor patch <<< "$version"
-code=$((major * 1000000 + minor * 100 + patch))
-[ "$patch" -lt 100 ] || { echo "The build number has room for 99 updates in a phase: change it here first." >&2; exit 1; }
+code=$((major * 1000000 + minor * 1000 + patch))
+[ "$patch" -lt 1000 ] || { echo "The build number has room for 999 updates in a phase: change it here first." >&2; exit 1; }
 
 # (ANDROID_ARCH=x86_64: for the emulator on a computer.)
 arch="${ANDROID_ARCH:-arm64-v8a}"
