@@ -14,6 +14,7 @@ to end either".
   longer, so every walk takes as long as before.
 - **Your room and the crew's rooms are wider,** and so is the corridor between them.
 - **Invisible walls are gone:** where each hall starts, a wall you couldn't see stuck out up to 1.4 m.
+- Fixed an error in the log when someone near a sliding door had just left the hideout (since 0.41.46).
 
 ## 0.41.58 (Pick your war)
 The owner (2026-12-25), on the Steam version: "give you an option to pick PvE or PvP". No net version change.

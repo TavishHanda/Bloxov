@@ -135,7 +135,7 @@ func _physics_process(delta: float) -> void:
 	if _mover_age <= 0:
 		_movers = get_tree().get_nodes_in_group(Reacts.MOVER) + get_tree().get_nodes_in_group(PEOPLE)
 		_mover_age = MOVER_REFRESH
-	var movers := _movers.filter(func(n: Node) -> bool: return is_instance_valid(n))
+	var movers := _movers.filter(is_instance_valid)   # (no typed lambda: someone freed since the lookup can't be passed as a Node)
 	for i in amount.size():
 		var near := false
 		var at := to_global(_middles[i])
