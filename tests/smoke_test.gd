@@ -3345,6 +3345,18 @@ func _section_profile() -> void:
 	Profile._loaded = false
 	Profile.load_profile()
 	_check(Profile.money == money_before, "back to the test's own save")
+	# (0.41.85) A save is written beside the old one and swapped in: a crash halfway leaves the old save whole.
+	Profile.save_profile()
+	_check(not FileAccess.file_exists(Profile.NEW_PATH) and JSON.parse_string(FileAccess.get_file_as_string(Profile.PATH)) is Dictionary,
+		"a save is swapped in whole, nothing left beside it")
+	file = FileAccess.open(Profile.NEW_PATH, FileAccess.WRITE)
+	file.store_string("{\"money\": 9")
+	file.close()
+	_check(int(JSON.parse_string(Profile._read_file())["money"]) == money_before, "a save cut off halfway is never the one that's read")
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(Profile.PATH), ProjectSettings.globalize_path(Profile.NEW_PATH))
+	_check(int(JSON.parse_string(Profile._read_file())["money"]) == money_before, "a save that was written but not yet swapped in is still found")
+	Profile.save_profile()
+	_check(FileAccess.file_exists(Profile.PATH) and not FileAccess.file_exists(Profile.NEW_PATH), "the next save puts it back in place")
 	# (0.17.5) One tab plays (TabLock); off the web nothing is shared, so the game always owns its saves.
 	_check(TabLock.owns(), "off the web the game always plays and saves")
 	# Web keeps a second copy in localStorage: loading takes whichever copy was saved last.
@@ -3616,6 +3628,12 @@ func _section_hideout_world() -> void:
 	TouchInput.set_active(false)
 	await _frames(2)
 	_check(Input.emulate_mouse_from_touch, "touch off: back to normal clicks")
+	# The mouse turns you by its real distance, like in a raid, whatever the window's size (0.41.85; `relative` shrinks with it).
+	var hmouse := InputEventMouseMotion.new()
+	hmouse.relative = Vector2(50, 0)
+	hmouse.screen_relative = Vector2(100, 0)
+	_check(is_equal_approx(HideoutWalker.mouse_turn(hmouse).x, 100.0 * player.mouse_sensitivity * GameSettings.sensitivity),
+		"the mouse turns you as far in the hideout as in a raid")
 	walker.global_position = spawn
 	walker.velocity = Vector3.ZERO
 	for i in 10:
@@ -17183,7 +17201,7 @@ func _section_touch() -> void:
 		and not touch.button_shown("jump"), "the touch layout saves (moved, resized, hidden)")
 	_check(GameSettings.from_text(GameSettings.save_text()).get_value("touch", "layout", "") == saved, "the layout is in the settings")
 	TouchInput.layout = {}
-	# A phone's notch (0.41.85): the edges move in, the middle stays, and all of it goes back.
+	# A phone's notch (0.41.86): the edges move in, the middle stays, and all of it goes back.
 	var phone := Rect2i(0, 0, 2556, 1179)
 	_check(is_equal_approx(SafeArea.side_for(Rect2i(177, 0, 2202, 1116), phone, 1561.0), 109.0)
 		and SafeArea.side_for(phone, phone, 1561.0) == 0.0 and SafeArea.side_for(Rect2i(), phone, 1561.0) == 0.0,

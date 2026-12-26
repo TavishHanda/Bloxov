@@ -1,6 +1,6 @@
 class_name SafeArea
 extends Node
-## Keeps buttons and readouts clear of a phone's camera notch and rounded corners (0.41.85). `side` is how far to stay
+## Keeps buttons and readouts clear of a phone's camera notch and rounded corners (0.41.86). `side` is how far to stay
 ## in from the left and right edges, in the game's own pixels: 0 everywhere but the phone apps. The same on both sides,
 ## so nothing moves when the phone is turned round. Pictures and full-screen drawing still reach the edges.
 
