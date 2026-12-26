@@ -38,6 +38,7 @@ func _dress() -> void:
 	offset_right = -12
 	offset_top = 12
 	offset_bottom = 12 + custom_minimum_size.y
+	SafeArea.fit(self)
 	if _touch:
 		LootUI.style_button(self, 30, HudStyle.HAZARD)
 	else:

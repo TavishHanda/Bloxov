@@ -28,9 +28,22 @@ or `server/migrations/0003_wallet.sql`. The owner's plan: project file `money/pl
 
 ## Not built yet
 - Real gem sales: Steam Microtransactions (needs Bloxov's own Steam app, after the fee), Xsolla on the web (owner chose
-  it 2026-12-08: it's the merchant of record and handles sales tax), Apple / Google billing on phones. Each goes in as
-  a server-checked purchase that credits gems through `walletApply` with the provider's transaction id as the `ref`,
-  plus refund reversals.
+  it 2026-12-08: it's the merchant of record and handles sales tax). Each goes in as a server-checked purchase like the
+  phone ones below (a store class in `server/src/purchases.js`, with `check` and `refunded`).
+
+## Phone purchases (built 2026-12, switched off)
+- **How it goes:** `PhoneStore` (`scripts/phone_store.gd`, on the root in store builds) opens the store's own sheet, then sends the
+  store's proof with `Network.account("gems_buy", {store, proof})`. The Stash API checks it (`server/src/purchases.js`: Apple's
+  signature against Apple's root certificate; Google's token by asking Google) and adds the gems once per purchase (table
+  `purchases`). Only then is the purchase finished at the store, so a crash or a lost connection never loses paid gems.
+- A purchase carries the account id it was made for (`buyer`, sent with the wallet) and is refused for any other account.
+- **Prices** shown in the phone app are the store's, in the player's own money. Product ids: `gems_500`, `gems_1100`, `gems_2400`,
+  `gems_6500` in both stores (consumable / one-time product), the same packs as `WalletRules.GEM_PACKS`.
+- **Refunds** (looked for every 6 hours) take the gems back; ones already spent are owed and come off the next gems they buy, and
+  what they bought stays. PROPOSED, the owner hasn't decided this yet.
+- Test purchases (Apple's sandbox and TestFlight, Google's licence testers) give real gems and are marked `test`: Apple's
+  reviewers buy that way on the live server.
+- **To switch on:** the products in both stores, the settings at the top of `purchases.js` on the phone server, `PhoneStore.ON`.
 
 ## Skins (0.40.14)
 - Rarity and prices in `WalletRules.RARITY`, the shop in `WalletRules.SHOP` (id `skin:<character>/<skin>`). The first

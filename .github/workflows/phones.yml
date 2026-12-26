@@ -11,6 +11,9 @@ on:
       - ".github/workflows/phones.yml"
       - "tools/build_phone.sh"
       - "tools/phone_emulator.sh"
+      - "tools/get_play_billing.sh"
+      - "tools/ios_store/**"
+      - "scripts/phone_store.gd"
       - "scripts/phone_app.gd"
       - "export_presets.cfg"
 
@@ -25,7 +28,22 @@ env:
   GODOT_VERSION: 4.7.2
 
 jobs:
+  # The App Store part of the iPhone app (tools/ios_store/): Swift, so it's made on a Mac and handed to the export.
+  apple-store:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: tools/ios_store/build.sh
+      - run: tar czf apple-store.tgz addons/BloxovStore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apple-store
+          path: apple-store.tgz
+          retention-days: 3
+
   export:
+    needs: apple-store
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -62,8 +80,14 @@ jobs:
           keytool -genkeypair -keystore "$ANDROID_KEYSTORE" -alias ci -storepass "$ANDROID_KEYSTORE_PASSWORD" \
             -keypass "$ANDROID_KEYSTORE_PASSWORD" -keyalg RSA -keysize 2048 -validity 30 -dname "CN=CI"
           tools/build_phone.sh apk
+      - name: The App Store part answers scripts (with a stand-in for the store)
+        run: tools/ios_store/build.sh test
+      - uses: actions/download-artifact@v4
+        with:
+          name: apple-store
       - name: iPhone Xcode project
         run: |
+          tar xzf apple-store.tgz
           tools/build_phone.sh ios
           tar czf ios.tgz -C build ios
       - uses: actions/upload-artifact@v4
@@ -78,6 +102,50 @@ jobs:
           path: ios.tgz
           retention-days: 3
           compression-level: 0
+
+  # The file Google Play takes, with Google's purchases in it. Signed with a key made for this run, so it can't be uploaded.
+  android-store:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install Godot and the Android export template
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q godot.zip && sudo mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
+          tpl_dir="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$tpl_dir"
+          unzip -qj templates.tpz 'templates/android*' templates/version.txt -d "$tpl_dir"
+          rm godot.zip templates.tpz
+      - name: Import
+        run: |
+          godot --headless --import > import.log 2>&1 || (tail -50 import.log; exit 1)
+          settings="$HOME/.config/godot/editor_settings-4.7.tres"
+          mkdir -p "$(dirname "$settings")"
+          [ -f "$settings" ] || printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\n' > "$settings"
+          sed -i '/^export\/android/d' "$settings"
+          printf 'export/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" >> "$settings"
+      - name: Build it
+        env:
+          ANDROID_KEYSTORE: /tmp/ci.keystore
+          ANDROID_KEYSTORE_USER: ci
+          ANDROID_KEYSTORE_PASSWORD: only-for-this-run
+        run: |
+          keytool -genkeypair -keystore "$ANDROID_KEYSTORE" -alias ci -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -keypass "$ANDROID_KEYSTORE_PASSWORD" -keyalg RSA -keysize 2048 -validity 30 -dname "CN=CI"
+          tools/build_phone.sh aab 2>&1 | tail -40
+          aab=$(ls build/android/*.aab)
+          jarsigner -verify "$aab" | head -3
+          # Google's plugin, its Billing Library and the store's own app id must be in it.
+          unzip -p "$aab" 'base/dex/*.dex' | grep -aq GodotGooglePlayBilling
+          unzip -p "$aab" base/manifest/AndroidManifest.xml | grep -aq com.android.vending.BILLING
+          unzip -p "$aab" base/manifest/AndroidManifest.xml | grep -aq com.bloxov.game
 
   android:
     needs: export

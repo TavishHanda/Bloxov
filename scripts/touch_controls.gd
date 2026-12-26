@@ -132,7 +132,7 @@ func _exit_tree() -> void:
 ## Where button `id` is now (centre, px) and how big (radius, px).
 func button_center(id: String) -> Vector2:
 	var spot: Dictionary = TouchInput.layout.get(id, BUTTONS[id])
-	return Vector2(size.x * float(spot["x"]), size.y * float(spot["y"]))
+	return Vector2(SafeArea.across(float(spot["x"]), size.x), size.y * float(spot["y"]))
 
 
 func button_radius(id: String) -> float:
@@ -203,7 +203,7 @@ func hud_hidden() -> bool:
 
 func _set_spot(id: String, center: Vector2) -> void:
 	var spot: Dictionary = (TouchInput.layout.get(id, {}) as Dictionary).duplicate()
-	spot["x"] = clampf(center.x / maxf(size.x, 1.0), 0.02, 0.98)
+	spot["x"] = clampf(SafeArea.along(center.x, size.x), 0.02, 0.98)
 	spot["y"] = clampf(center.y / maxf(size.y, 1.0), 0.04, 0.96)
 	spot["scale"] = spot.get("scale", 1.0)
 	spot["hidden"] = spot.get("hidden", false)
@@ -646,7 +646,7 @@ func _draw() -> void:
 	# The stick: a faint ring where it rests, the real one under the thumb.
 	if not editing:
 		var holding := _fingers.values().has("stick")
-		var base := _stick_origin if holding else Vector2(size.x * 0.14, size.y * 0.7)
+		var base := _stick_origin if holding else Vector2(SafeArea.across(0.14, size.x), size.y * 0.7)
 		var reach := STICK_RADIUS * _boost
 		draw_arc(base, reach, 0.0, TAU, 40, Color(HudStyle.INK, 0.35 if holding else 0.15), 3.0)
 		var knob := base + _stick * reach if holding else base

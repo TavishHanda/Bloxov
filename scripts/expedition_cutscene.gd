@@ -630,6 +630,7 @@ func _build_overlay() -> void:
 	_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_hint.offset_right = -28.0
 	_hint.offset_bottom = -18.0
+	SafeArea.fit(_hint)
 	_hint.modulate.a = 0.0
 	HudStyle.style_label(_hint, 18)
 	layer.add_child(_hint)

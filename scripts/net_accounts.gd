@@ -149,6 +149,9 @@ func handle(peer: int, action: String, fields: Dictionary) -> void:
 		"wallet", "pass_buy", "pass_claim", "shop_buy", "stash_gems", "test_gems":
 			_wallet_action(peer, action, fields)
 			return
+		"gems_buy":
+			_gems_buy(peer, fields)
+			return
 		_:
 			return
 	# Sent there a moment ago and back here: that server has just gone down. Its raid is lost once it's back or given up
@@ -633,7 +636,8 @@ func _tester(record: Dictionary) -> bool:
 func _send_wallet(record: Dictionary, action: String, extra := {}) -> void:
 	var peer: int = by_account.get(record["account_id"], 0)
 	if peer != 0 and by_peer.get(peer) == record:
-		var data := {"wallet": record["wallet"], "test": _tester(record)}
+		# (`buyer`: a phone store purchase carries it, so it can only go to this account: PhoneStore)
+		var data := {"wallet": record["wallet"], "test": _tester(record), "buyer": record["account_id"]}
 		data.merge(extra)
 		_answer(peer, action, data)
 
@@ -740,6 +744,31 @@ func _wallet_action(peer: int, action: String, fields: Dictionary) -> void:
 	if not change["own"].is_empty():
 		net.recheck_look(peer)   # (a skin they now own can be worn)
 	_send_wallet(record, action, {"money": money})
+	_flush_pass_xp(record)
+
+
+## Gems bought in a phone store: `store` and its `proof` go to the Stash API, which asks the store and adds the gems once
+## (server/src/purchases.js). Also during a raid: they've paid, and the store waits for the answer.
+func _gems_buy(peer: int, fields: Dictionary) -> void:
+	var record: Dictionary = by_peer.get(peer, {})
+	if record.is_empty():
+		return
+	if not record["wallet_ready"] or record["wallet_busy"]:
+		_answer(peer, "gems_buy", {"error": "busy"})
+		return
+	record["wallet_busy"] = true
+	var reply: Dictionary = await api.request("purchase", {"account_id": record["account_id"],
+		"store": str(fields.get("store", "")).left(16), "proof": str(fields.get("proof", "")).left(20000)})
+	record["wallet_busy"] = false
+	if reply.get("wallet") is Dictionary:
+		record["wallet"] = WalletRules.clean(reply["wallet"])
+	if reply.has("error"):
+		net._log("%s: gem purchase refused (%s)" % [record["username"], reply["error"]])
+		_send_wallet(record, "gems_buy", {"error": reply["error"]})
+		return
+	var gems := int(reply.get("gems", 0))
+	net._log("%s: bought %d gems" % [record["username"], gems])
+	_send_wallet(record, "gems_buy", {"gems": gems, "owed_paid": int(reply.get("owed_paid", 0))})
 	_flush_pass_xp(record)
 
 

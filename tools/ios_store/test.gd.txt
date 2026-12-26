@@ -1,0 +1,16 @@
+extends SceneTree
+## tools/ios_store/build.sh test: texts go through BloxovStoreKit and come back whole.
+
+
+func _initialize() -> void:
+	var store: Object = ClassDB.instantiate("BloxovStoreKit")
+	var good: bool = store.answer() == ""
+	for text: String in ["{\"do\":\"start\"}", "", "CA$13.99 £ € ¥ 円 😀", "x".repeat(20000)]:
+		for n in 200:
+			store.ask(text)
+			good = good and store.answer() == text and store.answer() == ""
+			store.call("ask", text)
+			good = good and store.call("answer") == text
+	store.free()
+	print("STORE BRIDGE: ", "OK" if good else "BROKEN")
+	quit()

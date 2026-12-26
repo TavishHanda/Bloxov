@@ -308,6 +308,7 @@ func _build_ui() -> void:
 	version.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	version.offset_right = -12
 	version.offset_bottom = -8
+	SafeArea.fit(version)
 	_ui.add_child(version)
 	# A page for options, privacy and credits, on the right.
 	_page = PanelContainer.new()
@@ -318,6 +319,7 @@ func _build_ui() -> void:
 	_page.offset_top = 50
 	_page.offset_right = -80
 	_page.offset_bottom = -50
+	SafeArea.fit(_page)
 	_page.visible = false
 	_ui.add_child(_page)
 	var page_margin := MarginContainer.new()

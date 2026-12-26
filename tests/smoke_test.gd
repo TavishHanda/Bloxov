@@ -7755,6 +7755,7 @@ func _section_wallet() -> void:
 	receipt.queue_free()
 	shop.queue_free()
 	stand_in.free()
+	await _phone_purchases(server, a, fake, account)
 	a.go_offline()
 	await _until(func() -> bool: return server.matchmaker.players.is_empty())
 	_check(a.wallet.is_empty(), "going offline forgets the wallet")
@@ -17203,6 +17204,31 @@ func _section_touch() -> void:
 		and not touch.button_shown("jump"), "the touch layout saves (moved, resized, hidden)")
 	_check(GameSettings.from_text(GameSettings.save_text()).get_value("touch", "layout", "") == saved, "the layout is in the settings")
 	TouchInput.layout = {}
+	# A phone's notch (0.41.86): the edges move in, the middle stays, and all of it goes back.
+	var phone := Rect2i(0, 0, 2556, 1179)
+	_check(is_equal_approx(SafeArea.side_for(Rect2i(177, 0, 2202, 1116), phone, 1561.0), 109.0)
+		and SafeArea.side_for(phone, phone, 1561.0) == 0.0 and SafeArea.side_for(Rect2i(), phone, 1561.0) == 0.0,
+		"the notch is measured in the game's pixels, and no notch is 0")
+	var hud := touch.hud
+	var before := {}
+	for part: Control in [hud.health_hud, hud.ammo_hud, hud.kill_feed, hud.hotbar]:
+		before[part] = part.offset_left
+	var fire_x := touch.button_center("fire").x
+	SafeArea.set_side(100.0)
+	_check(hud.health_hud.offset_left == before[hud.health_hud] + 100.0 and hud.ammo_hud.offset_left == before[hud.ammo_hud] - 100.0
+		and hud.kill_feed.offset_left == before[hud.kill_feed] + 100.0 and hud.hotbar.offset_left == before[hud.hotbar],
+		"the HUD's corners stay clear of a notch")
+	var clear := true
+	for id: String in TouchControls.BUTTONS:
+		var at := touch.button_center(id).x
+		clear = clear and at > 100.0 and at < touch.size.x - 100.0
+	_check(clear and touch.button_center("fire").x < fire_x, "every touch button stays clear of a notch")
+	touch._set_spot("fire", Vector2(400, 300))
+	_check(touch.button_center("fire").distance_to(Vector2(400, 300)) < 1.0, "a button moved on a phone with a notch stays where it was put")
+	TouchInput.layout = {}
+	SafeArea.set_side(0.0)
+	_check(hud.health_hud.offset_left == before[hud.health_hud] and is_equal_approx(touch.button_center("fire").x, fire_x),
+		"without a notch everything is where it was")
 	# A real mouse click: back to mouse and keyboard.
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
@@ -17681,5 +17707,136 @@ func _confirm_buy(card: PurchaseCard) -> void:
 
 
 ## The hideout menu as far as the SHOP needs it.
+## Gems bought in the phone app (PhoneStore), with a stand-in for Google's plugin, through the server to the wallet.
+func _phone_purchases(server: Net, client: Net, fake: FakeStash, account: String) -> void:
+	var listed := FileAccess.get_file_as_string("res://server/src/purchases.js")
+	_check(WalletRules.GEM_PACKS.all(func(pack: Array) -> bool:
+		return listed.contains("%s: %d," % [PhoneStore.product_id(pack[0]), pack[0]]) or listed.contains("%s: %d }" % [PhoneStore.product_id(pack[0]), pack[0]])),
+		"the server sells the same gem packs as the shop shows")
+	_check(not PhoneStore.ON and PhoneStore.instance == null, "nothing is sold in the phone apps yet")
+	var was := Network.main
+	Network.main = client
+	var google := GooglePlayStandIn.new()
+	var store := PhoneStore.new()
+	store._start_android(google)
+	PhoneStore.instance = store
+	root.add_child(store)
+	var ends: Array = []
+	store.finished.connect(func(gems: int, error: String) -> void: ends.append([gems, error]))
+	google.emit_signal("connected")
+	_check(store.prices.get("gems_1100") == "CA$13.99" and not store.ready_to_buy(), "the packs have the store's own prices, and wait for an account")
+	client.account("wallet", {})
+	await _until(func() -> bool: return store.ready_to_buy())
+	var shop_menu := ShopStandIn.new()
+	root.add_child(shop_menu.purchase)
+	var shop := ShopScreen.new(shop_menu)
+	root.add_child(shop)
+	shop.open("gems")
+	var button := shop.find_child("Pack1100", true, false) as Button
+	_check(not button.disabled and UiKit.text_of(button) == "CA$13.99" and shop.find_child("GemsSoon", true, false) == null, "GET GEMS sells them")
+	var before := int(fake.wallets[account]["gems"])
+	google.next = {"response_code": 1}
+	button.pressed.emit()
+	_check(google.buyer == account and ends.back() == [0, "cancelled"] and shop_menu.purchase.step == PurchaseCard.Step.CLOSED,
+		"closing the store's sheet buys nothing")
+	google.next = {"response_code": 0, "purchases": [{"purchase_state": 1, "purchase_token": "1100:first"}]}
+	button.pressed.emit()
+	await _until(func() -> bool: return ends.back() == [1100, ""])
+	_check(int(client.wallet["gems"]) == before + 1100 and shop_menu.purchase.step == PurchaseCard.Step.DONE and store._waiting.is_empty(),
+		"a paid pack: the server adds 1,100 gems and the card says so")
+	google.emit_signal("on_purchase_updated", google.next)
+	await _until(func() -> bool: return ends.back() == [0, ""])
+	_check(int(client.wallet["gems"]) == before + 1100, "the same purchase again adds nothing")
+	google.emit_signal("on_purchase_updated", {"response_code": 0, "purchases": [{"purchase_state": 2, "purchase_token": "500:cash"}]})
+	_check(ends.back() == [0, "purchase_pending"] and store._waiting.is_empty(), "one that isn't paid yet waits at the store")
+	fake.down = true
+	server.guard.forget(client.multiplayer.get_unique_id())
+	google.next = {"response_code": 0, "purchases": [{"purchase_state": 1, "purchase_token": "500:second"}]}
+	button.pressed.emit()
+	await _until(func() -> bool: return ends.back() == [0, "waiting"])
+	_check(store._waiting.has("500:second") and shop_menu.purchase.step == PurchaseCard.Step.FAILED, "paid while the server is down: kept, and they're told not to buy again")
+	fake.down = false
+	store._retry_in = 0.0
+	await _until(func() -> bool: return ends.back() == [500, ""])
+	_check(int(client.wallet["gems"]) == before + 1600 and store._waiting.is_empty(), "the gems come once the server is back")
+	google.emit_signal("on_purchase_updated", {"response_code": 0, "purchases": [{"purchase_state": 1, "purchase_token": "bad"}]})
+	await _until(func() -> bool: return ends.back() == [0, "bad_purchase"])
+	_check(store._waiting.is_empty() and int(client.wallet["gems"]) == before + 1600, "one the store denies gives nothing and isn't asked again")
+	# The App Store's side, which talks in texts (tools/ios_store/).
+	var apple := AppStoreStandIn.new()
+	var other := PhoneStore.new()
+	other._start_apple(apple)
+	root.add_child(other)
+	other.finished.connect(func(gems: int, error: String) -> void: ends.append([gems, error]))
+	apple.says.append({"is": "products", "prices": {"gems_500": "CA$6.99"}})
+	server.guard.forget(client.multiplayer.get_unique_id())
+	client.account("wallet", {})
+	await _until(func() -> bool: return other.ready_to_buy())
+	_check(apple.asked[0]["do"] == "start" and apple.asked[0]["products"].size() == 4 and other.prices == {"gems_500": "CA$6.99"},
+		"App Store: the packs come with Apple's prices")
+	other.buy("gems_500")
+	_check(apple.asked.back() == {"do": "buy", "product": "gems_500", "account": account}, "a buy carries the account it's for")
+	apple.says.append({"is": "paid", "id": "77", "proof": "500:apple"})
+	await _until(func() -> bool: return ends.back() == [500, ""])
+	_check(int(client.wallet["gems"]) == before + 2100 and apple.asked.back() == {"do": "finish", "id": "77"},
+		"Apple hears it's done only after the gems are in")
+	other.queue_free()
+	shop.queue_free()
+	shop_menu.purchase.queue_free()
+	shop_menu.free()
+	PhoneStore.instance = null
+	store.queue_free()
+	Network.main = was
+
+
+## tools/ios_store/ as PhoneStore sees it: `says` is what it has to tell, `asked` what it was told.
+class AppStoreStandIn extends Object:
+	var says: Array = []
+	var asked: Array = []
+
+	func ask(text: String) -> void:
+		asked.append(JSON.parse_string(text))
+
+	func answer() -> String:
+		return "" if says.is_empty() else JSON.stringify(says.pop_front())
+
+
+## Google's purchase plugin as PhoneStore sees it: `next` is what the store's sheet ends with.
+class GooglePlayStandIn extends RefCounted:
+	signal connected
+	signal disconnected
+	signal connect_error(code: int, text: String)
+	signal query_product_details_response(reply: Dictionary)
+	signal query_purchases_response(reply: Dictionary)
+	signal on_purchase_updated(reply: Dictionary)
+	var next := {}
+	var buyer := ""
+
+	func initPlugin() -> void:
+		pass
+
+	func startConnection() -> void:
+		pass
+
+	func isReady() -> bool:
+		return true
+
+	func queryProductDetails(ids: PackedStringArray, _type: String) -> void:
+		var out: Array = []
+		for id in ids:
+			out.append({"product_id": id, "one_time_purchase_offer_details_list": [{"formatted_price": "CA$13.99"}]})
+		query_product_details_response.emit({"response_code": 0, "product_details": out})
+
+	func queryPurchases(_type: String, _suspended: bool) -> void:
+		query_purchases_response.emit({"response_code": 0, "purchases": []})
+
+	func setObfuscatedAccountId(id: String) -> void:
+		buyer = id
+
+	func purchase(_product: String, _option: String, _offer: String, _personal: bool) -> Dictionary:
+		on_purchase_updated.emit(next)
+		return {"response_code": 0}
+
+
 class ShopStandIn extends Control:
 	var purchase := PurchaseCard.new()
