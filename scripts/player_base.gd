@@ -90,7 +90,7 @@ extends CharacterBody3D
 
 @export_group("Footsteps")
 ## Meters per step you see and hear: the camera dip, the gun's swing and your own footstep all run on this
-## (PlayerMovement.step_phase). 0.41.97, owner: the sound ran twice as fast as the gun, "like you're running so fast".
+## (PlayerMovement.step_phase). 0.41.98, owner: the sound ran twice as fast as the gun, "like you're running so fast".
 @export var walk_step := 1.9
 @export var sprint_step := 2.35
 @export var crouch_step := 1.6

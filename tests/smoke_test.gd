@@ -17,7 +17,7 @@ extends SceneTree
 
 ## Every section, in the order they run.
 const SECTIONS: Array[String] = [
-	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "fog_sight", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "ai_stares", "hud", "touch", "free_cam", "comfort", "pings",
+	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "fog_sight", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "ai_stares", "hud", "touch", "free_cam", "own_shadow", "comfort", "pings",
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "map_holes", "through_walls", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "training", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "server_ring", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
@@ -745,7 +745,7 @@ func _section_stealth() -> void:
 	Input.action_press("move_forward")
 	await create_timer(1.5).timeout
 	_check(not noises.is_empty() and noises.max() == player.walk_noise, "walking footsteps make noise (%d steps)" % noises.size())
-	# 0.41.97: your own step plays as the gun hits the bottom of its swing, one swing per step.
+	# 0.41.98: your own step plays as the gun hits the bottom of its swing, one swing per step.
 	var heard: int = player.steps_heard
 	var off := 0.0
 	var moved := 0.0
@@ -11388,11 +11388,14 @@ func _pmc_kit_checks() -> void:
 		"AI PMCs wear light armor most of the time, sometimes none or heavy (%s)" % [wears])
 	# (0.41.2: the odds over fixed ids. The 300 above have ids in a row, whose rolls go together, so their share swings a lot.)
 	var hatted := 0
+	var packed := 0
 	for i in 3000:
 		hatted += 1 if AILoadouts.pmc_helmet(i * 7919 + 13) != "" else 0
+		packed += 1 if AILoadouts.pmc_pack(i * 7919 + 13) != "" else 0
 	_check(helmets > 0 and helmets < 300 and hatted > 1500 and hatted < 1770,
 		"about half of AI PMCs wear a helmet (0.39.29 kit levels: %d of 3000)" % hatted)
-	_check(packs > 190 and packs < 260, "about 3 in 4 AI PMCs carry a backpack (0.39.29 kit levels: %d of 300)" % packs)
+	_check(packs > 0 and packs < 300 and packed > 2130 and packed < 2400,
+		"about 3 in 4 AI PMCs carry a backpack (0.39.29 kit levels: %d of 3000)" % packed)
 	_check(matched, "an AI PMC's hat matches its helmet")
 	_check(AILoadouts.pmc_helmet(1234) == AILoadouts.pmc_helmet(1234), "a bot's helmet is decided by its id alone")
 	# Its body: the gun, its worn gear, rounds, meds, 1-3 rolled items, a backpack sometimes, and its dog tag.
@@ -16892,6 +16895,52 @@ func _drag_event(index: int, pos: Vector2, relative: Vector2) -> void:
 	event.position = root.get_final_transform() * pos
 	event.relative = root.get_final_transform().basis_xform(relative)
 	Input.parse_input_event(event)
+
+
+func _section_own_shadow() -> void:
+	# Your own sun shadow (0.41.95): the body others see of you, on you, drawn only as a shadow.
+	_check(player.get_node_or_null("OwnShadow") == null, "headless (the server): no shadow body is made")
+	OwnShadow.headless_too = true
+	var shadow := OwnShadow.new(player)
+	player.add_child(shadow)
+	OwnShadow.headless_too = false
+	await _frames(3)
+	var body := shadow.body
+	_check(is_instance_valid(body) and body.collision_layer == 0 and not body.is_in_group(RemotePlayer.GROUP) and body.quiet,
+		"your shadow's body is looks only")
+	var sun := main.get_node("Sun") as DirectionalLight3D
+	var had := sun.shadow_enabled
+	sun.shadow_enabled = true
+	player.rotation.y = 1.0
+	Input.action_press("move_forward")
+	await _frames(60)
+	var apart := absf(wrapf(body.pose._walk - player.step_phase(), -PI, PI))
+	Input.action_release("move_forward")
+	_check(player.horizontal_speed() > 1.0 and apart < 0.1, "its feet land with your steps (%.2f rad apart)" % apart)
+	_check(body.model.visible and body.global_position.distance_to(player.global_position) < 0.15,
+		"it goes where you go, with no delay (%.2f m off)" % body.global_position.distance_to(player.global_position))
+	(body.model as PixelModel).merge_parts()   # (new meshes, as when gear or a gun changes)
+	var seen := 0
+	var drawn := body.find_children("*", "GeometryInstance3D", true, false)
+	for mesh: GeometryInstance3D in drawn:
+		if mesh.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+			seen += 1
+	_check(not drawn.is_empty() and seen == 0, "nothing on it is ever drawn in front of you (%d of %d parts would be)" % [seen, drawn.size()])
+	player.set_crouching(true)
+	await _frames(40)
+	_check(body.pose.crouch > 0.9, "it crouches with you")
+	player.set_crouching(false)
+	player.camera_away = true
+	await _frames(2)
+	_check(not body.model.visible, "the free camera's stand-in takes over")
+	player.camera_away = false
+	sun.shadow_enabled = false
+	await _frames(2)
+	_check(not body.model.visible, "no sun shadows (Low graphics): it's off")
+	sun.shadow_enabled = had
+	shadow.queue_free()
+	await _frames(3)
+	_check(not is_instance_valid(body), "and it goes with you")
 
 
 func _section_free_cam() -> void:
