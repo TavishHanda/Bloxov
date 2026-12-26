@@ -15,6 +15,8 @@ on:
       - "tools/ios_store/**"
       - "scripts/phone_store.gd"
       - "scripts/phone_app.gd"
+      - "scripts/age_check.gd"
+      - "tools/android_age/**"
       - "export_presets.cfg"
 
 permissions:
@@ -76,6 +78,7 @@ jobs:
           ANDROID_KEYSTORE_USER: ci
           ANDROID_KEYSTORE_PASSWORD: only-for-this-run
           ANDROID_ARCH: x86_64
+          AGE_TEST: 1
         run: |
           keytool -genkeypair -keystore "$ANDROID_KEYSTORE" -alias ci -storepass "$ANDROID_KEYSTORE_PASSWORD" \
             -keypass "$ANDROID_KEYSTORE_PASSWORD" -keyalg RSA -keysize 2048 -validity 30 -dname "CN=CI"
@@ -146,6 +149,7 @@ jobs:
           unzip -p "$aab" 'base/dex/*.dex' > /tmp/dex
           grep -aq com.bloxov.game /tmp/manifest
           grep -aq org/godotengine /tmp/dex
+          grep -aq com/google/android/play/agesignals /tmp/dex
           # Nothing may be sold on Google Play (docs/STORE_RULES.md): no purchases in the file at all.
           if grep -aq com.android.vending.BILLING /tmp/manifest || grep -aqE 'GodotGooglePlayBilling|com/android/billingclient' /tmp/dex; then
             echo "Google's purchases are in the Android app" >&2

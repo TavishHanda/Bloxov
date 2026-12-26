@@ -349,6 +349,7 @@ var _stats_url := ""
 ## doesn't load and build them again whenever no raid on that map was running.
 var _warm := []
 var _stats_http: HTTPRequest
+var _age_tries := 0   # (go_online waits for the phone store's age answer: AgeCheck)
 
 
 func _enter_tree() -> void:
@@ -1894,6 +1895,14 @@ func _process(delta: float) -> void:
 ## Connects to a server. Emits `connected` or `connect_failed`.
 func go_online(address: String, player_name: String) -> void:
 	_moving = false
+	_age_tries += 1
+	var this_try := _age_tries
+	var no_entry: String = await AgeCheck.online_block()
+	if this_try != _age_tries:
+		return   # (cancelled, or asked again meanwhile)
+	if no_entry != "":
+		connect_failed.emit(no_entry)
+		return
 	_connect_to(address, player_name)
 
 
@@ -1923,6 +1932,7 @@ func _connect_to(address: String, player_name: String) -> void:
 ## Disconnects (going back to solo play, or cancelling a connection attempt).
 func go_offline() -> void:
 	_moving = false
+	_age_tries += 1
 	_disconnect()
 
 

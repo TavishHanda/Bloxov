@@ -26,6 +26,7 @@ static func start() -> void:
 		return
 	tree.root.go_back_requested.connect(go_back)
 	PhoneStore.start(tree)
+	AgeCheck.ask()
 	SafeArea.start(tree)
 
 

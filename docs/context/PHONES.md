@@ -26,6 +26,9 @@ Store rules: `docs/STORE_RULES.md`. Touch controls: `docs/context/CONTROLS.md`.
 - **Phone accounts are separate**, and players are told so: `PhoneApp.separate_note()` (one wording in the app, one in a phone's
   browser, nothing on computers) is on CREATE ACCOUNT, GET GEMS, the purchase card and the test card. The store description says it
   too, and names no other store or platform (Apple's rule).
+- **Age checks** (`scripts/age_check.gd`; the rules: `docs/STORE_RULES.md`, "Age checks"): Google's library comes in with the Gradle build
+  only (`tools/android_age/`, called through `JavaClassWrapper`, no Java of ours), Apple's through `BloxovStoreKit`. GitHub's emulator
+  runs it with Google's own stand-in (`AGE_TEST=1`, a player of 10 to 12) and fails if the answer doesn't arrive.
 - **Not done yet:** signing and uploading to the stores (needs the accounts), the separate phone accounts (`docs/OVH_MOVE.md`),
   tuning on real phones.
 - **Finding Google's 12 testers** (`scripts/app_test.gd`): a button for web players on Android phones, hidden until `GROUP_URL` and

@@ -32,3 +32,5 @@ if grep -E "SCRIPT ERROR|Program linking failed|shader failed to compile" "$out/
 	echo "::error::errors in the game's log (above)"
 	exit 1
 fi
+# (Google's age library, answering with its own stand-in for a player of 10 to 12: scripts/age_check.gd)
+grep -q "AGE CHECK: under 13" "$out/logcat.txt" || { echo "::error::the age check didn't get its answer"; grep -iE "AGE CHECK|agesignals|JavaClass" "$out/logcat.txt" | head -20; exit 1; }

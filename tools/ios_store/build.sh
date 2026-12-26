@@ -52,3 +52,5 @@ xcodebuild -create-xcframework -framework "$tmp/device/BloxovStore.framework" -f
 	-output "$to/BloxovStore.xcframework"
 cp "$here/bloxov_store.gdextension.txt" "$to/bloxov_store.gdextension"
 nm -gU "$to"/BloxovStore.xcframework/ios-arm64/BloxovStore.framework/BloxovStore | grep bloxov_store_init
+# (Apple's age range question only exists since iOS 26: linked strongly, the app wouldn't open on an older iPhone)
+otool -l "$to"/BloxovStore.xcframework/ios-arm64/BloxovStore.framework/BloxovStore | grep -A 3 LC_LOAD_WEAK_DYLIB | grep DeclaredAgeRange

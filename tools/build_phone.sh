@@ -23,8 +23,25 @@ arch="${ANDROID_ARCH:-arm64-v8a}"
 # The presets and settings are changed for this build only.
 keep="$(mktemp -d)"
 cp export_presets.cfg project.godot "$keep"
-trap 'cp "$keep/export_presets.cfg" "$keep/project.godot" .; rm -rf "$keep"' EXIT
+trap 'rm -rf addons/BloxovAge; cp "$keep/export_presets.cfg" "$keep/project.godot" .; rm -rf "$keep"' EXIT
 sed -i "s|^version/code=.*|version/code=$code|; s|^application/version=\"\"|application/version=\"$code\"|" export_presets.cfg
+
+# Godot's Gradle build, with the libraries from Google: the age range one (scripts/age_check.gd) always.
+plugins='"res://addons/BloxovAge/plugin.cfg"'
+gradle_export() {
+	rm -rf "$out" addons/BloxovAge
+	mkdir -p addons
+	cp -r tools/android_age addons/BloxovAge
+	printf '\n[editor_plugins]\n\nenabled=PackedStringArray(%s)\n' "$plugins" >> project.godot
+	# (Maven's servers sometimes answer "too many requests": what was downloaded is kept, so a second try gets further)
+	for try in 1 2 3; do
+		rm -rf android/build
+		"$godot" --headless --install-android-build-template --export-release Android "$out" || true
+		[ ! -s "$out" ] || return 0
+		sleep 20
+	done
+	return 1
+}
 
 case "$what" in
 apk|aab)
@@ -37,17 +54,22 @@ apk|aab)
 	if [ "$what" = apk ]; then
 		out="build/android/Bloxov-$version-test.apk"
 		sed -i 's|^package/unique_name=.*|package/unique_name="com.bloxov.game.test"|; s|^package/name=.*|package/name="Bloxov Test"|' export_presets.cfg
-		"$godot" --headless --export-release Android "$out"
+		# (AGE_TEST=1: Google's age library is in it, answering with a made-up player of 10 to 12. For GitHub's emulator.)
+		if [ "${AGE_TEST:-}" = 1 ]; then
+			sed -i '/^name="Android"/,/^custom_features=/ s|^custom_features=.*|custom_features="age_test"|; s|^gradle_build/use_gradle_build=.*|gradle_build/use_gradle_build=true|' export_presets.cfg
+			gradle_export
+		else
+			"$godot" --headless --export-release Android "$out"
+		fi
 	else
 		sed -i 's|^gradle_build/use_gradle_build=.*|gradle_build/use_gradle_build=true|; s|^gradle_build/export_format=.*|gradle_build/export_format=1|' export_presets.cfg
 		# (Google's purchases, tools/get_play_billing.sh, only once the owner has decided to sell on Google Play: that makes
 		# their address public. Goes with PhoneStore.ANDROID_SALES.)
 		if [ "${PLAY_BILLING:-}" = 1 ]; then
 			tools/get_play_billing.sh
-			printf '\n[editor_plugins]\n\nenabled=PackedStringArray("res://addons/GodotGooglePlayBilling/plugin.cfg")\n' >> project.godot
+			plugins="$plugins, \"res://addons/GodotGooglePlayBilling/plugin.cfg\""
 		fi
-		rm -rf android/build
-		"$godot" --headless --install-android-build-template --export-release Android "$out"
+		gradle_export
 	fi
 	ls -l "$out"
 	;;
@@ -60,6 +82,10 @@ ios)
 		"$godot" --headless --import > /dev/null 2>&1 || true
 		grep -q BloxovStore .godot/extension_list.cfg
 	fi
+	# (Apple's age range question, scripts/age_check.gd: the App ID needs "Declared Age Range" switched on in the developer account)
+	grep -q '^entitlements/additional=' export_presets.cfg && { echo "Add the age range entitlement to the preset's own." >&2; exit 1; }
+	sed -i '/^application\/app_store_team_id=/a entitlements/additional="<key>com.apple.developer.declared-age-range</key><true/>"' export_presets.cfg
+	grep -q declared-age-range export_presets.cfg
 	"$godot" --headless --export-release iOS build/ios/Bloxov.xcodeproj
 	ls build/ios
 	;;
