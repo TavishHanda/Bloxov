@@ -383,7 +383,44 @@ def k_ash(rng):
     return c
 
 
+def k_brick_core(rng):
+    """The inside of a broken brick wall, and a heap of it (0.41.90): brick ends and halves every which way in crumbled
+    mortar, no two rows alike."""
+    c = Canvas(64, 64, "bcore_mortar")
+    c.noise(0, 0, 64, 64, ["bcore_mortar_dk"], 0.22, rng)
+    for _ in range(250):
+        w, h = rng.choice(((5, 3), (4, 3), (3, 3), (6, 3), (3, 5), (4, 2)))
+        x, y = rng.randrange(64), rng.randrange(64)
+        col = rng.choice(("hbrick", "hbrick", "hbrick_dark", "hbrick_light", "hbrick_brown"))
+        cut = rng.randrange(4)                          # (a corner knocked off)
+        for yy in range(-1, h):
+            for xx in range(w):
+                if (xx, max(yy, 0)) == ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1))[cut]:
+                    continue
+                c.put((x + xx) % 64, (y + yy) % 64, "bcore_pit" if yy < 0 else col)
+    return c
+
+
+def k_stone_core(rng):
+    """The inside of a broken stone wall, and a heap of it (0.41.90): split stones of all sizes lying anyhow in crumbled mortar."""
+    c = Canvas(64, 64, "score_mortar")
+    c.noise(0, 0, 64, 64, ["score_pit"], 0.03, rng)
+    for k in range(95):
+        w, h = (rng.randint(6, 11), rng.randint(5, 8)) if k < 45 else (rng.randint(3, 6), rng.randint(3, 5))
+        x, y = rng.randrange(64), rng.randrange(64)
+        col = rng.choice(("fstone", "fstone", "fstone_dark", "fstone_light", "fstone_brown"))
+        cut = [rng.randint(0, 2) for _ in range(4)]     # (corners knocked off, each its own way)
+        for yy in range(-1, h):
+            for xx in range(w):
+                v = max(yy, 0)
+                if xx + v < cut[0] or w - 1 - xx + v < cut[1] or xx + h - 1 - v < cut[2] or w - 1 - xx + h - 1 - v < cut[3]:
+                    continue
+                c.put((x + xx) % 64, (y + yy) % 64, "score_pit" if yy < 0 else col)
+    return c
+
+
 mb.KIT.update({
+    "brick_core": k_brick_core, "stone_core": k_stone_core,
     "dbr_grass": k_grass, "dbr_dirt": k_dirt, "dbr_ruts": k_ruts, "dbr_granite": k_granite, "dbr_slate": k_slate,
     "dbr_mossrock": k_mossrock, "dbr_cont_r": k_corr("cont_r", "cont_r_dk"), "dbr_cont_g": k_paint("cont_g", "cont_g_dk", 5),
     "dbr_cont_b": k_corr("cont_b", "cont_b_dk"), "dbr_burnt": k_burnt, "dbr_hesco": k_hesco, "dbr_cinder": k_cinder,
@@ -816,18 +853,345 @@ def draw_walk(b, piece, rng):
         draped(b, f, -w / 2, w / 2, -l / 2, l / 2, 0.045 + rng.uniform(0, 0.012), mat, step=1.2, lip=0.1, tile=1.0)
 
 
+# Ruins (0.41.90, owner: the brick ruins were "too square", their "gray fuzzy texture" odd): a broken wall is two leaves of
+# masonry whose tops come down on their own, whole courses at a time, high at a corner that still holds and raked down
+# towards a loose end, where bricks stick out like teeth. Its broken faces show broken brick or stone, not concrete.
+# (skin, broken faces, course height, column width along the wall, how dark the broken faces are)
+MASONRY = {"b": ("house_brick", "brick_core", 0.125, 0.25, 0.92), "c": ("dbr_cinder", "rubble_core", 0.25, 0.25, 0.9),
+           "d": ("ch_fieldstone", "stone_core", 0.17, 0.33, 0.95)}
+# What each ruin's own colour can be (times the texture): so no two neighbours match.
+RUIN_TONES = {"b": ((1.1, 1.08, 1.06), (0.95, 0.90, 0.88), (1.16, 1.07, 0.95), (0.87, 0.85, 0.87)),
+              "c": ((1.0, 1.0, 1.0), (1.08, 1.03, 0.94), (0.88, 0.89, 0.92)),
+              "d": ((1.0, 1.0, 1.0), (0.93, 0.88, 0.80), (0.88, 0.91, 0.93))}
+PLASTERS = (("ch_plaster", (0.70, 0.68, 0.64)), ("ch_plaster", (0.55, 0.64, 0.61)), ("ch_plaster", (0.70, 0.60, 0.50)))
+
+
+def tint(b, f0, fn):
+    """Colours the corners of the faces drawn since f0: fn(point, normal, material) -> (r, g, b)."""
+    if not hasattr(b, "colors"):
+        b.colors = []
+    b.colors += [None] * (len(b.faces) - len(b.colors))
+    for i in range(f0, len(b.faces)):
+        b.colors[i] = [fn(b.verts[k], b.normals[i], b.mat_names[b.mats[i]]) for k in b.faces[i]]
+
+
+def weathered(b, f0, rng, tone):
+    """The ruin's own tone, damp and dirt at the foot, a soot stain or two (all in the vertex colours)."""
+    v = [b.verts[k] for f in b.faces[f0:] for k in f]
+    x0, x1 = min(p[0] for p in v), max(p[0] for p in v)
+    z0, z1 = min(p[2] for p in v), max(p[2] for p in v)
+    soot = [(rng.uniform(x0, x1), rng.uniform(0.8, 2.6), rng.uniform(z0, z1), rng.uniform(1.0, 1.8)) for _ in range(2)]
+    own = {"house_brick", "brick_core", "dbr_cinder", "rubble_core", "ch_fieldstone", "stone_core"}
+    dark = {"brick_core": MASONRY["b"][4], "rubble_core": MASONRY["c"][4], "stone_core": MASONRY["d"][4]}
+
+    def colour(p, n, m):
+        up = p[1] - ground(p[0], p[2])
+        k = 0.77 + 0.23 * smooth01(up / 0.9) if m in own else 1.0
+        for sx, sy, sz, r in soot:
+            d = math.sqrt((p[0] - sx) ** 2 + (up - sy) ** 2 + (p[2] - sz) ** 2)
+            k *= 1.0 - 0.28 * smooth01(1.0 - d / r)
+        k *= dark.get(m, 1.0)
+        if m == "concrete":                                      # (its floor: dusty, not fresh)
+            return (0.74 * k, 0.71 * k, 0.66 * k)
+        return tuple(k * t for t in tone) if m in own else (k, k, k)
+    tint(b, f0, colour)
+
+
+def _meets(box, others, end):
+    """What a wall's end (-1 / 1 along it) runs into: "corner" (a wall across it), "line" (its own wall going on) or None."""
+    s = box["size"]
+    along_x = s[0] >= s[2]
+    half = max(s[0], s[2]) / 2
+    e = v_add(rot((end * half, 0, 0) if along_x else (0, 0, end * half), box["yaw"], 0.0), box["pos"])
+    found = None
+    for o in others:
+        if o is box:
+            continue
+        q = rot(v_sub(e, o["pos"]), -o["yaw"], 0.0)
+        if abs(q[0]) < o["size"][0] / 2 + 0.3 and abs(q[2]) < o["size"][2] / 2 + 0.3:
+            if (o["size"][0] >= o["size"][2]) != along_x:
+                return "corner"
+            found = "line"
+    return found
+
+
+def _steps(points, n, w, unit, base, rng, lowest):
+    """The broken top of one leaf: a height per column, following `points` ((metres along, height)...) in runs of one to
+    three columns, each on a whole course (heights are over the wall's foot, at world height `base`)."""
+    out, i = [], 0
+    while i < n:
+        run = min(n - i, rng.choice((1, 1, 2, 2, 3)))
+        a = (i + run / 2) * w
+        for (a0, h0), (a1, h1) in zip(points, points[1:]):
+            if a <= a1:
+                break
+        h = h0 + (h1 - h0) * max(0.0, min(1.0, (a - a0) / max(a1 - a0, 0.01))) + rng.choice((-1, 0, 0, 1)) * unit
+        out += [max(lowest, math.ceil((base + h) / unit - 0.5) * unit - base)] * run
+        i += run
+    return out
+
+
+def masonry(b, box, look, rng, ends=(None, None)):
+    """A broken wall over one gray wall box. ends: what it meets at either end (_meets)."""
+    skin, core, unit, col, dark = MASONRY[look]
+    s = box["size"]
+    along_x = s[0] >= s[2]
+    f = frame_of(b, box)
+    L, t, H = max(s[0], s[2]), min(s[0], s[2]) + (0.12 if look == "d" else 0.0), s[1]
+    a0, a1 = -L / 2 - (0.16 if ends[0] == "line" and H < 1.4 else 0.0), L / 2 + (0.16 if ends[1] == "line" and H < 1.4 else 0.0)
+    L = a1 - a0
+    n = max(2, round(L / col))
+    w = L / n
+    tall = H >= 1.4
+    corner = [e == "corner" for e in ends]
+    # the outline: high where a corner holds it up, raked down to a loose end, now and then a bite out of its top
+    if tall:
+        edge = [H + rng.uniform(0.25, 0.7) if c else max(1.8, H * rng.uniform(0.7, 0.84)) for c in corner]
+        rake = [min(L * 0.3, rng.uniform(0.5, 0.9)) if c else min(L * 0.4, rng.uniform(0.6, 1.1)) for c in corner]
+        pts = [(0.0, edge[0]), (rake[0], H + rng.uniform(0.0, 0.2)), (L - rake[1], H + rng.uniform(0.0, 0.2)), (L, edge[1])]
+        if L > 3.2 and rng.random() < 0.7:
+            at = rng.uniform(rake[0] + 0.5, L - rake[1] - 0.5)
+            pts[2:2] = [(at - 0.45, H + 0.1), (at, H - rng.uniform(0.2, 0.45)), (at + 0.4, H + rng.uniform(0.1, 0.4))]
+            pts.sort()
+        lowest = 1.65
+    else:
+        edge = [H + rng.uniform(0.15, 0.45) if c else H * rng.uniform(0.7, 1.05) for c in corner]
+        pts = [(0.0, edge[0]), (L * rng.uniform(0.25, 0.45), H), (L * rng.uniform(0.55, 0.75), H + rng.uniform(-0.1, 0.2)), (L, edge[1])]
+        lowest = 0.2
+    base = f.at[1]
+    front = _steps(pts, n, w, unit, base, rng, lowest)
+    lag = [rng.choice((0, 0, 1, 1, 2, 3)) for _ in range(n // 2 + 1)]
+    back = [max(lowest, h - lag[i // 2] * unit) for i, h in enumerate(front)]
+    if rng.random() < 0.5:
+        front, back = back, front
+    slip = rng.randrange(8) * 0.25                               # (each wall starts elsewhere in the brick picture)
+
+    def P(a, y, z):
+        return f.p(a, y, z) if along_x else f.p(z, y, a)
+
+    def N(a, y, z):
+        return rot((a, y, z) if along_x else (z, y, a), f.yaw, 0.0)
+
+    def quad(q, nrm, mat, uv):
+        """q: corners in the wall's own (along, up, across); uv: which two of them the picture lies along."""
+        b.poly([P(*c) for c in q], N(*nrm), mat,
+               lambda p_, n_, q=q, uv=uv: [((c[uv[0]] - a0 + slip) / 2.0, ((c[1] + base) if uv[1] == 1 else c[uv[1]]) / 2.0)
+                                           for p_c in p_ for c in (min(q, key=lambda g: sum(abs(g_ - p_k) for g_, p_k in zip(P(*g), p_c))),)])
+    foot, band = -0.3, 0.75
+    leaves = ((front, -t / 2, 0.0, -1), (back, 0.0, t / 2, 1))
+    for tops, z0, z1, out in leaves:
+        zo = z0 if out < 0 else z1
+        i = 0
+        while i < n:                                             # (columns of one height are drawn as one)
+            j = i
+            while j < n and tops[j] == tops[i]:
+                j += 1
+            x0, x1, h = a0 + i * w, a0 + j * w, tops[i]
+            rows = [foot, band, h] if h > band + 0.3 else [foot, h]
+            for y0, y1 in zip(rows, rows[1:]):
+                quad(((x0, y0, zo), (x1, y0, zo), (x1, y1, zo), (x0, y1, zo)), (0, 0, out), skin, (0, 1))
+            quad(((x0, h, z0), (x1, h, z0), (x1, h, z1), (x0, h, z1)), (0, 1, 0), core, (0, 2))
+            if j < n:                                            # the step to the next
+                lo, hi = sorted((h, tops[j]))
+                quad(((x1, lo, z0), (x1, lo, z1), (x1, hi, z1), (x1, hi, z0)), (1 if h > tops[j] else -1, 0, 0), core, (2, 1))
+            i = j
+        for e, x, k in ((0, a0, 0), (1, a1, n - 1)):             # its ends: a finished corner, or snapped off
+            rows = [foot, band, tops[k]] if tops[k] > band + 0.3 else [foot, tops[k]]
+            for y0, y1 in zip(rows, rows[1:]):
+                quad(((x, y0, z0), (x, y0, z1), (x, y1, z1), (x, y1, z0)), (2 * e - 1, 0, 0), skin if corner[e] else core, (2, 1))
+            if not corner[e] and tall:                           # bricks left sticking out of it
+                y = math.ceil((base + 0.2) / (2 * unit)) * 2 * unit - base + (unit if out > 0 else 0.0)
+                while y + unit <= tops[k]:
+                    if rng.random() < 0.75:
+                        d = rng.choice((0.5, 0.5, 0.3)) * col
+                        xo = x + (2 * e - 1) * d
+                        for z, o in ((z0, -1), (z1, 1)):
+                            if (o == out) or rng.random() < 0.5:
+                                quad(((x, y, z), (xo, y, z), (xo, y + unit, z), (x, y + unit, z)), (0, 0, o), skin, (0, 1))
+                        quad(((xo, y, z0), (xo, y, z1), (xo, y + unit, z1), (xo, y + unit, z0)), (2 * e - 1, 0, 0), skin, (2, 1))
+                        for yy, u in ((y, -1), (y + unit, 1)):
+                            quad(((x, yy, z0), (xo, yy, z0), (xo, yy, z1), (x, yy, z1)), (0, u, 0), core, (0, 2))
+                    y += 2 * unit
+    for i in range(n):                                           # one leaf standing over the other
+        lo, hi = sorted((front[i], back[i]))
+        if hi > lo:
+            x0, x1 = a0 + i * w, a0 + (i + 1) * w
+            quad(((x0, lo, 0.0), (x1, lo, 0.0), (x1, hi, 0.0), (x0, hi, 0.0)), (0, 0, 1 if front[i] > back[i] else -1), core, (0, 1))
+    return {"P": P, "a0": a0, "w": w, "n": n, "front": front, "back": back, "t": t, "frame": f, "along_x": along_x,
+            "tall": tall, "L": L, "H": H}
+
+
+def _wall_box(b, W, c, size, mat, tile=1.0, pitch=0.0):
+    """A box on a wall, in its (along, up, across)."""
+    f = W["frame"]
+    if W["along_x"]:
+        f.box(c, size, pitch=pitch, style=flat(mat, tile))
+    else:
+        f.box((c[2], c[1], c[0]), size, yaw=90.0, pitch=pitch, style=flat(mat, tile))
+
+
+def boarded_window(b, W, rng):
+    """A window boarded over from both sides (nothing shows or shoots through it): sill, lintel, uneven planks."""
+    wide, high, sill = rng.choice((1.0, 1.25)), 1.0, 0.9
+    ok = []
+    for i in range(W["n"]):
+        a = W["a0"] + (i + 0.5) * W["w"]
+        span = [min(W["front"][k], W["back"][k]) for k in range(W["n"]) if abs(W["a0"] + (k + 0.5) * W["w"] - a) < wide / 2 + 0.25]
+        if W["a0"] + wide / 2 + 0.7 < a < W["a0"] + W["L"] - wide / 2 - 0.7 and min(span) > sill + high + 0.2:
+            ok.append(a)
+    if not ok:
+        return None
+    a = rng.choice(ok)
+    for sg in (-1, 1):
+        z = sg * W["t"] / 2
+        _wall_box(b, W, (a, sill + high / 2, z), (wide, high, 0.03), "trim_dark")
+        _wall_box(b, W, (a, sill - 0.05, z + sg * 0.03), (wide + 0.25, 0.1, 0.12), "dbr_conc")
+        _wall_box(b, W, (a, sill + high + 0.07, z), (wide + 0.3, 0.16, 0.08), "dbr_conc")
+        y = sill + 0.02
+        while y < sill + high - 0.12:
+            ph = rng.uniform(0.15, 0.22)
+            _wall_box(b, W, (a + rng.uniform(-0.05, 0.05), y + ph / 2, z + sg * 0.035), (wide + rng.uniform(-0.1, 0.12), ph, 0.035),
+                      rng.choice(("wood", "wood_dark", "wood_dark")))
+            y += ph + rng.uniform(0.02, 0.06)
+    return a - wide / 2 - 0.2, a + wide / 2 + 0.2
+
+
+def plastered(b, W, inside, rng, keep_off=None):
+    """What's left of the room's plaster on the wall's inner side, in ragged patches."""
+    mat, tone = W["plaster"]
+    tops = W["front"] if inside < 0 else W["back"]
+    z = inside * (W["t"] / 2 + 0.02)
+    i = rng.randrange(0, 2)
+    f0 = len(b.faces)
+    while i < W["n"]:
+        run = rng.randint(3, 7)
+        lo, hi = rng.choice((0.1, 0.25, 0.5)), rng.uniform(1.4, 2.4)
+        for k in range(i, min(i + run, W["n"])):
+            x0, x1 = W["a0"] + k * W["w"], W["a0"] + (k + 1) * W["w"]
+            if keep_off and x1 > keep_off[0] and x0 < keep_off[1]:
+                continue
+            rag = 0.45 * abs((k - i + 0.5) / run * 2 - 1) ** 2          # (a patch is roundish)
+            y0 = max(0.05, lo + rag + rng.choice((-0.125, 0.0, 0.125, 0.25, 0.375)))
+            y1 = min(tops[k] - rng.choice((0.0, 0.125, 0.125, 0.25, 0.375)), hi - rag + rng.choice((-0.375, -0.25, 0.0, 0.0, 0.125)))
+            if y1 - y0 < 0.3:
+                continue
+            q = [W["P"](x0, y0, z), W["P"](x1, y0, z), W["P"](x1, y1, z), W["P"](x0, y1, z)]
+            nrm = v_scale(norm(v_sub(W["P"](0, 0, 1), W["P"](0, 0, 0))), inside)
+            b.poly(q, nrm, mat, uv_world(2.0))
+        i += run + rng.randint(1, 3)
+    return f0, tone
+
+
+def loose_brick(b, p, rng, look):
+    skin, core = MASONRY[look][:2]
+    size = {"b": (0.24, 0.09, 0.12), "c": (0.36, 0.16, 0.18), "d": (0.26, 0.14, 0.19)}[look]
+    k = rng.choice((1.0, 1.0, 0.7))
+    b.box(p, (size[0] * k, size[1], size[2]), yaw=rng.uniform(0, 180), pitch=rng.uniform(-22, 22),
+          style=no_bottom(skin if look != "b" else "roof_clay" if rng.random() < 0.12 else core, 1.0))
+
+
+def heap(b, box, look, rng, high=1.0):
+    """A heap of fallen wall over a gray box: a mound of broken masonry, a slab or two of wall that came down in one piece,
+    loose bricks. Returns the faces to collide with (mound and slabs, not the bricks) as (first, last)."""
+    skin, core = MASONRY[look][:2]
+    s, f = box["size"], frame_of(b, box)
+    if s[1] > 0.55 * min(s[0], s[2]):                            # too steep for a heap: a block of wall, on its side
+        f0 = len(b.faces)
+        f.box((0, s[1] * 0.42, 0), (s[0] * 0.95, s[1], s[2] * 0.95), yaw=rng.uniform(-8, 8), pitch=rng.uniform(5, 14) * rng.choice((-1, 1)),
+              style=lambda nn, m, q: None if nn[1] < -0.7 else (core if abs(local_normal(nn, f.yaw)[0]) > 0.7 else skin, uv_world(2.0)))
+        f.box((s[0] * rng.uniform(-0.2, 0.2), s[1] * 0.85, 0), (s[0] * 0.5, s[1] * 0.4, s[2] * 0.7), yaw=rng.uniform(-14, 14),
+              pitch=rng.uniform(-12, 12), style=lambda nn, m, q: None if nn[1] < -0.7 else (core if nn[1] > 0.7 else skin, uv_world(2.0)))
+        f1 = len(b.faces)
+        scattered(b, box["pos"], max(s[0], s[2]) * 0.9, 6, rng, look)
+        return f0, f1
+    nx, nz = max(4, min(7, round(s[0] / 0.35))), max(4, min(7, round(s[2] / 0.35)))
+    pk = (rng.uniform(0.35, 0.65), rng.uniform(0.35, 0.65))      # where it's highest
+    G = {}
+    for i in range(nx + 1):
+        for j in range(nz + 1):
+            u, v = i / nx, j / nz
+            rim = i in (0, nx) or j in (0, nz)
+            du = (u - pk[0]) / (pk[0] if u < pk[0] else 1 - pk[0])
+            dv = (v - pk[1]) / (pk[1] if v < pk[1] else 1 - pk[1])
+            r = min(1.0, (abs(du) ** 2.4 + abs(dv) ** 2.4) ** (1 / 2.4))
+            h = 0.0 if rim else s[1] * high * 1.12 * (1 - r ** 1.8) * rng.uniform(0.78, 1.12) + 0.05
+            jx, jz = rng.uniform(-0.28, 0.28) / nx, rng.uniform(-0.28, 0.28) / nz
+            if rim:                                              # (its outline bends in at the corners)
+                pull = 0.86 if (i in (0, nx) and j in (0, nz)) else rng.uniform(0.98, 1.12)
+                u, v = 0.5 + (u - 0.5) * pull, 0.5 + (v - 0.5) * pull
+            p = f.p((u + jx - 0.5) * s[0] * 1.06, 0.0, (v + jz - 0.5) * s[2] * 1.06)
+            G[i, j] = on_ground(p, -0.04 if rim else h)
+    f0 = len(b.faces)
+    for i in range(nx):
+        for j in range(nz):
+            q = (G[i, j], G[i + 1, j], G[i + 1, j + 1], G[i, j + 1])
+            for t in (((q[0], q[1], q[2]), (q[0], q[2], q[3])) if (i + j) % 2 else ((q[0], q[1], q[3]), (q[1], q[2], q[3]))):
+                nn = norm(cross(v_sub(t[1], t[0]), v_sub(t[2], t[0])))
+                b.poly(list(t), nn if nn[1] > 0 else v_scale(nn, -1), core, uv_world(2.0))
+
+    def top(a, c):
+        """A point on the mound (a, c: 0..1 across it)."""
+        i, j = min(nx - 1, int(a * nx)), min(nz - 1, int(c * nz))
+        q = [G[i, j], G[i + 1, j], G[i + 1, j + 1], G[i, j + 1]]
+        return tuple(sum(p[k] for p in q) / 4 for k in range(3))
+    for _ in range(1 if max(s[0], s[2]) < 1.3 else 2):           # pieces of wall that stayed in one lump
+        c = top(rng.uniform(0.25, 0.75), rng.uniform(0.25, 0.75))
+        size = (rng.uniform(0.5, 0.9), MASONRY[look][2] * 1.6, rng.uniform(0.35, 0.6))
+        b.box((c[0], c[1] + 0.04, c[2]), size, yaw=rng.uniform(0, 180), pitch=rng.uniform(12, 32) * rng.choice((-1, 1)),
+              style=lambda nn, m, q: None if nn[1] < -0.7 else (skin if nn[1] > 0.7 else core, uv_world(2.0)))
+    f1 = len(b.faces)
+    for _ in range(round(3 + 2.2 * s[0] * s[2])):
+        c = top(rng.uniform(0.02, 0.98), rng.uniform(0.02, 0.98))
+        loose_brick(b, (c[0], c[1] + 0.04, c[2]), rng, look)
+    return f0, f1
+
+
+def scattered(b, centre, spread, n, rng, look):
+    for _ in range(n):
+        a, r = rng.uniform(0, 2 * math.pi), spread * math.sqrt(rng.random())
+        loose_brick(b, on_ground((centre[0] + r * math.cos(a), 0.0, centre[2] + r * math.sin(a)), 0.03), rng, look)
+
+
+def chimney(b, box, rng):
+    """The chimney stack, still up: a wide hearth, shoulders, the flue with its broken top."""
+    s, f = box["size"], frame_of(b, box)
+    skin, core = MASONRY["b"][:2]
+    sty = lambda nn, m, q: None if nn[1] < -0.7 else ((core if nn[1] > 0.7 else skin), uv_world(2.0))
+    f.box((0, 0.55, 0), (s[0], 1.7, s[2]), style=sty)
+    f.box((0, 1.5, 0), (s[0] - 0.14, 0.2, s[2] - 0.1), style=sty)
+    top = s[1] - 0.35
+    f.box((0, (1.6 + top) / 2, 0), (s[0] - 0.28, top - 1.6, s[2] - 0.2), style=sty)
+    f.box((0, top + 0.06, 0), (s[0] - 0.16, 0.125, s[2] - 0.08), style=sty)   # a course standing proud
+    for i in range(3):                                           # its broken top
+        for j in range(2):
+            h = rng.choice((0.0, 0.125, 0.25, 0.375, 0.5))
+            if h:
+                wx, wz = (s[0] - 0.28) / 3, (s[2] - 0.2) / 2
+                f.box(((i - 1) * wx, top + 0.12 + h / 2, (j - 0.5) * wz), (wx, h, wz), style=sty)
+    for sg in (-1, 1):                                           # the hearth (either side: the back one's in the wall)
+        f.box((0, 0.42, sg * s[2] / 2), (0.52, 0.6, 0.03), style=flat("black", 1.0))
+        f.box((0, 0.79, sg * (s[2] / 2 + 0.02)), (0.78, 0.13, 0.08), style=flat("dbr_conc", 1.0))
+
+
 def draw_ruin(b, piece, rng):
     """A shelled house (round 2, owner: "walls just standing straight up, it makes no sense"): its floor slab on the
     ground, a corner still standing, stubs of the rest, heaps of its own fallen wall inside, charred roof timbers."""
     look = piece["look"]
-    skin = WALL_SKIN[look]
+    skin, core = MASONRY[look][:2]
+    walls = [q for q in piece["boxes"] if q["solid"] and min(q["size"][0], q["size"][2]) <= 0.45]
+    middle = next(q["pos"] for q in piece["boxes"] if not q["solid"])
+    first = len(b.faces)
+    plaster = rng.choice(PLASTERS) if rng.random() < 0.6 else None
+    window = rng.random() < 0.6
+    if os.environ.get("RUIN") == "B": plaster, window = None, False
+    patches = []
     for k, box in enumerate(piece["boxes"]):
         s = box["size"]
         if not box["solid"] and s[1] <= 0.3:            # the floor slab
             f = frame_of(b, box)
             draped(b, f, -s[0] / 2, s[0] / 2, -s[2] / 2, s[2] / 2, 0.08, "concrete", tile=2.0)
             cx, cz = box["pos"][0], box["pos"][2]
-            bits(b, (cx, 0, cz), min(s[0], s[2]) / 2 - 0.4, 14, rng, (skin, "rubble_core"))
+            scattered(b, (cx, 0, cz), max(s[0], s[2]) / 2 + 0.9, 22, rng, look)
             for _ in range(rng.randint(2, 3)):         # roof timbers, burnt
                 b.box(on_ground((cx + rng.uniform(-1.5, 1.5), 0, cz + rng.uniform(-1.2, 1.2)), rng.uniform(0.25, 0.6)),
                       (0.16, 0.18, rng.uniform(2.4, 3.6)), yaw=rng.uniform(0, 180), pitch=rng.uniform(-18, 18),
@@ -837,45 +1201,56 @@ def draw_ruin(b, piece, rng):
                       yaw=rng.uniform(0, 180), pitch=rng.uniform(-20, 20), style=flat("roof_clay", 1.0))
         elif min(s[0], s[2]) <= 0.45:                   # a wall, standing or knocked down to a stub
             f0 = len(b.faces)
-            wall_run(b, box, skin, rng, top_mat=skin if look != "c" else None, rebar=look == "c",
-                     extra_t=0.12 if look == "d" else 0.0, col_w=0.33 if look == "d" else 0.25)
-            # (0.22.0, World reacts: its broken top steps up past the box: collide with the wall as drawn, not the
-            # rebar sticking out of it)
-            if box["solid"]:
-                shape(b, f0, k, skip=("trim_dark",))
+            W = masonry(b, box, look, rng, (_meets(box, walls, -1), _meets(box, walls, 1)))
+            shape(b, f0, k)                              # (you meet it as drawn: 0.22.0, World reacts)
+            if W["tall"]:
+                hole = boarded_window(b, W, rng) if window and W["L"] > 3.4 else None
+                q = rot(v_sub(middle, box["pos"]), -box["yaw"], 0.0)
+                if plaster:
+                    W["plaster"] = plaster
+                    p0, tone = plastered(b, W, 1 if (q[2] if W["along_x"] else q[0]) > 0 else -1, rng, hole)
+                    patches.append((p0, len(b.faces), tone))
         elif s[1] > 2.5:                                 # the chimney stack
-            f = frame_of(b, box)
-            f.box((0, (s[1] - 0.3) / 2, 0), (s[0], s[1] + 0.3, s[2]), style=no_bottom("house_brick", 2.0))
-            for k in range(3):
-                f.box((rng.uniform(-0.25, 0.25), s[1] + 0.08, rng.uniform(-0.2, 0.2)), (0.3, 0.16, 0.25), yaw=rng.uniform(0, 30),
-                      style=no_bottom("house_brick", 1.0))
+            f0 = len(b.faces)
+            chimney(b, box, rng)
+            shape(b, f0, k)
         else:                                            # a heap of fallen wall
-            mb.rubble_chunk(b, tuple(box["pos"]), tuple(v * 0.95 for v in s), rng, (skin, skin, "rubble_core"), box["yaw"])
+            f0, f1 = heap(b, box, look, rng)
+            shape(b, f0, k, upto=f1)
+    weathered(b, first, rng, (0.62, 0.60, 0.62) if os.environ.get("RUIN") == "D" else rng.choice(RUIN_TONES[look]))
+    for p0, p1, tone in patches:
+        for i in range(p0, p1):
+            b.colors[i] = [tuple(v * t for v, t in zip(c, tone)) for c in b.colors[i]]
 
 
 # ------------------------------------------------------------------------------------------------ rubble piles
 RUBBLE_MATS = {"b": ("dbr_conc", "dbr_conc", "rubble_core"), "c": ("house_brick", "house_brick", "rubble_core"),
                "d": ("house_stone", "dbr_conc", "rubble_core")}
-RUBBLE_WALL = {"b": "dbr_cinder", "c": "house_brick", "d": "house_stone"}
 
 
 def draw_rubble(b, piece, rng):
     look = piece["look"]
     mats = RUBBLE_MATS[look]
+    made = {"b": "c", "c": "b", "d": "d"}[look]        # (its masonry: the ruins count their looks the other way round)
+    first = len(b.faces)
     for k, box in enumerate(piece["boxes"]):
         s = box["size"]
         if is_wall(box, 0.8):
             f0 = len(b.faces)
-            wall_run(b, box, RUBBLE_WALL[look], rng, top_mat=RUBBLE_WALL[look] if look != "b" else None, rebar=look == "b")
+            masonry(b, box, made, rng)
             if box["solid"]:   # (0.41.63: as in draw_wall)
-                shape(b, f0, k, skip=("trim_dark",))
+                shape(b, f0, k)
+        elif look != "b":
+            f0, f1 = heap(b, box, made, rng)
+            shape(b, f0, k, upto=f1)
         else:
             f0 = len(b.faces)
             mb.rubble_chunk(b, tuple(box["pos"]), tuple(v * 0.95 for v in s), rng, mats, box["yaw"])
             shape(b, f0, k, upto=f0 + 5)   # (the lump itself is tilted: collide with it, not with the level box)
     cx = sum(bx["pos"][0] for bx in piece["boxes"]) / len(piece["boxes"])
     cz = sum(bx["pos"][2] for bx in piece["boxes"]) / len(piece["boxes"])
-    bits(b, (cx, 0.0, cz), 3.0, 10, rng, (mats[0], "rubble_core"))
+    scattered(b, (cx, 0.0, cz), 3.2, 12, rng, made)
+    weathered(b, first, rng, rng.choice(RUIN_TONES[made]))
     if look == "d":   # a house came down: roof timbers and tiles in it
         for _ in range(3):
             b.box(on_ground((cx + rng.uniform(-1.5, 1.5), 0, cz + rng.uniform(-1.5, 1.5)), rng.uniform(0.3, 0.7)),
