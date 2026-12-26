@@ -781,6 +781,9 @@ func _section_through_walls() -> void:
 	blocks.owner = null
 	blocks.get_parent().remove_child(blocks)
 	blocks.position += up
+	# (its creek isn't the test map's: the raid's ambience would start playing it)
+	var ambience := player.get_node("Ambience") as Ambience
+	ambience.set_process(false)
 	main.add_child(blocks)
 	await physics_frame
 	await physics_frame
@@ -793,6 +796,7 @@ func _section_through_walls() -> void:
 		"the AI can't see through the church's stained glass (shots still go through it)")
 	blocks.free()
 	map.free()
+	ambience.set_process(true)
 	# Every enemy bumps into doors (Raiders and AI PMCs used to walk through them), and a knife doesn't reach through one.
 	var no_doors: Array[String] = []
 	for file in DirAccess.get_files_at("res://scenes"):
