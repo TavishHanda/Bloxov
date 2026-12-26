@@ -62,6 +62,7 @@ func _init() -> void:
 	box.add_child(heading)
 	box.add_child(_words("Bloxov is coming to Google Play. Before Google lets us release it, at least 12 players have to test the app for 14 days in a row. You could be one of them."))
 	box.add_child(_words("It's free. Both steps open Google's pages: use the same Google account for both, then stay in the test for the 14 days and play when you like."))
+	box.add_child(_words(PhoneApp.separate_note()))
 	# (never offered there: docs/STORE_RULES.md, "The owner's store decisions")
 	box.add_child(_words("The test isn't open in the EU, Iceland, Liechtenstein, Norway or the UK.", HudStyle.INK_DIM))
 	var steps := HBoxContainer.new()

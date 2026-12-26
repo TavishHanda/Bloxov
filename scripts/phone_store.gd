@@ -35,7 +35,8 @@ static func start(tree: SceneTree) -> void:
 	tree.root.add_child.call_deferred(store)
 
 
-## False in the Android app: it has no purchases at all.
+## False in the Android app: it has no purchases at all, so no way to get gems, and everything that costs them is hidden
+## there (owner, 2026-12-26: "Hide them on Android"; ShopScreen, CharacterScreen).
 static func sells_here() -> bool:
 	return ANDROID_SALES or not (OS.has_feature("android") or forced_android)
 

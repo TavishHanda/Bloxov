@@ -97,6 +97,7 @@ func _init(menu: Node) -> void:
 	_gems = _pill(tabs, "gem", Color("cdb0ff"))
 	_gems.name = "Gems"
 	_gems.tooltip_text = "Gems: the paid pass, epic and legendary skins, PvP stash space."
+	(_gems.get_parent().get_parent() as Control).visible = PhoneStore.sells_here()
 
 	var body := PanelContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -153,6 +154,8 @@ func _build_pass() -> Control:
 	page.add_theme_constant_override("separation", 12)
 	# The top reward, big, with the paid pass button under it.
 	var hero := PanelContainer.new()
+	hero.name = "PaidPass"
+	hero.visible = PhoneStore.sells_here()
 	hero.custom_minimum_size = Vector2(270, 0)
 	hero.add_theme_stylebox_override("panel", UiKit.box(Color("1c170b"), Color.BLACK, 3, 3))
 	page.add_child(hero)
@@ -228,7 +231,7 @@ func _build_pass() -> Control:
 	track_row.add_child(_track)
 	_next = _arrow(">", 1)
 	track_row.add_child(_next)
-	main.add_child(UiKit.note("EARN PASS XP IN PVP RAIDS (SOLO RAIDS GIVE NONE). THE PAID TRACK IS LOOKS, TOKENS AND GEMS ONLY.", HudStyle.INK_DIM, true))
+	main.add_child(UiKit.note("EARN PASS XP IN PVP RAIDS (SOLO RAIDS GIVE NONE)." + (" THE PAID TRACK IS LOOKS, TOKENS AND GEMS ONLY." if PhoneStore.sells_here() else ""), HudStyle.INK_DIM, true))
 	var how := HBoxContainer.new()
 	how.add_theme_constant_override("separation", 6)
 	main.add_child(how)
@@ -388,6 +391,8 @@ func _build_gems() -> Control:
 			price.tooltip_text = "Not on sale yet" if OS.has_feature("mobile") else "Not on sale yet: gem packs go on sale with the Steam release"
 		lines.add_child(price)
 	box.add_child(UiKit.note("GEMS NEVER TURN INTO MONEY OR TOKENS. EVERYTHING THEY BUY SHOWS ITS PRICE FIRST. NOTHING RANDOM IS SOLD.", Color("cbbfe6"), true))
+	if PhoneApp.separate_note() != "":
+		box.add_child(UiKit.note(PhoneApp.separate_note().to_upper(), Color("cbbfe6"), true))
 	_test = Button.new()
 	_test.name = "TestGems"
 	_test.text = "TEST: +%d GEMS, +%d TOKENS" % [WalletRules.TEST_GEMS, WalletRules.TEST_TOKENS]
@@ -425,9 +430,9 @@ func _build_stash() -> Control:
 	return page
 
 
-## Every tab, but GET GEMS only where gems may be sold (never in the Android app).
+## Every tab, but GET GEMS and what only gems buy just where gems may be sold (never in the Android app).
 static func _has_tab(id: String) -> bool:
-	return id in TABS and (id != "gems" or PhoneStore.sells_here())
+	return id in TABS and (not id in ["gems", "stash"] or PhoneStore.sells_here())
 
 
 func show_tab(id: String) -> void:
@@ -659,7 +664,7 @@ func refresh() -> void:
 		_page_picked = true
 	_season.text = str(WalletRules.SEASON["name"])
 	_tier_badge.text = str(tier)
-	_tier.text = "TIER %d OF %d" % [tier, WalletRules.TIERS]
+	_tier.text = "TIER %d OF %d" % [tier, WalletRules.TIERS] + ("" if PhoneStore.sells_here() else " · ENDS %s" % WalletRules.SEASON["ends"])
 	var into := int(bp["xp"]) % WalletRules.XP_PER_TIER
 	_xp.text = "PASS COMPLETE" if tier >= WalletRules.TIERS else "%d / %d XP TO TIER %d" % [into, WalletRules.XP_PER_TIER, tier + 1]
 	_xp.tooltip_text = "%d XP" % int(bp["xp"])
@@ -706,7 +711,7 @@ func _fill_track(bp: Dictionary, tier: int) -> void:
 	var first := _page * PAGE + 1
 	_prev.disabled = _page <= 0
 	_next.disabled = first + PAGE > WalletRules.TIERS
-	for track: String in ["free", "paid"]:
+	for track: String in ["free", "paid"] if PhoneStore.sells_here() else ["free"]:
 		var side := Label.new()
 		side.text = track.to_upper()
 		HudStyle.style_label(side, 20)
@@ -803,7 +808,8 @@ func _fill_shop(shop: Control, wallet: Dictionary, what: String, across: int) ->
 		grid.add_theme_constant_override("h_separation", 8)
 		grid.add_theme_constant_override("v_separation", 8)
 		var ids := WalletRules.SHOP.keys().filter(func(k: String) -> bool:
-			return WalletRules.SHOP[k]["rarity"] == rarity and WalletRules.SHOP[k].has(what))
+			return (WalletRules.SHOP[k]["rarity"] == rarity and WalletRules.SHOP[k].has(what)
+				and (PhoneStore.sells_here() or not WalletRules.price_of(k).has("gems"))))
 		for id: String in ids:
 			grid.add_child(_skin_card(id, info, wallet["owned"].has(id)))
 		if grid.get_child_count() == 0:

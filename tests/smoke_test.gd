@@ -6050,6 +6050,11 @@ func _section_stash_modes() -> void:
 	hideout._press_sign_in("sign_up", false)
 	_check(hideout._signin_page == "sign_up" and hideout._signin_note.text.contains("don't match") and Network.main.mode == Network.Mode.OFFLINE,
 		"creating an account asks for the password twice; a mismatch is caught before anything is sent")
+	PhoneApp.forced_note = "web"
+	hideout._show_signin_page("sign_up")
+	_check(hideout._signin_box.get_children().any(func(c: Node) -> bool: return c is Label and c.text == PhoneApp.separate_note()),
+		"signing up on a phone says its accounts are separate")
+	PhoneApp.forced_note = ""
 	(hideout.signin_panel.find_child("Back", true, false) as Button).pressed.emit()
 	await process_frame
 	# The signed-in page has CHANGE USERNAME (0.36.27); empty boxes are caught before anything is sent.
@@ -17818,6 +17823,20 @@ func _phone_purchases(server: Net, client: Net, fake: FakeStash, account: String
 	_check(not PhoneStore.sells_here() and not (android_shop.find_child("Tab_gems", true, false) as Control).visible
 		and android_shop.tab == "pass" and not (android_shop.find_child("Pack1100", true, false) as Control).is_visible_in_tree(),
 		"the Android app has no GET GEMS, also when something asks for it")
+	_check(WalletRules.SHOP.keys().all(func(id: String) -> bool:
+		return (android_shop.find_child("Card_" + id.replace(":", "_").replace("/", "_"), true, false) != null) == WalletRules.price_of(id).has("tokens")),
+		"and sells only what tokens buy")
+	_check(not (android_shop.find_child("PaidPass", true, false) as Control).visible and not (android_shop.find_child("Tab_stash", true, false) as Control).visible
+		and android_shop.find_child("Tier_paid_1", true, false) == null and android_shop.find_child("Tier_free_1", true, false) != null
+		and not (android_shop.find_child("Gems", true, false) as Control).is_visible_in_tree(), "no paid pass, stash space or gem count there, but the free pass")
+	# Players on a phone hear that the phone app is its own game before they buy.
+	_check(PhoneApp.separate_note() == "", "computers don't hear about the phone app's accounts")
+	for where: String in ["app", "web"]:
+		PhoneApp.forced_note = where
+		android_menu.purchase.ask({"name": "X", "price": 1, "have": 2, "currency": "token"}, Callable())
+		_check(PhoneApp.separate_note().contains("separate game") and android_menu.purchase.find_child("Separate", true, false) != null,
+			"on a phone (%s) the purchase card says the phone version is separate" % where)
+	PhoneApp.forced_note = ""
 	android_shop.queue_free()
 	android_menu.purchase.queue_free()
 	android_menu.free()
