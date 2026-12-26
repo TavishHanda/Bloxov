@@ -252,6 +252,12 @@ func _process(delta: float) -> void:
 	update_view(Network.main.client_view_time() if clocked else Time.get_ticks_msec() / 1000.0 - INTERP_DELAY, delta)
 
 
+## Shows `state` at once, no delay (your own shadow's body, OwnShadow).
+func follow(state: Array, delta: float) -> void:
+	_buffer = [[0.0, state]]
+	update_view(0.0, delta)
+
+
 ## Puts the body where it was at `time` (between the two buffered states around it) and animates it.
 func update_view(time: float, delta: float) -> void:
 	while _buffer.size() > 2 and _buffer[1][0] <= time:
@@ -288,7 +294,7 @@ func update_view(time: float, delta: float) -> void:
 	_follow_act(flags, delta)
 	# Going down and getting back up (0.31.14): heard where they are, so you know a teammate needs you.
 	var is_down := flags & FLAG_DOWNED != 0 and not flags & FLAG_DEAD
-	if is_down != _was_downed and not flags & FLAG_DEAD:
+	if is_down != _was_downed and not flags & FLAG_DEAD and not quiet:
 		if is_down:
 			WorldSounds.at_soft(get_parent(), WorldSounds.DOWNED, global_position, WorldSounds.DOWNED_DB, WorldSounds.TEAMMATE_RANGE)
 		else:
