@@ -16,6 +16,13 @@ No net version change. How fast you move is unchanged.
   is quicker than before to meet them. The hideout uses the same pace.
 - What other players and the AI hear (how often and how far) is unchanged.
 
+## 0.41.96 (Front door)
+The owner (2026-12-26): Google's test of bloxov.com works now, but the picture was mostly a red box saying the game didn't load.
+The website only; the game itself is unchanged. No net version change.
+- **When the game can't start, the page looks like a welcome, not a crash:** a small card says what it's waiting for, with a
+  TRY AGAIN button. Google sees the same card as players, because it isn't sent the game's files.
+- A browser without WebGL gets the same card with what to change. The painted title no longer shows through behind it.
+
 ## 0.41.95 (Me and my shadow)
 The owner (2026-12-26): "give the player a shadow as well". Looks only. No net version change.
 - **You cast a shadow in raids** (`scripts/own_shadow.gd`): your character with its armor, helmet, backpack and the gun you hold,

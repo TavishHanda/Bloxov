@@ -75,8 +75,10 @@ and the map drawings are read from the game's files; the sentences aren't. So wh
 fix the sentences, move that page's `updated` date, and add a big update to `updates.html`. A broken link or a gun missing
 from the page fails the build. Look: `python3 tools/site_pages.py --relative <folder>`, then open it.
 
-Google's crawler has no WebGL: on the home page it always gets the "can't run the game" box (`web/seo/cant_run.js`), so
-keep that free of the word "error" and keep the intro text above it. It also downloads none of the game (0.41.89, `cache_bust.py`).
+Google can't play: on the home page it gets the card in `web/seo/cant_run.js`. Its live test has WebGL (seen 2026-12-26) and
+stops at the game files robots.txt keeps from it; its docs say the normal crawler has none. Players whose download fails see
+the same card, so keep it friendly, free of the word "error", and keep the intro text above it. Without WebGL none of the game
+is downloaded (0.41.89, `cache_bust.py`).
 `robots.txt` keeps crawlers off the packs, the wasm and `version.txt` (0.41.92): Google keeps old copies of files for weeks, and
 an old `version.txt` made the page reload itself while Google was reading it. IndexNow (0.41.84): `web_seo.py` compares the new sitemap
 with the live one and the deploy job tells Bing which pages changed, so a page's `updated` date is what triggers it.
