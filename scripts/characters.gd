@@ -342,12 +342,14 @@ static func owned_skins() -> Array:
 	return owned
 
 
-## The server sent the account's wallet: remember what it owns (on the device too).
-static func set_owned(ids: Array) -> void:
+## The server sent the account's wallet: remember what it owns (on the device too), but for what a refund `locked`.
+static func set_owned(ids: Array, locked: Array = []) -> void:
 	owned_skins()
 	for id: Variant in ids:
 		if id is String and WalletRules.SHOP.has(id) and not owned.has(id):
 			owned.append(id)
+	for id: Variant in locked:
+		owned.erase(id)
 	var file := FileAccess.open(OWNED_PATH, FileAccess.WRITE)
 	if file != null:
 		file.store_string(JSON.stringify(owned))

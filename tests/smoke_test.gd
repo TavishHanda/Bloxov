@@ -4224,6 +4224,31 @@ func _section_hideout_world() -> void:
 	_check(world.menu_open(), "Tab opens the menu")
 	world._unhandled_input(tab)
 	_check(not world.menu_open(), "Tab again closes it")
+	# Escape (0.41.106, owner: "right now it takes you to the stash screen, which is a big no-no"): the game menu.
+	var esc_key := InputEventAction.new()
+	esc_key.action = "ui_cancel"
+	esc_key.pressed = true
+	_check(world.wants_mouse(), "walking round, the mouse is the game's without a click")
+	world._unhandled_input(esc_key)
+	_check(world.game_menu.visible and not world.menu_open() and walker.locked and not world.wants_mouse(),
+		"Escape opens the game menu, not the stash")
+	for wanted_button in ["Resume", "Options", "MainMenu", "Quit"]:
+		_check(world.game_menu.find_child(wanted_button, true, false) is Button, "the game menu has %s" % wanted_button)
+	world._unhandled_input(tab)
+	_check(world.game_menu.visible and not world.menu_open(), "nothing behind the game menu hears a key")
+	world.game_menu.open_options()
+	world._unhandled_input(esc_key)
+	_check(world.game_menu.visible and not world.game_menu.options_open(), "Escape in its OPTIONS goes back to it")
+	world._unhandled_input(esc_key)
+	_check(not world.game_menu.visible and not walker.locked and world.wants_mouse(), "Escape again closes it, back to walking")
+	world.open_menu()
+	_check(not world.wants_mouse(), "the stash menu has the pointer")
+	world._unhandled_input(esc_key)
+	_check(not world.menu_open() and not world.game_menu.visible, "Escape in the stash closes the stash")
+	world.enter_range()
+	_check(not world.wants_mouse(), "so does the range's gun list")
+	world._unhandled_input(esc_key)
+	_check(not world.in_range() and not walker.locked, "Escape in the gun list leaves the range")
 	# (0.41.55) It fades and slides in and out, but counts as open or closed at once, and only the open one takes clicks.
 	world._menu_shown = 0.0
 	world._place_menu()
@@ -6064,6 +6089,11 @@ func _section_stash_modes() -> void:
 	hideout._press_sign_in("sign_up", false)
 	_check(hideout._signin_page == "sign_up" and hideout._signin_note.text.contains("don't match") and Network.main.mode == Network.Mode.OFFLINE,
 		"creating an account asks for the password twice; a mismatch is caught before anything is sent")
+	PhoneApp.forced_note = "web"
+	hideout._show_signin_page("sign_up")
+	_check(hideout._signin_box.get_children().any(func(c: Node) -> bool: return c is Label and c.text == PhoneApp.separate_note()),
+		"signing up on a phone says its accounts are separate")
+	PhoneApp.forced_note = ""
 	(hideout.signin_panel.find_child("Back", true, false) as Button).pressed.emit()
 	await process_frame
 	# The signed-in page has CHANGE USERNAME (0.36.27); empty boxes are caught before anything is sent.
@@ -7815,6 +7845,7 @@ func _section_wallet() -> void:
 	stand_in.free()
 	await _phone_purchases(server, a, fake, account)
 	await _steam_purchases(server, a, fake, account)
+	await _refund_lock(server, a, fake, account)
 	a.go_offline()
 	await _until(func() -> bool: return server.matchmaker.players.is_empty())
 	_check(a.wallet.is_empty(), "going offline forgets the wallet")
@@ -17891,6 +17922,35 @@ func _phone_purchases(server: Net, client: Net, fake: FakeStash, account: String
 		return listed.contains("%s: %d," % [PhoneStore.product_id(pack[0]), pack[0]]) or listed.contains("%s: %d }" % [PhoneStore.product_id(pack[0]), pack[0]])),
 		"the server sells the same gem packs as the shop shows")
 	_check(not PhoneStore.ON and PhoneStore.instance == null, "nothing is sold in the phone apps yet")
+	# The Android app never sells anything (the owner's rule, docs/STORE_RULES.md).
+	PhoneStore.forced_android = true
+	var android_menu := ShopStandIn.new()
+	root.add_child(android_menu.purchase)
+	var android_shop := ShopScreen.new(android_menu)
+	root.add_child(android_shop)
+	android_shop.open("gems")
+	_check(not PhoneStore.sells_here() and not (android_shop.find_child("Tab_gems", true, false) as Control).visible
+		and android_shop.tab == "pass" and not (android_shop.find_child("Pack1100", true, false) as Control).is_visible_in_tree(),
+		"the Android app has no GET GEMS, also when something asks for it")
+	_check(WalletRules.SHOP.keys().all(func(id: String) -> bool:
+		return (android_shop.find_child("Card_" + id.replace(":", "_").replace("/", "_"), true, false) != null) == WalletRules.price_of(id).has("tokens")),
+		"and sells only what tokens buy")
+	_check(not (android_shop.find_child("PaidPass", true, false) as Control).visible and not (android_shop.find_child("Tab_stash", true, false) as Control).visible
+		and android_shop.find_child("Tier_paid_1", true, false) == null and android_shop.find_child("Tier_free_1", true, false) != null
+		and not (android_shop.find_child("Gems", true, false) as Control).is_visible_in_tree(), "no paid pass, stash space or gem count there, but the free pass")
+	# Players on a phone hear that the phone app is its own game before they buy.
+	_check(PhoneApp.separate_note() == "", "computers don't hear about the phone app's accounts")
+	for where: String in ["app", "web"]:
+		PhoneApp.forced_note = where
+		android_menu.purchase.ask({"name": "X", "price": 1, "have": 2, "currency": "token"}, Callable())
+		_check(PhoneApp.separate_note().contains("separate game") and android_menu.purchase.find_child("Separate", true, false) != null,
+			"on a phone (%s) the purchase card says the phone version is separate" % where)
+	PhoneApp.forced_note = ""
+	android_shop.queue_free()
+	android_menu.purchase.queue_free()
+	android_menu.free()
+	PhoneStore.forced_android = false
+	_check(PhoneStore.sells_here(), "everywhere else keeps it")
 	var was := Network.main
 	Network.main = client
 	var google := GooglePlayStandIn.new()
@@ -18050,6 +18110,74 @@ func _steam_purchases(server: Net, client: Net, fake: FakeStash, account: String
 	shop_menu.free()
 	GemStore.instance = null
 	store.queue_free()
+	Network.main = was
+
+
+## A refund whose gems are spent locks what they bought, newest first, until the next gems pay it off (owner, 2026-12-26).
+func _refund_lock(server: Net, client: Net, fake: FakeStash, account: String) -> void:
+	var was := Network.main
+	Network.main = client
+	var peer := client.multiplayer.get_unique_id()
+	var record: Dictionary = server.accounts.by_peer[peer]
+	var last := [{}]
+	var hear := func(_action: String, _ok: bool, data: Dictionary) -> void: last[0] = data
+	client.account_result.connect(hear)
+	var ask := func(action: String, fields := {}) -> Dictionary:
+		server.guard.forget(peer)
+		last[0] = {}
+		client.account(action, fields)
+		await _until(func() -> bool: return not last[0].is_empty())
+		return last[0]
+	fake.wallets[account]["gems"] = 1000
+	fake.wallets[account]["pass"]["xp"] = 2 * WalletRules.XP_PER_TIER
+	server.accounts._load_wallet(peer)
+	await _until(func() -> bool: return int(client.wallet["gems"]) == 1000 and WalletRules.tier_of(int(client.wallet["pass"]["xp"])) == 2)
+	await ask.call("shop_buy", {"id": "skin:voss/commander"})
+	var skin := (Characters.SKINS["voss"] as Array).find("commander")
+	var look := "0".repeat(Operators.SLOTS.size()) + "%d00%d" % [Characters.ORDER.find("voss"), skin]
+	var worn := func() -> String: return str(server.matchmaker.players[peer]["look"]).substr(Operators.SLOTS.size() + 3, 1)
+	server._set_look(peer, look)
+	_check(worn.call() == str(skin) and server.accounts.owned_skins(peer).has("pet:fox"), "VOSS COMMANDER, bought with gems, is worn")
+	Profile.characters["pet"] = "fox"
+	fake.refund(account, 1000)   # (100 left, 900 owed: COMMANDER covers it, the fox bought before it stays)
+	server.accounts._load_wallet(peer)
+	await _until(func() -> bool: return int(client.wallet["owed"]) == 900)
+	_check(client.wallet["locked"] == ["skin:voss/commander"] and int(client.wallet["gems"]) == 0, "a refund: 900 gems owed lock the newest skin")
+	_check(worn.call() == "0" and not Characters.owned_skins().has("skin:voss/commander") and HostView.pet() == "fox",
+		"it's off, for others and on this device; the older fox stays")
+	var stand_in := ShopStandIn.new()
+	root.add_child(stand_in.purchase)
+	var shop := ShopScreen.new(stand_in)
+	root.add_child(shop)
+	shop.open("skins")
+	var button := shop.find_child("Buy_skin_voss_commander", true, false) as Button
+	_check(UiKit.text_of(button) == "LOCKED" and (shop.find_child("Owed", true, false) as Label).text == "900 GEMS OWED"
+		and shop.find_children("Owed", "", true, false).size() == 1, "its card says LOCKED, 900 gems owed")
+	button.pressed.emit()
+	await process_frame
+	_check(shop.tab == "gems" and (shop.find_child("OwedNote", true, false) as Label).text.contains("900"), "and leads to GET GEMS, which says why")
+	_check((await ask.call("shop_buy", {"id": "skin:voss/commander"})).get("error") == "owned", "it can't be bought twice")
+	var bp: Dictionary = (await ask.call("pass_claim"))["wallet"]["pass"]
+	_check(bp["free"].has(2) and not bp["paid_got"].has(2) and (await ask.call("pass_claim")).get("error") == "nothing",
+		"the free pass goes on, the paid rewards wait")
+	fake.refund(account, 100)   # (1,000 owed now: the fox too)
+	server.accounts._load_wallet(peer)
+	await _until(func() -> bool: return int(client.wallet["owed"]) == 1000)
+	_check(client.wallet["locked"] == ["pet:fox", "skin:voss/commander"] and HostView.pet() == "ginger", "owing more than it cost locks the next one too")
+	var got: Dictionary = await ask.call("gems_buy", {"store": "apple", "proof": "500:part"})
+	_check(int(got["wallet"]["owed"]) == 500 and int(got["wallet"]["gems"]) == 0 and got["wallet"]["locked"] == ["skin:voss/commander"], "500 gems pay part of it: the fox is back")
+	got = await ask.call("gems_buy", {"store": "apple", "proof": "1100:rest"})
+	_check(int(got["wallet"]["owed"]) == 0 and int(got["wallet"]["gems"]) == 600 and got["wallet"]["locked"].is_empty()
+		and worn.call() == str(skin) and Characters.owned_skins().has("skin:voss/commander") and HostView.pet() == "fox", "the rest is paid: everything unlocks and goes back on")
+	shop.refresh()
+	_check(not (shop.find_child("OwedNote", true, false) as Control).visible and shop.find_child("Owed", true, false) == null, "and the shop is back to normal")
+	_check((await ask.call("pass_claim"))["wallet"]["pass"]["paid_got"].has(2), "the paid reward that waited can be claimed")
+	_check(record["profile"]["stash_size"][1] == 30, "the stash was left alone")
+	Profile.characters["pet"] = PetLooks.FREE
+	client.account_result.disconnect(hear)
+	shop.queue_free()
+	stand_in.purchase.queue_free()
+	stand_in.free()
 	Network.main = was
 
 

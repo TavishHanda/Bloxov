@@ -377,6 +377,24 @@ function storesFromEnvironment(env = process.env, fetchImpl = globalThis.fetch) 
   return stores;
 }
 
+// What a refund's debt locks: the newest things bought with gems that they still own, only as many as it takes to cover
+// what they owe (owner, 2026-12-26). Skins and pets only: stash space stays, and the paid pass pauses in the game.
+async function lockedItems(db, accountId, owed, owned) {
+  if (owed <= 0) return [];
+  const rows = (await db.query(`select gems_delta, detail->'own' as own from wallet_ledger
+    where account_id = $1 and reason = 'shop_buy' and gems_delta < 0 order by id desc`, [accountId])).rows;
+  const locked = [];
+  let left = owed;
+  for (const row of rows) {
+    if (left <= 0) break;
+    const ids = (Array.isArray(row.own) ? row.own : []).filter((id) => owned.includes(id) && !locked.includes(id));
+    if (!ids.length) continue;
+    locked.push(...ids);
+    left += Number(row.gems_delta);
+  }
+  return locked;
+}
+
 // Adds gems inside a transaction, after paying off gems owed from a refund. Answers how the wallet changed.
 async function addGems(db, accountId, gems) {
   await db.query('insert into wallets (account_id) values ($1) on conflict (account_id) do nothing', [accountId]);
@@ -450,7 +468,7 @@ class Purchases {
     return result;
   }
 
-  // Takes a refunded purchase's gems back. Gems already spent are owed; what they bought stays.
+  // Takes a refunded purchase's gems back. Gems already spent are owed, and lock what they bought (lockedItems).
   async refund(store, ref) {
     return this.tx(async (db) => {
       const found = await db.query(`update purchases set state = 'refunded', refunded_at = now()
@@ -507,4 +525,4 @@ class Purchases {
   }
 }
 
-module.exports = { Purchases, PurchaseError, AppleStore, GoogleStore, SteamStore, storesFromEnvironment, readAppleJws, signJwt, addGems, PRODUCTS, STEAM_PRICES };
+module.exports = { Purchases, PurchaseError, AppleStore, GoogleStore, SteamStore, storesFromEnvironment, readAppleJws, signJwt, addGems, lockedItems, PRODUCTS, STEAM_PRICES };

@@ -112,8 +112,17 @@ static func clean(data: Variant) -> Dictionary:
 		for id: Variant in d["owned"]:
 			if id is String and not owned.has(id):
 				owned.append(id)
+	# (a refund: gems still owed, and the owned things that locks until they're paid off, server/src/purchases.js)
+	var locked: Array = []
+	if d.get("locked") is Array:
+		locked = owned.filter(func(id: String) -> bool: return d["locked"].has(id))
 	return {"tokens": maxi(int(d.get("tokens", 0)), 0), "gems": maxi(int(d.get("gems", 0)), 0), "owned": owned,
-		"pass": pass_of(d.get("pass"))}
+		"pass": pass_of(d.get("pass")), "owed": maxi(int(d.get("owed", 0)), 0), "locked": locked}
+
+
+## What a clean wallet's owner may use: all they own but what a refund locked.
+static func usable(wallet: Dictionary) -> Array:
+	return wallet["owned"].filter(func(id: String) -> bool: return not wallet["locked"].has(id))
 
 
 ## The pass: {season, xp, paid, free: [tiers claimed], paid_got: [tiers claimed]}. Another season's starts over.
@@ -156,8 +165,8 @@ static func reward(track: String, tier: int) -> Dictionary:
 	return {}
 
 
-## Why `tier` on `track` can't be claimed now ("" = it can).
-static func claim_problem(bp: Dictionary, track: String, tier: int) -> String:
+## Why `tier` on `track` can't be claimed now ("" = it can). The paid track waits while they owe gems (`owed`) from a refund.
+static func claim_problem(bp: Dictionary, track: String, tier: int, owed := 0) -> String:
 	if reward(track, tier).is_empty():
 		return "bad_tier"
 	if tier > tier_of(int(bp["xp"])):
@@ -166,6 +175,8 @@ static func claim_problem(bp: Dictionary, track: String, tier: int) -> String:
 		return "no_pass"
 	if (bp["free"] if track == "free" else bp["paid_got"]).has(tier):
 		return "claimed"
+	if track == "paid" and owed > 0:
+		return "owed"
 	return ""
 
 

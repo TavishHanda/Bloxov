@@ -18,6 +18,51 @@ fully together". How many come, their aim, damage and push turns are unchanged. 
   enemy in the fight has another within 3 m of it went from 21% to 12%, and shoulder to shoulder (1.5 m) from 6% to 3%.
   Damage to the player (1237 and 1214 a swarm), how many reach you and how fast are the same.
 
+## 0.41.109 (Paid back)
+The owner (2026-12-26): what happens when somebody gets a refund for gems they already spent. One rule for every store. Nothing changes
+for players until gems are on sale. No net version change; it changes the accounts part, so the server restarts once.
+- **A refund locks what the gems bought**: skins, gun skins and pets, the newest first, only as many as it takes to cover the gems owed.
+  A locked look comes off, for others and on the player's own device.
+- **The shop says so**: the card reads LOCKED and "900 GEMS OWED" and leads to GET GEMS, which says why.
+- **The next gems pay it off first**, then everything unlocks and goes back on by itself.
+- **The paid pass's rewards wait** while gems are owed. The free ones don't, and stash space is never touched, so nobody loses gear.
+
+## 0.41.108 (Rubble and brick)
+The owner (2026-12-26): the brick ruins on Frontlines are "too square", their brick "a little weird", and the "gray fuzzy texture"
+and the debris round the houses look "so off compared to everything". They picked look C of four. **Net version 79** (hitboxes changed).
+- **All 37 ruins have their own broken shape:** high at the corner that still holds, stepping down brick by brick to a ragged end.
+  Each has its own tone, damp foot and soot; some keep old plaster or a boarded-up window (solid: nothing shoots through it).
+- **Rubble is real broken brick and stone:** heaps, fallen blocks and loose bricks instead of gray boxes, at the ruins and the 20 rubble piles.
+- **The gray fuzz is gone everywhere on Frontlines** (`rubble_core` repainted), and three stone houses' debris now breaks into stone.
+  The brick is repainted too: mixed firings, softer mortar.
+- Hitboxes follow the new shapes. Ruins stay where they were. Measured at the ruins: about 4% fewer shots blocked at standing height, 3% crouched.
+- Same draw calls (within 3) and triangles (within 1%) in the views measured.
+
+## 0.41.107 (Not for sale)
+For store reasons (`docs/STORE_RULES.md`, "The owner's store decisions"). The owner (2026-12-26): nothing is sold on Google Play, and
+Bloxov isn't offered in the EEA or the UK there, or in the EU on the App Store, so that no store page shows a home address or phone.
+The web, Steam and iPhone keep selling as before. No net version change.
+- **The Android app has no GET GEMS tab**, and can't be sent to it from anywhere else in the game (`PhoneStore.sells_here`).
+- **Everything that costs gems is hidden on Android** (the owner's pick): gem-priced skins, guns and pets, the STASH SPACE tab, the
+  paid pass and its track, and the gem count. The free pass and everything bought with money stay.
+- **Phone players are told their account is separate** (`PhoneApp.separate_note`): in the app and in a phone's browser, when making an
+  account, on GET GEMS, on the purchase card and on the test card. Accounts, progress and purchases don't carry over.
+- **Google's upload file is built without Google's purchase part**, and GitHub's check now fails if it's ever in there.
+- The phone apps' build number has room for update 100 and up (`tools/build_phone.sh`): 0.41.107 is build 41107.
+- The "help test the Android app" card (still hidden) says where the test isn't open.
+
+## 0.41.106 (Hands free)
+The owner (2026-12-26): "get rid of the click to look around feature completely" on Steam, "minimize it as much as possible in
+the browser", and on Escape opening the stash: "a big no-no", it should be "like options, quit the game". No net version change.
+- **No more clicking to look around.** On a computer the game takes the mouse by itself: walking into the hideout, starting a raid,
+  closing a menu, coming back from another window. A raid starts when its loading screen is gone, with no PLAY to press.
+- **In a browser** any key or click does it, and closing a menu usually needs neither. The message only shows if the browser
+  still hasn't given the mouse and nothing was pressed.
+- **Escape in the hideout opens a game menu:** RESUME, OPTIONS, MAIN MENU, QUIT GAME. Escape again closes it. In a browser it has
+  RESUME and OPTIONS (there's no main screen there, and a page can't close itself). The stash stays on Tab.
+- **Escape closes what's open first:** the stash and the shooting range's gun list too, which ignored it before.
+- MAIN MENU and QUIT GAME save first, and leave the online server.
+
 ## 0.41.105 (Elbow room)
 The owner (2026-12-26): "spread out the enemies a little bit more ... especially in the city ... it just feels like they're always
 grouped up together". Same number of enemies, same strength, same fighting; only where they start and patrol. The server picks

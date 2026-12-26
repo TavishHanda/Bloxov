@@ -10,7 +10,7 @@
 // Argon2id; scrypt is the other hash OWASP recommends, and switching later only needs a prefix check on login.
 
 const crypto = require('node:crypto');
-const { Purchases, PurchaseError } = require('./purchases');
+const { Purchases, PurchaseError, lockedItems } = require('./purchases');
 
 const SCRYPT = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 const SESSION_DAYS = 30;
@@ -108,10 +108,13 @@ function steamFromEnvironment(env = process.env, fetchImpl = globalThis.fetch) {
   };
 }
 
-function walletOut(row) {
-  if (!row) return { tokens: 0, gems: 0, owned: [], pass: {} };
-  return { tokens: Number(row.tokens), gems: Number(row.gems), owned: Array.isArray(row.owned) ? row.owned : [],
-    pass: row.pass && typeof row.pass === 'object' ? row.pass : {} };
+// A wallet as the game server gets it. `owed`: gems still owed from a refund; `locked`: the owned things that locks.
+async function walletOut(db, accountId, row) {
+  if (!row) return { tokens: 0, gems: 0, owned: [], pass: {}, owed: 0, locked: [] };
+  const owned = Array.isArray(row.owned) ? row.owned : [];
+  const owed = Number(row.gems_owed);
+  return { tokens: Number(row.tokens), gems: Number(row.gems), owned, pass: row.pass && typeof row.pass === 'object' ? row.pass : {},
+    owed, locked: await lockedItems(db, accountId, owed, owned) };
 }
 
 class StashApi {
@@ -525,7 +528,7 @@ class StashApi {
       where account_id = $1 and revoked_at is null`, [account_id]);
     const linked = await this.pool.query(`select kind, external_id, created_at from credentials
       where account_id = $1 and revoked_at is null`, [account_id]);
-    const wallet = await this.pool.query('select tokens, gems, owned, pass, updated_at from wallets where account_id = $1', [account_id]);
+    const wallet = await this.pool.query('select tokens, gems, gems_owed, owned, pass, updated_at from wallets where account_id = $1', [account_id]);
     const ledger = await this.pool.query(`select reason, tokens_delta, gems_delta, tokens_after, gems_after, created_at
       from wallet_ledger where account_id = $1 order by created_at desc limit 1000`, [account_id]);
     const bought = await this.pool.query(`select store, order_id, product, gems, state, purchased_at, refunded_at
@@ -547,12 +550,12 @@ class StashApi {
   // The wallet (0.40.0, docs/context/WALLET.md): tokens, gems, owned cosmetics and the battle pass. The game server
   // works out each change (WalletRules); this keeps it atomic, never below zero, and once per `ref`.
   async wallet({ account_id }) {
-    const found = await this.pool.query('select tokens, gems, owned, pass from wallets where account_id = $1', [account_id]);
-    return { wallet: found.rowCount ? walletOut(found.rows[0]) : walletOut(null), selling: await this.purchases.selling(account_id) };
+    const found = await this.pool.query('select tokens, gems, gems_owed, owned, pass from wallets where account_id = $1', [account_id]);
+    return { wallet: await walletOut(this.pool, account_id, found.rows[0]), selling: await this.purchases.selling(account_id) };
   }
 
   // `tokens`/`gems`: how much to add (negative spends). `own`: cosmetic ids to add. `pass`: the whole new pass state
-  // (or null to keep it). The same `ref` twice answers with the wallet as it is, `repeat: true`, and changes nothing.
+  // (or null to keep it). Gems added pay off what a refund left owed first. The same `ref` twice answers with the wallet as it is, `repeat: true`, and changes nothing.
   async walletApply({ account_id, ref, reason, tokens = 0, gems = 0, own = [], pass = null, detail = {} }) {
     if (typeof ref !== 'string' || ref.length < 1 || ref.length > 120) throw new ApiError('bad_wallet');
     if (typeof reason !== 'string' || !/^[a-z_]{1,40}$/.test(reason)) throw new ApiError('bad_wallet');
@@ -570,20 +573,24 @@ class StashApi {
       const known = await db.query('select 1 from accounts where id = $1', [account_id]);
       if (!known.rowCount) throw new ApiError('no_account', 404);
       await db.query('insert into wallets (account_id) values ($1) on conflict (account_id) do nothing', [account_id]);
-      const row = (await db.query('select tokens, gems, owned, pass from wallets where account_id = $1 for update', [account_id])).rows[0];
+      const row = (await db.query('select tokens, gems, gems_owed, owned, pass from wallets where account_id = $1 for update', [account_id])).rows[0];
       const seen = await db.query('select 1 from wallet_ledger where ref = $1', [ref]);
-      if (seen.rowCount) return { wallet: walletOut(row), repeat: true };
+      if (seen.rowCount) return { wallet: await walletOut(db, account_id, row), repeat: true };
       const newTokens = Number(row.tokens) + dt;
-      const newGems = Number(row.gems) + dg;
-      if (newTokens < 0 || newGems < 0) throw new ApiError('not_enough', 409, { wallet: walletOut(row) });
+      const paid = Math.min(Number(row.gems_owed), Math.max(dg, 0));
+      const newGems = Number(row.gems) + dg - paid;
+      if (newTokens < 0 || newGems < 0) throw new ApiError('not_enough', 409, { wallet: await walletOut(db, account_id, row) });
       const owned = Array.isArray(row.owned) ? row.owned.slice() : [];
       for (const id of own) if (!owned.includes(id)) owned.push(id);
       const newPass = pass === null ? row.pass : pass;
-      await db.query(`update wallets set tokens = $2, gems = $3, owned = $4, pass = $5, updated_at = now() where account_id = $1`,
-        [account_id, newTokens, newGems, JSON.stringify(owned), JSON.stringify(newPass)]);
+      await db.query(`update wallets set tokens = $2, gems = $3, owned = $4, pass = $5, gems_owed = gems_owed - $6,
+        updated_at = now() where account_id = $1`,
+        [account_id, newTokens, newGems, JSON.stringify(owned), JSON.stringify(newPass), paid]);
       await db.query(`insert into wallet_ledger (account_id, ref, reason, tokens_delta, gems_delta, tokens_after, gems_after, detail)
-        values ($1, $2, $3, $4, $5, $6, $7, $8)`, [account_id, ref, reason, dt, dg, newTokens, newGems, JSON.stringify({ ...detail, own })]);
-      return { wallet: { tokens: newTokens, gems: newGems, owned, pass: newPass } };
+        values ($1, $2, $3, $4, $5, $6, $7, $8)`, [account_id, ref, reason, dt, dg - paid, newTokens, newGems,
+        JSON.stringify({ ...detail, own, ...(paid ? { owed_paid: paid } : {}) })]);
+      return { wallet: await walletOut(db, account_id,
+        { tokens: newTokens, gems: newGems, gems_owed: Number(row.gems_owed) - paid, owned, pass: newPass }) };
     });
   }
 

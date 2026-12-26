@@ -350,6 +350,9 @@ func refresh() -> void:
 	for child in _skins.get_children():
 		child.queue_free()
 	for option: String in Characters.SKINS[showing]:
+		if not PhoneStore.sells_here() and WalletRules.skin_locked(showing, option, Characters.owned_skins()) \
+				and WalletRules.price_of(WalletRules.skin_id(showing, option)).has("gems"):
+			continue   # (nobody can get gems there: the Android app)
 		# (0.40.32) A tile with the skin's picture, edged and tinted in its rarity's colour (the owner liked the
 		# colours), a lock on shop skins you don't own. Pressing a locked one tries it on.
 		var b := Button.new()
@@ -565,6 +568,9 @@ func _fill_offer() -> void:
 		UiKit.GEM_BRIGHT if gems else UiKit.TOKEN_TEAL, 30, 2)
 	buy.name = "BuySkin"
 	buy.tooltip_text = "Open it in the SHOP (%s)" % ("gems" if gems else "tokens")
+	if WalletRules.clean(Network.main.wallet)["locked"].has(id):   # (theirs, until a refund took the gems back)
+		UiKit.set_text(buy, "LOCKED")
+		buy.tooltip_text = "Locked: %d gems owed from a refund" % int(Network.main.wallet.get("owed", 0))
 	buy.pressed.connect(func() -> void: buy_skin(id))
 	_offer_box.add_child(buy)
 

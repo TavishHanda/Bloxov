@@ -166,6 +166,10 @@ func _fill_ask() -> void:
 		_row("YOU NEED", _words(short) + " MORE", HudStyle.BLOOD.lightened(0.25))
 	else:
 		_row("LEFT AFTER", _words(-short), HudStyle.INK_DIM)
+		if str(item.get("currency", "cash")) != "cash" and PhoneApp.separate_note() != "":
+			var note := _line(PhoneApp.separate_note(), HudStyle.INK_DIM)
+			note.name = "Separate"
+			_box.add_child(note)
 		_button("Buy", "BUY FOR " + _words(price), HudStyle.HAZARD, func() -> void:
 			var go := _go
 			_go = Callable()   # (once, whatever happens)
