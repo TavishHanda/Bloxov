@@ -19,15 +19,21 @@ Godot's page is just a canvas, so search engines see almost nothing on it. This 
   8. (0.41.25) keeps the loading screen up until the hideout is drawn, not just until the game starts (intro.html).
   9. (0.41.54) counts how far visitors get, through the Cloudflare visit counter (web/seo/steps.js). It has to run
      before Cloudflare's script, so it goes in the head as is.
+ 10. (0.41.84) says plainly when a browser can't run the game (web/seo/cant_run.js). Google's crawler has no WebGL, so
+     it always gets this message; Godot's own starts with "Error", and Google can drop a page that shows an error.
+     The home page has no date in the sitemap: it would change with every release while the words don't, and Google
+     stops trusting dates like that.
+ 11. (0.41.84) writes build/indexnow.json, the pages that changed since the live site; CI tells Bing about them after the
+     deploy (IndexNow; the key is public by design: web/<key>.txt).
 
 Usage: python3 tools/web_seo.py build/web
 """
-import datetime
 import hashlib
 import json
 import re
 import shutil
 import sys
+import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -66,6 +72,26 @@ def sharp_splash(html: str) -> str:
     return html[:start] + new + "\n" + title + html[end + 1:]
 
 
+def write_changed(web: Path, sitemap: str) -> None:
+    """build/indexnow.json: what CI sends to IndexNow after the deploy, or nothing when no page changed. Never fails the build."""
+    key = next(p.stem for p in SRC.glob("*.txt") if re.fullmatch(r"[0-9a-f]{32}", p.stem))
+    shutil.copy(SRC / (key + ".txt"), web / (key + ".txt"))
+    # (Cloudflare turns away Python's own name for itself.)
+    ask = urllib.request.Request(SITE + "sitemap.xml", headers={"User-Agent": "Mozilla/5.0 (site build)"})
+    try:
+        with urllib.request.urlopen(ask, timeout=20) as answer:
+            live = set(answer.read().decode("utf-8").splitlines())
+    except (OSError, ValueError) as err:
+        print("web_seo: couldn't read the live sitemap, so nothing goes to IndexNow (%s)" % err)
+        return
+    urls = [re.search("<loc>(.*?)</loc>", line).group(1) for line in sitemap.splitlines()
+            if "<loc>" in line and line not in live]
+    if urls:
+        (web.parent / "indexnow.json").write_text(json.dumps({
+            "host": "bloxov.com", "key": key, "keyLocation": SITE + key + ".txt", "urlList": urls}), encoding="utf-8")
+    print("web_seo: %d changed pages for IndexNow" % len(urls))
+
+
 def main(build_dir: str) -> None:
     web = Path(build_dir)
     html_path = web / "index.html"
@@ -80,6 +106,7 @@ def main(build_dir: str) -> None:
         "<title>%s</title>\n" % TITLE
         + KEEP_TITLE
         + '<link rel="canonical" href="%s">\n' % SITE
+        + '<meta name="robots" content="max-image-preview:large">\n'  # full-size pictures in results
         + '<link rel="icon" href="/favicon.ico">\n'
         + "".join('<link rel="icon" type="image/png" sizes="{0}x{0}" href="/brand/icon-{0}.png">\n'.format(n)
                   for n in (192, 96, 48))
@@ -92,6 +119,10 @@ def main(build_dir: str) -> None:
     html = replace_once(html, '<div id="status">', '<div id="status">\n' + intro)
     html = sharp_splash(html)
     html = replace_once(html, "setStatusMode('hidden');", "window.bloxovReveal(() => setStatusMode('hidden'));")
+    html = replace_once(html, "displayFailureNotice(missingMsg + missing.join('\\n'));", "bloxovCantRun(missing);")
+    html = replace_once(html, "\t\tsetStatusMode('notice');", "\t\tbloxovNotLoading();\n\t\tsetStatusMode('notice');")
+    html = replace_once(html, "\tfunction displayFailureNotice(err) {",
+                        (SRC / "seo" / "cant_run.js").read_text(encoding="utf-8") + "\tfunction displayFailureNotice(err) {")
     html_path.write_text(html, encoding="utf-8")
 
     shutil.copy(SRC / "robots.txt", web / "robots.txt")
@@ -99,16 +130,16 @@ def main(build_dir: str) -> None:
     if (web / "index.icon.png").exists():
         shutil.copy(SRC / "brand" / "icon-192.png", web / "index.icon.png")
     pages = "".join("  <url><loc>%s</loc><lastmod>%s</lastmod></url>\n" % page for page in site_pages.build(web))
-    today = datetime.date.today().isoformat()
-    (web / "sitemap.xml").write_text(
+    sitemap = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-        "  <url><loc>%s</loc><lastmod>%s</lastmod></url>\n"
+        "  <url><loc>%s</loc></url>\n"
         "%s"
         "  <url><loc>%sprivacy/</loc></url>\n"
-        "</urlset>\n" % (SITE, today, pages, SITE),
-        encoding="utf-8",
+        "</urlset>\n" % (SITE, pages, SITE)
     )
+    (web / "sitemap.xml").write_text(sitemap, encoding="utf-8")
+    write_changed(web, sitemap)
     print("web_seo: title, canonical, icons, structured data, intro, text pages, robots.txt and sitemap.xml done")
 
 
