@@ -10420,8 +10420,13 @@ func _section_old_bloxov() -> void:
 		return d.position.distance_to(map.get_node("KeyDoors/BankVaultDoor").position) < 1.0)
 	_check(doors.size() > 50 and doors.all(func(d: Node) -> bool: return d is Door) and clash.is_empty(),
 		"%d doors in the inner doorways, none on top of a key door (0.17)" % doors.size())
-	var wrecks := doors.filter(func(d: Door) -> bool: return d.broken != "")
-	_check(wrecks.size() > 10 and doors.size() - wrecks.size() > 50
+	var frames := doors.filter(func(d: Door) -> bool: return d.broken == "gone")
+	_check(frames.size() > 5 and frames.all(func(d: Door) -> bool: return String(d.name).begins_with("DoorFrame")
+			and ResourceLoader.exists(Door.FRAME % d.look))
+		and doors.all(func(d: Door) -> bool: return ResourceLoader.exists(Door.MODEL % d.look)),
+		"%d doorless house doorways still have their frame, every door has its model (0.41.68)" % frames.size())
+	var wrecks := doors.filter(func(d: Door) -> bool: return d.broken in ["fallen", "hanging"])
+	_check(wrecks.size() > 10 and doors.size() - wrecks.size() - frames.size() > 50
 		and wrecks.any(func(d: Door) -> bool: return d.broken == "fallen")
 		and wrecks.any(func(d: Door) -> bool: return d.broken == "hanging"),
 		"%d of them wrecked (lying on the floor or hanging off), the rest work (round 3)" % wrecks.size())

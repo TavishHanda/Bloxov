@@ -15,6 +15,10 @@ const LAYER := 16
 const SWING := 95.0
 const SWING_TIME := 0.35
 const MODEL := "res://assets/models/props/door_%s.glb"
+## The wooden frame round the doorway, for the looks that have one (the houses, 0.41.68), drawn for a FRAME_SIZE doorway.
+## Only a picture: it narrows nothing and stops nothing.
+const FRAME := "res://assets/models/props/doorframe_%s.glb"
+const FRAME_SIZE := Vector2(2.0, 2.4)
 const MODEL_W := 0.98   # the leaf models' own width (stretched as if 1 m, shut doors had a slit down the middle)
 const HIDE_BEYOND := 150.0    # metres: past this a door is a few pixels tall, not worth its draw calls
 const HIDE_INDOORS := 40.0    # ... and a door with a roof on both sides (inside a building) past this (0.18.12)
@@ -31,6 +35,7 @@ signal changed(state: int)
 ## A wrecked door (World art round 3, owner: "not every doorway needs a door"): "" works; "fallen" = its leaf
 ## lies on the floor beside the doorway; "hanging" = it hangs open off one hinge. A wrecked door is only a picture:
 ## no collision, no F, the AI walk straight through (tools/gen_old_bloxov.py picks which doorways get one).
+## "gone" = no leaf at all, just the doorway's frame.
 @export var broken := ""
 
 var state := 0
@@ -81,9 +86,22 @@ func _ready() -> void:
 	sensor.add_child(zone)
 	add_child(sensor)
 	sensor.body_entered.connect(ai_near)
+	_add_frame()
 	_place_shapes()
 	set_physics_process(false)
 	_draw_less()
+
+
+## The frame round the doorway, if this look has one.
+func _add_frame() -> void:
+	var path := FRAME % look
+	if DisplayServer.get_name() == "headless" or not ResourceLoader.exists(path):
+		return
+	var frame: Node3D = (load(path) as PackedScene).instantiate()
+	if not Engine.is_editor_hint():
+		PixelModel.make_crisp(frame)
+	frame.scale = Vector3(size.x / FRAME_SIZE.x, size.y / FRAME_SIZE.y, 1.0)
+	add_child(frame)
 
 
 ## In the Godot editor (the script is @tool for this only): draw the shut leaves, so doors show in the editor too.
@@ -93,6 +111,7 @@ func _editor_preview() -> void:
 	if broken != "":
 		_build_wreck(true)
 		return
+	_add_frame()
 	var path := MODEL % look
 	if not ResourceLoader.exists(path):
 		return
@@ -114,6 +133,9 @@ func _build_wreck(with_model: bool) -> void:
 	collision_layer = 0
 	collision_mask = 0
 	set_physics_process(false)
+	_add_frame()
+	if broken == "gone":
+		return
 	var path := MODEL % look
 	if not with_model or not ResourceLoader.exists(path):
 		return
