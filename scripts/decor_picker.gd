@@ -27,6 +27,7 @@ func _init(corner: HideoutDecor) -> void:
 	panel.offset_right = -16
 	panel.offset_top = 90
 	panel.offset_bottom = -110
+	SafeArea.fit(panel)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.08, 0.09, 0.08, 0.86)
 	style.border_color = Color(0.85, 0.7, 0.25, 0.9)

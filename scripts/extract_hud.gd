@@ -83,7 +83,7 @@ func _draw_list() -> void:
 	var rows := open_extracts()
 	var height := 30.0 + rows.size() * ROW_H + (10.0 if rows.size() > 0 else 0.0)
 	var ease_in := 1.0 - pow(1.0 - _slide, 3.0)
-	var x := roundf(size.x - 18.0 - LIST_WIDTH + (1.0 - ease_in) * (LIST_WIDTH + 30.0))
+	var x := roundf(size.x - SafeArea.side - 18.0 - LIST_WIDTH + (1.0 - ease_in) * (LIST_WIDTH + 30.0 + SafeArea.side))
 	var rect := Rect2(Vector2(x, LIST_TOP), Vector2(LIST_WIDTH, height))
 	HudStyle.draw_plate(self, rect)
 	# Header: EXTRACTS and the O key cap, over a groove.

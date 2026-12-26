@@ -49,7 +49,7 @@ func _exit_tree() -> void:
 
 
 func button_center(id: String) -> Vector2:
-	return Vector2(size.x * float(BUTTONS[id]["x"]), size.y * float(BUTTONS[id]["y"]))
+	return Vector2(SafeArea.across(float(BUTTONS[id]["x"]), size.x), size.y * float(BUTTONS[id]["y"]))
 
 
 func button_radius(id: String) -> float:
@@ -240,7 +240,7 @@ func _release_mouse() -> void:
 func _draw() -> void:
 	var holding := _fingers.values().has("stick")
 	var reach := TouchControls.STICK_RADIUS * _boost
-	var base := _stick_origin if holding else Vector2(size.x * 0.14, size.y * 0.7)
+	var base := _stick_origin if holding else Vector2(SafeArea.across(0.14, size.x), size.y * 0.7)
 	draw_arc(base, reach, 0.0, TAU, 40, Color(HudStyle.INK, 0.35 if holding else 0.15), 3.0)
 	draw_circle(base + _stick * reach if holding else base, 30.0 * _boost, Color(HudStyle.INK, 0.45 if holding else 0.18))
 	for id: String in BUTTONS:

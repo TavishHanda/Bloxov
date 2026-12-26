@@ -204,7 +204,7 @@ func place(pos: Vector3) -> Dictionary:
 	var middle := size * 0.5
 	if camera == null:
 		return {"at": middle, "edge": true, "dir": Vector2.UP}
-	var inner := Rect2(EDGE, EDGE_TOP, size.x - EDGE * 2.0, size.y - EDGE_TOP - EDGE_BOTTOM)
+	var inner := Rect2(EDGE + SafeArea.side, EDGE_TOP, size.x - (EDGE + SafeArea.side) * 2.0, size.y - EDGE_TOP - EDGE_BOTTOM)
 	if not camera.is_position_behind(pos):
 		var at := camera.unproject_position(pos)
 		if inner.has_point(at):

@@ -1693,6 +1693,8 @@ func _build() -> void:
 
 	_center = CenterContainer.new()
 	_center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	if player != null:   # (the hideout's whole menu is already clear of a notch)
+		SafeArea.fit(_center)
 	_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_center)
 

@@ -22,4 +22,7 @@ Store rules: `docs/STORE_RULES.md`. Touch controls: `docs/context/CONTROLS.md`.
   the ready-made plugins either had no downloads left (GodotApplePlugins, 2026-12) or can't say which account a purchase is
   for. How buying works: `docs/context/WALLET.md`, "Phone purchases".
 - **Not done yet:** signing and uploading to the stores (needs the accounts), the separate phone accounts (`docs/OVH_MOVE.md`),
-  keeping buttons clear of camera notches, tuning on real phones.
+  tuning on real phones.
+- **Camera notches** (`scripts/safe_area.gd`): anything new at the left or right edge calls `SafeArea.fit(control)` once its
+  anchors and offsets are set (never inside the hideout menu, which is already moved in); code that draws at an edge itself
+  uses `SafeArea.side`. To see it on a PC: `SafeArea.set_side(109.0)` in a 1560x720 window is about an iPhone.

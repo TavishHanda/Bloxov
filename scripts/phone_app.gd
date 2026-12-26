@@ -13,6 +13,7 @@ static func start() -> void:
 		return
 	tree.root.go_back_requested.connect(go_back)
 	PhoneStore.start(tree)
+	SafeArea.start(tree)
 
 
 ## Android's Back button (or the swipe from the edge): the pause menu while playing a raid, else what Escape does:

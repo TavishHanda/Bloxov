@@ -116,6 +116,7 @@ func _ready() -> void:
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	SafeArea.fit(margin)
 	for side in ["left", "right"]:
 		margin.add_theme_constant_override("margin_" + side, 64)
 	margin.add_theme_constant_override("margin_bottom", 48)

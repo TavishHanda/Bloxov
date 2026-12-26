@@ -27,7 +27,7 @@ func _ready() -> void:
 
 ## Top centre, or the top-right corner (under the version) beside the open inventory.
 func set_aside(aside: bool) -> void:
-	var left := PLATE_SIZE.x * -0.5 if not aside else get_viewport_rect().size.x * 0.5 - PLATE_SIZE.x - 12.0
+	var left := PLATE_SIZE.x * -0.5 if not aside else get_viewport_rect().size.x * 0.5 - PLATE_SIZE.x - 12.0 - SafeArea.side
 	if not is_equal_approx(offset_left, left):
 		offset_left = left
 		offset_right = left + PLATE_SIZE.x

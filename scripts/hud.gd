@@ -155,6 +155,8 @@ func _ready() -> void:
 	add_child(timer_hud)
 	kill_feed = KillFeedHUD.new()
 	add_child(kill_feed)
+	for at_edge: Control in [debug_label, corner_version, health_hud, ammo_hud, kill_feed]:
+		SafeArea.fit(at_edge)
 	prompt_hud = PromptHUD.new(player)
 	add_child(prompt_hud)
 	extract_hud = ExtractHUD.new(player, raid)

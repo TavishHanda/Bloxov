@@ -17183,6 +17183,31 @@ func _section_touch() -> void:
 		and not touch.button_shown("jump"), "the touch layout saves (moved, resized, hidden)")
 	_check(GameSettings.from_text(GameSettings.save_text()).get_value("touch", "layout", "") == saved, "the layout is in the settings")
 	TouchInput.layout = {}
+	# A phone's notch (0.41.85): the edges move in, the middle stays, and all of it goes back.
+	var phone := Rect2i(0, 0, 2556, 1179)
+	_check(is_equal_approx(SafeArea.side_for(Rect2i(177, 0, 2202, 1116), phone, 1561.0), 109.0)
+		and SafeArea.side_for(phone, phone, 1561.0) == 0.0 and SafeArea.side_for(Rect2i(), phone, 1561.0) == 0.0,
+		"the notch is measured in the game's pixels, and no notch is 0")
+	var hud := touch.hud
+	var before := {}
+	for part: Control in [hud.health_hud, hud.ammo_hud, hud.kill_feed, hud.hotbar]:
+		before[part] = part.offset_left
+	var fire_x := touch.button_center("fire").x
+	SafeArea.set_side(100.0)
+	_check(hud.health_hud.offset_left == before[hud.health_hud] + 100.0 and hud.ammo_hud.offset_left == before[hud.ammo_hud] - 100.0
+		and hud.kill_feed.offset_left == before[hud.kill_feed] + 100.0 and hud.hotbar.offset_left == before[hud.hotbar],
+		"the HUD's corners stay clear of a notch")
+	var clear := true
+	for id: String in TouchControls.BUTTONS:
+		var at := touch.button_center(id).x
+		clear = clear and at > 100.0 and at < touch.size.x - 100.0
+	_check(clear and touch.button_center("fire").x < fire_x, "every touch button stays clear of a notch")
+	touch._set_spot("fire", Vector2(400, 300))
+	_check(touch.button_center("fire").distance_to(Vector2(400, 300)) < 1.0, "a button moved on a phone with a notch stays where it was put")
+	TouchInput.layout = {}
+	SafeArea.set_side(0.0)
+	_check(hud.health_hud.offset_left == before[hud.health_hud] and is_equal_approx(touch.button_center("fire").x, fire_x),
+		"without a notch everything is where it was")
 	# A real mouse click: back to mouse and keyboard.
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT

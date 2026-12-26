@@ -334,6 +334,7 @@ func _build() -> void:
 
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	SafeArea.fit(center)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 

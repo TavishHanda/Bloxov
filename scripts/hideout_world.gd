@@ -169,6 +169,7 @@ func _ready() -> void:
 	_menu_layer.add_child(_menu_shade)
 	menu = MENU.instantiate()
 	_menu_layer.add_child(menu)
+	SafeArea.fit(menu)
 	menu.add_back_button("< HIDEOUT", "Back to walking round the hideout (%s)" % menu_key(), close_menu)
 	# Online (back from a raid with your party): start on the menu.
 	if Network.main.is_client():
@@ -280,6 +281,7 @@ func _build_hud() -> void:
 	var badge := OnlineBadge.new(true)   # (online or offline, in the other corner)
 	badge.position = Vector2(18, 14)
 	_hud.add_child(badge)
+	SafeArea.fit(badge)
 	_use_button = Button.new()
 	_use_button.name = "UseButton"
 	_use_button.text = "USE"
@@ -287,6 +289,7 @@ func _build_hud() -> void:
 	_use_button.custom_minimum_size = Vector2(170, 72)
 	_use_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_use_button.position = Vector2(-194, -96)
+	SafeArea.fit(_use_button)
 	LootUI.style_button(_use_button, 30, HudStyle.HAZARD)
 	_use_button.pressed.connect(use_station)
 	_hud.add_child(_use_button)
@@ -794,6 +797,7 @@ func _build_range(level: Node3D) -> void:
 		button.custom_minimum_size = Vector2(170, 56)
 		button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 		button.position = spec[1]
+		SafeArea.fit(button)
 		LootUI.style_button(button)
 		button.pressed.connect(spec[2])
 		_range_hud.add_child(button)
