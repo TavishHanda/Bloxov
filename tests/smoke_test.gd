@@ -4210,6 +4210,31 @@ func _section_hideout_world() -> void:
 	_check(world.menu_open(), "Tab opens the menu")
 	world._unhandled_input(tab)
 	_check(not world.menu_open(), "Tab again closes it")
+	# Escape (0.41.90, owner: "right now it takes you to the stash screen, which is a big no-no"): the game menu.
+	var esc_key := InputEventAction.new()
+	esc_key.action = "ui_cancel"
+	esc_key.pressed = true
+	_check(world.wants_mouse(), "walking round, the mouse is the game's without a click")
+	world._unhandled_input(esc_key)
+	_check(world.game_menu.visible and not world.menu_open() and walker.locked and not world.wants_mouse(),
+		"Escape opens the game menu, not the stash")
+	for wanted_button in ["Resume", "Options", "MainMenu", "Quit"]:
+		_check(world.game_menu.find_child(wanted_button, true, false) is Button, "the game menu has %s" % wanted_button)
+	world._unhandled_input(tab)
+	_check(world.game_menu.visible and not world.menu_open(), "nothing behind the game menu hears a key")
+	world.game_menu.open_options()
+	world._unhandled_input(esc_key)
+	_check(world.game_menu.visible and not world.game_menu.options_open(), "Escape in its OPTIONS goes back to it")
+	world._unhandled_input(esc_key)
+	_check(not world.game_menu.visible and not walker.locked and world.wants_mouse(), "Escape again closes it, back to walking")
+	world.open_menu()
+	_check(not world.wants_mouse(), "the stash menu has the pointer")
+	world._unhandled_input(esc_key)
+	_check(not world.menu_open() and not world.game_menu.visible, "Escape in the stash closes the stash")
+	world.enter_range()
+	_check(not world.wants_mouse(), "so does the range's gun list")
+	world._unhandled_input(esc_key)
+	_check(not world.in_range() and not walker.locked, "Escape in the gun list leaves the range")
 	# (0.41.55) It fades and slides in and out, but counts as open or closed at once, and only the open one takes clicks.
 	world._menu_shown = 0.0
 	world._place_menu()

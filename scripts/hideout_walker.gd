@@ -178,9 +178,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var motion := mouse_turn(event as InputEventMouseMotion)
 		look(motion.x, motion.y * Player.look_up_sign())
-	elif Keybinds.is_click(event) \
-			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not GameSettings.is_phone() and not TouchInput.active:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 ## How far a mouse move turns you (radians). screen_relative, like in a raid: `relative` shrinks as the window grows, so
