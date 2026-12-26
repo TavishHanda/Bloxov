@@ -120,6 +120,9 @@ def main(build_dir: str) -> None:
     html = sharp_splash(html)
     html = replace_once(html, "setStatusMode('hidden');", "window.bloxovReveal(() => setStatusMode('hidden'));")
     html = replace_once(html, "displayFailureNotice(missingMsg + missing.join('\\n'));", "bloxovCantRun(missing);")
+    html = replace_once(html, "\t\tif (err instanceof Error) {\n\t\t\tsetStatusNotice(err.message);\n\t\t} else if (typeof err === 'string') {\n"
+                        "\t\t\tsetStatusNotice(err);\n\t\t} else {\n\t\t\tsetStatusNotice('An unknown error occurred.');\n\t\t}\n",
+                        "\t\tbloxovDidntLoad(err);\n")
     html = replace_once(html, "\t\tsetStatusMode('notice');", "\t\tbloxovNotLoading();\n\t\tsetStatusMode('notice');")
     html = replace_once(html, "\tfunction displayFailureNotice(err) {",
                         (SRC / "seo" / "cant_run.js").read_text(encoding="utf-8") + "\tfunction displayFailureNotice(err) {")
