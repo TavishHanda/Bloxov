@@ -886,7 +886,7 @@ func _add(pose: Dictionary, key: String, angles: Vector3) -> void:
 	pose[key] = (pose.get(key, Vector3.ZERO) as Vector3) + angles
 
 
-## How far to tuck the gun for what's in front of the body right now (0.25.19 for players, 0.41.62 for the AI, whose guns
+## How far to tuck the gun for what's in front of the body right now (0.25.19 for players, 0.41.63 for the AI, whose guns
 ## stuck out through walls): two rays at gun height, down the middle and down the gun's side, so a thin pillar is seen
 ## too. `body` is the body's own collision, left out.
 func tuck_for_wall(body: RID) -> float:

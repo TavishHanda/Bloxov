@@ -774,7 +774,7 @@ func _section_stealth() -> void:
 
 
 func _section_through_walls() -> void:
-	# 0.41.62 (owner: "make sure ... you don't get shot through walls", "I just saw a guy through the wall").
+	# 0.41.63 (owner: "make sure ... you don't get shot through walls", "I just saw a guy through the wall").
 	var up := Vector3(0, 1000, 0)   # (Frontlines' blocks alone, far over the test map)
 	var map := (load("res://scenes/maps/old_bloxov.tscn") as PackedScene).instantiate()
 	var blocks := map.get_node("Level/Blocks") as BoxMap

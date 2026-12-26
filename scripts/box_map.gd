@@ -126,7 +126,7 @@ const SURFACE_CELL := 8.0
 ## Furniture and the like (PROPS_LAYER): x, y, z, size x, y, z, yaw (degrees) each. They stop players only.
 @export var prop_boxes := PackedFloat32Array()
 ## What nobody can see through but shots go through (BUSH_LAYER): stained glass, the painted panes of a bus shelter
-## (0.41.62): x, y, z, size x, y, z, yaw (degrees) each. Only the AI's sight checks them.
+## (0.41.63): x, y, z, size x, y, z, yaw (degrees) each. Only the AI's sight checks them.
 @export var sight_boxes := PackedFloat32Array()
 ## The glazed windows (WINDOW_LAYER): x, y, z, width, height, yaw (degrees) each; the pane faces along its yaw.
 @export var window_panes := PackedFloat32Array()

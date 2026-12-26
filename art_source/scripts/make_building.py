@@ -23082,7 +23082,7 @@ def build(name, export):
             f0 = len(ctx.b.faces)
             shell_box(ctx, row)
             if name == "graveyard" and row["solid"] and row["colour"] == "wood" and not kind:
-                note_shots(ctx.b, f0, n)   # (0.41.62: the churchyard wall stopped people, but shots and eyes went through it)
+                note_shots(ctx.b, f0, n)   # (0.41.63: the churchyard wall stopped people, but shots and eyes went through it)
     DRESS[0] = solid_rows
     try:
         DRESSING[name](ctx)

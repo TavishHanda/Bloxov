@@ -637,7 +637,7 @@ def barred(m, opens):
 # navigation are just as before. It sits on the inside of a whole pane (the map's, 0.18.8) so a shot still breaks it.
 # Doors, doorways, blast holes and the barn's hay door stay open.
 WINDOW_KINDS = {"window", "shop_window", "glass_front", "lancet", "small_window", "east_window"}
-# Stained glass is painted, not see-through (0.41.43), so the AI can't see through it either (0.41.62, owner: "make sure ...
+# Stained glass is painted, not see-through (0.41.43), so the AI can't see through it either (0.41.63, owner: "make sure ...
 # you don't get shot through walls"): a box in the opening on the layer only the AI's sight checks (BoxMap `sight_boxes`).
 # Shots still go through, both ways.
 STAINED = {"church": {"lancet", "small_window", "east_window"}, "bell_tower": {"window"}}
@@ -7225,7 +7225,7 @@ def write_outdoor(ter):
             shown.append((chunk, ox, oz))
             shaped_faces.extend(SHAPED.get("kerbs " + chunk, {}).get("tris", []))
             for kind, _, seed, ks in ps:
-                if kind == "planter":   # (its shrubs hide you like any bush, 0.41.62)
+                if kind == "planter":   # (its shrubs hide you like any bush, 0.41.63)
                     b = boxes[ks[0]]
                     sight_boxes.append((b[0], b[1] + b[4] / 2 + 0.28, b[2], b[3] * 0.8, 0.55, 0.6, b[6]))
                 shaped = SHAPED.get(f"{kind} {seed}")
@@ -7297,7 +7297,7 @@ STAND_OUT = 0.35   # (m: a drawing this far out of its box is pressed onto the b
 
 def clipped_to_box(tris, c, size, yaw, pitch=0.0):
     """The triangles (flat x, y, z list) kept inside the box (centre, size, yaw and pitch in degrees), as a list of points
-    (three a triangle). What stands a little out of the box is pressed flat onto its side (0.41.62: it was cut off, so a
+    (three a triangle). What stands a little out of the box is pressed flat onto its side (0.41.63: it was cut off, so a
     car's doors, drawn 3 cm outside its box, let every shot and eye through)."""
     co, si = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
     cp, sp = math.cos(math.radians(pitch)), math.sin(math.radians(pitch))

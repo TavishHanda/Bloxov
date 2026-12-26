@@ -1393,7 +1393,7 @@ def plaza():
                 barrier(x, z, yaw)
         with kinded("shelter"):
             box(-110.0, SHORE, -4.0, -106.0, SHORE + 2.6, -2.0, "wall")        # the bus shelter
-            for x in (-110.0, -106.0):   # (0.41.62: its ends are painted panes, nobody sees through them)
+            for x in (-110.0, -106.0):   # (0.41.63: its ends are painted panes, nobody sees through them)
                 sight_boxes.append((x, SHORE + 1.3, -3.0, 0.06, 2.6, 2.0, 0.0))
     labels.append(("HARBOR PLAZA", -100, 4, 0))
     player_spawns.append((-172.0, SHORE, 56.0))

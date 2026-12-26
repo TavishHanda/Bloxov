@@ -318,7 +318,7 @@ func _process(delta: float) -> void:
 var _home_return_left := 0.0
 
 
-## A wall right in front: the gun comes in to the chest, like other players' (0.41.62, owner: "I just saw a guy through
+## A wall right in front: the gun comes in to the chest, like other players' (0.41.63, owner: "I just saw a guy through
 ## the wall": an AI's gun and hands stuck out the other side, by up to half a meter). Looks only, so only for those near
 ## enough to a camera to see it (the server has none), and looked up a few times a second.
 const TUCK_SEEN := 60.0
@@ -335,7 +335,7 @@ func _update_tuck(delta: float) -> void:
 
 
 ## Bent over a container, its head is this far ahead of where it is standing up (BodyPose's "search"): its head hitbox
-## goes with it (0.41.62: a shot at the middle of a looting scav's head from the side went past it).
+## goes with it (0.41.63: a shot at the middle of a looting scav's head from the side went past it).
 const SEARCH_HEAD := Vector3(0, -0.05, -0.33)
 var _head_bend := 0.0
 func _bend_head(delta: float, searching: bool) -> void:

@@ -10,7 +10,7 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
   shots, `BoxMap.WINDOW_LAYER`; the panes still whole come from each building's `<name>_panes.json`, drawn and broken
   by the map, and breaks are sent online by pane number), 10 props (bit value 512: furniture and the like, and windows with something across them since 0.23.3 (gen `shut_windows`; the motel's stay open, their blinds swing aside: `scripts/blinds.gd`; plain windows open again since 0.25.35, decided by `tools/window_audit.gd` -> `art_source/buildings/window_audit.json`: re-run it after rebuilding a building model, then the generator), stops players and vaulting only, never the AI,
   shots or eyes, not in the nav bake, `BoxMap.PROPS_LAYER`, map flag 5 -> `prop_boxes`, 0.22.0).
-- `sight_boxes` (0.41.62): boxes on layer 7 that block only the AI's sight, for things painted, not see-through, or leafy
+- `sight_boxes` (0.41.63): boxes on layer 7 that block only the AI's sight, for things painted, not see-through, or leafy
   (stained glass: `STAINED` in the generator; planters; Riptide's bus shelter). Shots still pass. What a model draws up to
   0.35 m outside its box is pressed flat onto the box for shots (`clipped_to_box`), not cut off.
 - Outdoor pieces that aren't box-shaped (rocks, banks, crater rims, rubble, the train) collide with triangles from
