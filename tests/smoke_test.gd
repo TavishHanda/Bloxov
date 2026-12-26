@@ -130,6 +130,12 @@ func _selected_sections() -> Array[String]:
 func _setup() -> void:
 	# Start from a fresh profile, so a save left over from an earlier run can't change the starting kit.
 	Profile.reset()
+	# The checks below are written around a bare kit (an AK, a medium backpack, rounds, a bandage, an empty stash);
+	# what a new player really gets is checked with the profile checks.
+	Profile.stash = GridInventory.new("Stash", Profile.STASH_SIZE.x, Profile.STASH_SIZE.y)
+	Profile.loadout = {"equipment": {"primary": {"id": "ak", "count": 1, "loaded": 30}, "backpack": {"id": "backpack_medium", "count": 1}},
+		"pockets": [{"id": "rifle_ammo", "count": 60, "x": 0, "y": 0}, {"id": "bandage", "count": 1, "x": 1, "y": 0}],
+		"backpack": [], "secure": [], "hotbar": ["", "", ""]}
 	Profile.save_profile()
 	# Seed before the scene exists, so the raid's spawn point and loot rolls are the same every run.
 	seed(12345)
@@ -3304,6 +3310,33 @@ func _section_profile() -> void:
 		"an old save keeps its money, stash, loadout and stats (money %d)" % Profile.money)
 	Profile.reset()
 	_check(Profile.money == 65000, "a brand new profile gets $65,000")
+	# (0.41.67, owner) It also gets the starting kit: worn, spares in the stash.
+	var worn: Dictionary = Profile.loadout["equipment"]
+	_check(["primary", "secondary", "armor", "helmet", "backpack"].all(func(slot: String) -> bool: return worn.has(slot))
+		and Profile.stash.count_of("ak") == 2 and Profile.stash.count_of("pistol") == 2 and Profile.stash.count_of("medkit") == 2
+		and Profile.loadout["backpack"].size() == 2, "a new player starts geared, with spares in the stash")
+	# The gift for players who had just started: once, only while the save is still early.
+	old_save["stats"]["raids"] = 2
+	old_save["stash"] = []
+	for raids in [2, Profile.GIFT_MAX_RAIDS + 1]:
+		old_save["stats"]["raids"] = raids
+		file = FileAccess.open(Profile.PATH, FileAccess.WRITE)
+		file.store_string(JSON.stringify(old_save))
+		file.close()
+		Profile.gift_waiting = false
+		Profile._loaded = false
+		Profile.load_profile()
+		if raids == 2:
+			_check(Profile.gift_waiting and Profile.stash.count_of("ak") == 3 and Profile.stash.count_of("pistol") == 3
+				and Profile.stash.count_of("armor_light") == 1 and Profile.stash.count_of("medkit") == 3
+				and Profile.money == 1234, "an early save gets the starter kit in the stash")
+			Profile.gift_waiting = false
+			Profile._loaded = false
+			Profile.load_profile()
+			_check(not Profile.gift_waiting and Profile.stash.count_of("ak") == 3, "the gift is only given once")
+		else:
+			_check(not Profile.gift_waiting and Profile.stash.count_of("ak") == 0, "an old hand gets no gift")
+	Profile.gift_waiting = false
 	file = FileAccess.open(Profile.PATH, FileAccess.WRITE)
 	file.store_string(current_file)
 	file.close()

@@ -20,6 +20,15 @@ they barely know what to do." No net version change.
   own, what you risk, a trader, the quest board (new), and what to bring and aim for in a first raid.
 - **Four more raid tips**, once each: your gun is empty, search who you beat, you can leave early, two minutes left.
 - Anyone who has played already still never gets it. REPLAY TUTORIAL in OPTIONS starts it from the top.
+## 0.41.67 (Kitted out)
+The owner (2026-12-25): new players "start with the bare bones and it looks so unfun to play". No net version change.
+- **A new PvE player starts properly geared:** wearing a Hound, a Stinger, light armor, an old helmet and a medium
+  backpack with a medkit, spare rounds and a bandage. In the stash: two more Hounds, two more Stingers, attachments,
+  ammo and meds. It is the kit PvP already starts with. Money is unchanged ($65,000).
+- **The same after an expedition**, when the PvE stash starts over.
+- **A one-time gift for players who had just started:** a PvE save with 10 raids or fewer (and no expedition) gets all
+  of the above added to its stash the next time the game opens, with a card saying so.
+
 ## 0.41.66 (Branching out)
 The owner (2026-12-26): "can you please make the skill tree like more modern as well? The skill tree page looks so bad."
 Looks and layout only: the skills, their numbers, costs and the reset price are the same. No net version change.

@@ -29,6 +29,12 @@ const DEFAULT_STATS := {"raids": 0, "extracts": 0, "deaths": 0, "earned": 0,
 	"k_bon": 0, "k_volt": 0, "k_raijin": 0, "k_ace": 0, "k_orbit": 0, "k_bloxov": 0,
 	"x_frontlines": 0, "x_riptide": 0, "x_park": 0, "dailies": 0,
 	"best_guns": 0, "best_supplies": 0, "best_meds": 0, "best_jobs": 0, "best_bench": 0}
+## The starter kit gift (0.41.67, owner: the players who had just started should get the new kit too). A PvE save from
+## before it gets the kit once, in the stash, if it is still early: at most this many raids and no expedition. Saves
+## don't record when they were started, so raids stand in for "new". Every save written since carries GIFT_KEY, so
+## it can't be given twice.
+const GIFT_MAX_RAIDS := 10
+const GIFT_KEY := "starter_kit"
 ## Where an unreadable save is copied before the profile is reset, so it isn't silently lost.
 const BAD_PATH := "user://profile.bad.json"
 ## The localStorage key of the web copy of the save.
@@ -77,6 +83,8 @@ static var decor: Dictionary = {}
 const TUTORIAL_DONE := 99
 static var tutorial: Dictionary = fresh_tutorial()
 static var _loaded := false
+## The gift went into the stash and the player hasn't been told yet (hideout_world shows the card).
+static var gift_waiting := false
 
 ## Which stash the static fields hold (Stash update, 0.31): SOLO = the PvE stash on this device (the save file, as it
 ## always was), ONLINE = the PvP stash (from the server once accounts are live; until then a preview built by pvp_start_data,
@@ -111,6 +119,29 @@ static func load_profile() -> void:
 		reset()
 		return
 	_apply(data)
+	_give_gift(data)
+
+
+## The one-time starter kit gift (see GIFT_KEY): everything a new player starts with, added to the stash. The worn
+## loadout is left alone (a raid waiting to be rejoined puts its own kit back over it).
+static func _give_gift(data: Dictionary) -> void:
+	if data.has(GIFT_KEY) or int(stats["raids"]) > GIFT_MAX_RAIDS or expeditions > 0:
+		return
+	var kit := starting_loadout()
+	var entries: Array = starting_stash() + kit["equipment"].values() + kit["pockets"] + kit["backpack"]
+	for entry: Dictionary in entries:
+		var id := str(entry["id"])
+		if entry.has("loaded"):
+			var spot := stash.find_spot(id)
+			if spot.is_empty():
+				continue
+			var gun := ItemStack.new(id, 1, spot[0], spot[1], spot[2])
+			gun.loaded = int(entry["loaded"])
+			stash.place(gun)
+		else:
+			stash.add(id, int(entry["count"]))
+	gift_waiting = true
+	save_profile()
 
 
 ## Version -> the function that upgrades a save of that version to the next one (takes and returns the save
@@ -289,13 +320,14 @@ static func _array(value) -> Array:
 	return value if value is Array else []
 
 
-## A brand new profile: starting money, empty stash, starting kit loadout.
+## A brand new profile: starting money, the starting stash and loadout.
 static func reset() -> void:
 	_loaded = true
 	mode = SOLO
 	_solo_text = ""
 	money = START_MONEY
 	stash = GridInventory.new("Stash", STASH_SIZE.x, STASH_SIZE.y)
+	_read_grid(starting_stash(), stash)
 	loadout = starting_loadout()
 	stats = DEFAULT_STATS.duplicate()
 	trader_spent = {}
@@ -384,6 +416,7 @@ static func save_text() -> String:
 	data["decor"] = decor
 	data["tutorial"] = tutorial
 	data["saved_at"] = Time.get_unix_time_from_system()
+	data[GIFT_KEY] = true
 	return JSON.stringify(data)
 
 
@@ -444,7 +477,7 @@ static func leave_solo() -> bool:
 
 ## A brand new solo stash in the saved shape (what reset() makes).
 static func _fresh_data() -> Dictionary:
-	return {"version": VERSION, "money": START_MONEY, "stash_size": [STASH_SIZE.x, STASH_SIZE.y], "stash": [],
+	return {"version": VERSION, "money": START_MONEY, "stash_size": [STASH_SIZE.x, STASH_SIZE.y], "stash": starting_stash(),
 		"loadout": starting_loadout(), "stats": DEFAULT_STATS.duplicate(), "trader_levels": {}}
 
 
@@ -489,18 +522,17 @@ static func _web_read() -> String:
 	return text if text is String else ""
 
 
-## The starter kit: AK (loaded), medium backpack, 60 rifle rounds, a bandage (heals are on hotbar key 3).
+## The PvE start (0.41.67, owner: new players looked bare): the same kit PvP starts with (OnlineProfile.fresh: a Hound
+## and a Stinger, light armor, old helmet, medium backpack), plus a medkit and spare Stinger rounds in the backpack.
 static func starting_loadout() -> Dictionary:
-	return {
-		"equipment": {
-			"primary": {"id": "ak", "count": 1, "loaded": 30},
-			"backpack": {"id": "backpack_medium", "count": 1},
-		},
-		"pockets": [{"id": "rifle_ammo", "count": 60, "x": 0, "y": 0}, {"id": "bandage", "count": 1, "x": 1, "y": 0}],
-		"backpack": [],
-		"secure": [],
-		"hotbar": ["", "", ""],
-	}
+	var kit: Dictionary = OnlineProfile.fresh()["loadout"]
+	kit["backpack"] = [{"id": "medkit", "count": 1, "x": 0, "y": 0}, {"id": "pistol_ammo", "count": 30, "x": 2, "y": 0}]
+	return kit
+
+
+## What a new PvE stash holds: the same spares as a new PvP stash (two more of each gun, attachments, ammo, meds).
+static func starting_stash() -> Array:
+	return OnlineProfile.fresh()["stash"]
 
 
 ## The PvP stash's start (plan §4.6): OnlineProfile.fresh, in the saved shape.
