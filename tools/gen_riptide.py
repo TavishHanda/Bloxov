@@ -176,6 +176,7 @@ def _add_box(b, kind=None):
 # After changing or moving a piece: run this, its make_riptide.py model, fit_shapes.py <model>, then this again (a piece
 # without a fresh shape keeps its plain box; `main` says how many shapes found no box).
 SHAPES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "art_source", "riptide_shapes.json")
+sight_boxes = []     # x, y, z, size x, y, z, yaw: only the AI's sight checks them (BoxMap `sight_boxes`)
 shaped, shots, bars = [], [], []      # corner points (three a triangle), and [x, y, z, size x, y, z, yaw] boxes
 
 
@@ -1392,6 +1393,8 @@ def plaza():
                 barrier(x, z, yaw)
         with kinded("shelter"):
             box(-110.0, SHORE, -4.0, -106.0, SHORE + 2.6, -2.0, "wall")        # the bus shelter
+            for x in (-110.0, -106.0):   # (0.41.62: its ends are painted panes, nobody sees through them)
+                sight_boxes.append((x, SHORE + 1.3, -3.0, 0.06, 2.6, 2.0, 0.0))
     labels.append(("HARBOR PLAZA", -100, 4, 0))
     player_spawns.append((-172.0, SHORE, 56.0))
 
@@ -3218,6 +3221,7 @@ def write_scene():
             "boxes = PackedFloat32Array(" + ", ".join(fmt(v) for b in boxes for v in b) + ")",
             "window_panes = PackedFloat32Array(" + ", ".join(fmt(v) for p in window_panes for v in p) + ")",
             "bar_boxes = PackedFloat32Array(" + ", ".join(fmt(v) for b in bars for v in b) + ")",
+            "sight_boxes = PackedFloat32Array(" + ", ".join(fmt(v) for b in sight_boxes for v in b) + ")",
             "shaped_points = PackedVector3Array(" + ", ".join(v for p in solid_mesh[0] for v in p) + ")",
             "shaped_indices = PackedInt32Array(" + ", ".join(str(i) for i in solid_mesh[1]) + ")",
             "shot_points = PackedVector3Array(" + ", ".join(v for p in shot_mesh[0] for v in p) + ")",

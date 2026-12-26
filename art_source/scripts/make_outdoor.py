@@ -760,10 +760,13 @@ def is_wall(box, low=1.4):
 def draw_wall(b, piece, rng):
     skin = WALL_SKIN[piece["look"]]
     look = piece["look"]
-    for box in piece["boxes"]:
+    for k, box in enumerate(piece["boxes"]):
         if is_wall(box):
+            f0 = len(b.faces)
             wall_run(b, box, skin, rng, top_mat=skin if look != "c" else None, rebar=look == "c", posts=look == "c",
                      extra_t=0.12 if look == "d" else 0.0, col_w=0.33 if look == "d" else 0.25)
+            if box["solid"]:   # (0.41.62: its broken top is up to half a metre over the box: shots went through it)
+                shape(b, f0, k, skip=("trim_dark",))
             spray_tag(b, box, random.Random(f"tag {piece['seed']} {box['pos']}"), 0.3, 0.06 if look == "d" else 0.0)
         else:   # a fallen lump of it
             s = box["size"]
@@ -854,7 +857,10 @@ def draw_rubble(b, piece, rng):
     for k, box in enumerate(piece["boxes"]):
         s = box["size"]
         if is_wall(box, 0.8):
+            f0 = len(b.faces)
             wall_run(b, box, RUBBLE_WALL[look], rng, top_mat=RUBBLE_WALL[look] if look != "b" else None, rebar=look == "b")
+            if box["solid"]:   # (0.41.62: as in draw_wall)
+                shape(b, f0, k, skip=("trim_dark",))
         else:
             f0 = len(b.faces)
             mb.rubble_chunk(b, tuple(box["pos"]), tuple(v * 0.95 for v in s), rng, mats, box["yaw"])

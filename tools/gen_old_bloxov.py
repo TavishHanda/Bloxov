@@ -563,7 +563,7 @@ def write_model_boxes(ter):
         if m["hide"]:
             for n, tris in m["shots"].items():   # (the see-through props: what shots hit, in the map)
                 b = m["boxes"][n][0]
-                for p in clipped_to_box(tris, (b[0] - ox, b[1], b[2] - oz), b[3:6], b[6]):
+                for p in clipped_to_box(tris, (b[0] - ox, b[1], b[2] - oz), b[3:6], b[6], b[7]):
                     x, z = turn_point(ox + p[0], oz + p[2], ox, oz, m["turned"])
                     shot_faces.extend((x, y + p[1], z))
             for b, kind in m["boxes"]:   # (car parks and walkways drawn over the grass: you stand on them)
@@ -637,6 +637,11 @@ def barred(m, opens):
 # navigation are just as before. It sits on the inside of a whole pane (the map's, 0.18.8) so a shot still breaks it.
 # Doors, doorways, blast holes and the barn's hay door stay open.
 WINDOW_KINDS = {"window", "shop_window", "glass_front", "lancet", "small_window", "east_window"}
+# Stained glass is painted, not see-through (0.41.43), so the AI can't see through it either (0.41.62, owner: "make sure ...
+# you don't get shot through walls"): a box in the opening on the layer only the AI's sight checks (BoxMap `sight_boxes`).
+# Shots still go through, both ways.
+STAINED = {"church": {"lancet", "small_window", "east_window"}, "bell_tower": {"window"}}
+sight_boxes = []    # Godot x, y, z, size x, y, z, yaw
 window_boxes = []   # Godot x, y, z, size x, y, z, yaw (added to prop_boxes after the furniture's are fitted)
 
 
@@ -669,6 +674,11 @@ def shut_windows(m, opens):
     rule = BARRED.get(m["name"], lambda o: False)
     keep = OPEN_WINDOWS.get(m["name"], lambda o: False)
     ox, oz = gx(m["x"]), gz(m["z"])
+    for o in opens:
+        if o["kind"] in STAINED.get(m["name"], ()):
+            ns = o["side"] in "NS"
+            x, z = turn_point(ox + (o["mid"] if ns else o["at"]), oz + (o["at"] if ns else o["mid"]), ox, oz, m["turned"])
+            sight_boxes.append((x, m["y"] + (o["lo"] + o["hi"]) / 2, z, o["w"] if ns else 0.1, o["hi"] - o["lo"], 0.1 if ns else o["w"], m["turned"]))
     for i, o in enumerate(opens):
         if o["kind"] not in WINDOW_KINDS or (o["kind"] == "window" and (rule(o) or keep(o))):
             continue
@@ -7215,6 +7225,9 @@ def write_outdoor(ter):
             shown.append((chunk, ox, oz))
             shaped_faces.extend(SHAPED.get("kerbs " + chunk, {}).get("tris", []))
             for kind, _, seed, ks in ps:
+                if kind == "planter":   # (its shrubs hide you like any bush, 0.41.62)
+                    b = boxes[ks[0]]
+                    sight_boxes.append((b[0], b[1] + b[4] / 2 + 0.28, b[2], b[3] * 0.8, 0.55, 0.6, b[6]))
                 shaped = SHAPED.get(f"{kind} {seed}")
                 if shaped and shaped.get("people"):   # (what shots hit, inside the boxes that stop people: 0.19.8)
                     tris = shaped["tris"]
@@ -7225,7 +7238,7 @@ def write_outdoor(ter):
                         tris = [v for t in (tris[k:k + 9] for k in range(0, len(tris), 9)) if min(t[1::3]) < over for v in t]
                     for n in shaped["boxes"]:
                         b = boxes[ks[n]]
-                        shot_faces.extend(v for p in clipped_to_box(tris, b[:3], b[3:6], b[6]) for v in p)
+                        shot_faces.extend(v for p in clipped_to_box(tris, b[:3], b[3:6], b[6], b[7]) for v in p)
                 elif shaped:   # (collides with its drawing instead: `shaped_faces`)
                     shaped_faces.extend(shaped["tris"])
                 for n, k in enumerate(ks):
@@ -7279,20 +7292,26 @@ _shaped_cache = {}
 shot_faces = []
 
 
-def clipped_to_box(tris, c, size, yaw):
-    """The triangles (flat x, y, z list) cut to the box (centre, size, yaw in degrees), as a list of points (three a
-    triangle)."""
+STAND_OUT = 0.35   # (m: a drawing this far out of its box is pressed onto the box's side; farther out, it's cut off)
+
+
+def clipped_to_box(tris, c, size, yaw, pitch=0.0):
+    """The triangles (flat x, y, z list) kept inside the box (centre, size, yaw and pitch in degrees), as a list of points
+    (three a triangle). What stands a little out of the box is pressed flat onto its side (0.41.62: it was cut off, so a
+    car's doors, drawn 3 cm outside its box, let every shot and eye through)."""
     co, si = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    cp, sp = math.cos(math.radians(pitch)), math.sin(math.radians(pitch))
     half = [v / 2 for v in size]
     out = []
     for k in range(0, len(tris), 9):
         poly = []
         for j in range(3):
             dx, dy, dz = tris[k + 3 * j] - c[0], tris[k + 3 * j + 1] - c[1], tris[k + 3 * j + 2] - c[2]
-            poly.append((dx * co - dz * si, dy, dx * si + dz * co))   # (into the box's frame)
+            along = dx * si + dz * co
+            poly.append((dx * co - dz * si, dy * cp + along * sp, along * cp - dy * sp))   # (into the box's frame)
         for axis in range(3):
             for sign in (1, -1):
-                lim = half[axis]
+                lim = half[axis] + STAND_OUT
                 res = []
                 for a, b in zip(poly, poly[1:] + poly[:1]):
                     da, db = lim - sign * a[axis], lim - sign * b[axis]
@@ -7308,10 +7327,20 @@ def clipped_to_box(tris, c, size, yaw):
                 break
         if len(poly) < 3:
             continue
-        world = [(c[0] + x * co + z * si, c[1] + y, c[2] - x * si + z * co) for x, y, z in poly]
+        world = []
+        for q in poly:
+            x, v, w = (max(-half[i], min(half[i], q[i])) for i in range(3))
+            y, z = v * cp - w * sp, v * sp + w * cp
+            world.append((c[0] + x * co + z * si, c[1] + y, c[2] - x * si + z * co))
         for j in range(1, len(world) - 1):
-            out += [world[0], world[j], world[j + 1]]
+            if _tri_area(world[0], world[j], world[j + 1]) > 1e-4:
+                out += [world[0], world[j], world[j + 1]]
     return out
+
+
+def _tri_area(a, b, c):
+    u, v = [b[i] - a[i] for i in range(3)], [c[i] - a[i] for i in range(3)]
+    return 0.5 * math.sqrt((u[1] * v[2] - u[2] * v[1]) ** 2 + (u[2] * v[0] - u[0] * v[2]) ** 2 + (u[0] * v[1] - u[1] * v[0]) ** 2)
 
 
 def shot_mesh():
@@ -7782,6 +7811,7 @@ def write_scene(ter):
             "window_panes = PackedFloat32Array(" + ", ".join(fmt(v) for p in window_panes for v in p) + ")",
             "hole_glass = PackedFloat32Array(" + ", ".join(fmt(v) for p in hole_glass() for v in p) + ")",
             "bar_boxes = PackedFloat32Array(" + ", ".join(fmt(v) for b in bar_boxes for v in b) + ")",
+            "sight_boxes = PackedFloat32Array(" + ", ".join(fmt(v) for b in sight_boxes for v in b) + ")",
             "prop_boxes = PackedFloat32Array(" + ", ".join(fmt(v) for b in prop_boxes for v in b) + ")",
             "shaped_points = PackedVector3Array(" + ", ".join(fmt(v) for p in shaped_mesh()[0] for v in p) + ")",
             "shaped_indices = PackedInt32Array(" + ", ".join(str(i) for i in shaped_mesh()[1]) + ")",

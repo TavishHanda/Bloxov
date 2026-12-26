@@ -35,12 +35,6 @@ const STEP_RANGE_CROUCH := 6.0
 const STEP_UNIT_SIZE := 6.0
 const STEP_DB_WALK := 3.0
 const STEP_DB_SPRINT := 6.0
-## The gun reaches this far ahead of the body's middle (BodyPose holding it); a wall closer than that tucks it in.
-const GUN_REACH := 0.95
-## Over this much less room the gun goes from held out to fully tucked (the body itself keeps 0.4 m off walls).
-const TUCK_SPAN := 0.4
-## What the wall check sees: what stops players (Player collision_mask, without other bodies).
-const WALL_MASK := 1 | Door.LAYER | BoxMap.BARS_LAYER | BoxMap.WINDOW_LAYER | BoxMap.PROPS_LAYER
 
 @onready var model: Node3D = $Model
 @onready var gun_model: Node3D = $Model/Gun
@@ -443,7 +437,7 @@ func _pose(pitch: float, flags: int, speed: float, delta: float) -> void:
 	pose.armed = flags & FLAG_ARMED != 0 and pose.climb < 0.5
 	var tuck := 0.0
 	if pose.armed and _prone < 0.5 and _downed < 0.5 and _down < 0.5:
-		tuck = clampf((GUN_REACH * cos(clampf(pitch, -BodyPose.GUN_TILT, BodyPose.GUN_TILT)) - _room_ahead()) / TUCK_SPAN, 0.0, 1.0)
+		tuck = pose.tuck_for_wall(get_rid())
 	pose.tuck = move_toward(pose.tuck, tuck, delta * 6.0)
 	pose.speed = speed if _down < 0.5 else 0.0
 	pose.update(delta)
@@ -478,8 +472,6 @@ func clear_away() -> void:
 	model.visible = false
 
 
-## How far ahead the nearest wall is at gun height (0.25.19): two rays, down the middle and down the gun's side, so a
-## thin pillar is seen too. GUN_REACH when nothing is that close.
 ## They fired: a muzzle flash of size `size` (the gun's "flash", as Gun shows ours) at their held gun's muzzle.
 func flash(size: float) -> void:
 	pose.kick()
@@ -514,19 +506,3 @@ func hide_body(hide: bool) -> void:
 	model.visible = not hide and not _cleared
 	if _tag != null:
 		_tag.visible = not hide
-
-
-func _room_ahead() -> float:
-	if not is_inside_tree():
-		return GUN_REACH
-	var space := get_world_3d().direct_space_state
-	var forward := -model.global_basis.z.normalized()
-	var height := lerpf(1.15, 0.65, _crouch)
-	var room := GUN_REACH
-	for x: float in [0.0, 0.15]:
-		var from := model.global_transform * Vector3(x, height, 0.0)
-		var query := PhysicsRayQueryParameters3D.create(from, from + forward * GUN_REACH, WALL_MASK, [get_rid()])
-		var hit := space.intersect_ray(query)
-		if not hit.is_empty():
-			room = minf(room, from.distance_to(hit.position))
-	return room

@@ -306,6 +306,8 @@ func _process(delta: float) -> void:
 	_gun_slope_left -= delta
 	body_pose.gun_pitch = move_toward(body_pose.gun_pitch, _gun_slope if _gun_slope_left > 0.0 and _gun_up() else 0.0, delta * 6.0)
 	body_pose.crouch = _crouch_amount
+	_update_tuck(delta)
+	_bend_head(delta, searching)
 	body_pose.update(delta)
 	var flashing := _hit_flash_time > 0.0
 	if flashing != _flashing:
@@ -314,6 +316,38 @@ func _process(delta: float) -> void:
 		for mesh in model.find_children("*", "GeometryInstance3D", true, false):
 			(mesh as GeometryInstance3D).material_overlay = overlay
 var _home_return_left := 0.0
+
+
+## A wall right in front: the gun comes in to the chest, like other players' (0.41.62, owner: "I just saw a guy through
+## the wall": an AI's gun and hands stuck out the other side, by up to half a meter). Looks only, so only for those near
+## enough to a camera to see it (the server has none), and looked up a few times a second.
+const TUCK_SEEN := 60.0
+var _tuck := 0.0
+var _tuck_check_left := randf() * 0.1
+func _update_tuck(delta: float) -> void:
+	_tuck_check_left -= delta
+	if _tuck_check_left <= 0.0:
+		_tuck_check_left = 0.1
+		var camera := get_viewport().get_camera_3d()
+		_tuck = (body_pose.tuck_for_wall(get_rid()) if camera != null
+			and camera.global_position.distance_to(global_position) < TUCK_SEEN else 0.0)
+	body_pose.tuck = move_toward(body_pose.tuck, _tuck, delta * 6.0)
+
+
+## Bent over a container, its head is this far ahead of where it is standing up (BodyPose's "search"): its head hitbox
+## goes with it (0.41.62: a shot at the middle of a looting scav's head from the side went past it).
+const SEARCH_HEAD := Vector3(0, -0.05, -0.33)
+var _head_bend := 0.0
+func _bend_head(delta: float, searching: bool) -> void:
+	var bend := move_toward(_head_bend, 1.0 if searching and _crouch_amount < 0.5 else 0.0, delta * 7.0)
+	if bend == _head_bend or _shape_rest.is_empty():
+		return
+	_head_bend = bend
+	if _crouch_amount < 0.5:   # (kneeling has its own boxes, _update_crouch)
+		var rest: Transform3D = _shape_rest[0][0]
+		($HeadShape as CollisionShape3D).transform = rest.translated(SEARCH_HEAD * model.scale.y * bend)
+
+
 ## From this fast an AI that isn't fighting runs like a sprinting player, gun low (m/s).
 const SPRINT_LOOK := 4.6
 

@@ -52,6 +52,12 @@ const HEAD_MID := Vector3(0, 0.33, -0.037) * 0.85   # (make_character.py HEAD_SC
 ## (radians), so nothing reaches past the front of the body's collision (0.4 m).
 const TUCK_GRIP := Vector3(0.15, -0.36, -0.12)
 const TUCK_RAISE := 1.2
+## The gun reaches this far ahead of the body's middle; a wall closer than that tucks it in.
+const GUN_REACH := 0.95
+## Over this much less room the gun goes from held out to fully tucked (the body itself keeps 0.4 m off walls).
+const TUCK_SPAN := 0.4
+## What the wall check sees: what stops players (Player collision_mask, without other bodies).
+const WALL_MASK := 1 | Door.LAYER | BoxMap.BARS_LAYER | BoxMap.WINDOW_LAYER | BoxMap.PROPS_LAYER
 ## Thigh and shin (hip to knee, knee to sole).
 const THIGH := 0.29
 const SHIN := 0.31
@@ -878,6 +884,24 @@ func _shift(pose: Dictionary, offset: Vector3) -> void:
 
 func _add(pose: Dictionary, key: String, angles: Vector3) -> void:
 	pose[key] = (pose.get(key, Vector3.ZERO) as Vector3) + angles
+
+
+## How far to tuck the gun for what's in front of the body right now (0.25.19 for players, 0.41.62 for the AI, whose guns
+## stuck out through walls): two rays at gun height, down the middle and down the gun's side, so a thin pillar is seen
+## too. `body` is the body's own collision, left out.
+func tuck_for_wall(body: RID) -> float:
+	if not model.is_inside_tree():
+		return 0.0
+	var space := model.get_world_3d().direct_space_state
+	var forward := -model.global_basis.z.normalized()
+	var reach := GUN_REACH * model.scale.y   # (Bon's model is scaled up)
+	var room := reach
+	for x: float in [0.0, 0.15]:
+		var from := model.global_transform * Vector3(x, lerpf(1.15, 0.65, crouch), 0.0)
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + forward * reach, WALL_MASK, [body]))
+		if not hit.is_empty():
+			room = minf(room, from.distance_to(hit.position))
+	return clampf((reach * cos(clampf(gun_pitch, -GUN_TILT, GUN_TILT)) - room) / (TUCK_SPAN * model.scale.y), 0.0, 1.0)
 
 
 ## The hit boxes that fit this model in a pose (`settings`: crouch, prone, downed as 0 or 1), standing still and

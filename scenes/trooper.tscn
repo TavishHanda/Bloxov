@@ -21,7 +21,7 @@ size = Vector3(0.16, 0.16, 0.02)
 
 [node name="Raider" type="CharacterBody3D"]
 collision_layer = 4
-collision_mask = 135
+collision_mask = 151
 script = ExtResource("1_scav")
 keeps_off_stairs = true
 faction = &"raider"
