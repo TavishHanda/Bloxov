@@ -9,6 +9,9 @@ extends Node
 
 var url := ""
 var token := ""
+## This server's run (NetAccounts.boot) when it is one of several (ServerRing): sent with every call, so the API knows which
+## server has which account. "" = the only server.
+var server := ""
 
 
 ## The API from the host's settings, or null when there is none (no database: PvP accounts are off).
@@ -25,6 +28,8 @@ static func from_environment() -> StashClient:
 
 
 func request(action: String, body: Dictionary) -> Dictionary:
+	if server != "":
+		body["server"] = server
 	var http := HTTPRequest.new()
 	http.timeout = 15.0
 	add_child(http)

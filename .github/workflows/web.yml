@@ -318,9 +318,12 @@ jobs:
           HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
           APP: bloxov-server
           EVENT: ${{ github.event_name }}
+          OVH_ON: ${{ vars.OVH_ON }}
         run: |
           deployed=""
-          if [ -n "$HEROKU_API_KEY" ]; then
+          if [ "$OVH_ON" = live ]; then
+            deployed=$(bash tools/server_image.sh deployed)
+          elif [ -n "$HEROKU_API_KEY" ]; then
             KEY=$(printf '%s' "$HEROKU_API_KEY" | tr -d '[:space:]')
             deployed=$(git ls-remote "https://heroku:$KEY@git.heroku.com/$APP.git" refs/heads/main 2>/dev/null | cut -f1) || deployed=""
           fi
@@ -331,10 +334,33 @@ jobs:
           echo "server=$server" >> "$GITHUB_OUTPUT"
           echo "Result: $result, deploy now: $server"
 
+  # The game server as an image for our own server (deploy/, docs/OVH_MOVE.md), which fetches whatever is tagged "live"
+  # and goes over to it without ending raids. The repository variable OVH_ON says who hosts the game:
+  #   (not set)  Heroku, and no image is made     test  Heroku, and the image too, to try the new host
+  #   live       our own server; the heroku job stops deploying
+  server_image:
+    if: github.ref == 'refs/heads/main' && needs.changes.outputs.server == 'true' && vars.OVH_ON != ''
+    needs: [build, stash_api, changes]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: server-image
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build and publish the server image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          bash tools/server_image.sh publish
+
   # Same game server on Heroku (GitHub Student Pack credit). Skipped until the HEROKU_API_KEY secret exists
   # AND HEROKU_ON is "true" (owner: switch on only once the student credit shows in Heroku billing).
   heroku:
-    if: github.ref == 'refs/heads/main' && needs.changes.outputs.server == 'true'
+    if: github.ref == 'refs/heads/main' && needs.changes.outputs.server == 'true' && vars.OVH_ON != 'live'
     needs: [build, stash_api, changes]
     runs-on: ubuntu-latest
     concurrency:

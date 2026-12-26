@@ -1,0 +1,2 @@
+# TLS certificates come and renew by themselves (Let's Encrypt). No access log: players' addresses aren't kept.
+import /etc/caddy/pools/*.caddy

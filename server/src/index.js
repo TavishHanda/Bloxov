@@ -2,7 +2,7 @@
 // The Stash API's HTTP side: listens on 127.0.0.1 only (the game server in the same container is its one caller),
 // checks the service token, runs the migrations at start, and does the daily sweep.
 //
-// Settings (environment): DATABASE_URL (Heroku Postgres sets it), STASH_API_TOKEN (shared with the game server;
+// Settings (environment): DATABASE_URL (Heroku Postgres sets it), DATABASE_SSL=off and STASH_API_HOST (deploy/), STASH_API_TOKEN (shared with the game server;
 // server/start.sh makes a random one per boot when unset), STASH_API_PORT (default 9091), and for Steam sign-in
 // STEAM_WEB_API_KEY + STEAM_APP_ID (the Steam app's publisher key and id; both unset = Steam sign-in off).
 
@@ -30,13 +30,17 @@ const ROUTES = {
   '/v1/steam_unlink': 'steamUnlink',
   '/v1/wallet': 'wallet',
   '/v1/wallet_apply': 'walletApply',
+  '/v1/release': 'release',
+  '/v1/beat': 'beat',
+  '/v1/servers': 'servers',
 };
 const MAX_BODY = 300000;
 
 function makePool(url) {
   // Heroku Postgres needs TLS, with a certificate Node can't check (Heroku's own advice); local test databases don't.
   const local = /@(localhost|127\.0\.0\.1)[:/]/.test(url) || url.startsWith('postgres:///');
-  return new Pool({ connectionString: url, max: 5, ssl: local ? false : { rejectUnauthorized: false } });
+  const plain = local || process.env.DATABASE_SSL === 'off'; // (a database in the same private network: deploy/)
+  return new Pool({ connectionString: url, max: Number(process.env.DATABASE_CONNECTIONS || 5), ssl: plain ? false : { rejectUnauthorized: false } });
 }
 
 async function migrate(pool) {
@@ -120,7 +124,8 @@ async function main() {
   if (!steam) console.log('stash-api: Steam sign-in is off (no STEAM_WEB_API_KEY / STEAM_APP_ID)');
   const api = new StashApi(pool, { steam });
   const port = Number(process.env.STASH_API_PORT || 9091);
-  makeServer(api, token).listen(port, '127.0.0.1', () => console.log(`stash-api: listening on 127.0.0.1:${port}`));
+  const host = process.env.STASH_API_HOST || '127.0.0.1'; // (deploy/: a private network of containers)
+  makeServer(api, token).listen(port, host, () => console.log(`stash-api: listening on ${host}:${port}`));
   const sweep = () => api.sweep().then((r) => {
     if (r.deleted || r.marked) console.log(`stash-api: sweep deleted ${r.deleted}, marked ${r.marked} inactive`);
   }).catch((err) => console.error(`stash-api: sweep failed: ${err.message}`));

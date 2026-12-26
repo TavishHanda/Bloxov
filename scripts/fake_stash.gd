@@ -11,15 +11,49 @@ var sessions := {}   # token -> id
 var results: Array = []
 var saves := 0
 var _next := 0
+## Several servers (0.41.83): which server's run has each account, and every server's last beat (boot -> {seat, status,
+## drain}). `share` makes this one the same database as another FakeStash.
+var live_on := {}
+var servers := {}
 var steam_ids := {}   # Steam ID -> account id (0.39.43). A test ticket is hex; its last 4 digits make the Steam ID.
 
 
 func request(action: String, body: Dictionary) -> Dictionary:
 	if down:
 		return {"error": "unavailable"}
+	if server != "":
+		body["server"] = server
 	body = JSON.parse_string(JSON.stringify(body))
 	var reply: Dictionary = call("_" + action, body)
 	return JSON.parse_string(JSON.stringify(reply))
+
+
+func share(with: FakeStash) -> void:
+	for key: String in ["accounts", "profiles", "sessions", "results", "steam_ids", "live_on", "servers", "wallets", "wallet_refs"]:
+		set(key, with.get(key))
+	_next = with._next + 1000
+
+
+## The seat of the other live server that has this account (0 = none): else it's now the asking server's.
+func _claim(id: String) -> int:
+	if server == "":
+		return 0
+	var owner: String = live_on.get(id, "")
+	if owner != "" and owner != server and servers.has(owner):
+		return int(servers[owner]["seat"])
+	live_on[id] = server
+	return 0
+
+
+func _release(body: Dictionary) -> Dictionary:
+	if live_on.get(body.get("account_id")) == server:
+		live_on.erase(body["account_id"])
+	return {"ok": true}
+
+
+func _beat(body: Dictionary) -> Dictionary:
+	servers[server] = {"seat": body["seat"], "boot": server, "status": body["status"], "drain": servers.get(server, {}).get("drain", false)}
+	return {"drain": servers[server]["drain"], "servers": servers.values()}
 
 
 func _signup(body: Dictionary) -> Dictionary:
@@ -48,6 +82,9 @@ func _signed_in(account: Dictionary) -> Dictionary:
 	_next += 1
 	var token := "token-%d-xxxxxxxxxxxxxxxxxxxx" % _next
 	sessions[token] = account["id"]
+	var seat := _claim(account["id"])
+	if seat != 0:
+		return {"elsewhere": seat, "token": token, "username": account["username"]}
 	var profile: Dictionary = profiles[account["id"]]
 	return {"account_id": account["id"], "username": account["username"], "display_name": account["display_name"],
 		"token": token, "profile": profile["data"], "revision": profile["revision"], "raid": profile["raid"],
@@ -126,6 +163,8 @@ func _save(body: Dictionary) -> Dictionary:
 	var profile: Dictionary = profiles.get(body.get("account_id"), {})
 	if profile.is_empty():
 		return {"error": "no_account"}
+	if _claim(body["account_id"]) != 0:
+		return {"error": "not_owner"}
 	if int(profile["revision"]) != int(body.get("revision", -1)):
 		return {"error": "conflict", "revision": profile["revision"]}
 	saves += 1

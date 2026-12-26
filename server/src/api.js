@@ -19,6 +19,7 @@ const DELETE_GRACE_DAYS = 30;
 const INACTIVE_MONTHS = 12;
 const BAN_STEPS_HOURS = [24, 24 * 7]; // then permanent (owner, 2026-11-04)
 const USERNAME_RE = /^[A-Za-z0-9_.-]{3,20}$/;
+const SERVER_GONE_S = 15; // a game server that hasn't checked in for this long is gone (ServerRing beats every second)
 const RENAME_DAYS = 30; // a username can change once in this many days (0.36.27)
 const COMMON_PASSWORDS = new Set([
   'password', 'password1', 'password12', 'password123', '1234567890', '0123456789', '12345678910', 'qwertyuiop',
@@ -164,7 +165,26 @@ class StashApi {
     return token;
   }
 
-  async _signedIn(db, account, token, extra = {}) {
+  // Which other game server has this account's player right now (its seat), or 0. `server` is the asking server's boot
+  // id; without one (a single server) nothing is checked. Otherwise the account becomes `server`'s.
+  async _claim(db, account, server) {
+    if (!server) return 0;
+    const row = await db.query('select live_on from accounts where id = $1 for update', [account.id]);
+    const owner = row.rows[0].live_on;
+    if (owner && owner !== server) {
+      // (a newer run of the same seat means the old one is gone, whatever its last check-in says)
+      const alive = await db.query(`select seat from servers s where boot = $1 and seen_at > now() - interval '${SERVER_GONE_S} seconds'
+        and not exists (select 1 from servers n where n.seat = s.seat and n.boot <> s.boot and n.seen_at > s.seen_at)`, [owner]);
+      if (alive.rowCount) return alive.rows[0].seat;
+    }
+    await db.query('update accounts set live_on = $2 where id = $1', [account.id, server]);
+    return 0;
+  }
+
+  async _signedIn(db, account, token, extra = {}, server = null) {
+    const seat = await this._claim(db, account, server);
+    // (the game goes to that server and resumes there with this token: Net._move)
+    if (seat) return { elsewhere: seat, token, username: account.username };
     const profile = await db.query('select * from profiles where account_id = $1', [account.id]);
     await db.query('update accounts set last_seen_at = now() where id = $1', [account.id]);
     const row = profile.rows[0];
@@ -190,7 +210,7 @@ class StashApi {
     }
   }
 
-  async signup({ username, password, display_name = '', profile }) {
+  async signup({ username, password, display_name = '', profile, server = null }) {
     if (typeof username !== 'string' || !USERNAME_RE.test(username)) throw new ApiError('bad_username');
     checkNewPassword(password);
     checkProfile(profile);
@@ -205,11 +225,11 @@ class StashApi {
       const account = made.rows[0];
       await db.query('insert into profiles (account_id, data) values ($1, $2)', [account.id, profile]);
       const token = await this._newSession(db, account.id);
-      return this._signedIn(db, account, token, { recovery_code: code });
+      return this._signedIn(db, account, token, { recovery_code: code }, server);
     });
   }
 
-  async login({ username, password, cancel_delete = false }) {
+  async login({ username, password, cancel_delete = false, server = null }) {
     if (typeof username !== 'string' || typeof password !== 'string') throw new ApiError('bad_login', 401);
     return this._tx(async (db) => {
       const found = await db.query('select * from accounts where lower(username) = lower($1) for update', [username]);
@@ -242,13 +262,13 @@ class StashApi {
       }
       this._gate(account);
       const token = await this._newSession(db, account.id);
-      return this._signedIn(db, account, token);
+      return this._signedIn(db, account, token, {}, server);
     });
   }
 
   // SIGN IN WITH STEAM (0.39.43): the account linked to this Steam ID. None yet: 'steam_not_linked' (the game then
   // offers linking it to an account they sign in to, or a new account).
-  async steamLogin({ ticket, cancel_delete = false }) {
+  async steamLogin({ ticket, cancel_delete = false, server = null }) {
     const steamId = await this._steamId(ticket);
     return this._tx(async (db) => {
       const account = await this._steamAccount(db, steamId);
@@ -261,13 +281,13 @@ class StashApi {
       }
       this._gate(account);
       const token = await this._newSession(db, account.id);
-      return this._signedIn(db, account, token);
+      return this._signedIn(db, account, token, {}, server);
     });
   }
 
   // A new account made from the Steam build: a username, no password (a random one nobody knows). The recovery code
   // it gets sets a password later, for playing on the website too.
-  async steamSignup({ ticket, username, display_name = '', profile }) {
+  async steamSignup({ ticket, username, display_name = '', profile, server = null }) {
     if (typeof username !== 'string' || !USERNAME_RE.test(username)) throw new ApiError('bad_username');
     checkProfile(profile);
     const steamId = await this._steamId(ticket);
@@ -285,7 +305,7 @@ class StashApi {
         await db.query('insert into profiles (account_id, data) values ($1, $2)', [account.id, profile]);
         await db.query(`insert into credentials (account_id, kind, external_id) values ($1, 'steam', $2)`, [account.id, steamId]);
         const token = await this._newSession(db, account.id);
-        return this._signedIn(db, account, token, { recovery_code: code });
+        return this._signedIn(db, account, token, { recovery_code: code }, server);
       });
     } catch (err) {
       if (err.code === '23505') throw new ApiError('steam_taken', 409); // (two at once: the index decides)
@@ -320,7 +340,7 @@ class StashApi {
   }
 
   // Remember me: the token from an earlier sign-in. The 30 days start again each time it's used.
-  async resume({ token }) {
+  async resume({ token, server = null }) {
     if (typeof token !== 'string' || token.length < 20) throw new ApiError('bad_session', 401);
     return this._tx(async (db) => {
       const found = await db.query(
@@ -330,7 +350,7 @@ class StashApi {
       if (!account) throw new ApiError('bad_session', 401);
       this._gate(account);
       await db.query(`update sessions set last_seen_at = now(), expires_at = now() + interval '${SESSION_DAYS} days' where id = $1`, [account.session_id]);
-      return this._signedIn(db, account, token);
+      return this._signedIn(db, account, token, {}, server);
     });
   }
 
@@ -340,7 +360,7 @@ class StashApi {
   }
 
   // A forgotten password: the one-time recovery code sets a new one, ends every session and gives a new code.
-  async recover({ username, recovery_code, new_password }) {
+  async recover({ username, recovery_code, new_password, server = null }) {
     checkNewPassword(new_password);
     return this._tx(async (db) => {
       const found = await db.query('select * from accounts where lower(username) = lower($1) and deleted_at is null for update', [String(username)]);
@@ -355,7 +375,7 @@ class StashApi {
       await db.query('update accounts set password_hash = $2, recovery_hash = $3, failed_logins = 0, locked_until = null where id = $1',
         [account.id, hashPassword(new_password), sha256(cleanCode(code))]);
       const token = await this._newSession(db, account.id);
-      return this._signedIn(db, account, token, { recovery_code: code });
+      return this._signedIn(db, account, token, { recovery_code: code }, server);
     });
   }
 
@@ -390,11 +410,13 @@ class StashApi {
 
   // Saves the online profile. `revision` must be the one it was based on (a stale write is refused with the stored
   // one). `raid` sets the raid state ({state, id, snapshot}); `result` adds a raid result line.
-  async save({ account_id, revision, profile, raid = null, result = null, look = null, tutorial = null, display_name = null }) {
+  async save({ account_id, revision, profile, raid = null, result = null, look = null, tutorial = null, display_name = null, server = null }) {
     checkProfile(profile);
     return this._tx(async (db) => {
       const found = await db.query('select revision from profiles where account_id = $1 for update', [account_id]);
       if (!found.rowCount) throw new ApiError('no_account', 404);
+      // (another game server has this player now: this one's copy is old and must not overwrite anything)
+      if (server && await this._claim(db, { id: account_id }, server)) throw new ApiError('not_owner', 409);
       const stored = Number(found.rows[0].revision);
       if (stored !== Number(revision)) throw new ApiError('conflict', 409, { revision: stored });
       const sets = ['data = $2', 'revision = revision + 1', 'updated_at = now()'];
@@ -416,6 +438,35 @@ class StashApi {
       }
       return { revision: Number(saved.rows[0].revision) };
     });
+  }
+
+  // The player left this game server (signed out, gone, or moved to another one): anyone may have the account now.
+  async release({ account_id, server }) {
+    await this.pool.query('update accounts set live_on = null where id = $1 and live_on = $2', [account_id, String(server || '')]);
+    return { ok: true };
+  }
+
+  // A game server checks in (every second, ServerRing): how full it is. It hears about all the others, and whether it
+  // should empty itself.
+  async beat({ server, seat, status = {} }) {
+    if (typeof server !== 'string' || !server || !Number.isInteger(seat) || seat < 1) throw new ApiError('bad_server');
+    const mine = await this.pool.query(`insert into servers (boot, seat, status) values ($1, $2, $3)
+      on conflict (boot) do update set seen_at = now(), status = excluded.status returning drain`, [server, seat, status]);
+    return { drain: mine.rows[0].drain, servers: (await this.servers()).servers };
+  }
+
+  // The game servers running now (the newest run of each seat).
+  async servers() {
+    const rows = await this.pool.query(`select distinct on (seat) seat, boot, drain, status from servers
+      where seen_at > now() - interval '${SERVER_GONE_S} seconds' order by seat, seen_at desc`);
+    return { servers: rows.rows };
+  }
+
+  // Asks the server on `seat` to empty itself (no new players or raids; the raids it has play out). Its next run
+  // starts as normal.
+  async drain({ seat, on = true }) {
+    const done = await this.pool.query(`update servers set drain = $2 where seat = $1 and seen_at > now() - interval '${SERVER_GONE_S} seconds'`, [seat, on]);
+    return { ok: done.rowCount > 0 };
   }
 
   // DELETE ONLINE ACCOUNT: sessions end now; the stash is gone after the 30-day grace (signing in can cancel it).
@@ -536,6 +587,7 @@ class StashApi {
     const idle = await this.pool.query(`update accounts set deleted_at = now()
       where deleted_at is null and last_seen_at < now() - interval '${INACTIVE_MONTHS} months'`);
     await this.pool.query(`delete from sessions where expires_at < now() - interval '1 day' or revoked_at < now() - interval '1 day'`);
+    await this.pool.query(`delete from servers where seen_at < now() - interval '1 day'`);
     return { deleted: gone.rowCount, marked: idle.rowCount };
   }
 }

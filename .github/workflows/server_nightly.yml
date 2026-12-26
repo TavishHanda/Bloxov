@@ -30,21 +30,35 @@ jobs:
       HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
       APP: bloxov-server
       GH_TOKEN: ${{ github.token }}
+      OVH_ON: ${{ vars.OVH_ON }}
     steps:
+      # Our own server (OVH_ON = live, docs/OVH_MOVE.md) restarts itself at night and updates without ending raids, so
+      # there is only "is it behind main?" to ask, at any hour.
+      - uses: actions/checkout@v5
+        if: env.OVH_ON == 'live'
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Catch our own server up
+        if: env.OVH_ON == 'live'
+        run: |
+          result=$(bash tools/server_deploy_check.sh "$(bash tools/server_image.sh deployed)" "$(git rev-parse HEAD)" schedule)
+          echo "Result: $result"
+          [ "$result" = none ] || gh workflow run web.yml --ref main
       - name: No Heroku key
-        if: env.HEROKU_API_KEY == ''
+        if: env.OVH_ON != 'live' && env.HEROKU_API_KEY == ''
         run: echo "::notice::No HEROKU_API_KEY secret, nothing to do."
       - uses: actions/checkout@v5
-        if: env.HEROKU_API_KEY != ''
+        if: env.OVH_ON != 'live' && env.HEROKU_API_KEY != ''
         with:
           ref: main
           fetch-depth: 0
       - name: Quiet window and once-a-night check
         id: guard
-        if: env.HEROKU_API_KEY != ''
+        if: env.OVH_ON != 'live' && env.HEROKU_API_KEY != ''
         run: echo "act=$(bash tools/nightly_guard.sh '${{ github.event_name }}')" >> "$GITHUB_OUTPUT"
       - name: Catch the server up, or restart it
-        if: env.HEROKU_API_KEY != '' && steps.guard.outputs.act == 'run'
+        if: env.OVH_ON != 'live' && env.HEROKU_API_KEY != '' && steps.guard.outputs.act == 'run'
         run: |
           KEY=$(printf '%s' "$HEROKU_API_KEY" | tr -d '[:space:]')
           deployed=$(git ls-remote "https://heroku:$KEY@git.heroku.com/$APP.git" refs/heads/main 2>/dev/null | cut -f1) || deployed=""

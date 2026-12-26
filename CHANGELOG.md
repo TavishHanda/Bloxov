@@ -17,6 +17,18 @@ unchanged. No net version change.
 - Search engines may show the pages' pictures full size, and the sitemap no longer gives the home page a new date every release.
 - The loading screen's text says bosses across three maps; it still only named Bon.
 
+## 0.41.83 (Room for a crowd)
+The owner (2026-12-26): "get OVH ready for the Steam launch, because in case I get a player surge, I don't want anything going
+wrong". The game can now run on several servers at once that feel like one. Heroku still runs one and plays as before.
+Net version 78.
+- **A line with your place in it:** when every raid is full, the queue says so and how many players are ahead of you, and the
+  next free raid goes to the map whose players have waited longest.
+- **Several servers, one game:** a queued party goes to a server with a free raid by itself, with its code, its leader and
+  its time in line; a friend's code works whichever server they are on; a dropped player gets back to the raid they were in.
+- **Updates without ending raids** (on the new host): servers are emptied and restarted one at a time.
+- **For the new host** (`deploy/`, `docs/OVH_MOVE.md`): setup, updates, backups checked by loading them, and moving the accounts
+  over and back. Nothing has been moved yet.
+
 ## 0.41.82 (Room for twenty-four)
 The owner (2026-12-26): "just do what you can to speed it up right now, and then we can switch to OVH later". Nothing about how
 the game plays changed. No net version change.
