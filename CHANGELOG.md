@@ -14,6 +14,17 @@ to be quiet. Sound only, no net version change.
   go unevenly. It replaces the computer noise that swelled on a steady beat like surf.
 - **Quieter:** 5 dB under the old wind. The Ambience slider still changes it.
 
+## 0.41.101 (Green meadow)
+The owner (2026-12-26), on Frontlines' grass and dirt: "they're like throwing me off"; picked B, "green meadow", from three looks
+rendered in the map. Looks only: no net version change, nothing moved.
+- **New grass, earth, mud, ash and gravel** (`art_source/scripts/make_ground.py`): soft clumps with small blades and pebbles instead of
+  random single squares, in tiles twice as big (4 m). The grass drifts from cool to warm green over the map.
+- **Dirt paths have ragged edges** with grass reaching over them, instead of a straight band, and are less orange (`ground.gdshader`).
+- **Tufts match the ground they stand on** (they were brown on green) and grow in small clumps (`scripts/grass_tufts.gd`).
+- **Fixed: fine stripes on sunlit ground, on every map.** The sun's shadows were catching on the ground itself (`main.tscn`,
+  the Sun's `shadow_normal_bias` 2 -> 4).
+- Same draw calls, about 0.4% more triangles in the views measured.
+
 ## 0.41.96 (Front door)
 The owner (2026-12-26): Google's test of bloxov.com works now, but the picture was mostly a red box saying the game didn't load.
 The website only; the game itself is unchanged. No net version change.
