@@ -16895,8 +16895,10 @@ func _section_own_shadow() -> void:
 	sun.shadow_enabled = true
 	player.rotation.y = 1.0
 	Input.action_press("move_forward")
-	await _frames(40)
+	await _frames(60)
+	var apart := absf(wrapf(body.pose._walk - player.step_phase(), -PI, PI))
 	Input.action_release("move_forward")
+	_check(player.horizontal_speed() > 1.0 and apart < 0.1, "its feet land with your steps (%.2f rad apart)" % apart)
 	_check(body.model.visible and body.global_position.distance_to(player.global_position) < 0.15,
 		"it goes where you go, with no delay (%.2f m off)" % body.global_position.distance_to(player.global_position))
 	(body.model as PixelModel).merge_parts()   # (new meshes, as when gear or a gun changes)
