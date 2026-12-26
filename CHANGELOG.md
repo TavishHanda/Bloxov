@@ -13,6 +13,26 @@ For the phone apps only; nothing changes on the web or Steam. No net version cha
   Bloxov can be offered there. It's never saved or sent anywhere.
 - **Under 13s play solo raids only**: no account, online raids or gems. Everyone else plays as before.
 
+## 0.41.110 (Room between them)
+The owner (2026-12-26): "make sure even when u get swarmed they are like somewhat separated when swarming, they arent just like
+fully together". How many come, their aim, damage and push turns are unchanged. The server runs the AI, so no net version change.
+- **Coming over:** friends called to the same noise or fight each head for a spot of their own, 4-8 m round it, instead of all
+  within 3 m of it (`_spot_near`), and one right behind another on the way hangs back (`_file_in`).
+- **In the fight:** out in the open they drift apart until they're 5 m from each other (`_separation`), sidestep away from a
+  friend, and take cover of their own a little farther off rather than next to a friend (`_crowded`).
+- Measured over 144 staged swarms before and 120 after (four scavs or Raiders against one player, all three maps): the time an
+  enemy in the fight has another within 3 m of it went from 21% to 12%, and shoulder to shoulder (1.5 m) from 6% to 3%.
+  Damage to the player (1237 and 1214 a swarm), how many reach you and how fast are the same.
+
+## 0.41.109 (Paid back)
+The owner (2026-12-26): what happens when somebody gets a refund for gems they already spent. One rule for every store. Nothing changes
+for players until gems are on sale. No net version change; it changes the accounts part, so the server restarts once.
+- **A refund locks what the gems bought**: skins, gun skins and pets, the newest first, only as many as it takes to cover the gems owed.
+  A locked look comes off, for others and on the player's own device.
+- **The shop says so**: the card reads LOCKED and "900 GEMS OWED" and leads to GET GEMS, which says why.
+- **The next gems pay it off first**, then everything unlocks and goes back on by itself.
+- **The paid pass's rewards wait** while gems are owed. The free ones don't, and stash space is never touched, so nobody loses gear.
+
 ## 0.41.108 (Rubble and brick)
 The owner (2026-12-26): the brick ruins on Frontlines are "too square", their brick "a little weird", and the "gray fuzzy texture"
 and the debris round the houses look "so off compared to everything". They picked look C of four. **Net version 79** (hitboxes changed).

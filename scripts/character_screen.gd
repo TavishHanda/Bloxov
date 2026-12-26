@@ -568,6 +568,9 @@ func _fill_offer() -> void:
 		UiKit.GEM_BRIGHT if gems else UiKit.TOKEN_TEAL, 30, 2)
 	buy.name = "BuySkin"
 	buy.tooltip_text = "Open it in the SHOP (%s)" % ("gems" if gems else "tokens")
+	if WalletRules.clean(Network.main.wallet)["locked"].has(id):   # (theirs, until a refund took the gems back)
+		UiKit.set_text(buy, "LOCKED")
+		buy.tooltip_text = "Locked: %d gems owed from a refund" % int(Network.main.wallet.get("owed", 0))
 	buy.pressed.connect(func() -> void: buy_skin(id))
 	_offer_box.add_child(buy)
 

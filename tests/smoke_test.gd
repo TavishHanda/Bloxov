@@ -7845,6 +7845,7 @@ func _section_wallet() -> void:
 	stand_in.free()
 	await _phone_purchases(server, a, fake, account)
 	await _steam_purchases(server, a, fake, account)
+	await _refund_lock(server, a, fake, account)
 	a.go_offline()
 	await _until(func() -> bool: return server.matchmaker.players.is_empty())
 	_check(a.wallet.is_empty(), "going offline forgets the wallet")
@@ -15621,6 +15622,48 @@ func _section_scav_looting() -> void:
 	tester.queue_free()
 
 
+func _check_swarm_apart() -> void:
+	# 0.41.110 (owner: "even when u get swarmed they are like somewhat separated"): four scavs called to one place each
+	# head for a spot of their own, one walking right behind another hangs back, and two standing close drift apart.
+	var at := Vector3(-15, 0.1, 0)
+	var crew: Array[Scav] = []
+	for x in [-24.0, -20.0, -10.0, -6.0]:
+		crew.append(_spawn(SCAV_SCENE, Vector3(x, 0.1, 6)) as Scav)
+	await physics_frame
+	for s in crew:
+		s._set_state(Scav.State.IDLE)
+	var closest := INF
+	var farthest := 0.0
+	for s in crew:
+		s._goal = s._spot_near(at)
+		s.state = Scav.State.INVESTIGATE
+		farthest = maxf(farthest, s._flat(s._goal - at).length())
+	for i in crew.size():
+		for j in i:
+			closest = minf(closest, crew[i]._flat(crew[i]._goal - crew[j]._goal).length())
+	_check(closest > 2.0 and farthest < 10.0,
+		"four scavs called to one place head for spots of their own (%.1f m apart at the least, %.1f m from it at most)" % [closest, farthest])
+	for s in crew:
+		s.set_physics_process(false)
+	crew[0].global_position = Vector3(-15, 0.1, 4)
+	crew[1].global_position = Vector3(-15, 0.1, 7)
+	for s in [crew[2], crew[3]]:
+		s.global_position = Vector3(-40, 0.1, 40)
+	crew[0].velocity = Vector3(0, 0, -3)
+	crew[1].velocity = Vector3(0, 0, -3)
+	var go := Vector3(0, 0, -3)
+	_check(crew[1]._file_in(1.0, go).length() < 2.0 and crew[0]._file_in(1.0, go).length() > 2.9,
+		"the one behind hangs back, the one in front doesn't")
+	crew[0]._cover_phase = Scav.Cover.NONE
+	crew[1]._cover_phase = Scav.Cover.NONE
+	_check(crew[0]._separation(1.0).z < -0.1 and crew[1]._separation(1.0).z > 0.1, "two scavs 3 m apart in a fight drift apart")
+	crew[1]._cover_phase = Scav.Cover.HOLDING
+	_check(crew[1]._separation(1.0) == Vector3.ZERO, "...but not out of cover")
+	for s in crew:
+		s.queue_free()
+	await physics_frame
+
+
 func _section_cover() -> void:
 	# 0.15.26 (owner): sniped from beyond its range with no way to shoot back, it runs off and lies low.
 	player.teleport_to(Vector3(-30, 0.1, -30))
@@ -15683,6 +15726,7 @@ func _section_cover() -> void:
 		"two scavs side by side head for different cover spots (%.1f m apart)" % pair[0]._cover_point.distance_to(pair[1]._cover_point))
 	for s in pair:
 		s.queue_free()
+	await _check_swarm_apart()
 	# Fights from cover (0.12.6, owner): even while you keep shooting, between its bursts it gets to cover, then
 	# peeks out to shoot from where it could see you, and ducks back in.
 	var fighter := _spawn(SCAV_SCENE, Vector3(-8, 0.1, -10.5)) as Scav   # (cover a few steps away, 0.41.34)
@@ -18089,6 +18133,74 @@ func _steam_purchases(server: Net, client: Net, fake: FakeStash, account: String
 	shop_menu.free()
 	GemStore.instance = null
 	store.queue_free()
+	Network.main = was
+
+
+## A refund whose gems are spent locks what they bought, newest first, until the next gems pay it off (owner, 2026-12-26).
+func _refund_lock(server: Net, client: Net, fake: FakeStash, account: String) -> void:
+	var was := Network.main
+	Network.main = client
+	var peer := client.multiplayer.get_unique_id()
+	var record: Dictionary = server.accounts.by_peer[peer]
+	var last := [{}]
+	var hear := func(_action: String, _ok: bool, data: Dictionary) -> void: last[0] = data
+	client.account_result.connect(hear)
+	var ask := func(action: String, fields := {}) -> Dictionary:
+		server.guard.forget(peer)
+		last[0] = {}
+		client.account(action, fields)
+		await _until(func() -> bool: return not last[0].is_empty())
+		return last[0]
+	fake.wallets[account]["gems"] = 1000
+	fake.wallets[account]["pass"]["xp"] = 2 * WalletRules.XP_PER_TIER
+	server.accounts._load_wallet(peer)
+	await _until(func() -> bool: return int(client.wallet["gems"]) == 1000 and WalletRules.tier_of(int(client.wallet["pass"]["xp"])) == 2)
+	await ask.call("shop_buy", {"id": "skin:voss/commander"})
+	var skin := (Characters.SKINS["voss"] as Array).find("commander")
+	var look := "0".repeat(Operators.SLOTS.size()) + "%d00%d" % [Characters.ORDER.find("voss"), skin]
+	var worn := func() -> String: return str(server.matchmaker.players[peer]["look"]).substr(Operators.SLOTS.size() + 3, 1)
+	server._set_look(peer, look)
+	_check(worn.call() == str(skin) and server.accounts.owned_skins(peer).has("pet:fox"), "VOSS COMMANDER, bought with gems, is worn")
+	Profile.characters["pet"] = "fox"
+	fake.refund(account, 1000)   # (100 left, 900 owed: COMMANDER covers it, the fox bought before it stays)
+	server.accounts._load_wallet(peer)
+	await _until(func() -> bool: return int(client.wallet["owed"]) == 900)
+	_check(client.wallet["locked"] == ["skin:voss/commander"] and int(client.wallet["gems"]) == 0, "a refund: 900 gems owed lock the newest skin")
+	_check(worn.call() == "0" and not Characters.owned_skins().has("skin:voss/commander") and HostView.pet() == "fox",
+		"it's off, for others and on this device; the older fox stays")
+	var stand_in := ShopStandIn.new()
+	root.add_child(stand_in.purchase)
+	var shop := ShopScreen.new(stand_in)
+	root.add_child(shop)
+	shop.open("skins")
+	var button := shop.find_child("Buy_skin_voss_commander", true, false) as Button
+	_check(UiKit.text_of(button) == "LOCKED" and (shop.find_child("Owed", true, false) as Label).text == "900 GEMS OWED"
+		and shop.find_children("Owed", "", true, false).size() == 1, "its card says LOCKED, 900 gems owed")
+	button.pressed.emit()
+	await process_frame
+	_check(shop.tab == "gems" and (shop.find_child("OwedNote", true, false) as Label).text.contains("900"), "and leads to GET GEMS, which says why")
+	_check((await ask.call("shop_buy", {"id": "skin:voss/commander"})).get("error") == "owned", "it can't be bought twice")
+	var bp: Dictionary = (await ask.call("pass_claim"))["wallet"]["pass"]
+	_check(bp["free"].has(2) and not bp["paid_got"].has(2) and (await ask.call("pass_claim")).get("error") == "nothing",
+		"the free pass goes on, the paid rewards wait")
+	fake.refund(account, 100)   # (1,000 owed now: the fox too)
+	server.accounts._load_wallet(peer)
+	await _until(func() -> bool: return int(client.wallet["owed"]) == 1000)
+	_check(client.wallet["locked"] == ["pet:fox", "skin:voss/commander"] and HostView.pet() == "ginger", "owing more than it cost locks the next one too")
+	var got: Dictionary = await ask.call("gems_buy", {"store": "apple", "proof": "500:part"})
+	_check(int(got["wallet"]["owed"]) == 500 and int(got["wallet"]["gems"]) == 0 and got["wallet"]["locked"] == ["skin:voss/commander"], "500 gems pay part of it: the fox is back")
+	got = await ask.call("gems_buy", {"store": "apple", "proof": "1100:rest"})
+	_check(int(got["wallet"]["owed"]) == 0 and int(got["wallet"]["gems"]) == 600 and got["wallet"]["locked"].is_empty()
+		and worn.call() == str(skin) and Characters.owned_skins().has("skin:voss/commander") and HostView.pet() == "fox", "the rest is paid: everything unlocks and goes back on")
+	shop.refresh()
+	_check(not (shop.find_child("OwedNote", true, false) as Control).visible and shop.find_child("Owed", true, false) == null, "and the shop is back to normal")
+	_check((await ask.call("pass_claim"))["wallet"]["pass"]["paid_got"].has(2), "the paid reward that waited can be claimed")
+	_check(record["profile"]["stash_size"][1] == 30, "the stash was left alone")
+	Profile.characters["pet"] = PetLooks.FREE
+	client.account_result.disconnect(hear)
+	shop.queue_free()
+	stand_in.purchase.queue_free()
+	stand_in.free()
 	Network.main = was
 
 

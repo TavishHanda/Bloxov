@@ -302,10 +302,10 @@ func kicked(peer: int, reason: String, counts := true) -> void:
 		net._log("BANNED %s %s" % [record["username"], "for good" if reply.get("permanent") == true else "until " + str(reply.get("until", ""))])
 
 
-## The shop skins `peer`'s account owns ([] when not signed in or not loaded yet).
+## The shop skins `peer`'s account may wear: what it owns, but not what a refund locked ([] when not signed in or not loaded yet).
 func owned_skins(peer: int) -> Array:
 	var record: Dictionary = by_peer.get(peer, {})
-	return record["wallet"]["owned"] if not record.is_empty() and record.get("wallet_ready", false) else []
+	return WalletRules.usable(record["wallet"]) if not record.is_empty() and record.get("wallet_ready", false) else []
 
 
 ## Signed out, taken over, or gone: a raid they're in counts as left (gear lost).
@@ -684,7 +684,7 @@ func _wallet_action(peer: int, action: String, fields: Dictionary) -> void:
 			var got: Array = []
 			for tier in range(1, WalletRules.tier_of(int(bp["xp"])) + 1):
 				for track: String in ["free", "paid"]:
-					if WalletRules.claim_problem(bp, track, tier) != "":
+					if WalletRules.claim_problem(bp, track, tier, int(wallet["owed"])) != "":
 						continue
 					var reward := WalletRules.reward(track, tier)
 					change["tokens"] += int(reward.get("tokens", 0))
@@ -778,8 +778,7 @@ func _gems_buy(peer: int, fields: Dictionary) -> void:
 	var reply: Dictionary = await api.request("purchase", {"account_id": record["account_id"],
 		"store": str(fields.get("store", "")).left(16), "proof": str(fields.get("proof", "")).left(20000)})
 	record["wallet_busy"] = false
-	if reply.get("wallet") is Dictionary:
-		record["wallet"] = WalletRules.clean(reply["wallet"])
+	_keep_wallet(record, reply)
 	if reply.has("error"):
 		net._log("%s: gem purchase refused (%s)" % [record["username"], reply["error"]])
 		_send_wallet(record, "gems_buy", {"error": reply["error"]})
@@ -804,12 +803,22 @@ func _wallet_apply(record: Dictionary, reason: String, change: Dictionary) -> Di
 		if reply.get("error") != "unavailable":
 			break
 		await net.get_tree().create_timer(1.0 + attempt).timeout
-	if reply.get("wallet") is Dictionary:
-		record["wallet"] = WalletRules.clean(reply["wallet"])
+	_keep_wallet(record, reply)
 	record["wallet_busy"] = false
 	if reply.has("error"):
 		net._log("%s: wallet %s refused (%s)" % [record["username"], reason, reply["error"]])
 	return reply
+
+
+## The wallet in the API's `reply`, if there is one. A refund found or paid off since locks or unlocks what they wear.
+func _keep_wallet(record: Dictionary, reply: Dictionary) -> void:
+	if not reply.get("wallet") is Dictionary:
+		return
+	var locked: Array = record["wallet"]["locked"]
+	record["wallet"] = WalletRules.clean(reply["wallet"])
+	var peer: int = by_account.get(record["account_id"], 0)
+	if locked != record["wallet"]["locked"] and by_peer.get(peer) == record:
+		net.recheck_look(peer)
 
 
 ## Pass XP their finished raids earned, added once their wallet is loaded and free.

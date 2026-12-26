@@ -212,7 +212,7 @@ test('stash api', { skip: !URL && 'TEST_DATABASE_URL not set' }, async (t) => {
 
   await t.test('the wallet adds and spends once per ref, never below zero, and survives in the export', async () => {
     const who = (await api.signup({ username: 'walleter', password: 'correct horse', profile: PROFILE })).account_id;
-    assert.deepEqual((await api.wallet({ account_id: who })).wallet, { tokens: 0, gems: 0, owned: [], pass: {} });
+    assert.deepEqual((await api.wallet({ account_id: who })).wallet, { tokens: 0, gems: 0, owned: [], pass: {}, owed: 0, locked: [] });
     const got = await api.walletApply({ account_id: who, ref: 'r1', reason: 'test_grant', tokens: 300, gems: 1000 });
     assert.deepEqual([got.wallet.tokens, got.wallet.gems], [300, 1000]);
     const again = await api.walletApply({ account_id: who, ref: 'r1', reason: 'test_grant', tokens: 300, gems: 1000 });
@@ -221,7 +221,8 @@ test('stash api', { skip: !URL && 'TEST_DATABASE_URL not set' }, async (t) => {
     await fails(api.walletApply({ account_id: who, ref: 'r2', reason: 'buy', gems: -1001 }), 'not_enough');
     const bought = await api.walletApply({ account_id: who, ref: 'r3', reason: 'buy', tokens: -300, own: ['skin:vega/test'],
       pass: { season: 's1', xp: 10 } });
-    assert.deepEqual(bought.wallet, { tokens: 0, gems: 1000, owned: ['skin:vega/test'], pass: { season: 's1', xp: 10 } });
+    assert.deepEqual(bought.wallet, { tokens: 0, gems: 1000, owned: ['skin:vega/test'], pass: { season: 's1', xp: 10 },
+      owed: 0, locked: [] });
     await fails(api.walletApply({ account_id: who, ref: 'r4', reason: 'Bad Reason' }), 'bad_wallet');
     await fails(api.walletApply({ account_id: who, ref: 'r5', reason: 'buy', gems: 1.5 }), 'bad_wallet');
     const lines = (await pool.query('select ref, tokens_after, gems_after from wallet_ledger where account_id = $1 order by id', [who])).rows;

@@ -196,6 +196,8 @@ func _physics_process(delta: float) -> void:
 				else:
 					desired = _path_velocity(_goal, move_speed * (1.0 if _runs_in() else jog_speed if _answering_call or _alarmed else investigate_speed))
 					_face(desired, delta)
+					if _is_responding():
+						desired = _file_in(delta, desired)
 			if _spotting(delta, to_target, dist, spot_suspicious_mult):
 				_alert(_target.global_position)
 			elif _arrived(_goal) or _state_time > _investigate_limit:
