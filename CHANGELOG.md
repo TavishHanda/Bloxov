@@ -7,6 +7,15 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.41.104 (In step)
+The owner (2026-12-26): the footsteps made it sound "like you're running so fast", and didn't match the gun moving.
+No net version change. How fast you move is unchanged.
+- **One rhythm.** Your own footstep, the gun or fists swinging and the camera's small dip now run on the same step, and the
+  step sounds as the gun reaches the bottom of its swing. Before, the sound ran about twice as fast as the gun.
+- **The pace in between.** Steps a second: walking 2.1 to 1.6, sprinting 2.7 to 2.2, crouched 2.0 to 1.4. The gun's swing
+  is quicker than before to meet them. The hideout uses the same pace.
+- What other players and the AI hear (how often and how far) is unchanged.
+
 ## 0.41.103 (Wind in the trees)
 The owner (2026-12-26): the wind "sounds like an ocean", then picked wind in the trees from three takes and asked for it
 to be quiet. Sound only, no net version change.
