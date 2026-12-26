@@ -39,6 +39,19 @@ country, and **warn the owner first** if anything would break it.
 - **Gem packs on iPhone have their own country list** and stay off everywhere until it's made (Japan shows a seller's address, for one).
 - The steps in both consoles: https://claude.ai/artifact/SkGV95MpYWdqWmzr2QgUYZ (the owner's project).
 
+## Age checks (the phone apps, 2026-12-26)
+Texas (now), California (from January 1, 2027), Utah, Louisiana and Brazil want an app to ask the store for the player's age range.
+`scripts/age_check.gd` does, at every start: Google's Play Age Signals (`tools/android_age/`) and Apple's Declared Age Range
+(`tools/ios_store/Store.swift`). The answer stays in memory: never save, send or log it, and never use it for ads or statistics
+(Google's terms; Texas wants it deleted after use).
+- **Under 13: solo raids only.** No going online, so no account and nothing collected (US child privacy law, COPPA).
+- Not checked by the Play Store yet, where the law asks for it: offline until they've done it there.
+- No answer (no such law, "don't share", no connection): plays as always. Google's own sheet asks some players whether to share.
+- **Before release:** switch on "Declared Age Range" for the App ID (Apple), fill in the "Age signals" page (Play Console), say it on the
+  privacy page, and check again what each state wants. Untested with the real stores until the accounts exist.
+- **Significant changes** (a higher age rating, new kinds of data or purchases): Texas wants a parent to approve those again for
+  minors. Google: the Age signals page in Play Console; Apple: its Significant Change API, not built yet. Tell the owner first.
+
 ## What Bloxov must follow
 
 ### 1. Content and age rating

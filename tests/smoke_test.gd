@@ -17894,6 +17894,29 @@ func _phone_purchases(server: Net, client: Net, fake: FakeStash, account: String
 	_check(not (android_shop.find_child("PaidPass", true, false) as Control).visible and not (android_shop.find_child("Tab_stash", true, false) as Control).visible
 		and android_shop.find_child("Tier_paid_1", true, false) == null and android_shop.find_child("Tier_free_1", true, false) != null
 		and not (android_shop.find_child("Gems", true, false) as Control).is_visible_in_tree(), "no paid pass, stash space or gem count there, but the free pass")
+	# The store's age range: under 13s don't go online, and no answer changes nothing.
+	_check(AgeCheck.from_range(0, 12) == AgeCheck.UNDER_13 and AgeCheck.from_range(null, 12) == AgeCheck.UNDER_13
+		and AgeCheck.from_range(13, 15) == AgeCheck.OLD_ENOUGH and AgeCheck.from_range(18, null) == AgeCheck.OLD_ENOUGH
+		and AgeCheck.from_range(null, null) == AgeCheck.UNKNOWN, "the store's age ranges are read right")
+	AgeCheck.ask()
+	_check(AgeCheck.answer == AgeCheck.UNKNOWN and AgeCheck.block_text() == "", "a computer has no store to ask, and plays online as always")
+	var refusals: Array = []
+	var refused := func(why: String) -> void: refusals.append(why)
+	client.connect_failed.connect(refused)
+	var tries: int = client._age_tries
+	for apples: Array in [["0", "13 and up"], ["", ""]]:
+		AgeCheck.hear_apple(apples[0])
+		_check(AgeCheck.block_text().contains("13 and up") == (apples[1] != "") and (AgeCheck.block_text() == "") == (apples[1] == ""), "what Apple's side says counts (%s)" % apples[0])
+	AgeCheck.answer = AgeCheck.ASKING
+	client.go_online("localhost:1", "X")
+	client._age_tries += 1   # (cancelled while the store is thinking)
+	AgeCheck.answer = AgeCheck.UNDER_13
+	await _frames(3)
+	_check(refusals.is_empty() and client.is_client(), "a cancelled try to go online stays cancelled")
+	client.go_online("localhost:1", "X")
+	_check(refusals.size() == 1 and str(refusals[0]).contains("solo raids") and client._age_tries == tries + 3, "an under 13 hears why there's no online play")
+	client.connect_failed.disconnect(refused)
+	AgeCheck.answer = AgeCheck.UNKNOWN
 	# Players on a phone hear that the phone app is its own game before they buy.
 	_check(PhoneApp.separate_note() == "", "computers don't hear about the phone app's accounts")
 	for where: String in ["app", "web"]:

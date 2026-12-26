@@ -4,6 +4,10 @@
 
 import Foundation
 import StoreKit
+import UIKit
+#if canImport(DeclaredAgeRange)
+import DeclaredAgeRange
+#endif
 
 final class Store: @unchecked Sendable {
     static let shared = Store()
@@ -43,9 +47,37 @@ final class Store: @unchecked Sendable {
             if let transaction = locked({ open.removeValue(forKey: id) }) {
                 Task { await transaction.finish() }
             }
+        case "age":
+            askAge()
         default:
             break
         }
+    }
+
+    /// The player's age range (scripts/age_check.gd): "13" = 13 or older, "0" = younger, "none" = not shared, or no law that
+    /// asks for it where this Apple Account is from. Apple decides that last one.
+    private func askAge() {
+        Task { @MainActor in
+            var age = "none"
+            #if canImport(DeclaredAgeRange)
+            if #available(iOS 26.2, *), let screen = await self.screen(),
+                (try? await AgeRangeService.shared.isEligibleForAgeFeatures) == true,
+                case .sharing(let range)? = try? await AgeRangeService.shared.requestAgeRange(ageGates: 13, in: screen) {
+                age = (range.lowerBound ?? 0) >= 13 ? "13" : "0"
+            }
+            #endif
+            self.say(["is": "age", "age": age])
+        }
+    }
+
+    /// The game's view controller (it's there a moment after the app starts).
+    @MainActor private func screen() async -> UIViewController? {
+        for _ in 0..<50 {
+            let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+            if let found = (windows.first(where: \.isKeyWindow) ?? windows.first)?.rootViewController { return found }
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        return nil
     }
 
     /// Asks for the packs and their prices, and listens for purchases from outside this session (once).

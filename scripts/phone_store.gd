@@ -126,6 +126,7 @@ func _on_google_purchases(reply: Dictionary) -> void:
 
 func _start_apple(bridge: Object) -> void:
 	_apple = bridge
+	AgeCheck.shop_listens = true
 	_ask_apple({"do": "start", "products": _products()})
 
 
@@ -147,6 +148,8 @@ func _hear_apple() -> void:
 				_take(message["proof"], _ask_apple.bind({"do": "finish", "id": message["id"]}))
 			"ended":
 				finished.emit(0, message["why"])
+			"age":
+				AgeCheck.hear_apple(message["age"])
 		text = _apple.answer()
 
 
@@ -154,3 +157,4 @@ func _exit_tree() -> void:
 	if _apple != null:
 		_apple.free()
 		_apple = null
+		AgeCheck.shop_listens = false

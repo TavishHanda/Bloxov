@@ -60,6 +60,7 @@ addons/godotsteam/
 # The phone apps' purchase plugins and Godot's Android project (tools/build_phone.sh puts them in)
 addons/GodotGooglePlayBilling/
 addons/BloxovStore/
+addons/BloxovAge/
 /android/
 
 # The Stash API's packages (server/, installed by npm ci)
