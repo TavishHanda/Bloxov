@@ -44,6 +44,7 @@ const BOSS_SCENE := "res://scenes/boss.tscn"
 const RAIDER_SCENE := "res://scenes/raider.tscn"
 const PMC_AI_SCENE := "res://scenes/pmc_ai.tscn"
 
+const TIME_LIMIT := 1500.0   # game seconds for the whole test (see the watchdog in _initialize)
 var _failures := 0
 ## Contents of the profile save before the test ran (null = there wasn't one).
 var _profile_backup: Variant = null
@@ -77,8 +78,9 @@ func _initialize() -> void:
 	Network.playtest_ai_scale = 1.0
 	# Watchdog: if a script error stops the test mid-way, fail instead of hanging CI. (Game time: with --fixed-fps
 	# it runs faster than real time; the whole test is about 550 game seconds by 0.40.29, so the old 600 s limit
-	# tripped on Windows CI part-way through with no error: 900 s leaves room.)
-	create_timer(900.0, true).timeout.connect(func() -> void:
+	# tripped on Windows CI part-way through with no error. 0.41.69: 900 s tripped the same way, 95% through;
+	# the last line prints the game time used, so raise this before it gets close.)
+	create_timer(TIME_LIMIT, true).timeout.connect(func() -> void:
 		print("SMOKE TEST: TIMED OUT (a script error probably stopped the test; see errors above)")
 		_quit(1))
 	_run.call_deferred()
@@ -95,8 +97,8 @@ func _run() -> void:
 		print("[%s]" % section)
 		await Callable(self, "_section_" + section).call()
 		await _reset()
-	print("SMOKE TEST: %s (%d sections, %.1fs)" % ["PASSED" if _failures == 0 else "%d FAILED" % _failures,
-		selected.size(), (Time.get_ticks_msec() - _started_msec) / 1000.0])
+	print("SMOKE TEST: %s (%d sections, %.1fs, %d of %d game seconds)" % ["PASSED" if _failures == 0 else "%d FAILED" % _failures,
+		selected.size(), (Time.get_ticks_msec() - _started_msec) / 1000.0, Engine.get_process_frames() / 60, int(TIME_LIMIT)])
 	_quit(1 if _failures > 0 else 0)
 
 
