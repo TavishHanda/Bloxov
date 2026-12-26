@@ -7,6 +7,17 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.41.101 (Green meadow)
+The owner (2026-12-26), on Frontlines' grass and dirt: "they're like throwing me off"; picked B, "green meadow", from three looks
+rendered in the map. Looks only: no net version change, nothing moved.
+- **New grass, earth, mud, ash and gravel** (`art_source/scripts/make_ground.py`): soft clumps with small blades and pebbles instead of
+  random single squares, in tiles twice as big (4 m). The grass drifts from cool to warm green over the map.
+- **Dirt paths have ragged edges** with grass reaching over them, instead of a straight band, and are less orange (`ground.gdshader`).
+- **Tufts match the ground they stand on** (they were brown on green) and grow in small clumps (`scripts/grass_tufts.gd`).
+- **Fixed: fine stripes on sunlit ground, on every map.** The sun's shadows were catching on the ground itself (`main.tscn`,
+  the Sun's `shadow_normal_bias` 2 -> 4).
+- Same draw calls, about 0.4% more triangles in the views measured.
+
 ## 0.41.96 (Front door)
 The owner (2026-12-26): Google's test of bloxov.com works now, but the picture was mostly a red box saying the game didn't load.
 The website only; the game itself is unchanged. No net version change.

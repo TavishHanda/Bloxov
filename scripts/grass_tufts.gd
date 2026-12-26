@@ -8,7 +8,10 @@ extends Node3D
 ## Lives under the map's BoxMap (its parent) and asks it for the ground height. Skipped headless. In the editor
 ## (owner 2026-10-18: couldn't see them in the scene) they grow round the editor's camera; nothing is saved.
 
+const GROUND := "res://assets/materials/ground.tres"
 const CHUNK := 12.0
+const CLUMP := 5              # tufts in a clump, on average
+const CLUMP_REACH := 0.55     # metres from its middle
 const SHADER := preload("res://assets/shaders/grass_tufts.gdshader")
 
 @export var sprites: Texture2D
@@ -16,7 +19,7 @@ const SHADER := preload("res://assets/shaders/grass_tufts.gdshader")
 @export var mask: Texture2D
 @export var map_origin := Vector2(-175.0, -175.0)
 @export var map_size := 350.0
-@export var per_square_metre := 1.3
+@export var per_square_metre := 1.6
 @export var flower_chance := 0.12
 @export var height := 0.28
 @export var fade_end := 36.0
@@ -91,6 +94,9 @@ func _tuft_mesh() -> ArrayMesh:
 	material.shader = SHADER
 	material.set_shader_parameter(&"sprites", sprites)
 	material.set_shader_parameter(&"fade_end", fade_end)
+	var ground := load(GROUND) as ShaderMaterial   # (tinted like the ground they stand on)
+	for value: StringName in [&"drift", &"patch_size", &"grass_cool", &"grass_warm"]:
+		material.set_shader_parameter(value, ground.get_shader_parameter(value))
 	material.set_shader_parameter(&"fade_start", fade_end - 10.0)
 	mesh.surface_set_material(0, material)
 	return mesh
@@ -115,22 +121,26 @@ func _build(key: Vector2i) -> MultiMeshInstance3D:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(key)
 	var xforms: Array[Transform3D] = []
-	var flowers: Array[float] = []
-	var count := int(CHUNK * CHUNK * per_square_metre)
+	var kinds: Array[float] = []
+	# (in clumps of a few, not spread evenly: bare lawn between them reads as grass, an even scatter as litter)
+	var count := int(CHUNK * CHUNK * per_square_metre / CLUMP)
 	for n in count:
-		var x := (key.x + rng.randf()) * CHUNK
-		var z := (key.y + rng.randf()) * CHUNK
-		var world := Vector3(x, 0.0, z)
-		if not _grows(x, z):
-			rng.randf()
-			continue
-		var h := _map.ground_height(world)
-		if is_nan(h):
-			continue
-		var size := rng.randf_range(0.7, 1.15)
-		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(size, size * rng.randf_range(0.8, 1.1), size))
-		xforms.append(Transform3D(basis, Vector3(x, h - 0.02, z)))
-		flowers.append(1.0 if rng.randf() < flower_chance else 0.0)
+		var middle := Vector2(key.x + rng.randf(), key.y + rng.randf()) * CHUNK
+		var flowery := rng.randf() < flower_chance
+		for k in rng.randi_range(2, CLUMP * 2 - 2):
+			var spot := middle + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, CLUMP_REACH)
+			var size := rng.randf_range(0.7, 1.15) * (1.0 if k < 2 else 0.8)
+			var turn := rng.randf() * TAU
+			var tall := rng.randf_range(0.8, 1.1)
+			var kind := 3 if flowery and rng.randf() < 0.6 else rng.randi_range(0, 2)
+			if not _grows(spot.x, spot.y):
+				continue
+			var h := _map.ground_height(Vector3(spot.x, 0.0, spot.y))
+			if is_nan(h):
+				continue
+			var basis := Basis(Vector3.UP, turn).scaled(Vector3(size, size * tall, size))
+			xforms.append(Transform3D(basis, Vector3(spot.x, h - 0.02, spot.y)))
+			kinds.append(kind / 4.0)
 	if xforms.is_empty():
 		return null
 	var mm := MultiMesh.new()
@@ -140,7 +150,7 @@ func _build(key: Vector2i) -> MultiMeshInstance3D:
 	mm.instance_count = xforms.size()
 	for i in xforms.size():
 		mm.set_instance_transform(i, xforms[i])
-		mm.set_instance_custom_data(i, Color(flowers[i], 0, 0, 0))
+		mm.set_instance_custom_data(i, Color(kinds[i], 0, 0, 0))
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

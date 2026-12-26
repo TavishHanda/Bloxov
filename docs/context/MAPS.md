@@ -155,3 +155,6 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
 - House doors (0.41.72): `make_house_doors.py` paints each look as one 64 x 64 picture with the room's light in it (`ROOM_LIGHT`: the
   walls have baked light, a door model doesn't) and a frame round the doorway (`doorframe_<look>.glb`, hung by `door.gd`). A doorway
   with no door is a `DoorFrameN` with `broken = "gone"`, named apart so the doors keep their numbers (online they go by node name).
+- Frontlines' ground (0.41.101): `python3 art_source/scripts/make_ground.py` paints the tiles (`drift.png` = the noises for tint and ragged
+  edges; the roads still use `macro.png` and `dither.png`), then import. The grass's two tints are `grass_cool` / `grass_warm` in
+  `assets/materials/ground.tres`; the tufts read them from there. If the grass tile's tones change, set `grass_mean` in `ground.gdshader`.
