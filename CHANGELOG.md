@@ -10,8 +10,12 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 ## 0.41.102 (Not for sale)
 For store reasons (`docs/STORE_RULES.md`, "The owner's store decisions"). The owner (2026-12-26): nothing is sold on Google Play, and
 Bloxov isn't offered in the EEA or the UK there, or in the EU on the App Store, so that no store page shows a home address or phone.
-Nothing changes on the web, Steam or iPhone. No net version change.
+The web, Steam and iPhone keep selling as before. No net version change.
 - **The Android app has no GET GEMS tab**, and can't be sent to it from anywhere else in the game (`PhoneStore.sells_here`).
+- **Everything that costs gems is hidden on Android** (the owner's pick): gem-priced skins, guns and pets, the STASH SPACE tab, the
+  paid pass and its track, and the gem count. The free pass and everything bought with money stay.
+- **Phone players are told their account is separate** (`PhoneApp.separate_note`): in the app and in a phone's browser, when making an
+  account, on GET GEMS, on the purchase card and on the test card. Accounts, progress and purchases don't carry over.
 - **Google's upload file is built without Google's purchase part**, and GitHub's check now fails if it's ever in there.
 - The phone apps' build number has room for update 100 and up (`tools/build_phone.sh`): 0.41.102 is build 41102.
 - The "help test the Android app" card (still hidden) says where the test isn't open.

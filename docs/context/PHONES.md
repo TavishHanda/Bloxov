@@ -23,6 +23,9 @@ Store rules: `docs/STORE_RULES.md`. Touch controls: `docs/context/CONTROLS.md`.
   is there: `tools/ios_store/build.sh` makes it on a Mac, `build.sh test` tries its Godot side on Linux. It's our own because
   the ready-made plugins either had no downloads left (GodotApplePlugins, 2026-12) or can't say which account a purchase is
   for. How buying works: `docs/context/WALLET.md`, "Phone purchases".
+- **Phone accounts are separate**, and players are told so: `PhoneApp.separate_note()` (one wording in the app, one in a phone's
+  browser, nothing on computers) is on CREATE ACCOUNT, GET GEMS, the purchase card and the test card. The store description says it
+  too, and names no other store or platform (Apple's rule).
 - **Not done yet:** signing and uploading to the stores (needs the accounts), the separate phone accounts (`docs/OVH_MOVE.md`),
   tuning on real phones.
 - **Finding Google's 12 testers** (`scripts/app_test.gd`): a button for web players on Android phones, hidden until `GROUP_URL` and

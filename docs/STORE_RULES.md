@@ -15,7 +15,8 @@ CHANGELOG entry when a change was made for store reasons.
 The goal: **the owner's home address and personal phone are on no store page.** Check this list before any release, store setting or new
 country, and **warn the owner first** if anything would break it.
 - **Google Play: non-trader, nothing for sale.** No gems, in-app purchases, Play Billing or paid app: Google shows a personal
-  developer's full address once they sell anything. The Android app has no GET GEMS (`PhoneStore.ANDROID_SALES`) and is built
+  developer's full address once they sell anything. The Android app has no GET GEMS and hides everything that
+  costs gems (`PhoneStore.ANDROID_SALES`, `sells_here`), and is built
   without Google's purchase part (CI checks). If the owner wants to sell there: first an organization account (verified bloxov.com,
   D-U-N-S number, mailbox address). Remind them.
 - **Google Play: never in the EEA or the UK**, on any track (closed, open, production, pre-registration): the 27 EU countries,
@@ -28,7 +29,14 @@ country, and **warn the owner first** if anything would break it.
   email is contact@bloxov.com. (Both stores do need the real ones privately, for identity and payments.)
 - **Pointing Android players elsewhere** (Google's Payments policy, read 2026-12-26): no links or buttons in the app to another way
   to pay, outside programs that have to be joined. Telling players outside the app is fine. The game doesn't mention it.
-- Leave Vietnam off on both stores and mainland China off on Apple's: games need a government licence there.
+- **Countries** (every country in both stores' own lists, checked 2026-12-26; the lists, reasons and how sure we are: the steps page
+  below). 112 are ticked in each store. Off until something is built or filed: US and Brazil (the app must read the store's age
+  group), UAE, Taiwan, Indonesia, Turkey, Egypt, Nigeria, South Africa, Rwanda, Georgia, the western Balkans, Moldova, and Saudi
+  Arabia on Apple. Off for good reason: China, Vietnam (licences), Russia, Belarus, Cuba, Iran, Sudan (sanctions), Venezuela, Iraq,
+  Afghanistan (war game bans).
+- **Dates and conditions:** India comes off by **May 13, 2027** unless a parent's permission for under 18s is built. South Korea comes
+  off if the rating form says 19+, New Zealand if Australia's rating is MA15+ or higher. Thailand needs a representative once Bloxov is big.
+- **Gem packs on iPhone have their own country list** and stay off everywhere until it's made (Japan shows a seller's address, for one).
 - The steps in both consoles: https://claude.ai/artifact/SkGV95MpYWdqWmzr2QgUYZ (the owner's project).
 
 ## What Bloxov must follow
