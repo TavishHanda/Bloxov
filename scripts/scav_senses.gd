@@ -260,7 +260,7 @@ func _call_for_help(known_pos: Vector3) -> bool:
 	return called
 
 
-## How far apart (m) AI that come at the same player like to stay (0.41.107).
+## How far apart (m) AI that come at the same player like to stay (0.41.110).
 const APART := 5.0
 
 
@@ -275,7 +275,7 @@ func _friends() -> Array[Node]:
 
 
 ## Where it goes to look for whoever's at `pos`: within `noise_uncertainty` m of there. With friends going to the same
-## place (0.41.107, owner: swarming you, they should be "somewhat separated") it takes a spot of its own a few meters
+## place (0.41.110, owner: swarming you, they should be "somewhat separated") it takes a spot of its own a few meters
 ## round it, in the same room or yard, so they come at you spread out.
 const OWN_SPOT := Vector2(4.0, 8.0)
 func _spot_near(pos: Vector3) -> Vector3:

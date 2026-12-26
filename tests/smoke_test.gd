@@ -15592,7 +15592,7 @@ func _section_scav_looting() -> void:
 
 
 func _check_swarm_apart() -> void:
-	# 0.41.107 (owner: "even when u get swarmed they are like somewhat separated"): four scavs called to one place each
+	# 0.41.110 (owner: "even when u get swarmed they are like somewhat separated"): four scavs called to one place each
 	# head for a spot of their own, one walking right behind another hangs back, and two standing close drift apart.
 	var at := Vector3(-15, 0.1, 0)
 	var crew: Array[Scav] = []

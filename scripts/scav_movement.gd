@@ -328,7 +328,7 @@ var _dodge_dir := 0.0
 
 ## In a fight, friends keep a step apart instead of standing inside each other (Bon's guards can walk through him
 ## on patrol, so they don't box him in): a gentle push away from anyone closer than 1.5 m (0.12.29).
-## (0.41.107, owner: "even when u get swarmed they are like somewhat separated": out in the open and not on its way to
+## (0.41.110, owner: "even when u get swarmed they are like somewhat separated": out in the open and not on its way to
 ## cover, they also drift apart until they're APART m from each other, as long as there's floor that way.)
 const DRIFT := 1.2
 var _apart := Vector3.ZERO
@@ -358,7 +358,7 @@ func _separation(delta: float) -> Vector3:
 	return _apart
 
 
-## Coming over to you behind a friend who's going the same way (0.41.107): it hangs back until they're APART m ahead,
+## Coming over to you behind a friend who's going the same way (0.41.110): it hangs back until they're APART m ahead,
 ## so they don't come round the corner as one clump.
 const FILE_PACE := 0.45
 var _behind := false

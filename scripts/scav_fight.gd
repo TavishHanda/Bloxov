@@ -581,7 +581,7 @@ func _side_step(to_target: Vector3) -> Vector3:
 		if _flat(global_position + right * _step_side * 4.0 - _step_home).length() > STEP_ROOM:
 			_step_side = -_step_side
 	if not never_cover and _crowded(global_position - right * _step_side * 4.0) < _crowded(global_position + right * _step_side * 4.0):
-		_step_side = -_step_side   # (0.41.107: away from a friend, not into them)
+		_step_side = -_step_side   # (0.41.110: away from a friend, not into them)
 	for s: float in [_step_side, -_step_side]:
 		var spot := _stop_spot(global_position + right * s * 4.0 + forward * (0.0 if is_hurt() and not never_cover else 1.0))
 		if spot != Vector3.ZERO and _flat(spot - global_position).length() > 2.0:
@@ -686,7 +686,7 @@ func _find_advance_cover(goal: Vector3) -> Vector3:
 				continue
 			var left := _flat(goal - spot).length()
 			if left >= best_left or left < shoot_range * 0.5 or _crowded(spot) > 0.0:
-				continue   # (0.41.107: nor beside a friend)
+				continue   # (0.41.110: nor beside a friend)
 			var query := PhysicsRayQueryParameters3D.create(eyes, spot + Vector3(0, 1.3, 0), 1)
 			if space.intersect_ray(query).is_empty():
 				continue  # it would be in view there
@@ -1038,7 +1038,7 @@ func _spot_taken(spot: Vector3) -> bool:
 	return false
 
 
-## How much a friend near `spot` counts against it, in meters of extra walk (0.41.107): 0 with nobody within APART m,
+## How much a friend near `spot` counts against it, in meters of extra walk (0.41.110): 0 with nobody within APART m,
 ## so it takes cover of its own a little farther off rather than next to a friend, but next to one rather than none.
 func _crowded(spot: Vector3) -> float:
 	var nearest := APART
