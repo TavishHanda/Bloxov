@@ -170,6 +170,9 @@ START_HOOK = """
       setTimeout(function () { fetchLate(i, tries + 1); }, Math.min(10000, 1000 * (tries + 1)));
     });
   }
+  // (0.41.89) A browser that can't run the game (Google's crawler is one: no WebGL) never starts it, so don't fetch its
+  // packs: that was 20 MB of waiting on a page that only shows a message (web/seo/cant_run.js).
+  if (Engine.getMissingFeatures({threads: GODOT_THREADS_ENABLED}).length) return;
   var ready = cachedLate().then(function (have) {
     packs = window.BLOXOV_PACKS = packs.concat(have);
     late = window.BLOXOV_LATE_PACKS = late.filter(function (p) { return have.indexOf(p) < 0; });
