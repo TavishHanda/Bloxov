@@ -16,6 +16,13 @@ Nothing changes on the web, Steam or iPhone. No net version change.
 - The phone apps' build number has room for update 100 and up (`tools/build_phone.sh`): 0.41.102 is build 41102.
 - The "help test the Android app" card (still hidden) says where the test isn't open.
 
+## 0.41.96 (Front door)
+The owner (2026-12-26): Google's test of bloxov.com works now, but the picture was mostly a red box saying the game didn't load.
+The website only; the game itself is unchanged. No net version change.
+- **When the game can't start, the page looks like a welcome, not a crash:** a small card says what it's waiting for, with a
+  TRY AGAIN button. Google sees the same card as players, because it isn't sent the game's files.
+- A browser without WebGL gets the same card with what to change. The painted title no longer shows through behind it.
+
 ## 0.41.95 (Me and my shadow)
 The owner (2026-12-26): "give the player a shadow as well". Looks only. No net version change.
 - **You cast a shadow in raids** (`scripts/own_shadow.gd`): your character with its armor, helmet, backpack and the gun you hold,
