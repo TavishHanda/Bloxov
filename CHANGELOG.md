@@ -18,6 +18,19 @@ unfinished". Looks only: nothing to walk on, hide behind or shoot changed. No ne
 - The pots have handles, the cot's mobile hangs from the ceiling instead of from nothing, and the nursery's star picture no longer hangs across the doorway.
 - About 4% more triangles on the whole map, in the same number of pieces to draw.
 
+## 0.41.79 (Room for eighteen)
+The owner (2026-12-26): "with 24, are you sure it could reach 24? Can you please like tell me the max it could reach ... for
+sure, and then adjust for that many raids". No: measured with real raids, the server as it was ran far over its memory. No net
+version change.
+- **At most 3 online raids at once (18 players), was 4.** A 4th runs out of memory and processor; the next group waits in the
+  queue. Online players in all: still 40.
+- **The server needs about 100 MB less** (server/start.sh): it now gives back the memory it only needed while loading the maps.
+- **The park takes 51 MB less per raid, on your own computer too.** Its huge ground pieces were listed in every 8 m square
+  they cover, for footstep sounds. Same sounds (checked at 4,500 spots on the three maps).
+- **The server no longer loads the title screen and the hideout** as it starts.
+- CI: the server check now runs as many raids as the cap allows and fails if they don't fit Heroku's memory.
+- Numbers, and what bigger servers would hold: `docs/HOSTING_CAPACITY.md`.
+
 ## 0.41.77 (On the map)
 The owner (2026-12-26): "I want to maximize it": more people finding bloxov.com through Google. The website only; the game
 itself is unchanged. No net version change.

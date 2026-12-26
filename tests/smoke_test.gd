@@ -16124,6 +16124,17 @@ func _section_sound() -> void:
 	_check(at.call(8.0) == Surfaces.CONCRETE and at.call(6.5, 0.0) == Surfaces.CONCRETE and at.call(2.0, 0.0) == Surfaces.GROUND
 		and at.call(0.0, 1.5) == Surfaces.GROUND,
 		"a plain floor and the ground in a building sound like its floor; outdoors and in mid-air, the ground")
+	# (0.41.79) a ground too big to list square by square: found all the same, and what stands on it still wins
+	var wide := BoxMap.new()
+	wide.colors = map.colors
+	wide.colour_names = map.colour_names
+	wide.boxes = PackedFloat32Array([0, -200.1, 0, 900, 0.2, 900, 0, 0, 2, 1, 5, -199.95, 0, 2, 0.1, 2, 0, 0, 1, 1])
+	main.add_child(wide)
+	_check(wide._surface_cells.size() < 20 and wide.surface_at(Vector3(300, -200, -300)) == Surfaces.METAL
+		and wide.surface_at(Vector3(5, -199.9, 0)) == Surfaces.WOOD and wide.surface_at(Vector3(5, -199.9, 0)) == Surfaces.WOOD
+		and wide._surface_cells.size() < 20 and wide._surface_cells.values().all(func(l: PackedInt32Array) -> bool: return l.size() == 1),
+		"a huge ground is known without listing every square of it")
+	wide.free()
 	var back := player.global_position
 	player.teleport_to(spot + Vector3(0, 0.3, 0))
 	await create_timer(0.3).timeout

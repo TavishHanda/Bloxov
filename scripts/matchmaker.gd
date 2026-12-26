@@ -18,10 +18,10 @@ extends RefCounted
 const MAX_PARTY := 2
 const MIN_PLAYERS := 2
 const MAX_PLAYERS := 6
-## Raids at once on one server. Each raid is its own copy of the map; on the stripped server pack (0.30.9) that's
-## ~170 MB for the server plus ~65-70 MB a raid (docs/HOSTING_CAPACITY.md), so Heroku's 512 MB Basic dyno fits 4
-## (~440 MB measured); a 5th group waits in the queue. Raise it only on a box with more memory.
-const MAX_RAIDS := 4
+## Raids at once on one server: what Heroku's 512 MB Basic dyno really holds, measured with full raids (0.41.79,
+## docs/HOSTING_CAPACITY.md): 3 take up to ~490 MB and nearly a whole processor core; a 4th runs out of both. The next
+## group waits in the queue. Raise it only on a bigger box, and measure again: one server process uses one core.
+const MAX_RAIDS := 3
 ## A raid is closed this long after its clock runs out, even if a player never said they left.
 const RAID_GRACE := 120.0
 ## Seconds a lone player waits in the queue before AI PMCs fill the raid (owner 2026-11-21: one minute, was 90).

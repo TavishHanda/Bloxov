@@ -1,14 +1,17 @@
 extends SceneTree
 ## Runs real raids inside the stripped server pack (0.30.9): models and textures are placeholders there, so this
 ## catches server code that needs them. Run from OUTSIDE the project folder, with the pack as the game:
-##   godot --headless --main-pack build/server/bloxov_server.pck -s "$PWD/tools/server_pack_check.gd" -- [raids] [map]
+##   godot --headless --main-pack build/server/bloxov_server.pck -s "$PWD/tools/server_pack_check.gd" -- [raids] [map] [most MB]
 ## Raids alternate between the maps (RaidMap.MAPS); `map` (0, 1...) puts them all on that one, to measure it.
+## `map` -1 = alternate. `most MB` (0.41.79): fail if the process ends up bigger, with every map held ready as the live
+## server holds them (Network.warm_maps); set the MALLOC_ lines of server/start.sh first, or the number is ~100 MB off.
 ## Prints each raid's AI count and the process memory, and `SERVER PACK: OK` at the end. CI fails on any ERROR.
 
 var _raids := 2
 var _worlds: Array = []
 var _frame := 0
 var _only_map := -1
+var _most_mb := 0.0
 
 
 func _rss_mb() -> float:
@@ -32,6 +35,8 @@ func _initialize() -> void:
 		return
 	if args.size() > 1:
 		_only_map = int(args[1])
+	if args.size() > 2:
+		_most_mb = float(args[2])
 
 
 ## The raids, made once the tree is running (a raid reads its map as it enters the tree, so each needs its map set
@@ -53,6 +58,8 @@ func _make_raids() -> void:
 func _process(_delta: float) -> bool:
 	_frame += 1
 	if _frame == 1:
+		if _most_mb > 0.0:
+			root.get_node("Net").warm_maps()
 		_make_raids()
 	if _frame == 3:
 		# Six player bodies in each raid and two minutes of the spawner, like a busy raid.
@@ -75,6 +82,16 @@ func _process(_delta: float) -> bool:
 	print("server pack: %d raids, %d bodies, %.0f MB" % [_raids, ai, _rss_mb()])
 	if ai < _raids * 6:
 		push_error("raids came up without their bodies")
+		return true
+	var mb := _rss_mb()
+	if _most_mb > 0.0:
+		var net := root.get_node("Net")
+		for held in net._warm:   # (or the engine reports what warm_maps held as leaked)
+			if held is Array:
+				load("res://scripts/box_map.gd").let_go(held)
+		net._warm.clear()
+	if _most_mb > 0.0 and mb > _most_mb:
+		push_error("%d raids take %.0f MB, over the %.0f MB there is for them (docs/HOSTING_CAPACITY.md)" % [_raids, mb, _most_mb])
 		return true
 	print("SERVER PACK: OK")
 	return true
