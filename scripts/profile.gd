@@ -13,6 +13,7 @@ extends RefCounted
 ## edit a released migration. OnlineProfile (the PvP profile) follows the same rule with its own list.
 
 const PATH := "user://profile.json"
+const NEW_PATH := PATH + ".new"   # (a save being written, see _write)
 const VERSION := 1
 ## A new stash's size (0.16.0, Economy update: it was 8 x 30; older saves keep the size they had).
 const STASH_SIZE := Vector2i(8, 20)
@@ -284,7 +285,8 @@ static func next_stash_cost() -> int:
 
 
 static func _read_file() -> String:
-	var file := FileAccess.open(PATH, FileAccess.READ)
+	# (Windows takes the old save away just before the new one gets its name: a crash right then leaves only NEW_PATH)
+	var file := FileAccess.open(PATH if FileAccess.file_exists(PATH) else NEW_PATH, FileAccess.READ)
 	if file == null:
 		return ""
 	var text := file.get_as_text()
@@ -500,9 +502,17 @@ static func replace_with(text: String) -> void:
 
 
 static func _write(text: String) -> void:
-	var file := FileAccess.open(PATH, FileAccess.WRITE)
+	# Written beside the save and swapped in, so a crash or a full disk halfway never leaves half a save (0.41.85).
+	var file := FileAccess.open(NEW_PATH, FileAccess.WRITE)
 	if file != null:
-		file.store_string(text)
+		var whole := file.store_string(text)
+		file.close()
+		if whole and DirAccess.rename_absolute(ProjectSettings.globalize_path(NEW_PATH), ProjectSettings.globalize_path(PATH)) != OK:
+			push_warning("Profile: couldn't swap the new save in, writing over the old one")
+			file = FileAccess.open(PATH, FileAccess.WRITE)
+			if file != null:
+				file.store_string(text)
+				file.close()
 	_web_write(text)
 	SteamBuild.cloud_write(text)   # (the Steam version: the PvE save follows the player to other computers)
 

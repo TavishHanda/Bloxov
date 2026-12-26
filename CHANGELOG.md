@@ -7,6 +7,14 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.41.85 (By the book)
+The owner (2026-12-26): "do an extreme deep dive into the Godot coding and official documents, then read our database, make any
+changes needed, and then use those principles from now on". Most of the code already did what the docs ask. No gameplay change,
+no net version change.
+- **Safer PvE saves:** the save is written beside the old one and swapped in, so a crash or a full disk halfway can't leave half a save.
+- **The mouse turns you as far in the hideout as in a raid.** In a window bigger than 1280x720 the hideout turned slower.
+- **For whoever builds next:** `docs/context/GODOT.md`, Godot's rules as they apply here.
+
 ## 0.41.84 (Easy to find)
 The owner (2026-12-26): "I want to make sure my SEO is like the best of the best." The website only; the game itself is
 unchanged. No net version change.

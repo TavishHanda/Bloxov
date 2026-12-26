@@ -11,6 +11,7 @@ area, read its notes (and nothing else):
 | Touching... | Read first |
 |---|---|
 | Anything a past update built (guns, AI, hideout, looks, sound, durability, crafting, movers...) | that phase's entry in `docs/context/PHASES.md` |
+| New scripts or systems, saving, input, physics, performance, the server build | `docs/context/GODOT.md` (Godot's official rules, as they apply here) |
 | Net code, the server, accounts, hosting, CI, export presets, the website | `docs/context/ONLINE.md` |
 | A map, a building or outdoor model, collision, navigation, the far view | `docs/context/MAPS.md` |
 | A control, a button, a key hint | `docs/context/CONTROLS.md` |
@@ -58,6 +59,8 @@ Plan: `docs/ROADMAP.md`. Parked ideas: `docs/BACKLOG.md`. The code map is each s
   The owner asked not to have Claude listed as a contributor: no `Co-Authored-By: Claude` trailer in commit messages.
 
 ## Tripwires (one line each; the detail is in the file named)
+- Players' builds and the live server are release builds: a null or a whole-number `/ 0` that only logs an error in the
+  tests can close the whole game there (`GODOT.md`).
 - `scripts/web_packs.gd` must stay the FIRST autoload and reference no game scripts (`ONLINE.md`).
 - `scripts/net.gd` is an autoload: it must not reference player/gun scripts, directly or by class name; check with
   a fresh clone import (`ONLINE.md`). Scripts reach it as `Network.main`.
