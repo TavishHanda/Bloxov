@@ -24,7 +24,7 @@ if [ -z "${HEROKU_DB:-}" ]; then
   var() { python3 -c 'import json,sys; print(json.loads(sys.argv[2]).get(sys.argv[1], ""))' "$1" "$vars"; }
   HEROKU_DB=$(var DATABASE_URL)
   # The server's other settings come along (each only where the pool has none yet).
-  [ "$what" = back ] || for name in STEAM_WEB_API_KEY STEAM_APP_ID STATS_URL BLOXOV_TEST_WALLET; do
+  [ "$what" = back ] || for name in STEAM_WEB_API_KEY STEAM_APP_ID STEAM_GEMS STATS_URL BLOXOV_TEST_WALLET; do
     value=$(var "$name")
     [ -z "$value" ] || python3 - "$name" "$value" <<'PY'
 import sys

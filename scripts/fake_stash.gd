@@ -275,13 +275,33 @@ func _wallet_of(id: String) -> Dictionary:
 
 
 func _wallet(body: Dictionary) -> Dictionary:
-	return {"wallet": _wallet_of(str(body.get("account_id", ""))).duplicate(true)}
+	return {"wallet": _wallet_of(str(body.get("account_id", ""))).duplicate(true), "selling": selling.duplicate()}
 
 
-## A phone store purchase (server/src/purchases.js). A test proof is "<gems>:<anything>"; "bad" is one the store denies.
+## Stores orders can be opened in (["steam"]), and the orders: number -> gems. Paid = the player has agreed.
+var selling: Array = []
+var orders := {}
+var paid_orders: Array = []
+
+
+func _purchase_start(body: Dictionary) -> Dictionary:
+	if not selling.has(body.get("store")):
+		return {"error": "store_off"}
+	if _steam_id(body.get("ticket")) == "":
+		return {"error": "bad_steam"}
+	var order := str(4503599627370000 + orders.size())
+	orders[order] = int(str(body.get("product", "")).trim_prefix("gems_"))
+	return {"order": order}
+
+
+## A purchase in a store (server/src/purchases.js). A test proof is "<gems>:<anything>"; "bad" is one the store denies.
 func _purchase(body: Dictionary) -> Dictionary:
 	var proof := str(body.get("proof", ""))
-	if not body.get("store") in ["apple", "google"]:
+	if body.get("store") == "steam":
+		if not orders.has(proof) or not paid_orders.has(proof):
+			return {"error": "bad_purchase"}
+		proof = "%d:%s" % [orders[proof], proof]
+	elif not body.get("store") in ["apple", "google"]:
 		return {"error": "store_off"}
 	if not proof.contains(":"):
 		return {"error": "bad_purchase"}

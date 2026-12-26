@@ -116,6 +116,7 @@ func _ready() -> void:
 	get_tree().paused = false
 	GameSettings.load_settings()
 	SteamBuild.start()   # (the Steam version: the overlay and Steam Cloud from here on; nothing elsewhere, 0.39.43)
+	SteamStore.start(get_tree())
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_build_ui()
 	_drift()

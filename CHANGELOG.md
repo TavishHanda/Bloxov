@@ -14,6 +14,17 @@ to be quiet. Sound only, no net version change.
   go unevenly. It replaces the computer noise that swelled on a steady beat like surf.
 - **Quieter:** 5 dB under the old wind. The Ambience slider still changes it.
 
+## 0.41.93 (Steam Wallet)
+The owner (2026-12-26): gems are on sale on Steam at launch. This is the buying part, built and **switched off** until Bloxov's own
+Steam app exists and it has been tried there. Nothing players see changed. No net version change (one new thing to ask the server,
+which only the Steam version does).
+- **Gems through Steam** (`scripts/steam_store.gd`): press a pack, Steam asks in its own window, and our card says when the gems are in.
+  The packs and prices are the ones the shop already shows.
+- **The server opens and finishes every order** (`server/src/purchases.js`, migration 0006). One you agreed to is finished even if the
+  game closes right after, and each gives its gems once. Refunds and disputes take the gems back, as on phones.
+- **Switched on from the server** (`STEAM_GEMS`): off, test (Steam's sandbox, test accounts only) or on, without a new version.
+- What the phone and Steam stores share is now in `scripts/gem_store.gd`.
+
 ## 0.41.92 (Hold still)
 The owner (2026-12-26): Google's test of bloxov.com still said "Something went wrong" after 0.41.89. The website only; the game
 itself is unchanged. No net version change.
