@@ -125,6 +125,9 @@ const SURFACE_CELL := 8.0
 @export var bar_boxes := PackedFloat32Array()
 ## Furniture and the like (PROPS_LAYER): x, y, z, size x, y, z, yaw (degrees) each. They stop players only.
 @export var prop_boxes := PackedFloat32Array()
+## What nobody can see through but shots go through (BUSH_LAYER): stained glass, the painted panes of a bus shelter
+## (0.41.63): x, y, z, size x, y, z, yaw (degrees) each. Only the AI's sight checks them.
+@export var sight_boxes := PackedFloat32Array()
 ## The glazed windows (WINDOW_LAYER): x, y, z, width, height, yaw (degrees) each; the pane faces along its yaw.
 @export var window_panes := PackedFloat32Array()
 ## Glass that shots pass through but leave holes in (0.34.14, owner: the bus shelters, "like reinforced glass"):
@@ -817,19 +820,24 @@ func _add_bars() -> void:
 
 
 func _add_props() -> void:
-	if prop_boxes.is_empty():
+	_add_box_body("Props", PROPS_LAYER, prop_boxes)
+	_add_box_body("SightBlocks", BUSH_LAYER, sight_boxes)
+
+
+## A body named `body_name` on `layer` with a box per seven numbers of `list` (x, y, z, size x, y, z, yaw).
+func _add_box_body(body_name: String, layer: int, list: PackedFloat32Array) -> void:
+	if list.is_empty():
 		return
 	var body := StaticBody3D.new()
-	body.name = "Props"
-	body.collision_layer = PROPS_LAYER
+	body.name = body_name
+	body.collision_layer = layer
 	body.collision_mask = 0
-	for i in range(0, prop_boxes.size(), 7):
+	for i in range(0, list.size(), 7):
 		var shape := BoxShape3D.new()
-		shape.size = Vector3(prop_boxes[i + 3], prop_boxes[i + 4], prop_boxes[i + 5])
+		shape.size = Vector3(list[i + 3], list[i + 4], list[i + 5])
 		var collider := CollisionShape3D.new()
 		collider.shape = shape
-		collider.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(prop_boxes[i + 6])),
-			Vector3(prop_boxes[i], prop_boxes[i + 1], prop_boxes[i + 2]))
+		collider.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(list[i + 6])), Vector3(list[i], list[i + 1], list[i + 2]))
 		body.add_child(collider)
 	add_child(body)
 

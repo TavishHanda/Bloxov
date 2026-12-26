@@ -180,7 +180,7 @@ func _find_target() -> Dictionary:
 	var forward := -camera.global_basis.z
 	for angle in [0.0, 0.25, -0.25]:
 		var dir := forward.rotated(camera.global_basis.y, angle)
-		var query := PhysicsRayQueryParameters3D.create(from, from + dir * reach, 1 | 4, [player.get_rid()])
+		var query := PhysicsRayQueryParameters3D.create(from, from + dir * reach, 1 | 4 | Door.LAYER, [player.get_rid()])
 		var result := space.intersect_ray(query)
 		if result.is_empty():
 			continue
