@@ -176,11 +176,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	if locked:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var motion := (event as InputEventMouseMotion).relative * BASE_SENSITIVITY * GameSettings.sensitivity
+		var motion := mouse_turn(event as InputEventMouseMotion)
 		look(motion.x, motion.y * Player.look_up_sign())
 	elif Keybinds.is_click(event) \
 			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not GameSettings.is_phone() and not TouchInput.active:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## How far a mouse move turns you (radians). screen_relative, like in a raid: `relative` shrinks as the window grows, so
+## in a big window the hideout turned slower than the raid (0.41.85).
+static func mouse_turn(event: InputEventMouseMotion) -> Vector2:
+	return event.screen_relative * BASE_SENSITIVITY * GameSettings.sensitivity
 
 
 ## Sprint held, or switched on with a tap (OPTIONS, 0.41.28) until you stop going forward.
