@@ -148,6 +148,10 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
   cutter, delete the models' files in `.godot/imported` and import again.
 - Joined meshes (0.41.35): after changing a loot, door, held gun or backpack model run
   `xvfb-run -a godot --rendering-driver opengl3 -s tools/gen_layered.gd` (the smoke section `draw_calls` says when it's needed).
+- Missing faces (0.41.80): the kit's boxes leave out bottoms and backs to save triangles (`no_bottom`). `art_source/scripts/fill_gaps.py`, run by
+  `make_building.py` and `make_outdoor.py`, then draws every left out face, and every back, that a player's eyes could see, so new props need
+  nothing special. It needs `pip install embreex`. `tools/see_through.gd` + `tools/see_through.py` look over the whole finished map for what is still open.
+  Riptide, the park and the hideout don't use it yet.
 - House doors (0.41.72): `make_house_doors.py` paints each look as one 64 x 64 picture with the room's light in it (`ROOM_LIGHT`: the
   walls have baked light, a door model doesn't) and a frame round the doorway (`doorframe_<look>.glb`, hung by `door.gd`). A doorway
   with no door is a `DoorFrameN` with `broken = "gone"`, named apart so the doors keep their numbers (online they go by node name).

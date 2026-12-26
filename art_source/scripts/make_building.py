@@ -1029,11 +1029,16 @@ def dress_solid(center, size, yaw, pitch):
     solid_box(center, size, yaw, pitch)
 
 
+# Materials that are pictures or see-through: never what a missing face is filled with.
+PICTURES = ("decals", "decals_cut", "graffiti", "runner", "glass", "chainlink")
+
+
 class Builder:
     def __init__(self):
         self.verts, self.faces, self.uvs, self.mats, self.normals = [], [], [], [], []
         self.mat_names = []
         self.groups, self.group = [], None     # faces of one small item share a group: one baked light for all
+        self.left_out = []                     # faces box() was told to leave out: fill_gaps.py draws the ones you'd see
 
     def mat_index(self, name):
         if name not in self.mat_names:
@@ -1070,6 +1075,7 @@ class Builder:
         """style(normal, face centre, corners) -> (material, uv) or None to leave the face out."""
         f0 = len(self.faces)
         hx, hy, hz = size[0] / 2, size[1] / 2, size[2] / 2
+        missing, like = [], None
         for axis in range(3):
             for sgn in (-1, 1):
                 n_local = [0, 0, 0]
@@ -1087,6 +1093,17 @@ class Builder:
                 got = style(n, mid, corners) if style else ("trim", uv_world())
                 if got:
                     self.poly(corners, n, got[0], got[1])
+                    if like is None and got[0] not in PICTURES:
+                        like = got
+                else:
+                    missing.append((corners, n, size[axis]))
+        if like:                               # (a missing face looks like the rest of its box)
+            mine = {self.verts[i]: i for face in self.faces[f0:] for i in face}
+            for q, n, depth in missing:        # ("verts": where its corners are drawn, they may be turned or moved later)
+                turn = dot(cross(v_sub(q[1], q[0]), v_sub(q[2], q[0])), n) < 0
+                q = list(reversed(q)) if turn else q
+                self.left_out.append({"corners": q, "verts": [mine.get(tuple(p)) for p in q], "depth": depth, "at": f0,
+                                      "group": self.group, "mat": like[0], "uv": like[1]})
         if len(self.faces) - f0 >= 5:          # (all round it drawn: no invisible walls from a box drawn as a panel)
             if WRECK[0] is not None:
                 wreck_solid(center, size, yaw, pitch)
@@ -1144,6 +1161,7 @@ class Ctx:
         self.b = Builder()
         self.rng = random.Random(BUILDING)
         self.wet = []
+        self.later = []        # small bits drawn after the pieces, so shots don't hit them (the boxes in the map stay the same)
 
     def d(self, name, flip=False):
         # uv_fit already reads right from whichever side a face points (face_frame); flip only for pictures that
@@ -6086,6 +6104,7 @@ def prop_kitchen_table(ctx, c, s):
             z = c[2] - (td + 0.2) / 2 + k * (td + 0.2) / 3
             _box(b, c[0], 2.38, z, 0.01, 0.2, 0.01, "trim_dark")
             _box(b, c[0], 2.22, z, 0.22, 0.14, 0.22, "brass" if k % 2 else "trim_dark")
+            ctx.later.append(lambda x=c[0] + (0.2 if k % 2 else -0.2), z=z: _box(b, x, 2.27, z, 0.18, 0.025, 0.04, "trim_dark"))   # its handle
         _box(b, c[0] - 0.2, top + 0.09, c[2] - 0.15, 0.12, 0.18, 0.12, "trim")        # coffee pot
     else:
         _box(b, c[0] + 0.1, top + 0.08, c[2], 0.18, 0.15, 0.18, "bone")                # teapot
@@ -6572,9 +6591,18 @@ def prop_crib(ctx, c, s):
         b.box((p[0], y0 + 0.5, p[1]), (0.04, 1.0, W) if k == 0 else (W, 1.0, 0.04), style=_nb("bone"))
     _box(b, c[0], y0 + 1.6, c[2], 0.02, 0.4, 0.02, "trim")                              # mobile
     _box(b, c[0], y0 + 1.4, c[2], 0.5, 0.02, 0.02, "trim", yaw=30)
+    toys = []
     for i, col in enumerate(("yellow", "blue", "red", "bone")):
         o = rot((0.24 if i < 2 else -0.24, 0, 0), 30 + 90 * (i % 2), 0)
         _box(b, c[0] + o[0], y0 + 1.28, c[2] + o[2], 0.08, 0.08, 0.04, col, yaw=i * 30)
+        toys.append((c[0] + o[0], c[2] + o[2]))
+
+    def hang():                                                                         # (all of it hangs from the ceiling)
+        _box(b, c[0], y0 + 2.33, c[2], 0.02, 1.06, 0.02, "trim")
+        _box(b, c[0], y0 + 1.4, c[2], 0.5, 0.02, 0.02, "trim", yaw=120)
+        for x, z in toys:
+            _box(b, x, y0 + 1.355, z, 0.01, 0.07, 0.01, "trim")
+    ctx.later.append(hang)
 
 
 def prop_changing_table(ctx, c, s):
@@ -7017,7 +7045,7 @@ def dress_house(ctx):
         pic("drawing2", "s0", -5.6, 1.15)
         pic("x1_drawing", "W", -1.95, 1.0)
         pic("drawing0", "S", -2.2, 1.25, floor=1)                         # over the little bed
-        pic("stars", "w0", 0.6, 1.7, floor=1)                             # nursery
+        pic("stars", "w0", 0.15, 1.7, floor=1)                            # nursery (clear of the door frame)
         pic("height_marks", "s0", q - 1.33, 0.6, decal="graffiti")        # kitchen door frame: how tall they got
         for row in ctx.data["boxes"]:                                     # drawings on the fridge
             if row.get("kind") == "home_fridge":
@@ -23083,6 +23111,8 @@ def build(name, export):
             shell_box(ctx, row)
             if name == "graveyard" and row["solid"] and row["colour"] == "wood" and not kind:
                 note_shots(ctx.b, f0, n)   # (0.41.63: the churchyard wall stopped people, but shots and eyes went through it)
+    for draw in ctx.later:
+        draw()
     DRESS[0] = solid_rows
     try:
         DRESSING[name](ctx)
@@ -23091,6 +23121,9 @@ def build(name, export):
     dress_openings(ctx, data.get("openings", []))
     faction_marks(ctx, name, data.get("openings", []))
     floor_debris(ctx, data, name)
+    import fill_gaps   # (here, not on top: the scripts that only borrow this file's kit don't need embreex)
+    filled = fill_gaps.fill([ctx.b], ("glass", "graffiti"), lambda p: 0.0 * p[:, 1], FOOTPRINTS[name],
+                            ("decals", "runner"))
     lifted = unfight(ctx.b)
     remat(ctx.b, name)
     if BAKE_LIGHT:
@@ -23098,7 +23131,7 @@ def build(name, export):
     tint(ctx.b, name)
     mover_rows = split_movers(ctx.b, name, textures, mat_info)
     print(f"{name}: {sum(len(f) - 2 for f in ctx.b.faces)} triangles, "
-          f"{len({('kit_atlas' if m in KIT and m not in NOT_IN_ATLAS else m) for m in ctx.b.mat_names})} materials, {lifted} faces lifted off another")
+          f"{len({('kit_atlas' if m in KIT and m not in NOT_IN_ATLAS else m) for m in ctx.b.mat_names})} materials, {lifted} faces lifted off another, {filled} missing faces filled in")
     with open(os.path.join(ROOT, "art_source", "buildings", name + "_panes.json"), "w") as f:
         f.write('{"note": "Generated by art_source/scripts/make_building.py: the windows still glazed, which the game '
                 'draws and breaks (scripts/box_map.gd), in the model\'s own space.",\n"panes": [\n'

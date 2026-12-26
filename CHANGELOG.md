@@ -7,6 +7,17 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.41.80 (Filled in)
+The owner (2026-12-26): on Frontlines "there's a lot of textures like this that just feel like unbuilt", you could "see through them or like are half
+unfinished". Looks only: nothing to walk on, hide behind or shoot changed. No net version change.
+- **No more hollow models:** the models left out undersides and backs to save drawing, and many of those could be seen from below. The
+  farmhouse's hanging pots, the raised cache behind the trapper's cabin, ceiling beams, lamps, shelves, tables, roof edges, the rock ledge over the
+  waterfall and thousands of small pieces are now drawn on every side you can see, in all 37 building models and outdoors.
+- **It stays that way:** the model scripts now look at each piece from where a player could stand, crouch or lie and fill in what's missing
+  (`art_source/scripts/fill_gaps.py`). `tools/see_through.gd` and `tools/see_through.py` check the finished map.
+- The pots have handles, the cot's mobile hangs from the ceiling instead of from nothing, and the nursery's star picture no longer hangs across the doorway.
+- About 4% more triangles on the whole map, in the same number of pieces to draw.
+
 ## 0.41.79 (Room for eighteen)
 The owner (2026-12-26): "with 24, are you sure it could reach 24? Can you please like tell me the max it could reach ... for
 sure, and then adjust for that many raids". No: measured with real raids, the server as it was ran far over its memory. No net
