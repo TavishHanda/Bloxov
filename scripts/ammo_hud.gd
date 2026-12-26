@@ -3,6 +3,7 @@ extends Control
 ## Bottom-right ammo (0.8.4, "Ammo Can"): a gunmetal plate with the loaded count big on the left and, on the right,
 ## the magazine as a row of brass cartridges (spent ones are empty sockets) over the reserve. Low on rounds =
 ## yellow, empty = red. Reloading: the cartridges fill back up and a strip of tape says so.
+## Bottom right of the plate (0.41.60): three little bullets for the fire mode, 1 lit = one shot a click, all 3 = full auto.
 ## Unarmed: a smaller plate with the knife and "Unarmed".
 
 const PLATE_SIZE := Vector2(206, 50)
@@ -11,6 +12,9 @@ const UNARMED_SIZE := Vector2(160, 40)
 const COUNT_RIGHT := 74.0
 const RIGHT_COLUMN := 86.0
 const PAD := 12.0
+## The fire mode's bullets: each one's size and the gap between them.
+const MODE_BULLET := Vector2(4, 13)
+const MODE_GAP := 3.0
 
 var player: Player
 var _reload_tape := 0.0
@@ -33,6 +37,26 @@ func _process(delta: float) -> void:
 	var reloading := player.gun.weapon != null and player.gun.is_reloading
 	_reload_tape = move_toward(_reload_tape, 1.0 if reloading else 0.0, delta / 0.12)
 	queue_redraw()
+
+
+## How many of the three fire mode bullets are lit: 3 = full auto (hold), 1 = one shot per click.
+func fire_mode_lit() -> int:
+	return 3 if player.gun.auto else 1
+
+
+## Three small upright bullets (pointed copper tip on a brass case) ending at the plate's lower right.
+func _draw_fire_mode() -> void:
+	var lit := fire_mode_lit()
+	var left := PLATE_SIZE.x - PAD - MODE_BULLET.x * 3 - MODE_GAP * 2
+	for i in 3:
+		var at := Vector2(left + i * (MODE_BULLET.x + MODE_GAP), 28)
+		var tip := Rect2(at + Vector2(1, 0), Vector2(MODE_BULLET.x - 2, 2))
+		var neck := Rect2(at + Vector2(0, 2), Vector2(MODE_BULLET.x, 3))
+		var body := Rect2(at + Vector2(0, 6), Vector2(MODE_BULLET.x, MODE_BULLET.y - 6))
+		var on := i < lit
+		draw_rect(tip, HudStyle.COPPER if on else HudStyle.DEEP)
+		draw_rect(neck, HudStyle.COPPER if on else HudStyle.DEEP)
+		draw_rect(body, HudStyle.BRASS if on else HudStyle.DEEP)
 
 
 func _draw() -> void:
@@ -81,6 +105,7 @@ func _draw() -> void:
 			draw_rect(rect, HudStyle.DEEP)
 	# Reserve under the cartridges.
 	HudStyle.draw_text(self, "/ %d" % gun.reserve, Vector2(RIGHT_COLUMN, 41), 20, HudStyle.BLOOD if gun.reserve <= 0 else HudStyle.INK_DIM)
+	_draw_fire_mode()
 	if _reload_tape > 0.0:
 		var tape_w := HudStyle.tape_width("RELOADING", 14)
 		var rect := Rect2(Vector2(PLATE_SIZE.x - tape_w - 6, -24 + 6.0 * (1.0 - _reload_tape)), Vector2(tape_w, 20))

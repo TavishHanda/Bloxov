@@ -12604,6 +12604,13 @@ func _section_hud() -> void:
 	await _frames(10)
 	_check(ammo_widget._reload_tape > 0.5, "reloading shows the RELOADING tape")
 	gun.is_reloading = false
+	# (0.41.60, owner) The fire mode's three bullets: all lit on full auto, one on a single-shot gun.
+	var was_auto := gun.auto
+	gun.auto = true
+	var lit_auto := ammo_widget.fire_mode_lit()
+	gun.auto = false
+	_check(lit_auto == 3 and ammo_widget.fire_mode_lit() == 1, "the ammo plate lights 3 bullets on full auto, 1 on single fire")
+	gun.auto = was_auto
 	health_widget.queue_free()
 	ammo_widget.queue_free()
 	# (0.41.24, owner) Looking through a scope, the HUD is out of the way; back when you lower it.
