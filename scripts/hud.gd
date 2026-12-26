@@ -286,7 +286,7 @@ func _process(delta: float) -> void:
 		resume_pending = false
 	if _resume_hint == null:
 		_resume_hint = Label.new()
-		_resume_hint.text = "Click to keep playing"
+		_resume_hint.text = "Click to keep playing" if not RaidMap.training else "Click to play"
 		_resume_hint.add_theme_font_size_override("font_size", 22)
 		_resume_hint.add_theme_color_override("font_outline_color", Color.BLACK)
 		_resume_hint.add_theme_constant_override("outline_size", 6)
@@ -592,6 +592,16 @@ func _build_leave() -> void:
 	box.add_child(leave_confirm)
 	box.move_child(leave_confirm, leave_button.get_index() + 1)
 	_build_keys_page(box)
+
+
+## The practice raid (Training): the pause menu leaves it without losing anything, and it starts on one click instead
+## of in the pause menu.
+func start_training() -> void:
+	leave_button.text = "LEAVE TRAINING"
+	(leave_confirm.get_child(0) as Label).text = "Leave the practice raid? You can play it again from OPTIONS, REPLAY TUTORIAL."
+	quest_tracker.visible = false
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not TouchInput.active:
+		resume_pending = true
 
 
 ## CONTROLS in the pause menu (keys can be changed mid-raid, same editor as OPTIONS): swaps the menu's rows for the key list

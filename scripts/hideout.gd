@@ -1092,6 +1092,24 @@ func start_raid() -> void:
 		get_tree().change_scene_to_file(RAID_SCENE)
 
 
+## The tutorial's practice raid (0.41.68, Training). It waits for no download: the yard uses only what's already here.
+func start_training() -> void:
+	if _loading != null:
+		return
+	save_now()
+	RaidMap.training = true
+	UISounds.play(self, UISounds.START, -8.0)
+	Music.stop()
+	_loading = LoadingScreen.make()
+	var over := CanvasLayer.new()   # (you may be walking round, with this menu hidden)
+	over.layer = 100
+	add_child(over)
+	over.add_child(_loading)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	get_tree().change_scene_to_file(RAID_SCENE)
+
+
 ## The connection dropped while an online raid was loading: waits until we're back in it (going in without it would
 ## start an offline raid with the online kit). False = it's lost: back to the hideout.
 func _raid_still_on(online: bool) -> bool:

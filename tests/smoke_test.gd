@@ -19,7 +19,7 @@ extends SceneTree
 const SECTIONS: Array[String] = [
 	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "fog_sight", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam", "comfort", "pings",
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "map_holes", "through_walls", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
-	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
+	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "training", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
 	"sound", "sound_polish", "netlock", "mapmodels", "web_packs", "web_engine", "visit_steps", "draw_calls", "raid_prep",
 ]
@@ -5450,12 +5450,18 @@ func _section_tutorial() -> void:
 	for i in 10:
 		await physics_frame
 	var guide := world.tutorial
-	_check(guide != null and guide.step_id() == "walk" and guide._text.text.contains("WASD"), "a new player's hideout opens on step 1, keys filled in")
+	_check(guide != null and guide.step_id() == "offer" and guide._offer != null and world.walker.locked,
+		"a new player's hideout opens on the offer: the practice raid or straight on")
+	_check(guide.find_child("Training", true, false) is Button and guide.find_child("OfferSkip", true, false) is Button, "with a way in and a way past it")
+	(guide.find_child("Know", true, false) as Button).pressed.emit()
+	await process_frame
+	_check(guide.step_id() == "gear" and guide._offer == null and not world.walker.locked and guide._card.text().contains("Tab"),
+		"I KNOW SHOOTERS: the walk round the hideout, keys filled in")
 	# Touch screens (0.31.11): the same walk, worded for the on-screen buttons, switching as the controls do.
 	var was_touch := TouchInput.active
 	TouchInput.active = true
 	guide._process(0.0)
-	_check(guide._text.text.contains("left thumb") and not guide._text.text.contains("WASD") and world.touch.blockers.has(guide._skip),
+	_check(guide._card.text().contains("MENU") and not guide._card.text().contains("Tab ") and world.touch.blockers.has(guide._skip),
 		"touch controls: the card names the on-screen controls, SKIP isn't a look drag")
 	var touch_wording := true
 	for entry: Dictionary in Tutorial.STEPS:
@@ -5464,25 +5470,22 @@ func _section_tutorial() -> void:
 	_check(touch_wording, "touch controls: every step has touch wording (no keys to press)")
 	TouchInput.active = was_touch
 	guide._process(0.0)
-	_check(guide._text.text.contains("WASD"), "back on keys: the card names the keys again")
+	_check(guide._card.text().contains("Tab"), "back on keys: the card names the keys again")
 	var walk := func(steps: Callable) -> void:
 		steps.call()
 		for i in 3:
 			await process_frame
-	await walk.call(func() -> void: world.walker.global_position += Vector3(4, 0, 0))
-	_check(guide.step_id() == "range" and guide.target() != null and guide.target().name == "range", "walking a few metres: next, the range (marker on it)")
-	await walk.call(func() -> void: world.enter_range())
-	await walk.call(func() -> void: world.pick_gun("loadout"))
-	_check(guide.step_id() == "shoot", "at the range: shoot")
-	await walk.call(func() -> void: world.leave_range())
-	_check(guide.step_id() == "gear", "then open your gear")
+	_check(Tutorial.STEPS.all(func(e: Dictionary) -> bool: return not e.has("at") or world.get_node_or_null("Level/Stations/" + String(e["at"])) != null),
+		"every place the marker points to is there")
 	await walk.call(func() -> void: world.open_menu())
-	_check(guide.step_id() == "gear_info" and guide._card.visible, "gear open: what the loadout and stash are (card over the menu)")
+	_check(guide.step_id() == "gear_info" and guide._card.visible, "gear open: what you risk (card over the menu)")
 	await walk.call(func() -> void: world.close_menu())
 	await walk.call(func() -> void: world.open_menu("guns"))
 	_check(guide.step_id() == "trader", "a trader's screen open: the trader step stays up while you look")
 	await walk.call(func() -> void: world.close_menu())
-	_check(Tutorial.STEPS.size() == 7, "seven steps, no more")
+	_check(guide.step_id() == "quests" and guide.target() != null and guide.target().name == "quests", "then the quest board (marker on it)")
+	await walk.call(func() -> void: world.open_menu(world.quest_trader()))
+	await walk.call(func() -> void: world.close_menu())
 	_check(guide.step_id() == "raid" and Profile.tutorial["step"] == Tutorial.DONE and not guide._skip.visible,
 		"last step, the war table: the tutorial counts as done")
 	world.queue_free()
@@ -5499,7 +5502,7 @@ func _section_tutorial() -> void:
 	world.position = Vector3(0, -1000, 0)
 	root.add_child(world)
 	await process_frame
-	_check(world.tutorial != null and world.tutorial.step_id() == "walk", "REPLAY TUTORIAL starts it again")
+	_check(world.tutorial != null and world.tutorial.step_id() == "offer", "REPLAY TUTORIAL starts it again")
 	world.tutorial._skip.pressed.emit()
 	_check(Profile.tutorial["step"] == Tutorial.DONE, "SKIP TUTORIAL ends it")
 	# OPTIONS in the hideout menu (0.24.1): the main screen's settings; REPLAY TUTORIAL starts it there and then.
@@ -5514,8 +5517,8 @@ func _section_tutorial() -> void:
 	replay_button.pressed.emit()
 	await process_frame
 	_check(not world.menu.options_window.visible and not world.menu_open() and world.tutorial != null
-		and not world.tutorial.is_queued_for_deletion() and world.tutorial.step_id() == "walk",
-		"REPLAY TUTORIAL from the hideout's OPTIONS: back to walking, on step 1")
+		and not world.tutorial.is_queued_for_deletion() and world.tutorial.step_id() == "offer",
+		"REPLAY TUTORIAL from the hideout's OPTIONS: out of the menu, on the offer")
 	world.queue_free()
 	await process_frame
 	# Raid tips: once each, off with the switch.
@@ -5531,6 +5534,10 @@ func _section_tutorial() -> void:
 	player.health.damaged.emit(5, Vector3.ZERO)
 	tips._process(0.0)
 	_check(tips.showing() == "hurt", "getting hit shows the healing tip at once, over whatever was up")
+	raid.time_left = RaidTips.CLOCK_AT - 1.0
+	tips._process(0.0)
+	_check(tips.showing() == "clock", "two minutes left: the tip to head out comes up at once")
+	raid.time_left = raid.raid_time
 	# What killed you (0.41.33): who, with what, how far; a fall; nothing after a while.
 	var cause := DeathCause.new(player)
 	var shooter := _spawn(RAIDER_SCENE, player.global_position + Vector3(0, 0, -30)) as Scav
@@ -5553,6 +5560,162 @@ func _section_tutorial() -> void:
 	Tutorial.set_tips(false)
 	tips._process(0.0)
 	_check(not tips._card.visible and tips._queue.is_empty(), "tips off: none show")
+	Profile.tutorial = saved_tutorial
+	Profile.save_profile()
+
+
+## The practice raid (0.41.68), played through with real keys where it matters: every step can be done, every gate opens,
+## nobody dies, and nothing comes home from it.
+func _section_training() -> void:
+	var saved_tutorial: Dictionary = Profile.tutorial.duplicate(true)
+	Profile.tutorial = Profile.fresh_tutorial()
+	var before := [Profile.loadout.duplicate(true), Profile.stats.duplicate(true), Profile.money]
+	main.process_mode = Node.PROCESS_MODE_DISABLED   # (the test's own raid would answer to the same keys)
+	var view := SubViewport.new()
+	view.own_world_3d = true
+	root.add_child(view)
+	RaidMap.training = true
+	var yard: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	view.add_child(yard)
+	yard.get_node("HUD").process_mode = Node.PROCESS_MODE_DISABLED   # (it pauses while the mouse is free)
+	paused = false
+	await _frames(10)
+	var guide := yard.get_node("Training") as Training
+	var me := yard.get_node("Player") as Player
+	var bag: LootUI = yard.get_node("HUD").loot_ui
+	var map: MapHUD = yard.get_node("HUD").map_hud
+	_check(guide.step_id() == "look" and me.inventory.all_stacks().is_empty() and guide.card.title() == "LOOK AROUND",
+		"the practice raid starts with nothing on you, on looking around")
+	_check(not RaidTips.on(), "no raid tips over it")
+	_check(not yard.get_node("Level").get_children().is_empty() and yard.get_node("EnemySpawner").scavs_spawned == 0, "no enemies until the fight")
+	# Every step's words, for keys and for touch.
+	var clean := true
+	var was_touch := TouchInput.active
+	for touch: bool in [true, false]:
+		TouchInput.active = touch
+		for i in Training.STEPS.size():
+			guide._at = i
+			for what: String in ["text", "hint"]:
+				var words := guide.words(what)
+				clean = clean and not words.contains("{") and not (touch and (words.contains("mouse") or words.to_lower().contains("click") or words.contains("Hold Shift")))
+	TouchInput.active = was_touch
+	guide._at = 0
+	_check(clean, "every step is worded for keys and for touch")
+	# The gate is shut until you've looked at both boards.
+	me.rotation.y = 0.0
+	Input.action_press("move_forward")
+	await _frames(240)
+	_check(me.global_position.z > TrainingYard.GATES["start"] and guide.step_id() == "look", "the first gate holds until you've looked round")
+	Input.action_release("move_forward")
+	me.teleport_to(Vector3(0, 0.1, TrainingYard.START_Z))
+	for spot in TrainingYard.LOOK_AT:
+		me.camera.look_at(spot)
+		await _frames(2)
+	me.camera.rotation = Vector3.ZERO
+	_check(guide.step_id() == "walk", "both boards seen: walk (%s)" % guide.step_id())
+	var step_after := func(actions: Array, id: String, most: int) -> bool:
+		for action: String in actions:
+			Input.action_press(action)
+		for i in most:
+			await physics_frame
+			if guide.step_id() != id:
+				break
+		for action: String in actions:
+			Input.action_release(action)
+		return guide.step_id() != id
+	await _frames(60)   # (the gate goes down)
+	_check(await step_after.call(["move_forward"], "walk", 600), "walk through the gate")
+	_check(await step_after.call(["move_forward", "sprint"], "sprint", 600), "run")
+	Input.action_press("move_forward")
+	await _frames(400)
+	Input.action_release("move_forward")
+	_check(guide.step_id() == "jump" and me.global_position.z > TrainingYard.LOW_WALL_Z, "the sandbags stop you until you climb")
+	_check(await step_after.call(["move_forward", "jump"], "jump", 300), "climb over them")
+	Input.action_press("move_forward")
+	await _frames(300)
+	Input.action_release("move_forward")
+	_check(guide.step_id() == "crouch" and me.global_position.z > TrainingYard.CRAWL_Z, "the beam stops you standing up (%.1f)" % me.global_position.z)
+	me.set_crouching(true)
+	_check(await step_after.call(["move_forward"], "crouch", 400), "duck under it")
+	me.set_crouching(false)
+	var crate := guide._crate()
+	_check(crate.grid.stacks.size() == Training.CRATE_LOOT.size(), "everything fits in the crate")
+	me.teleport_to(crate.global_position + Vector3(0, 0.1, 1.5))
+	await _frames(5)
+	me.interactor.opened.emit(crate)
+	await _frames(3)
+	_check(guide.step_id() == "take", "the crate open: take it all")
+	for stack in crate.grid.stacks.duplicate():
+		bag.quick_move(crate.grid, stack)
+	await _frames(3)
+	_check(guide.step_id() == "close" and me.inventory.equipped("primary") != null and me.inventory.backpack != null, "all of it taken, the gun in its slot")
+	bag.close(false)
+	await _frames(3)
+	_check(guide.step_id() == "shoot" and me.gun.in_mag == 30, "bag closed: shoot, with a loaded gun")
+	# Dropping everything can't get you stuck.
+	me.inventory.unequip("primary")
+	me.inventory.pockets.clear()
+	await _frames(60)
+	_check(me.gun.weapon != null and me.gun.in_mag + me.gun.reserve > 0, "a lost gun and ammo come back")
+	me.teleport_to(Vector3(0, 0.1, TrainingYard.COUNTER_Z + 1.2))
+	await _frames(90)
+	for part: String in ["shoot", "aim"]:
+		if part == "aim":
+			Input.action_press("aim")
+			await _frames(60)
+		for i in 12:
+			if guide.step_id() != part:
+				break
+			me.camera.look_at(TrainingYard.TARGETS[1] + Vector3(0, 1.0, 0))
+			me.gun._bloom = 0.0
+			me.gun._cooldown = 0.0
+			me.gun.shoot_once()
+			await _frames(12)
+		_check(guide.step_id() != part, "targets: %s" % part)
+	Input.action_release("aim")
+	me.camera.rotation = Vector3.ZERO
+	await _frames(20)
+	me.gun.start_reload()
+	await _frames(300)
+	_check(guide.step_id() == "fight" and is_instance_valid(guide.enemy), "reloaded: the scav's in (%s)" % guide.step_id())
+	me.health.take_damage(500, Vector3.ZERO, true)
+	_check(not me.health.is_dead and me.health.current == Training.FLOOR and yard.get_node("Raid").result == "", "you can't die in training")
+	guide.enemy.health.kill()
+	await _frames(5)
+	_check(guide.step_id() == "heal", "he's down: heal")
+	me.inventory.take("bandage", 9)
+	await _frames(60)
+	me.try_heal()
+	await _frames(600)
+	_check(guide.step_id() == "body" and me.health.current > Training.FLOOR, "healed (a missing bandage came back): search him (%s)" % guide.step_id())
+	_check(guide._body != null, "his things lie there")
+	if guide._body != null:
+		me.teleport_to(guide._body.global_position + Vector3(0, 0.1, 1.2))
+		me.interactor.opened.emit(guide._body)
+		await _frames(5)
+		bag.close(false)
+		await _frames(5)
+	_check(guide.step_id() == "map", "searched: the map (%s)" % guide.step_id())
+	map.toggle()
+	await _frames(150)
+	_check(guide.step_id() == "extract" and map.open_extracts().size() == 1, "seen the map, one way out on it")
+	map.toggle()
+	me.teleport_to(TrainingYard.GATES["fight"] * Vector3.BACK + Vector3(0, 0.1, 2.0))
+	me.rotation.y = 0.0
+	Input.action_press("move_forward")
+	for i in 600:
+		await physics_frame
+		if me.global_position.z < TrainingYard.EXTRACT_AT.z + 0.5:
+			break
+	Input.action_release("move_forward")
+	await _frames(600)
+	_check(yard.get_node("Raid").result == "extracted" and guide._finish != null and not yard.get_node("HUD").end_screen.visible,
+		"standing in the extract ends it, on its own last card")
+	_check(Profile.tutorial["step"] == 1 and before == [Profile.loadout, Profile.stats, Profile.money], "nothing comes home from it but having done it")
+	view.queue_free()
+	await _frames(3)
+	_check(not RaidMap.training, "the next raid is a real one")
+	main.process_mode = Node.PROCESS_MODE_INHERIT
 	Profile.tutorial = saved_tutorial
 	Profile.save_profile()
 

@@ -1,0 +1,43 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/training_yard.gd" id="1_yard"]
+[ext_resource type="Script" path="res://scripts/training.gd" id="2_training"]
+[ext_resource type="PackedScene" path="res://scenes/extract_zone.tscn" id="3_extract"]
+[ext_resource type="PackedScene" path="res://scenes/loot_crate.tscn" id="4_crate"]
+
+[node name="TrainingMap" type="Node3D"]
+metadata/map_name = "Training Yard"
+metadata/spawner = {
+"initial_count": 0,
+"raider_budget": 0,
+"scav_budget": 0,
+"snipers": 0
+}
+
+[node name="Level" type="Node3D" parent="."]
+
+[node name="Yard" type="StaticBody3D" parent="Level"]
+script = ExtResource("1_yard")
+
+[node name="Loot" type="Node3D" parent="."]
+
+[node name="TrainingCrate" parent="Loot" instance=ExtResource("4_crate")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 17.6)
+loot_table = ""
+grid_size = Vector2i(5, 5)
+
+[node name="Extracts" type="Node3D" parent="."]
+
+[node name="TrainingExit" parent="Extracts" instance=ExtResource("3_extract")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -51)
+extract_name = "Training Exit"
+
+[node name="PlayerSpawns" type="Node3D" parent="."]
+
+[node name="Start" type="Marker3D" parent="PlayerSpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 56)
+
+[node name="EnemySpawns" type="Node3D" parent="."]
+
+[node name="Training" type="Node" parent="."]
+script = ExtResource("2_training")
