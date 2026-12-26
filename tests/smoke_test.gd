@@ -16995,6 +16995,19 @@ func _section_touch() -> void:
 	await _frames(2)
 	_check(TouchInput.paused and not TouchInput.playing(), "the pause button pauses")
 	TouchInput.paused = false
+	await _frames(2)
+	# The phone app (0.41.78): Back and leaving the app pause the raid; Back anywhere else is Escape.
+	var was_scene := current_scene
+	current_scene = main
+	PhoneApp.go_back()
+	_check(TouchInput.paused and not TouchInput.playing(), "Android's Back button pauses a raid")
+	TouchInput.paused = false
+	touch.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	_check(TouchInput.paused, "leaving the phone app pauses a raid")
+	_check(not PhoneApp.pause_raid(), "already paused: Back is Escape, which closes the menu")
+	TouchInput.paused = false
+	current_scene = was_scene
+	_check(not ProjectSettings.get_setting("application/config/quit_on_go_back"), "Android's Back button never closes the game")
 	# Moved / resized / hidden buttons survive a save.
 	touch._set_spot("fire", Vector2(touch.size.x * 0.5, touch.size.y * 0.5))
 	TouchInput.layout["fire"]["scale"] = 1.4

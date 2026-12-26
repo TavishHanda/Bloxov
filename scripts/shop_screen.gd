@@ -372,7 +372,7 @@ func _build_gems() -> Control:
 		price.disabled = not GEM_PACKS_ON
 		var waiting := UiKit.box(UiKit.GEM_FACE.darkened(0.2), Color.BLACK, 2, 4)
 		price.add_theme_stylebox_override("disabled", waiting)
-		price.tooltip_text = "" if GEM_PACKS_ON else "Not on sale yet: gem packs go on sale with the Steam release"
+		price.tooltip_text = "" if GEM_PACKS_ON else "Not on sale yet" if OS.has_feature("mobile") else "Not on sale yet: gem packs go on sale with the Steam release"
 		lines.add_child(price)
 	box.add_child(UiKit.note("GEMS NEVER TURN INTO MONEY OR TOKENS. EVERYTHING THEY BUY SHOWS ITS PRICE FIRST. NOTHING RANDOM IS SOLD.", Color("cbbfe6"), true))
 	_test = Button.new()

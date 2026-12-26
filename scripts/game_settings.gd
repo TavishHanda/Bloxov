@@ -83,6 +83,7 @@ static func load_settings() -> void:
 		return
 	_loaded = true
 	_listen_for_window_keys()
+	PhoneApp.start()
 	var cfg := ConfigFile.new()
 	var web := _web_read()
 	var from_file := cfg.load(PATH) == OK

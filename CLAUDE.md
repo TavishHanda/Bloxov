@@ -14,6 +14,7 @@ area, read its notes (and nothing else):
 | Net code, the server, accounts, hosting, CI, export presets, the website | `docs/context/ONLINE.md` |
 | A map, a building or outdoor model, collision, navigation, the far view | `docs/context/MAPS.md` |
 | A control, a button, a key hint | `docs/context/CONTROLS.md` |
+| The Android or iPhone app (export, build, test) | `docs/context/PHONES.md` |
 | Anything players pay for, write, or that touches privacy, violence or accounts | `docs/STORE_RULES.md` |
 | Tokens, gems, the shop, the battle pass | `docs/context/WALLET.md` |
 | Art and models | `docs/ART_SPEC.md` |

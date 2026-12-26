@@ -1,0 +1,150 @@
+name: Phone builds
+
+# The Android and iPhone apps, built and opened on an emulator / simulator, with pictures of what they showed.
+# Nothing goes to a store from here, and no real signing key is used. Runs by hand (Actions > Phone builds > Run
+# workflow), and on pull requests that change how the phone apps are built.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/phones.yml"
+      - "tools/build_phone.sh"
+      - "tools/phone_emulator.sh"
+      - "scripts/phone_app.gd"
+      - "export_presets.cfg"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phones-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install Godot and the phone export templates
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q godot.zip && sudo mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
+          tpl_dir="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$tpl_dir"
+          unzip -qj templates.tpz 'templates/android*' templates/ios.zip templates/version.txt -d "$tpl_dir"
+          rm godot.zip templates.tpz
+      - name: Import
+        run: |
+          godot --headless --import > import.log 2>&1 || (tail -50 import.log; exit 1)
+          settings="$HOME/.config/godot/editor_settings-4.7.tres"
+          mkdir -p "$(dirname "$settings")"
+          [ -f "$settings" ] || printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\n' > "$settings"
+          sed -i '/^export\/android/d' "$settings"
+          printf 'export/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" >> "$settings"
+      - name: Android test build (signed with a key made for this run)
+        env:
+          ANDROID_KEYSTORE: /tmp/ci.keystore
+          ANDROID_KEYSTORE_USER: ci
+          ANDROID_KEYSTORE_PASSWORD: only-for-this-run
+          ANDROID_ARCH: x86_64
+        run: |
+          keytool -genkeypair -keystore "$ANDROID_KEYSTORE" -alias ci -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -keypass "$ANDROID_KEYSTORE_PASSWORD" -keyalg RSA -keysize 2048 -validity 30 -dname "CN=CI"
+          tools/build_phone.sh apk
+      - name: iPhone Xcode project
+        run: |
+          tools/build_phone.sh ios
+          tar czf ios.tgz -C build ios
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-emulator-apk
+          path: build/android/*.apk
+          retention-days: 3
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-project
+          path: ios.tgz
+          retention-days: 3
+          compression-level: 0
+
+  android:
+    needs: export
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-emulator-apk
+          path: apk
+      - name: Let the emulator use the processor's virtualization
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Open the game on an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          disk-size: 6000M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash tools/phone_emulator.sh apk/*.apk pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-pictures
+          path: pictures
+          retention-days: 14
+
+  iphone:
+    needs: export
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ios-project
+      - name: Compile for a real iPhone (unsigned)
+        run: |
+          xcodebuild -version
+          tar xzf ios.tgz
+          xcodebuild -project ios/Bloxov.xcodeproj -scheme Bloxov -configuration Release -sdk iphoneos \
+            -derivedDataPath device CODE_SIGNING_ALLOWED=NO -quiet
+          du -sh device/Build/Products/Release-iphoneos/*.app
+      - name: Compile for the simulator and open it
+        run: |
+          xcodebuild -project ios/Bloxov.xcodeproj -scheme Bloxov -configuration Release -sdk iphonesimulator \
+            -derivedDataPath sim ARCHS=arm64 CODE_SIGNING_ALLOWED=NO -quiet
+          app=$(ls -d sim/Build/Products/Release-iphonesimulator/*.app)
+          id=$(xcrun simctl list devices available | grep -E "iPhone 1[67]" | head -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$id" && xcrun simctl bootstatus "$id"
+          xcrun simctl install "$id" "$app"
+          mkdir -p pictures
+          xcrun simctl launch --stdout="$PWD/pictures/out.txt" --stderr="$PWD/pictures/err.txt" "$id" com.bloxov.game
+          sleep 60; xcrun simctl io "$id" screenshot pictures/1-start.png
+          sleep 60; xcrun simctl io "$id" screenshot pictures/2-title.png
+          cat pictures/*.txt | tail -60
+          xcrun simctl spawn "$id" launchctl list | grep com.bloxov.game || { echo "::error::the game isn't running"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-pictures
+          path: pictures
+          retention-days: 14
