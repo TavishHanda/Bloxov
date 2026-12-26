@@ -8,7 +8,7 @@ extends Control
 
 ## Real-money gem packs are shown on GET GEMS but can't be bought until purchases exist (store rules: docs/STORE_RULES.md
 ## §5; Steam / Xsolla, docs/context/WALLET.md). Flip when they go on sale (and wire the purchase). The phone apps have
-## their own switch: PhoneStore.ON. The Steam version sells once the server says so: SteamStore.
+## their own switch: PhoneStore.ON; the Android app has no GET GEMS at all (PhoneStore.sells_here). The Steam version sells once the server says so: SteamStore.
 const GEM_PACKS_ON := false
 const TABS := ["pass", "skins", "guns", "pets", "gems", "stash"]
 ## Tiers shown at once on the pass (the arrows page through the rest).
@@ -86,6 +86,7 @@ func _init(menu: Node) -> void:
 		var id: String = t[0]
 		b.pressed.connect(func() -> void: show_tab(id))
 		tabs.add_child(b)
+		b.visible = _has_tab(id)
 		_tab_buttons[id] = b
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -424,8 +425,13 @@ func _build_stash() -> Control:
 	return page
 
 
+## Every tab, but GET GEMS only where gems may be sold (never in the Android app).
+static func _has_tab(id: String) -> bool:
+	return id in TABS and (id != "gems" or PhoneStore.sells_here())
+
+
 func show_tab(id: String) -> void:
-	tab = id if id in TABS else "pass"
+	tab = id if _has_tab(id) else "pass"
 	for t: String in TABS:
 		(_pages[t] as Control).visible = t == tab
 		var face := UiKit.GEM_FACE if t == "gems" else UiKit.PANEL_DARK

@@ -8,6 +8,11 @@ extends GemStore
 
 ## Off until both stores have the products and the server its settings (server/src/purchases.js).
 const ON := false
+## The owner's rule (2026-12-26, docs/STORE_RULES.md "The owner's store decisions"): nothing is sold on Google Play. Selling
+## there shows the owner's home address, so ask them before this ever changes. No GET GEMS there either (ShopScreen).
+const ANDROID_SALES := false
+
+static var forced_android := false   # (tests and pictures)
 
 var _android: Object
 var _apple: Object
@@ -15,7 +20,7 @@ var _apple: Object
 
 ## Sets it up in a store build of the phone app (GameSettings.load_settings, through PhoneApp.start).
 static func start(tree: SceneTree) -> void:
-	if not ON or instance != null:
+	if not ON or instance != null or not sells_here():
 		return
 	var store := PhoneStore.new()
 	if Engine.has_singleton("GodotGooglePlayBilling"):
@@ -28,6 +33,11 @@ static func start(tree: SceneTree) -> void:
 	store.name = "PhoneStore"
 	instance = store
 	tree.root.add_child.call_deferred(store)
+
+
+## False in the Android app: it has no purchases at all.
+static func sells_here() -> bool:
+	return ANDROID_SALES or not (OS.has_feature("android") or forced_android)
 
 
 func _store_id() -> String:

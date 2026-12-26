@@ -17759,6 +17759,21 @@ func _phone_purchases(server: Net, client: Net, fake: FakeStash, account: String
 		return listed.contains("%s: %d," % [PhoneStore.product_id(pack[0]), pack[0]]) or listed.contains("%s: %d }" % [PhoneStore.product_id(pack[0]), pack[0]])),
 		"the server sells the same gem packs as the shop shows")
 	_check(not PhoneStore.ON and PhoneStore.instance == null, "nothing is sold in the phone apps yet")
+	# The Android app never sells anything (the owner's rule, docs/STORE_RULES.md).
+	PhoneStore.forced_android = true
+	var android_menu := ShopStandIn.new()
+	root.add_child(android_menu.purchase)
+	var android_shop := ShopScreen.new(android_menu)
+	root.add_child(android_shop)
+	android_shop.open("gems")
+	_check(not PhoneStore.sells_here() and not (android_shop.find_child("Tab_gems", true, false) as Control).visible
+		and android_shop.tab == "pass" and not (android_shop.find_child("Pack1100", true, false) as Control).is_visible_in_tree(),
+		"the Android app has no GET GEMS, also when something asks for it")
+	android_shop.queue_free()
+	android_menu.purchase.queue_free()
+	android_menu.free()
+	PhoneStore.forced_android = false
+	_check(PhoneStore.sells_here(), "everywhere else keeps it")
 	var was := Network.main
 	Network.main = client
 	var google := GooglePlayStandIn.new()

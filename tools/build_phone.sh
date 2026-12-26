@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the phone apps (0.41.81). Run from the repo root after `godot --headless --import`:
 #   tools/build_phone.sh apk   a test build for Android phones: installs next to a store version (its own app id)
-#   tools/build_phone.sh aab   the file Google Play takes, with Google's purchases in it (tools/get_play_billing.sh)
+#   tools/build_phone.sh aab   the file Google Play takes. Nothing is sold in it (the owner's rule: docs/STORE_RULES.md)
 #   tools/build_phone.sh ios   the Xcode project (any computer); compiling it needs a Mac with Xcode
 # The app's version number comes from project.godot, and its build number from that: 0.41.81 -> 4181.
 #
@@ -39,9 +39,13 @@ apk|aab)
 		sed -i 's|^package/unique_name=.*|package/unique_name="com.bloxov.game.test"|; s|^package/name=.*|package/name="Bloxov Test"|' export_presets.cfg
 		"$godot" --headless --export-release Android "$out"
 	else
-		tools/get_play_billing.sh
 		sed -i 's|^gradle_build/use_gradle_build=.*|gradle_build/use_gradle_build=true|; s|^gradle_build/export_format=.*|gradle_build/export_format=1|' export_presets.cfg
-		printf '\n[editor_plugins]\n\nenabled=PackedStringArray("res://addons/GodotGooglePlayBilling/plugin.cfg")\n' >> project.godot
+		# (Google's purchases, tools/get_play_billing.sh, only once the owner has decided to sell on Google Play: that makes
+		# their address public. Goes with PhoneStore.ANDROID_SALES.)
+		if [ "${PLAY_BILLING:-}" = 1 ]; then
+			tools/get_play_billing.sh
+			printf '\n[editor_plugins]\n\nenabled=PackedStringArray("res://addons/GodotGooglePlayBilling/plugin.cfg")\n' >> project.godot
+		fi
 		rm -rf android/build
 		"$godot" --headless --install-android-build-template --export-release Android "$out"
 	fi
