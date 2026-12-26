@@ -50,7 +50,7 @@ static func apply(raid: Node, path: String = current) -> void:
 ## (Fog, owner 2026-12-22: "so you can't just kill ppl from anywhere") Thick distance fog on `raid`: clear up close,
 ## thickening from FOG_FROM of `end`, and solid at `end` metres, sky included (so nothing stands out against it).
 ## Measured from the eye, so a scope doesn't cut through, and it's the same on every graphics setting. The raid keeps
-## `end` as its `sight_fog` metadata: the AI sees no further.
+## `end` as its `sight_fog` metadata: the AI sees part of that (ai_sight_limit).
 const FOG_FROM := 0.35
 
 
@@ -79,6 +79,16 @@ static func sight_limit(node: Node) -> float:
 	for raid in RaidScope.nodes(node, &"sight_fog"):
 		return float(raid.get_meta(&"sight_fog"))
 	return INF
+
+
+## How far the AI sees in the fog, as a share of its end (0.41.62, owner: they shouldn't see, shoot or follow you through
+## it). Someone fades out well before the fog is solid: at 0.7 you can still just make them out, by 0.85 they're gone.
+const AI_FOG_SIGHT := 0.7
+
+
+## How far the AI can see in `node`'s raid, INF on a map without fog.
+static func ai_sight_limit(node: Node) -> float:
+	return sight_limit(node) * AI_FOG_SIGHT
 
 
 ## Stops `camera` drawing what the fog hides anyway (fewer things to draw). `spare`: a little past the fog's end.

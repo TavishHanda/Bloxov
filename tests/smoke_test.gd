@@ -17,7 +17,7 @@ extends SceneTree
 
 ## Every section, in the order they run.
 const SECTIONS: Array[String] = [
-	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam", "comfort", "pings",
+	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "fog_sight", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam", "comfort", "pings",
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "map_holes", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
@@ -10333,8 +10333,8 @@ func _section_old_bloxov() -> void:
 	fog_marker.set_meta(&"sight_fog", fog_end)
 	fog_marker.add_to_group(&"sight_fog")
 	fogged_raid.add_child(fog_marker)
-	_check(clear_reach > fog_end and sniper._sight_reach() == fog_end,
-		"a sniper sees %d m in clear air, only %d m in the fog" % [clear_reach, fog_end])
+	_check(clear_reach > fog_end and is_equal_approx(sniper._sight_reach(), fog_end * Look.AI_FOG_SIGHT),
+		"a sniper sees %d m in clear air, only %d m in the fog" % [clear_reach, sniper._sight_reach()])
 	fogged_raid.free()
 	# 0.35.27 (owner: "the ladder in the barn makes u climb it backwards"): it was turned the wrong way, leaning out
 	# into the barn, so you faced away from the loft. It leans west onto the loft (tools/ladder_audit.gd checks them all).
@@ -13612,6 +13612,70 @@ func _section_leaves() -> void:
 	_check(hit_box.grow(0.05).encloses(box) and hit_box.get_center().distance_to(box.get_center()) < 0.1,
 		"the backpack's hitbox fits the model (%s vs %s)" % [hit_box, box])
 	pack.queue_free()
+
+
+## 0.41.62 (owner: "if they're too far and the fog is in the way, they can't shoot you or follow you").
+func _section_fog_sight() -> void:
+	var marker := Node3D.new()
+	marker.set_meta(&"sight_fog", 100.0)
+	main.add_child(marker)
+	var post := player.global_position + Vector3(0, 12.1, 73)   # (up over the yard's wall, in range of all of these)
+	var floor_far := _block(post - Vector3(0, 0.6, 0), Vector3(8, 1, 8))
+	for path: String in [RAIDER_SCENE, PMC_AI_SCENE, SNIPER_SCENE, BOSS_SCENE]:
+		var shots := [0, 0]
+		var saw := [false, false]
+		for fog: int in [0, 1]:
+			if fog == 1:
+				marker.add_to_group(&"sight_fog")
+			var ai := _spawn(path, post) as Scav
+			_face_player(ai)
+			ai.shot_damage = 0
+			ai.holds_position = true
+			ai.fired.connect(func(_end: Vector3) -> void: shots[fog] += 1)
+			ai._alert(player.global_position)   # (already fighting you: it knows you're about)
+			for i in 60 * 5:
+				await process_frame
+				saw[fog] = saw[fog] or ai._can_see
+			ai.free()
+		marker.remove_from_group(&"sight_fog")
+		_check(saw[0] and shots[0] > 0 and not saw[1] and shots[1] == 0,
+			"%s: sees and shoots you from 73 m in clear air (%d shots), never through the fog (%d)" % [path.get_file().get_basename(), shots[0], shots[1]])
+	# It loses you once you're off in the fog: it goes by where it last saw you, not by where you are now.
+	marker.add_to_group(&"sight_fog")
+	var chaser := _spawn(RAIDER_SCENE, post - Vector3(0, 0, 8)) as Scav   # (65 m: seen)
+	floor_far.global_position.z -= 8.0
+	_face_player(chaser)
+	chaser.shot_damage = 0
+	chaser.holds_position = true
+	chaser._alert(player.global_position)
+	await _frames(60 * 2)
+	var seen_near := chaser._can_see
+	var last := player.global_position
+	player.teleport_to(last - Vector3(0, 0, 8))
+	await _frames(12)   # (it looks ten times a second)
+	var lost_at := chaser._last_seen
+	player.teleport_to(last - Vector3(6, 0, 12))
+	await _frames(60)
+	_check(seen_near and not chaser._can_see and chaser._last_seen == lost_at,
+		"it sees you at 65 m in the fog, and doesn't follow you by sight once you back off to 77 m")
+	# Shot from the fog, it only knows roughly where from.
+	var off := 0.0
+	for i in 20:
+		off = maxf(off, chaser._shot_guess(player.global_position).distance_to(player.global_position))
+	_check(off > 1.0 and chaser._shot_guess(chaser.global_position + Vector3(0, 0, -50)) == chaser.global_position + Vector3(0, 0, -50),
+		"shot through the fog it only knows roughly where from (up to %.0f m off), closer in it knows" % off)
+	# Bon doesn't run at someone the fog hides, he gets out of sight.
+	chaser.free()
+	var bon := _spawn(BOSS_SCENE, post - Vector3(0, 0, 8)) as Scav
+	bon._target = player
+	bon.state = Scav.State.ENGAGE
+	bon._hit_since_decide = true
+	bon.set_physics_process(false)
+	bon._decide(false, player.global_position - bon.global_position, 77.0)
+	_check(bon._sniped_boss(77.0) and bon._rush_to == Vector3.INF, "a boss shot from inside the fog doesn't run at you")
+	bon.free()
+	floor_far.queue_free()
+	marker.free()
 
 
 func _section_crest() -> void:
