@@ -6,6 +6,7 @@ apk="$1"; out="$2"; app=com.bloxov.game.test
 mkdir -p "$out"
 adb install -r "$apk" || exit 1
 adb logcat -c
+adb shell settings put secure immersive_mode_confirmations confirmed   # (Android's own "Viewing full screen" card)
 adb shell monkey -p "$app" -c android.intent.category.LAUNCHER 1
 shot() { adb exec-out screencap -p > "$out/$1.png"; }
 alive() { adb shell pidof "$app" > /dev/null || { echo "::error::the game isn't running ($1)"; adb logcat -d > "$out/logcat.txt"; grep -iE "FATAL|godot|DEBUG  " "$out/logcat.txt" | tail -80; exit 1; }; }
@@ -23,4 +24,8 @@ adb shell monkey -p "$app" -c android.intent.category.LAUNCHER 1
 sleep 20; shot 5-returned; alive "after coming back"
 adb logcat -d > "$out/logcat.txt"
 grep -E " godot " "$out/logcat.txt" | tail -60
-! grep -qE "SCRIPT ERROR" "$out/logcat.txt"
+# (a shader that doesn't build = a black game)
+if grep -E "SCRIPT ERROR|Program linking failed|shader failed to compile" "$out/logcat.txt" | head -5 | grep .; then
+	echo "::error::errors in the game's log (above)"
+	exit 1
+fi
