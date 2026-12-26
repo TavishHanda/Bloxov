@@ -43,8 +43,12 @@ store in `server/src/purchases.js`; `Purchases.credit` gives the gems once per p
 - A purchase carries the account id it was made for (`buyer`, sent with the wallet) and is refused for any other account.
 - **Prices** shown in the phone app are the store's, in the player's own money. Product ids: `gems_500`, `gems_1100`, `gems_2400`,
   `gems_6500` in both stores (consumable / one-time product), the same packs as `WalletRules.GEM_PACKS`.
-- **Refunds** (looked for every 6 hours) take the gems back; ones already spent are owed and come off the next gems they buy, and
-  what they bought stays. PROPOSED, the owner hasn't decided this yet.
+- **Refunds** (looked for every 6 hours), every store (owner, 2026-12-26): the gems still there are taken and the rest is owed
+  (`wallets.gems_owed`). What they owe **locks** the newest things bought with gems (skins, gun skins, pets), only as many as it takes
+  to cover it: `lockedItems` in `purchases.js` works that out from the ledger, so nothing is stored. The wallet carries `owed` and
+  `locked`; `WalletRules.usable` is what they may wear. The next gems, bought or given, pay it off first and unlock (the oldest things
+  first when only part is paid). The paid pass's rewards wait meanwhile (`claim_problem`), the free ones don't, and stash space is
+  never touched. Somebody who is playing hears of a refund with their next wallet change (a raid's pass XP) or sign-in.
 - Test purchases (Apple's sandbox and TestFlight, Google's licence testers) give real gems and are marked `test`: Apple's
   reviewers buy that way on the live server.
 - **To switch on:** the products in both stores, the settings at the top of `purchases.js` on the phone server, `PhoneStore.ON`.

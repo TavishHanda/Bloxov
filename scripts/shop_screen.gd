@@ -32,6 +32,8 @@ var _strip: Control
 var _buy_pass: Button
 var _claim: Button
 var _hero_note: Label
+var _owed_note: Label
+var _owed := 0   # (gems owed from a refund, as of the last refresh)
 var _track: GridContainer
 var _prev: Button
 var _next: Button
@@ -331,6 +333,10 @@ func _build_gems() -> Control:
 	_gems_soon.add_theme_stylebox_override("normal", UiKit.box(Color(0, 0, 0, 0.55), Color.BLACK, 2, 2, 10))
 	_gems_soon.visible = not _selling_gems()
 	head.add_child(_gems_soon)
+	_owed_note = UiKit.note("", HudStyle.HAZARD, true)
+	_owed_note.name = "OwedNote"
+	_owed_note.visible = false
+	box.add_child(_owed_note)
 	var packs := HBoxContainer.new()
 	packs.name = "Packs"
 	packs.add_theme_constant_override("separation", 12)
@@ -635,6 +641,7 @@ func refresh() -> void:
 	(_cover.get_child(0).get_child(1) as Button).visible = not signed
 	var wallet := WalletRules.clean(Network.main.wallet)
 	var bp: Dictionary = wallet["pass"]
+	_owed = int(wallet["owed"])
 	_tokens.text = _thousands(int(wallet["tokens"]))
 	_gems.text = _thousands(int(wallet["gems"]))
 	_test.visible = Network.main.wallet_tester and not SteamBuild.running()   # (never in Steam builds)
@@ -643,7 +650,7 @@ func refresh() -> void:
 	var first_claim := 0
 	for t in range(1, tier + 1):
 		for track: String in ["free", "paid"]:
-			if WalletRules.claim_problem(bp, track, t) == "":
+			if WalletRules.claim_problem(bp, track, t, _owed) == "":
 				claimable += 1
 				if first_claim == 0:
 					first_claim = t
@@ -657,7 +664,10 @@ func refresh() -> void:
 	var into := int(bp["xp"]) % WalletRules.XP_PER_TIER
 	_xp.text = "PASS COMPLETE" if tier >= WalletRules.TIERS else "%d / %d XP TO TIER %d" % [into, WalletRules.XP_PER_TIER, tier + 1]
 	_xp.tooltip_text = "%d XP" % int(bp["xp"])
-	_hero_note.text = "%s ENDS %s" % [WalletRules.SEASON["name"], WalletRules.SEASON["ends"]]
+	_hero_note.text = "%s ENDS %s" % [WalletRules.SEASON["name"], WalletRules.SEASON["ends"]] if _owed == 0 or not bp["paid"] \
+		else "PAID REWARDS WAIT: %s GEMS OWED" % _thousands(_owed)
+	_owed_note.visible = _owed > 0
+	_owed_note.text = "YOU OWE %s GEMS FROM A REFUND. YOUR NEXT GEMS PAY IT OFF AND UNLOCK YOUR THINGS." % _thousands(_owed)
 	_buy_pass.disabled = bp["paid"]
 	UiKit.set_text(_buy_pass, "PAID PASS UNLOCKED" if bp["paid"] else "UNLOCK PAID PASS · %d" % WalletRules.PASS_GEMS)
 	UiKit.set_text(_claim, "CLAIM %d REWARD%s" % [claimable, "" if claimable == 1 else "S"] if claimable > 0 else "NOTHING TO CLAIM")
@@ -726,12 +736,14 @@ func _tile(bp: Dictionary, track: String, t: int, tier: int) -> Control:
 		tile.modulate.a = 0.0
 		return tile
 	var got: bool = (bp["free"] if track == "free" else bp["paid_got"]).has(t)
-	var ready := WalletRules.claim_problem(bp, track, t) == ""
+	var problem := WalletRules.claim_problem(bp, track, t, _owed)
+	var ready := problem == ""
 	var face := UiKit.box(Color("2f353c") if track == "free" else Color("3a2b58"), HudStyle.HAZARD if ready else Color.BLACK, 3 if ready else 2, 3 if ready else 2)
 	if ready:
 		face.bg_color = face.bg_color.lerp(HudStyle.BRASS, 0.25)
 	tile.add_theme_stylebox_override("panel", face)
-	tile.tooltip_text = "Tier %d, %s track: %s%s" % [t, track, reward_text(reward), " (claimed)" if got else " (ready to claim)" if ready else ""]
+	tile.tooltip_text = "Tier %d, %s track: %s%s" % [t, track, reward_text(reward), " (claimed)" if got else " (ready to claim)" if ready
+		else " (waits until the %s gems owed are paid off)" % _thousands(_owed) if problem == "owed" else ""]
 	if got:
 		tile.modulate.a = 0.45
 	var lines := VBoxContainer.new()
@@ -760,7 +772,7 @@ func _tile(bp: Dictionary, track: String, t: int, tier: int) -> Control:
 	HudStyle.style_label(number, 20, HudStyle.BRASS if t <= tier else HudStyle.INK_DIM)
 	number.position = Vector2(4, -2)
 	corner.add_child(number)
-	var mark := "check" if got else "lock" if track == "paid" and not bp["paid"] else ""
+	var mark := "check" if got else "lock" if track == "paid" and (not bp["paid"] or _owed > 0) else ""
 	if mark != "":
 		var m := PixelIcons.rect(mark, 2)
 		m.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -799,7 +811,7 @@ func _fill_shop(shop: Control, wallet: Dictionary, what: String, across: int) ->
 		var ids := WalletRules.SHOP.keys().filter(func(k: String) -> bool:
 			return WalletRules.SHOP[k]["rarity"] == rarity and WalletRules.SHOP[k].has(what))
 		for id: String in ids:
-			grid.add_child(_skin_card(id, info, wallet["owned"].has(id)))
+			grid.add_child(_skin_card(id, info, wallet["owned"].has(id), wallet["locked"].has(id)))
 		if grid.get_child_count() == 0:
 			grid.free()
 			continue
@@ -808,7 +820,8 @@ func _fill_shop(shop: Control, wallet: Dictionary, what: String, across: int) ->
 		shop.add_child(grid)
 
 
-func _skin_card(id: String, info: Dictionary, owned: bool) -> Control:
+## One thing for sale. `locked`: owned, but bought with gems that were refunded, so it can't be used until they're paid off.
+func _skin_card(id: String, info: Dictionary, owned: bool, locked: bool) -> Control:
 	var item: Dictionary = WalletRules.SHOP[id]
 	var color: Color = info["color"]
 	var card := PanelContainer.new()
@@ -838,7 +851,16 @@ func _skin_card(id: String, info: Dictionary, owned: bool) -> Control:
 		UiKit.GEM_FACE if gems else UiKit.TOKEN_TEAL, 20, 2)
 	button.name = "Buy_" + id.replace(":", "_").replace("/", "_")
 	button.tooltip_text = "%s: %s" % [item["name"], "you have it" if owned else cost]
-	if owned and item.has("gun"):   # (a gun skin is put on right here)
+	if locked:
+		pic.modulate = Color(0.35, 0.35, 0.4)
+		var why := UiKit.note("%s GEMS OWED" % _thousands(_owed), HudStyle.HAZARD)
+		why.name = "Owed"
+		why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lines.add_child(why)
+		UiKit.set_text(button, "LOCKED")
+		button.tooltip_text = "Locked: %s gems owed from a refund. Your next gems pay it off" % _thousands(_owed)
+		button.pressed.connect(func() -> void: show_tab.call_deferred("gems"))   # (that draws the cards anew, this button too)
+	elif owned and item.has("gun"):   # (a gun skin is put on right here)
 		var worn: bool = GunSkins.worn(Profile.characters, Characters.owned_skins()).get(item["gun"], "") == item["skin"]
 		UiKit.set_text(button, "IN USE" if worn else "USE")
 		button.tooltip_text = "Back to the plain gun" if worn else "Put it on"

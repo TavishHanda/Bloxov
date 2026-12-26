@@ -247,9 +247,10 @@ test('gem purchases', { skip: !DB && 'TEST_DATABASE_URL not set' }, async (t) =>
     assert.equal((await api.purchases.sweepRefunds()).refunded, 1);
     const { wallet } = await api.wallet({ account_id: me });
     assert.equal(wallet.gems, 0); // (200 left of 1,100: 900 owed)
-    assert.deepEqual(wallet.owned, ['skin:x/y']);
+    assert.deepEqual([wallet.owned, wallet.owed, wallet.locked], [['skin:x/y'], 900, ['skin:x/y']]);
     const next = await buy('apple', appleJws({ productId: 'gems_1100' }));
     assert.deepEqual([next.gems, next.owed_paid, next.wallet.gems], [200, 900, 200]);
+    assert.deepEqual([next.wallet.owed, next.wallet.locked], [0, []]);
     // A refunded purchase the app sends again is taken back at once.
     const late = appleJws({ productId: 'gems_500' });
     const lateId = String(nextId);
@@ -265,6 +266,34 @@ test('gem purchases', { skip: !DB && 'TEST_DATABASE_URL not set' }, async (t) =>
     assert.equal(data.purchases.length, 6);
     await pool.query('delete from accounts where id = $1', [me]);
     assert.equal((await pool.query('select 1 from purchases')).rowCount, 6);
+  });
+
+  await t.test('a refund locks the newest things bought with gems, only as many as cover the debt', async () => {
+    const who = (await api.signup({ username: 'Locker', password: 'correct horse', profile: PROFILE })).account_id;
+    const own = async () => (await api.wallet({ account_id: who })).wallet;
+    await buy('apple', appleJws({ productId: 'gems_2400', appAccountToken: who }), who);
+    const id = String(nextId);
+    const spend = (ref, gems, ids, reason = 'shop_buy') => api.walletApply({ account_id: who, ref: `lock:${ref}`, reason, gems, own: ids });
+    await api.walletApply({ account_id: who, ref: 'lock:t', reason: 'test_grant', tokens: 300 });
+    await api.walletApply({ account_id: who, ref: 'lock:0', reason: 'shop_buy', tokens: -300, own: ['pet:tokens'] });
+    await spend('1', -500, ['skin:a/old']);
+    await spend('2', -300, ['gun:b/mid']);
+    await spend('3', -900, ['pet:new']);
+    await api.walletApply({ account_id: who, ref: 'lock:4', reason: 'stash_gems', gems: -300 });
+    appleAnswers[id] = appleJws({ transactionId: id, productId: 'gems_2400', appAccountToken: who, revocationDate: Date.now() });
+    await pool.query("update purchases set checked_at = now() - interval '1 day' where store = 'apple'");
+    assert.equal((await api.purchases.sweepRefunds()).refunded, 1);
+    let wallet = await own();
+    assert.deepEqual([wallet.gems, wallet.owed, wallet.locked], [0, 2000, ['pet:new', 'gun:b/mid', 'skin:a/old']]);
+    // Paying part of it frees the oldest first; what tokens bought is never locked.
+    wallet = (await buy('apple', appleJws({ productId: 'gems_1100', appAccountToken: who }), who)).wallet;
+    assert.deepEqual([wallet.gems, wallet.owed, wallet.locked], [0, 900, ['pet:new']]);
+    await fails(spend('5', -1, ['pet:other']), 'not_enough');
+    // Gems from anywhere else pay it off too.
+    wallet = (await api.walletApply({ account_id: who, ref: 'lock:6', reason: 'test_gems', gems: 1000 })).wallet;
+    assert.deepEqual([wallet.gems, wallet.owed, wallet.locked, wallet.owned.length], [100, 0, [], 4]);
+    const sum = await pool.query('select sum(gems_delta)::int as gems from wallet_ledger where account_id = $1', [who]);
+    assert.equal(sum.rows[0].gems, 100);
   });
 });
 
