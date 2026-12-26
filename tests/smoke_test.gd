@@ -745,7 +745,7 @@ func _section_stealth() -> void:
 	Input.action_press("move_forward")
 	await create_timer(1.5).timeout
 	_check(not noises.is_empty() and noises.max() == player.walk_noise, "walking footsteps make noise (%d steps)" % noises.size())
-	# 0.41.93: your own step plays as the gun hits the bottom of its swing, one swing per step.
+	# 0.41.97: your own step plays as the gun hits the bottom of its swing, one swing per step.
 	var heard: int = player.steps_heard
 	var off := 0.0
 	var moved := 0.0
@@ -7814,6 +7814,7 @@ func _section_wallet() -> void:
 	shop.queue_free()
 	stand_in.free()
 	await _phone_purchases(server, a, fake, account)
+	await _steam_purchases(server, a, fake, account)
 	a.go_offline()
 	await _until(func() -> bool: return server.matchmaker.players.is_empty())
 	_check(a.wallet.is_empty(), "going offline forgets the wallet")
@@ -17791,7 +17792,7 @@ func _phone_purchases(server: Net, client: Net, fake: FakeStash, account: String
 	root.add_child(shop)
 	shop.open("gems")
 	var button := shop.find_child("Pack1100", true, false) as Button
-	_check(not button.disabled and UiKit.text_of(button) == "CA$13.99" and shop.find_child("GemsSoon", true, false) == null, "GET GEMS sells them")
+	_check(not button.disabled and UiKit.text_of(button) == "CA$13.99" and not (shop.find_child("GemsSoon", true, false) as Control).visible, "GET GEMS sells them")
 	var before := int(fake.wallets[account]["gems"])
 	google.next = {"response_code": 1}
 	button.pressed.emit()
@@ -17845,6 +17846,98 @@ func _phone_purchases(server: Net, client: Net, fake: FakeStash, account: String
 	PhoneStore.instance = null
 	store.queue_free()
 	Network.main = was
+
+
+## Gems bought on Steam (SteamStore), with a stand-in for GodotSteam, through the server to the wallet.
+func _steam_purchases(server: Net, client: Net, fake: FakeStash, account: String) -> void:
+	var listed := FileAccess.get_file_as_string("res://server/src/purchases.js")
+	_check(WalletRules.GEM_PACKS.all(func(pack: Array) -> bool: return RegEx.create_from_string("STEAM_PRICES = .*%s: %d\\b" % [GemStore.product_id(pack[0]), pack[1]]).search(listed) != null),
+		"the server asks Steam for the prices the shop shows")
+	_check(not Engine.has_singleton("Steam") or Engine.get_singleton("Steam").has_signal(SteamStore.SIGNAL), "GodotSteam says when a purchase is agreed to")
+	SteamStore.start(self)
+	_check(GemStore.instance == null, "nothing is sold on Steam while the app is Valve's test app")
+	var was := Network.main
+	Network.main = client
+	var steam := SteamStandIn.new()
+	var store := SteamStore.new()
+	store.listen(steam)
+	var ticket := ["ab".repeat(20) + "0009"]
+	var overlay := [true]
+	store.ask_ticket = func() -> String: return ticket[0]
+	store.overlay_on = func() -> bool: return overlay[0]
+	GemStore.instance = store
+	root.add_child(store)
+	var ends: Array = []
+	store.finished.connect(func(gems: int, error: String) -> void: ends.append([gems, error]))
+	var shop_menu := ShopStandIn.new()
+	root.add_child(shop_menu.purchase)
+	var card := shop_menu.purchase
+	var shop := ShopScreen.new(shop_menu)
+	root.add_child(shop)
+	shop.open("gems")
+	var button := shop.find_child("Pack1100", true, false) as Button
+	var soon := shop.find_child("GemsSoon", true, false) as Control
+	# (the server loads what's on sale as they sign in)
+	var load_again := func() -> void:
+		server.guard.forget(client.multiplayer.get_unique_id())
+		server.accounts._load_wallet(server.accounts.by_account[account])
+	load_again.call()
+	await _until(func() -> bool: return store._buyer != "")
+	_check(button.disabled and soon.visible and not store.ready_to_buy(), "Steam: not on sale until the server says so")
+	fake.selling = ["steam"]
+	load_again.call()
+	await _until(func() -> bool: return store.ready_to_buy())
+	_check(not button.disabled and not soon.visible and UiKit.text_of(button) == "US$9.99", "then GET GEMS sells the packs, without a new version")
+	var before := int(client.wallet["gems"])
+	overlay[0] = false
+	button.pressed.emit()
+	_check(ends.back() == [0, "no_overlay"] and card.step == PurchaseCard.Step.FAILED, "no overlay, no order: Steam couldn't ask")
+	overlay[0] = true
+	ticket[0] = ""
+	button.pressed.emit()
+	await _until(func() -> bool: return ends.back() == [0, "no_steam"])
+	ticket[0] = "ff".repeat(20) + "0009"
+	button.pressed.emit()
+	await _until(func() -> bool: return ends.back() == [0, "bad_steam"])
+	_check(store._step == "" and fake.orders.is_empty(), "no order without Steam's word for who is playing")
+	ticket[0] = "ab".repeat(20) + "0009"
+	server.guard.forget(client.multiplayer.get_unique_id())
+	button.pressed.emit()
+	await _until(func() -> bool: return store._step == "deciding")
+	_check(fake.orders.size() == 1 and card.step == PurchaseCard.Step.WAITING, "an order is open and Steam is asking")
+	store.buy("gems_500")
+	_check(ends.back() == [0, "steam_open_order"] and fake.orders.size() == 1, "one order at a time")
+	steam.microtransaction_auth_response.emit(1, int(fake.orders.keys()[0]), false)
+	_check(ends.back() == [0, "cancelled"] and store._waiting.is_empty() and store._step == "", "saying no in Steam buys nothing")
+	card.close()
+	shop._buying = ""
+	button.pressed.emit()
+	await _until(func() -> bool: return store._step == "deciding")
+	var order: String = fake.orders.keys()[1]
+	fake.paid_orders.append(order)
+	server.guard.forget(client.multiplayer.get_unique_id())
+	steam.microtransaction_auth_response.emit(1, int(order), true)
+	await _until(func() -> bool: return ends.back() == [1100, ""])
+	_check(int(client.wallet["gems"]) == before + 1100 and card.step == PurchaseCard.Step.DONE and store._waiting.is_empty(),
+		"agreed to and paid: the server adds 1,100 gems and the card says so")
+	steam.microtransaction_auth_response.emit(1, int(order), true)
+	await _until(func() -> bool: return ends.back() == [0, ""])
+	_check(int(client.wallet["gems"]) == before + 1100, "the same order again adds nothing")
+	fake.selling = []
+	load_again.call()
+	await _until(func() -> bool: return not store.on_sale())
+	_check(button.disabled and soon.visible, "and the server can take them off sale again")
+	shop.queue_free()
+	card.queue_free()
+	shop_menu.free()
+	GemStore.instance = null
+	store.queue_free()
+	Network.main = was
+
+
+## GodotSteam as SteamStore sees it.
+class SteamStandIn extends RefCounted:
+	signal microtransaction_auth_response(app_id: int, order_id: int, authorized: bool)
 
 
 ## tools/ios_store/ as PhoneStore sees it: `says` is what it has to tell, `asked` what it was told.

@@ -7,7 +7,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.41.93 (In step)
+## 0.41.97 (In step)
 The owner (2026-12-26): the footsteps made it sound "like you're running so fast", and didn't match the gun moving.
 No net version change. How fast you move is unchanged.
 - **One rhythm.** Your own footstep, the gun or fists swinging and the camera's small dip now run on the same step, and the
@@ -15,6 +15,25 @@ No net version change. How fast you move is unchanged.
 - **The pace in between.** Steps a second: walking 2.1 to 1.6, sprinting 2.7 to 2.2, crouched 2.0 to 1.4. The gun's swing
   is quicker than before to meet them. The hideout uses the same pace.
 - What other players and the AI hear (how often and how far) is unchanged.
+
+## 0.41.93 (Steam Wallet)
+The owner (2026-12-26): gems are on sale on Steam at launch. This is the buying part, built and **switched off** until Bloxov's own
+Steam app exists and it has been tried there. Nothing players see changed. No net version change (one new thing to ask the server,
+which only the Steam version does).
+- **Gems through Steam** (`scripts/steam_store.gd`): press a pack, Steam asks in its own window, and our card says when the gems are in.
+  The packs and prices are the ones the shop already shows.
+- **The server opens and finishes every order** (`server/src/purchases.js`, migration 0006). One you agreed to is finished even if the
+  game closes right after, and each gives its gems once. Refunds and disputes take the gems back, as on phones.
+- **Switched on from the server** (`STEAM_GEMS`): off, test (Steam's sandbox, test accounts only) or on, without a new version.
+- What the phone and Steam stores share is now in `scripts/gem_store.gd`.
+
+## 0.41.92 (Hold still)
+The owner (2026-12-26): Google's test of bloxov.com still said "Something went wrong" after 0.41.89. The website only; the game
+itself is unchanged. No net version change.
+- **The home page no longer reloads itself while Google reads it.** The page checks for a newer version and reloads to get it.
+  Google keeps old copies of small files for weeks, so its copy of that check could always say "out of date".
+- **Crawlers are told to leave the game's files alone** (`robots.txt`): the packs, the engine and the version file.
+- When the game's files don't arrive, players now read what to do instead of a bare "Failed to fetch".
 
 ## 0.41.90 (Duck with Ctrl)
 The owner (2026-12-26): "make control the default crouch button" on the Steam version. No net version change.

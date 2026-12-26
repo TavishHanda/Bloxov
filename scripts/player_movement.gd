@@ -835,7 +835,7 @@ func _update_stamina(delta: float) -> void:
 
 func _update_footsteps(delta: float) -> void:
 	var speed := horizontal_speed()
-	# Your own step sounds when the gun is at the bottom of its swing (0.41.93: on the same beat as what you see).
+	# Your own step sounds when the gun is at the bottom of its swing (0.41.97: on the same beat as what you see).
 	var footfall := floori((_step_phase - FOOTFALL) / PI)
 	var landed := footfall > _footfall
 	_footfall = footfall

@@ -12,7 +12,7 @@ const EYE_HEIGHT := 1.6
 const FOV := 75.0
 const BASE_SENSITIVITY := 0.0025
 ## Footsteps (0.25.22, owner: the hideout was "really quiet"): the raid's steps (Surfaces), as loud and as far apart.
-const WALK_STRIDE := 1.9      # (the raid's step lengths, 0.41.93)
+const WALK_STRIDE := 1.9      # (the raid's step lengths, 0.41.97)
 const SPRINT_STRIDE := 2.35
 const CROUCH_STRIDE := 1.6
 const WALK_STEP_DB := -9.0

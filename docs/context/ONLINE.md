@@ -76,7 +76,9 @@ fix the sentences, move that page's `updated` date, and add a big update to `upd
 from the page fails the build. Look: `python3 tools/site_pages.py --relative <folder>`, then open it.
 
 Google's crawler has no WebGL: on the home page it always gets the "can't run the game" box (`web/seo/cant_run.js`), so
-keep that free of the word "error" and keep the intro text above it. It also downloads none of the game (0.41.89, `cache_bust.py`). IndexNow (0.41.84): `web_seo.py` compares the new sitemap
+keep that free of the word "error" and keep the intro text above it. It also downloads none of the game (0.41.89, `cache_bust.py`).
+`robots.txt` keeps crawlers off the packs, the wasm and `version.txt` (0.41.92): Google keeps old copies of files for weeks, and
+an old `version.txt` made the page reload itself while Google was reading it. IndexNow (0.41.84): `web_seo.py` compares the new sitemap
 with the live one and the deploy job tells Bing which pages changed, so a page's `updated` date is what triggers it.
 
 ## The Steam version (0.39.43)
@@ -85,7 +87,7 @@ with the live one and the deploy job tells Bing which pages changed, so a page's
 the game sends a Web API ticket (identity `bloxov`) through the `_account` RPC (`steam_sign_in`, `steam_sign_up`,
 `steam_link`, `steam_unlink`); the Stash API checks it with Steam (`server/src/api.js`, env `STEAM_WEB_API_KEY` +
 `STEAM_APP_ID` on Heroku; unset = `steam_off`) and keeps the Steam ID in `credentials` (kind `steam`). Steam Cloud
-holds the PvE save (`Profile._write` / `load_profile`).
+holds the PvE save (`Profile._write` / `load_profile`). Selling gems on Steam: `WALLET.md`, "Steam purchases".
 The main screen (0.41.58; the web skips it) asks PvE or PvP: `scripts/mode_card.gd` in `title_screen.gd`, the last mode in
 `GameSettings.play_mode` (`Hideout.switch_mode` keeps it too). PLAY PvP sets `TitleScreen.account_wish`: a remembered
 session resumes, else Steam sign-in when Steam runs, else the sign-in panel. Pictures: `tools/title_view.gd`.

@@ -1,20 +1,25 @@
 'use strict';
-// Gem purchases in the phone apps (docs/context/WALLET.md, "Phone purchases"). The phone only passes on the store's own
+// Gem purchases in the phone apps and on Steam (docs/context/WALLET.md). The game only passes on the store's own
 // proof; nothing it says about the product, the price or the gems is believed:
 //   Apple:  the signed transaction (JWS) StoreKit gives the app. Its certificates must lead to Apple's root, pinned here.
 //   Google: a purchase token, which Google's own server is asked about.
+//   Steam:  the number of an order we opened ourselves; Steam takes the money when we finish it, and says if it did.
 // Each purchase gives its gems once (a unique row in `purchases`), and a refunded one takes them back (sweepRefunds).
-// All calls go out to Apple and Google: nothing here needs a public address.
+// All calls go out to the stores: nothing here needs a public address.
 //
 // Settings (environment), all unset = the store is off and buying answers 'store_off':
 //   PHONE_APP_ID                  com.bloxov.game: switches Apple purchases on
 //   GOOGLE_PLAY_SERVICE_ACCOUNT   the service account's JSON key (or that in base64): switches Google purchases on
 //   APPLE_IAP_KEY, APPLE_IAP_KEY_ID, APPLE_IAP_ISSUER   App Store Server API key (the .p8 text): finds Apple refunds
+//   STEAM_GEMS                    'test': Steam's sandbox (no money moves), only for the usernames in BLOXOV_TEST_WALLET.
+//                                 'on': real sales to everyone. Needs STEAM_WEB_API_KEY and STEAM_APP_ID (api.js) too
 
 const crypto = require('node:crypto');
 
 // Product ids are the same in both stores. The gems match WalletRules.GEM_PACKS (the smoke test compares them).
 const PRODUCTS = { gems_500: 500, gems_1100: 1100, gems_2400: 2400, gems_6500: 6500 };
+// Their prices on Steam in US cents, also WalletRules.GEM_PACKS. (Apple and Google keep their own price lists.)
+const STEAM_PRICES = { gems_500: 499, gems_1100: 999, gems_2400: 1999, gems_6500: 4999 };
 
 // Apple Root CA - G3 (https://www.apple.com/certificateauthority/), SHA-256.
 const APPLE_ROOT = '63:34:3A:BF:B8:9A:6A:03:EB:B5:7E:9B:3F:5F:A7:BE:7C:4F:5C:75:6F:30:17:B3:A8:C4:88:C3:65:3E:91:79';
@@ -26,6 +31,17 @@ const APPLE_API = { Production: 'https://api.storekit.itunes.apple.com', Sandbox
 
 const GOOGLE_API = 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications';
 const GOOGLE_SCOPE = 'https://www.googleapis.com/auth/androidpublisher';
+
+// https://partner.steamgames.com/doc/webapi/ISteamMicroTxn (the sandbox is the same, with no money in it)
+const STEAM_API = 'https://partner.steam-api.com/ISteamMicroTxn';
+const STEAM_TEST_APP = '480'; // Valve's example app, which everybody has: nothing is ever sold in it
+const STEAM_REVOKED = ['Refunded', 'PartialRefund', 'Chargedback', 'RefundedSuspectedFraud', 'RefundedFriendlyFraud'];
+const STEAM_REPORT_MAX = 10000; // lines per report call
+const STEAM_REPORT_DAYS = 30; // how far back refunds are looked for each time
+const ORDER_WAIT = '5 minutes'; // an order still open after this is asked about without the game
+const ORDER_LIFE = 86400000; // one the player still hasn't agreed to after this came to nothing (ms)
+const ORDER_GONE = '14 days'; // and one Steam never says anything about isn't asked about any more
+const ORDER_BATCH = 50;
 
 const TIMEOUT = 6000;
 const REFUND_DAYS = 90; // how long after a purchase its refund is still looked for
@@ -199,9 +215,149 @@ class GoogleStore {
   }
 }
 
+// Steam (https://partner.steamgames.com/doc/features/microtransactions/implementation). We open an order (InitTxn), Steam
+// asks the player in its overlay, the game says they agreed, and finishing the order (FinalizeTxn) takes the money.
+// Orders live in `steam_orders`, so one that was agreed to while the game or this server went down is still finished.
+class SteamStore {
+  constructor({ appId, key, test = false, testers = [], fetchImpl = globalThis.fetch }) {
+    Object.assign(this, { appId, key, test, testers, fetchImpl });
+  }
+
+  // -> { ok, params, error (Steam's number for what went wrong) }. No answer at all: an 'unavailable' error.
+  async _call(test, method, params, { post = false } = {}) {
+    const url = `${STEAM_API}${test ? 'Sandbox' : ''}/${method}/`;
+    const fields = new URLSearchParams({ key: this.key, appid: this.appId, ...params });
+    const reply = await getJson(this.fetchImpl, post ? url : `${url}?${fields}`, post ? { method: 'POST', body: fields } : {});
+    const { response } = reply.body;
+    if (!reply.ok || !response || !['OK', 'Failure'].includes(response.result)) {
+      console.error(`stash-api: Steam ${method} answered ${reply.status}`); // (403: the key or the app id is wrong)
+      throw new PurchaseError('unavailable', 503);
+    }
+    const error = response.error || {};
+    return { ok: response.result === 'OK', params: response.params || {}, error: Number(error.errorcode || 0), text: String(error.errordesc || '') };
+  }
+
+  // Can this account buy? In the sandbox gems cost nothing, so only test accounts can.
+  async sells(db, accountId) {
+    if (!this.test) return true;
+    const found = await db.query('select username from accounts where id = $1', [accountId]);
+    return found.rowCount > 0 && this.testers.includes(found.rows[0].username.toLowerCase());
+  }
+
+  // Opens an order; Steam then asks the player (`steamId`, whose game this is) in its overlay. Answers its number.
+  async start(db, accountId, steamId, product) {
+    if (!Object.hasOwn(PRODUCTS, product)) throw new PurchaseError('bad_item');
+    if (!(await this.sells(db, accountId))) throw new PurchaseError('store_off', 503);
+    // (random, so two databases never use the same one; below 2^53, which JSON and Godot keep exactly)
+    const id = String(crypto.randomInt(2 ** 47) * 32 + crypto.randomInt(1, 32));
+    await db.query('insert into steam_orders (id, account_id, product, test) values ($1, $2, $3, $4)', [id, accountId, product, this.test]);
+    const gems = PRODUCTS[product];
+    let reply;
+    try {
+      reply = await this._call(this.test, 'InitTxn/v3', { orderid: id, steamid: steamId, itemcount: '1', language: 'en',
+        currency: 'USD', usersession: 'client', 'itemid[0]': String(gems), 'qty[0]': '1', 'amount[0]': String(STEAM_PRICES[product]),
+        'description[0]': `${gems} gems`, 'category[0]': 'Gems' }, { post: true });
+    } catch (err) {
+      await this._close(db, id, 'dropped'); // (no answer: Steam's advice is to forget this order and open another)
+      throw err;
+    }
+    if (!reply.ok) {
+      await this._close(db, id, 'dropped');
+      console.error(`stash-api: Steam refused an order (${reply.error} ${reply.text})`);
+      throw new PurchaseError(reply.error === 107 ? 'steam_open_order' : 'steam_refused', 409);
+    }
+    return id;
+  }
+
+  async _close(db, id, state) {
+    await db.query(`update steam_orders set state = $2 where id = $1 and state = 'open'`, [id, state]);
+  }
+
+  // `proof` is the order's number, from a game whose player agreed to it.
+  async check(proof, db) {
+    if (typeof proof !== 'string' || !/^\d{1,16}$/.test(proof)) throw new PurchaseError('bad_purchase');
+    const order = (await db.query('select id, account_id, product, test, state, created_at from steam_orders where id = $1', [proof])).rows[0];
+    if (!order || order.state === 'dropped') throw new PurchaseError('bad_purchase');
+    const bought = { ref: order.id, order: '', product: order.product, quantity: 1, account: order.account_id, test: order.test,
+      refunded: false, at: order.created_at };
+    if (order.state === 'paid') return bought; // (its gems are in already)
+    // (no answer, or a no, can still be a payment that went through: what Steam says about the order decides)
+    const done = await this._call(order.test, 'FinalizeTxn/v2', { orderid: order.id }, { post: true }).catch(() => ({ ok: false }));
+    if (done.ok) return { ...bought, order: String(done.params.transid || '') };
+    return this._look(order, bought, db);
+  }
+
+  // What became of an order.
+  async _look(order, bought, db) {
+    const reply = await this._call(order.test, 'QueryTxn/v3', { orderid: order.id });
+    const status = reply.ok ? String(reply.params.status) : '';
+    if (status === 'Succeeded') return { ...bought, order: String(reply.params.transid || '') };
+    if (status === 'Failed' || STEAM_REVOKED.includes(status)) {
+      await this._close(db, order.id, 'dropped');
+      throw new PurchaseError(status === 'Failed' ? 'not_paid' : 'refunded', 409);
+    }
+    throw new PurchaseError('unavailable', 503); // (not agreed to yet, or Steam can't say: asked again)
+  }
+
+  async finish(bought, db) {
+    await this._close(db, bought.ref, 'paid');
+  }
+
+  // Orders the game never came back about: which ones the player had agreed to.
+  async unfinished(db) {
+    await db.query(`update steam_orders set state = 'dropped' where state = 'open' and created_at < now() - interval '${ORDER_GONE}'`);
+    const rows = (await db.query(`update steam_orders set checked_at = now() where id in (select id from steam_orders
+      where state = 'open' and checked_at < now() - interval '${ORDER_WAIT}' order by checked_at limit ${ORDER_BATCH})
+      returning id, account_id, test, created_at`)).rows;
+    const agreed = [];
+    for (const row of rows) {
+      const reply = await this._call(row.test, 'QueryTxn/v3', { orderid: row.id }).catch(() => null);
+      if (!reply) continue; // (no answer: next time)
+      const status = reply.ok ? String(reply.params.status) : '';
+      const old = Date.now() - new Date(row.created_at).getTime() > ORDER_LIFE;
+      if (['Approved', 'Succeeded'].includes(status)) agreed.push(row);
+      else if (old || status === 'Failed' || STEAM_REVOKED.includes(status)) await this._close(db, row.id, 'dropped');
+    }
+    return agreed;
+  }
+
+  // Every order Steam took back (refunds, disputes, fraud) in its last 30 days.
+  async refunded() {
+    const refs = [];
+    let from = `${new Date(Date.now() - STEAM_REPORT_DAYS * 86400000).toISOString().slice(0, 19)}Z`;
+    for (let i = 0; i < 20; i++) {
+      const reply = await this._call(this.test, 'GetReport/v5', { type: 'CHARGEBACK', time: from, maxresults: String(STEAM_REPORT_MAX) });
+      if (!reply.ok) throw new Error(`Steam answered ${reply.error} ${reply.text}`);
+      const orders = reply.params.orders || [];
+      if (!Array.isArray(orders)) throw new Error("Steam's report looks different now");
+      for (const order of orders) if (STEAM_REVOKED.includes(order.status)) refs.push(String(order.orderid));
+      // (the next part starts at this one's latest time)
+      const last = orders.map((order) => String(order.time)).sort().pop();
+      if (!last || last <= from) break;
+      from = last;
+    }
+    return { refs, checked: [] };
+  }
+}
+
+function steamStoreFromEnvironment(env, fetchImpl) {
+  const mode = String(env.STEAM_GEMS || '').trim().toLowerCase();
+  if (!mode || mode === 'off') return null;
+  const key = String(env.STEAM_WEB_API_KEY || '').trim();
+  const appId = String(env.STEAM_APP_ID || '').trim();
+  if (!['test', 'on'].includes(mode) || !key || !/^\d+$/.test(appId) || appId === STEAM_TEST_APP) {
+    console.error("stash-api: gems are off on Steam: STEAM_GEMS is 'test' or 'on', with STEAM_WEB_API_KEY and Bloxov's own STEAM_APP_ID");
+    return null;
+  }
+  const testers = String(env.BLOXOV_TEST_WALLET || '').split(',').map((name) => name.trim().toLowerCase()).filter(Boolean);
+  return new SteamStore({ appId, key, test: mode === 'test', testers, fetchImpl });
+}
+
 function storesFromEnvironment(env = process.env, fetchImpl = globalThis.fetch) {
   const appId = String(env.PHONE_APP_ID || '').trim();
   const stores = {};
+  const steam = steamStoreFromEnvironment(env, fetchImpl);
+  if (steam) stores.steam = steam;
   if (!appId) return stores;
   // (hosts keep a multi-line key as one line with \n in it)
   const key = String(env.APPLE_IAP_KEY || '').replace(/\\n/g, '\n').trim();
@@ -243,16 +399,30 @@ function ledgerRef(kind, store, ref) {
 }
 
 class Purchases {
-  // `tx`: StashApi's transaction helper. `stores`: { apple, google }, each only when it is set up.
+  // `tx`: StashApi's transaction helper. `stores`: { apple, google, steam }, each only when it is set up.
   constructor(pool, tx, stores = {}) {
     Object.assign(this, { pool, tx, stores });
+  }
+
+  // Opens an order in a store where we do that (Steam). Answers its number.
+  async start({ account_id, store, steam_id, product }) {
+    const shop = Object.hasOwn(this.stores, store) ? this.stores[store] : null;
+    if (!shop || !shop.start) throw new PurchaseError('store_off', 503);
+    return shop.start(this.pool, account_id, steam_id, product);
+  }
+
+  // The stores this account can open orders in: its game shows the gem packs as on sale there.
+  async selling(accountId) {
+    const names = [];
+    for (const [name, shop] of Object.entries(this.stores)) if (shop.sells && await shop.sells(this.pool, accountId)) names.push(name);
+    return names;
   }
 
   // Gives the gems of a purchase to `account_id`. The same purchase again answers `repeat: true` and gives nothing.
   async credit({ account_id, store, proof }) {
     const shop = Object.hasOwn(this.stores, store) ? this.stores[store] : null;
     if (!shop) throw new PurchaseError('store_off', 503);
-    const bought = await shop.check(proof);
+    const bought = await shop.check(proof, this.pool);
     // (bought for one account, sent while signed in to another: it waits for the right one)
     if (bought.account && bought.account !== String(account_id).toLowerCase()) throw new PurchaseError('other_account', 409);
     const gems = Object.hasOwn(PRODUCTS, bought.product) ? PRODUCTS[bought.product] * bought.quantity : 0;
@@ -276,7 +446,7 @@ class Purchases {
         { purchase: Number(row.rows[0].id), store, product: bought.product, test: bought.test, owed_paid: change.paid });
       return { gems: change.delta, owed_paid: change.paid, repeat: false };
     });
-    await shop.finish(bought).catch((err) => console.error(`stash-api: ${store} purchase not finished yet: ${err.message}`));
+    await shop.finish(bought, this.pool).catch((err) => console.error(`stash-api: ${store} purchase not finished yet: ${err.message}`));
     return result;
   }
 
@@ -300,6 +470,22 @@ class Purchases {
     });
   }
 
+  // Finishes orders that were agreed to while the game or this server was gone (index.js runs it every few minutes).
+  async sweepOrders() {
+    let count = 0;
+    for (const [store, shop] of Object.entries(this.stores)) {
+      if (!shop.unfinished) continue;
+      for (const order of await shop.unfinished(this.pool)) {
+        try {
+          if (!(await this.credit({ account_id: order.account_id, store, proof: order.id })).repeat) count += 1;
+        } catch (err) {
+          console.error(`stash-api: ${store} order ${order.id} not finished: ${err.message}`);
+        }
+      }
+    }
+    return { finished: count };
+  }
+
   // Asks the stores which purchases were refunded (index.js runs it every few hours).
   async sweepRefunds() {
     let count = 0;
@@ -321,4 +507,4 @@ class Purchases {
   }
 }
 
-module.exports = { Purchases, PurchaseError, AppleStore, GoogleStore, storesFromEnvironment, readAppleJws, signJwt, addGems, PRODUCTS };
+module.exports = { Purchases, PurchaseError, AppleStore, GoogleStore, SteamStore, storesFromEnvironment, readAppleJws, signJwt, addGems, PRODUCTS, STEAM_PRICES };
