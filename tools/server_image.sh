@@ -7,7 +7,7 @@ case "${1:-}" in
   publish)
     set -euo pipefail
     sha=$(git rev-parse HEAD)
-    docker build --label "org.opencontainers.image.revision=$sha" \
+    docker build --build-arg GODOT_TEMPLATE=linux_debug --label "org.opencontainers.image.revision=$sha" \
       --label "org.opencontainers.image.source=https://github.com/TavishHanda/Bloxov" -t "$IMAGE:$sha" -t "$IMAGE:live" .
     docker push "$IMAGE:$sha"   # (kept, to go back to: docs/OVH_MOVE.md)
     docker push "$IMAGE:live"

@@ -40,6 +40,9 @@ turns Heroku on. Then `OVH_ON` to `test`, the old address back in `web/server.js
 decrypt the newest backup (`age -d -i bloxov-backup-key.txt -o b.dump <file>.age`), and load it on a new server with
 `deploy/restore.sh pc b.dump`; at most 6 hours are lost.
 
+(Our own servers run Godot's debug template: a script mistake is logged with where it happened, `docker compose logs`, instead of
+ending the server. Heroku has no memory to spare for it. `GODOT_TEMPLATE` in the Dockerfile.)
+
 ## 5. A surge
 - Full: players wait in line and see their place. Nobody is dropped.
 - `docker stats` on the server. A core to spare and memory left: `setup.sh pc play.bloxov.com <more>`; it doesn't end raids.

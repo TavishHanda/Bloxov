@@ -11,6 +11,10 @@
 FROM debian:bookworm-slim AS build
 
 ARG GODOT_VERSION=4.7.2
+# linux_release (Heroku) or linux_debug (our own host, tools/server_image.sh). In the release build two script mistakes end the
+# whole server and every raid on it: calling an engine method on a null, and dividing a whole number by zero. The debug
+# build logs them and goes on, for ~45 MB and 8-9% more processor per server: too much for Heroku's 512 MB.
+ARG GODOT_TEMPLATE=linux_release
 RUN apt-get update \
 	&& apt-get install -y --no-install-recommends ca-certificates curl unzip libarchive-tools libfontconfig1 \
 	&& curl -fsSL -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" \
@@ -21,7 +25,7 @@ RUN apt-get update \
 # may complain that nobody listens any more).
 RUN mkdir -p /out \
 	&& (curl -fsSL --retry 3 "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz" \
-		| bsdtar -xqOf - templates/linux_release.x86_64 > /out/bloxov_server) \
+		| bsdtar -xqOf - "templates/${GODOT_TEMPLATE}.x86_64" > /out/bloxov_server) \
 	; chmod +x /out/bloxov_server \
 	&& /out/bloxov_server --version | grep -F "${GODOT_VERSION}.stable"
 
