@@ -87,3 +87,7 @@ Phases so far: 0.5 guns, 0.6 scavs, 0.7 multiplayer (to 0.7.11), 0.8 HUD & inven
   **Button guide** (0.41.69): `menu_tour.gd` lights up one part of the hideout menu at a time; a new button on the bar needs a
   line in its `_stops` (the smoke test fails without one). The practice raid, the guide and the walk together must stay under 5
   minutes for a beginner (owner): cut something before adding a step.
+  **Your own shadow** (0.41.95, owner 2026-12-26; not a phase): `scripts/own_shadow.gd` keeps a `RemotePlayer` body on you, drawn only
+  into the sun's shadow map, fed by `RemotePlayer.capture` with no delay (`follow`). So a new pose or action for other players' bodies
+  shows in your shadow by itself. Its legs follow `Player.step_phase()` (`BodyPose.walk_phase`). `assets/own_shadow.gdshader` slides the
+  upper body along the sunlight past the first-person gun, or the gun goes dark whenever the sun is behind you. Smoke section `own_shadow`.

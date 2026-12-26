@@ -107,6 +107,9 @@ var armed := true
 var speed := 0.0
 ## How fast they're turning, radians/s: turning on the spot shuffles the feet (or the knees, lying down).
 var turn := 0.0
+## Your own shadow (OwnShadow): your camera's step phase (one step per PI), so its feet land with the steps you see and hear.
+## NAN (everyone else): the legs keep their own time.
+var walk_phase := NAN
 ## Which way they're moving, in the body's own frame: x to the right, y ahead (0.40.73: the legs step that way instead of
 ## always running forward). Any length.
 var move := Vector2(0, 1)
@@ -126,6 +129,7 @@ var model: Node3D
 var _joints := {}
 var _rest := {}
 var _walk := 0.0
+var _last_phase := 0.0
 var _move := 0.0
 var _dead_face_down := false
 var _was_dead := false
@@ -208,7 +212,12 @@ func update(delta: float) -> void:
 	# Steps per metre (0.40.73): matched to how far the legs swing, so the feet don't skate. Short quick steps crouched.
 	var per_metre := lerpf(lerpf(3.6, 2.8, clampf((_speed - 1.5) / 2.0, 0.0, 1.0)), 2.2, sprint)
 	per_metre = lerpf(per_metre, 4.2, crouch)
-	_walk += delta * pace * lerpf(per_metre, 4.0, lying) * lerpf(backing, 1.0, lying)
+	if is_nan(walk_phase) or _speed < 0.5 or lying > 0.5:
+		_walk += delta * pace * lerpf(per_metre, 4.0, lying) * lerpf(backing, 1.0, lying)
+	else:
+		_walk += (walk_phase - _last_phase) * backing
+		_walk += wrapf(walk_phase * backing - _walk, -PI, PI) * (1.0 - exp(-delta * 8.0))
+	_last_phase = walk_phase
 	_timers(delta)
 	var pose := {}
 	var low := crouch * (1.0 - lying)
