@@ -12,8 +12,9 @@ const EYE_HEIGHT := 1.6
 const FOV := 75.0
 const BASE_SENSITIVITY := 0.0025
 ## Footsteps (0.25.22, owner: the hideout was "really quiet"): the raid's steps (Surfaces), as loud and as far apart.
-const WALK_STRIDE := 1.5
-const SPRINT_STRIDE := 1.9
+const WALK_STRIDE := 1.9      # (the raid's step lengths, 0.41.104)
+const SPRINT_STRIDE := 2.35
+const CROUCH_STRIDE := 1.6
 const WALK_STEP_DB := -9.0
 const SPRINT_STEP_DB := -4.0
 ## Crouching and prone (0.28.3, owner: "allow proning and crouching in the hideout"): the raid's keys, speeds and
@@ -161,7 +162,7 @@ func _footsteps(delta: float, sprinting: bool) -> void:
 	if _stride_left > 0.0:
 		return
 	var fast := sprinting and speed > WALK_SPEED + 0.2
-	_stride_left = SPRINT_STRIDE if fast else WALK_STRIDE
+	_stride_left = SPRINT_STRIDE if fast else (CROUCH_STRIDE if is_crouching else WALK_STRIDE)
 	if is_prone:
 		return   # (crawling makes no steps)
 	_step(SPRINT_STEP_DB if fast else (WALK_STEP_DB - 6.0 if is_crouching else WALK_STEP_DB))
@@ -178,9 +179,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var motion := mouse_turn(event as InputEventMouseMotion)
 		look(motion.x, motion.y * Player.look_up_sign())
-	elif Keybinds.is_click(event) \
-			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not GameSettings.is_phone() and not TouchInput.active:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 ## How far a mouse move turns you (radians). screen_relative, like in a raid: `relative` shrinks as the window grows, so

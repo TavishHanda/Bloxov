@@ -223,7 +223,7 @@ func add_column(panel: Control) -> void:
 	_columns.add_child(panel)
 
 
-## `recapture` false (Escape, 0.15.2): leave the mouse free. The HUD shows "Click to keep playing" instead.
+## `recapture` false (Escape, 0.15.2): leave the mouse free. The HUD takes it back once Escape is up (MouseGrab).
 func close(recapture := true) -> void:
 	if not visible:
 		return

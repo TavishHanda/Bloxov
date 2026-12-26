@@ -1932,6 +1932,22 @@ func close_options() -> void:
 	options_window.visible = false
 
 
+## START RAID was pressed and the raid is on its way in.
+func raid_loading() -> bool:
+	return _loading != null
+
+
+## Out to the main screen, or out of the game: everything saved, and PvP signed out of for now (the main screen's PLAY signs
+## back in; the mode played last stays picked).
+func leave_for_title() -> void:
+	save_now()
+	Network.main.go_offline()
+	if Profile.mode == Profile.ONLINE:
+		Profile.use_solo()
+		Profile.save_profile()
+	_leaving = true   # (the stash on screen isn't Profile's any more: never save it over the other one)
+
+
 ## Closes the small windows over the menu: OPTIONS, LOADOUTS, the ask before a raid, the hand-in, the war table's map
 ## and the MENU list (sign-in and the party panel stay: one can be showing a recovery code, the other your queue).
 ## False if none was open.
