@@ -1,0 +1,87 @@
+# One pool of game servers (docs/OVH_MOVE.md): its own accounts database, version, queues and raids. Today there is one,
+# "pc" (web + Steam). A second pool (phones) is a second folder with its own .env and web address, on the same machine.
+#
+#   front (Caddy, TLS) -> door -> game1..game8 -> api -> db
+#
+# deploy/update.sh starts game1..game<GAMES>; the rest stay off. Settings: .env beside this file (made by setup.sh, never
+# in the repo). Nothing here is open to the internet: only Caddy is, on 80 and 443.
+name: bloxov-${POOL:?}
+
+x-logs: &logs
+  logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+
+x-game: &game
+  <<: *logs
+  image: bloxov/game-${POOL}
+  restart: unless-stopped
+  command: ["sh", "/game/server/start.sh", "--port=9080"]
+  init: true
+  networks: [inside]
+  mem_limit: ${GAME_MEMORY:-1200m}
+
+x-game-env: &game-env
+  STASH_API_URL: http://stash-api:9091
+  STASH_API_TOKEN: ${STASH_API_TOKEN:?}
+  BLOXOV_MAX_RAIDS: ${MAX_RAIDS:-}
+  BLOXOV_MAX_ONLINE: ${MAX_ONLINE:-}
+  BLOXOV_TEST_WALLET: ${BLOXOV_TEST_WALLET:-}
+  STATS_URL: ${STATS_URL:-}
+
+services:
+  db:
+    <<: *logs
+    image: postgres:18
+    restart: unless-stopped
+    environment: { POSTGRES_USER: bloxov, POSTGRES_DB: bloxov, POSTGRES_PASSWORD: "${DB_PASSWORD:?}" }
+    volumes: ["db:/var/lib/postgresql"]
+    networks: [inside]
+    shm_size: 128m
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "bloxov"], interval: 5s, timeout: 3s, retries: 20 }
+
+  api:
+    <<: *logs
+    image: bloxov/game-${POOL}
+    restart: unless-stopped
+    command: ["node", "--max-old-space-size=256", "/game/server/src/index.js"]
+    init: true
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      DATABASE_URL: postgres://bloxov:${DB_PASSWORD}@db:5432/bloxov
+      DATABASE_SSL: "off"
+      DATABASE_CONNECTIONS: "10"
+      STASH_API_HOST: 0.0.0.0
+      STASH_API_TOKEN: ${STASH_API_TOKEN}
+      STEAM_WEB_API_KEY: ${STEAM_WEB_API_KEY:-}
+      STEAM_APP_ID: ${STEAM_APP_ID:-}
+    networks:
+      inside: { aliases: [stash-api] }   # (Godot refuses host names shorter than 4 letters, like "api")
+
+  # (its own image tag: restarting the door cuts everyone's connection for a moment, so update.sh only does it when
+  # server/src/door.js changed)
+  door:
+    <<: *logs
+    image: bloxov/door-${POOL}
+    restart: unless-stopped
+    command: ["node", "--max-old-space-size=256", "/game/server/src/door.js"]
+    init: true
+    environment:
+      STASH_API_URL: http://stash-api:9091
+      STASH_API_TOKEN: ${STASH_API_TOKEN}
+    networks:
+      inside:
+      front: { aliases: ["door-${POOL}"] }
+
+  game1: { <<: *game, environment: { <<: *game-env, BLOXOV_SEAT: "1" } }
+  game2: { <<: *game, environment: { <<: *game-env, BLOXOV_SEAT: "2" } }
+  game3: { <<: *game, environment: { <<: *game-env, BLOXOV_SEAT: "3" } }
+  game4: { <<: *game, environment: { <<: *game-env, BLOXOV_SEAT: "4" } }
+  game5: { <<: *game, environment: { <<: *game-env, BLOXOV_SEAT: "5" } }
+  game6: { <<: *game, environment: { <<: *game-env, BLOXOV_SEAT: "6" } }
+  game7: { <<: *game, environment: { <<: *game-env, BLOXOV_SEAT: "7" } }
+  game8: { <<: *game, environment: { <<: *game-env, BLOXOV_SEAT: "8" } }
+
+networks:
+  inside:
+  front: { name: bloxov-front, external: true }
+volumes:
+  db:

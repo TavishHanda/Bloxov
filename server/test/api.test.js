@@ -253,5 +253,43 @@ test('stash api', { skip: !URL && 'TEST_DATABASE_URL not set' }, async (t) => {
     server.close();
   });
 
+  // Several game servers on one host (0.41.82, ServerRing): who has an account, and servers checking in.
+  await t.test('one server at a time has an account', async () => {
+    await api.beat({ server: 'one', seat: 1, status: { online: 3 } });
+    const seen = await api.beat({ server: 'two', seat: 2, status: { online: 5, raids: 1 } });
+    assert.deepEqual(seen.servers.map((s) => [s.seat, s.boot, s.status.online]), [[1, 'one', 3], [2, 'two', 5]]);
+    const first = await api.login({ username: 'tavish', password: 'correct horse', server: 'one' });
+    assert.ok(first.profile);
+    const second = await api.login({ username: 'tavish', password: 'correct horse', server: 'two' });
+    assert.equal(second.elsewhere, 1);
+    assert.equal(second.profile, undefined, 'the stash stays with the server that has the player');
+    const there = await api.resume({ token: second.token, server: 'one' });
+    assert.equal(there.username, 'Tavish');
+    const id = there.account_id;
+    await fails(api.save({ account_id: id, revision: there.revision, profile: PROFILE, server: 'two' }), 'not_owner');
+    const saved = await api.save({ account_id: id, revision: there.revision, profile: PROFILE, server: 'one' });
+    await api.release({ account_id: id, server: 'two' }); // (not its to let go)
+    assert.equal((await api.resume({ token: second.token, server: 'two' })).elsewhere, 1);
+    await api.release({ account_id: id, server: 'one' });
+    assert.equal((await api.resume({ token: second.token, server: 'two' })).revision, saved.revision);
+    // The server that has it stops checking in: anyone may have the account.
+    await pool.query("update servers set seen_at = now() - interval '1 minute' where boot = 'two'");
+    assert.ok((await api.resume({ token: second.token, server: 'one' })).profile);
+    await fails(api.save({ account_id: id, revision: saved.revision, profile: PROFILE, server: 'two' }), 'not_owner');
+    // A single server (no `server`) works as it always did.
+    assert.ok((await api.resume({ token: second.token })).profile);
+  });
+
+  await t.test('emptying a server is for that run only', async () => {
+    await api.drain({ seat: 1 });
+    assert.equal((await api.beat({ server: 'one', seat: 1 })).drain, true);
+    assert.equal((await api.beat({ server: 'one-again', seat: 1 })).drain, false);
+    // An account the first run still had is free as soon as the second one is up.
+    const { rows } = await pool.query("update accounts set live_on = 'one' returning id");
+    assert.equal(await api._claim(pool, rows[0], 'two'), 0);
+    assert.deepEqual((await api.servers()).servers.map((s) => s.boot), ['one-again'], 'only the newest run of a seat');
+    await fails(api.beat({ server: 'x', seat: 0 }), 'bad_server');
+  });
+
   await pool.end();
 });

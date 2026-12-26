@@ -1,0 +1,19 @@
+# The shared entrance (docs/OVH_MOVE.md): TLS for every pool on this machine. Each pool (deploy/compose.yml) puts its own
+# address in front/pools/<pool>.caddy and joins the network "bloxov-front".
+name: bloxov-front
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./pools:/etc/caddy/pools:ro
+      - caddy-data:/data
+    networks: [front]
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+networks:
+  front:
+    name: bloxov-front
+volumes:
+  caddy-data:

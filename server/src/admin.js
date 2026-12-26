@@ -15,8 +15,22 @@
 const { StashApi } = require('./api');
 const { makePool } = require('./index');
 
+// On the host with several game servers (deploy/):
+//   admin.js servers          one line per game server: seat, players, raids
+//   admin.js drain <seat>     no new players or raids there; its raids play out (deploy/update.sh)
+async function servers(command, seat) {
+  const pool = makePool(process.env.DATABASE_URL);
+  const api = new StashApi(pool);
+  if (command === 'drain') await api.drain({ seat: Number(seat) });
+  for (const s of (await api.servers()).servers) {
+    console.log(`${s.seat} boot=${s.boot} online=${s.status.online || 0} raids=${s.status.raids || 0}/${s.status.max_raids || 0} version=${s.status.version || '?'}${s.drain ? ' draining' : ''}`);
+  }
+  await pool.end();
+}
+
 async function main() {
   const [command, username, ...rest] = process.argv.slice(2);
+  if (command === 'servers' || (command === 'drain' && username)) return servers(command, username);
   if (!['ban', 'unban', 'export', 'delete'].includes(command) || !username) {
     console.log('usage: node admin.js ban|unban|export|delete <username> [reason]');
     process.exit(2);
