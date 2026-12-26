@@ -14,9 +14,10 @@ shot() { adb exec-out screencap -p > "$out/$1.png"; }
 alive() { adb shell pidof "$app" > /dev/null || { echo "::error::the game isn't running ($1)"; adb logcat -d > "$out/logcat.txt"; grep -iE "FATAL|godot|DEBUG  " "$out/logcat.txt" | tail -80; exit 1; }; }
 sleep 90; shot 1-start; alive "after opening"
 sleep 60; shot 2-title; alive "on the main screen"
-# PLAY: the middle of the screen, near the bottom.
+# The PvE card, then PLAY (fractions of the screen on the main screen's layout).
 read -r w h <<< "$(adb shell dumpsys window displays | grep -oE 'cur=[0-9]+x[0-9]+' | head -1 | sed 's/cur=//; s/x/ /')"
-adb shell input tap $((w / 2)) $((h * ${PLAY_Y:-72} / 100))
+adb shell input tap $((w * 35 / 100)) $((h * 49 / 100)); sleep 5
+adb shell input tap $((w / 2)) $((h * 78 / 100))
 sleep 90; shot 3-play; alive "after PLAY"
 adb shell input keyevent KEYCODE_BACK
 sleep 15; shot 4-back; alive "after Back"

@@ -19,6 +19,17 @@ and the web and Steam versions are the same. No net version change.
 - The phone app turns either way round, always sideways. It has its own icon, so round icons don't cut the B.
 - Store rules: the phone app's shop doesn't mention Steam.
 
+## 0.41.80 (Filled in)
+The owner (2026-12-26): on Frontlines "there's a lot of textures like this that just feel like unbuilt", you could "see through them or like are half
+unfinished". Looks only: nothing to walk on, hide behind or shoot changed. No net version change.
+- **No more hollow models:** the models left out undersides and backs to save drawing, and many of those could be seen from below. The
+  farmhouse's hanging pots, the raised cache behind the trapper's cabin, ceiling beams, lamps, shelves, tables, roof edges, the rock ledge over the
+  waterfall and thousands of small pieces are now drawn on every side you can see, in all 37 building models and outdoors.
+- **It stays that way:** the model scripts now look at each piece from where a player could stand, crouch or lie and fill in what's missing
+  (`art_source/scripts/fill_gaps.py`). `tools/see_through.gd` and `tools/see_through.py` check the finished map.
+- The pots have handles, the cot's mobile hangs from the ceiling instead of from nothing, and the nursery's star picture no longer hangs across the doorway.
+- About 4% more triangles on the whole map, in the same number of pieces to draw.
+
 ## 0.41.79 (Room for eighteen)
 The owner (2026-12-26): "with 24, are you sure it could reach 24? Can you please like tell me the max it could reach ... for
 sure, and then adjust for that many raids". No: measured with real raids, the server as it was ran far over its memory. No net

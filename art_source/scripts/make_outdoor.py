@@ -17,7 +17,10 @@ import os
 import random
 import sys
 
+import numpy as np
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fill_gaps  # noqa: E402
 import make_building as mb  # noqa: E402
 from make_building import Builder, Canvas, Texture, cross, dot, no_bottom, norm, rot, uv_world, v_add, v_scale, v_sub  # noqa: E402
 
@@ -429,6 +432,11 @@ def ground(x, z):
     v = min(max((wz - zs[j]) / (zs[j + 1] - zs[j]), 0.0), 1.0)
     ha, hb, hc, hd = H[j][i], H[j][i + 1], H[j + 1][i], H[j + 1][i + 1]
     return ha + u * (hb - ha) + v * (hd - hb) if u >= v else ha + v * (hc - ha) + u * (hd - hc)
+
+
+def ground_under(p):
+    """The ground's height under each of the chunk points `p` (an array), for fill_gaps.py."""
+    return np.array([ground(x, z) for x, z in zip(p[:, 0].tolist(), p[:, 2].tolist())])
 
 
 _ROAD_GRID = {}
@@ -3774,6 +3782,11 @@ def main():
             draw_road_edges(b, random.Random("road edges " + name))
             if len(b.faces) > f0:
                 shape(b, f0, [], mats=("dbr_conc",))
+        sways = lambda i: any(f0 <= i < f1 for f0, f1, _w in SWAY)   # (what sways is left alone: a face added wouldn't move)
+        b.left_out = [q for q in b.left_out if not sways(q["at"])]
+        filled = fill_gaps.fill([b] + list(small.values()) + list(cell.values()), ("glass", "chainlink", "decals_cut"),
+                                ground_under, pictures=("decals",),
+                                leave=lambda bb, i: (bb is b and sways(i)) or bb.mat_names[bb.mats[i]] == GROUND)
         b.sway = {fi: [weight(b.verts[i]) for i in b.faces[fi]] for f0, f1, weight in SWAY for fi in range(f0, f1)}
         out = os.path.join(OUT_DIR, name + ".glb")
         parts = [{"name": f"Small_{ix}_{iz}", "builder": sb, "origin": ((ix + 0.5) * SMALL_CELL, 0.0, (iz + 0.5) * SMALL_CELL)}
@@ -3789,7 +3802,7 @@ def main():
         mb.set_import_script(out)
         tris = sum(len(f) - 2 for bb in [b] + [p["builder"] for p in parts] for f in bb.faces)
         total += tris
-        print(f"{name}: {len(data['pieces'])} pieces, {tris} triangles")
+        print(f"{name}: {len(data['pieces'])} pieces, {tris} triangles, {filled} missing faces filled in")
     if not names or "outdoor_border" in names:
         b = border()
         if b is not None:
