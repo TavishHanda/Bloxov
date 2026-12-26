@@ -731,7 +731,7 @@ func _puppet_update(delta: float) -> void:
 ## Tree tops or a bush between its eyes and yours (0.17.13, owner: the AI saw and shot through the leaves; bushes
 ## 0.18.3): it can't see you.
 func _leaves_in_way() -> bool:
-	var eyes := global_position + Vector3(0, 1.65, 0)
+	var eyes := global_position + _eye_from
 	var query := PhysicsRayQueryParameters3D.create(eyes, _target.eye_position(), BoxMap.LEAVES_LAYER | BoxMap.BUSH_LAYER,
 		[get_rid()])
 	return not get_world_3d().direct_space_state.intersect_ray(query).is_empty()

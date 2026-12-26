@@ -7,6 +7,18 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.41.74 (Eyes open)
+The owner (2026-12-26): "I'm literally standing still in front of this AI after he went behind cover, and he's just not
+shooting ... I just fully walked up to him ... and he just did not react at all." Bug fixes, no numbers changed. No net
+version change.
+- **Half behind a corner, enemies were blind.** They looked from the middle of their head only, so with that behind the wall
+  you could see (and shoot) half of one that never saw you. In a fight or on the lookout they now see past the edge too, and
+  shoot from that side. Ones that don't know you're about notice you as before.
+- **Peeking at someone out of range, they just stared,** up to five times in a row (shotguns reach 22 m). They move up now.
+- **At the park, an enemy with a shotgun stood in the open** looking at you from 22 to 30 m. It moves up now; farther than
+  that it still keeps in, and looks a bit farther for something to hide behind.
+- **Seeing only the top of your head, they held fire.** They shoot at what they see now.
+
 ## 0.41.73 (Picture perfect)
 The owner (2026-12-26): "The loading screen pictures are so low quality. It looks like they're in 240p."
 - **The three raid loading pictures (also shown on the map screen) are redone at 2560x1440 with smooth edges.** Frontlines

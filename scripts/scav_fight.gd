@@ -621,11 +621,15 @@ func _close_in(delta: float, goal: Vector3, to_goal: Vector3) -> Vector3:
 	if _strays_from_guards(goal):
 		_face(to_goal, delta)
 		return Vector3.ZERO   # (Bon: holds at his guard leash, 0.21.18)
-	if shelter:
+	if shelter and to_goal.length() > SHELTER_RANGE:
 		# Someone it can't reach with its gun: out of their sight, not over to them.
+		# (0.41.74: only past SHELTER_RANGE, like the rest of keeping in. A shotgun reaches 22 m: from there to 30 m
+		# it stood in the open looking at you. And with nothing to hide behind close by, it looks farther.)
 		_face(to_goal, delta)
 		if _can_see and _cover_cooldown_left <= 0.0:
 			_try_take_cover()
+			if _cover_phase == Cover.NONE:
+				_try_take_cover(cover_search_radius * 2.0)
 		return Vector3.ZERO
 	_advance_check_left -= delta
 	if _advance_check_left <= 0.0 and not never_cover:
@@ -1193,8 +1197,14 @@ func _update_peek(delta: float, sees: bool, to_target: Vector3, dist: float) -> 
 		return move
 	_peek_blind = 0.0
 	_face(to_target, delta)
-	if dist <= shoot_range:
-		_update_shooting(delta, dist)
+	if dist > shoot_range:
+		# You've stepped back out of its gun's range (0.41.74, owner: "I'm literally standing still in front of this AI
+		# after he went behind cover, and he's just not shooting"): it stood there looking at you, peek after peek. It
+		# moves up instead, as it does whenever you're too far to shoot.
+		_cover_phase = Cover.NONE
+		_hold_fire()
+		return Vector3.ZERO
+	_update_shooting(delta, dist)
 	_peek_left -= delta
 	# Done (and between bursts), or getting hit: duck back in.
 	if (_peek_left <= 0.0 or _flinch_left > 0.0) and _shots_left <= 0:
@@ -1591,7 +1601,9 @@ func _fire_at_target(dist: float) -> void:
 	# Peeking around cover (leaning) or over a crest: aim at whatever part of them has a clear line.
 	var from := chest_from
 	var picked := false
-	for option in [[chest_from, chest], [eyes, chest], [eyes, head]]:
+	var edge := global_position + _eye_from   # (0.41.74: half out past a corner, it shoots round it from the side that sees you)
+	for option in [[chest_from, chest], [eyes, chest], [eyes, head], [edge, chest], [edge, head],
+			[edge, _target.eye_position()]]:   # (the last one is the line it sees you along: whoever it sees, it can shoot at)
 		if space.intersect_ray(PhysicsRayQueryParameters3D.create(option[0], option[1], 1 | Door.LAYER | BoxMap.LEAVES_LAYER, [get_rid()])).is_empty():
 			from = option[0]
 			chest = option[1]

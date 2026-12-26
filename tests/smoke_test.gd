@@ -17,7 +17,7 @@ extends SceneTree
 
 ## Every section, in the order they run.
 const SECTIONS: Array[String] = [
-	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "fog_sight", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "hud", "touch", "free_cam", "comfort", "pings",
+	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "fog_sight", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "ai_stares", "hud", "touch", "free_cam", "comfort", "pings",
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "map_holes", "through_walls", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "training", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
@@ -11438,6 +11438,70 @@ func _check_push_turns() -> void:
 	boss.queue_free()
 	PushTurns.reset(player)
 	await physics_frame
+
+
+## Enemies that looked at you and did nothing (0.41.74, owner: "he just did not react at all").
+func _section_ai_stares() -> void:
+	for node in RaidScope.nodes(main, &"enemies"):
+		node.free()
+	# Half out past a corner: the middle of its head is behind the wall, its shoulder isn't. You see it, so it sees you.
+	var at := player.global_position
+	var scav := _spawn(SCAV_SCENE, at + Vector3(0, 0, 6)) as Scav
+	_face_player(scav)
+	scav.shot_damage = 0
+	var shots := [0]
+	scav.fired.connect(func(_end: Vector3) -> void: shots[0] += 1)
+	var corner := _block(at + Vector3(-2.93, 1.5, 4.8), Vector3(6.0, 3.0, 0.3))   # (its end is just past the middle line)
+	await physics_frame
+	await physics_frame
+	scav._target = player
+	_check(not scav._has_line_of_sight(),
+		"half behind a corner and unaware, it hasn't noticed you (as before)")
+	scav.health.current = int(scav.health.max_health * 0.28)
+	scav._opening = false
+	scav._last_seen = at
+	scav._set_state(Scav.State.ENGAGE)
+	_check(scav._has_line_of_sight(), "half behind a corner in a fight, it sees you past the edge")
+	scav._cover_cooldown_left = 100.0   # (stays where it is: this is about seeing, not about finding better cover)
+	for i in 60 * 5:
+		await physics_frame
+		if shots[0] > 0:
+			break
+	_check(shots[0] > 0, "...and shoots, badly hurt or not (%d shots)" % shots[0])
+	scav.free()
+	corner.free()
+	# Peeking at someone out of its gun's range (a shotgun, a pistol): it moves up instead of staring at them.
+	for sheltering: bool in [false, true]:
+		var short := _spawn(SCAV_SCENE, at + Vector3(0, 0, 26)) as Scav
+		_face_player(short)
+		short.shot_damage = 0
+		short.melee_damage = 0
+		short.shoot_range = 20.0
+		short.shelter = sheltering
+		await physics_frame
+		short._target = player
+		short._opening = false
+		short._set_state(Scav.State.ENGAGE)
+		short._can_see = true
+		short._cover_phase = Scav.Cover.PEEKING
+		short._peek_point = short.global_position
+		short._peek_left = 60.0
+		short._peeks_left = 5
+		short._fight(0.016, true, player.global_position - short.global_position, 26.0)
+		_check(short._cover_phase != Scav.Cover.PEEKING, "it doesn't go on peeking at someone out of its range")
+		var closest := INF
+		for i in 60 * 10:
+			await physics_frame
+			closest = minf(closest, _flat_distance(short.global_position, at))
+			if closest < 21.0:
+				break
+		_check(closest < 21.0, "out of range%s, it moves up on you (got to %.1f m)" % [" on a map where they keep in" if sheltering else "", closest])
+		short.free()
+	await physics_frame
+
+
+func _flat_distance(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
 
 
 func _section_ai_cleanup() -> void:
