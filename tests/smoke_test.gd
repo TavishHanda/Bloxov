@@ -9732,9 +9732,13 @@ func _section_riptide() -> void:
 	_check(starts_on.is_empty(), "no AI on Riptide starts on the stairs (%s)" % [starts_on])
 	for who: String in ["guard_riptide", "trooper", "pmc_ai", "deckhand"]:
 		var lost := _left_on_stairs(world, who)
-		var keeps_off := who != "deckhand"
-		var landing := lost._stop_spot(Vector3(64.1, 0, 63))
-		_check((landing == Vector3.ZERO) == keeps_off, "%s: a spot on the stairs is %s" % [who, "no place to stop" if keeps_off else "as good as any (unchanged)"])
+		_check(lost._stop_spot(Vector3(64.1, 0, 63)) == Vector3.ZERO, "%s: a spot on the stairs is no place to stop" % who)
+		# (0.41.57, owner: "a lot of fights happen around the stairways") trading shots there, it walks off them firing
+		lost.tactic = Scav.Tactic.STAND
+		lost._fight_off_stairs()
+		_check(lost._reposition_to != Vector3.INF and not Stairs.covers(flights, lost._reposition_to), "%s fighting on the stairs heads off them (%s)" % [who, lost._reposition_to])
+		lost.tactic = Scav.Tactic.NONE
+		lost._reposition_to = Vector3.INF
 		# (0.41.54: about 1 time in 25 the raid's other AI drew the PMC into a fight or it went after a noise, and then it
 		# rightly stays on the stairs a while. That says nothing about this, so another one is left there, up to 4 times;
 		# one that nothing disturbs and that stays there fails at once.)
@@ -9743,13 +9747,13 @@ func _section_riptide() -> void:
 			for i in 600:
 				await physics_frame
 				disturbed = disturbed or lost.state != Scav.State.IDLE
-				if keeps_off and not lost.on_stairs():
+				if not lost.on_stairs():
 					break
-			if not keeps_off or not lost.on_stairs() or not disturbed or attempt == 3:
+			if not lost.on_stairs() or not disturbed or attempt == 3:
 				break
 			lost.free()
 			lost = _left_on_stairs(world, who)
-		_check(Stairs.covers(flights, lost.global_position) != keeps_off, "%s left standing on the stairs %s" % [who, "steps off them" if keeps_off else "stays (unchanged)"])
+		_check(not Stairs.covers(flights, lost.global_position), "%s left standing on the stairs steps off them" % who)
 		lost.free()
 	# The war on the shore (0.41.0, owner: "war torn shore for riptide makes sense a lot"): its ways through
 	cut_off.clear()
