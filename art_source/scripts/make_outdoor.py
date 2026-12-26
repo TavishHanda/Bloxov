@@ -1130,8 +1130,10 @@ def draw_fountain(b, piece, rng):
     if piece["look"] == "d":   # shelled: a chunk out of the rim, rubble in the water
         bits(b, f.p(r - 0.4, 0, 0.5), 0.5, 5, rng, ("stone_rough", "rubble_core"))
     for _ in range(4):        # litter floating in it
-        b.box(f.p(rng.uniform(-1.8, 1.8), 0.42, rng.uniform(-1.8, 1.8)), (0.25, 0.03, 0.18), yaw=rng.uniform(0, 90),
-              style=no_bottom(rng.choice(("dbr_paper", "trim_dark")), 1.0))
+        at = f.p(rng.uniform(-1.8, 1.8), 0.42, rng.uniform(-1.8, 1.8))
+        yaw, mat = rng.uniform(0, 90), rng.choice(("dbr_paper", "trim_dark"))
+        if mat != "dbr_paper":   # (no loose paper, 0.41.62: it read as blank white tiles. Its numbers are still drawn.)
+            b.box(at, (0.25, 0.03, 0.18), yaw=yaw, style=no_bottom(mat, 1.0))
 
 
 def draw_statue(b, piece, rng):
@@ -1272,9 +1274,8 @@ def draw_kiosk(b, piece, rng):
     for k in range(2):
         f.box((-0.5 + k * 0.9, 1.3 + k * 0.05, -D / 2 + 0.04), (0.5, 0.7, 0.02),
               style=flat(rng.choice(("dbr_paper", "awn_r_flat", "hz_flat")), 1.0))
-    for _ in range(4):   # newspapers blown about
-        b.box(f.p(rng.uniform(-2.5, 2.5), 0.02, rng.uniform(1.5, 3.5)), (0.4, 0.01, 0.3), yaw=rng.uniform(0, 180),
-              style=no_bottom("dbr_paper", 1.0))
+    for _ in range(12):   # (the newspapers blown about here went in 0.41.62; their numbers are still drawn)
+        rng.random()
 
 
 # ------------------------------------------------------------------------------------------------ the trench
@@ -2675,7 +2676,7 @@ def draw_junk(b, piece, rng):
         else:               # the town's litter: a box, papers, a bottle
             f.box((0, 0.12, 0), (0.5, 0.25, 0.4), yaw=rng.uniform(0, 90), pitch=rng.uniform(-10, 10), style=flat("cardboard", 1.0))
             for _ in range(3):
-                f.box((rng.uniform(-0.8, 0.8), 0.01, rng.uniform(-0.8, 0.8)), (0.25, 0.01, 0.32), yaw=rng.uniform(0, 180), style=flat("dbr_paper", 1.0))
+                rng.random(), rng.random(), rng.random()   # (a loose sheet lay here until 0.41.62)
             cyl(b, f.p(rng.uniform(-0.6, 0.6), 0.04, rng.uniform(-0.6, 0.6)), 0.04, 0.25, "green", sides=6, axis="z", yaw=rng.uniform(0, 180))
 
 
@@ -3397,16 +3398,15 @@ KICK_COLOURS = {"steel_light": "9aa1a6", "dbr_cont_r": "7e3b2a", "olive": "5b623
 
 
 def draw_litter(b, piece, rng):
-    """Rubbish in a gutter: papers, cans, a bottle, a crushed box."""
+    """Rubbish in a gutter: cans, a bottle, a crushed box (the loose sheets of paper went in 0.41.62)."""
     box = piece["boxes"][0]
     x, z = box["pos"][0], box["pos"][2]
     for _ in range(rng.randint(5, 9)):
         px, pz = x + rng.uniform(-0.9, 0.9), z + rng.uniform(-0.9, 0.9)
         y = surface(px, pz)
         kind = rng.random()
-        if kind < 0.5:   # a sheet of paper, a little crumpled
-            b.box((px, y + 0.012, pz), (rng.uniform(0.2, 0.3), 0.012, rng.uniform(0.26, 0.34)), yaw=rng.uniform(0, 180),
-                  pitch=rng.uniform(-4, 4), style=no_bottom("dbr_paper", 1.0))
+        if kind < 0.5:   # (a loose sheet lay here; the owner: they looked like pale tiles. Its numbers are still drawn)
+            rng.random(), rng.random(), rng.random(), rng.random()
         elif kind < 0.8:   # (0.22.0, World reacts: cans and bottles get kicked about, scripts/kickables.gd draws them)
             colour = rng.choice(("steel_light", "dbr_cont_r", "olive"))
             KICKS.append((px + ORIGIN[0], y, pz + ORIGIN[1], rng.uniform(0, 180), 0, KICK_COLOURS[colour]))

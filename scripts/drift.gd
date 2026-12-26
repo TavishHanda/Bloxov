@@ -1,10 +1,9 @@
 extends Node3D
-## Paper blowing about in town and leaves coming down off the trees (0.28.0, owner: give the world some life). Paper:
-## a few scraps tumbling along the wind round the camera while you're outside in town. Leaves (0.28.10, owner: they
-## "look really bad and show up way too often ... make sure they actually come down from trees"): now and then one
-## comes loose from a leafy tree near you and flutters down, a little leaf shape in autumn colours, until it's on the
-## ground. None away from the trees. Looks only: nothing hits them, nothing is sent online and the game server never
-## draws them.
+## Leaves coming down off the trees (0.28.0, owner: give the world some life). (0.28.10, owner: they "look really bad
+## and show up way too often ... make sure they actually come down from trees"): now and then one comes loose from a
+## leafy tree near you and flutters down, a little leaf shape in autumn colours, until it's on the ground. None away
+## from the trees. The paper that blew about in town went in 0.41.62 (owner: it looked like white rectangles). Looks
+## only: nothing hits them, nothing is sent online and the game server never draws them.
 
 const WIND := Vector3(0.64, 0.0, 0.77)
 const LEAF_COLOURS := [Color(0.62, 0.42, 0.14), Color(0.72, 0.55, 0.18), Color(0.48, 0.3, 0.12), Color(0.45, 0.5, 0.2)]
@@ -15,26 +14,18 @@ const FALL := 0.75               # m/s down, fluttering
 const LEAFY := [0, 2]            # broadleaf and birch (pines, dead trees and ferns don't drop leaves)
 const LEAVES := 16               # at most this many coming down at once
 
-@export var town := Rect2()   # in Godot x, z: where paper blows about too
-
 var leaves: MultiMeshInstance3D   # (one draw call for all of them)
-var paper: CPUParticles3D
 var crowns := PackedVector4Array()   # leafy trees: x, top of the trunk, z, canopy width
 var leaves_dropped := 0
 var _falling: Array[Dictionary] = []   # per leaf: at, drift (m/s), turn, spin, phase, floor (where it stops), colour
-var _check := 0.0
 var _next_leaf := 1.0
 var _t := 0.0        # its own clock (it stops while a menu pauses the raid, so the leaves don't jump)
-var _ground := 0.0   # how far below the camera the ground is (looked up now and then)
 
 
 func _ready() -> void:
 	if not Reacts.wanted(self):
 		return
 	leaves = _leaves()
-	paper = _blowing(8, Vector3(0.18, 0.005, 0.24), Color(0.82, 0.8, 0.72))
-	paper.name = "Paper"
-	paper.emitting = false
 	_find_trees.call_deferred()
 
 
@@ -89,41 +80,6 @@ func _leaves() -> MultiMeshInstance3D:
 	return mi
 
 
-func _blowing(amount: int, size: Vector3, colour: Color) -> CPUParticles3D:   # (the paper)
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	var material := StandardMaterial3D.new()
-	material.albedo_color = colour
-	material.roughness = 1.0
-	mesh.material = material
-	var p := CPUParticles3D.new()
-	p.mesh = mesh
-	p.amount = amount
-	p.lifetime = 5.0
-	p.preprocess = 5.0
-	p.randomness = 0.5
-	p.local_coords = false
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	p.emission_box_extents = Vector3(14.0, 0.5, 14.0)
-	p.direction = WIND + Vector3.UP * 0.2
-	p.spread = 25.0
-	p.initial_velocity_min = 1.2
-	p.initial_velocity_max = 2.6
-	p.gravity = Vector3(0.0, -0.05, 0.0)
-	p.damping_min = 0.1
-	p.damping_max = 0.3
-	p.angular_velocity_min = -220.0
-	p.angular_velocity_max = 220.0
-	p.angle_min = 0.0
-	p.angle_max = 360.0
-	p.particle_flag_rotate_y = false
-	p.scale_amount_min = 0.7
-	p.scale_amount_max = 1.2
-	add_child(p)
-	return p
-
-
 func _process(delta: float) -> void:
 	if leaves == null:
 		return
@@ -136,17 +92,6 @@ func _process(delta: float) -> void:
 		_next_leaf = randf_range(LEAF_EVERY.x, LEAF_EVERY.y)
 		drop_leaf(eye)
 	_fall(delta)
-	# (upwind of the camera, about knee height over the ground: paper blows past you)
-	paper.global_position = Vector3(eye.x, eye.y - _ground + 0.7, eye.z) - WIND * 5.0
-	_check -= delta
-	if _check > 0.0:
-		return
-	_check = 0.5
-	var space := get_world_3d().direct_space_state
-	var down := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + Vector3.DOWN * 4.0, 1))
-	_ground = eye.y - down.position.y if down else 1.6
-	var outside := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + Vector3.UP * 25.0, 1)).is_empty()
-	paper.emitting = outside and town.has_point(Vector2(eye.x, eye.z))
 
 
 ## Lets a leaf go from a leafy tree near `eye`, if there's one (true if it did).
