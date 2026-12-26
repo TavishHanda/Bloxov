@@ -19,6 +19,16 @@ and the web and Steam versions are the same. No net version change.
 - The phone app turns either way round, always sideways. It has its own icon, so round icons don't cut the B.
 - Store rules: the phone app's shop doesn't mention Steam.
 
+## 0.41.77 (On the map)
+The owner (2026-12-26): "I want to maximize it": more people finding bloxov.com through Google. The website only; the game
+itself is unchanged. No net version change.
+- **Nine text pages on bloxov.com:** a beginner guide, the three maps (one page each, with every extract drawn on a map, and
+  one that compares them), all 13 guns, the five bosses, updates and an FAQ. Until now Google had only the game and the privacy page.
+- **They link to each other and to the game,** and the game's loading screen links to them. They're in the sitemap.
+- **Gun stats, prices, boss health and the map drawings come from the game's own files** each time the site is built, so they
+  can't go out of date. The rest is written by hand in `web/pages/`.
+- For devs: `tools/site_pages.py` builds them (called by `web_seo.py`), `tools/make_site_pictures.py` makes the pictures.
+
 ## 0.41.74 (Eyes open)
 The owner (2026-12-26): "I'm literally standing still in front of this AI after he went behind cover, and he's just not
 shooting ... I just fully walked up to him ... and he just did not react at all." Bug fixes, no numbers changed. No net
