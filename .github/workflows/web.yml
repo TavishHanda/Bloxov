@@ -111,16 +111,31 @@ jobs:
           godot --headless --export-pack "Server" build/server/bloxov_server.pck 2>&1 | tail -3
           # Run from outside the project, so only the pack is the game (as on Heroku).
           # As many raids as Matchmaker.MAX_RAIDS, in the memory Heroku's 512 MB leaves beside the Stash API (~48 MB),
-          # with the memory settings of server/start.sh (0.41.79, docs/HOSTING_CAPACITY.md).
+          # with the memory settings of server/start.sh (0.41.79, docs/HOSTING_CAPACITY.md). The editor's Godot, which
+          # this needs to run a tool, takes ~70 MB more than the release build the server runs on: 464 + 70 (0.41.82).
           raids=$(sed -n 's/^const MAX_RAIDS := //p' scripts/matchmaker.gd)
           export $(sed -n 's/^export \(MALLOC_.*\)/\1/p' server/start.sh)
           (cd /tmp && godot --headless --main-pack "$GITHUB_WORKSPACE/build/server/bloxov_server.pck" \
-            -s "$GITHUB_WORKSPACE/tools/server_pack_check.gd" -- "$raids" -1 464) 2>&1 | tee pack.log
+            -s "$GITHUB_WORKSPACE/tools/server_pack_check.gd" -- "$raids" -1 534) 2>&1 | tee pack.log
           grep -q "SERVER PACK: OK" pack.log
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" pack.log | grep -v "still in use at exit"; then
             echo "::error::The server pack reported errors (see above)"
             exit 1
           fi
+
+      - name: Server start check (the pack on Godot's release build, as the Dockerfile ships it)
+        timeout-minutes: 2
+        run: |
+          cp "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/linux_release.x86_64" build/server/bloxov_server
+          chmod +x build/server/bloxov_server
+          (cd build/server && ./bloxov_server --headless --max-fps 60 --quit-after 120 -- --server --port=9080) 2>&1 | tee start.log
+          grep -q "maps ready" start.log
+          # ("at exit": quitting with the maps still held ready; the live server never quits by itself.)
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" start.log | grep -v "at exit"; then
+            echo "::error::The server reported errors as it started (see above)"
+            exit 1
+          fi
+          rm build/server/bloxov_server
 
       - name: Smoke test (run the main scene, the hideout, for 300 frames)
         timeout-minutes: 2

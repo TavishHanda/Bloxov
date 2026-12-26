@@ -9972,6 +9972,22 @@ func _section_riptide() -> void:
 		kinds[String(e.scene_file_path).get_file().get_basename()] = true
 	_check(kinds.has("deckhand") and not kinds.has("scav") and not kinds.has("raider"),
 		"Riptide's scavs are Deckhands and its Raiders Exion Troopers (%s)" % [kinds.keys()])
+	# 0.41.82: on the server nobody sees an AI's body, so it isn't posed there; what you hit still kneels with it.
+	if raijin_spawned != null:
+		var head := raijin_spawned.get_node("HeadShape") as CollisionShape3D
+		var stood := head.position.y
+		var was_crouched: bool = raijin_spawned._crouched
+		raijin_spawned._crouched = true
+		for i in 30:
+			raijin_spawned._process(1.0 / 60.0)
+		var knelt := head.position
+		raijin_spawned._crouched = false
+		for i in 30:
+			raijin_spawned._process(1.0 / 60.0)
+		_check(raijin_spawned._unseen and raijin_spawned.model.top_level and knelt.y < stood - 0.2 and knelt.length() < 4.0
+			and is_equal_approx(head.position.y, stood),
+			"a server's AI isn't posed, but its hitboxes kneel and stand with it (head %.2f m, kneeling %.2f m)" % [stood, knelt.y])
+		raijin_spawned._crouched = was_crouched
 	if _ai_scale_was < 1.0:   # TEMP playtest AI cut (0.35.21)
 		var cut := EnemySpawner.new()
 		cut.set("zones", spawner.zones)

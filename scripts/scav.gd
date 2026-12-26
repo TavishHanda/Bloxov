@@ -78,6 +78,14 @@ func _ready() -> void:
 	_setup_kneel()
 	if glint:
 		_make_glint()
+	_unseen = not puppet and get_viewport() is RaidWorld
+	if _unseen:
+		model.top_level = true   # (its ~100 parts don't follow the body about: nothing reads where they are)
+
+
+## In a raid on the server, where nobody sees the body (0.41.82): it isn't posed or animated there, a third of what an AI
+## cost. Each player's game does that for its own copy (puppets). Only what the fight goes by still runs: `_process`.
+var _unseen := false
 
 
 func _physics_process(delta: float) -> void:
@@ -266,6 +274,12 @@ func _process(delta: float) -> void:
 		return
 	if puppet:
 		_puppet_update(delta)
+	if _unseen:
+		_flinch_left -= delta
+		_lunge_left -= delta
+		_update_crouch(delta)   # (the hitboxes: kneeling, and bent over a container)
+		_bend_head(delta, _looting_left > 0.0 and state == State.IDLE)
+		return
 	var speed := Vector2(velocity.x, velocity.z).length()
 	_walk_time += delta * speed * 2.5
 
