@@ -16880,7 +16880,7 @@ func _drag_event(index: int, pos: Vector2, relative: Vector2) -> void:
 
 
 func _section_own_shadow() -> void:
-	# Your own sun shadow (0.41.91): the body others see of you, on you, drawn only as a shadow.
+	# Your own sun shadow (0.41.95): the body others see of you, on you, drawn only as a shadow.
 	_check(player.get_node_or_null("OwnShadow") == null, "headless (the server): no shadow body is made")
 	OwnShadow.headless_too = true
 	var shadow := OwnShadow.new(player)

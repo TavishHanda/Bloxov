@@ -1,6 +1,6 @@
 class_name OwnShadow
 extends Node
-## Your own sun shadow (0.41.91, owner 2026-12-26: "give the player a shadow as well"). First person has no body to cast one, so
+## Your own sun shadow (0.41.95, owner 2026-12-26: "give the player a shadow as well"). First person has no body to cast one, so
 ## this keeps the body other players see of you (RemotePlayer: your character, gun and gear, posed from your own state)
 ## where you stand and draws only its shadow. Looks only: no collision, no sounds, never sent, never on the server.
 ## Costs nothing while the graphics setting has no sun shadows (Low), and steps aside for the free camera's own stand-in.
