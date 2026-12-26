@@ -2310,7 +2310,6 @@ data = PackedFloat32Array(137, 0.624, -104, 6, 21, 1.922, -123, 4, 155, -0.482, 
 
 [node name="Drift" type="Node3D" parent="Level"]
 script = ExtResource("g_drift")
-town = Rect2(-175, -175, 205, 200)
 
 [node name="Extracts" type="Node3D" parent="."]
 

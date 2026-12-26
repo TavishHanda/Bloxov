@@ -7864,12 +7864,11 @@ def write_scene(ter):
     for k, (x, z) in enumerate(SMOKE):
         out += [f'[node name="Smoke{k}" parent="Level" instance=ExtResource("s_smoke")]',
                 f"transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, {fmt(gx(x))}, {fmt(ter.lift(x, z) + 0.8)}, {fmt(gz(z))})", ""]
-    # Crows circling over the farm's field, the churchyard and the junkyard; paper and leaves blowing round the camera,
-    # paper only in town (0.28.0, owner: give the world some life; looks only).
+    # Crows circling over the farm's field, the churchyard and the junkyard; leaves coming down off the trees
+    # (0.28.0, owner: give the world some life; looks only).
     out += ['[node name="Birds" type="Node3D" parent="Level"]', 'script = ExtResource("g_birds")',
             "data = PackedFloat32Array(" + ", ".join(fmt(v) for x, z, n in CROWS for v in (gx(x), ter.lift(x, z), gz(z), n)) + ")", "",
-            '[node name="Drift" type="Node3D" parent="Level"]', 'script = ExtResource("g_drift")',
-            f"town = Rect2({fmt(gx(TOWN[0]))}, {fmt(gz(TOWN[1]))}, {fmt(TOWN[2] - TOWN[0])}, {fmt(TOWN[3] - TOWN[1])})", ""]
+            '[node name="Drift" type="Node3D" parent="Level"]', 'script = ExtResource("g_drift")', ""]
     out += ['[node name="Extracts" type="Node3D" parent="."]', ""]
     for name, title, x, z in extracts:
         out += [f'[node name="{name}" parent="Extracts" instance=ExtResource("2_extract")]',
