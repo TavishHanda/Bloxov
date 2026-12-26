@@ -1582,6 +1582,10 @@ func _build_top_bar() -> void:
 	LootUI.style_button(guide_button)
 	guide_button.pressed.connect(func() -> void: start_tour.call_deferred())
 	_menu_box.add_child(guide_button)
+	if AppTest.on():
+		var test_button := UiKit.menu_button("HELP TEST THE APP", func() -> void: AppTest.open(self), HudStyle.EXTRACT)
+		test_button.name = "AppTestButton"
+		_menu_box.add_child(test_button)
 	for item: Node in _menu_box.get_children():
 		(item as Button).pressed.connect(close_menu_dropdown)
 	# The free kit on the bar itself, in green, by MENU (0.40.27, owner: "a really big button that's hidden"). Only

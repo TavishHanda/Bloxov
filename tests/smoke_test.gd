@@ -3625,6 +3625,31 @@ func _section_hideout_world() -> void:
 	_touch_event(1, hlook, false)
 	await _frames(3)
 	_check(not Input.is_action_pressed("move_forward"), "touch: letting go stops")
+	# HELP TEST THE APP (0.41.88): nobody sees it until Google's test is open; then the button, the card, and it stops asking.
+	_check(not AppTest.on() and not world._test_button.visible, "the app test isn't mentioned before it's open")
+	AppTest.forced = true
+	await _frames(2)
+	_check(world.tutorial != null and not world._test_button.visible, "a new player isn't asked during the walk round")
+	var walk_round: Tutorial = world.tutorial
+	world.tutorial = null
+	await _frames(2)
+	_check(world._test_button.visible, "with the test open, the hideout has the button")
+	world._test_button.pressed.emit()
+	await _frames(3)
+	var test_card: AppTest = world._test_card
+	_check(is_instance_valid(test_card) and not htouch.walking and not world._test_button.visible, "the card opens and the stick is off under it")
+	test_card.close()
+	await _frames(3)
+	_check(htouch.walking and not world._test_button.visible, "not now: walking again, and it doesn't ask twice")
+	AppTest.put_away = false
+	_check(AppTest.button_on(), "next time it asks again")
+	var joined_before := GameSettings.app_test_joined
+	GameSettings.app_test_joined = true
+	_check(not AppTest.button_on() and GameSettings.from_text(GameSettings.save_text()).get_value("online", "app_test_joined") == true,
+		"joined: it's remembered and the button stays away")
+	GameSettings.app_test_joined = joined_before
+	world.tutorial = walk_round
+	AppTest.forced = false
 	TouchInput.set_active(false)
 	await _frames(2)
 	_check(Input.emulate_mouse_from_touch, "touch off: back to normal clicks")
