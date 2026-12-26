@@ -224,12 +224,14 @@ const ITEMS := {
 }
 
 ## Weights. A key is either an item id or a rarity (= a random valuable of that rarity).
+## (0.41.70, owner: about 20% less ammo from looting) The plain crate, locker and field tables roll less ammo, the
+## weight moved to junk and food. Gun places (PLACE_LOOT) and bodies kept theirs.
 const LOOT_TABLES := {
-	"crate": {"smg_ammo": 3, "shells": 3, "sniper_ammo": 1, "energy_drink": 5, "pistol_ammo": 8, "backpack_small": 2, "rifle_ammo": 30, "bandage": 18, "medkit": 4, "common": 30, "uncommon": 12, "rare": 3},
-	"locker": {"mutt": 2, "smg": 2, "shotgun": 2, "smg_ammo": 5, "shells": 5, "sniper_ammo": 2, "gunpowder": 2, "grenade": 3, "energy_drink": 4, "intel_novarra": 1, "pistol": 5, "armor_light": 4, "helmet_basic": 4, "backpack_small": 3, "backpack_medium": 2, "pistol_ammo": 6, "rifle_ammo": 15, "bandage": 10, "medkit": 12, "common": 18, "uncommon": 25, "rare": 15, "epic": 4},
+	"crate": {"smg_ammo": 2, "shells": 2, "sniper_ammo": 1, "energy_drink": 5, "pistol_ammo": 6, "backpack_small": 2, "rifle_ammo": 24, "bandage": 18, "medkit": 4, "common": 40, "uncommon": 12, "rare": 3},
+	"locker": {"mutt": 2, "smg": 2, "shotgun": 2, "smg_ammo": 4, "shells": 4, "sniper_ammo": 2, "gunpowder": 2, "grenade": 3, "energy_drink": 4, "intel_novarra": 1, "pistol": 5, "armor_light": 4, "helmet_basic": 4, "backpack_small": 3, "backpack_medium": 2, "pistol_ammo": 5, "rifle_ammo": 12, "bandage": 10, "medkit": 12, "common": 24, "uncommon": 25, "rare": 15, "epic": 4},
 	# Field caches (0.25.17 map pass, owner: loot out in the countryside, but only cheap stuff; the good loot stays in
 	# the town): ammo, meds, food and scrap, never guns, gear or anything past common.
-	"field": {"rifle_ammo": 30, "pistol_ammo": 12, "smg_ammo": 6, "shells": 6, "bandage": 20, "energy_drink": 6, "beans": 8, "water": 8, "scrap": 6, "bolts": 5},
+	"field": {"rifle_ammo": 24, "pistol_ammo": 9, "smg_ammo": 5, "shells": 5, "bandage": 20, "energy_drink": 6, "beans": 12, "water": 12, "scrap": 9, "bolts": 5},
 	"safe": {"armor_heavy": 3, "helmet_good": 3, "uncommon": 12, "rare": 40, "epic": 32, "legendary": 16},
 	"scav": {"smg_ammo": 10, "shells": 8, "energy_drink": 4, "pistol": 4, "pistol_ammo": 10, "rifle_ammo": 40, "bandage": 20, "medkit": 6, "common": 20, "uncommon": 10, "rare": 4},
 	# AI PMC bodies (0.36.4): their 1-3 rolled items (the gun, backpack, rounds and meds come from their kit). 0.36.7

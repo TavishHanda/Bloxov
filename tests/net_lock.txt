@@ -1,6 +1,6 @@
-76
+77
 rpc 1230c864ed04
-scripts/item_db.gd f767cfce3b99
+scripts/item_db.gd 07343a70296d
 scripts/online_profile.gd e78ca04dc907
 scripts/net_guard.gd 84f55060d44c
 scripts/net_accounts.gd a774408ffecf
