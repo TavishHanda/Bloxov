@@ -2,7 +2,8 @@ class_name Keybinds
 extends RefCounted
 ## Rebindable controls (0.26.0, the Keybinds update): one key or mouse button per action, changed in OPTIONS and saved
 ## with the settings (GameSettings, section "keys"; a save backup carries them too). The defaults are the ones in
-## project.godot's input map. Touch controls don't use these.
+## project.godot's input map, except in the computer version, where crouch is Ctrl (owner, 0.41.90). Touch controls
+## don't use these.
 ##
 ## Never allowed: Escape (pause / back), the Windows / Cmd key, the mouse wheel (it can't be held), F3 and F4 (debug
 ## line, web raw mouse). In the browser also Ctrl (owner, 0.26.0: holding Ctrl while walking on W is Ctrl+W, which
@@ -43,12 +44,24 @@ static func actions() -> Array[String]:
 	return list
 
 
-## The default code of every action (from project.godot, read before anything is changed).
+## The default code of every action (from project.godot, read before anything is changed). Outside the browser crouch
+## starts on Ctrl instead (owner, 0.41.90), and goes on the input map here.
 static func defaults() -> Dictionary:
 	if _defaults.is_empty():
 		for action in actions():
 			_defaults[action] = code(action)
+		if not OS.has_feature("web"):
+			_defaults["crouch"] = "key:%d" % KEY_CTRL
+			_put("crouch", _defaults["crouch"])
 	return _defaults
+
+
+## Computer versions, settings saved before 0.41.90: they all say crouch is C, chosen or not, so that C becomes Ctrl
+## (unless the player put Ctrl on something else).
+static func move_crouch_to_ctrl(codes: Dictionary) -> void:
+	var ctrl := "key:%d" % KEY_CTRL
+	if codes.get("crouch") == "key:%d" % KEY_C and not codes.values().has(ctrl):
+		codes["crouch"] = ctrl
 
 
 ## The code an action is on now.
