@@ -23,6 +23,13 @@ the spots, so no net version change.
 - Measured over six raids a map: within 20 m of another group on Frontlines, 35% before and 0% now at the start, 45% and 29% after
   four minutes; in the city 57% and 21% after four minutes.
 
+## 0.41.96 (Front door)
+The owner (2026-12-26): Google's test of bloxov.com works now, but the picture was mostly a red box saying the game didn't load.
+The website only; the game itself is unchanged. No net version change.
+- **When the game can't start, the page looks like a welcome, not a crash:** a small card says what it's waiting for, with a
+  TRY AGAIN button. Google sees the same card as players, because it isn't sent the game's files.
+- A browser without WebGL gets the same card with what to change. The painted title no longer shows through behind it.
+
 ## 0.41.95 (Me and my shadow)
 The owner (2026-12-26): "give the player a shadow as well". Looks only. No net version change.
 - **You cast a shadow in raids** (`scripts/own_shadow.gd`): your character with its armor, helmet, backpack and the gun you hold,

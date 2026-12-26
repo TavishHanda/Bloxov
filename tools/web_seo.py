@@ -19,8 +19,8 @@ Godot's page is just a canvas, so search engines see almost nothing on it. This 
   8. (0.41.25) keeps the loading screen up until the hideout is drawn, not just until the game starts (intro.html).
   9. (0.41.54) counts how far visitors get, through the Cloudflare visit counter (web/seo/steps.js). It has to run
      before Cloudflare's script, so it goes in the head as is.
- 10. (0.41.84) says plainly when a browser can't run the game (web/seo/cant_run.js). Google's crawler has no WebGL, so
-     it always gets this message; Godot's own starts with "Error", and Google can drop a page that shows an error.
+ 10. (0.41.84) says plainly when a browser can't run the game (web/seo/cant_run.js). Google's crawler never
+     gets into the game, so it sees this card; Godot's own starts with "Error", and Google can drop a page that shows an error.
      The home page has no date in the sitemap: it would change with every release while the words don't, and Google
      stops trusting dates like that.
  11. (0.41.84) writes build/indexnow.json, the pages that changed since the live site; CI tells Bing about them after the
