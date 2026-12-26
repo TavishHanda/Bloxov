@@ -68,7 +68,13 @@ Phases so far: 0.5 guns, 0.6 scavs, 0.7 multiplayer (to 0.7.11), 0.8 HUD & inven
   **One at a time** (0.41.34, owner 2026-12-24; not a phase): `scripts/push_turns.gd` (one enemy at a time may chase, rush or go
   round the corner after a player, `_my_turn`/`_take_turn`; bosses exempt), cover only within `HIT_COVER_RADIUS` while it could
   shoot back, else STAND with `_side_step` moves at `move_accuracy`, `_cover_still_hides`. Checks: smoke `ai_cleanup`.
+<<<<<<< HEAD
   **Faces of Riptide** (0.41.56, owner 2026-12-25; not a phase): Riptide's six looks in `make_character.py` (outline first, then
   colour: `build_raijin`, `build_ace`, `build_orbit`, `build_exion_guard`, `build_trooper`, `build_deckhand`; parts named without
   "__" always show and never count for hitboxes). A new model on an old enemy sets `kneel_model` to the old one, so its kneeling
   hitboxes stay. Voices: `tools/make_boss_voices.py` -> `audio/voice/<voice_set>/`. Look at them with `tools/enemy_pose_sheet.gd`.
+=======
+  **What USE picks in the hideout** (0.41.55, owner 2026-12-25; not a phase): `HideoutWorld._pick` scores everything in reach
+  with `scripts/use_aim.gd` (how far off your view it is, then distance). A new thing to use goes in its `scores`. Sitting,
+  only people (`HideoutCrew.SEATED_WIDE`). The menu's slide is `_move_menu`; ask `menu_open()`, never the layer's `visible`.
+>>>>>>> origin/main

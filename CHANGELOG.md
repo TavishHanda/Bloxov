@@ -23,6 +23,19 @@ voices first ("The new people look good"), then "make sure the models are polish
 - For devs: `make_character.py` `settle` and `UV_INSET` stop flickering faces and coloured dashes along edges (only the six
   models in `SETTLED`); `Scav.kneel_model`; `tools/enemy_pose_sheet.gd`, `riptide_crew_view.gd`, `gen_boss_portraits.gd`.
 
+## 0.41.55 (Pull up a chair)
+The owner (2026-12-25): "when you're pressing F to like talk to people versus sitting down, like the hitboxes on those, and
+then when you're sitting down, you can't really talk to people as well" and, on a move between the hideout and the menu,
+"go ahead and build the transition ... in raids and everything, instant". No net version change.
+- **F does what you look at:** with a person, a seat, the cat or a station close together, it's the one you look at most
+  directly, not whichever is nearest. Beside someone sat down, the free seat next to them can be picked now.
+- **People are as big as they are:** talking goes by their body as they sit, stand or lie, not the spot under them, and not
+  through walls. Someone asleep keeps talking while you look at them.
+- **Talk while sitting:** look at someone near you and F talks to them. The prompt says how to get up under it (jump; walking
+  off works too), and looking away F gets you up as before. On touch: TALK, and a GET UP button.
+- **The menu slides and fades in** over the hideout in about a fifth of a second, and back out. It takes clicks from the first
+  frame, and closing it you can walk at once. With camera motion off it only fades. Your bag in a raid still opens instantly.
+
 ## 0.41.54 (Who's really playing)
 The owner (2026-12-25) saw few people online on the player sheet and couldn't tell whether visitors play offline or just
 leave. Approved: anonymous counts of how far they get.
