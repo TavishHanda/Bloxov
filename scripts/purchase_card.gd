@@ -10,7 +10,8 @@ extends Control
 ## An item is a Dictionary: "name", "icon" (a PixelIcons id) or "texture", "price", "currency" ("cash", "gem" or "token"),
 ## "have" (before buying), and if wanted "detail" (what changes), "extra" (what else it uses up),
 ## "use" ([button text, Callable]: put it on right away). Gems bought with real money have "paid" (the price as the phone's
-## store writes it) instead of a price in "currency", and their first step is the store's own sheet.
+## store writes it) instead of a price in "currency", and their first step is the store's own sheet ("asking": what to say
+## meanwhile, for a store whose sheet can be hidden).
 
 enum Step { CLOSED, ASK, WAITING, DONE, FAILED }
 
@@ -136,7 +137,7 @@ func _fill() -> void:
 		Step.ASK:
 			_fill_ask()
 		Step.WAITING:
-			_box.add_child(_line("This is taking longer than usual. Check what you have before buying it again." if _slow
+			_box.add_child(_line(str(item["asking"]) if item.has("asking") else "This is taking longer than usual. Check what you have before buying it again." if _slow
 				else "Don't close the game", HudStyle.INK_DIM))
 			if _slow:
 				_button("Close", "CLOSE", HudStyle.FACE_HI, close)

@@ -1,6 +1,6 @@
 'use strict';
 // Phone store purchases (src/purchases.js): Apple's signatures against certificates made here the way Apple's look,
-// Google against a stand-in for its server, and the gems against a real Postgres (its own database, so it can run next
+// Google and Steam against stand-ins for their servers, and the gems against a real Postgres (its own database, so it can run next
 // to api.test.js). Run: TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5433/bloxov_test npm test
 
 const test = require('node:test');
@@ -12,10 +12,11 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { StashApi } = require('../src/api');
 const { migrate, makePool } = require('../src/index');
-const { AppleStore, GoogleStore, storesFromEnvironment, readAppleJws, signJwt } = require('../src/purchases');
+const { AppleStore, GoogleStore, SteamStore, storesFromEnvironment, readAppleJws, signJwt } = require('../src/purchases');
 
 const DB = process.env.TEST_DATABASE_URL;
 const APP = 'com.bloxov.game';
+const STEAM_ID = '76561197972751825';
 const PROFILE = { version: 1, money: 50000, stash_size: [8, 20], stash: [], loadout: {} };
 
 // root -> middle -> leaf, with Apple's marks on the last two (unless `marks` is off).
@@ -75,7 +76,55 @@ test('the stores are off until their settings are there', () => {
     assert.deepEqual(Object.keys(storesFromEnvironment({ PHONE_APP_ID: APP, GOOGLE_PLAY_SERVICE_ACCOUNT: text })), ['apple', 'google']);
   }
   assert.deepEqual(Object.keys(storesFromEnvironment({ PHONE_APP_ID: APP, GOOGLE_PLAY_SERVICE_ACCOUNT: 'oops' })), ['apple']);
+  // Steam sign-in's settings alone sell nothing, and nothing is ever sold in Valve's example app.
+  const steam = { STEAM_WEB_API_KEY: 'k', STEAM_APP_ID: '1234560', STEAM_GEMS: 'on' };
+  for (const less of [{ STEAM_GEMS: '' }, { STEAM_GEMS: 'yes' }, { STEAM_WEB_API_KEY: '' }, { STEAM_APP_ID: '480' }, { STEAM_APP_ID: '' }]) {
+    assert.deepEqual(storesFromEnvironment({ ...steam, ...less }), {});
+  }
+  assert.equal(storesFromEnvironment(steam).steam.test, false);
+  const trial = storesFromEnvironment({ ...steam, STEAM_GEMS: 'test', BLOXOV_TEST_WALLET: 'Me, other' }).steam;
+  assert.deepEqual([trial.test, trial.testers], [true, ['me', 'other']]);
 });
+
+// Steam's server: `orders` by number, as the player and Steam leave them; `refuse` answers the next InitTxn with an error.
+function fakeSteam() {
+  const steam = { orders: {}, down: false, refuse: 0, loseAnswer: false, calls: [], base: 'https://partner.steam-api.com/ISteamMicroTxn' };
+  const answer = (response) => ({ status: 200, ok: true, json: async () => ({ response }) });
+  const failure = (errorcode) => answer({ result: 'Failure', params: {}, error: { errorcode: String(errorcode), errordesc: 'no' } });
+  steam.fetch = async (url, options = {}) => {
+    if (steam.down) throw new Error('down');
+    const at = new URL(url);
+    assert.ok(url.startsWith(`${steam.base}/`), url);
+    const method = url.slice(steam.base.length + 1).split('?')[0];
+    const post = options.method === 'POST';
+    const fields = Object.fromEntries(post ? options.body : at.searchParams);
+    assert.deepEqual([fields.key, fields.appid], ['secret', '1234560']);
+    steam.calls.push(method);
+    if (method === 'GetReport/v5/') {
+      assert.match(fields.time, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
+      assert.equal(fields.type, 'CHARGEBACK');
+      const orders = Object.values(steam.orders).filter((o) => /Refund|Charge/.test(o.status) && o.time >= fields.time)
+        .sort((a, b) => a.time.localeCompare(b.time)).slice(0, 2); // (two at a time: the rest is asked for)
+      return answer({ result: 'OK', params: { count: orders.length, orders } });
+    }
+    if (method === 'InitTxn/v3/') {
+      assert.ok(post);
+      if (steam.refuse) return failure(steam.refuse);
+      steam.orders[fields.orderid] = { orderid: fields.orderid, transid: `9${fields.orderid}`, status: 'Init', asked: fields, time: '' };
+      return answer({ result: 'OK', params: { orderid: fields.orderid, transid: `9${fields.orderid}` } });
+    }
+    const order = steam.orders[fields.orderid];
+    if (!order) return failure(3);
+    if (method === 'QueryTxn/v3/') return answer({ result: 'OK', params: order });
+    assert.equal(method, 'FinalizeTxn/v2/');
+    assert.ok(post);
+    if (order.status !== 'Approved') return failure(order.status === 'Succeeded' ? 6 : 5);
+    order.status = order.broke ? 'Failed' : 'Succeeded';
+    if (steam.loseAnswer) throw new Error('timeout');
+    return order.broke ? failure(100) : answer({ result: 'OK', params: { orderid: order.orderid, transid: order.transid } });
+  };
+  return steam;
+}
 
 // Google's server: purchases by token, the voided list, and what was consumed.
 function fakeGoogle() {
@@ -109,18 +158,23 @@ function fakeGoogle() {
   return google;
 }
 
-test('gem purchases', { skip: !DB && 'TEST_DATABASE_URL not set' }, async (t) => {
-  // Its own database, next to the other test's.
+// A database of its own, next to the other tests'.
+async function freshDatabase(t, name) {
   const url = new URL(DB);
-  const name = `${url.pathname.slice(1)}_purchases`;
+  const full = `${url.pathname.slice(1)}_${name}`;
   const outer = makePool(DB);
-  await outer.query(`drop database if exists ${name}`);
-  await outer.query(`create database ${name}`);
+  await outer.query(`drop database if exists ${full}`);
+  await outer.query(`create database ${full}`);
   await outer.end();
-  url.pathname = `/${name}`;
+  url.pathname = `/${full}`;
   const pool = makePool(url.href);
   t.after(() => pool.end());
   await migrate(pool);
+  return pool;
+}
+
+test('gem purchases', { skip: !DB && 'TEST_DATABASE_URL not set' }, async (t) => {
+  const pool = await freshDatabase(t, 'purchases');
 
   const google = fakeGoogle();
   const appleAnswers = {};
@@ -211,5 +265,129 @@ test('gem purchases', { skip: !DB && 'TEST_DATABASE_URL not set' }, async (t) =>
     assert.equal(data.purchases.length, 6);
     await pool.query('delete from accounts where id = $1', [me]);
     assert.equal((await pool.query('select 1 from purchases')).rowCount, 6);
+  });
+});
+
+test('gems on Steam', { skip: !DB && 'TEST_DATABASE_URL not set' }, async (t) => {
+  const pool = await freshDatabase(t, 'steam');
+  const steam = fakeSteam();
+  const shop = new SteamStore({ appId: '1234560', key: 'secret', fetchImpl: steam.fetch });
+  const signIn = async (ticket) => (ticket.startsWith('ff') ? null : STEAM_ID);
+  const api = new StashApi(pool, { steam: signIn, stores: { steam: shop } });
+  const me = (await api.signup({ username: 'Buyer', password: 'correct horse', profile: PROFILE })).account_id;
+  const other = (await api.signup({ username: 'Other', password: 'correct horse', profile: PROFILE })).account_id;
+  const fails = (promise, code) => assert.rejects(promise, (err) => err.code === code, `expected ${code}`);
+  const ticket = 'ab'.repeat(20);
+  const open = async (product, more = {}) => (await api.purchaseStart({ account_id: me, store: 'steam', product, ticket, ...more })).order;
+  const buy = (proof, account_id = me) => api.purchase({ account_id, store: 'steam', proof });
+  const gems = async (account_id = me) => (await api.wallet({ account_id })).wallet.gems;
+  const state = async (id) => (await pool.query('select state from steam_orders where id = $1', [id])).rows[0].state;
+  const later = () => pool.query(`update steam_orders set checked_at = now() - interval '6 minutes'`);
+
+  await t.test('an order asks Steam for our price, and gives its gems once it is paid', async () => {
+    assert.deepEqual((await api.wallet({ account_id: me })).selling, ['steam']);
+    const id = await open('gems_1100');
+    const { asked } = steam.orders[id];
+    assert.deepEqual([asked.steamid, asked.currency, asked['amount[0]'], asked['itemid[0]'], asked['qty[0]'], asked.itemcount],
+      [STEAM_ID, 'USD', '999', '1100', '1', '1']);
+    await fails(buy(id), 'unavailable'); // (the player hasn't agreed)
+    assert.equal(await gems(), 0);
+    steam.orders[id].status = 'Approved';
+    const first = await buy(id);
+    assert.deepEqual([first.gems, first.repeat, first.wallet.gems], [1100, false, 1100]);
+    assert.equal(steam.orders[id].status, 'Succeeded');
+    assert.equal(await state(id), 'paid');
+    const again = await buy(id);
+    assert.deepEqual([again.gems, again.repeat], [0, true]);
+    await fails(buy(id, other), 'other_account');
+    const row = (await pool.query('select order_id, product, test from purchases where store_ref = $1', [id])).rows[0];
+    assert.deepEqual(row, { order_id: `9${id}`, product: 'gems_1100', test: false });
+    const twice = await open('gems_500');
+    steam.orders[twice].status = 'Approved';
+    await Promise.all([buy(twice), buy(twice), buy(twice)]);
+    assert.equal(await gems(), 1600);
+  });
+
+  await t.test('what gives nothing', async () => {
+    for (const proof of ['123', 'x', '', null, 5, { a: 1 }]) await fails(buy(proof), 'bad_purchase');
+    await fails(open('gems_9999'), 'bad_item');
+    await fails(open('constructor'), 'bad_item');
+    await fails(open('gems_500', { ticket: 'ff'.repeat(20) }), 'bad_steam');
+    await fails(open('gems_500', { store: 'apple' }), 'store_off');
+    steam.refuse = 107;
+    await fails(open('gems_500'), 'steam_open_order');
+    steam.refuse = 11;
+    await fails(open('gems_500'), 'steam_refused');
+    steam.refuse = 0;
+    steam.down = true;
+    await fails(open('gems_500'), 'unavailable');
+    steam.down = false;
+    const broke = await open('gems_6500');
+    Object.assign(steam.orders[broke], { status: 'Approved', broke: true });
+    await fails(buy(broke), 'not_paid');
+    assert.equal(await state(broke), 'dropped');
+    await fails(buy(broke), 'bad_purchase');
+    assert.equal(await gems(), 1600);
+  });
+
+  await t.test('paid orders survive lost answers, a closed game and the wrong account', async () => {
+    const lost = await open('gems_500');
+    steam.orders[lost].status = 'Approved';
+    steam.loseAnswer = true;
+    assert.equal((await buy(lost)).gems, 500);
+    steam.loseAnswer = false;
+    const closed = await open('gems_500'); // (agreed to, then the game was closed)
+    const wrong = await open('gems_500'); // (agreed to, but the game had changed account)
+    const idle = await open('gems_500');
+    const no = await open('gems_500');
+    for (const id of [closed, wrong]) steam.orders[id].status = 'Approved';
+    steam.orders[no].status = 'Failed';
+    await fails(buy(wrong, other), 'other_account');
+    assert.deepEqual(await api.purchases.sweepOrders(), { finished: 0 }); // (too soon)
+    await later();
+    steam.down = true;
+    assert.deepEqual(await api.purchases.sweepOrders(), { finished: 0 });
+    steam.down = false;
+    await later();
+    assert.deepEqual(await api.purchases.sweepOrders(), { finished: 2 });
+    assert.deepEqual([await state(closed), await state(wrong), await state(idle), await state(no)], ['paid', 'paid', 'open', 'dropped']);
+    assert.deepEqual([await gems(), await gems(other)], [3100, 0]);
+    await pool.query(`update steam_orders set created_at = now() - interval '25 hours' where id = $1`, [idle]);
+    await later();
+    assert.deepEqual(await api.purchases.sweepOrders(), { finished: 0 });
+    assert.equal(await state(idle), 'dropped');
+  });
+
+  await t.test('what Steam takes back takes the gems back', async () => {
+    const paid = (await pool.query(`select store_ref from purchases where gems = 500 order by id`)).rows.map((row) => row.store_ref);
+    assert.equal(paid.length, 4);
+    const day = (n) => `${new Date(Date.now() - n * 86400000).toISOString().slice(0, 19)}Z`;
+    paid.slice(0, 3).forEach((id, i) => Object.assign(steam.orders[id],
+      { status: ['Refunded', 'Chargedback', 'RefundedFriendlyFraud'][i], time: day(3 - i) }));
+    assert.deepEqual(await api.purchases.sweepRefunds(), { refunded: 3 });
+    assert.deepEqual(await api.purchases.sweepRefunds(), { refunded: 0 });
+    assert.equal(await gems(), 1600);
+  });
+
+  await t.test('the sandbox sells to test accounts only', async () => {
+    steam.base += 'Sandbox';
+    Object.assign(shop, { test: true, testers: ['buyer'] });
+    assert.deepEqual((await api.wallet({ account_id: me })).selling, ['steam']);
+    assert.deepEqual((await api.wallet({ account_id: other })).selling, []);
+    await fails(open('gems_500', { account_id: other }), 'store_off');
+    const id = await open('gems_500');
+    steam.orders[id].status = 'Approved';
+    await buy(id);
+    assert.equal((await pool.query('select test from purchases where store_ref = $1', [id])).rows[0].test, true);
+    const off = new StashApi(pool, { steam: signIn });
+    assert.deepEqual((await off.wallet({ account_id: me })).selling, []);
+    await fails(off.purchaseStart({ account_id: me, store: 'steam', product: 'gems_500', ticket }), 'store_off');
+  });
+
+  await t.test('the orders go with the account, the money records stay', async () => {
+    const before = (await pool.query('select 1 from purchases')).rowCount;
+    await pool.query('delete from accounts where id = $1', [me]);
+    assert.equal((await pool.query('select 1 from steam_orders')).rowCount, 0);
+    assert.equal((await pool.query('select 1 from purchases')).rowCount, before);
   });
 });

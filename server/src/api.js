@@ -116,7 +116,7 @@ function walletOut(row) {
 
 class StashApi {
   // `steam`: async (ticket hex) -> Steam ID string, or null for a ticket Steam refused; leave it out for no Steam.
-  // `stores`: the phone stores gems are sold in (purchases.js storesFromEnvironment); none by default.
+  // `stores`: the stores gems are sold in (purchases.js storesFromEnvironment); none by default.
   constructor(pool, { now = () => new Date(), steam = null, stores = {} } = {}) {
     this.pool = pool;
     this.now = now;
@@ -548,7 +548,7 @@ class StashApi {
   // works out each change (WalletRules); this keeps it atomic, never below zero, and once per `ref`.
   async wallet({ account_id }) {
     const found = await this.pool.query('select tokens, gems, owned, pass from wallets where account_id = $1', [account_id]);
-    return { wallet: found.rowCount ? walletOut(found.rows[0]) : walletOut(null) };
+    return { wallet: found.rowCount ? walletOut(found.rows[0]) : walletOut(null), selling: await this.purchases.selling(account_id) };
   }
 
   // `tokens`/`gems`: how much to add (negative spends). `own`: cosmetic ids to add. `pass`: the whole new pass state
@@ -587,7 +587,19 @@ class StashApi {
     });
   }
 
-  // Gems bought in a phone store (purchases.js): `store` 'apple' or 'google', `proof` what that store gave the phone.
+  // Opens an order for a gem pack on Steam (purchases.js): Steam then asks the player whose game sent the `ticket`.
+  async purchaseStart({ account_id, store, product, ticket }) {
+    if (store !== 'steam' || !this.purchases.stores.steam) throw new ApiError('store_off', 503);
+    const steam_id = await this._steamId(ticket);
+    try {
+      return { order: await this.purchases.start({ account_id, store, steam_id, product }) };
+    } catch (err) {
+      if (err instanceof PurchaseError) throw new ApiError(err.code, err.status);
+      throw err;
+    }
+  }
+
+  // Gems bought in a store (purchases.js): `store` 'apple', 'google' or 'steam', `proof` what that store gave the game.
   async purchase({ account_id, store, proof }) {
     try {
       const result = await this.purchases.credit({ account_id, store, proof });

@@ -152,6 +152,9 @@ func handle(peer: int, action: String, fields: Dictionary) -> void:
 		"gems_buy":
 			_gems_buy(peer, fields)
 			return
+		"gems_start":
+			_gems_start(peer, fields)
+			return
 		_:
 			return
 	# Sent there a moment ago and back here: that server has just gone down. Its raid is lost once it's back or given up
@@ -622,6 +625,7 @@ func _load_wallet(peer: int) -> void:
 	if reply.has("error") or by_peer.get(peer) != record:
 		return
 	record["wallet"] = WalletRules.clean(reply.get("wallet"))
+	record["selling"] = reply["selling"] if reply.get("selling") is Array else []
 	record["wallet_ready"] = true
 	net.recheck_look(peer)   # (shop skins they own can be worn now)
 	_send_wallet(record, "wallet")
@@ -636,8 +640,9 @@ func _tester(record: Dictionary) -> bool:
 func _send_wallet(record: Dictionary, action: String, extra := {}) -> void:
 	var peer: int = by_account.get(record["account_id"], 0)
 	if peer != 0 and by_peer.get(peer) == record:
-		# (`buyer`: a phone store purchase carries it, so it can only go to this account: PhoneStore)
-		var data := {"wallet": record["wallet"], "test": _tester(record), "buyer": record["account_id"]}
+		# (`buyer`: a purchase with real money is for this account only, GemStore; `selling`: the stores it can order from)
+		var data := {"wallet": record["wallet"], "test": _tester(record), "buyer": record["account_id"],
+			"selling": record.get("selling", [])}
 		data.merge(extra)
 		_answer(peer, action, data)
 
@@ -747,7 +752,20 @@ func _wallet_action(peer: int, action: String, fields: Dictionary) -> void:
 	_flush_pass_xp(record)
 
 
-## Gems bought in a phone store: `store` and its `proof` go to the Stash API, which asks the store and adds the gems once
+## A gem pack on Steam: the Stash API opens the order, and Steam asks the player whose game sent the `ticket`. Their game
+## sends the order's number as a "gems_buy" once they've agreed (SteamStore).
+func _gems_start(peer: int, fields: Dictionary) -> void:
+	var record: Dictionary = by_peer.get(peer, {})
+	if record.is_empty():
+		return
+	var reply: Dictionary = await api.request("purchase_start", {"account_id": record["account_id"],
+		"store": str(fields.get("store", "")).left(16), "product": str(fields.get("product", "")).left(32),
+		"ticket": str(fields.get("ticket", "")).left(4096)})
+	if by_peer.get(peer) == record:
+		_answer(peer, "gems_start", {"error": reply["error"]} if reply.has("error") else {"order": str(reply.get("order", ""))})
+
+
+## Gems bought in a store: `store` and its `proof` go to the Stash API, which asks the store and adds the gems once
 ## (server/src/purchases.js). Also during a raid: they've paid, and the store waits for the answer.
 func _gems_buy(peer: int, fields: Dictionary) -> void:
 	var record: Dictionary = by_peer.get(peer, {})
