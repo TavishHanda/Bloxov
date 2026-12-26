@@ -37,7 +37,7 @@ func _initialize() -> void:
 			await process_frame
 		root.get_viewport().get_texture().get_image().save_png(out + id + ".png")
 		print("saved ", out + id + ".png")
-	# (0.41.105) a refund: what the gems bought is locked.
+	# (0.41.109) a refund: what the gems bought is locked.
 	var paid_wallet := Network.main.wallet.duplicate(true)
 	Network.main.wallet.merge({"gems": 0, "owed": 900, "locked": ["skin:vega/polar", "pet:fox"],
 		"owned": ["skin:vega/polar", "gun:ak/wildwood", "pet:fox"]}, true)

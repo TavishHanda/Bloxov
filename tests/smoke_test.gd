@@ -4224,6 +4224,31 @@ func _section_hideout_world() -> void:
 	_check(world.menu_open(), "Tab opens the menu")
 	world._unhandled_input(tab)
 	_check(not world.menu_open(), "Tab again closes it")
+	# Escape (0.41.106, owner: "right now it takes you to the stash screen, which is a big no-no"): the game menu.
+	var esc_key := InputEventAction.new()
+	esc_key.action = "ui_cancel"
+	esc_key.pressed = true
+	_check(world.wants_mouse(), "walking round, the mouse is the game's without a click")
+	world._unhandled_input(esc_key)
+	_check(world.game_menu.visible and not world.menu_open() and walker.locked and not world.wants_mouse(),
+		"Escape opens the game menu, not the stash")
+	for wanted_button in ["Resume", "Options", "MainMenu", "Quit"]:
+		_check(world.game_menu.find_child(wanted_button, true, false) is Button, "the game menu has %s" % wanted_button)
+	world._unhandled_input(tab)
+	_check(world.game_menu.visible and not world.menu_open(), "nothing behind the game menu hears a key")
+	world.game_menu.open_options()
+	world._unhandled_input(esc_key)
+	_check(world.game_menu.visible and not world.game_menu.options_open(), "Escape in its OPTIONS goes back to it")
+	world._unhandled_input(esc_key)
+	_check(not world.game_menu.visible and not walker.locked and world.wants_mouse(), "Escape again closes it, back to walking")
+	world.open_menu()
+	_check(not world.wants_mouse(), "the stash menu has the pointer")
+	world._unhandled_input(esc_key)
+	_check(not world.menu_open() and not world.game_menu.visible, "Escape in the stash closes the stash")
+	world.enter_range()
+	_check(not world.wants_mouse(), "so does the range's gun list")
+	world._unhandled_input(esc_key)
+	_check(not world.in_range() and not walker.locked, "Escape in the gun list leaves the range")
 	# (0.41.55) It fades and slides in and out, but counts as open or closed at once, and only the open one takes clicks.
 	world._menu_shown = 0.0
 	world._place_menu()
@@ -6064,6 +6089,11 @@ func _section_stash_modes() -> void:
 	hideout._press_sign_in("sign_up", false)
 	_check(hideout._signin_page == "sign_up" and hideout._signin_note.text.contains("don't match") and Network.main.mode == Network.Mode.OFFLINE,
 		"creating an account asks for the password twice; a mismatch is caught before anything is sent")
+	PhoneApp.forced_note = "web"
+	hideout._show_signin_page("sign_up")
+	_check(hideout._signin_box.get_children().any(func(c: Node) -> bool: return c is Label and c.text == PhoneApp.separate_note()),
+		"signing up on a phone says its accounts are separate")
+	PhoneApp.forced_note = ""
 	(hideout.signin_panel.find_child("Back", true, false) as Button).pressed.emit()
 	await process_frame
 	# The signed-in page has CHANGE USERNAME (0.36.27); empty boxes are caught before anything is sent.
@@ -10215,7 +10245,7 @@ func _section_riptide() -> void:
 		RaidMap._scale_ai(cut, _ai_scale_was)
 		var cut_zones: Array = cut.get("zones")
 		_check(int(cut.get("max_alive")) == roundi((spawner.max_alive - 9) * _ai_scale_was) + 9 and int(cut_zones[0].scavs) < int(spawner.zones[0].scavs)
-			and spawner.zones[0].scavs == 5, "playtest: Riptide's AI cut to %d%% (max alive %d)" % [roundi(_ai_scale_was * 100), cut.get("max_alive")])
+			and spawner.zones[0].scavs == 1, "playtest: Riptide's AI cut to %d%% (max alive %d)" % [roundi(_ai_scale_was * 100), cut.get("max_alive")])
 		cut.free()
 	# 0.33.3: 15-minute raids (owner), and the sub bay shut until its power switch is thrown (which opens it)
 	var fake := Node.new()
@@ -10911,7 +10941,7 @@ func _section_old_bloxov() -> void:
 	var zone_spots := {}
 	for m: Node in spawner.get_children():
 		zone_spots[m.get_meta("zone", "")] = zone_spots.get(m.get_meta("zone", ""), 0) + 1
-	_check(zone_names.has("PoliceBank") and zone_names.has("SouthEast") and start_ai >= 15 and start_ai <= 30
+	_check(zone_names.has("Bank") and zone_names.has("Police") and zone_names.has("SouthEast") and start_ai >= 15 and start_ai <= 30
 		and spawner.roamers == 2 and spawner.max_alive >= 30,
 		"Scavs 2.0: the map has AI zones (%s), %d AI at the start, 2 roamers" % [zone_names, start_ai])
 	_check(spawner.zones.all(func(z: Dictionary) -> bool: return zone_spots.get(z.name, 0) > int(z.scavs) + int(z.raiders)),
@@ -11305,6 +11335,17 @@ func _section_old_bloxov() -> void:
 	var zoned := ai.filter(func(e: Node) -> bool: return (e as Scav).home_radius > 0.0 and not (e as Scav).holds_position)
 	_check(ai.size() == start_ai + spawner.snipers + 4 and zoned.size() == start_ai - spawner.roamers + 4 and snipers.size() == 2,
 		"the raid starts with %d AI, %d of them in zones, plus 2 snipers and the boss with 3 guards (%d, %d, %d)" % [start_ai, start_ai - spawner.roamers, ai.size(), zoned.size(), snipers.size()])
+	# (0.41.105, owner: the city's enemies were "always grouped up together") At the start nobody stands by another group,
+	# and the city is home to at most 10 of them: Bon's four, three Raiders, three scavs (roamers and snipers go anywhere).
+	var bunched: Array[String] = []
+	var in_city := 0
+	for e: Scav in ai:
+		in_city += 1 if e.home_radius > 0.0 and not e.holds_position and Vector2(e.home_center.x + 80.0, e.home_center.z + 70.0).length() < 85.0 else 0
+		for other: Scav in ai:
+			var group: Scav = e.leader if e.leader != null else e
+			if other != group and other.leader != group and e.global_position.distance_to(other.global_position) < 18.0:
+				bunched.append("%s by %s" % [e.body_name, other.body_name])
+	_check(bunched.is_empty() and in_city <= 10, "the enemies start spread out (%d of %d in the city, bunched %s)" % [in_city, ai.size(), bunched])
 	var the_boss: Scav = spawner.boss_spawned
 	var guards := ai.filter(func(e: Node) -> bool: return (e as Scav).leader == the_boss and the_boss != null)
 	_check(the_boss != null and the_boss.net_kind == 3 and guards.size() == 3 and spawner.boss.zone == "TownHall"
@@ -14556,6 +14597,18 @@ func _section_zones() -> void:
 		spawner.tick(1.0)
 	_check(in_zone.call(hot).size() >= 7 and in_zone.call(quiet).size() == 1 and spawner.raiders_spawned == 2,
 		"later arrivals (scavs and the 0:30 Raider) all go to the hot zone (hot %d, quiet %d)" % [in_zone.call(hot).size(), in_zone.call(quiet).size()])
+	# 0.41.105 (owner: "always grouped up together"): a new one takes the spot with room round it, and the zones share out.
+	var near_spot := Marker3D.new()
+	var far_spot := Marker3D.new()
+	near_spot.position = quiet.center + Vector3(0, 0, 4)
+	far_spot.position = quiet.center + Vector3(0, 0, 60)
+	spawner.add_child(near_spot)
+	spawner.add_child(far_spot)
+	_check(spawner._spread_out([near_spot, far_spot]) == [far_spot] and spawner._spread_out([near_spot]) == [near_spot],
+		"an enemy comes in away from the others when it can, and still comes in when it can't")
+	near_spot.free()
+	far_spot.free()
+	_check(spawner._pull(hot) < float(hot.trickle) / 5.0, "a zone that already got its share gets fewer of the later ones")
 	# 0.12.23 (owner): a zone's AI start inside its buildings about half the time (indoor_chance).
 	var indoor := Marker3D.new()
 	indoor.position = quiet.center + Vector3(0, 0, 8)
@@ -14563,6 +14616,9 @@ func _section_zones() -> void:
 	indoor.set_meta("indoor", true)
 	spawner.add_child(indoor)
 	var landed := func(chance: float) -> bool:
+		for e: Scav in in_zone.call(quiet):   # (nobody in the way: a crowded zone takes the roomier kind, 0.41.105)
+			e.remove_from_group("enemies")
+			e.queue_free()
 		spawner.indoor_chance = chance
 		spawner._spawn(spawner.enemy_scene, quiet, false)
 		var newest := get_nodes_in_group("enemies").back() as Scav
@@ -17823,6 +17879,35 @@ func _phone_purchases(server: Net, client: Net, fake: FakeStash, account: String
 		return listed.contains("%s: %d," % [PhoneStore.product_id(pack[0]), pack[0]]) or listed.contains("%s: %d }" % [PhoneStore.product_id(pack[0]), pack[0]])),
 		"the server sells the same gem packs as the shop shows")
 	_check(not PhoneStore.ON and PhoneStore.instance == null, "nothing is sold in the phone apps yet")
+	# The Android app never sells anything (the owner's rule, docs/STORE_RULES.md).
+	PhoneStore.forced_android = true
+	var android_menu := ShopStandIn.new()
+	root.add_child(android_menu.purchase)
+	var android_shop := ShopScreen.new(android_menu)
+	root.add_child(android_shop)
+	android_shop.open("gems")
+	_check(not PhoneStore.sells_here() and not (android_shop.find_child("Tab_gems", true, false) as Control).visible
+		and android_shop.tab == "pass" and not (android_shop.find_child("Pack1100", true, false) as Control).is_visible_in_tree(),
+		"the Android app has no GET GEMS, also when something asks for it")
+	_check(WalletRules.SHOP.keys().all(func(id: String) -> bool:
+		return (android_shop.find_child("Card_" + id.replace(":", "_").replace("/", "_"), true, false) != null) == WalletRules.price_of(id).has("tokens")),
+		"and sells only what tokens buy")
+	_check(not (android_shop.find_child("PaidPass", true, false) as Control).visible and not (android_shop.find_child("Tab_stash", true, false) as Control).visible
+		and android_shop.find_child("Tier_paid_1", true, false) == null and android_shop.find_child("Tier_free_1", true, false) != null
+		and not (android_shop.find_child("Gems", true, false) as Control).is_visible_in_tree(), "no paid pass, stash space or gem count there, but the free pass")
+	# Players on a phone hear that the phone app is its own game before they buy.
+	_check(PhoneApp.separate_note() == "", "computers don't hear about the phone app's accounts")
+	for where: String in ["app", "web"]:
+		PhoneApp.forced_note = where
+		android_menu.purchase.ask({"name": "X", "price": 1, "have": 2, "currency": "token"}, Callable())
+		_check(PhoneApp.separate_note().contains("separate game") and android_menu.purchase.find_child("Separate", true, false) != null,
+			"on a phone (%s) the purchase card says the phone version is separate" % where)
+	PhoneApp.forced_note = ""
+	android_shop.queue_free()
+	android_menu.purchase.queue_free()
+	android_menu.free()
+	PhoneStore.forced_android = false
+	_check(PhoneStore.sells_here(), "everywhere else keeps it")
 	var was := Network.main
 	Network.main = client
 	var google := GooglePlayStandIn.new()

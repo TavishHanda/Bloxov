@@ -103,7 +103,7 @@ jobs:
           retention-days: 3
           compression-level: 0
 
-  # The file Google Play takes, with Google's purchases in it. Signed with a key made for this run, so it can't be uploaded.
+  # The file Google Play takes. Signed with a key made for this run, so it can't be uploaded.
   android-store:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -142,10 +142,15 @@ jobs:
           tools/build_phone.sh aab 2>&1 | tail -40
           aab=$(ls build/android/*.aab)
           jarsigner -verify "$aab" | head -3
-          # Google's plugin, its Billing Library and the store's own app id must be in it.
-          unzip -p "$aab" 'base/dex/*.dex' | grep -aq GodotGooglePlayBilling
-          unzip -p "$aab" base/manifest/AndroidManifest.xml | grep -aq com.android.vending.BILLING
-          unzip -p "$aab" base/manifest/AndroidManifest.xml | grep -aq com.bloxov.game
+          unzip -p "$aab" base/manifest/AndroidManifest.xml > /tmp/manifest
+          unzip -p "$aab" 'base/dex/*.dex' > /tmp/dex
+          grep -aq com.bloxov.game /tmp/manifest
+          grep -aq org/godotengine /tmp/dex
+          # Nothing may be sold on Google Play (docs/STORE_RULES.md): no purchases in the file at all.
+          if grep -aq com.android.vending.BILLING /tmp/manifest || grep -aqE 'GodotGooglePlayBilling|com/android/billingclient' /tmp/dex; then
+            echo "Google's purchases are in the Android app" >&2
+            exit 1
+          fi
 
   android:
     needs: export

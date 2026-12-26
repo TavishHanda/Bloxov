@@ -350,6 +350,9 @@ func refresh() -> void:
 	for child in _skins.get_children():
 		child.queue_free()
 	for option: String in Characters.SKINS[showing]:
+		if not PhoneStore.sells_here() and WalletRules.skin_locked(showing, option, Characters.owned_skins()) \
+				and WalletRules.price_of(WalletRules.skin_id(showing, option)).has("gems"):
+			continue   # (nobody can get gems there: the Android app)
 		# (0.40.32) A tile with the skin's picture, edged and tinted in its rarity's colour (the owner liked the
 		# colours), a lock on shop skins you don't own. Pressing a locked one tries it on.
 		var b := Button.new()

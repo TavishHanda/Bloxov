@@ -36,6 +36,8 @@ or `server/migrations/0003_wallet.sql`. The owner's plan: project file `money/pl
 store in `server/src/purchases.js`; `Purchases.credit` gives the gems once per purchase, whichever store it was.
 
 ## Phone purchases (built 2026-12, switched off)
+- **iPhone only.** The owner (2026-12-26) sells nothing on Google Play (`docs/STORE_RULES.md`, "The owner's store decisions"). The
+  Google part below is built but stays out: `PhoneStore.ANDROID_SALES`, `PLAY_BILLING=1` in the build, `GOOGLE_PLAY_SERVICE_ACCOUNT` on the server.
 - **How it goes:** `PhoneStore` (`scripts/phone_store.gd`, on the root in store builds) opens the store's own sheet, then sends the
   store's proof with `Network.account("gems_buy", {store, proof})`. The Stash API checks it (`server/src/purchases.js`: Apple's
   signature against Apple's root certificate; Google's token by asking Google) and adds the gems once per purchase (table
@@ -51,7 +53,7 @@ store in `server/src/purchases.js`; `Purchases.credit` gives the gems once per p
   never touched. Somebody who is playing hears of a refund with their next wallet change (a raid's pass XP) or sign-in.
 - Test purchases (Apple's sandbox and TestFlight, Google's licence testers) give real gems and are marked `test`: Apple's
   reviewers buy that way on the live server.
-- **To switch on:** the products in both stores, the settings at the top of `purchases.js` on the phone server, `PhoneStore.ON`.
+- **To switch on (iPhone):** the products in the App Store, the settings at the top of `purchases.js` on the phone server, `PhoneStore.ON`.
 
 ## Steam purchases (built 2026-12, switched off)
 - **How it goes** (Steam's docs: partner.steamgames.com/doc/features/microtransactions/implementation): `SteamStore`
