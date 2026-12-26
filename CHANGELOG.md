@@ -7,7 +7,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.41.94 (Hands free)
+## 0.41.100 (Hands free)
 The owner (2026-12-26): "get rid of the click to look around feature completely" on Steam, "minimize it as much as possible in
 the browser", and on Escape opening the stash: "a big no-no", it should be "like options, quit the game". No net version change.
 - **No more clicking to look around.** On a computer the game takes the mouse by itself: walking into the hideout, starting a raid,
@@ -18,6 +18,15 @@ the browser", and on Escape opening the stash: "a big no-no", it should be "like
   RESUME and OPTIONS (there's no main screen there, and a page can't close itself). The stash stays on Tab.
 - **Escape closes what's open first:** the stash and the shooting range's gun list too, which ignored it before.
 - MAIN MENU and QUIT GAME save first, and leave the online server.
+
+## 0.41.95 (Me and my shadow)
+The owner (2026-12-26): "give the player a shadow as well". Looks only. No net version change.
+- **You cast a shadow in raids** (`scripts/own_shadow.gd`): your character with its armor, helmet, backpack and the gun you hold,
+  doing what you do (crouching, prone, leaning, running, reloading, healing). Its feet land with your own steps.
+- Other players could already see your shadow; now you can too. Low graphics has no sun shadows, so none there.
+- It doesn't darken your own gun and hands when the sun is behind you (`assets/own_shadow.gdshader`).
+- Cost, measured at one sunny spot on each map: 11 or 12 more draw calls on top of about 240 to 300, and 0.2 ms or less of work a frame.
+- The free camera no longer plays your going-down and getting-up sounds twice.
 
 ## 0.41.93 (Steam Wallet)
 The owner (2026-12-26): gems are on sale on Steam at launch. This is the buying part, built and **switched off** until Bloxov's own
