@@ -18,6 +18,12 @@ which only the Steam version does).
 - **Switched on from the server** (`STEAM_GEMS`): off, test (Steam's sandbox, test accounts only) or on, without a new version.
 - What the phone and Steam stores share is now in `scripts/gem_store.gd`.
 
+## 0.41.89 (Travel light)
+The owner (2026-12-26) got "Something went wrong" from Google's Search Console when testing bloxov.com. The website only; the
+game itself is unchanged. No net version change.
+- **A browser that can't run the game no longer downloads it.** Google's crawler is one: it only gets a message, but the page
+  still fetched 20 MB of the game behind it, which is likely too slow for Google's quick test. Players' loading is the same.
+
 ## 0.41.88 (Testers wanted)
 For the phone release. Google lets a new developer release an app only after 12 people have tested it for 14 days in a row. The
 owner (2026-12-26) said yes to asking the game's own players. **Hidden for now:** nobody sees it until the test exists. No net
