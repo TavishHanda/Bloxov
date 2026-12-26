@@ -14,6 +14,15 @@ The website only; the game itself is unchanged. No net version change.
   TRY AGAIN button. Google sees the same card as players, because it isn't sent the game's files.
 - A browser without WebGL gets the same card with what to change. The painted title no longer shows through behind it.
 
+## 0.41.95 (Me and my shadow)
+The owner (2026-12-26): "give the player a shadow as well". Looks only. No net version change.
+- **You cast a shadow in raids** (`scripts/own_shadow.gd`): your character with its armor, helmet, backpack and the gun you hold,
+  doing what you do (crouching, prone, leaning, running, reloading, healing). Its feet land with your own steps.
+- Other players could already see your shadow; now you can too. Low graphics has no sun shadows, so none there.
+- It doesn't darken your own gun and hands when the sun is behind you (`assets/own_shadow.gdshader`).
+- Cost, measured at one sunny spot on each map: 11 or 12 more draw calls on top of about 240 to 300, and 0.2 ms or less of work a frame.
+- The free camera no longer plays your going-down and getting-up sounds twice.
+
 ## 0.41.93 (Steam Wallet)
 The owner (2026-12-26): gems are on sale on Steam at launch. This is the buying part, built and **switched off** until Bloxov's own
 Steam app exists and it has been tried there. Nothing players see changed. No net version change (one new thing to ask the server,
