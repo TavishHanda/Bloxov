@@ -12,6 +12,8 @@ extends RefCounted
 ## THE ONE NUMBER TO CHANGE when the Steam app exists: Bloxov's Steam app id. 480 is Valve's free test app
 ## ("Spacewar"), for building and testing before the $100 fee is paid. (The server's check reads STEAM_APP_ID.)
 const APP_ID := 480
+## Valve's test app: no gems are sold in it (SteamStore).
+const TEST_APP := 480
 ## The name the server's ticket check expects (server/src/api.js STEAM_IDENTITY).
 const TICKET_IDENTITY := "bloxov"
 ## The PvE save's name in Steam Cloud.
@@ -83,6 +85,12 @@ static func web_ticket() -> String:
 	if int(reply.get("result", 0)) != 1:   # (1 = k_EResultOK)
 		return ""
 	return ticket_hex(reply["buffer"])
+
+
+## Steam can draw over the game (its overlay asks before a purchase; a player can switch it off).
+static func overlay_on() -> bool:
+	var steam := _steam()
+	return steam != null and bool(steam.call("isOverlayEnabled"))
 
 
 ## Ticket bytes as the hex text Steam's Web API takes. (GodotSteam hands them over as bytes or as an int array.)

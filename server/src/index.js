@@ -5,7 +5,7 @@
 // Settings (environment): DATABASE_URL (Heroku Postgres sets it), DATABASE_SSL=off and STASH_API_HOST (deploy/), STASH_API_TOKEN (shared with the game server;
 // server/start.sh makes a random one per boot when unset), STASH_API_PORT (default 9091), and for Steam sign-in
 // STEAM_WEB_API_KEY + STEAM_APP_ID (the Steam app's publisher key and id; both unset = Steam sign-in off).
-// Gem sales in the phone apps have their own settings: purchases.js.
+// Gem sales (phone apps, Steam) have their own settings: purchases.js.
 
 const http = require('node:http');
 const fs = require('node:fs');
@@ -33,6 +33,7 @@ const ROUTES = {
   '/v1/wallet': 'wallet',
   '/v1/wallet_apply': 'walletApply',
   '/v1/purchase': 'purchase',
+  '/v1/purchase_start': 'purchaseStart',
   '/v1/release': 'release',
   '/v1/beat': 'beat',
   '/v1/servers': 'servers',
@@ -126,7 +127,7 @@ async function main() {
   const steam = steamFromEnvironment();
   if (!steam) console.log('stash-api: Steam sign-in is off (no STEAM_WEB_API_KEY / STEAM_APP_ID)');
   const stores = storesFromEnvironment();
-  if (Object.keys(stores).length) console.log(`stash-api: gems are sold through ${Object.keys(stores).join(' and ')}`);
+  if (Object.keys(stores).length) console.log(`stash-api: gems are sold through ${Object.keys(stores).join(' and ')}${stores.steam && stores.steam.test ? ' (Steam: test sales only)' : ''}`);
   const api = new StashApi(pool, { steam, stores });
   const port = Number(process.env.STASH_API_PORT || 9091);
   const host = process.env.STASH_API_HOST || '127.0.0.1'; // (deploy/: a private network of containers)
@@ -142,6 +143,11 @@ async function main() {
     }).catch((err) => console.error(`stash-api: refund check failed: ${err.message}`));
     setTimeout(refunds, 120000);
     setInterval(refunds, 6 * 3600 * 1000);
+    const orders = () => api.purchases.sweepOrders().then((r) => {
+      if (r.finished) console.log(`stash-api: finished ${r.finished} orders whose game had gone`);
+    }).catch((err) => console.error(`stash-api: open orders not checked: ${err.message}`));
+    setTimeout(orders, 30000);
+    setInterval(orders, 5 * 60 * 1000);
   }
   process.on('SIGTERM', () => pool.end().finally(() => process.exit(0)));
 }

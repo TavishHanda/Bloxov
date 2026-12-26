@@ -8,7 +8,7 @@ extends Control
 
 ## Real-money gem packs are shown on GET GEMS but can't be bought until purchases exist (store rules: docs/STORE_RULES.md
 ## §5; Steam / Xsolla, docs/context/WALLET.md). Flip when they go on sale (and wire the purchase). The phone apps have
-## their own switch: PhoneStore.ON.
+## their own switch: PhoneStore.ON. The Steam version sells once the server says so: SteamStore.
 const GEM_PACKS_ON := false
 const TABS := ["pass", "skins", "guns", "pets", "gems", "stash"]
 ## Tiers shown at once on the pass (the arrows page through the rest).
@@ -48,7 +48,9 @@ var _cover_text: Label
 var _buying := ""
 var _offered := {}
 var _stash_offer := {}
-## Gems -> its button, where the phone's store sells them.
+## NOT ON SALE YET, while that's so.
+var _gems_soon: Label
+## Gems -> its button, where there is a store (GemStore).
 var _pack_buttons := {}
 
 
@@ -136,9 +138,9 @@ func _init(menu: Node) -> void:
 			hideout.open_signin())
 	center.add_child(sign_in)
 	Network.main.account_result.connect(_on_result)
-	if PhoneStore.instance != null:
-		PhoneStore.instance.packs_changed.connect(refresh)
-		PhoneStore.instance.finished.connect(_on_gems_bought)
+	if GemStore.instance != null:
+		GemStore.instance.packs_changed.connect(refresh)
+		GemStore.instance.finished.connect(_on_gems_bought)
 	show_tab("pass")
 
 
@@ -323,12 +325,12 @@ func _build_gems() -> Control:
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(gap)
-	if not _selling_gems():
-		var soon := UiKit.note("NOT ON SALE YET" if OS.has_feature("mobile") else "ON SALE WITH THE STEAM RELEASE", HudStyle.HAZARD)
-		soon.name = "GemsSoon"
-		soon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		soon.add_theme_stylebox_override("normal", UiKit.box(Color(0, 0, 0, 0.55), Color.BLACK, 2, 2, 10))
-		head.add_child(soon)
+	_gems_soon = UiKit.note("NOT ON SALE YET" if OS.has_feature("mobile") or GemStore.instance is SteamStore else "ON SALE WITH THE STEAM RELEASE", HudStyle.HAZARD)
+	_gems_soon.name = "GemsSoon"
+	_gems_soon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_gems_soon.add_theme_stylebox_override("normal", UiKit.box(Color(0, 0, 0, 0.55), Color.BLACK, 2, 2, 10))
+	_gems_soon.visible = not _selling_gems()
+	head.add_child(_gems_soon)
 	var packs := HBoxContainer.new()
 	packs.name = "Packs"
 	packs.add_theme_constant_override("separation", 12)
@@ -376,12 +378,13 @@ func _build_gems() -> Control:
 		var price := UiKit.icon_button(WalletRules.price_text(int(pack[1])), "", UiKit.GEM_BRIGHT, 30)
 		price.name = "Pack%d" % gems
 		price.disabled = not GEM_PACKS_ON
-		if PhoneStore.instance != null:
+		if GemStore.instance != null:
 			price.pressed.connect(_buy_gems.bind(gems))
 			_pack_buttons[gems] = price
 		var waiting := UiKit.box(UiKit.GEM_FACE.darkened(0.2), Color.BLACK, 2, 4)
 		price.add_theme_stylebox_override("disabled", waiting)
-		price.tooltip_text = "" if _selling_gems() else "Not on sale yet" if OS.has_feature("mobile") else "Not on sale yet: gem packs go on sale with the Steam release"
+		if not _selling_gems():
+			price.tooltip_text = "Not on sale yet" if OS.has_feature("mobile") else "Not on sale yet: gem packs go on sale with the Steam release"
 		lines.add_child(price)
 	box.add_child(UiKit.note("GEMS NEVER TURN INTO MONEY OR TOKENS. EVERYTHING THEY BUY SHOWS ITS PRICE FIRST. NOTHING RANDOM IS SOLD.", Color("cbbfe6"), true))
 	_test = Button.new()
@@ -535,20 +538,22 @@ func _say(text: String, good := false) -> void:
 
 
 static func _selling_gems() -> bool:
-	return GEM_PACKS_ON or PhoneStore.instance != null
+	return GEM_PACKS_ON or (GemStore.instance != null and GemStore.instance.on_sale())
 
 
-## A gem pack in the phone app: the phone's store asks and takes the money, our card says when the gems are here.
+## A gem pack: the phone's store, or Steam, asks and takes the money, our card says when the gems are here.
 func _buy_gems(gems: int) -> void:
-	var product := PhoneStore.product_id(gems)
-	if _buying != "" or not PhoneStore.instance.ready_to_buy():
+	var product := GemStore.product_id(gems)
+	if _buying != "" or not GemStore.instance.ready_to_buy():
 		return
 	_offered = {"name": "%s GEMS" % _thousands(gems), "icon": "gem", "currency": "gem", "gems": gems,
-		"paid": PhoneStore.instance.prices.get(product, "")}
+		"paid": GemStore.instance.prices.get(product, "")}
+	if GemStore.instance is SteamStore:
+		_offered["asking"] = "Steam is asking you to confirm. If you don't see its window, press Shift+Tab"
 	_buying = "gems_buy"
 	_card().item = _offered
 	_card().waiting()
-	PhoneStore.instance.buy(product)
+	GemStore.instance.buy(product)
 
 
 func _on_gems_bought(gems: int, error: String) -> void:
@@ -578,6 +583,18 @@ static func _error_text(code: String) -> String:
 			return "That was bought for another account. Sign in to it and the gems arrive"
 		"refunded":
 			return "That purchase was refunded, so it gives no gems"
+		"not_paid":
+			return "Steam didn't take the payment, so nothing was bought"
+		"steam_open_order":
+			return "Steam is still waiting for your answer to another purchase. Press Shift+Tab to see it"
+		"steam_refused":
+			return "Steam couldn't start that purchase. Try again in a bit"
+		"no_overlay":
+			return "Steam asks you to confirm in its overlay, which is off or still starting. Switch it on in Steam's settings (In Game), start Bloxov from Steam and try again"
+		"no_steam", "bad_steam", "steam_off":
+			return "Steam isn't answering. Is it running and online?"
+		"store_off":
+			return "Gems aren't on sale right now"
 		"bad_purchase":
 			return "The store couldn't confirm that purchase"
 		"not_enough":
@@ -649,10 +666,13 @@ func refresh() -> void:
 	_strip.set_meta("tier", tier)
 	_strip.set_meta("into", into)
 	_strip.queue_redraw()
+	_gems_soon.visible = not _selling_gems()
 	for gems: int in _pack_buttons:
 		var button: Button = _pack_buttons[gems]
-		button.disabled = not PhoneStore.instance.ready_to_buy()
-		var price: String = PhoneStore.instance.prices.get(PhoneStore.product_id(gems), "")
+		button.disabled = not GemStore.instance.ready_to_buy()
+		if _selling_gems():
+			button.tooltip_text = ""
+		var price: String = GemStore.instance.prices.get(GemStore.product_id(gems), "")
 		if price != "":   # (in the player's own money)
 			UiKit.set_text(button, price)
 	_fill_shop(_shop, wallet, "char", 6)

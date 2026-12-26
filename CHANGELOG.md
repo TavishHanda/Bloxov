@@ -7,6 +7,17 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.41.90 (Steam Wallet)
+The owner (2026-12-26): gems are on sale on Steam at launch. This is the buying part, built and **switched off** until Bloxov's own
+Steam app exists and it has been tried there. Nothing players see changed. No net version change (one new thing to ask the server,
+which only the Steam version does).
+- **Gems through Steam** (`scripts/steam_store.gd`): press a pack, Steam asks in its own window, and our card says when the gems are in.
+  The packs and prices are the ones the shop already shows.
+- **The server opens and finishes every order** (`server/src/purchases.js`, migration 0006). One you agreed to is finished even if the
+  game closes right after, and each gives its gems once. Refunds and disputes take the gems back, as on phones.
+- **Switched on from the server** (`STEAM_GEMS`): off, test (Steam's sandbox, test accounts only) or on, without a new version.
+- What the phone and Steam stores share is now in `scripts/gem_store.gd`.
+
 ## 0.41.88 (Testers wanted)
 For the phone release. Google lets a new developer release an app only after 12 people have tested it for 14 days in a row. The
 owner (2026-12-26) said yes to asking the game's own players. **Hidden for now:** nobody sees it until the test exists. No net

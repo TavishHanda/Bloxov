@@ -27,9 +27,13 @@ or `server/migrations/0003_wallet.sql`. The owner's plan: project file `money/pl
   accounts press TEST on the SHOP for free gems and tokens. Unset = nobody.
 
 ## Not built yet
-- Real gem sales: Steam Microtransactions (needs Bloxov's own Steam app, after the fee), Xsolla on the web (owner chose
-  it 2026-12-08: it's the merchant of record and handles sales tax). Each goes in as a server-checked purchase like the
-  phone ones below (a store class in `server/src/purchases.js`, with `check` and `refunded`).
+- Xsolla on the web (owner chose it 2026-12-08: it's the merchant of record and handles sales tax). It goes in as a
+  server-checked purchase like the ones below (a store class in `server/src/purchases.js`, with `check` and `refunded`).
+
+## Real purchases, every store
+`GemStore` (`scripts/gem_store.gd`) is what the stores share in the game: a proof is sent until the server has dealt with it.
+`PhoneStore` and `SteamStore` extend it, and `GemStore.instance` is the one this game has. The server's side is one class per
+store in `server/src/purchases.js`; `Purchases.credit` gives the gems once per purchase, whichever store it was.
 
 ## Phone purchases (built 2026-12, switched off)
 - **How it goes:** `PhoneStore` (`scripts/phone_store.gd`, on the root in store builds) opens the store's own sheet, then sends the
@@ -44,6 +48,24 @@ or `server/migrations/0003_wallet.sql`. The owner's plan: project file `money/pl
 - Test purchases (Apple's sandbox and TestFlight, Google's licence testers) give real gems and are marked `test`: Apple's
   reviewers buy that way on the live server.
 - **To switch on:** the products in both stores, the settings at the top of `purchases.js` on the phone server, `PhoneStore.ON`.
+
+## Steam purchases (built 2026-12, switched off)
+- **How it goes** (Steam's docs: partner.steamgames.com/doc/features/microtransactions/implementation): `SteamStore`
+  (`scripts/steam_store.gd`) sends `Network.account("gems_start", {store, product, ticket})`. The Stash API checks the ticket (whose
+  Steam this game runs on), keeps an order in `steam_orders` and opens it with Steam (`InitTxn`). Steam asks the player in its overlay
+  and tells the game, which sends the order's number as `gems_buy`; the server has Steam take the money (`FinalizeTxn`), then adds the
+  gems. The game's word for it is never believed: an order Steam hasn't been paid for gives nothing.
+- An order the player agreed to is finished by the server within minutes if the game closes first (`sweepOrders`, every 5 minutes).
+- **Prices** are `WalletRules.GEM_PACKS` in US dollars (`STEAM_PRICES`; the smoke test compares them). Steam turns them into the
+  player's own money as it's paid. Steam recommends own prices per currency: not done, the owner decides.
+- **Refunds and disputes** come from Steam's report every 6 hours and take the gems back, by the same rule as the phones.
+- **The switch is the server's `STEAM_GEMS`** (Heroku config var; `.env` on our own host): empty = off, `test` = Steam's sandbox, where
+  no money moves, and only the accounts in `BLOXOV_TEST_WALLET` can buy (the gems are real gems), `on` = real sales. It is sent
+  with the wallet (`selling`), so it needs no new version of the game. Valve's test app (480) never sells.
+- **To switch on**, once Bloxov's app id exists: 1. the id in `SteamBuild.APP_ID`, and a build of that on Steam. 2. On the server
+  `STEAM_APP_ID`, `STEAM_WEB_API_KEY` (a publisher key allowed to do microtransactions) and `STEAM_GEMS=test`. 3. Buy a pack in the
+  Steam build with a test account, say no once, and close the game once right after agreeing. 4. `STEAM_GEMS=on`.
+- Never tried against the real Steam: everything so far is against stand-ins.
 
 ## Skins (0.40.14)
 - Rarity and prices in `WalletRules.RARITY`, the shop in `WalletRules.SHOP` (id `skin:<character>/<skin>`). The first
