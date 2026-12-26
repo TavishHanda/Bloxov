@@ -3781,7 +3781,7 @@ def open_ground():
 
 # Zones: (name, u, v, y, radius, scavs, raiders, trickle, height). height: how far up or down from y the zone reaches (0 =
 # any): The Works lie under Volt's coaster and tower, so his zone stops at the ground and theirs under it.
-# (0.41.96, owner: enemies "always grouped up together") Later arrivals go more to the zones with several buildings and
+# (0.41.99, owner: enemies "always grouped up together") Later arrivals go more to the zones with several buildings and
 # less to those with one (the Midway's three or four all sat in the Prize Shop), and some to the east lawn's two
 # huts, which nobody ever held. The totals are the same.
 AI_ZONES = [

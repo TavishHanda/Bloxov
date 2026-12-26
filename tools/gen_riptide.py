@@ -2935,7 +2935,7 @@ def lab_props():
 # Zones (name, x, y, z, radius, scavs, raiders, trickle): few on the shore, more on the ship, the bosses below.
 # (0.35.34, owner: three bosses. Fore and Aft are Ace's and Orbit's patrols in the lower hull, the pump room end and the
 # engine room end; nothing else starts there. The hold keeps 2 scavs, was 4, as the bosses' crews moved in.)
-# (0.41.96, owner: enemies "always grouped up together") The Landing and the ship's deck are split into parts, so their AI
+# (0.41.99, owner: enemies "always grouped up together") The Landing and the ship's deck are split into parts, so their AI
 # patrol apart instead of meeting at the same loot. Same numbers as before: 5 on the shore, 4 on the deck.
 AI_ZONES = [("Landing North", -105.0, SHORE, -95.0, 42.0, 1, 0, 0.25), ("Landing", -95.0, SHORE, -8.0, 48.0, 2, 0, 0.3),
             ("Landing South", -82.0, SHORE, 92.0, 50.0, 2, 0, 0.25),
