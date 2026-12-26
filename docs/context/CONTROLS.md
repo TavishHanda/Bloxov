@@ -8,7 +8,7 @@ Moved out of `CLAUDE.md` on 2026-11-13. Read before adding or changing any contr
   button or a spot in the ITEM wheel. The hideout walk has its own (`scripts/hideout_touch.gd`, 0.29.10).
   In the inventory, an item held still and let go opens its right-click menu (0.40.56, `loot_ui.gd`).
   `tools/touch_view.gd` takes screenshots.
-- **The mouse** (0.41.102, `scripts/mouse_grab.gd`, its header has the browser's rules): never ask for a click to look round.
+- **The mouse** (0.41.106, `scripts/mouse_grab.gd`, its header has the browser's rules): never ask for a click to look round.
   The hideout and the raid's HUD each say when the game should have the mouse (`wants_mouse`) and MouseGrab takes it. A new
   screen over the hideout must make `HideoutWorld.wants_mouse` false while it's up, or its pointer is taken away.
 - **Escape** closes what's open first. With nothing open: in the hideout the game menu (`scripts/game_menu.gd`: resume,

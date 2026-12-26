@@ -89,7 +89,13 @@ extends CharacterBody3D
 @export var exhausted_recover_at := 25.0
 
 @export_group("Footsteps")
-## Meters between footsteps.
+## Meters per step you see and hear: the camera dip, the gun's swing and your own footstep all run on this
+## (PlayerMovement.step_phase). 0.41.104, owner: the sound ran twice as fast as the gun, "like you're running so fast".
+@export var walk_step := 1.9
+@export var sprint_step := 2.35
+@export var crouch_step := 1.6
+@export var prone_step := 1.0
+## Meters between the footsteps others and the AI pick up (not the ones you hear yourself).
 @export var walk_stride := 1.5
 @export var sprint_stride := 1.9
 @export var crouch_stride := 1.1
