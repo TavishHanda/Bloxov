@@ -7,6 +7,22 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.41.105 (Elbow room)
+The owner (2026-12-26): "spread out the enemies a little bit more ... especially in the city ... it just feels like they're always
+grouped up together". Same number of enemies, same strength, same fighting; only where they start and patrol. The server picks
+the spots, so no net version change.
+- **Why they bunched up:** each one took a random free spot, often the room next to another's, and the city's four scavs all
+  shared one big patrol area with the same loot in it.
+- **All maps:** an enemy now comes in at least 35 m from every other one when a spot allows it, otherwise at the spot with the
+  most room (`EnemySpawner.SPREAD`). Later arrivals share out over the areas (`_pull`) instead of piling into one by luck.
+- **Frontlines:** the city is split into three scav areas, the bank and the police station have a Raider each, and two of the
+  city's enemies start elsewhere: a scav at the church and a Raider at the depot. The woods are two areas (`AI_ZONE_PARTS` in the generator).
+- **Riptide:** the shore is three areas and the ship's deck two, with the same totals.
+- **The Park:** fewer later scavs in the Prize Shop and the Haunted House, more where there are several buildings, and some at the
+  east lawn's two huts, which nobody used to hold. Volt and his people are as they were.
+- Measured over six raids a map: within 20 m of another group on Frontlines, 35% before and 0% now at the start, 45% and 29% after
+  four minutes; in the city 57% and 21% after four minutes.
+
 ## 0.41.104 (In step)
 The owner (2026-12-26): the footsteps made it sound "like you're running so fast", and didn't match the gun moving.
 No net version change. How fast you move is unchanged.
