@@ -607,6 +607,7 @@ func close_menu() -> void:
 	if TabLock.state() != "owner":
 		return
 	_menu_up = false
+	menu.end_tour()
 	menu.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED   # (fading out: nothing on it takes a click)
 	_hud.visible = true
 	walker.locked = false

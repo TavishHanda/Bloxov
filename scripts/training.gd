@@ -2,10 +2,11 @@ class_name Training
 extends Node
 ## The practice raid (0.41.68, owner: "the tutorial is not enough for someone who doesn't play extraction shooters or
 ## games at all"). A real raid scene on a small yard (TrainingYard), one thing at a time, each done for real: look,
-## walk, run, climb, crouch, search, take, shoot, aim, reload, fight, heal, search a body, read the map, get out. Every
+## walk, run, climb, crouch, search, take, shoot, aim, reload, fight, heal, read the map, get out. Every
 ## place is behind a gate that opens when the step before it is done.
 ## Nothing in here counts: you bring nothing, keep nothing, nothing is saved but "training done", and you can't die
 ## (FLOOR). It can't get stuck either: whatever a step needs is given back if it's gone (_keep_supplied).
+## The whole tutorial, this and the hideout after it, has to stay under 5 minutes (owner, 2026-12-26): keep words few.
 ## It runs while RaidMap.training is on (Hideout.start_training) and ends in the hideout, on the tutorial's next card.
 
 const HIDEOUT_SCENE := "res://scenes/hideout_world.tscn"
@@ -23,8 +24,8 @@ const CRATE_LOOT := [["backpack_medium", 1], ["ak", 1], ["rifle_ammo", 60], ["ba
 ## Words: {keys} as in Tutorial.keys. "touch"/"touch_hint": the same for the on-screen controls.
 const STEPS: Array[Dictionary] = [
 	{"id": "look", "part": 0, "title": "LOOK AROUND", "caps": ["look"],
-		"text": "Move the mouse to turn your head. Look at the red board on each side until it goes green.",
-		"touch": "Drag your thumb on the right side of the screen. Look at the red board on each side until it goes green.",
+		"text": "Move the mouse. Look at the red board on each side.",
+		"touch": "Drag on the right side of the screen. Look at the red board on each side.",
 		"hint": "The boards are on the walls, one to your left and one to your right."},
 	{"id": "walk", "part": 0, "title": "WALK", "caps": ["move_forward", "move_left", "move_back", "move_right"], "at": "WALK HERE",
 		"text": "Walk through the gate. {forward} always goes where you're looking.",
@@ -32,61 +33,56 @@ const STEPS: Array[Dictionary] = [
 		"hint": "Hold {forward} down and steer with the mouse.",
 		"touch_hint": "Keep your left thumb down and steer with your right."},
 	{"id": "sprint", "part": 0, "title": "RUN", "caps": ["sprint", "move_forward"], "at": "RUN HERE",
-		"text": "Hold {sprint} while you walk to run. Running is loud, so enemies hear it.",
-		"touch": "Push the stick all the way up to run. Running is loud, so enemies hear it.",
+		"text": "Hold {sprint} while you walk. Enemies can hear you run.",
+		"touch": "Push the stick all the way up. Enemies can hear you run.",
 		"hint": "Hold both keys at once, for about a second. You can go back and take a run at it."},
 	{"id": "jump", "part": 0, "title": "CLIMB OVER", "caps": ["jump"], "at": "OVER THE WALL",
-		"text": "Walk up to the sandbags and press {jump}. You climb over anything low.",
-		"touch": "Walk up to the sandbags and tap JUMP. You climb over anything low.",
+		"text": "Walk up to the sandbags and press {jump}.",
+		"touch": "Walk up to the sandbags and tap JUMP.",
 		"hint": "Get close, look straight at the wall, and keep walking forward as you press {jump}.",
 		"touch_hint": "Get close, look straight at the wall, and keep walking forward as you tap JUMP."},
 	{"id": "crouch", "part": 0, "title": "DUCK UNDER", "caps": ["crouch"], "at": "UNDER THE BEAM",
-		"text": "Press {crouch} to crouch, then walk under the striped beam. Crouching is quiet too.",
-		"touch": "Tap CROUCH, then walk under the striped beam. Crouching is quiet too.",
+		"text": "Press {crouch}, then walk under the striped beam.",
+		"touch": "Tap CROUCH, then walk under the striped beam.",
 		"hint": "Press {crouch} once and let go. The gap is in the middle of the wall.",
 		"touch_hint": "Tap CROUCH once. The gap is in the middle of the wall."},
 	{"id": "search", "part": 1, "title": "SEARCH THE CRATE", "caps": ["interact"], "at": "CRATE",
-		"text": "Stand up with {crouch}. Go to the crate, look at it and hold {use} until it opens.",
-		"touch": "Tap CROUCH to stand up. Go to the crate, look at it and hold USE until it opens.",
+		"text": "{crouch} stands you up. Look at the crate and hold {use}.",
+		"touch": "Tap CROUCH to stand up. Look at the crate and hold USE.",
 		"hint": "Get close and put the cross in the middle of your view on the crate. Don't let go of {use} early.",
 		"touch_hint": "Get close and put the cross in the middle of your view on the crate. Don't let go early."},
 	{"id": "take", "part": 1, "title": "TAKE IT ALL", "caps": ["drag"], "at": "CRATE",
-		"text": "Drag everything from the crate over to you. Backpack first: it gives you room for the rest.",
+		"text": "Drag it all from the crate over to you, backpack first.",
 		"hint": "Quicker: hold Shift and click a thing. It goes where it belongs.",
 		"touch_hint": "Put your finger on a thing, slide it to an empty square and let go."},
 	{"id": "close", "part": 1, "title": "CLOSE YOUR BAG", "caps": ["inventory"], "opens": "loot",
-		"text": "That's what you carry. {tab} opens and closes it at any time.",
-		"touch": "That's what you carry. Tap CLOSE. The BAG button opens it again."},
+		"text": "{tab} opens and closes it any time.",
+		"touch": "Tap CLOSE. BAG opens it again."},
 	{"id": "shoot", "part": 2, "title": "SHOOT", "caps": ["shoot"], "at": "TARGETS",
-		"text": "Go to the counter. Put the cross in the middle of your view on a straw man and {fire}. Hit 3 times.",
-		"touch": "Go to the counter. Put the cross in the middle of your view on a straw man and press FIRE. Hit 3 times.",
+		"text": "Go to the counter. Put the cross on a straw man and {fire}. Hit 3 times.",
+		"touch": "Go to the counter. Put the cross on a straw man and press FIRE. Hit 3 times.",
 		"hint": "Stand still while you shoot. Your shots go wide when you move."},
 	{"id": "aim", "part": 2, "title": "TAKE AIM", "caps": ["aim", "shoot"],
-		"text": "Hold {aim_low} to aim, then {fire}. Much more accurate. Land 2 shots like that.",
-		"touch": "Tap AIM, then press FIRE. Much more accurate. Land 2 shots like that.",
+		"text": "Hold {aim_low}, then {fire}. Hit 2 times.",
+		"touch": "Tap AIM, then press FIRE. Hit 2 times.",
 		"hint": "Keep aiming while you shoot: don't let go until you've hit.",
 		"touch_hint": "Tap AIM once. The gun comes up to your eye and stays there."},
 	{"id": "reload", "part": 2, "title": "RELOAD", "caps": ["reload"], "opens": "range",
-		"text": "The number at the bottom right is what's left in the gun. Press {reload} to fill it up.",
-		"touch": "The number at the bottom right is what's left in the gun. Tap RELOAD to fill it up.",
+		"text": "Bottom right: the bullets left in your gun. Press {reload} to fill it up.",
+		"touch": "Bottom right: the bullets left in your gun. Tap RELOAD to fill it up.",
 		"hint": "It only reloads after you've fired. Do it before a fight, never in the middle of one."},
 	{"id": "fight", "part": 3, "title": "BEAT THE SCAV", "caps": ["aim", "shoot"], "at": "ENEMY",
-		"text": "An enemy is in there, and he shoots back. Peek out from behind cover, aim, shoot, hide again.",
+		"text": "He shoots back. Hide behind something, peek out, shoot, hide again.",
 		"hint": "You can't die in here. Go a bit closer, stay behind the sandbags, and aim for the head."},
 	{"id": "heal", "part": 3, "title": "PATCH YOURSELF UP", "caps": ["heal"],
-		"text": "You're hurt: see the bar at the bottom left. Press {heal} and wait for the bandage.",
-		"touch": "You're hurt: see the bar at the bottom left. Tap ITEM and pick the bandage, then wait.",
+		"text": "Bottom left: your health. Press {heal} and wait for the bandage.",
+		"touch": "Bottom left: your health. Tap ITEM, pick the bandage and wait.",
 		"hint": "Healing takes a few seconds and you can't shoot meanwhile. In a raid, hide first."},
-	{"id": "body", "part": 3, "title": "SEARCH HIM", "caps": ["interact"], "at": "HIS THINGS",
-		"text": "Enemies drop what they carried. Hold {use} at his backpack, take what you like, then close it.",
-		"touch": "Enemies drop what they carried. Hold USE at his backpack, take what you like, then close it.",
-		"hint": "It's lying where he fell. Close the screen with {tab} when you're done.",
-		"touch_hint": "It's lying where he fell. Tap CLOSE when you're done."},
 	{"id": "map", "part": 4, "title": "FIND THE WAY OUT", "caps": ["map"], "opens": "fight",
-		"text": "Press {map} for the map. You're the yellow arrow. Green is an extract: your way out.",
-		"touch": "Tap MAP. You're the yellow arrow. Green is an extract: your way out."},
+		"text": "Press {map}. You're the yellow arrow. Green is an extract, your way out.",
+		"touch": "Tap MAP. You're the yellow arrow. Green is an extract, your way out."},
 	{"id": "extract", "part": 4, "title": "GET OUT", "caps": [], "at": "EXTRACT",
-		"text": "Now the clock is on. Stand in the green light until the countdown ends, and you keep your loot.",
+		"text": "Stand in the green light until the countdown ends. Then the loot is yours.",
 		"hint": "Stay inside the green square. The countdown starts over if you step out."},
 ]
 ## The last card: what a raid comes down to.
@@ -112,8 +108,7 @@ var _seen := [false, false]
 var _hits := 0
 var _run := 0.0
 var _map_time := 0.0
-var _body: LootContainer
-var _saw := false      # (the step's thing has begun: healing, reloading, the body opened)
+var _saw := false      # (the step's thing has begun: healing, reloading)
 var _supply_wait := 0.0
 ## Health as the healing step began.
 var _hurt_at := 0
@@ -310,12 +305,6 @@ func _is_done(id: String, delta: float) -> bool:
 			return not is_instance_valid(enemy) or enemy.health.is_dead
 		"heal":
 			return player.health.current > _hurt_at and not player.is_healing()
-		"body":
-			if _body == null:
-				_body = _find_body()
-			elif not _saw:
-				_saw = bag.visible and bag.container == _body
-			return _saw and not bag.visible
 		"map":
 			if (hud.get("map_hud") as CanvasItem).visible:
 				_map_time += delta
@@ -327,13 +316,6 @@ func _is_done(id: String, delta: float) -> bool:
 func _looks_at(point: Vector3) -> bool:
 	var camera := player.camera
 	return (-camera.global_basis.z).angle_to(point - camera.global_position) < deg_to_rad(12.0)
-
-
-func _find_body() -> LootContainer:
-	for node in RaidScope.nodes(self, &"loot_containers"):
-		if node != _crate() and not node is GroundItem:
-			return node as LootContainer
-	return null
 
 
 ## Whatever the steps ahead need is there, however it went missing (dropped, left behind, shot away).
@@ -383,8 +365,6 @@ func target() -> Vector3:
 			return Vector3(0, 2.6, TrainingYard.TARGETS[1].z)
 		"fight":
 			return enemy.global_position + Vector3(0, 2.3, 0) if is_instance_valid(enemy) else Vector3.INF
-		"body":
-			return _body.global_position + Vector3(0, 1.0, 0) if is_instance_valid(_body) else Vector3.INF
 		"extract":
 			return TrainingYard.EXTRACT_AT + Vector3(0, 2.2, 0)
 	return Vector3.INF
