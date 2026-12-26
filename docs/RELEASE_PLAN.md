@@ -103,7 +103,7 @@ launched during it gets buried.
   track in the first update.
 - **Balance:** characters with stats, crafting and expedition rewards all add power. Each needs the economy sim
   re-run and a playtest; the 2026-10 rule "boosts stay small" protects PvP.
-- **Server:** Heroku Basic holds ~24 raiding at once. The move to the OVH VPS is planned before Steam; a launch
+- **Server:** Heroku Basic holds 18 raiding at once (measured 0.41.79). The move to the OVH VPS is planned before Steam; a launch
   spike needs the multi-process setup in `docs/HOSTING_CAPACITY.md`.
 - **Store rules** (`STORE_RULES.md`): battle pass and gems sold only through each store's billing; show exactly
   what each tier gives and the price; paid random rewards show odds; a per-region switch for paid boxes; the age
