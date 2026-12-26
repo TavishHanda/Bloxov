@@ -5542,14 +5542,31 @@ func _section_tutorial() -> void:
 	_check(Tutorial.STEPS.all(func(e: Dictionary) -> bool: return not e.has("at") or world.get_node_or_null("Level/Stations/" + String(e["at"])) != null),
 		"every place the marker points to is there")
 	await walk.call(func() -> void: world.open_menu())
-	_check(guide.step_id() == "gear_info" and guide._card.visible, "gear open: what you risk (card over the menu)")
-	await walk.call(func() -> void: world.close_menu())
-	await walk.call(func() -> void: world.open_menu("guns"))
-	_check(guide.step_id() == "trader", "a trader's screen open: the trader step stays up while you look")
-	await walk.call(func() -> void: world.close_menu())
-	_check(guide.step_id() == "quests" and guide.target() != null and guide.target().name == "quests", "then the quest board (marker on it)")
-	await walk.call(func() -> void: world.open_menu(world.quest_trader()))
-	await walk.call(func() -> void: world.close_menu())
+	var tour: MenuTour = world.menu.tour
+	_check(guide.step_id() == "tour" and tour != null and not guide._card.visible, "gear open: the button guide starts by itself")
+	# Every button on the bar has its stop, each lit and each with words.
+	var told: Array[String] = []
+	var lit_all := true
+	var named: Array[Control] = []
+	while tour != null and is_instance_valid(tour) and not tour.is_queued_for_deletion() and told.size() < 40:
+		await process_frame
+		told.append(tour.title())
+		lit_all = lit_all and tour.lit().size.x > 10.0 and tour._text.text.length() > 10
+		named.append_array(tour._shown(tour._tour[tour._at]))
+		tour.next()
+	_check(told.size() >= 12 and lit_all and told[0] == "EQUIPMENT", "it goes through the whole menu (%s)" % ", ".join(told))
+	var missed: Array = world.menu._top_row.get_children().filter(func(c: Node) -> bool:
+		return c is Button and (c as Button).is_visible_in_tree() and not named.has(c))
+	_check(missed.is_empty(), "no button on the bar is left out (%s)" % [missed.map(func(b: Button) -> String: return b.text)])
+	for i in 3:
+		await process_frame
+	_check(guide.step_id() == "raid" and not world.menu_open() and world.menu.tour == null, "guide done: back on your feet, on to the war table")
+	world.open_menu()
+	(world.menu.find_child("ButtonGuide", true, false) as Button).pressed.emit()
+	await process_frame
+	_check(world.menu.tour != null, "MENU, BUTTON GUIDE plays it again")
+	world.close_menu()
+	_check(world.menu.tour == null, "closing the menu ends it")
 	_check(guide.step_id() == "raid" and Profile.tutorial["step"] == Tutorial.DONE and not guide._skip.visible,
 		"last step, the war table: the tutorial counts as done")
 	world.queue_free()
@@ -5755,15 +5772,7 @@ func _section_training() -> void:
 	await _frames(60)
 	me.try_heal()
 	await _frames(600)
-	_check(guide.step_id() == "body" and me.health.current > Training.FLOOR, "healed (a missing bandage came back): search him (%s)" % guide.step_id())
-	_check(guide._body != null, "his things lie there")
-	if guide._body != null:
-		me.teleport_to(guide._body.global_position + Vector3(0, 0.1, 1.2))
-		me.interactor.opened.emit(guide._body)
-		await _frames(5)
-		bag.close(false)
-		await _frames(5)
-	_check(guide.step_id() == "map", "searched: the map (%s)" % guide.step_id())
+	_check(guide.step_id() == "map" and me.health.current > Training.FLOOR, "healed (a missing bandage came back): the map (%s)" % guide.step_id())
 	map.toggle()
 	await _frames(150)
 	_check(guide.step_id() == "extract" and map.open_extracts().size() == 1, "seen the map, one way out on it")
