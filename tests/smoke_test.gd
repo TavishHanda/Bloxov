@@ -4390,6 +4390,8 @@ func _section_hideout_world() -> void:
 	chat_model.rotation.y = war_act["turn"]
 	walker.global_position = chat_model.global_position + Vector3(1.6, 0.0, 0.0)
 	walker.rotation.y = PI / 2.0   # (facing -x: at them)
+	for i in 20:   # (0.41.56: up from wherever chance had them, lying down or sat, before you look at them)
+		hcrew._pose(chatty, 0.1)
 	var found := hcrew.in_reach()
 	var wait_before := float(chatty["wait"])
 	var said := hcrew.talk(chatty)
@@ -4445,6 +4447,9 @@ func _section_hideout_world() -> void:
 	barfly["settle"] = 1.0
 	for i in 20:
 		hcrew._pose(barfly, 0.1)
+	for m: Dictionary in hcrew.members:   # (the others out of the way again: chance can put one by the bar, and they'd be picked)
+		if m.has("act") and not is_same(m, barfly) and (m["model"] as Node3D).position.y > -20.0:
+			(m["model"] as Node3D).position += Vector3.DOWN * 40.0
 	var stool := crew_level.get_node("Seats/Seat16") as Node3D
 	var look_from := func(at: Vector3) -> void:
 		var to: Vector3 = at - walker.camera.global_position
@@ -9897,6 +9902,22 @@ func _section_riptide() -> void:
 	_check(boss_looks.boss[1] == "bon" and ["boss_raijin", "boss_ace", "boss_orbit"].all(func(who: String) -> bool:
 			return boss_looks[who][0] != boss_looks.boss[0] and boss_looks[who][1] != "bon" and boss_looks[who][3]),
 		"Raijin, Ace and Orbit have their own bodies, outfits and voices (%s)" % [boss_looks])
+	# (0.41.56) Every callout of Riptide's own voices is there, three takes each, and the guards have a puppet of their own.
+	var unsaid := []
+	var speakers := {"raijin": "boss_raijin", "ace": "boss_ace", "orbit": "boss_orbit", "soldier": "trooper"}
+	for who: String in speakers:
+		var scene: String = speakers[who]
+		var one := (load("res://scenes/%s.tscn" % scene) as PackedScene).instantiate() as Scav
+		if one.voice_set != who or one.voice_pitch != 1.0:
+			unsaid.append(scene)
+		one.free()
+		for kind: String in Scav.VOICE:
+			for take in ["", "_2", "_3"]:
+				if not ResourceLoader.exists("res://audio/voice/%s/%s%s.wav" % [who, kind, take]):
+					unsaid.append("%s/%s%s" % [who, kind, take])
+	_check(unsaid.is_empty(), "Riptide's bosses and soldiers have a full voice of their own (missing: %s)" % [unsaid])
+	_check(hp.guard_riptide[6] == 14 and NetRaid.ENEMY_SCENES[14].resource_path == "res://scenes/guard_riptide.tscn",
+		"online the bosses' guards show as guards")
 	_check(boss_looks.boss_raijin[4] != boss_looks.boss_ace[4] and boss_looks.boss_ace[4] != boss_looks.boss_orbit[4],
 		"and they don't look alike")
 	_check(["boss", "boss_raijin", "boss_ace", "boss_orbit"].all(func(who: String) -> bool:

@@ -1,15 +1,17 @@
 [gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/boss.tscn" id="1_boss"]
-[ext_resource type="PackedScene" path="res://assets/models/characters/pmc.glb" id="2_model"]
+[ext_resource type="PackedScene" path="res://assets/models/characters/orbit.glb" id="2_model"]
+[ext_resource type="PackedScene" path="res://assets/models/characters/pmc.glb" id="3_kneel"]
 
 [node name="Boss" instance=ExtResource("1_boss")]
 keeps_off_stairs = true
 net_kind = 12
-voice_pitch = 0.95
-voice_set = ""
+voice_pitch = 1.0
+voice_set = "orbit"
 body_model = ExtResource("2_model")
-fixed_outfit = {"Boots": "black", "Eyes": "none", "Gloves": "black", "Hat": "helmet_black", "Head": "pale_beard", "Mask": "gaiter_black", "Pants": "multicam", "Top": "black", "Vest": "black"}
+kneel_model = ExtResource("3_kneel")
+fixed_outfit = {"Boots": "orbit", "Gloves": "orbit", "Hat": "orbit", "Head": "orbit", "Pants": "orbit", "Top": "orbit", "Vest": "orbit"}
 body_name = "Orbit"
 extra_drops = PackedStringArray("mil_chip")
 min_drops = 5
