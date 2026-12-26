@@ -16,6 +16,11 @@ is in the way, they can't shoot you or follow you."
   and it only knows roughly where from, and a boss gets out of sight instead of running straight at you.
 - Hearing is as it was, and so are Riptide and the park (no fog there).
 
+## 0.41.61 (Fire mode)
+The owner (2026-12-26): add an icon by the ammo that tells you whether the gun is single fire, burst or automatic.
+- **Three little bullets at the bottom right of the ammo plate:** all three lit means full auto (hold the trigger), one lit
+  means single fire (one shot a click, pump and bolt guns included). No gun fires bursts yet.
+
 ## 0.41.60 (Smash)
 The owner (2026-12-25): "When you're in front of a window and you melee it, make sure that it breaks". No net version change.
 
