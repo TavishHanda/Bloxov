@@ -6159,6 +6159,25 @@ func _section_keybinds() -> void:
 	Keybinds.reset_all()
 	_check(Keybinds.name_of("interact") == "F" and Keybinds.cap("inventory") == "TAB" and Keybinds.cap("jump") == "SPC"
 		and Keybinds.name_of("aim") == "Right mouse", "default keys read off the input map (F, TAB, SPC, Right mouse)")
+	# Crouch is Ctrl outside the browser (0.41.90).
+	var hold_ctrl := InputEventKey.new()
+	hold_ctrl.physical_keycode = KEY_CTRL
+	hold_ctrl.pressed = true
+	hold_ctrl.ctrl_pressed = true   # (as a real Ctrl press arrives)
+	var walk_low := InputEventKey.new()
+	walk_low.physical_keycode = KEY_W
+	walk_low.pressed = true
+	walk_low.ctrl_pressed = true
+	_check(Keybinds.cap("crouch") == "CTRL" and hold_ctrl.is_action_pressed("crouch") and walk_low.is_action_pressed("move_forward"),
+		"the computer version crouches on Ctrl, and W still walks with it held")
+	var old_keys := {"crouch": "key:%d" % KEY_C, "sprint": "key:%d" % KEY_SHIFT}
+	Keybinds.move_crouch_to_ctrl(old_keys)
+	var own_keys := {"crouch": "key:%d" % KEY_X}
+	Keybinds.move_crouch_to_ctrl(own_keys)
+	var ctrl_used := {"crouch": "key:%d" % KEY_C, "sprint": "key:%d" % KEY_CTRL}
+	Keybinds.move_crouch_to_ctrl(ctrl_used)
+	_check(old_keys["crouch"] == "key:%d" % KEY_CTRL and own_keys["crouch"] == "key:%d" % KEY_X
+		and ctrl_used["crouch"] == "key:%d" % KEY_C, "an old saved C crouch moves to Ctrl; the player's own keys stay")
 	var g := InputEventKey.new()
 	g.physical_keycode = KEY_G
 	_check(Keybinds.bind("interact", g)["ok"] and Keybinds.name_of("interact") == "G", "use can be put on G")

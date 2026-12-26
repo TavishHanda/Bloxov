@@ -109,7 +109,7 @@ first stop is **Bloxov**, a border region far from ground zero, still grounded a
 | W A S D | Move |
 | Shift | Sprint (uses stamina) |
 | Space | Jump / vault / climb |
-| C | Crouch |
+| C (Ctrl in the computer version) | Crouch |
 | Z | Prone |
 | Q / E | Lean left / right (hold, or tap-to-toggle in the menu) |
 | R | Reload (rotates an item while dragging it) |
