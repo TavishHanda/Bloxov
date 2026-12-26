@@ -452,7 +452,7 @@ var _next_raider_try := 0.0
 var _sent := {}
 
 
-## How likely a later arrival goes to `zone`: its "trickle", shared by everyone sent there already (0.41.99: so they fill
+## How likely a later arrival goes to `zone`: its "trickle", shared by everyone sent there already (0.41.105: so they fill
 ## the map evenly, not one zone four times over by luck). Sent, not alive: a zone you cleared doesn't fill up behind you.
 func _pull(zone: Dictionary) -> float:
 	return float(zone.get("trickle", 0.0)) / (1.0 + float(_sent.get(String(zone.get("name", "")), 0)))
@@ -499,7 +499,7 @@ func _spawn(scene: PackedScene, zone: Dictionary = {}, duo := true, building := 
 	if zone_name != "" and not inside.is_empty() and not outside.is_empty():
 		var first := inside if randf() < indoor_chance else outside
 		points = _usable_points(first, players, bots)
-		# (0.41.99: also when somebody is already by every one of them, except where the AI keep inside)
+		# (0.41.105: also when somebody is already by every one of them, except where the AI keep inside)
 		if points.is_empty() or (not shelter and _room_at(points) < SPREAD):
 			var others := _usable_points(outside if first == inside else inside, players, bots)
 			if points.is_empty() or _room_at(others) > _room_at(points):
@@ -565,7 +565,7 @@ func _spawn(scene: PackedScene, zone: Dictionary = {}, duo := true, building := 
 	return true
 
 
-## Enemies come in at least this far (m) from every other one when a spot allows it (0.41.99, owner: they were "always
+## Enemies come in at least this far (m) from every other one when a spot allows it (0.41.105, owner: they were "always
 ## grouped up together": each used to take any spot nobody was standing on, often the next room's).
 const SPREAD := 35.0
 

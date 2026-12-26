@@ -58,7 +58,7 @@ Spawns, extracts, loot spots and player spawns on the layout picture are **place
   generator: centre, radius, scavs and Raiders at the start, trickle weight for later arrivals). Each zone's spawn
   markers carry `metadata/zone`; its AI patrol only inside it. Hot zones: town core (hottest), rest of town, the
   bottom right; quiet ones: farm, church, woods, old houses; 3 roamers use the untagged markers. No zone may reach
-  a player spawn (the generator asserts it). Since 0.41.99 `AI_ZONE_PARTS` splits a zone into the parts its AI really patrol (the city
+  a player spawn (the generator asserts it). Since 0.41.105 `AI_ZONE_PARTS` splits a zone into the parts its AI really patrol (the city
   is three scav areas); `AI_ZONES` still places the spots, since moving one reshuffles the map. The spawner keeps new AI
   35 m from the others (`EnemySpawner.SPREAD`).
 - Spawning in general, extracts, loot placement, when players spawn. Questions for the owner are in the project thread.

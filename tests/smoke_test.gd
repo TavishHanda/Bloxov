@@ -745,6 +745,20 @@ func _section_stealth() -> void:
 	Input.action_press("move_forward")
 	await create_timer(1.5).timeout
 	_check(not noises.is_empty() and noises.max() == player.walk_noise, "walking footsteps make noise (%d steps)" % noises.size())
+	# 0.41.104: your own step plays as the gun hits the bottom of its swing, one swing per step.
+	var heard: int = player.steps_heard
+	var off := 0.0
+	var moved := 0.0
+	for i in 90:
+		var before: int = player.steps_heard
+		var last := player.global_position
+		await physics_frame
+		moved += Vector2(player.global_position.x - last.x, player.global_position.z - last.z).length()
+		if player.steps_heard > before:
+			off = maxf(off, fposmod(player.step_phase() - player.FOOTFALL, PI))
+	heard = player.steps_heard - heard
+	_check(absi(heard - roundi(moved / player.walk_step)) <= 1 and off < 0.4,
+		"one footstep per swing of the gun, on its low point (%d steps in %.1f m, %.2f late)" % [heard, moved, off])
 	noises.clear()
 	player.set_crouching(true)
 	await create_timer(1.5).timeout
@@ -11290,7 +11304,7 @@ func _section_old_bloxov() -> void:
 	var zoned := ai.filter(func(e: Node) -> bool: return (e as Scav).home_radius > 0.0 and not (e as Scav).holds_position)
 	_check(ai.size() == start_ai + spawner.snipers + 4 and zoned.size() == start_ai - spawner.roamers + 4 and snipers.size() == 2,
 		"the raid starts with %d AI, %d of them in zones, plus 2 snipers and the boss with 3 guards (%d, %d, %d)" % [start_ai, start_ai - spawner.roamers, ai.size(), zoned.size(), snipers.size()])
-	# (0.41.99, owner: the city's enemies were "always grouped up together") At the start nobody stands by another group,
+	# (0.41.105, owner: the city's enemies were "always grouped up together") At the start nobody stands by another group,
 	# and the city is home to at most 10 of them: Bon's four, three Raiders, three scavs (roamers and snipers go anywhere).
 	var bunched: Array[String] = []
 	var in_city := 0
@@ -14552,7 +14566,7 @@ func _section_zones() -> void:
 		spawner.tick(1.0)
 	_check(in_zone.call(hot).size() >= 7 and in_zone.call(quiet).size() == 1 and spawner.raiders_spawned == 2,
 		"later arrivals (scavs and the 0:30 Raider) all go to the hot zone (hot %d, quiet %d)" % [in_zone.call(hot).size(), in_zone.call(quiet).size()])
-	# 0.41.99 (owner: "always grouped up together"): a new one takes the spot with room round it, and the zones share out.
+	# 0.41.105 (owner: "always grouped up together"): a new one takes the spot with room round it, and the zones share out.
 	var near_spot := Marker3D.new()
 	var far_spot := Marker3D.new()
 	near_spot.position = quiet.center + Vector3(0, 0, 4)
@@ -14571,7 +14585,7 @@ func _section_zones() -> void:
 	indoor.set_meta("indoor", true)
 	spawner.add_child(indoor)
 	var landed := func(chance: float) -> bool:
-		for e: Scav in in_zone.call(quiet):   # (nobody in the way: a crowded zone takes the roomier kind, 0.41.99)
+		for e: Scav in in_zone.call(quiet):   # (nobody in the way: a crowded zone takes the roomier kind, 0.41.105)
 			e.remove_from_group("enemies")
 			e.queue_free()
 		spawner.indoor_chance = chance

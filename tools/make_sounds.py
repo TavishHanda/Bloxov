@@ -19,7 +19,8 @@ CUSTOM = {"empty.wav", "sell.wav", "ui/equip.wav", "ui/buy.wav", "ui/box.wav", "
           "ui/died.wav", "ui/repair.wav", "world/armor_hit.wav", "world/gear_break.wav", "world/key_break.wav",
           "world/grenade_bounce.wav", "world/impact_metal.wav", "world/unlock.wav", "world/alarm.wav", "world/power_on.wav",
           "world/pet_beep.wav", "world/pet_hum.wav", "world/locked.wav", "alert.wav",
-          "hit.wav", "headshot.wav", "kill.wav", "ui/beep.wav", "ui/beep_last.wav"}
+          "hit.wav", "headshot.wav", "kill.wav", "ui/beep.wav", "ui/beep_last.wav",
+          "ambience/wind.wav", "ambience/raid_air.wav"}   # (the wind: tools/make_wind.py)
 BEFORE = OUT.parent / "art_source" / "sounds"
 random.seed(1)
 

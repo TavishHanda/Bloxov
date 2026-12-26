@@ -6487,7 +6487,7 @@ AI_ZONES = [
     ("OldHouses", 200, 300, 30, 1, 0, 1.0),   # old houses south of the railway
     ("TownHall", 107, 155, 20, 0, 0, 0.0),    # the boss's zone: the town hall and its bunker (boss + guards only)
 ]
-# How the zones above are split for the raid itself (0.41.99, owner: the city's enemies were "too concentrated ... always
+# How the zones above are split for the raid itself (0.41.105, owner: the city's enemies were "too concentrated ... always
 # grouped up together"). AI_ZONES still places the spawn spots (each one levels a bit of ground, so moving them would
 # reshuffle the map); every spot then goes to the nearest part of its zone, and each AI patrols only that part. The start
 # totals are the same: two of the city's went to places with too little, a scav to the church, a Raider to the depot.

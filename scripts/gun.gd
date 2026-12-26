@@ -166,7 +166,6 @@ var _base_rot := Vector3.ZERO
 ## This reload started with an empty gun, so it ends with a rack.
 var _shell_before := false   # (loading one at a time: another went in just before)
 var _reload_empty := false
-var _bob_time := 0.0
 var _needs_trigger_release := true
 ## Counts down after sprinting; can't fire until it hits 0.
 var _raise_left := 0.0
@@ -706,11 +705,10 @@ func _update_model(delta: float) -> void:
 
 	var speed := player.horizontal_speed() if player.is_on_floor() else 0.0
 	var sprinting := player.is_sprinting()
-	_bob_time += delta * speed * (2.0 if sprinting else 2.6)
 	var bob_scale := minf(speed / player.walk_speed, 1.0) * (2.2 if sprinting else 1.0)
 	# "Arm bob" off: the small old wobble, eased with the rest of the pose. On, the swing goes on top like the kick
 	# (easing it would flatten it).
-	var bob := Vector3.ZERO if GameSettings.arm_bob else ArmBob.flat(_bob_time, bob_scale * (1.0 - 0.85 * aim))
+	var bob := Vector3.ZERO if GameSettings.arm_bob else ArmBob.flat(player.step_phase() - ArmBob.LAG, bob_scale * (1.0 - 0.85 * aim))
 
 	var ads: Vector3 = _ads_positions[_model_key] - Vector3(0, _optic_raise, 0)
 	var rest: Vector3 = (_model_rests[_model_key] as Vector3).lerp(ads, aim)

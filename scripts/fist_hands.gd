@@ -23,7 +23,6 @@ var player: Player
 var _hands: Node3D
 ## 1 = up in view, 0 = dropped out of it.
 var _up := 0.0
-var _flat_time := 0.0
 
 
 func _ready() -> void:
@@ -55,8 +54,7 @@ func _process(delta: float) -> void:
 		swing = cos(phase - ArmBob.LAG)
 	else:
 		var speed := player.horizontal_speed() if player.is_on_floor() else 0.0
-		_flat_time += delta * speed * 2.6
-		bob = ArmBob.flat(_flat_time, minf(speed / player.walk_speed, 1.0))
+		bob = ArmBob.flat(player.step_phase() - ArmBob.LAG, minf(speed / player.walk_speed, 1.0))
 	var low := Vector3(0.0, -0.4, 0.08) * (1.0 - smoothstep(0.0, 1.0, _up))
 	for side: float in [1.0, -1.0]:
 		var k := 0.5 + 0.5 * swing * side

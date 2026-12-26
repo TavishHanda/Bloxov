@@ -29,6 +29,6 @@ static func offset(phase: float, strength: float, sprint: float) -> Array[Vector
 	return [at, turn]
 
 
-## The old, small wobble, used with "Arm bob" off: `time` runs with the distance walked.
+## The old, small wobble, used with "Arm bob" off: `time` is the step phase less LAG, so it is lowest on each footfall.
 static func flat(time: float, scale: float) -> Vector3:
 	return Vector3(sin(time) * 0.012, absf(cos(time)) * 0.014, 0.0) * scale
