@@ -15,7 +15,7 @@ const LAYER := 16
 const SWING := 95.0
 const SWING_TIME := 0.35
 const MODEL := "res://assets/models/props/door_%s.glb"
-## The wooden frame round the doorway, for the looks that have one (the houses, 0.41.68), drawn for a FRAME_SIZE doorway.
+## The wooden frame round the doorway, for the looks that have one (the houses, 0.41.72), drawn for a FRAME_SIZE doorway.
 ## Only a picture: it narrows nothing and stops nothing.
 const FRAME := "res://assets/models/props/doorframe_%s.glb"
 const FRAME_SIZE := Vector2(2.0, 2.4)

@@ -10589,10 +10589,10 @@ func _section_old_bloxov() -> void:
 	_check(doors.size() > 50 and doors.all(func(d: Node) -> bool: return d is Door) and clash.is_empty(),
 		"%d doors in the inner doorways, none on top of a key door (0.17)" % doors.size())
 	var frames := doors.filter(func(d: Door) -> bool: return d.broken == "gone")
-	_check(frames.size() > 5 and frames.all(func(d: Door) -> bool: return String(d.name).begins_with("DoorFrame")
-			and ResourceLoader.exists(Door.FRAME % d.look))
+	_check(frames.size() > 5 and frames.all(func(d: Door) -> bool: return String(d.name).begins_with("DoorFrame"))
+		and frames.all(func(d: Door) -> bool: return ResourceLoader.exists(Door.FRAME % d.look))
 		and doors.all(func(d: Door) -> bool: return ResourceLoader.exists(Door.MODEL % d.look)),
-		"%d doorless house doorways still have their frame, every door has its model (0.41.68)" % frames.size())
+		"%d doorless house doorways still have their frame, every door has its model (0.41.72)" % frames.size())
 	var wrecks := doors.filter(func(d: Door) -> bool: return d.broken in ["fallen", "hanging"])
 	_check(wrecks.size() > 10 and doors.size() - wrecks.size() - frames.size() > 50
 		and wrecks.any(func(d: Door) -> bool: return d.broken == "fallen")
