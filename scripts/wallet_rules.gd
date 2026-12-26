@@ -4,8 +4,8 @@ extends RefCounted
 ## and kept by the Stash API apart from the PvP stash, so an expedition's wipe never touches it.
 ##   Earned money: gear and traders, as before. Never buys tokens, gems or skins.
 ##   Tokens: the free cosmetic currency, from the battle pass (owner 2026-12-08). Buy the regular shop skins.
-##   Gems: bought with real money (not on sale yet: Steam Wallet once the Steam app exists, Xsolla on the web, the phone
-##   stores on phones). Buy the paid pass, gem-only skins tokens never buy, and stash upgrades (owner 2026-12-08).
+##   Gems: bought with real money (not on sale yet: Steam Wallet and the phone stores are built and switched off,
+##   Xsolla on the web comes later). Buy the paid pass, gem-only skins tokens never buy, and stash upgrades (owner 2026-12-08).
 ## None of the three ever turns into another. Store rules (docs/STORE_RULES.md §5): prices shown before buying, no
 ## cash-out, no trading, nothing random sold (no paid skin boxes, owner 2026-12-08), the paid pass is looks only.
 ## The game server works every change out with these rules; players only ask. A shared rule file (the netlock test).
@@ -97,7 +97,7 @@ static func price_of(id: String) -> Dictionary:
 	var item: Dictionary = SHOP.get(id, {})
 	var rarity: Dictionary = (GUN_PRICES if item.has("gun") or item.has("pet") else RARITY).get(item.get("rarity", ""), {})
 	return {"tokens": int(rarity["tokens"])} if rarity.has("tokens") else {"gems": int(rarity.get("gems", 0))}
-## Gem packs: [gems, price in US cents]. Shown, not sold yet. Same price on every platform (owner).
+## Gem packs: [gems, price in US cents]. Shown, not sold yet (GemStore; Steam's prices are in server/src/purchases.js too). Same price on every platform (owner).
 const GEM_PACKS := [[500, 499], [1100, 999], [2400, 1999], [6500, 4999]]
 ## Gems a test account may give itself (the server's BLOXOV_TEST_WALLET list): playtesting before real sales.
 const TEST_GEMS := 1000
