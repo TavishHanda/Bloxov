@@ -17564,6 +17564,16 @@ func _section_mapmodels() -> void:
 	var stale: PackedStringArray = built.stale()
 	_check(stale.is_empty(), "every park and Riptide model is drawn from the map as it is now" if stale.is_empty() else
 		"redraw these map models (make_park.py / make_riptide.py <model>, then the map's generator again): %s" % ", ".join(stale))
+	# Characters keep every face at any distance (0.40.25): the engine's own simpler versions drop eyes and mouths.
+	# (falls.glb is motion only; gear.glb is worn armor and bags.)
+	var simplified: PackedStringArray = []
+	var folder := "res://assets/models/characters/"
+	for file in DirAccess.get_files_at(folder):
+		if file.ends_with(".glb.import") and not file.get_slice(".", 0) in ["falls", "gear"] \
+				and FileAccess.get_file_as_string(folder + file).contains("meshes/generate_lods=true"):
+			simplified.append(file.get_slice(".", 0))
+	_check(simplified.is_empty(), "every character model is drawn in full at any distance" if simplified.is_empty() else
+		"set meshes/generate_lods=false for: %s" % ", ".join(simplified))
 
 
 ## Web packs (0.36.30, faster first load): the web build starts without the map models (tools/split_pck.py LATE) and

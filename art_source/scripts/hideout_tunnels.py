@@ -1,4 +1,4 @@
-"""The hideout's tunnel openings and ribs (0.42.2, owner 2026-12-27 picked "steel bunker" of three looks: the big openings
+"""The hideout's tunnel openings and ribs (0.42.3, owner 2026-12-27 picked "steel bunker" of three looks: the big openings
 were smooth, bare plaster and all alike): a riveted steel beam round every mouth, bulkhead lamps on it, a sign with the
 tunnel's name, feet in the tunnel's own colour (hazard stripes on the garage), steel ribs down the tunnel, and pipes,
 cables and posters on the range's and the garage's long bare walls. The openings are as big as they were.

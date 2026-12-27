@@ -3719,13 +3719,13 @@ metadata/place = "BigHouse3"
 [node name="Door99" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -10, 1.922, -124.75)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
 metadata/place = "Church"
 
 [node name="Door100" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -6, 1.922, -124.75)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_oak"
 metadata/place = "Church"
 
 [node name="Door101" parent="Doors" instance=ExtResource("7_swing_door")]
@@ -3948,66 +3948,94 @@ size = Vector2(2, 2.4)
 look = "plank"
 metadata/place = "Cabin2"
 
+[node name="DoorFrame14" parent="Doors" instance=ExtResource("7_swing_door")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 45.5, 0.1, -147.15)
+size = Vector2(2, 2.4)
+look = "house_green"
+broken = "gone"
+metadata/place = "Motel"
+
 [node name="Door132" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 45.5, 0.1, -136.65)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_green"
 metadata/place = "Motel"
 
 [node name="Door133" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 45.5, 0.1, -131.4)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_green"
+metadata/place = "Motel"
+
+[node name="DoorFrame15" parent="Doors" instance=ExtResource("7_swing_door")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 45.5, 0.1, -126.15)
+size = Vector2(2, 2.4)
+look = "house_green"
+broken = "gone"
 metadata/place = "Motel"
 
 [node name="Door134" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 45.5, 3.1, -147.15)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_green"
 metadata/place = "Motel"
 
 [node name="Door135" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 45.5, 3.1, -141.9)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_green"
 metadata/place = "Motel"
 
 [node name="Door136" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 45.5, 3.1, -136.65)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_green"
+metadata/place = "Motel"
+
+[node name="DoorFrame16" parent="Doors" instance=ExtResource("7_swing_door")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 45.5, 3.1, -131.4)
+size = Vector2(2, 2.4)
+look = "house_green"
+broken = "gone"
 metadata/place = "Motel"
 
 [node name="Door137" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 45.5, 3.1, -126.15)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_green"
 broken = "hanging"
 metadata/place = "Motel"
 
 [node name="Door138" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 45.5, 3.1, -120.9)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_green"
+metadata/place = "Motel"
+
+[node name="DoorFrame17" parent="Doors" instance=ExtResource("7_swing_door")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 45.5, 3.1, -115.65)
+size = Vector2(2, 2.4)
+look = "house_green"
+broken = "gone"
 metadata/place = "Motel"
 
 [node name="Door139" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 45.5, 3.1, -110.4)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_green"
 metadata/place = "Motel"
 
 [node name="Door140" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 45.5, 0.1, -120.9)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_green"
 broken = "hanging"
 metadata/place = "Motel"
 
 [node name="Door141" parent="Doors" instance=ExtResource("7_swing_door")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 40.6, 0.1, -117.8)
 size = Vector2(2, 2.4)
-look = "wood"
+look = "house_green"
 metadata/place = "Motel"
 
 [node name="KeyDoors" type="Node3D" parent="."]
