@@ -21,6 +21,14 @@ Web and Steam. Net version 80 (the new pieces are solid, so the server and the g
 - Tools: a Riptide model drawn by its own script now records which gray box it was drawn from (`built_from.py`), like
   the others.
 
+## 0.42.1 (Lights on)
+On the web and Steam. No net version change.
+- **Boss guards leave their bags.** Bon's, Raijin's, Ace's and Orbit's guards dropped the plain loot bag: they go by their
+  boss's name ("Raijin's Guard"), which wasn't in the list of who leaves which bag. Riptide's guards now leave the guard
+  bag, Bon's the Raider bag. A test now spawns every boss's guards' names on all three maps.
+- **Lamps in the Drop Tower** (owner: the rooms inside were too dark): wall lamps in every room of the park's tower, with a
+  warm glow. The light is baked into the model, so there are no real lights to draw: a few more triangles, no more draw calls.
+
 ## 0.42.0 (Loading screen)
 For the Steam version only; the website and phones are unchanged. No net version change.
 - **The game opens on a loading screen**: the name and a bar with a percentage, nothing to press, until the hideout and

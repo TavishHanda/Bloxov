@@ -988,6 +988,8 @@ def build(name):
         mb.tint(b, name, K.KIT)                    # (the buildings' tints and slow ageing)
         for ib in interiors.values():
             bake(m, ib)
+        if zone is not None and hasattr(zone, "after_bake"):
+            zone.after_bake(m)
     cells = K.park_atlas()
     missing = sorted({mn for mn in b.mat_names if mn not in cells})
     assert not missing, f"{name}: no kit texture for {missing}"
