@@ -15,6 +15,12 @@ The owner (2026-12-26): "make sure anything else u forgot to do that i said is d
   a distance (0.40.25) and missed it, so pouches and other small parts dropped off past a few metres. The smoke test now
   checks every character model.
 
+## 0.42.0 (Loading screen)
+For the Steam version only; the website and phones are unchanged. No net version change.
+- **The game opens on a loading screen**: the name and a bar with a percentage, nothing to press, until the hideout and
+  the graphics for raids are ready. Then PvE / PvP, PLAY, OPTIONS and the rest come up. This replaces the small
+  "RAID GETTING READY" line in the corner. It shows once each time you start the game.
+
 ## 0.41.111 (Age check)
 For the phone apps only; nothing changes on the web or Steam. No net version change. Rules: `docs/STORE_RULES.md`, "Age checks".
 - **The phone apps ask the store for the player's age range** (`scripts/age_check.gd`), which US states and Brazil want before
