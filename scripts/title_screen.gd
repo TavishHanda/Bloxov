@@ -26,6 +26,10 @@ extends Node3D
 ## where its stash is kept; PLAY starts the picked one. It opens on the one you played last (GameSettings.play_mode, which
 ## also follows GO ONLINE / PLAY OFFLINE in the hideout); a new player has to pick. Other shooters hide this in a corner
 ## button and players keep asking where PvE is. They replace the SIGN IN buttons: PvP signs you in, with Steam when it can.
+## 0.42.0 (owner: on Steam "for the getting ready part... just make it a loading screen... you can't do anything... once
+## it's [done], then you can pick PvE or PvP"): the Steam version opens on a loading screen (the name and a bar, no
+## buttons) until the hideout and every shader are ready, then the cards and buttons come up. Once a session: coming
+## back from the hideout skips it. The other versions are as before.
 
 const HIDEOUT := "res://scenes/hideout_world.tscn"
 const BACKGROUND := preload("res://assets/textures/title_dusk.jpg")
@@ -84,6 +88,10 @@ Steam and the Steam logo are trademarks of Valve Corporation."""
 
 ## PLAY PvP was pressed: the hideout opens its sign-in ("account" or "steam"; "" = PvE).
 static var account_wish := ""
+## Tests and screenshot tools turn on the Steam version's loading screen where there's no GodotSteam.
+static var always_load := false
+## The loading screen has been through once since the game started.
+static var _loaded_once := false
 
 var _time := 0.0
 var _background: TextureRect
@@ -101,9 +109,13 @@ var _page: PanelContainer
 var _page_title: Label
 var _page_body: VBoxContainer
 var _play_button: Button
-## The loading bar and its words (until everything's ready), and the hideout once it's loaded.
+## The Steam version's loading bar and its words (null when there's none up).
+var _loading: VBoxContainer
+var _load_bar: ProgressBar
+var _load_words: Label
+## The hideout, once it's loaded.
 var _hideout: PackedScene
-## Set once the shaders are built and the hideout is loaded: the buttons are up.
+## Set once the buttons are up (the Steam version: once everything has loaded).
 var ready_to_play := false
 var _hideout_requested := false
 ## Seconds until the web build loads the hideout in one go (a moment after the screen is up, so it isn't a black pause).
@@ -122,13 +134,18 @@ func _ready() -> void:
 	_drift()
 	Music.play(&"title")
 	ShaderWarm.start(get_tree())   # builds the hideout's shaders, then the raid's, behind the buttons (0.29.5, 0.40.11)
-	add_child(StartupTimes.new())   # (0.40.11: how long each part took, and the raid's progress)
+	var wait := loading_wanted()
+	if not wait:
+		add_child(StartupTimes.new())   # (0.40.11: how long each part took, and the raid's progress)
 	StartupTimes.mark_started()
 	# The hideout loads in the background, so PLAY is quick (on the web, without threads, in one go a moment from now).
 	if OS.has_feature("threads") or DisplayServer.get_name() == "headless":
 		ResourceLoader.load_threaded_request(HIDEOUT)
 		_hideout_requested = true
-	_show_ready(false)
+	if wait:
+		_show_loading()
+	else:
+		_show_ready(false)
 	# (0.41.25) On the web, straight into the hideout behind the page's loading picture: this screen is never seen.
 	if OS.has_feature("web"):
 		Profile.load_profile()   # (asks which tab plays now, so the answer is in by the time you're in the hideout)
@@ -141,8 +158,71 @@ func _process(delta: float) -> void:
 		if _hideout_wait <= 0.0:
 			_hideout_requested = true
 			_hideout = load(HIDEOUT) as PackedScene
+	if _loading != null:
+		_update_loading()   # (the picture holds still while it loads: shaders building would make the drift choppy)
+		return
 	_time += delta
 	_drift()
+
+
+## The Steam version, the first time the screen opens.
+static func loading_wanted() -> bool:
+	return not _loaded_once and (always_load or SteamBuild.in_build())
+
+
+## Only the name and a bar: nothing to press until it's all in.
+func _show_loading() -> void:
+	ready_to_play = false
+	ShaderWarm.gentle = false   # (nothing to keep smooth yet: build as fast as the computer can)
+	_play_button.visible = false
+	_modes.visible = false
+	_row.visible = false
+	_loading = VBoxContainer.new()
+	_loading.name = "Loading"
+	_loading.add_theme_constant_override("separation", 10)
+	_loading.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_main_box.add_child(_loading)
+	_load_words = Label.new()
+	_load_words.text = "LOADING... 0%"
+	_load_words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	HudStyle.style_label(_load_words, 30, HudStyle.INK)
+	_loading.add_child(_load_words)
+	_load_bar = ProgressBar.new()
+	_load_bar.show_percentage = false
+	_load_bar.max_value = 100.0
+	_load_bar.custom_minimum_size = Vector2(520, 18)
+	var back := StyleBoxFlat.new()
+	back.bg_color = BUTTON_FACE
+	back.set_border_width_all(2)
+	back.border_color = Color.BLACK
+	var fill := back.duplicate() as StyleBoxFlat
+	fill.bg_color = ACCENT
+	_load_bar.add_theme_stylebox_override("background", back)
+	_load_bar.add_theme_stylebox_override("fill", fill)
+	_loading.add_child(_load_bar)
+	var note := UiKit.note("The first time takes a bit longer.", HudStyle.INK)
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_loading.add_child(note)
+
+
+func _update_loading() -> void:
+	var hideout_in := _hideout != null or (_hideout_requested
+			and ResourceLoader.load_threaded_get_status(HIDEOUT) != ResourceLoader.THREAD_LOAD_IN_PROGRESS)
+	var done := 0.95 * ShaderWarm.progress() + (0.05 if hideout_in else 0.0)
+	_load_bar.value = done * 100.0
+	_load_words.text = "LOADING... %d%%" % int(done * 100.0)
+	if hideout_in and ShaderWarm.is_done():
+		if _hideout == null:
+			_hideout = ResourceLoader.load_threaded_get(HIDEOUT) as PackedScene
+		_finish_loading()
+
+
+func _finish_loading() -> void:
+	_loaded_once = true
+	ShaderWarm.gentle = true
+	_loading.queue_free()
+	_loading = null
+	_show_ready(true)
 
 
 ## The buttons come up (fading in after a load).
@@ -199,6 +279,8 @@ func _show_pick() -> void:
 ## PLAY: into the hideout, and for PvP on to its sign-in there. A remembered account signs in by itself; otherwise the
 ## Steam version asks Steam, and anything else (or Steam not running) shows the username and password.
 func play_picked() -> void:
+	if not ready_to_play:
+		return
 	account_wish = ""
 	if GameSettings.pvp_stash_on() and GameSettings.play_mode == Profile.ONLINE:
 		account_wish = "steam" if SteamBuild.running() and SessionStore.read().is_empty() else "account"
