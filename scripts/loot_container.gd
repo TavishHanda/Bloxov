@@ -33,6 +33,8 @@ const KIT_BAGS := {
 	"Raider Body": "raider", "Sniper Body": "sniper", "Bon": "bon",   # Frontlines
 	"Deckhand Body": "deckhand", "Trooper Body": "trooper", "Guard": "guard", "Raijin": "raijin", "Ace": "ace", "Orbit": "orbit",   # Riptide
 	"Volt's Trooper Body": "volt_trooper", "Volt's Guard": "volt_guard", "Volt's Spotter": "volt_spotter", "Volt": "volt",   # the park
+	# a boss's guards go by his name (enemy_spawner.gd), not their scene's: Bon's are Raiders, the others Riptide's Guard
+	"Bon's Guard": "raider", "Raijin's Guard": "guard", "Ace's Guard": "guard", "Orbit's Guard": "guard",
 }
 ## A player killed by another player (0.15.28, owner): their body has one more slot, the PMC dog tag's.
 const TAG_SLOT := "tag"

@@ -5039,7 +5039,7 @@ def write_glb(path, builder, textures, mat_info, atlas=None, parts=None, atlas_n
         return len(views) - 1
 
     def add_accessor(values, ctype, kind, target, minmax=False):
-        fmt = {"VEC3": "3f", "VEC2": "2f", "SCALAR": "I"}[kind]
+        fmt = {"VEC4": "4f", "VEC3": "3f", "VEC2": "2f", "SCALAR": "I"}[kind]
         data = b"".join(struct.pack("<" + fmt, *(v if isinstance(v, tuple) else (v,))) for v in values)
         acc = {"bufferView": add_view(data, target), "componentType": ctype, "count": len(values), "type": kind}
         if minmax:
@@ -5096,6 +5096,8 @@ def write_glb(path, builder, textures, mat_info, atlas=None, parts=None, atlas_n
             vnormals = list(getattr(bld, "vnormals", None) or [])
             vnormals += [None] * (len(bld.faces) - len(vnormals))
             has_col = False
+            # (0.42.0) a model with lamp glow in the colour's alpha (1 - glow, kit_atlas.gdshader) writes VEC4 colours
+            rgba = any(cs and len(cs[0]) == 4 for cs in colors) and not sway
             for fi, (face, uvs, m, n, cs, vns) in enumerate(zip(bld.faces, bld.uvs, bld.mats, bld.normals, colors,
                                                                  vnormals)):
                 if fi in sway_faces:
@@ -5114,7 +5116,7 @@ def write_glb(path, builder, textures, mat_info, atlas=None, parts=None, atlas_n
                     nrm.append(vns[k] if vns else n)
                     uv.append((t[0], 1.0 - t[1]))          # glTF's v points down the image
                     uv2.append(cell)
-                    col.append(tuple(cs[k]) if cs else (1.0, 1.0, 1.0))
+                    col.append((tuple(cs[k]) if cs else (1.0, 1.0, 1.0)) + ((1.0,) if rgba and not (cs and len(cs[k]) == 4) else ()))
                 for k in range(1, len(face) - 1):
                     idx += [base, base + k, base + k + 1]
             if not idx:
@@ -5124,7 +5126,7 @@ def write_glb(path, builder, textures, mat_info, atlas=None, parts=None, atlas_n
                                          "TEXCOORD_0": add_accessor(uv, 5126, "VEC2", 34962),
                                          **({"TEXCOORD_1": add_accessor(uv2, 5126, "VEC2", 34962)}
                                             if targets[mi] in (atlas_name, "kit_sway") else {}),
-                                         **({"COLOR_0": add_accessor(col, 5126, "VEC3", 34962)} if has_col else {})},
+                                         **({"COLOR_0": add_accessor(col, 5126, "VEC4" if rgba else "VEC3", 34962)} if has_col else {})},
                           "indices": add_accessor(idx, 5125, "SCALAR", 34963), "material": mi})
         return prims
 

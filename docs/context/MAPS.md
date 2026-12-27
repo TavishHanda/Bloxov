@@ -125,6 +125,9 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
 - The hotel (0.40.93): `_hotel_floor()` lays out each upper floor (corridor cells `C`, the lobby's galleries `H`, a letter of its
   own per room), `_atrium()` the open lobby and its stair, `ceiling_lamps()` in `make_park_hotel.py` its lamps. A half wall that
   leaves under about 2 m of a corridor cuts the AI off: bend the corridor instead.
+- Lamps that must light a room well (0.42.1, the Drop Tower's, `make_park_drop_tower.py`): the baked vertex colour alone can't go
+  past the ambient light. `after_bake()` writes a warm glow in the colour's alpha (1 - glow), which `kit_atlas.gdshader` adds
+  as emission. No real lights.
 - `way_down()` is a stair's halfway door: a railed landing and a ladder to the ground.
 - The Drop Tower: the AI needs each deck's doorway about as wide as the core (narrower ones fell out of the
   navigation bake), and old hitboxes stay in `park_shapes.json` until the model is redrawn: redraw before judging a route.
