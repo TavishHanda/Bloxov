@@ -1280,7 +1280,7 @@ def post_layout(rock=False):
     # The quests and stats boards hang on the concrete either side of the range's mouth, dead ahead of where you
     # spawn (0.41.46, owner: "quests board seems kinda out of place": they stood on legs in the middle of the floor).
     rng_t = L.tunnels[0]
-    face = rng_t.a0 - rng_t.lip - (hideout_tunnels.BOARD_OUT if SHAPE == "mix" else 0.0)     # (0.42.1: on the steel beam)
+    face = rng_t.a0 - rng_t.lip - (hideout_tunnels.BOARD_OUT if SHAPE == "mix" else 0.0)     # (0.42.2: on the steel beam)
     L.boards = [("quests", (rng_t.hw + 1.2, -face), (0.0, 1.0)), ("stats", (-rng_t.hw - 1.2, -face), (0.0, 1.0))]
     L.strings = [(20, 200, 7.0), (70, 250, 7.6), (110, 290, 7.2), (160, 340, 7.4)]
     L.work_lamps = [(-33.9, 4.4, 0.9, 3.0), (30.4, 4.5, 1.0, 3.0),
@@ -2928,7 +2928,7 @@ def dress(ctx):
     dome(ctx, L.outline, L.C, L.profile, L.mats, L.amp, [t.hole for t in L.tunnels], seed="hall", tunnels=L.tunnels)
     for t in L.tunnels:
         t.draw(ctx, ribs=SHAPE != "mix")
-        if SHAPE == "mix":                                             # (0.42.1: steel beams, signs and ribs)
+        if SHAPE == "mix":                                             # (0.42.2: steel beams, signs and ribs)
             hideout_tunnels.dress(sys.modules[__name__], ctx, t)
     if L.ledge:
         ledge(ctx)
@@ -3300,7 +3300,7 @@ def buried(rows):
                 c = [(x * ax + z * az) / ln for x, z in q]
                 best = min(best, min(max(a), max(c)) - max(min(a), min(c)))
         return best
-    beams = [e for e in EXTRA if e["size"][1] == hideout_tunnels.BEAM_H]      # (0.42.1: the steel round the mouths)
+    beams = [e for e in EXTRA if e["size"][1] == hideout_tunnels.BEAM_H]      # (0.42.2: the steel round the mouths)
     walls = [(r, corners(r)) for r in rows + beams if r["solid"] and r["kind"] == "hd_solid" and r["size"][1] > 2.5 and not r["pitch"]]
     for e in EXTRA:
         if e["size"][1] > 2.4:

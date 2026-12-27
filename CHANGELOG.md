@@ -7,15 +7,21 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.42.1 (Steel bunker)
+## 0.42.2 (Steel bunker)
 The owner (2026-12-26): "these big tunnel openings in the hideout. Do you think like we should change the design of them at all?"
-Three looks were built and shown from his own view; he picked the steel bunker. Looks only: the openings are the same size, and nothing is
+Three looks were built and shown from the same spot; the owner picked the steel bunker. Looks only: the openings are the same size, and nothing is
 sent online, so no net version change.
 - **A riveted steel beam round all five openings**, with square lamps on it, feet in the tunnel's own color (hazard stripes on the
   garage) and a lit sign over each: RANGE, GARAGE, ARMORY, MARKET, MESS (`art_source/scripts/hideout_tunnels.py`).
 - **Steel ribs down the tunnels** where the bare concrete ones were, as wide and as deep.
 - **The range and garage walls aren't bare any more**: pipes, cables, posters, and a few crates along the range.
 - The stats and quests boards hang on the new steel. Two bookshelves, a plant and a sofa moved a little to clear it.
+
+## 0.42.0 (Loading screen)
+For the Steam version only; the website and phones are unchanged. No net version change.
+- **The game opens on a loading screen**: the name and a bar with a percentage, nothing to press, until the hideout and
+  the graphics for raids are ready. Then PvE / PvP, PLAY, OPTIONS and the rest come up. This replaces the small
+  "RAID GETTING READY" line in the corner. It shows once each time you start the game.
 
 ## 0.41.111 (Age check)
 For the phone apps only; nothing changes on the web or Steam. No net version change. Rules: `docs/STORE_RULES.md`, "Age checks".
