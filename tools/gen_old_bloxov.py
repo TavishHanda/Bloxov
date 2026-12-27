@@ -924,7 +924,9 @@ DOOR_LOOKS = {"GasStationTown": "metal", "GasStation": "metal", "Shops": "metal"
               "Police": "office", "Bank": "office", "TownHall": "office", "Offices": "office", "Pharmacy": "office",
               "School": "school", "Cabin": "plank", "Barn": "plank", "Shed": "plank",
               # (owner's pick, 2026-12-26: dark oak in the houses, green in the farmhouse: make_house_doors.py)
-              "BigHouse": "house_oak", "OldHouse": "house_oak", "RoadHouse": "house_oak", "Farmhouse": "house_green"}
+              "BigHouse": "house_oak", "OldHouse": "house_oak", "RoadHouse": "house_oak", "Farmhouse": "house_green",
+              # (the last two with the old orange door: the motel got the chipped green, the church the dark oak)
+              "Motel": "house_green", "Church": "house_oak"}
 # These looks come with a wooden frame round the doorway (scripts/door.gd), so their doorless doorways get one too.
 FRAMED_LOOKS = ("house_oak", "house_green")
 DOOR_DEFAULT = "wood"
