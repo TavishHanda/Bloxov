@@ -533,11 +533,9 @@ static func _web_read() -> String:
 
 
 ## The PvE start (0.41.67, owner: new players looked bare): the same kit PvP starts with (OnlineProfile.fresh: a Hound
-## and a Stinger, light armor, old helmet, medium backpack), plus a medkit and spare Stinger rounds in the backpack.
+## and a Stinger, light armor, old helmet, medium backpack with a medkit and spare Stinger rounds in it).
 static func starting_loadout() -> Dictionary:
-	var kit: Dictionary = OnlineProfile.fresh()["loadout"]
-	kit["backpack"] = [{"id": "medkit", "count": 1, "x": 0, "y": 0}, {"id": "pistol_ammo", "count": 30, "x": 2, "y": 0}]
-	return kit
+	return OnlineProfile.fresh()["loadout"]
 
 
 ## What a new PvE stash holds: the same spares as a new PvP stash (two more of each gun, attachments, ammo, meds).
