@@ -505,19 +505,20 @@ def dress(mh, ctx):
     lantern_post(mh, ctx, px - 3.2, pz + 1.95, 1.5, 3.6, k=1)
     lantern_post(mh, ctx, px - 2.6, pz - 2.7, 1.3, 3.2, k=0)
     mess, market = mh.LAY.tunnels[3], mh.LAY.tunnels[1]
-    c.shelf(-5.65, mess.a0 - mess.lip - 0.19, 180.0, w=1.2)
+    # (0.42.1: both shelves beside the mouths' steel beams, not in them)
+    c.shelf(-6.2, mess.a0 - mess.lip - 0.19, 180.0, w=0.7)
     # A reading corner on the other side of the market's mouth, where the stats board stood.
     rx = -(market.a0 - market.lip)
-    c.shelf(rx + 0.19, -6.2, 90.0)
+    c.shelf(rx + 0.19, -6.62, 90.0, w=1.5)
     c.rug(rx + 1.5, -6.2, 2.6, 1.95, "rug_beni", 90.0)
     c.sofa(rx + 2.6, -7.3, facing(rx + 2.6, -7.3, rx + 1.2, -5.6), "cz_navy", ("cz_mustard", "cz_cream"), w=1.5)
     lantern_post(mh, ctx, rx + 0.45, -7.7, 1.3, 3.2, k=1)
     c.rug(mh.LAY.war_table[0], mh.LAY.war_table[1], 8.0, 6.0, "rug_overdyed")
     c.rug(0.0, 6.6, 3.0, 4.5, "rug_oushak")
-    c.sofa(9.15, 4.2, 250.0, "cz_brick", ("cz_mustard", "cz_cream"), throw=True)
+    c.sofa(9.0, 4.15, 250.0, "cz_brick", ("cz_mustard", "cz_cream"), throw=True)
     c.rug(7.95, 3.8, 3.0, 2.25, "rug_beni", 70.0)
     lantern_post(mh, ctx, 9.1, 6.3, 1.3, 3.2, k=2)
-    for k, (x, z) in enumerate(((-3.2, 9.8), (4.5, 10.6), (-10.9, 3.4), (-10.6, -4.4), (9.2, -5.3), (5.95, -10.75), (-5.95, -10.75),
+    for k, (x, z) in enumerate(((-3.2, 9.8), (4.5, 10.6), (-10.9, 3.4), (-10.6, -4.4), (8.8, -5.4), (5.95, -10.75), (-5.95, -10.75),
                                 (4.4, 12.6), (-4.4, 21.6), (4.4, 17.4))):
         c.plant(x, z, pot=("cz_brick", "cz_cream", "cz_teal")[k % 3])
     # A tent of cloth under the rock.
