@@ -15,10 +15,15 @@ func _initialize() -> void:
 	GameSettings.load_settings()
 	GameSettings.play_mode = ""
 	SessionStore.clear()
+	TitleScreen.always_load = true   # (the Steam version's loading screen first)
 	change_scene_to_file("res://scenes/title.tscn")
-	for i in 5:
+	for i in 3:
 		await process_frame
 	var title: TitleScreen = current_scene
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(_out + "loading.png")
+	while not title.ready_to_play:
+		await process_frame
 	await _shot("new")
 	title.pick(Profile.SOLO)
 	await _shot("pve")

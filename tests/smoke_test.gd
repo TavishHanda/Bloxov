@@ -3608,6 +3608,31 @@ func _section_hideout_world() -> void:
 	_check(title.page_open() == "", "and CLOSE closes it")
 	title.queue_free()
 	await process_frame
+	# 0.42.0 (owner: on Steam, "getting ready" is a loading screen you can't do anything on): no GodotSteam here, so the
+	# test turns it on. Nothing to press until the shaders and the hideout are in, then the cards and PLAY; once a session.
+	_check(not SteamBuild.in_build() and not TitleScreen.loading_wanted(), "no loading screen outside the Steam version")
+	TitleScreen.always_load = true
+	var steam_title: TitleScreen = (load("res://scenes/title.tscn") as PackedScene).instantiate()
+	steam_title.position = Vector3(0, -2000, 0)
+	root.add_child(steam_title)
+	ShaderWarm._done = false   # (as if the shaders were still building)
+	for i in 5:
+		await process_frame
+	steam_title.play_picked()
+	_check(not steam_title.ready_to_play and steam_title._loading != null and not steam_title._play_button.visible
+		and not steam_title._modes.visible and not steam_title._row.visible and steam_title.is_inside_tree(),
+		"the Steam loading screen: only a bar, nothing to press, while it loads")
+	ShaderWarm._done = true
+	for i in 120:
+		if steam_title.ready_to_play:
+			break
+		await process_frame
+	_check(steam_title.ready_to_play and steam_title._loading == null and steam_title._play_button.visible
+		and steam_title._modes.visible == GameSettings.pvp_stash_on() and steam_title._row.visible and ShaderWarm.gentle
+		and not TitleScreen.loading_wanted(), "once it's in, PvE, PvP and PLAY come up, and it doesn't show again")
+	TitleScreen.always_load = false
+	steam_title.queue_free()
+	await process_frame
 	var world: Node3D = (load("res://scenes/hideout_world.tscn") as PackedScene).instantiate()
 	world.position = Vector3(0, -1000, 0)   # (well away from the raid's test map: same physics world)
 	root.add_child(world)
