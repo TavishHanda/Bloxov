@@ -17,6 +17,14 @@ sent online, so no net version change.
 - **The range and garage walls aren't bare any more**: pipes, cables, posters, and a few crates along the range.
 - The stats and quests boards hang on the new steel. Two bookshelves, a plant and a sofa moved a little to clear it.
 
+## 0.42.1 (Lights on)
+On the web and Steam. No net version change.
+- **Boss guards leave their bags.** Bon's, Raijin's, Ace's and Orbit's guards dropped the plain loot bag: they go by their
+  boss's name ("Raijin's Guard"), which wasn't in the list of who leaves which bag. Riptide's guards now leave the guard
+  bag, Bon's the Raider bag. A test now spawns every boss's guards' names on all three maps.
+- **Lamps in the Drop Tower** (owner: the rooms inside were too dark): wall lamps in every room of the park's tower, with a
+  warm glow. The light is baked into the model, so there are no real lights to draw: a few more triangles, no more draw calls.
+
 ## 0.42.0 (Loading screen)
 For the Steam version only; the website and phones are unchanged. No net version change.
 - **The game opens on a loading screen**: the name and a bar with a percentage, nothing to press, until the hideout and
