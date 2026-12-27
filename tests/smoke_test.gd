@@ -3552,6 +3552,8 @@ func _section_hideout_world() -> void:
 	# The walkable hideout (0.21.0): the game starts in it; walk to a station, E opens the hideout menu there.
 	# The main screen (0.21.13): the game opens on it; PLAY goes to the walkable hideout.
 	_check(ProjectSettings.get_setting("application/run/main_scene") == "res://scenes/title.tscn", "the game opens on the main screen")
+	# (the Windows CI run carries GodotSteam: start as if the Steam loading screen has been through; it's tested below)
+	TitleScreen._loaded_once = true
 	var title: TitleScreen = (load("res://scenes/title.tscn") as PackedScene).instantiate()
 	title.position = Vector3(0, -2000, 0)
 	root.add_child(title)
@@ -3608,9 +3610,10 @@ func _section_hideout_world() -> void:
 	_check(title.page_open() == "", "and CLOSE closes it")
 	title.queue_free()
 	await process_frame
-	# 0.42.0 (owner: on Steam, "getting ready" is a loading screen you can't do anything on): no GodotSteam here, so the
-	# test turns it on. Nothing to press until the shaders and the hideout are in, then the cards and PLAY; once a session.
-	_check(not SteamBuild.in_build() and not TitleScreen.loading_wanted(), "no loading screen outside the Steam version")
+	# 0.42.0 (owner: on Steam, "getting ready" is a loading screen you can't do anything on): where there's no GodotSteam,
+	# the test turns it on. Nothing to press until the shaders and the hideout are in, then the cards and PLAY; once a session.
+	TitleScreen._loaded_once = false
+	_check(TitleScreen.loading_wanted() == SteamBuild.in_build(), "the loading screen is for the Steam version only")
 	TitleScreen.always_load = true
 	var steam_title: TitleScreen = (load("res://scenes/title.tscn") as PackedScene).instantiate()
 	steam_title.position = Vector3(0, -2000, 0)
