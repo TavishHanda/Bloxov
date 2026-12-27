@@ -241,7 +241,88 @@ def signs(m):
     sign(m, "drop", (-(CORE[0] + 0.05), 2.82, -4.9), (-1, 0, 0), 4.4, depth=0.1, back="pk_ride_red")
 
 
+# (0.42.0, owner: the tower's rooms were too dark) Bulkhead lamps on the walls of every room in the core. No real
+# lights (nothing to draw for them): their light is baked, the sky fill as for any lamp (make_park.py lamplight) plus a
+# warm glow of their own in the vertex colour's alpha (after_bake), which kit_atlas.gdshader adds on top.
+INX, INZ = CORE[0] - 0.3, CORE[1] - 0.3               # the core's inside walls
+# (floor, ceiling of what the lamps light: the whole shaft over a room with flights in it, lamps as (wall, along, height))
+ROOMS = (
+    (0.0, 10.4, (("E", -3.5, 2.9), ("E", 3.0, 2.9), ("N", -2.0, 6.1), ("S", -2.0, 9.7))),     # ground, its landings
+    (10.5, 20.9, (("E", 0.3, 2.9), ("E", 4.5, 2.9), ("N", -1.0, 2.9), ("W", -3.5, 6.5), ("W", 3.5, 6.5))),   # winch hall
+    (21.0, 31.4, (("E", -3.5, 2.9), ("E", 3.5, 2.9), ("N", -2.0, 6.1), ("S", -2.0, 9.7))),    # the balcony's
+    (31.5, 35.2, (("E", -5.2, 2.9), ("E", 5.2, 2.9), ("W", -4.8, 2.9), ("W", 4.8, 2.9))),     # the ride controls
+    (42.0, 45.4, (("E", -3.5, 2.7), ("E", 3.5, 2.7), ("W", -3.5, 2.7), ("W", 3.5, 2.7))),     # the top
+)
+INTO = {"E": (-1, 0), "W": (1, 0), "N": (0, 1), "S": (0, -1)}
+GLOW_CELL = 1.2            # the rooms' faces are cut this small, so the glow falls off smoothly
+GLOW_REACH = 3.0           # metres: a lamp's glow is half what it was on the lamp by here
+GLOW_MOST = 0.7
+
+
+def _lamp_at(floor, wall, along, up, out):
+    """A point `out` from the wall at a lamp."""
+    n = INTO[wall]
+    x = -n[0] * INX + n[0] * out if n[0] else along
+    z = -n[1] * INZ + n[1] * out if n[1] else along
+    return (x, floor + up, z)
+
+
+def room_lamps(m):
+    for floor, ceil, lamps in ROOMS:
+        for wall, along, up in lamps:
+            ew = INTO[wall][0] != 0
+            m.box(_lamp_at(floor, wall, along, up, 0.04), (0.08, 0.3, 0.56) if ew else (0.56, 0.3, 0.08), mat("pk_iron"))
+            m.box(_lamp_at(floor, wall, along, up, 0.1), (0.06, 0.18, 0.42) if ew else (0.42, 0.18, 0.06),
+                  lambda fn, mid, q: "pk_lamp_lens", cull=False)
+            bake_light.LAMPS.append((0.3 - INX, floor, 0.3 - INZ, INX - 0.3, ceil, INZ - 0.3,
+                                     _lamp_at(floor, wall, along, up, 0.7), 0.55))
+
+
+def _glow(p, n):
+    """How much lamp glow a point facing `n` gets."""
+    q = (p[0] + n[0] * 0.05, p[1] + n[1] * 0.05, p[2] + n[2] * 0.05)      # (which side of a floor it looks to)
+    got = 0.0
+    for floor, ceil, lamps in ROOMS:
+        if not floor - 0.02 < q[1] < ceil:
+            continue
+        for wall, along, up in lamps:
+            d = [a - b for a, b in zip(_lamp_at(floor, wall, along, up, 0.7), p)]
+            r = math.sqrt(sum(v * v for v in d)) + 1e-6
+            facing = max(0.0, sum(a * b for a, b in zip(d, n)) / r)
+            got += (0.25 + 0.75 * facing) / (1.0 + (r / GLOW_REACH) ** 2)
+    return min(GLOW_MOST, 0.55 * got)
+
+
+def after_bake(m):
+    b = m.b
+    groups = list(getattr(b, "groups", None) or [None] * len(b.faces))
+    verts, faces, uvs, mats, normals, colors, gs = [], [], [], [], [], [], []
+    for face, uv, mt, n, cs, g in zip(b.faces, b.uvs, b.mats, b.normals, b.colors, groups):
+        pts = [b.verts[i] for i in face]
+        lens = b.mat_names[mt] == "pk_lamp_lens"
+        # (the floors run under the walls, to 4 x 7; the walls' outside faces, at 4.15 x 7.15, stay dark)
+        inside = all(abs(p[0]) <= CORE[0] - 0.1 and abs(p[2]) <= CORE[1] - 0.1 for p in pts) and max(p[1] for p in pts) > -0.1
+        pieces = [(pts, uv, cs)]
+        if inside and not lens and len(pts) == 4:
+            was = bake_light.CELL
+            bake_light.CELL = GLOW_CELL
+            pieces = [(q, t, c) for (q, t), (_q, c) in zip(bake_light._split(pts, uv), bake_light._split(pts, cs))]
+            bake_light.CELL = was
+        for q, t, c in pieces:
+            base = len(verts)
+            verts += q
+            faces.append(list(range(base, base + len(q))))
+            uvs.append(t)
+            mats.append(mt)
+            normals.append(n)
+            gs.append(g)
+            colors.append([tuple(col[:3]) + (1.0 - (1.0 if lens else _glow(p, n) if inside else 0.0),)
+                           for p, col in zip(q, c)])
+    b.verts, b.faces, b.uvs, b.mats, b.normals, b.colors, b.groups = verts, faces, uvs, mats, normals, colors, gs
+
+
 def details(m):
+    room_lamps(m)
     bake_light.LAMPS.extend(((-4.2, -4.2, -7.2, 4.2, 0.2, 7.2, (2.0, -0.6, 0.0), 1.0),      # the bottom landing's lamp
                         (-20.0, -4.2, -20.0, 20.0, -0.9, 20.0, (-7.5, -1.4, 0.0), 1.2),  # the winch room's own (from outside)
                         (-20.0, -4.2, -20.0, 20.0, -0.9, 20.0, (7.5, -1.4, 0.0), 1.2)))

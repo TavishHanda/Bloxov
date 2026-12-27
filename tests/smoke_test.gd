@@ -14252,7 +14252,28 @@ func _section_leaves() -> void:
 			if not LootContainer.KIT_BAGS.has(made.get("body_name")):
 				no_bag.append(file)
 			made.free()
-	_check(no_bag.is_empty() and LootContainer.KIT_BAGS.size() == 15, "every kind of enemy has a bag of its own (without: %s)" % ", ".join(no_bag))
+	var looks := {}
+	for look: String in LootContainer.KIT_BAGS.values():
+		looks[look] = true
+	_check(no_bag.is_empty() and looks.size() == 15, "every kind of enemy has a bag of its own (without: %s)" % ", ".join(no_bag))
+	# (0.42.0) the names enemies die under come from the spawner, not their scene: every boss's guards on every map
+	for map_path in ["res://scenes/maps/old_bloxov.tscn", "res://scenes/maps/riptide.tscn", "res://scenes/maps/park.tscn"]:
+		var found := RegEx.create_from_string("metadata/spawner = (.*)").search(FileAccess.get_file_as_string(map_path))
+		_check(found != null, "%s says who spawns" % map_path)
+		if found == null:
+			continue
+		var spawns: Dictionary = str_to_var(found.get_string(1))
+		var all_bosses: Array = spawns.get("bosses", []).duplicate()
+		if spawns.has("boss"):
+			all_bosses.append(spawns["boss"])
+		_check(not all_bosses.is_empty(), "%s has a boss" % map_path)
+		for b: Dictionary in all_bosses:
+			var lead := (load(String(b.get("scene", "res://scenes/boss.tscn"))) as PackedScene).instantiate()
+			var names: Array = b.get("guard_names", [])
+			for i in int(b.get("guards", 0)):
+				var title := String(names[i]) if i < names.size() else String(lead.get("body_name")) + "'s Guard"
+				_check(LootContainer.KIT_BAGS.has(title), "%s leaves a bag of their own" % title)
+			lead.free()
 	var kit_bag := LootContainer.spawn_bag(main, player.global_position + Vector3(1, 0, 0), "Raider Body", [["bandage", 1]], 0.0, true)
 	_check(kit_bag.has_lid() and kit_bag.get_node("Look") is KitBag, "a dead raider is a kit bag that opens")
 	for look: String in LootContainer.KIT_BAGS.values():
