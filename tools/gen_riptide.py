@@ -2215,8 +2215,53 @@ BELOW_PROPS = [
 ]
 
 
+# (0.42.0, owner: the ship's inside is "so barren") The engine deck's rooms were floors with a few pumps far apart: plant
+# that belongs there, in groups, and the propeller shaft down the SHAFT ROOM (broken in the middle: you walk through). The
+# fore peak was four bare walls: the anchors' windlass and their chain.
+BELOW_LIFE = [
+    # the fore peak
+    ("windlass", 45.4, 50.6, -98.4, -96.2, HULL_A, 1.5), ("chain", 41.4, 43.4, -97.4, -95.4, HULL_A, 0.9),
+    ("chain", 52.6, 54.6, -97.4, -95.4, HULL_A, 0.9), ("shelves", 43.0, 47.0, -92.8, -92.2, HULL_A, 2.1),
+    ("reel", 50.4, 52.4, -93.6, -92.2, HULL_A, 1.4),
+    # the pump room
+    ("manifold", 37.9, 38.7, -80.0, -74.0, HULL_B, 1.3), ("manifold", 58.8, 59.6, -82.0, -74.0, HULL_B, 1.3),
+    ("boiler", 62.4, 65.4, -91.0, -86.4, HULL_B, 2.8), ("filter", 34.0, 36.6, -89.6, -88.0, HULL_B, 2.2),
+    ("filter", 40.0, 42.6, -91.6, -90.0, HULL_B, 2.2), ("console_n", 44.0, 50.0, -57.05, -56.2, HULL_B, 0.85),
+    ("bench", 30.3, 31.1, -72.0, -67.0, HULL_B, 0.9), ("tool_cab", 30.3, 30.9, -66.95, -64.55, HULL_B, 1.6),
+    ("shelves", 65.1, 65.7, -73.0, -68.0, HULL_B, 2.1), ("crates", 49.0, 51.0, -71.4, -70.0, HULL_B, 1.4),
+    ("drums", 62.0, 64.1, -66.0, -64.6, HULL_B, 1.0), ("machine", 38.6, 40.4, -65.4, -63.2, HULL_B, 1.4),
+    # the fore tanks
+    ("filter", 54.2, 56.8, -41.0, -39.4, HULL_B, 2.2), ("shelves", 65.1, 65.7, -54.0, -49.0, HULL_B, 2.1),
+    ("tool_cab", 30.3, 30.9, -52.0, -49.6, HULL_B, 1.6), ("drums", 34.6, 36.7, -48.6, -47.2, HULL_B, 1.0),
+    ("machine", 60.4, 62.2, -48.6, -46.4, HULL_B, 1.4), ("panel", 50.0, 55.0, -34.8, -34.2, HULL_B, 2.0),
+    ("manifold", 47.6, 48.4, -52.0, -46.0, HULL_B, 1.3),
+    # the tank deck
+    ("boiler", 38.6, 41.6, -30.6, -26.0, HULL_B, 2.8), ("filter", 55.0, 57.6, -30.8, -29.2, HULL_B, 2.2),
+    ("manifold", 37.4, 38.2, -18.0, -11.0, HULL_B, 1.3), ("bench", 30.3, 31.1, -13.0, -8.0, HULL_B, 0.9),
+    ("tool_cab", 30.3, 30.9, -7.95, -5.55, HULL_B, 1.6), ("shelves", 65.1, 65.7, -31.0, -26.0, HULL_B, 2.1),
+    ("reel", 47.6, 49.0, -14.6, -12.6, HULL_B, 1.4), ("crates", 62.4, 64.4, -12.0, -10.6, HULL_B, 1.4),
+    ("machine", 61.4, 63.2, -4.0, -1.8, HULL_B, 1.4), ("drums", 64.8, 65.6, 0.4, 2.8, HULL_B, 1.0),
+    # the aft tanks
+    ("machine", 47.1, 48.9, 23.6, 25.8, HULL_B, 1.4), ("manifold", 43.0, 51.0, 20.6, 21.4, HULL_B, 1.3),
+    ("filter", 55.4, 58.0, 24.6, 26.2, HULL_B, 2.2), ("bench", 30.3, 31.1, 22.4, 27.0, HULL_B, 0.9),
+    ("shelves", 65.1, 65.7, 22.4, 27.0, HULL_B, 2.1), ("crates", 47.0, 49.0, 12.3, 13.7, HULL_B, 1.4),
+    # the engine room
+    ("boiler", 61.6, 64.6, 34.0, 38.6, HULL_B, 2.8), ("filter", 31.4, 34.0, 36.0, 37.6, HULL_B, 2.2),
+    ("bench", 46.4, 49.6, 43.6, 44.8, HULL_B, 0.9), ("bench", 30.3, 31.1, 39.6, 44.6, HULL_B, 0.9),
+    ("tool_cab", 65.1, 65.7, 53.0, 55.4, HULL_B, 1.6), ("crates", 61.0, 63.0, 44.6, 46.0, HULL_B, 1.4),
+    ("generator", 60.6, 63.1, 57.6, 60.6, HULL_B, 1.6), ("machine", 33.6, 35.4, 56.6, 58.8, HULL_B, 1.4),
+    ("drums", 45.8, 47.9, 33.6, 35.0, HULL_B, 1.0),
+    # the shaft room
+    ("shaft", 48.4, 49.6, 83.0, 90.4, HULL_B, 1.15), ("shaft", 48.4, 49.6, 93.0, 103.4, HULL_B, 1.15),
+    ("filter", 42.6, 45.2, 97.6, 99.2, HULL_B, 2.2), ("crates", 57.0, 59.0, 95.0, 96.4, HULL_B, 1.4),
+    ("tool_cab", 65.1, 65.7, 78.6, 81.0, HULL_B, 1.6), ("bench", 38.0, 41.0, 72.6, 73.8, HULL_B, 0.9),
+    ("reel", 52.6, 54.0, 98.6, 100.6, HULL_B, 1.4), ("boiler", 32.4, 35.4, 90.2, 94.8, HULL_B, 2.8),
+    ("panel", 65.15, 65.75, 70.0, 75.0, HULL_B, 2.0), ("machine", 53.0, 54.8, 71.4, 73.6, HULL_B, 1.4),
+]
+
+
 def below_props():
-    for kind, x0, x1, z0, z1, y, h in BELOW_PROPS:
+    for kind, x0, x1, z0, z1, y, h in BELOW_PROPS + BELOW_LIFE:
         box(x0, y, z0, x1, y + h, z1, "metal" if kind != "crates" else "wood", kind=kind)
 
 
@@ -2828,8 +2873,8 @@ def lab():
     wall("z", 54.0, 68.0, 76.0, LAB2, H, "lab", [door(72.0)])
     wall("x", 84.0, WC, 54.0, LAB2, H, "lab", [door(47.0)])
     for z in (73.0, 78.5):                   # desk rows facing the wall screens
-        low(42.5, z - 0.5, 46.0, z + 0.5, 1.0, "core", kind="console")
-        low(48.5, z - 0.5, 52.0, z + 0.5, 1.0, "core", kind="console")
+        low(42.5, z - 0.5, 46.0, z + 0.5, 1.0, "core", kind="console_n")
+        low(48.5, z - 0.5, 52.0, z + 0.5, 1.0, "core", kind="console_n")
     for x0, x1 in ((41.0, 45.5), (48.5, 53.5)):   # the wall of screens either side of the door
         box(x0, LAB2 + 1.5, 83.6, x1, LAB2 + 3.5, 83.8, "core", solid=False, kind="wall_screens")
     # the short east corridor from the ring past the power room; the stairs stand where it would carry on
@@ -2868,7 +2913,7 @@ def lab():
     wall("z", hx0, 27.0, hz0, LAB1, h1, "lab")
     wall("z", hx1, 27.0, hz0, LAB1, h1, "lab", [door(32.0)])      # (0.40.96: from the gallery)
     for x in (40.0, 44.0, 52.0, 56.0):       # consoles at the hall's windows
-        box(x - 1.2, LAB1, hz0 - 1.3, x + 1.2, LAB1 + 1.0, hz0 - 0.5, "core", kind="console")
+        box(x - 1.2, LAB1, hz0 - 1.3, x + 1.2, LAB1 + 1.0, hz0 - 0.5, "core", kind="console_n")
     slab(46.0, 50.0, hz0, hz0 + 2.5, LAB1, "labfloor")           # the balcony, a ladder down into the hall
     wall("x", hz0 + 2.5, 46.0, 50.0, LAB1, 1.0, "lab", [(48.8, 1.2, 0.0, 1.0)], t=0.15)
     wall("z", 46.0, hz0, hz0 + 2.5, LAB1, 1.0, "lab", t=0.15)
@@ -2926,8 +2971,92 @@ LAB_PROPS = [
 ]
 
 
+# (0.42.0, owner: "the interior of Riptide is so barren, especially by observation, that incubation hall and behind it,
+# that one big room ... give it some life") What people left behind, room by room. New kinds are drawn by
+# art_source/scripts/riptide_life.py; console_n is a console you use from its south side's back: it faces north. Every
+# piece keeps the doors, the loot and the AI's spots clear, and leaves 1.5 m or nothing between it and the next.
+LAB_LIFE = [
+    # the DOCK, under the moon pool: the crew's own ROV, specimen pods waiting for the freight ramp, the divers' gear
+    ("rov", 42.4, 45.2, 10.6, 12.6, LAB1, 1.7),
+    ("pod_cart", 37.0, 38.0, 12.0, 14.2, LAB1, 1.3), ("pod_cart", 37.0, 38.0, 15.8, 18.0, LAB1, 1.3),
+    ("pod_cart", 37.0, 38.0, 19.6, 21.8, LAB1, 1.3), ("pod_cart", 50.4, 52.6, 20.6, 21.6, LAB1, 1.3),
+    ("forklift", 43.4, 44.7, 19.6, 22.2, LAB1, 2.1), ("dive_rack", 40.0, 44.6, 26.2, 26.85, LAB1, 2.1),
+    ("bench", 50.6, 53.6, 26.05, 26.85, LAB1, 0.9), ("tool_cab", 55.25, 55.85, 8.4, 10.8, LAB1, 1.6),
+    ("crates", 50.6, 52.6, 11.0, 12.4, LAB1, 1.4), ("drums", 55.05, 55.85, 12.4, 14.8, LAB1, 1.0),
+    ("cylinders", 34.8, 35.4, 21.8, 24.4, LAB1, 1.6),
+    ("bench", 56.15, 56.95, 8.2, 12.2, LAB1, 0.9), ("cylinders", 65.1, 65.7, 13.6, 16.0, LAB1, 1.6),
+    # OBSERVATION: a briefing table, the watch's servers and files, a corner to wait in
+    ("map_table", 40.0, 44.0, 30.8, 32.4, LAB1, 0.95), ("chair_s", 40.9, 41.5, 30.05, 30.65, LAB1, 0.9),
+    ("chair_s", 42.6, 43.2, 30.05, 30.65, LAB1, 0.9), ("chair_n", 41.7, 42.3, 32.55, 33.15, LAB1, 0.9),
+    ("server_rack", 36.2, 39.2, 27.2, 28.0, LAB1, 2.2), ("files", 41.2, 43.4, 27.2, 27.8, LAB1, 1.3),
+    ("lab_shelves", 36.2, 36.8, 30.0, 34.0, LAB1, 2.0), ("sofa", 50.6, 53.2, 27.2, 28.1, LAB1, 0.8),
+    ("mess_table", 51.0, 52.8, 29.6, 30.4, LAB1, 0.5), ("cooler", 53.4, 53.8, 27.2, 27.6, LAB1, 1.3),
+    ("counter", 54.6, 57.6, 27.2, 27.8, LAB1, 0.9), ("fridge", 57.7, 58.6, 27.2, 27.9, LAB1, 1.9),
+    ("whiteboard", 53.2, 55.0, 32.2, 32.6, LAB1, 1.9),
+    # the INCUBATION HALL: what kept the tanks alive, along the walls (the middle stays Raijin's)
+    ("machine", 36.3, 38.1, 46.6, 48.7, LAB2, 1.4), ("sequencer", 36.2, 37.2, 51.8, 53.9, LAB2, 2.4),
+    ("sequencer", 58.8, 59.8, 46.1, 48.2, LAB2, 2.4), ("machine", 57.9, 59.7, 51.3, 53.4, LAB2, 1.4),
+    ("server_rack", 38.0, 42.0, 38.2, 39.0, LAB2, 2.2), ("lab_shelves", 53.6, 57.6, 38.2, 38.8, LAB2, 2.0),
+    ("console_n", 38.6, 43.0, 61.0, 61.85, LAB2, 1.0), ("console_n", 52.4, 56.8, 61.0, 61.85, LAB2, 1.0),
+    ("tank_lid", 50.6, 53.0, 56.9, 59.3, LAB2, 0.9), ("cart", 42.4, 43.3, 48.9, 49.4, LAB2, 1.0),
+    ("gurney", 51.4, 52.15, 41.8, 43.8, LAB2, 0.9),
+    # the RING: they tried to wheel it all out, then they tried to block the way
+    ("lockers", 30.3, 31.0, 33.0, 36.0, LAB2, 2.0), ("bio_bin", 41.2, 43.0, 32.2, 32.8, LAB2, 0.9),
+    ("gurney", 42.0, 44.0, 37.05, 37.8, LAB2, 0.9), ("barricade", 51.6, 54.6, 36.7, 37.8, LAB2, 1.2),
+    ("sofa", 51.4, 54.0, 32.2, 33.1, LAB2, 0.8), ("bio_bin", 35.2, 35.8, 45.4, 47.2, LAB2, 0.9),
+    ("cart", 35.3, 35.8, 53.2, 54.1, LAB2, 1.0), ("gurney_down", 33.4, 34.3, 59.6, 61.6, LAB2, 0.8),
+    ("lab_bench", 30.3, 31.3, 60.4, 65.6, LAB2, 1.0), ("barricade", 42.2, 45.2, 62.2, 63.3, LAB2, 1.2),
+    ("sofa", 42.0, 44.6, 66.95, 67.85, LAB2, 0.8), ("gurney", 50.4, 52.4, 67.05, 67.8, LAB2, 0.9),
+    ("cage", 63.2, 65.7, 33.0, 36.4, LAB2, 2.4), ("lab_bench", 64.7, 65.7, 50.4, 55.4, LAB2, 1.0),
+    ("bio_bin", 65.1, 65.7, 61.6, 63.4, LAB2, 0.9), ("barricade", 61.8, 64.8, 65.2, 66.3, LAB2, 1.2),
+    ("pod_cart", 53.0, 55.2, 62.7, 63.7, LAB2, 1.3),
+    ("bio_bin", 38.0, 40.4, 62.3, 62.9, LAB2, 0.9), ("gurney", 34.9, 35.65, 40.0, 42.0, LAB2, 0.9),
+    ("cart", 60.3, 60.8, 53.0, 53.9, LAB2, 1.0), ("gurney_down", 61.2, 62.1, 38.8, 40.8, LAB2, 0.8),
+    # the CONTROL ROOM: a chair at every desk, files, the watch's servers
+    ("chair_s", 43.3, 43.9, 71.8, 72.4, LAB2, 0.9), ("chair_s", 44.8, 45.4, 71.8, 72.4, LAB2, 0.9),
+    ("chair_s", 49.3, 49.9, 71.8, 72.4, LAB2, 0.9), ("chair_e", 50.9, 51.5, 71.5, 72.1, LAB2, 0.9),
+    ("chair_s", 43.3, 43.9, 77.3, 77.9, LAB2, 0.9), ("chair_w", 44.9, 45.5, 77.0, 77.6, LAB2, 0.9),
+    ("chair_s", 49.3, 49.9, 77.3, 77.9, LAB2, 0.9), ("chair_s", 50.8, 51.4, 77.3, 77.9, LAB2, 0.9),
+    ("server_rack", 41.0, 45.0, 68.2, 69.0, LAB2, 2.2), ("files", 49.2, 51.4, 68.2, 68.8, LAB2, 1.3),
+    ("cooler", 52.0, 52.4, 68.2, 68.6, LAB2, 1.3), ("lab_shelves", 53.25, 53.85, 77.0, 81.0, LAB2, 2.0),
+    # the LOBBY: a front desk, somewhere to sit
+    ("reception", 41.8, 45.0, 85.9, 86.7, LAB2, 1.1), ("sofa", 41.4, 44.4, 90.95, 91.85, LAB2, 0.8),
+    ("cooler", 44.9, 45.3, 91.4, 91.8, LAB2, 1.3), ("sofa", 49.6, 52.4, 90.95, 91.85, LAB2, 0.8),
+    # QUARTERS, RECEIVING, the MED BAY
+    ("lockers", 30.3, 31.0, 73.2, 76.2, LAB2, 2.0), ("desk", 35.75, 36.85, 79.0, 81.0, LAB2, 0.8),
+    ("chair_e", 35.0, 35.6, 79.7, 80.3, LAB2, 0.9), ("desk", 35.75, 36.85, 86.0, 88.0, LAB2, 0.8),
+    ("mess_table", 32.8, 33.8, 93.6, 95.6, LAB2, 0.76), ("chair_w", 34.0, 34.6, 94.3, 94.9, LAB2, 0.9),
+    ("shelves", 30.3, 30.9, 26.6, 28.95, LAB2, 2.1), ("cart", 33.6, 34.5, 31.3, 31.8, LAB2, 1.0),
+    ("counter", 59.2, 59.8, 21.4, 25.4, LAB2, 0.9), ("gurney", 61.4, 62.15, 17.4, 19.4, LAB2, 0.9),
+    ("cart", 65.2, 65.7, 20.0, 20.9, LAB2, 1.0),
+    # the HUB and INTAKE
+    ("sofa", 41.2, 43.8, 8.95, 9.85, LAB2, 0.8), ("bio_bin", 43.0, 45.4, -9.8, -9.2, LAB2, 0.9),
+    ("gurney_down", 50.6, 52.6, 5.6, 6.5, LAB2, 0.8), ("cooler", 52.4, 52.8, 9.4, 9.8, LAB2, 1.3),
+    ("xray", 41.2, 44.0, -57.3, -56.2, LAB2, 1.35), ("gurney", 51.6, 53.6, -56.95, -56.2, LAB2, 0.9),
+    ("sofa", 37.2, 38.1, -72.4, -69.8, LAB2, 0.8), ("planter", 37.2, 38.2, -59.8, -58.0, LAB2, 1.0),
+    ("lockers", 65.0, 65.7, -65.0, -62.0, LAB2, 2.0),
+    # the MAIN LAB: fume hoods, stools at the benches, somebody's sums on a board
+    ("fume_hood", 41.2, 45.6, -45.8, -44.9, LAB2, 2.4), ("chair_e", 48.75, 49.35, -40.6, -40.0, LAB2, 0.9),
+    ("chair_e", 48.75, 49.35, -29.6, -29.0, LAB2, 0.9), ("chair_w", 50.85, 51.45, -27.6, -27.0, LAB2, 0.9),
+    ("whiteboard", 47.4, 49.2, -23.0, -22.6, LAB2, 1.9), ("lab_bench", 33.9, 35.1, -31.0, -25.6, LAB2, 1.1),
+    ("cart", 37.2, 37.7, -36.0, -35.1, LAB2, 1.0), ("lab_bench", 37.6, 41.6, -19.2, -18.0, LAB2, 1.1),
+    ("bio_bin", 43.2, 45.6, -10.8, -10.2, LAB2, 0.9), ("gurney", 61.0, 61.75, -34.0, -32.0, LAB2, 0.9),
+    ("fume_hood", 64.8, 65.7, -45.6, -41.6, LAB2, 2.4), ("cart", 57.0, 57.5, -16.5, -15.6, LAB2, 1.0),
+    # upstairs: the offices, the director, the service deck, the stores, the sea gallery
+    ("chair_n", 62.4, 63.0, -37.25, -36.65, LAB1, 0.9), ("chair_n", 62.4, 63.0, -30.25, -29.65, LAB1, 0.9),
+    ("sofa", 64.85, 65.75, -27.0, -24.4, LAB1, 0.8), ("cooler", 65.35, 65.75, -24.0, -23.6, LAB1, 1.3),
+    ("chair_n", 61.4, 62.0, -15.35, -14.75, LAB1, 0.9), ("sofa", 58.2, 59.1, -13.0, -10.4, LAB1, 0.8),
+    ("panel", 42.0, 47.0, -57.75, -57.15, LAB1, 2.0), ("manifold", 37.6, 43.6, -60.8, -60.0, LAB1, 1.3),
+    ("reel", 56.4, 57.8, -53.4, -51.4, LAB1, 1.4), ("cylinders", 65.1, 65.7, 41.0, 43.4, LAB1, 1.6),
+    ("pod_cart", 60.4, 61.4, 55.0, 57.2, LAB1, 1.3), ("pod_cart", 64.6, 65.6, 57.4, 59.6, LAB1, 1.3),
+    ("forklift", 41.0, 42.3, 74.8, 77.4, LAB1, 2.1), ("pod_cart", 50.6, 52.8, 66.4, 67.4, LAB1, 1.3),
+    ("pod_cart", 50.6, 52.8, 69.0, 70.0, LAB1, 1.3), ("tool_cab", 53.2, 53.8, 82.0, 84.4, LAB1, 1.6),
+    ("reel", 47.6, 49.0, 88.0, 90.0, LAB1, 1.4),
+]
+
+
 def lab_props():
-    for kind, x0, x1, z0, z1, y, h in LAB_PROPS:
+    for kind, x0, x1, z0, z1, y, h in LAB_PROPS + LAB_LIFE:
         box(x0, y, z0, x1, y + h, z1, "metal", kind=kind)
 
 

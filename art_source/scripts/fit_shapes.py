@@ -42,7 +42,7 @@ STRUCTURE = {
 }
 GROW = 0.3          # how far a piece's drawing may stand out of its box
 SOLID_FROM = 0.93   # the drawing stops this share of the lines through its box: solid all through
-ROUND = {"engine", "cover7", "tank", "growth_tank", "pod_burst", "pod_crack", "pod_small", "pod_small_burst", "pod_small_dark", "duck", "tank_cap", "reel", "silo", "sub", "generator", "wagon", "canline", "cooker"}
+ROUND = {"engine", "cover7", "tank", "growth_tank", "pod_burst", "pod_crack", "pod_small", "pod_small_burst", "pod_small_dark", "duck", "tank_cap", "reel", "silo", "sub", "generator", "wagon", "canline", "cooker", "tank_lid", "boiler", "shaft"}
 HEAD_ROOM = 2.1     # overhead() leaves out what hangs lower than this over a floor
 THICK_GLASS = {"pod_crack", "pod_small_dark"}     # (Site Zero's dead tanks: without it you walked and shot through them)
 SEE_MATS = ("glass", "water", "decal", "cloth", "rope", "cable", "wire", "chain")
