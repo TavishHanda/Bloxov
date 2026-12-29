@@ -19,7 +19,7 @@ extends SceneTree
 const SECTIONS: Array[String] = [
 	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "hit_answers", "senses", "spotting", "close_range", "lost_close", "fog_sight", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "ai_stares", "hud", "touch", "free_cam", "own_shadow", "comfort", "pings",
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "map_holes", "through_walls", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
-	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "training", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
+	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "tips", "training", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "pvp_body", "server_ring", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
 	"sound", "sound_polish", "netlock", "mapmodels", "web_packs", "web_engine", "visit_steps", "draw_calls", "raid_prep",
 ]
@@ -5814,25 +5814,6 @@ func _section_tutorial() -> void:
 		"REPLAY TUTORIAL from the hideout's OPTIONS: out of the menu, on the offer")
 	world.queue_free()
 	await process_frame
-	# Raid tips: once each, off with the switch.
-	var tips: RaidTips = main.get_node("HUD").tips
-	Profile.tutorial = Profile.fresh_tutorial()
-	raid.time_left = raid.raid_time   # (nothing else due: a full clock, a loaded gun)
-	gun.in_mag = 5
-	tips._raid_time = 3.0
-	tips._showing = ""
-	tips._queue.clear()
-	tips._process(0.0)   # (the HUD's tips pause with the game, and the test's raid sits paused here)
-	_check(tips.showing() == "start" and tips._card.visible and RaidTips.seen("start"), "the raid's first tip: find loot, get out")
-	tips.want("start")
-	_check(not tips._queue.has("start"), "a tip comes up only once")
-	player.health.damaged.emit(5, Vector3.ZERO)
-	tips._process(0.0)
-	_check(tips.showing() == "hurt", "getting hit shows the healing tip at once, over whatever was up")
-	raid.time_left = RaidTips.CLOCK_AT - 1.0
-	tips._process(0.0)
-	_check(tips.showing() == "clock", "two minutes left: the tip to head out comes up at once")
-	raid.time_left = raid.raid_time
 	# What killed you (0.41.33): who, with what, how far; a fall; nothing after a while.
 	var cause := DeathCause.new(player)
 	var shooter := _spawn(RAIDER_SCENE, player.global_position + Vector3(0, 0, -30)) as Scav
@@ -5852,11 +5833,293 @@ func _section_tutorial() -> void:
 	Quests.just_finished = []
 	_check(done_line == "DONE  Zeroing In, $2,000" and RaidEndScreen.goals_text().begins_with("NEXT  "),
 		"and which quest you finished or are nearest to (%s, %s)" % [done_line, RaidEndScreen.goals_text()])
-	Tutorial.set_tips(false)
-	tips._process(0.0)
-	_check(not tips._card.visible and tips._queue.is_empty(), "tips off: none show")
 	Profile.tutorial = saved_tutorial
 	Profile.save_profile()
+
+
+## Tips for new players (Tips): the raid's when their moment comes, the hideout's after it, one switch for all of them.
+func _section_tips() -> void:
+	var saved_tutorial: Dictionary = Profile.tutorial.duplicate(true)
+	var was_touch := TouchInput.active
+	# The words: short, every key filled in, and the on-screen buttons on touch.
+	var names := {"med": "Bandage", "gun": "Stinger", "slot": "2", "ammo": "Rifle Rounds", "item": "Medium Backpack", "free_kit": "RAID WITH FREE KIT",
+		"trader": "The Big Don", "who": "VEGA", "button": "AS VEGA"}
+	var wrong: Array[String] = []
+	for touch: bool in [false, true]:
+		TouchInput.active = touch
+		for id: String in Tips.RAID.keys() + Tips.HOME.keys():
+			var words := Tips.words(id, names)
+			if words.contains("{") or words.contains("?.") or words.length() > 110 or (touch and Tips.RAID.has(id) and words.contains("ress ") and not words.contains("FIRE")) \
+					or (touch and (words.contains("click") or words.contains("Shift") or words.contains("Tab"))):
+				wrong.append(id)
+	TouchInput.active = false
+	_check(wrong.is_empty(), "every tip has short words for keys and for touch (%d tips; wrong: %s)" % [Tips.RAID.size() + Tips.HOME.size(), wrong])
+	var meds_key := Keybinds.code("hotbar_3")
+	Keybinds._put("hotbar_3", "key:%d" % KEY_G)
+	_check(Tips.words("low", names) == "Low health! Press G to use your Bandage.", "a rebound key is the one the tip names (%s)" % Tips.words("low", names))
+	Keybinds._put("hotbar_3", meds_key)
+	# The raid's. (The HUD's tips pause with the game, and the test's raid sits paused here: moved on by hand.)
+	var tips: RaidTips = main.get_node("HUD").tips
+	Profile.tutorial = Profile.fresh_tutorial()
+	raid.time_left = raid.raid_time
+	# (the sections before this one may have got out, or died: up and in the raid for this, and back as it was after)
+	var result_was := raid.result
+	var state_was := [player.extracted, player.is_dead, player.health.is_dead, player.health.current, player.kills]
+	var kit_was := Profile.capture_inventory(inv)
+	raid.result = ""
+	player.extracted = false
+	player.is_dead = false
+	player.health.is_dead = false
+	player.kills = 0
+	for zone in raid.get_extracts():
+		zone.player_inside = null
+	Profile.apply_inventory(inv, {"equipment": {"primary": {"id": "ak", "count": 1, "loaded": 5}, "backpack": {"id": "backpack_medium", "count": 1}}})
+	gun.in_mag = 5
+	inv.add("rifle_ammo", 30)
+	inv.add("bandage", 3)
+	player.health.current = 100
+	var skip := func(seconds: float) -> void:   # (nothing on the card, and that long gone by)
+		tips._drop()
+		tips._rest = 0.0
+		tips._raid_time += seconds
+		tips._since_hit = 999.0
+		gun._since_shot = 99.0
+		gun.is_reloading = false
+	tips.visible = true
+	skip.call(0.0)
+	tips._last_up = {}
+	tips._hip = 0
+	tips._raid_time = 3.0
+	tips._process(0.0)
+	_check(tips.showing() == "start" and tips._card.visible and tips._card.footer().contains("Show tips"), "the first tip: find loot, get out, and how to turn tips off (%s: %s)" % [tips.showing(), tips._card.text()])
+	player.health.current = 30
+	tips._process(0.1)
+	_check(tips.showing() == "low" and tips._card.text().contains("your Bandage"), "low health: what to press, at once, over whatever was up (%s)" % tips._card.text())
+	tips._process(1.5)
+	player.health.current = 80
+	tips._process(0.1)
+	_check(tips.showing() == "", "health back: the tip goes")
+	skip.call(5.0)
+	player.health.current = 30
+	tips._process(0.1)
+	_check(tips.showing() != "low", "low again straight after: not that one again yet (%s)" % tips.showing())
+	skip.call(30.0)
+	tips._process(0.1)
+	_check(tips.showing() == "low", "still never healed: it comes back")
+	player.try_heal()
+	tips._process(0.1)
+	_check(player.is_healing() and Tips.seen("low") and tips._card.cheering(), "healing: a green flash, and it's over for good")
+	player.cancel_heal()
+	player.heal_time_left = 0.0
+	tips._process(1.0)
+	skip.call(100.0)
+	tips._process(0.1)
+	_check(tips.showing() != "low", "low once more: not that one, you know how")
+	var bandages := inv.count_of("bandage")
+	inv.take("bandage", bandages)
+	skip.call(0.0)
+	tips._process(0.1)
+	_check(inv.heal_count() == 0 and tips.showing() == "low_none", "low with nothing to heal with: another tip (%s)" % tips._card.text())
+	player.health.current = 100
+	skip.call(100.0)
+	gun.in_mag = 0
+	tips._process(0.1)
+	_check(tips.showing() == "empty" and tips._card.text().contains("press R"), "an empty gun: reload")
+	inv.take("rifle_ammo", inv.count_of("rifle_ammo"))
+	inv.equip("secondary", ItemStack.new("pistol"))
+	inv.equipped("secondary").loaded = 12
+	skip.call(100.0)
+	tips._process(0.1)
+	_check(tips.showing() == "swap_gun" and tips._card.text().contains("Press 2 for your Stinger"), "no rounds left for it: your other gun (%s)" % tips._card.text())
+	inv.unequip("secondary")
+	skip.call(100.0)
+	tips._process(0.1)
+	_check(tips.showing() == "no_rounds" and tips._card.text().contains("Rifle Rounds"), "nor for any other: the knife, or out (%s)" % tips._card.text())
+	inv.add("rifle_ammo", 30)
+	gun.in_mag = 30
+	# One that can wait does, until it's quiet; one that can't doesn't.
+	skip.call(100.0)
+	tips._map_opened = false
+	tips._since_hit = 1.0
+	inv.add("bandage", 2)
+	Tips.retire("hurt")
+	tips._process(0.1)
+	var held := tips.showing()
+	raid.time_left = RaidTips.CLOCK_AT - 1.0
+	tips._process(0.1)
+	_check(held == "" and tips.showing() == "clock", "being shot at: only what can't wait (two minutes left)")
+	raid.time_left = raid.raid_time
+	skip.call(100.0)
+	tips._process(0.1)
+	_check(tips.showing() == "map", "quiet, and the map never opened: how to (%s)" % tips.showing())
+	var left := tips._left
+	tips.visible = false
+	tips._process(3.0)
+	tips.visible = true
+	_check(is_equal_approx(tips._left, left) and tips.showing() == "map", "behind the bag its time doesn't run")
+	# Better gear: only what you can see, and only what's plainly better.
+	inv.unequip("armor")
+	inv.unequip("backpack")
+	var body := LootContainer.spawn_bag(main, player.global_position + Vector3(1, 0, 0), "Raider", [ItemStack.new("armor_heavy")], 1.0, true)
+	tips._box = null
+	_check(tips._better_nearby().is_empty(), "a body you haven't searched: no tip about what's in it")
+	tips._box = body
+	_check(tips._better_nearby().get("item", "") == "Heavy Armor", "searched, and better armor left in it: it says so")
+	inv.equip("armor", ItemStack.new("armor_heavy"))
+	_check(tips._better_nearby().is_empty(), "wearing the same: it doesn't")
+	inv.unequip("armor")
+	body.queue_free()
+	tips._box = null
+	for id: String in Tips.RAID:
+		tips._its_time(id)
+	# How often: never more than its times.
+	Profile.tutorial = Profile.fresh_tutorial()
+	for i in 9:
+		if not Tips.seen("low"):
+			Tips.note_shown("low")
+	_check(Tips.times_shown("low") == int(Tips.RAID["low"]["times"]) and Tips.footer("low") == "", "never healing: it stops asking, and the line about the switch is only on the first few")
+	# The switch.
+	Profile.tutorial = Profile.fresh_tutorial()
+	skip.call(100.0)
+	player.health.current = 30
+	tips._process(0.1)
+	var on_before := tips.showing()
+	var toggle := main.get_node("HUD").menu.get_node("Margin/VBox/TipsToggle") as CheckBox
+	toggle.button_pressed = false
+	toggle.toggled.emit(false)
+	tips._process(0.1)
+	_check(toggle.text == "Show tips" and on_before == "low" and tips.showing() == "" and not tips._card.visible, "Show tips off in the pause menu: gone at once, and none come")
+	Tips.set_on(true)
+	_check(Tips.on() and not Tips.seen("low") and Tips.times_shown("low") == 0, "back on: they start over")
+	player.health.current = 100
+	tips._drop()
+	raid.result = result_was
+	Profile.apply_inventory(inv, kit_was)
+	player.extracted = state_was[0]
+	player.is_dead = state_was[1]
+	player.health.is_dead = state_was[2]
+	player.health.current = state_was[3]
+	player.kills = state_was[4]
+	# Who gets them.
+	var had := Profile.stats["raids"] as int
+	var settled := func(raids: int, saved: Dictionary) -> bool:
+		Profile.stats["raids"] = raids
+		Profile.tutorial = Profile.clean_tutorial(saved, false)
+		Profile._settle_tips(Profile.UNSETTLED_BOTH, Profile.UNSETTLED_ONLINE)
+		return Tips.on()
+	var old_on := {"step": 99, "tips": true, "seen": ["start"]}
+	_check(settled.call(3, old_on) and Tips.seen("start") and not settled.call(40, old_on) and not settled.call(3, {"step": 99, "tips": false, "seen": []}),
+		"a save from before: tips for someone with a few raids, not for a regular, and off stays off")
+	_check(settled.call(40, {"step": 99, "tips": true, "seen": [], "shown": {}}), "turned on by hand since: on, however many raids")
+	settled.call(3, old_on)
+	Profile.stats["raids"] = 40
+	Profile._settle_tips(Profile.UNSETTLED_ONLINE, 0)
+	_check(not Tips.on() and not Profile.tutorial.has("unsettled"), "new to PvE but a regular in PvP: off too")
+	Profile.stats["raids"] = had
+	await _hideout_tips()
+	TouchInput.active = was_touch
+	HideoutTips.last_raid = ""
+	Profile.tutorial = saved_tutorial
+	Profile.save_profile()
+
+
+## The hideout's half: what to do after a raid, and in the menus.
+func _hideout_tips() -> void:
+	Profile.tutorial = Profile.fresh_tutorial()
+	Profile.tutorial["step"] = Tutorial.DONE
+	var kept := [Profile.stats.duplicate(), Profile.money, Profile.loadout.duplicate(true), Profile.characters.duplicate(true)]
+	Profile.stats["raids"] = 1
+	Profile.free_kit_raid = -1
+	Profile.characters["picked"] = true
+	HideoutTips.last_raid = "extracted"
+	var world: HideoutWorld = (load("res://scenes/hideout_world.tscn") as PackedScene).instantiate()
+	world.position = Vector3(0, -1000, 0)
+	root.add_child(world)
+	await process_frame
+	var tips := world.tips
+	tips.process_mode = Node.PROCESS_MODE_DISABLED   # (moved on by hand)
+	var pass_time := func() -> void:
+		tips._rest = 0.0
+		for i in 3:
+			tips._look_wait = 0.0
+			tips._process(1.0)
+	pass_time.call()
+	_check(tips.showing() == "loot_home" and not tips._card._close.visible, "home from a raid: put your loot away (%s)" % tips._card.text())
+	world.open_menu()
+	world.menu.inventory.clear()
+	for slot: String in Inventory.SLOTS:
+		world.menu.inventory.equipment[slot] = null
+	world.menu._refresh()
+	tips._process(0.1)
+	_check(tips.showing() == "" and Tips.seen("loot_home"), "the menu open: that one's done")
+	for i in Profile.stash.stacks.duplicate():
+		Profile.stash.remove(i)
+	pass_time.call()
+	_check(tips.showing() == "free_kit" and tips._card.text().contains(world.menu._free_kit_button.text), "nothing on you and no gun at home: the free kit (%s)" % tips._card.text())
+	Profile.stash.add("ak", 1)
+	pass_time.call()
+	tips._drop()
+	pass_time.call()
+	_check(Tips.seen("free_kit") and tips.showing() == "no_gun", "a gun in the stash: put it on (%s)" % tips.showing())
+	world.menu.inventory.equip("primary", ItemStack.new("ak"))
+	world.menu.inventory.add("beans", 1)
+	pass_time.call()
+	tips._drop()
+	pass_time.call()
+	_check(tips.showing() == "to_stash" and tips._card._close.visible, "loot on you: how to move it to the stash (%s)" % tips.showing())
+	var own_grid: GridInventory = world.menu.inventory.pockets
+	for stack: ItemStack in own_grid.stacks.duplicate():
+		if stack.id == "beans":
+			own_grid.remove(stack)
+			Profile.stash.add("beans", 1)
+	pass_time.call()
+	_check(Tips.seen("to_stash"), "moved: it's done")
+	tips._drop()
+	pass_time.call()
+	_check(tips.showing() == "sell", "loot in the stash: how to sell it (%s)" % tips.showing())
+	world.menu.open_options()
+	tips._process(0.1)
+	_check(not tips._card.visible, "OPTIONS open: no tip over it")
+	var first := world.menu._options_scroll.get_child(0).find_child("ShowTips", true, false) as CheckButton
+	_check(first != null and first.button_pressed, "Show tips is in OPTIONS")
+	first.button_pressed = false
+	world.menu.close_options()
+	pass_time.call()
+	_check(not Tips.on() and tips.showing() == "" and not tips._card.visible, "off there: none in the hideout either")
+	Tips.set_on(true)
+	var odd: Array[String] = []
+	for screen: String in ["traders", "craft", "characters", "record"]:
+		world.menu.show_screen(screen)
+		tips._drop()
+		pass_time.call()
+		if tips.showing() != "at_" + screen:
+			odd.append(screen + ": " + tips.showing())
+	world.menu.show_screen("gear")
+	world.menu.open_map_select()
+	tips._drop()
+	pass_time.call()
+	_check(odd.is_empty() and tips.showing() == "at_map", "each screen says what it's for, once (%s)" % [odd])
+	world.menu.close_windows()
+	for id: String in Tips.HOME:
+		if tips._its_time(id):
+			tips._names(id)
+	world.menu.start_tour()
+	tips._drop()
+	pass_time.call()
+	var tour: MenuTour = world.menu.tour
+	while tour._at < tour.count() - 1:
+		tour.next()
+	_check(tips.showing() == "" and tour.title() == "TIPS" and tour._sample.visible and tour._tips_switch.visible,
+		"the button guide ends on what a tip looks like, with none over it")
+	tour._tips_switch.pressed.emit()
+	_check(not Tips.on() and tour._tips_switch.text == "TURN TIPS ON", "and a button there turns them off")
+	tour.finish()
+	world.queue_free()
+	await process_frame
+	Profile.stats = kept[0]
+	Profile.money = kept[1]
+	Profile.loadout = kept[2]
+	Profile.characters = kept[3]
 
 
 ## The practice raid (0.41.68), played through with real keys where it matters: every step can be done, every gate opens,
@@ -5882,8 +6145,9 @@ func _section_training() -> void:
 	_check(guide.step_id() == "look" and me.inventory.all_stacks().is_empty() and guide.card.title() == "LOOK AROUND",
 		"the practice raid starts with nothing on you, on looking around")
 	var own_tips: RaidTips = yard.get_node("HUD").tips
-	own_tips.want("start")
-	_check(own_tips._queue.is_empty() and RaidTips.on(), "no raid tips over it")
+	own_tips._raid_time = 3.0
+	own_tips._process(0.1)
+	_check(own_tips.showing() == "" and not own_tips._card.visible and Tips.on(), "no tips over it")
 	_check(not yard.get_node("Level").get_children().is_empty() and yard.get_node("EnemySpawner").scavs_spawned == 0, "no enemies until the fight")
 	# Every step's words, for keys and for touch.
 	var clean := true

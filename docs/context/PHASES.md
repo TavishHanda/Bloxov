@@ -89,6 +89,10 @@ Phases so far: 0.5 guns, 0.6 scavs, 0.7 multiplayer (to 0.7.11), 0.8 HUD & inven
   **Button guide** (0.41.69): `menu_tour.gd` lights up one part of the hideout menu at a time; a new button on the bar needs a
   line in its `_stops` (the smoke test fails without one). The practice raid, the guide and the walk together must stay under 5
   minutes for a beginner (owner): cut something before adding a step.
+  **Tips for new players** (owner 2026-12-29; not a phase): every tip is an entry in `scripts/tips.gd` (words for keys and for
+  touch, how often it may come up); `raid_tips.gd` and `hideout_tips.gd` say when, `tip_card.gd` is the look. A tip ends for good
+  once the player does what it says. Never in the practice raid, over a window, or about something the player hasn't seen (what's
+  in an unsearched body). "Show tips" (OPTIONS, pause menu, the button guide's last stop) turns off all of them. Smoke section `tips`.
   **Your own shadow** (0.41.95, owner 2026-12-26; not a phase): `scripts/own_shadow.gd` keeps a `RemotePlayer` body on you, drawn only
   into the sun's shadow map, fed by `RemotePlayer.capture` with no delay (`follow`). So a new pose or action for other players' bodies
   shows in your shadow by itself. Its legs follow `Player.step_phase()` (`BodyPose.walk_phase`). `assets/own_shadow.gdshader` slides the

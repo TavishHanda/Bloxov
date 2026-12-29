@@ -5,8 +5,8 @@ extends CanvasLayer
 ## once, or straight on for someone who knows shooters. Then a walk round what the hideout is for: what every
 ## button in the menu does (MenuTour), and the war table with what a first raid should be. One step at a time on a card
 ## at the top of the screen (CoachCard); a marker shows where to go. SKIP TUTORIAL ends it any time;
-## OPTIONS on the main screen has REPLAY TUTORIAL and the raid tips switch.
-## In the first raids, short one-time tips (RaidTips) come up the first time each thing happens.
+## OPTIONS on the main screen has REPLAY TUTORIAL and the "Show tips" switch.
+## After it, short tips (Tips) come up as you play; the button guide's last stop shows one and how to turn them off.
 ## Someone who has already played (a raid, money, stash, quests: Profile.has_played) never gets it (owner).
 ## On touch screens (phones, and computers after a touch: TouchInput.active) the steps name the on-screen buttons
 ## instead of keys (TOUCH_STEPS, 0.31.11), and the card switches wording the moment the controls do.
@@ -50,14 +50,9 @@ static func wants_hideout() -> bool:
 	return int(Profile.tutorial["step"]) < DONE and not Network.main.is_client()
 
 
-## REPLAY TUTORIAL: the walk and the raid tips again from the start.
+## REPLAY TUTORIAL: the walk and the tips again from the start.
 static func replay() -> void:
 	Profile.tutorial = Profile.fresh_tutorial()
-	Profile.save_profile()
-
-
-static func set_tips(on: bool) -> void:
-	Profile.tutorial["tips"] = on
 	Profile.save_profile()
 
 
@@ -73,7 +68,8 @@ static func keys(text: String) -> String:
 		"sprint": key("sprint"), "use": key("interact"), "aim": key("aim"), "reload": key("reload"),
 		"tab": key("inventory"), "heal": key("heal"), "map": key("map"), "extracts": key("extracts"),
 		"jump": key("jump"), "crouch": key("crouch"), "prone": key("prone"), "shoot": key("shoot"),
-		"ping": key("ping"), "forward": key("move_forward"),
+		"ping": key("ping"), "forward": key("move_forward"), "melee": key("melee"),
+		"meds": key("hotbar_3"), "nade": key("hotbar_4"), "drink": key("hotbar_5"),
 		"fire": "click" if Keybinds.code("shoot") == "mouse:%d" % MOUSE_BUTTON_LEFT else "press " + key("shoot"),
 		"aim_low": "the right mouse button" if Keybinds.code("aim") == "mouse:%d" % MOUSE_BUTTON_RIGHT else key("aim"),
 	})

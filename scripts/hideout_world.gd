@@ -79,6 +79,8 @@ var _hit_distance := 0.0
 var _hit_head := false
 ## The new player's walk round (null when it isn't running).
 var tutorial: Tutorial
+## Tips for new players, on foot and in the menus (Tips).
+var tips: HideoutTips
 var war: HideoutWar
 var crew: HideoutCrew
 var cat: HideoutCat
@@ -200,6 +202,8 @@ func _ready() -> void:
 		_place_menu()
 	menu.replay_tutorial.connect(start_tutorial)
 	menu.rejoin_asked.connect(open_menu)   # (0.40.63: the game closed in a raid)
+	tips = HideoutTips.new(self)
+	add_child(tips)
 	start_tutorial()
 	_first_pick()
 	_tell_gift()

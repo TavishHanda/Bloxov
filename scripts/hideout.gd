@@ -1445,7 +1445,7 @@ func _build_top_bar() -> void:
 	var options_button := Button.new()
 	options_button.name = "OptionsButton"
 	options_button.text = "OPTIONS"
-	options_button.tooltip_text = "Sound, mouse, graphics, raid tips, replay the tutorial"
+	options_button.tooltip_text = "Sound, mouse, graphics, tips, replay the tutorial"
 	options_button.focus_mode = Control.FOCUS_NONE
 	LootUI.style_button(options_button)
 	options_button.pressed.connect(func() -> void:

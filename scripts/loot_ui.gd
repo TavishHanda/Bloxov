@@ -57,6 +57,9 @@ var price_handler: Callable
 ## Hideout: if set, worn guns and armor get "Repair for $X" (0.27.0); called with (grid or null if equipped, stack).
 var repair_handler: Callable
 
+## When something last didn't fit in your bag in a raid (0 = it hasn't): RaidTips says what to do about it.
+var no_room_msec := 0
+
 ## The stack being dragged (stays in its grid until dropped), where it came from, and its rotation.
 var drag_stack: ItemStack = null
 ## Something went on the ground since the last move (its sound, sound polish).
@@ -1321,6 +1324,8 @@ func _on_slot_menu(action: int) -> void:
 
 
 func _no_room(to_player: bool) -> void:
+	if to_player and player != null:
+		no_room_msec = Time.get_ticks_msec()
 	_say("No room in your inventory" if to_player else "No room in %s" % _other_title())
 
 
