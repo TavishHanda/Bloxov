@@ -1,5 +1,5 @@
 class_name Scav
-extends "res://scripts/scav_fight.gd"
+extends "res://scripts/scav_hits.gd"
 ## Scav: armed scavenger. Patrols until it spots a player, then shoots in short bursts.
 ## Senses: seeing you = knows where you are. Hearing you = walks over to investigate roughly where the sound was.
 ## Losing sight of you = goes to where it last saw you, searches for a bit, then goes back to wandering.
@@ -27,6 +27,8 @@ const NET_HEAL := 128
 const NET_AIR := 256
 ## Reloading (0.41.3).
 const NET_RELOAD := 512
+## Which way its last hit pushed it, in eighths of a turn (three bits, 0.42.7). (0 = straight back.)
+const NET_HIT_SIDE := 11
 ## Puppet only: [arrival seconds, state] buffer, drawn RemotePlayer.INTERP_DELAY in the past like other players.
 var _net_buffer: Array = []
 ## Puppet: stamped with the server's time (online raids), drawn at Network.client_view_time().
@@ -122,7 +124,9 @@ func _physics_process(delta: float) -> void:
 				_chatter("idle")
 			_mutter_left = _mutter_dice.randf_range(20.0, 50.0)
 	# Crouched only while hiding at low cover (holding, or patching up there); up again to peek or move.
-	_crouched = _cover_low and state == State.ENGAGE and _cover_phase in [Cover.HOLDING, Cover.HEALING]
+	# (0.42.7: or down on a knee for a moment because it was hit.)
+	_tick_answers(delta)
+	_crouched = (_cover_low and state == State.ENGAGE and _cover_phase in [Cover.HOLDING, Cover.HEALING]) or _ducks_from_hit()
 
 	if _target == null or not is_instance_valid(_target) or _target.out_of_fight():
 		_target = _pick_target()
@@ -160,7 +164,8 @@ func _physics_process(delta: float) -> void:
 	# Chased you too far from its area: give up and head back (it won't re-spot you for a few seconds unless shot).
 	_home_return_left -= delta
 	_wary_left -= delta
-	if stays_home and state in [State.ALERT, State.ENGAGE, State.INVESTIGATE] and not _near_home(global_position):
+	# (0.42.7: not in the middle of being shot at, _stand_ground_left: it stands and fights there first.)
+	if stays_home and _stand_ground_left <= 0.0 and state in [State.ALERT, State.ENGAGE, State.INVESTIGATE] and not _near_home(global_position):
 		_cover_phase = Cover.NONE
 		_hold_fire()
 		_set_state(State.IDLE)
@@ -239,8 +244,10 @@ func _physics_process(delta: float) -> void:
 		_tick_heal(delta)
 	elif not dodging and _quiet_enough_to_heal() and (_stairs_time > 6.0 or not on_stairs()):   # (0.41.17: off the stairs first, if it can)
 		_start_heal()
-	if not dodging and _cover_phase != Cover.HEALING:
-		desired = _step_off_stairs(delta, desired)
+	if not dodging:
+		desired = _answering(delta, desired)
+		if _cover_phase != Cover.HEALING:
+			desired = _step_off_stairs(delta, desired)
 	if holds_position and home_radius > 0.0 and not _in_home(global_position + desired * delta * 4.0):
 		desired = Vector3.ZERO   # the edge of its perch
 	if _sneaking():
@@ -294,7 +301,9 @@ func _process(delta: float) -> void:
 	_lunge_left -= delta
 	# Visible jolt when hit: the body snaps back and settles. Bash: leans back to wind up, then lunges.
 	# (The model faces -Z, so a positive X rotation tips it backward and a negative one forward.)
-	var tilt := 0.3 * maxf(_flinch_left - (flinch_time - 0.25), 0.0) / 0.25
+	# (0.42.7: away from the shot, whichever side it came from; it always tipped backward.)
+	var rock := HIT_ROCK * maxf(_flinch_left - (flinch_time - HIT_ROCK_TIME), 0.0) / HIT_ROCK_TIME
+	var tilt := rock * _hit_side.x
 	var healing := _net_flags & NET_HEAL != 0 if puppet else is_healing()
 	var searching := _looting_left > 0.0 and state == State.IDLE
 	if _windup_left > 0.0:
@@ -306,7 +315,7 @@ func _process(delta: float) -> void:
 	model.rotation.x = tilt
 	# Limping: the body dips to one side with every other step.
 	_limp = move_toward(_limp, 1.0 if is_wounded() else 0.0, delta * 3.0)
-	model.rotation.z = _limp * maxf(sin(_walk_time), 0.0) * 0.18 * minf(speed / 1.5, 1.0)
+	model.rotation.z = _limp * maxf(sin(_walk_time), 0.0) * 0.18 * minf(speed / 1.5, 1.0) - rock * _hit_side.y
 	_update_crouch(delta)
 	body_pose.speed = speed
 	# (0.40.73: the hands do what it's doing, the legs step the way it goes, the gun is up only when it's alert)
@@ -413,13 +422,21 @@ var _since_dodge := INF
 
 
 func _on_damaged(_amount: int, source_position: Vector3) -> void:
+	var was := state
+	_take_hit(source_position)
+	if not puppet and state != State.DEAD:
+		_answer_the_hit(source_position, was)
+
+
+func _take_hit(source_position: Vector3) -> void:
 	hits_taken += 1
+	_note_hit_side(source_position)
+	_show_hit()
 	_target_shooter(source_position)
 	_since_threat = 0.0
 	_last_hit_from = source_position
 	if _cover_phase == Cover.HEALING:
 		_cover_phase = Cover.NONE   # interrupted: back to fighting (it patches up again once it's quiet)
-	_hit_flash_time = 0.08
 	if _flinch_left <= 0.0:
 		_fire_timer = maxf(_fire_timer, flinch_fire_delay)
 	_flinch_left = flinch_time
@@ -453,6 +470,31 @@ func _on_damaged(_amount: int, source_position: Vector3) -> void:
 	# Getting shot while unaware: it knows roughly where that came from.
 	if state in [State.IDLE, State.INVESTIGATE, State.SEARCH]:
 		_alert(_shot_guess(source_position), startle_reaction_time)
+
+
+## The jolt you see on every hit, from any distance (0.42.7): the flash, and the chest and head snapping away from the shot
+## as other players' do (BodyPose.flinch), on top of the whole body rocking that way (`_process`).
+const HIT_ROCK := 0.34
+const HIT_ROCK_TIME := 0.3
+const JOLT_GAP := 0.3
+## Which way it was pushed, in its own frame: x back (+) or forward, y to its right (+) or left.
+var _hit_side := Vector2(1, 0)
+var _jolted_at := -10.0
+
+
+func _note_hit_side(source_position: Vector3) -> void:
+	var push := _flat(global_position - source_position)
+	if push.length() > 0.05:
+		push = global_basis.inverse() * push.normalized()
+		_hit_side = Vector2(push.z, push.x).normalized()
+
+
+func _show_hit() -> void:
+	_hit_flash_time = 0.08
+	if _unseen or body_pose == null or Time.get_ticks_msec() / 1000.0 - _jolted_at < JOLT_GAP:
+		return
+	_jolted_at = Time.get_ticks_msec() / 1000.0
+	body_pose.flinch(Vector3(_hit_side.y, 0.0, _hit_side.x))
 
 
 ## Hit by another AI's shot (0.36.10, AI PMCs fight AI): the same hit a player's bullet is (its health, through its
@@ -692,6 +734,7 @@ func net_capture() -> Array:
 		flags |= NET_CROUCH
 	if is_wounded():
 		flags |= NET_WOUNDED
+	flags |= posmod(roundi(_hit_side.angle() / (TAU / 8.0)), 8) << NET_HIT_SIDE
 	return [global_position, rotation.y, flags, hits_taken]
 
 
@@ -739,8 +782,9 @@ func _puppet_update(delta: float) -> void:
 	_looting_left = 1.0 if flags & NET_LEAN_IN else 0.0
 	if b[1][3] > _net_hits:
 		_net_hits = b[1][3]
-		_hit_flash_time = 0.08
 		_flinch_left = flinch_time
+		_hit_side = Vector2.from_angle((flags >> NET_HIT_SIDE & 7) * TAU / 8.0)
+		_show_hit()
 	_update_footsteps(delta)
 
 

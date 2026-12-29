@@ -44,6 +44,7 @@ cover_cooldown = 9999.0
 reloads = false
 notices_bodies = false
 perch_ducks = true
+hit_style = 4
 heals = 0
 holds_position = true
 glint = true

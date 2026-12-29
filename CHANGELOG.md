@@ -22,6 +22,28 @@ version change: the server runs the AI, so online raids get it with the next ser
 - **He always drops the Jolt** (it was half the time), with its ammo, as he does the Arclight and the Storm Cell.
 - His guards, spotters and troops, and every other AI, are unchanged.
 
+## 0.42.7 (Under fire)
+The owner (2026-12-29): "the AI should have a reaction to be getting shot no matter the distance ... when they get shot, they need to
+do something", and (2026-12-28) "orbit was walking up a ramp while getting shot at and he just wasnt shooting back". Net version
+unchanged (a copy of the game that doesn't know the new bits just doesn't show which side a hit came from), but the server runs the AI, so online raids need the server restarted.
+- **Every hit shows, at once and at any distance:** the body snaps away from the shot, whichever side it came from (it only ever
+  tipped backward), like other players' do. Hit on the move, an enemy also breaks its stride for a moment.
+- **Then it does something that suits who it is.** Scavs and deckhands duck or bolt for cover. Raiders, Troopers and guards
+  drop to a knee or step aside and shoot back. AI PMCs crouch or sidestep while firing, and zigzag when they run. Snipers drop to
+  a knee and keep aiming. Bosses never duck: they turn on you. Volt keeps his own ways and only gets the jolt.
+- **Orbit on the ramp.** Coming at you by a way that starts off away from you, an enemy walked it with its back to you and its fire
+  held, however often you hit it. And one that had come too far from its area walked home without a glance. Both now turn,
+  stand and fight; the second goes no farther from home for it.
+- **Someone it can't see** gives away the direction, not the spot. Some fire a burst back that way. In the Frontlines fog nothing
+  changes about how far they see (70 m) or what they know past that.
+- **A fast gun can't hold anyone helpless:** one stumble in 1.6 s and one answer in 2.2 to 3.4 s; in between, only the jolt.
+- Measured with 1,300 test hits before and after (13 things it could be doing, 10 to 100 m, all three maps): 97% are answered within
+  0.6 s with something you can make out from far off (81% before). Orbit, under fire on Riptide's ramps, spent 36% of the time not
+  shooting back; now 4%. Against a scripted player (110 to 160 fights with each kind) most fights are as hard as before, within the
+  spread of the test; Orbit wins 32% (23% before).
+- For tests: `tests/hit_react_report.gd` (what every kind does when hit, by distance and by what it was doing), smoke section
+  `hit_answers`.
+
 ## 0.42.5 (Evened out)
 The owner (2026-12-29) on two character skills: KORR's Hip Fire is "too much", "make it ~20% fully maxed", and "nerf VEGA
 too". No net version change. Points already spent stay where they are.

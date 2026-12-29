@@ -17,7 +17,7 @@ extends SceneTree
 
 ## Every section, in the order they run.
 const SECTIONS: Array[String] = [
-	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "fog_sight", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "ai_stares", "hud", "touch", "free_cam", "own_shadow", "comfort", "pings",
+	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "hit_answers", "senses", "spotting", "close_range", "lost_close", "fog_sight", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "ai_stares", "hud", "touch", "free_cam", "own_shadow", "comfort", "pings",
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "map_holes", "through_walls", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "training", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "pvp_body", "server_ring", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
@@ -682,6 +682,89 @@ func _section_scav_hit() -> void:
 	await _frames(3)
 	_check(not is_instance_valid(enemy), "dead enemy is removed")
 	player.health.heal(player.health.max_health)
+
+
+## 0.42.7 (owner: "when they get shot, they need to do something", at any distance and whatever they were doing).
+func _section_hit_answers() -> void:
+	player.teleport_to(START_SPOT)
+	var spot := START_SPOT + Vector3(0, 0, 14)
+
+	# On its way home from too far a chase it used to walk on, whatever hit it. Now it stands and fights there.
+	var raider := _spawn(RAIDER_SCENE, spot) as Scav
+	raider.shot_damage = 0
+	raider.stays_home = true
+	raider.home_center = spot + Vector3(0, 0, 200)
+	raider.home_radius = 5.0
+	raider.leash = 5.0
+	raider._home_return_left = 60.0
+	raider.rotation.y = PI   # (its back to the player)
+	var shots := [0]
+	raider.fired.connect(func(_end: Vector3) -> void: shots[0] += 1)
+	await _frames(5)
+	raider.health.take_damage(5, player.global_position)
+	await _frames(90)
+	var to_player := raider._flat(player.global_position - raider.global_position).normalized()
+	_check(raider.state == Scav.State.ENGAGE and raider._flat(-raider.global_basis.z).dot(to_player) > 0.8 and shots[0] > 0,
+		"shot on its way home, a Raider turns and fires back (%d shots)" % shots[0])
+	_check(raider._strays_from_guards(player.global_position), "...but goes no farther from home for it")
+	raider.free()
+
+	# Coming at someone by a way that leads away from them (Orbit on the ramp): shot, it stops, turns and fires.
+	var boss := _spawn(BOSS_SCENE, spot) as Scav
+	boss.shot_damage = 0
+	boss.set_physics_process(false)
+	boss._target = player
+	boss._can_see = true
+	boss._last_seen = player.global_position
+	boss.state = Scav.State.ENGAGE
+	boss.tactic = Scav.Tactic.CHASE
+	boss.rotation.y = PI
+	boss.health.take_damage(5, player.global_position)
+	_check(boss.tactic == Scav.Tactic.STAND and not boss._ducks_from_hit(), "a boss with his back to whoever shoots him stops and turns on them")
+	boss.free()
+
+	# A fast gun can't hold anyone helpless: one stumble and one answer, then only jolts for a while.
+	var scav := _spawn(SCAV_SCENE, spot) as Scav
+	scav.shot_damage = 0
+	scav.health.max_health = 1000
+	scav.health.current = 1000
+	await _frames(5)
+	var held := 0
+	for i in 300:
+		if i % 6 == 0:
+			scav.health.take_damage(1, player.global_position)
+		await physics_frame
+		if scav._stumble_left > 0.0 or scav._answer == Scav.Answer.DUCK:
+			held += 1
+	_check(held < 150, "ten hits a second for 5 s hold a scav up for less than half of it (%d%%)" % (held / 3))
+
+	# What others see: the side it was hit from goes with its state, and their copy of it jolts that way.
+	scav.set_physics_process(false)
+	scav.rotation.y = 0.0   # (facing -Z)
+	scav.health.take_damage(1, scav.global_position + Vector3(-5, 0, 0))
+	_check(scav._hit_side.y > 0.9, "hit from its left, it's pushed to its right")
+	var copy := (load(SCAV_SCENE) as PackedScene).instantiate() as Scav
+	copy.puppet = true
+	main.add_child(copy)
+	var before := scav.net_capture()
+	before[3] = int(before[3]) - 1
+	copy.net_push(before, 0.0)
+	copy.net_push(scav.net_capture(), 0.01)
+	copy._puppet_update(0.016)
+	_check(copy._hit_side.y > 0.9 and copy._hit_flash_time > 0.0 and copy.body_pose._flinch_vel.length() > 1.0,
+		"online, its copy jolts the same way")
+	copy.free()
+
+	# Out of its sight, a hit gives away the direction, never the exact spot.
+	scav.state = Scav.State.ENGAGE
+	scav._target = player
+	scav._can_see = false
+	scav._answer_wait = 0.0
+	scav.health.take_damage(1, player.global_position)
+	_check(scav._last_seen != player.global_position and scav._last_seen.distance_to(player.global_position) < 6.0,
+		"hit by someone it can't see, it knows only roughly where from")
+	scav.free()
+	PushTurns.reset(player)   # (the Raider may have had the turn to come at the player)
 
 
 func _section_movement() -> void:

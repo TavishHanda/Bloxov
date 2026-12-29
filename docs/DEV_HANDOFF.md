@@ -44,7 +44,7 @@ standing rules) and you're caught up. Where this file and the code disagree, the
 - **Raid:** `raid.gd` (clock, extracts, end + profile save), `enemy_spawner.gd`, `nav_baker.gd` (runtime navmesh),
   `raid_map.gd` + `box_map.gd` (0.10.0: the real map is swapped into main.tscn; see `docs/MAP_PLAN.md`),
   `scav.gd` (the AI, a chain of parts since 0.14.6: `scav_base.gd` settings/state -> `scav_senses.gd` ->
-  `scav_movement.gd` -> `scav_fight.gd` -> `scav.gd` per-frame brain/damage/online; each part can only use the parts
+  `scav_movement.gd` -> `scav_fight.gd` -> `scav_hits.gd` (what a hit makes it do) -> `scav.gd` per-frame brain/damage/online; each part can only use the parts
   before it, so put new code in the lowest part that has what it needs; `puppet` mode for online copies; Raiders are `scenes/raider.tscn` = same script,
   different exports; fights go through one decision layer since 0.12.29: `_fight` picks one `Tactic` in `_decide` and
   keeps it until `_should_rethink`; add new fight behavior as a tactic there, not as its own per-frame check),

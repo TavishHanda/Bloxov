@@ -1579,6 +1579,10 @@ func _start_burst() -> void:
 	_opened_on = _target
 
 
+## How much lower its gun and eyes are on a knee (its head hitbox comes down this far, CROUCH_HEIGHT).
+const KNEE_DROP := 0.62
+
+
 ## A shot that hit its target.
 func _hit_target() -> void:
 	var head := randf() < HEAD_HIT_CHANCE
@@ -1608,15 +1612,17 @@ func _fire_at_target(dist: float) -> void:
 	# The bullet's path starts inside the scav's own body (excluded), not the gun barrel: with someone right
 	# in its face, a ray from the barrel tip would start past them and miss. Chest height normally; from the
 	# eyes when the chest's line is blocked (over a hill crest, a windowsill), since the eyes are what saw them.
+	# (0.42.7: from a knee, that much lower.)
 	var space := get_world_3d().direct_space_state
-	var chest_from := global_position + Vector3(0, 1.3, 0)
-	var eyes := global_position + Vector3(0, 1.65, 0)
+	var knee := Vector3(0, KNEE_DROP * _crouch_amount, 0)
+	var chest_from := global_position + Vector3(0, 1.3, 0) - knee
+	var eyes := global_position + Vector3(0, 1.65, 0) - knee
 	var chest: Vector3 = _target.global_position + Vector3(0, _target.chest_height(), 0)
 	var head: Vector3 = _target.eye_position() - Vector3(0, 0.1, 0)
 	# Peeking around cover (leaning) or over a crest: aim at whatever part of them has a clear line.
 	var from := chest_from
 	var picked := false
-	var edge := global_position + _eye_from   # (0.41.74: half out past a corner, it shoots round it from the side that sees you)
+	var edge := global_position + _eye_from - knee   # (0.41.74: half out past a corner, it shoots round it from the side that sees you)
 	for option in [[chest_from, chest], [eyes, chest], [eyes, head], [edge, chest], [edge, head],
 			[edge, _target.eye_position()]]:   # (the last one is the line it sees you along: whoever it sees, it can shoot at)
 		if space.intersect_ray(PhysicsRayQueryParameters3D.create(option[0], option[1], 1 | Door.LAYER | BoxMap.LEAVES_LAYER, [get_rid()])).is_empty():
