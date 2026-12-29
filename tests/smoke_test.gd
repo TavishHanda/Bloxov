@@ -7998,20 +7998,39 @@ func _section_playables() -> void:
 	_check(int(Characters.changes(first_old, both)["money"]) == Characters.STARTER_PRICE, "even when both come in one change")
 	state = Characters.clean({"unlocked": ["vega", "voss"]})
 	var c := Characters.char_of(state, "vega")
-	_check(is_equal_approx(Characters.trait_value("vega", c, 0), 0.02) and is_equal_approx(Characters.trait_value("vega", c, 2), 0.0625),
-		"at level 1 a trait is a quarter of its size, good and bad (+2% speed, +6.25% stamina use)")
+	_check(is_equal_approx(Characters.trait_value("vega", c, 0), 0.015) and is_equal_approx(Characters.trait_value("vega", c, 2), 0.0625),
+		"at level 1 a trait is a quarter of its size, good and bad (+1.5% speed, +6.25% stamina use)")
 	var total := 0
 	for lv in range(1, Characters.MAX_LEVEL):
 		total += Characters.xp_to_next(lv)
 	Characters.add_xp(state, "vega", total)
-	_check(Characters.level(state, "vega") == 20 and is_equal_approx(Characters.trait_value("vega", c, 0), 0.08)
+	_check(Characters.level(state, "vega") == 20 and is_equal_approx(Characters.trait_value("vega", c, 0), 0.06)
 		and int(c["lvl_points"]) == 20 and Characters.char_earned(c) == 20, "at level 20 traits are full size and 20 level points are earned")
 	Characters.add_expedition_points(state, "vega")
 	_check(Characters.points_left(state, "vega") == 22, "an expedition (a prestige) adds 2 points (22 to spend)")
 	for i in Characters.UPSIDE_MAX:
 		Characters.spend(state, "vega", "u0")
-	_check(not Characters.spend(state, "vega", "u0") and is_equal_approx(Characters.trait_value("vega", c, 0), 0.20),
-		"12 points at most on an upside at +1% each: +20% speed")
+	_check(not Characters.spend(state, "vega", "u0") and is_equal_approx(Characters.trait_value("vega", c, 0), 0.12),
+		"12 points at most on an upside, +0.5% each on Move Speed: +12% speed (0.42.5)")
+	# KORR's Hip Fire (0.42.5, owner: "make it ~20% fully maxed"): 2% at level 1, 8% at level 20, 20% with every point.
+	var full := func(id: String) -> Dictionary: return {"points_v": Characters.POINTS_VERSION, "unlocked": [id], "chars": {id: {"xp": total, "lvl_points": 20, "exp_points": 10, "spent": {"u0": 12, "u1": 12, "p": 2}}}}
+	var korr_full := Characters.clean(full.call("korr"))
+	var korr_c := Characters.char_of(korr_full, "korr")
+	var korr_all := Characters.trait_value("korr", korr_c, 1)
+	Characters.reset_points(korr_full, "korr")
+	var korr_20 := Characters.trait_value("korr", korr_c, 1)
+	korr_c["xp"] = 0
+	_check(is_equal_approx(Characters.trait_value("korr", korr_c, 1), -0.02) and is_equal_approx(korr_20, -0.08) and is_equal_approx(korr_all, -0.20),
+		"KORR's Hip Fire: -2% spread at level 1, -8% at level 20, -20% with all 12 points")
+	# Every other upside still gets 1% a point.
+	var steps_ok := true
+	for id: String in Characters.LIST:
+		var built := Characters.clean(full.call(id))
+		for i in 2:
+			var entry: Array = Characters.LIST[id]["traits"][i]
+			var step := 0.005 if entry[0] == "move" else 0.01
+			steps_ok = steps_ok and is_equal_approx(absf(Characters.trait_value(id, Characters.char_of(built, id), i)), absf(float(entry[1])) + 12.0 * step)
+	_check(steps_ok, "a point is worth 1% on every upside but Move Speed (0.5%)")
 	_check(not Characters.spend(state, "vega", "d0") and not Characters.spend(state, "sable", "u0") and Characters.points_left(state, "vega") == 10,
 		"points never go on a downside (it grows with level) or on a character you don't own (owner 2026-11-22)")
 	for i in 8:
@@ -8148,10 +8167,10 @@ func _section_playables() -> void:
 	(rat["unlocked"] as Array).append("korr")
 	rat["selected"] = "korr"
 	_check(Characters.pocket_width(rat) == 5 and Characters.pocket_width(Characters.fresh()) == 4, "KORR has a 5th pocket slot")
-	# In the raid: the player wears the picked character (VEGA, level 1: +2%% speed).
-	_check(is_equal_approx(player.walk_speed, 3.1 * 1.02) and is_equal_approx(player.gun.recoil_pitch_deg / maxf(ItemDB.weapon_stats(player.gun.weapon)["recoil"], 0.001), 1.025)
-		if player.gun.weapon != null else is_equal_approx(player.walk_speed, 3.1 * 1.02),
-		"the raid's player moves 2%% faster as a level 1 VEGA (%.3f m/s)" % player.walk_speed)
+	# In the raid: the player wears the picked character (VEGA, level 1: +1.5%% speed).
+	_check(is_equal_approx(player.walk_speed, 3.1 * 1.015) and is_equal_approx(player.gun.recoil_pitch_deg / maxf(ItemDB.weapon_stats(player.gun.weapon)["recoil"], 0.001), 1.025)
+		if player.gun.weapon != null else is_equal_approx(player.walk_speed, 3.1 * 1.015),
+		"the raid's player moves 1.5%% faster as a level 1 VEGA (%.3f m/s)" % player.walk_speed)
 
 
 func _section_crafting() -> void:
