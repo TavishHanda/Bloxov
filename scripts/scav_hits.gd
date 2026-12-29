@@ -1,5 +1,5 @@
 extends "res://scripts/scav_fight.gd"
-## How the AI answers a hit, at any distance and whatever it was doing (0.42.7, owner: "when they get shot, they need to do
+## How the AI answers a hit, at any distance and whatever it was doing (0.42.6, owner: "when they get shot, they need to do
 ## something"). Three layers:
 ## 1. The jolt: every hit, at once: the body snaps away from the shot (looks only, scav.gd `_show_hit`).
 ## 2. The stumble: a hit on the move breaks its stride for a moment, at most once per STUMBLE_GAP.
@@ -220,7 +220,7 @@ func _turned_away() -> bool:
 	return _flat(-global_basis.z).normalized().dot(_flat(_target.global_position - global_position).normalized()) < 0.7
 
 
-## Stops where it is, turns to them and fires, then goes on. (0.42.7, owner: Orbit "was walking up a ramp while getting shot
+## Stops where it is, turns to them and fires, then goes on. (0.42.6, owner: Orbit "was walking up a ramp while getting shot
 ## at and he just wasnt shooting back": coming at someone by a way that led away from them, the AI walked it with its back
 ## to them, holding its fire.)
 func _turn_and_fight() -> void:

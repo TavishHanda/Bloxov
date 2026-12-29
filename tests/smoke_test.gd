@@ -684,7 +684,7 @@ func _section_scav_hit() -> void:
 	player.health.heal(player.health.max_health)
 
 
-## 0.42.7 (owner: "when they get shot, they need to do something", at any distance and whatever they were doing).
+## 0.42.6 (owner: "when they get shot, they need to do something", at any distance and whatever they were doing).
 func _section_hit_answers() -> void:
 	player.teleport_to(START_SPOT)
 	var spot := START_SPOT + Vector3(0, 0, 14)

@@ -7,10 +7,12 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.42.6 (Straight shooter)
-The owner (2026-12-29), on Volt: "just missing too many sniper shots from far away" ("Remove the penalty"), then "to make him
-easier ... his secondary is just insane rn, so make sure he always drops the jolt and is actually using the jolt". No net
-version change: the server runs the AI, so online raids get it with the next server deploy; solo raids have it in the game itself.
+## 0.42.6 (Heads up)
+Everything the owner asked for on 2026-12-29, in one update with one server restart. Net version unchanged (80): older copies
+can still join. The server runs the AI, so online raids need the server restarted; solo raids have it in the game itself.
+
+**Volt**, "just missing too many sniper shots from far away", and "his secondary is just insane rn, so make sure he always
+drops the jolt and is actually using the jolt":
 - **His rifle shots no longer count as rushed.** An AI's first shot after it catches sight of you again lands 30% less often.
   Volt runs to another lookout after every shot, so that was nearly all of his (921 of 928 measured), though he aims a full
   second first. At 100 m he hits someone standing 57% of the time (35% before), sprinting 31% (17%). He is deadlier from far
@@ -20,12 +22,10 @@ version change: the server runs the AI, so online raids get it with the next ser
   and it loses damage with distance like yours. 30 a hit and his aim are unchanged. Up close he does about 31 damage a second
   to someone standing (81 before); in Light Armor you last about 4.3 s (1.8 before).
 - **He always drops the Jolt** (it was half the time), with its ammo, as he does the Arclight and the Storm Cell.
-- His guards, spotters and troops, and every other AI, are unchanged.
+- His guards, spotters and troops are no different here.
 
-## 0.42.7 (Under fire)
-The owner (2026-12-29): "the AI should have a reaction to be getting shot no matter the distance ... when they get shot, they need to
-do something", and (2026-12-28) "orbit was walking up a ramp while getting shot at and he just wasnt shooting back". Net version
-unchanged (a copy of the game that doesn't know the new bits just doesn't show which side a hit came from), but the server runs the AI, so online raids need the server restarted.
+**Every enemy reacts to being shot**: "the AI should have a reaction to be getting shot no matter the distance", and "orbit was
+walking up a ramp while getting shot at and he just wasnt shooting back":
 - **Every hit shows, at once and at any distance:** the body snaps away from the shot, whichever side it came from (it only ever
   tipped backward), like other players' do. Hit on the move, an enemy also breaks its stride for a moment.
 - **Then it does something that suits who it is.** Scavs and deckhands duck or bolt for cover. Raiders, Troopers and guards
@@ -43,6 +43,28 @@ unchanged (a copy of the game that doesn't know the new bits just doesn't show w
   spread of the test; Orbit wins 32% (23% before).
 - For tests: `tests/hit_react_report.gd` (what every kind does when hit, by distance and by what it was doing), smoke section
   `hit_answers`.
+
+**Metal ladders**: "make some ladders metal where it makes sense and then have the J hook at the top where it makes sense like
+to roofs". Looks only: no ladder moved, climbing is the same, and nothing new stops people or shots.
+- **81 of the 86 ladders are metal.** All 56 on Riptide and 15 in the park are worn grey steel, and the park's 10 pool ladders are
+  clean white steel. The barn's, the cabin's and the three on the lake's wooden jetties stay wood.
+- **70 have hooked tops,** like real roof ladders: the rails go on up a metre, spread a little, curve over and come down on the
+  roof, deck or poolside, so you walk out between them. Worn yellow on the steel ones, so you can see where a ladder is from the
+  ground. The 11 metal ladders that come up through a hole in a floor or roof keep a plain top.
+- Each is still one piece to draw. `tools/ladder_audit.gd` now checks that every hook stands on the floor with nothing in its way.
+
+**Tips for new players**: "I see new players and they just don't know what to do." The tutorial stays as it is.
+- **Tips say what to press when you need it.** Low health: "Low health! Press 3 to use your Bandage", with your own key and what
+  you really carry. Also: an empty gun, no rounds left, nothing to heal with, a full bag, better armor in front of you, a closed
+  extract, a teammate down. 29 for raids (there were 11).
+- **And after the raid:** 19 in the hideout and the menus: putting loot in the stash, selling, repairing, handing in, spending a point,
+  the free kit, and one line on what each screen is for the first time you open it.
+- **They come back until you've got it.** A tip that matters can show a few times; do what it says once and it's gone for good. One
+  at a time, and only the urgent ones while you're being shot at.
+- **Show tips turns them all off,** first in OPTIONS and in the pause menu. The first few tips say so, and in the menus have the button.
+- **The button guide has one more stop,** at the end: what a tip looks like, and TURN TIPS OFF.
+- **On for new players:** everyone new, and anyone with 10 raids or fewer. Regulars don't suddenly get them; off stays off.
+- Store rules: nothing new is sent anywhere. Which tips you've had is saved with your profile on your own device.
 
 ## 0.42.5 (Evened out)
 The owner (2026-12-29) on two character skills: KORR's Hip Fire is "too much", "make it ~20% fully maxed", and "nerf VEGA
