@@ -5,7 +5,8 @@ extends RefCounted
 ## character's level: a quarter of its full size at level 1, full at level 20 (upsides AND downsides, owner's pick).
 ## Upgrade points belong to each character (0.39.21, owner 2026-11-22): 1 per level, levels 1-20, the first time only,
 ## and 2 per expedition escape (a prestige), MAX_POINTS (30) at most. They go on +1% steps of the two upsides (12 at most
-## each) or passive ranks 2 and 3 (3 points each), so a full build is exactly 30. Downsides only grow with level.
+## each; a few steps are smaller, UPSIDE_STEPS) or passive ranks 2 and 3 (3 points each), so a full build is
+## exactly 30. Downsides only grow with level.
 ## An expedition resets the level (the points stay; level points only come the first time).
 ## Health and damage are the same for everyone. Characters are earned (in-game money and a trader level), never sold
 ## for real money (docs/STORE_RULES.md).
@@ -21,6 +22,8 @@ const EXPEDITION_POINTS := 2
 const MAX_EXPEDITION_POINTS := 10
 const MAX_POINTS := 30
 const UPSIDE_STEP := 0.01
+## Upsides whose steps are worth less than that (0.42.5, owner 2026-12-29: VEGA's Move Speed was too strong fully built).
+const UPSIDE_STEPS := {"move": 0.005}
 const UPSIDE_MAX := 12
 const PASSIVE_RANK_COST := 3
 ## Saves before 0.39.21 (a shared pool, 2 points at level 10 and 3 at 20) are moved over once by `clean`.
@@ -68,7 +71,7 @@ const ORDER: Array[String] = ["vega", "voss", "sable", "patch", "nine", "korr"]
 const LIST := {
 	"vega": {"name": "VEGA", "role": "Nova pathfinder", "side": "nova", "price": STARTER_PRICE,
 		"bio": "A Nova scout who ran messages across the border during the strike and never stopped running.",
-		"traits": [["move", 0.08, true], ["reload", -0.10, true], ["sprint_stamina", 0.25, false], ["recoil", 0.10, false]],
+		"traits": [["move", 0.06, true], ["reload", -0.10, true], ["sprint_stamina", 0.25, false], ["recoil", 0.10, false]],
 		"passive": "light_feet"},
 	"voss": {"name": "VOSS", "role": "Exion officer cadet", "side": "exion", "price": STARTER_PRICE,
 		"bio": "A Brotherhood cadet groomed for command, until he read what the program did to its own people.",
@@ -88,7 +91,7 @@ const LIST := {
 		"passive": "overdrive"},
 	"korr": {"name": "KORR", "role": "Exion quartermaster", "side": "exion", "price": 500000, "trader": "supplies", "trader_level": 2,
 		"bio": "Ran an Exion supply depot until the strike, then kept supplying himself from every ruin in Bloxov.",
-		"traits": [["search", -0.30, true], ["hip_spread", -0.20, true], ["aim_spread", 0.15, false], ["stamina_max", -0.10, false]],
+		"traits": [["search", -0.30, true], ["hip_spread", -0.08, true], ["aim_spread", 0.15, false], ["stamina_max", -0.10, false]],
 		"passive": "pack_rat"},
 }
 const STAT_NAMES := {"move": "Walk, crouch and sprint speed", "sprint": "Sprint speed", "sprint_stamina": "Stamina used sprinting",
@@ -289,6 +292,11 @@ static func passive_rank(c: Dictionary) -> int:
 	return 1 + int(c["spent"].get("p", 0))
 
 
+## What one point adds to an upside.
+static func upside_step(stat: String) -> float:
+	return float(UPSIDE_STEPS.get(stat, UPSIDE_STEP))
+
+
 ## A trait's value now: [stat, value]. `index` 0-3 (0, 1 upsides; 2, 3 downsides).
 static func trait_value(id: String, c: Dictionary, index: int) -> float:
 	var entry: Array = LIST[id]["traits"][index]
@@ -296,7 +304,7 @@ static func trait_value(id: String, c: Dictionary, index: int) -> float:
 	var lv := level_of_xp(int(c["xp"]))
 	var value := full * (START_SHARE + (1.0 - START_SHARE) * float(lv - 1) / float(MAX_LEVEL - 1))
 	if index < 2:
-		value += signf(full) * UPSIDE_STEP * int(c["spent"].get("u%d" % index, 0))
+		value += signf(full) * upside_step(str(entry[0])) * int(c["spent"].get("u%d" % index, 0))
 	return value
 
 
