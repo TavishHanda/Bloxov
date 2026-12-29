@@ -20,7 +20,7 @@ const SECTIONS: Array[String] = [
 	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "fog_sight", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "ai_stares", "hud", "touch", "free_cam", "own_shadow", "comfort", "pings",
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "map_holes", "through_walls", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "training", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
-	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "server_ring", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
+	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "pvp_body", "server_ring", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
 	"sound", "sound_polish", "netlock", "mapmodels", "web_packs", "web_engine", "visit_steps", "draw_calls", "raid_prep",
 ]
 ## Sections that build on what an earlier one left behind. Running one also runs these (recursively).
@@ -7194,6 +7194,92 @@ func _section_rejoin() -> void:
 		n.get_parent().queue_free()
 
 
+## A signed-in player's own game, in the real raid scene, dies to another player (0.42.4, the owner: "he went to look for
+## his body bag and there was nothing there"): the body has to be there for everyone, with what they carried on it.
+func _section_pvp_body() -> void:
+	var server := _net_peer("BodyServer")
+	var fake := FakeStash.new()
+	server.start_server(19098)
+	server.use_stash(fake)
+	server.guard.check_moves = false
+	server.matchmaker.queue_countdown = 0.3
+	server.matchmaker.bot_maps = []
+	var said := []
+	var bags := {}   # (what each game was told of bodies: client -> {id: title})
+	var join := func(who: String) -> Network:
+		var c: Network = _net_peer("Body" + who)
+		bags[c] = {}
+		c.account_result.connect(func(_act: String, ok: bool, _data: Dictionary) -> void: said.append(ok))
+		c.bag_spawned.connect(func(id: String, _pos: Vector3, _yaw: float, title: String, _search: float) -> void: bags[c][id] = title)
+		c.go_online("localhost:19098", who)
+		c.account("sign_up", {"username": who.to_lower() + "_body", "password": "long password 1"})
+		var before := said.size()
+		await _until(func() -> bool: return said.size() > before)
+		return c
+	var killer: Network = await join.call("Kay")
+	var victim: Network = await join.call("Vic")
+	for c: Network in [killer, victim]:
+		c.set_queued(true)
+	await _until(func() -> bool: return killer.in_raid and victim.in_raid)
+	var victim_id: int = victim.multiplayer.get_unique_id()
+	var killer_id: int = killer.multiplayer.get_unique_id()
+	var world: RaidWorld = server._worlds.values()[0]
+	killer.send_state([Vector3(6, 0.1, -10), 0.0, 0.0, 0.0, 0])
+	# The victim's game goes into the raid as the hideout does it, with the kit the server issued.
+	var was := Network.main
+	var was_mode := Profile.mode
+	var was_loadout := Profile.loadout
+	Profile._solo_text = Profile.save_text()   # (the PvE save waits while PvP is played, as Profile.use_online does it)
+	Network.main = victim
+	Profile.mode = Profile.ONLINE
+	Profile.loadout = victim.issued_kit.duplicate(true)
+	Profile.loadout["backpack"] = [{"id": "gold_watch", "count": 1, "x": 0, "y": 0}]
+	Profile.loadout["secure"] = [{"id": "diamond_ring", "count": 1, "x": 0, "y": 0}]
+	server._carried[victim_id]["gold_watch"] = 1
+	server._carried[victim_id]["diamond_ring"] = 1
+	var scene := (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	scene.get_node("HUD").process_mode = Node.PROCESS_MODE_DISABLED
+	scene.position = Vector3(0, -3000, 0)
+	root.add_child(scene)
+	await _until(func() -> bool: return server._player_states.has(victim_id))
+	var theirs: Raid = scene.get_node("Raid")
+	var known := world.bags().size()
+	server._last_attacker[victim_id] = [killer_id, server._now()]
+	server._send_hit(victim_id, 5000, Vector3(6, 1.4, -10), false, killer_id, Vector3.ZERO)
+	await _until(func() -> bool: return theirs.result == "killed" and server._settled.has(victim_id))
+	await _until(func() -> bool: return bags[killer].values().has("Vic's Body"))
+	_check(theirs.result == "killed", "the victim's game says they were killed")
+	_check(bags[killer].values().has("Vic's Body") and world.bags().size() == known + 1,
+		"a signed-in player killed by another leaves a body the killer sees")
+	var body: LootContainer = world.bags()[-1] if world.bags().size() > known else null
+	var inside := NetGuard.count_container(body.net_data()) if body != null else {}
+	_check(inside.get("gold_watch", 0) == 1 and inside.get("player_tag", 0) == 1 and inside.has("ak"),
+		"with their gun, their backpack's loot and their dog tag on it (%s)" % inside)
+	_check(not inside.has("diamond_ring"), "but not what their secure pocket keeps")
+	await _until(func() -> bool: return OnlineProfile.count(victim.online_profile.get("loadout", {})).get("diamond_ring", 0) == 1)
+	_check(OnlineProfile.count(victim.online_profile["loadout"]) == {"diamond_ring": 1}, "which goes home with them")
+	# A changed game can't use the body to hand on what it said it keeps, or leave a second one.
+	victim.drop_items([GridInventory.stack_data(ItemStack.new("diamond_ring"))], true)
+	victim.drop_items([GridInventory.stack_data(ItemStack.new("bandage"))], true)
+	await _frames(10)
+	_check(world.bags().size() == known + 1, "one body, and nothing they keep can go on another")
+	scene.free()
+	Network.main = was
+	Profile.mode = was_mode
+	Profile.loadout = was_loadout
+	Profile._solo_text = ""
+	for c: Network in [killer, victim]:
+		c.leave_raid()
+	await _until(func() -> bool: return server.matchmaker.players.values().all(func(p: Dictionary) -> bool: return int(p["raid"]) == 0))
+	for c: Network in [killer, victim]:
+		c.account("sign_out", {})
+		c.go_offline()
+	await _until(func() -> bool: return server.matchmaker.players.is_empty())
+	server.multiplayer.multiplayer_peer.close()
+	for n in [server, killer, victim]:
+		n.get_parent().queue_free()
+
+
 func _section_solo_rejoin() -> void:
 	# Back into a solo raid after the game closed (0.40.63): saved as it goes, put back as it was, gone once it's over.
 	SoloRaid.on = true
@@ -7444,6 +7530,9 @@ func _section_pvp_accounts() -> void:
 	await _frames(5)
 	_check(server._settled.has(b_id) and b_world.bags().size() == settled_bags,
 		"once their game has said what they came out with, it can't also be dropped for a friend")
+	b.drop_items([GridInventory.stack_data(ItemStack.new("bandage")), GridInventory.stack_data(ItemStack.new("gold_watch"))], true)
+	await _frames(5)
+	_check(b_world.bags().size() == settled_bags, "nor left on a body")
 	server.accounts.extracted(b_id, "", 2)
 	await _until(func() -> bool: return b.online_profile.get("stats", {}).get("extracts", 0) == 1)
 	_check(int(b.online_profile["stats"]["extracts"]) == 1 and fake.profiles[server.accounts.by_peer[b_id]["account_id"]]["raid"]["state"] == "idle"
