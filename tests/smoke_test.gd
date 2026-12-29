@@ -14854,9 +14854,11 @@ func _section_volt() -> void:
 	_check(volt.body_name == "Volt" and volt.health.max_health == 360 and volt.carried_gun == "arclight"
 		and volt.weapon_drop == "arclight" and volt.weapon_drop_chance == 1.0 and volt.shot_damage == 75
 		and is_equal_approx(volt.head_mult, 2.0) and is_equal_approx(volt.aim_time, 1.0) and not volt.glint
-		and volt.extra_drops[0] == "storm_cell" and Array(volt.extra_drops).slice(1) in [[], ["jolt"]] and volt.sidearm_drop_chance == 0.5 and volt.armor == "armor_heavy" and volt.helmet == "helmet_good"
+		and volt.extra_drops[0] == "storm_cell" and Array(volt.extra_drops) == ["storm_cell", "jolt"] and volt.armor == "armor_heavy" and volt.helmet == "helmet_good"
 		and volt.net_kind == 7 and NetRaid.ENEMY_SCENES[7].resource_path == "res://scenes/boss_volt.tscn",
-		"Volt: 360 health, Heavy Armor and a Combat Helmet, 75 a shot (head 2x), a second's aim, drops the Arclight and the Storm Cell, half the time his Jolt")
+		"Volt: 360 health, Heavy Armor and a Combat Helmet, 75 a shot (head 2x), a second's aim, always drops the Arclight, the Storm Cell and his Jolt")
+	# 0.42.6 (owner: "just missing too many sniper shots from far away"): the shot after a move isn't a rushed one.
+	_check(volt.first_shot_accuracy_mult == 1.0, "Volt's rifle shots aren't rushed ones after he moves")
 	# (owner, 2026-12-22: the Assault Armor and Helmet come only off Raijin, whatever else is on the maps)
 	var assault_in: Array[String] = []
 	for file in DirAccess.get_files_at("res://scenes"):
@@ -15032,15 +15034,40 @@ func _section_volt() -> void:
 		await physics_frame
 	volt.fired.disconnect(count_shot)
 	_check(pistol_shots[0] > 0, "backing off, he fires his pistol")
+	_check(is_equal_approx(volt.first_shot_accuracy_mult, 0.7), "his pistol's first shot at someone still is")
 	_check(volt.sidearm_out and volt.carried_gun == "jolt" and volt.burst_size == 1 and volt.going_to != null
 		and volt.glint_strength(player.camera.global_position) == 0.0,
 		"someone close: out comes his pistol (no glint) and he backs off to the far side")
+	# 0.42.6 (owner: "his secondary is just insane"): it fired twice as fast as it should on the move and never ran dry.
+	player.health.heal(player.health.max_health)
+	volt.shot_damage = 0   # (the pistol brought its own)
+	volt.fight_speed = 0.0   # (held here, still on his way somewhere, so he goes on firing)
+	volt._mag_left = -1
+	volt._reload_left = 0.0
+	volt._prep_left = 0.0
+	volt._fire_timer = 0.1
+	var shot_times: Array[float] = []
+	var time_shot := func(_end: Vector3) -> void: shot_times.append(t[0])
+	volt.fired.connect(time_shot)
+	var reload_sent := false
+	for i in 480:
+		await physics_frame
+		t[0] += 1.0 / 60.0
+		volt._trip_time = 0.0
+		reload_sent = reload_sent or int(volt.net_capture()[2]) & (Scav.NET_RELOAD | Volt.NET_SIDEARM) == Scav.NET_RELOAD | Volt.NET_SIDEARM
+	volt.fired.disconnect(time_shot)
+	volt.fight_speed = 5.2
+	_check(shot_times.size() >= 7 and absf(shot_times[1] - shot_times[0] - volt.sidearm_cooldown) < 0.05
+		and absf(shot_times[5] - shot_times[0] - volt.sidearm_cooldown * 5.0) < 0.15,
+		"his Jolt fires once every %.2f s (%s)" % [volt.sidearm_cooldown, shot_times.map(func(x: float) -> float: return snappedf(x - shot_times[0], 0.01))])
+	_check(shot_times.size() >= 7 and shot_times[6] - shot_times[5] >= Volt.RELOAD_TIME and reload_sent,
+		"six shots, then he reloads (players online are told too)")
 	volt._settle_on(spots[0])
 	volt.global_position = spots[0].global_position
 	volt._calm_left = 0.0
 	await physics_frame
 	await physics_frame
-	_check(not volt.sidearm_out and volt.carried_gun == "arclight" and volt.shot_damage == 0,
+	_check(not volt.sidearm_out and volt.carried_gun == "arclight" and volt.shot_damage == 0 and volt.first_shot_accuracy_mult == 1.0 and not volt.reloads,
 		"settled with nobody close, the rifle comes back")
 	# His troops and tower guards (0.40.66, numbers approved by the owner 2026-12-22).
 	var crew := {}

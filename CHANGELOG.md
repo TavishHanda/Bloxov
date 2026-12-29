@@ -7,6 +7,21 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.42.6 (Straight shooter)
+The owner (2026-12-29), on Volt: "just missing too many sniper shots from far away" ("Remove the penalty"), then "to make him
+easier ... his secondary is just insane rn, so make sure he always drops the jolt and is actually using the jolt". No net
+version change: the server runs the AI, so online raids get it with the next server deploy; solo raids have it in the game itself.
+- **His rifle shots no longer count as rushed.** An AI's first shot after it catches sight of you again lands 30% less often.
+  Volt runs to another lookout after every shot, so that was nearly all of his (921 of 928 measured), though he aims a full
+  second first. At 100 m he hits someone standing 57% of the time (35% before), sprinting 31% (17%). He is deadlier from far
+  away for it: trading shots in the open you last about 22 s (29 before), peeking 31 s (41 before).
+- **His Jolt fires once every 0.65 s, as it was meant to.** It fired every 0.33 s: walking away from you he counted the wait
+  between shots twice. It also never ran dry. Now it holds six, then he reloads for 2.5 s like every AI (you see and hear it),
+  and it loses damage with distance like yours. 30 a hit and his aim are unchanged. Up close he does about 31 damage a second
+  to someone standing (81 before); in Light Armor you last about 4.3 s (1.8 before).
+- **He always drops the Jolt** (it was half the time), with its ammo, as he does the Arclight and the Storm Cell.
+- His guards, spotters and troops, and every other AI, are unchanged.
+
 ## 0.42.5 (Evened out)
 The owner (2026-12-29) on two character skills: KORR's Hip Fire is "too much", "make it ~20% fully maxed", and "nerf VEGA
 too". No net version change. Points already spent stay where they are.
