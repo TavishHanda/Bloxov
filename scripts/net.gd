@@ -284,6 +284,9 @@ var _tagged := {}
 ## Signed-in players whose game has sent its last word on what they came out with (`_final_kit`): what they carry is
 ## settled, so nothing goes in or out of it any more (or the same items could be kept and handed to a friend).
 var _settled := {}
+## Of those, the ones whose body hasn't come yet: peer -> what they said they keep (item id -> how many). A game sends
+## that word just before the body when its player is killed, so the body is still taken, without those things (0.42.4).
+var _body_due := {}
 ## Players who haven't said they're back from the raid they were last put in: a raid the server closed on its own
 ## (Matchmaker.RAID_GRACE) can still have them on its end screen, and their party can't start another until they are.
 var _not_back := {}
@@ -1168,11 +1171,19 @@ func _grenade(from: Vector3, vel: Vector3) -> void:
 func _drop_items(data: Array, is_body: bool, pack: Array) -> void:
 	var peer := _sender("drop")
 	var world := _world_of(peer)
-	if world == null or not _player_states.has(peer) or data.size() + pack.size() > 200 or _settled.has(peer):
+	if world == null or not _player_states.has(peer) or data.size() + pack.size() > 200:
 		return
 	var me: Array = _player_states[peer]
 	if me[4] & Hitbox.FLAG_EXTRACTED or (me[4] & Hitbox.FLAG_DEAD and not is_body):
 		return   # (out, or dead: nothing more to drop but the body)
+	if _settled.has(peer):
+		# (0.42.4) Killed: their game says what they keep, then what's on the body. Once, and never the same things twice.
+		if not is_body or not _body_due.has(peer):
+			return
+		var carried: Dictionary = _carried.get_or_add(peer, {})
+		for id: String in _body_due[peer]:
+			carried[id] = maxi(int(carried.get(id, 0)) - int(_body_due[peer][id]), 0)
+		_body_due.erase(peer)
 	_drop_from(peer, world, data, is_body, pack)
 
 
@@ -1523,7 +1534,7 @@ func rejoin(old: int, new: int, fresh := false) -> void:
 	# the wrong hit)
 	_hits_out.erase(old)
 	for table: Dictionary in [_player_states, _reviving, _fix_sent, _carried, _in_extract, _health,
-			_player_kills, _last_shot, _shot_budget, _last_attacker, _fitted, _worn, _tagged, _settled, _not_back,
+			_player_kills, _last_shot, _shot_budget, _last_attacker, _fitted, _worn, _tagged, _settled, _body_due, _not_back,
 			_absent, _live]:
 		if table.has(old):
 			table[new] = table[old]
@@ -1644,7 +1655,7 @@ func _drop(peer: int) -> void:
 func _forget_raid(peer: int) -> void:
 	_log_ping(peer)
 	_state_times.erase(peer)
-	for table: Dictionary in [_last_attacker, _player_kills, _tagged, _settled, _hits_out, _last_shot, _last_noise, _shot_budget,
+	for table: Dictionary in [_last_attacker, _player_kills, _tagged, _settled, _body_due, _hits_out, _last_shot, _last_noise, _shot_budget,
 			_live, _absent, _died_loading]:
 		table.erase(peer)
 
@@ -2486,9 +2497,12 @@ func _final_kit(loadout: Dictionary) -> void:
 	var peer := _sender("kit")
 	if peer == 0 or accounts == null:
 		return
+	var playing := accounts.in_raid(peer)
 	if not accounts.final_kit(peer, loadout, _carried.get(peer, {})):
 		_caught(peer, "bad_data", "final kit")
 	elif accounts.signed_in(peer) and int(matchmaker.players[peer]["raid"]) != 0:
+		if playing and not _settled.has(peer):
+			_body_due[peer] = OnlineProfile.count(loadout)
 		_settled[peer] = true
 
 

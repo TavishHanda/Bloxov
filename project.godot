@@ -12,9 +12,9 @@ config_version=5
 
 config/name="Bloxov"
 config/description="Blocky voxel extraction shooter."
-config/version="0.42.2"
+config/version="0.42.4"
 run/flush_stdout_on_print.dedicated_server=true
-config/net_version=79
+config/net_version=80
 run/main_scene="res://scenes/title.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 boot_splash/bg_color=Color(0.0705882, 0.0784314, 0.0901961, 1)
