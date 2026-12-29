@@ -395,9 +395,11 @@ def container(x, y, z, along="x", colour="container_a", high=1, kind=None, lengt
     box(x - lx / 2, y, z - lz / 2, x + lx / 2, y + 2.6 * high, z + lz / 2, colour, kind=kind)
 
 
-def ladder(x, y, z, yaw, height, place):
-    """A ladder's foot at (x, y, z); it leans toward -Z of its yaw (yaw 0 leans north, 90 west, -90 east, 180 south)."""
-    ladders.append((x, y, z, yaw, height, place))
+def ladder(x, y, z, yaw, height, place, hook=True, drop=0.0):
+    """A ladder's foot at (x, y, z); it leans toward -Z of its yaw (yaw 0 leans north, 90 west, -90 east, 180 south).
+    All of the port's are steel (0.42.6), their rails curving over onto the roof, deck or quay (`hook`, coming down on a
+    floor `drop` lower), but not where one comes up through a hatch."""
+    ladders.append((x, y, z, yaw, height, place, hook, drop))
 
 
 # (owner, 2026-12: "the loot containers and their placements are just completely off") Each container's look suits
@@ -1009,7 +1011,7 @@ def lighthouse(lx, lz):
         room(hx0, hx1, hz0, hz1, SHORE, 3.0, "wall", w=[door(lz)], e=[door(lz)], n=[window(hx0 + 4.0)], s=[window(hx0 + 5.5)],
              roof="roof")
     top = SHORE + 3.0 + SLAB_T
-    ladder(hx0 + 1.5, SHORE, hz1 + 0.4, 0, top - SHORE, "Lighthouse")
+    ladder(hx0 + 1.5, SHORE, hz1 + 0.4, 0, top - SHORE, "Lighthouse", drop=0.25)
     ladder(lx - RB - 0.4, top, lz, -90, LM - top, "Lighthouse")
     # what's in the rooms: (kind, x0, x1, z0, z1 from the middle, floor, height)
     for kind, x0, x1, z0, z1, f, h in LIGHTHOUSE_PROPS:
@@ -1347,7 +1349,7 @@ def plaza():
                  e=[gate(2.6, 5.0), window(-8.0, 2.0, 5.4, 6.8), window(12.0, 2.0, 5.4, 6.8)], floor="concrete",
                  roof_holes=[(-64.7, -63.3, 4.15, 5.6)])
             # (the map design pass: upstairs had one stair) a hatch in the roof, its ladder on the offices' wall
-            ladder(-64.0, SHORE + 4.5, 4.4, 0, 4.5 + SLAB_T, "CustomsRoof")
+            ladder(-64.0, SHORE + 4.5, 4.4, 0, 4.5 + SLAB_T, "CustomsRoof", hook=False)
             ladder(-51.0, SHORE, hz1 + 0.4, 0, 9.0 + SLAB_T, "CustomsRoof")   # (owner 2026-11-20: roof access) up the south wall
             slab(hx0, hx1, hz0, hz1, SHORE + 4.5, "concrete", holes=[(-66.5, -57.0, -13.6, -10.5)])
             # (0.40.58) 1 m further from the west wall, so there is room to come round the foot of its rail, and 0.2 m wider
@@ -2108,7 +2110,7 @@ def hull_inside():
     hull_slab(HULL_A, "metal", holes=[hole(MOON), hole(BOW_STAIRS), hole(TOWER_STAIRS)] + BLAST_HOLD
          + [(SX0 + 0.25 if x < 48 else x, x if x < 48 else SX1 - 0.25, z - 0.8, z + 0.8) for x, z, yaw in SIDE_LADDERS])
     for x, z, yaw in SIDE_LADDERS:
-        ladder(x, HULL_B, z, yaw, HULL_A - HULL_B, "SideLadder")
+        ladder(x, HULL_B, z, yaw, HULL_A - HULL_B, "SideLadder", hook=False)
     hold_h = DECK - SLAB_T - HULL_A
     doors_w = [door(z, 2.0) for z in (-80.0, -60.0 + 3, -36.0, -18.0, 16.0, 40.0, 60.0)]
     wall("z", 36.0, -92.0, 74.0, HULL_A, hold_h, "metal", doors_w[:-1] + [((BLAST_SIDE[0] + BLAST_SIDE[1]) / 2, 7.5, 0.0, hold_h)])
@@ -2310,7 +2312,7 @@ def moon_pool():
     with modeled("below_decks", 48.0, 0.0):    # (art step 3: the catwalk and the rails on the hull's decks)
         moon_rails(x0, x1, z0, z1, W)
     # (0.35.16: the ladder faces away from the pipe, at the hatch's south edge, so its top steps off onto the catwalk)
-    ladder(48.0, LAB1, 1.2, 180, HULL_B - LAB1, "Riser")
+    ladder(48.0, LAB1, 1.2, 180, HULL_B - LAB1, "Riser", hook=False)
     labels.append(("MOON POOL", 48, -12, 0))
     with modeled("leviathan_hull", 48.0, 0.0):    # (art step 1: the rails on the open decks and the riser)
         for y in (DECK, DRILL):
@@ -2616,7 +2618,7 @@ def lab():
     wall("z", ER, -74.0, -46.0, LAB2, H, "lab", [door(-62.0), window(-68.0, 2.4), door(-51.0)])   # the security office
     glaze("z", ER, [(-69.2, -66.8)], LAB2 + 1.0, LAB2 + 2.2)
     room(tx0 - 0.3, tx1 + 0.3, tz0 - 0.3, tz1 + 0.3, LAB2, HULL_B - SLAB_T - LAB2, "lab", s=[(47.2, DOOR_W, 0.0, DOOR_H)])
-    ladder(47.2, LAB2, tz0 + 0.1, 0, HULL_B - LAB2, "ServiceTube")
+    ladder(47.2, LAB2, tz0 + 0.1, 0, HULL_B - LAB2, "ServiceTube", hook=False)
     labels.append(("SERVICE TUBE", 47, -66, 0))
     low(51.5, -66.0, 56.0, -65.0, kind="reception")     # the security desk, an L facing the stairs
     low(55.0, -65.0, 56.0, -61.0, kind="reception")
@@ -3250,9 +3252,10 @@ def write_scene():
         out += [f'[node name="{m["name"]}" parent="Level/Models" instance=ExtResource("m_{m["name"]}")]',
                 f"transform = {xform(m['x'], 0.0, m['z'])}", 'script = ExtResource("m_pixel")', ""]
     out += ['[node name="Ladders" type="Node3D" parent="Level"]', ""]
-    for i, (x, y, z, yaw, height, place) in enumerate(ladders):
+    for i, (x, y, z, yaw, height, place, hook, drop) in enumerate(ladders):
         out += [f'[node name="Ladder{i + 1}" parent="Level/Ladders" instance=ExtResource("{ids["ladder"]}")]',
-                f"transform = {xform(x, y, z, yaw)}", f"height = {fmt(height)}", f'metadata/place = "{place}"', ""]
+                f"transform = {xform(x, y, z, yaw)}", f"height = {fmt(height)}", "made_of = 1"]
+        out += ["hooked = true"] * hook + [f"hook_drop = {fmt(drop)}"] * (drop != 0.0) + [f'metadata/place = "{place}"', ""]
     out += ['[node name="Loot" type="Node3D" parent="."]', ""]
     for name, kind, x, y, z, yaw, table, place in loot:
         x, z, yaw = LOOT_SPOT.get(name, (x, z, yaw))

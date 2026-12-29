@@ -653,281 +653,387 @@ script = ExtResource("m_pixel")
 [node name="Ladder1" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -72.5, 2.5, -159.6)
 height = 3.25
+made_of = 1
+hooked = true
+hook_drop = 0.25
 metadata/place = "Lighthouse"
 
 [node name="Ladder2" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -67.4, 5.75, -162.5)
 height = 10.75
+made_of = 1
+hooked = true
 metadata/place = "Lighthouse"
 
 [node name="Ladder3" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -95.6, 2.5, -134)
 height = 10.25
+made_of = 1
+hooked = true
 metadata/place = "CanneryRoof"
 
 [node name="Ladder4" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -64, 7, 4.4)
 height = 4.75
+made_of = 1
 metadata/place = "CustomsRoof"
 
 [node name="Ladder5" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -51, 2.5, 16.4)
 height = 9.25
+made_of = 1
+hooked = true
 metadata/place = "CustomsRoof"
 
 [node name="Ladder6" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -4, 0.8, 40.3)
 height = 13.2
+made_of = 1
+hooked = true
 metadata/place = "Gallery"
 
 [node name="Ladder7" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -29.2, 0.8, 39)
 height = 1.7
+made_of = 1
+hooked = true
 metadata/place = "Pontoon"
 
 [node name="Ladder8" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 29.6, 0.8, 38.5)
 height = 3.2
+made_of = 1
+hooked = true
 metadata/place = "Pontoon"
 
 [node name="Ladder9" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 48, 2.5, -104.4)
 height = 4.5
+made_of = 1
+hooked = true
 metadata/place = "Bow"
 
 [node name="Ladder10" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 66.4, 1, -88)
 height = 3
+made_of = 1
+hooked = true
 metadata/place = "SeaSide"
 
 [node name="Ladder11" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 66.4, 1, 50)
 height = 3
+made_of = 1
+hooked = true
 metadata/place = "SeaSide"
 
 [node name="Ladder12" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -29.2, -1.6, -86)
 height = 4.1
+made_of = 1
+hooked = true
 metadata/place = "Water"
 
 [node name="Ladder13" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -29.2, -1.6, -40)
 height = 4.1
+made_of = 1
+hooked = true
 metadata/place = "Water"
 
 [node name="Ladder14" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -29.2, -1.6, 22)
 height = 4.1
+made_of = 1
+hooked = true
 metadata/place = "Water"
 
 [node name="Ladder15" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -29.2, -1.6, 70)
 height = 4.1
+made_of = 1
+hooked = true
 metadata/place = "Water"
 
 [node name="Ladder16" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -29.2, -1.6, 150)
 height = 4.1
+made_of = 1
+hooked = true
 metadata/place = "Water"
 
 [node name="Ladder17" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 9, -1.6, -2.2)
 height = 3.1
+made_of = 1
+hooked = true
 metadata/place = "Water"
 
 [node name="Ladder18" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -12, -1.6, 37.3)
 height = 2.4
+made_of = 1
+hooked = true
 metadata/place = "Water"
 
 [node name="Ladder19" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, -1.6, -117.8)
 height = 4.1
+made_of = 1
+hooked = true
 metadata/place = "Water"
 
 [node name="Ladder20" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -17, -1.6, 126.2)
 height = 2.8
+made_of = 1
+hooked = true
 metadata/place = "Water"
 
 [node name="Ladder21" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.6, 126.2)
 height = 2.8
+made_of = 1
+hooked = true
 metadata/place = "Water"
 
 [node name="Ladder22" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 46, -1.6, 126.2)
 height = 2.8
+made_of = 1
+hooked = true
 metadata/place = "Water"
 
 [node name="Ladder23" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 75.2, -1.6, -88)
 height = 2.6
+made_of = 1
+hooked = true
 metadata/place = "Water"
 
 [node name="Ladder24" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 77.2, -1.6, 45)
 height = 2.6
+made_of = 1
+hooked = true
 metadata/place = "Water"
 
 [node name="Ladder25" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60, -1.6, 116.2)
 height = 2.4
+made_of = 1
+hooked = true
 metadata/place = "Water"
 
 [node name="Ladder26" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 68.2, -1.6, -125)
 height = 4.1
+made_of = 1
+hooked = true
 metadata/place = "Water"
 
 [node name="Ladder27" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60, 0.8, 110.4)
 height = 3.2
+made_of = 1
+hooked = true
 metadata/place = "Stern"
 
 [node name="Ladder28" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 31.9, -8, -60)
 height = 4
+made_of = 1
 metadata/place = "SideLadder"
 
 [node name="Ladder29" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 31.9, -8, 50)
 height = 4
+made_of = 1
 metadata/place = "SideLadder"
 
 [node name="Ladder30" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 64.1, -8, -60)
 height = 4
+made_of = 1
 metadata/place = "SideLadder"
 
 [node name="Ladder31" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 64.1, -8, 50)
 height = 4
+made_of = 1
 metadata/place = "SideLadder"
 
 [node name="Ladder32" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 48, -12.25, 1.2)
 height = 4.25
+made_of = 1
 metadata/place = "Riser"
 
 [node name="Ladder33" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 57.6, 4, 106.4)
 height = 7
+made_of = 1
+hooked = true
 metadata/place = "Tower"
 
 [node name="Ladder34" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60.9, 11, 106.4)
 height = 7
+made_of = 1
+hooked = true
 metadata/place = "Tower"
 
 [node name="Ladder35" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 47.2, -18.25, -65.3)
 height = 10.25
+made_of = 1
 metadata/place = "ServiceTube"
 
 [node name="Ladder36" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 62, -18.25, -42.1)
 height = 6
+made_of = 1
+hooked = true
 metadata/place = "Mezzanine"
 
 [node name="Ladder37" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 48.8, -18.25, 40.6)
 height = 6
+made_of = 1
+hooked = true
 metadata/place = "Catwalk"
 
 [node name="Ladder38" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -122.8, 2.5, 24.4)
 height = 4.25
+made_of = 1
+hooked = true
 metadata/place = "Roof"
 
 [node name="Ladder39" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -94.8, 2.5, 30.4)
 height = 5.25
+made_of = 1
+hooked = true
 metadata/place = "Roof"
 
 [node name="Ladder40" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -110.8, 2.5, 92.4)
 height = 8.25
+made_of = 1
+hooked = true
 metadata/place = "Roof"
 
 [node name="Ladder41" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -150.8, 2.5, 128.4)
 height = 12.25
+made_of = 1
+hooked = true
 metadata/place = "Roof"
 
 [node name="Ladder42" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -102.8, 2.5, 124.4)
 height = 5.25
+made_of = 1
+hooked = true
 metadata/place = "Roof"
 
 [node name="Ladder43" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -44.8, 2.5, 170.4)
 height = 4.75
+made_of = 1
+hooked = true
 metadata/place = "Roof"
 
 [node name="Ladder44" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -55.8, 2.5, -112.4)
 height = 7.25
+made_of = 1
+hooked = true
 metadata/place = "Roof"
 
 [node name="Ladder45" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -58.8, 2.5, -23.6)
 height = 7.25
+made_of = 1
+hooked = true
 metadata/place = "Roof"
 
 [node name="Ladder46" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -60.8, 2.5, 104.4)
 height = 7.25
+made_of = 1
+hooked = true
 metadata/place = "Roof"
 
 [node name="Ladder47" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -137.2, 2.5, -117.6)
 height = 4.25
+made_of = 1
+hooked = true
 metadata/place = "Roof"
 
 [node name="Ladder48" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -99.6, 2.5, -117)
 height = 5.25
+made_of = 1
+hooked = true
 metadata/place = "Roof"
 
 [node name="Ladder49" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -64, 2.5, -113.6)
 height = 4.75
+made_of = 1
+hooked = true
 metadata/place = "Roof"
 
 [node name="Ladder50" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -150.8, 2.5, -33.6)
 height = 4.25
+made_of = 1
+hooked = true
 metadata/place = "Roof"
 
 [node name="Ladder51" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -150.8, 2.5, 56.4)
 height = 6.25
+made_of = 1
+hooked = true
 metadata/place = "Roof"
 
 [node name="Ladder52" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -148.8, 2.5, 84.4)
 height = 7.25
+made_of = 1
+hooked = true
 metadata/place = "Roof"
 
 [node name="Ladder53" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -115.2, 2.5, 102.4)
 height = 4.25
+made_of = 1
+hooked = true
 metadata/place = "Roof"
 
 [node name="Ladder54" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -78.8, 2.5, 136.4)
 height = 5.25
+made_of = 1
+hooked = true
 metadata/place = "Roof"
 
 [node name="Ladder55" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -98.8, 2.5, 176.4)
 height = 4.25
+made_of = 1
+hooked = true
 metadata/place = "Roof"
 
 [node name="Ladder56" parent="Level/Ladders" instance=ExtResource("6_ladder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -56.8, 2.5, 122.4)
 height = 5.25
+made_of = 1
+hooked = true
 metadata/place = "Roof"
 
 [node name="Loot" type="Node3D" parent="."]

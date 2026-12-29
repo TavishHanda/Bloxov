@@ -1432,6 +1432,20 @@ func _section_ladder() -> void:
 	# (0.41.14) One mesh to draw, not one for every rung, and shared by ladders of a size.
 	_check(ladder._look().get_surface_count() == 1 and ladder._look() == ladder._look()
 		and is_equal_approx(ladder._look().get_aabb().size.y, ladder.height + 0.6), "a ladder is drawn as one piece")
+	# (0.42.6) The metal ones too, hook and all: up past the top, over, and down onto the floor in there.
+	var metal := (load("res://scenes/ladder.tscn") as PackedScene).instantiate() as Ladder
+	metal.made_of = Ladder.Stuff.STEEL
+	metal.hooked = true
+	var steel := metal._look()
+	var hook := steel.get_aabb()
+	_check(steel.get_surface_count() == 1 and steel == metal._look() and steel != ladder._look()
+		and is_equal_approx(hook.end.y, metal.height + Ladder.HOOK_UP + Ladder.RAIL * 0.5) and hook.position.z < -Ladder.HOOK_IN,
+		"a metal ladder with a hooked top is drawn as one piece too")
+	metal.made_of = Ladder.Stuff.POOL
+	metal.hooked = false
+	_check(metal._look() != steel and metal._look().surface_get_material(0) == steel.surface_get_material(0),
+		"metal ladders share one material, whatever they're painted")
+	metal.free()
 	player.teleport_to(spot + Vector3(0, 0.1, 1.2))
 	player.rotation.y = 0.0   # facing -Z, at the ladder
 	await create_timer(0.3).timeout
@@ -10404,6 +10418,9 @@ func _section_riptide() -> void:
 		"Riptide's loot spots are tagged by place (%s unknown)" % [unknown.map(func(c: Node) -> String: return c.name)])
 	var ladders := map.find_child("Ladders", true, false)
 	_check(ladders != null and ladders.get_child_count() >= 12, "Riptide has its ladders (boats, bow, tower, tube...)")
+	# (0.42.6, owner: metal "where it makes sense", the J hook "like to roofs")
+	_check(ladders.get_children().all(func(l: Ladder) -> bool:
+		return l.made_of == Ladder.Stuff.STEEL and (l.hooked or l.get_meta("place") != "Roof")), "Riptide's ladders are steel, and the ones up to roofs have hooked tops")
 	map.free()
 	RaidMap.scene_path = MAP
 	var world := RaidWorld.new()

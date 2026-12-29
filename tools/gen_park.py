@@ -382,9 +382,11 @@ def room(u0, u1, v0, v1, y, h, colour="wall", n=(), s=(), w=(), e=(), floor=None
         slab(u0, u1, v0, v1, y + h + SLAB_T, roof)
 
 
-def ladder(u, y, v, yaw, height, place):
+def ladder(u, y, v, yaw, height, place, made="steel", hook=True):
+    """(0.42.6) `made`: "wood" (the lake's jetties), "steel" or "pool" (scripts/ladder.gd). `hook`: a metal one's rails
+    curve over onto the floor it leads to; not where it comes up through a hatch."""
     x, z = G(u, v)
-    ladders.append((x, y, z, yaw, height, place))
+    ladders.append((x, y, z, yaw, height, place, ("wood", "steel", "pool").index(made), hook and made != "wood"))
 
 
 POOL_Y = -0.35       # (park cover round) the sunken pools' water: 35 cm under the paving, 8 cm coping over it
@@ -420,13 +422,13 @@ def sunk_pool(u0, v0, u1, v1, depth, ladders=(), beach=0.0):
     for side, at in ladders:
         top = 0.08 - (POOL_Y - 1.6)
         if side == "N":
-            ladder(at, POOL_Y - 1.6, v0 + 0.4, 0, top, "Water")
+            ladder(at, POOL_Y - 1.6, v0 + 0.4, 0, top, "Water", "pool")
         elif side == "S":
-            ladder(at, POOL_Y - 1.6, deep1 - 0.4, 180, top, "Water")
+            ladder(at, POOL_Y - 1.6, deep1 - 0.4, 180, top, "Water", "pool")
         elif side == "W":
-            ladder(u0 + 0.4, POOL_Y - 1.6, at, 90, top, "Water")
+            ladder(u0 + 0.4, POOL_Y - 1.6, at, 90, top, "Water", "pool")
         else:
-            ladder(u1 - 0.4, POOL_Y - 1.6, at, -90, top, "Water")
+            ladder(u1 - 0.4, POOL_Y - 1.6, at, -90, top, "Water", "pool")
 
 
 def boxes_meta_kind(kind):
@@ -980,7 +982,7 @@ def edges():
         for u in (334, 341, 348):
             for v in (166.5, 173.5):
                 box(u - 0.3, LAKE_BED, v - 0.3, u + 0.3, -0.2, v + 0.3, "wood", kind="piling")
-    ladder(352.4, LAKE_Y - 1.6, 170.0, 90, KERB - (LAKE_Y - 1.6), "Water")
+    ladder(352.4, LAKE_Y - 1.6, 170.0, 90, KERB - (LAKE_Y - 1.6), "Water", "wood")
     for k, v in enumerate((164.0, 176.0)):
         with grouped("boat"):
             box(336 + k * 6, LAKE_Y - 0.2, v - 1.2, 340 + k * 6, LAKE_Y + 0.4, v + 1.2, "red", kind="boat")   # rowboats
@@ -990,8 +992,8 @@ def edges():
     # The flume's outflow pontoon: swim out from the Splash Zone and climb on to leave.
     with grouped("pontoon"):
         box(337.0, -0.9, 291.0, 349.0, -0.5, 301.0, "wood", kind="pontoon")
-    ladder(336.6, LAKE_Y - 1.6, 296.0, -90, -0.5 - (LAKE_Y - 1.6), "Water")
-    ladder(349.4, LAKE_Y - 1.6, 296.0, 90, -0.5 - (LAKE_Y - 1.6), "Water")
+    ladder(336.6, LAKE_Y - 1.6, 296.0, -90, -0.5 - (LAKE_Y - 1.6), "Water", "wood")
+    ladder(349.4, LAKE_Y - 1.6, 296.0, 90, -0.5 - (LAKE_Y - 1.6), "Water", "wood")
     x, z = G(343, 296)
     extracts.append(("FlumeOut", "FLUME OUTFLOW", x, -0.5, z))
     label("FLUME OUT", 343, 287)
@@ -2650,7 +2652,7 @@ def drop_tower():
             wall("u", hv1 + 0.05, hu0, hu1, y, 1.1, "steel", t=0.1)
         below, mid = TOWER_DECKS[k], (hu0 + hu1) / 2
         box(mid - 0.4, below, hv0 - 0.12, mid + 0.4, y - SLAB_T, hv0, "steel", kind="ladder_plate")
-        ladder(mid, below, hv0 + 0.1, 0, y - below, "DropTower")
+        ladder(mid, below, hv0 + 0.1, 0, y - below, "DropTower", hook=False)
     box(172, 46.2, 71, 188, 46.5, 93, "red", solid=False, kind="drop_hat")                     # the hat
     for u0, v0, u1, v1 in ((179.8, 71.1, 180.2, 71.5), (179.8, 92.5, 180.2, 92.9), (171.9, 81.8, 172.3, 82.2),
                            (187.7, 81.8, 188.1, 82.2)):
@@ -3167,7 +3169,7 @@ def _keep_clear_points():
         if any(u0 <= u <= u1 and v0 <= v <= v1 for u0, v0, u1, v1 in footprints):
             continue
         pts.append((u, v, 3.5))
-    for x, y, z, yaw, h, place in ladders:
+    for x, y, z, yaw, h, place, _, _ in ladders:
         if place != "DropTower":
             pts.append((x + HALF, z + HALF, 3.5))
     for e in extracts:
@@ -4372,9 +4374,10 @@ def write_scene():
         out += [f'[node name="{m}" parent="Level/Models" instance=ExtResource("m_{m}")]',
                 f"transform = {xform(origins[m][0], 0.0, origins[m][1])}", 'script = ExtResource("m_pixel")', ""]
     out += ['[node name="Ladders" type="Node3D" parent="Level"]', ""]
-    for i, (x, y, z, yaw, height, place) in enumerate(ladders):
+    for i, (x, y, z, yaw, height, place, made, hook) in enumerate(ladders):
         out += [f'[node name="Ladder{i + 1}" parent="Level/Ladders" instance=ExtResource("{ids["ladder"]}")]',
-                f"transform = {xform(x, y, z, yaw)}", f"height = {fmt(height)}", f'metadata/place = "{place}"', ""]
+                f"transform = {xform(x, y, z, yaw)}", f"height = {fmt(height)}"]
+        out += [f"made_of = {made}"] * (made > 0) + ["hooked = true"] * hook + [f'metadata/place = "{place}"', ""]
     out += ['[node name="Loot" type="Node3D" parent="."]', ""]
     for name, kind, x, y, z, yaw, table, place, look in loot:
         x, z = x + LOOT_NUDGE.get(name, (0, 0))[0], z + LOOT_NUDGE.get(name, (0, 0))[1]
