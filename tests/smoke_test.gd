@@ -11409,6 +11409,21 @@ func _section_riptide() -> void:
 	var fill := world.raid.find_child("SeaFill", true, false) as SeaFill
 	_check(fill != null and fill.polygons.size() == 4 and fill.mesh != null and fill.mesh.get_surface_count() == 1,
 		"the sea's surface reaches round the ship's shaped bow and stern")
+	# (Tavish, 2026-12-29: "make the water in Riptide look more like an ocean") one sea out to the horizon, open where the
+	# land and the hull are, that keeps low where people swim and stand by it; a line of buoys stops swimmers, not shots
+	var ocean := world.raid.find_child("Ocean", true, false) as Ocean
+	_check(ocean != null and ocean.is_dry(-100, 0) and ocean.is_dry(48, 0) and not ocean.is_dry(0, 60) and not ocean.is_dry(300, 0)
+		and not ocean.is_dry(-300, 0), "the ocean leaves out the land and the ship, and goes on past the map on every side")
+	if ocean != null:
+		var water := ocean.water_mesh()
+		var corners := water.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array
+		_check(water.get_aabb().size.x > 6000.0 and corners.size() / 3 < 6000, "it reaches the horizon and stays cheap (%d triangles)" % (corners.size() / 3))
+	_check((load("res://assets/materials/ocean.tres") as ShaderMaterial).get_shader_parameter("shore") != null, "it knows where its shores are")
+	for edge: Array in [["east", Vector3(170, 0.5, 20), Vector3(1, 0, 0)], ["north", Vector3(0, 0.5, -170), Vector3(0, 0, -1)], ["south", Vector3(100, 0.5, 170), Vector3(0, 0, 1)]]:
+		var out_to: Vector3 = edge[1] + edge[2] * 20.0
+		_check(not ship_space.intersect_ray(PhysicsRayQueryParameters3D.create(edge[1], out_to, BoxMap.BARS_LAYER)).is_empty()
+			and ship_space.intersect_ray(PhysicsRayQueryParameters3D.create(edge[1], out_to, 1)).is_empty(),
+			"the buoys to the %s stop a swimmer and nothing else" % edge[0])
 	_check(swim_zones.any(func(z: SwimZone) -> bool: return z.covers(Vector3(33.0, 0.0, -102.0))) and
 		not swim_zones.any(func(z: SwimZone) -> bool: return z.covers(Vector3(48.0, 0.0, -100.0))),
 		"the water beside the bow is swimmable, the bow itself isn't")

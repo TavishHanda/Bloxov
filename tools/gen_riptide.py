@@ -672,11 +672,11 @@ def quay():
     gaps = [(-124.0, 12.0), (2.6, 10.0), (39.0, 3.0), (121.0, 6.0), (163.0, 14.0)]
     gaps += [(crane_line(-29.7), 5.2)]                  # (0.41.0) the fallen crane broke through
     gaps += [(z, 2.0) for z in WATER_LADDERS_QUAY]      # (0.33.6) the ladders up out of the sea
-    # the sea's edge (0.33.6, swimming): a low sea wall round the far water, so nobody swims off the map
-    with modeled("south_port", -90.0, 110.0), kinded("seawall"):     # (art pass 5)
-        box(HALF - 0.6, -4.0, -HALF, HALF, 3.0, HALF, "rock")
-        for z0, z1 in ((-HALF, -HALF + 0.6), (HALF - 0.6, HALF)):
-            box(QUAY, -4.0, z0, HALF, 3.0, z1, "rock")
+    # the sea's edge (0.33.6, swimming), so nobody swims off the map: a line of buoys (scripts/ocean.gd draws them) that stops
+    # people only, where a low sea wall stood until Tavish asked for an ocean (2026-12-29: the wall made it a pool)
+    bars.append((HALF - 0.3, 28.0, 0.0, 0.6, 64.0, 2 * HALF, 0.0))
+    for z in (-HALF + 0.3, HALF - 0.3):
+        bars.append(((QUAY + HALF) / 2, 28.0, z, HALF - QUAY, 64.0, 0.6, 0.0))
     with modeled("quay_front", -30.0, 0.0), kinded("parapet"):
         wall("z", -29.7, -HALF, HALF, SHORE, 0.9, "concrete", [(c, w, 0.0, 0.9) for c, w in gaps], t=0.6)
     with modeled("south_port", -90.0, 110.0), kinded("fence"):
@@ -3131,7 +3131,8 @@ def xform(x, y, z, yaw=0.0):
 
 
 def sea_planes():
-    """The sea's surface (y 0) round the ship, so it isn't drawn inside the hull: four flat pieces."""
+    """The sea (y 0): the water you swim in, four pieces round the ship and strips by its bow and stern, and what's drawn: one
+    mesh with waves out to the horizon (Ocean) that leaves out the land and the ship, so it isn't drawn inside the hull."""
     pieces = [(QUAY, -HALF, HALF, SZ0 - 0.3), (QUAY, SZ1 + 0.3, HALF, HALF),
               (QUAY, SZ0 - 0.3, SX0 - 0.3, SZ1 + 0.3), (SX1 + 0.3, SZ0 - 0.3, HALF, SZ1 + 0.3)]
     out = []
@@ -3140,9 +3141,6 @@ def sea_planes():
         out += [f'[node name="Swim{i}" type="Area3D" parent="Level"]',
                 f"transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, {fmt((x0 + x1) / 2)}, 0, {fmt((z0 + z1) / 2)})",
                 'script = ExtResource("10_swim")', f"size = Vector3({fmt(x1 - x0)}, {fmt(-SEABED + 1.0)}, {fmt(z1 - z0)})", ""]
-        out += [f'[node name="Sea{i}" type="MeshInstance3D" parent="Level"]',
-                f"transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, {fmt((x0 + x1) / 2)}, 0, {fmt((z0 + z1) / 2)})",
-                f'mesh = SubResource("sea_{i}")', 'material_override = SubResource("sea_mat")', "cast_shadow = 0", ""]
     # (0.36.17) the corners round the shaped bow and stern: water you swim in (strips, the sides of a swim box can't
     # slant) and the sea's surface (SeaFill: flat polygons up to the hull's plate)
     polys = []
@@ -3167,12 +3165,12 @@ def sea_planes():
     out += ['[node name="SeaFill" type="MeshInstance3D" parent="Level"]', 'script = ExtResource("11_seafill")',
             "polygons = Array[PackedVector2Array]([" + ", ".join(
                 "PackedVector2Array(" + ", ".join(f"{fmt(x)}, {fmt(z)}" for x, z in pts) + ")" for pts in polys) + "])",
-            'material_override = SubResource("sea_mat")', "cast_shadow = 0", ""]
-    subs = ['[sub_resource type="StandardMaterial3D" id="sea_mat"]', "transparency = 1",
-            "albedo_color = Color(0.13, 0.27, 0.35, 0.86)", "roughness = 0.15", "metallic_specular = 0.6", ""]
-    for i, (x0, z0, x1, z1) in enumerate(pieces):
-        subs += [f'[sub_resource type="PlaneMesh" id="sea_{i}"]', f"size = Vector2({fmt(x1 - x0)}, {fmt(z1 - z0)})", ""]
-    return subs, out
+            'material_override = ExtResource("13_ocean")', "cast_shadow = 0", ""]
+    out += ['[node name="Ocean" type="MeshInstance3D" parent="Level"]', 'script = ExtResource("14_oceangd")',
+            f"map_half = {fmt(HALF)}", f"quay = {fmt(QUAY)}",
+            f"ship = Rect2({fmt(SX0 - 0.3)}, {fmt(SZ0 - 0.3)}, {fmt(SX1 - SX0 + 0.6)}, {fmt(SZ1 - SZ0 + 0.6)})",
+            'material_override = ExtResource("13_ocean")', "cast_shadow = 0", ""]
+    return out
 
 
 LOCKED_PLACES = {"Impound"}   # (loot behind a key door)
@@ -3184,7 +3182,7 @@ EXTRACT_ROOM = {"Boathouse": 4.3, "BowBoat": 1.9, "SubBay": 3.8}
 
 def write_scene():
     xs, zs, hs = terrain()
-    subs, sea = sea_planes()
+    sea = sea_planes()
     solid_mesh, shot_mesh = mesh(shaped), mesh(shots)
     scenes = {"crate": "res://scenes/loot_crate.tscn", "locker": "res://scenes/loot_locker.tscn",
               "safe": "res://scenes/loot_safe.tscn", "ladder": "res://scenes/ladder.tscn",
@@ -3196,7 +3194,9 @@ def write_scene():
            '[ext_resource type="Script" path="res://scripts/swim_zone.gd" id="10_swim"]',
            '[ext_resource type="Script" path="res://scripts/sea_fill.gd" id="11_seafill"]',
            # (0.40.4, polish sweep: the port's ground was plain sand colour; now paved concrete slabs)
-           '[ext_resource type="Material" path="res://assets/materials/port_ground.tres" id="12_ground"]']
+           '[ext_resource type="Material" path="res://assets/materials/port_ground.tres" id="12_ground"]',
+           '[ext_resource type="Material" path="res://assets/materials/ocean.tres" id="13_ocean"]',
+           '[ext_resource type="Script" path="res://scripts/ocean.gd" id="14_oceangd"]']
     ids = {}
     for n, (kind, path) in enumerate(scenes.items(), start=3):
         ids[kind] = f"{n}_{kind}"
@@ -3206,8 +3206,7 @@ def write_scene():
         out.append('[ext_resource type="Script" path="res://scripts/pixel_model.gd" id="m_pixel"]')
     for m in shown:
         out.append(f'[ext_resource type="PackedScene" path="res://assets/models/buildings/{m["name"]}.glb" id="m_{m["name"]}"]')
-    out += [""] + subs
-    out += ["; Generated by tools/gen_riptide.py: edit that script and re-run it, don't edit this file.", "",
+    out += ["", "; Generated by tools/gen_riptide.py: edit that script and re-run it, don't edit this file.", "",
             '[node name="Riptide" type="Node3D"]',
             'metadata/map_name = "Riptide"',
             spawner_meta(),

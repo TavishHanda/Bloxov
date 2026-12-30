@@ -12,6 +12,14 @@ The owner (2026-12-30): "GOGO FIX IT" (the grenades), then "Use 240 and 320" (th
 from like getting hit by like 50%". Net version unchanged (80): older copies can still join. The
 server runs the bosses, so online raids need it restarted; solo raids have it in the game itself.
 
+**Riptide is out at sea now** ("make the water in Riptide look more like an ocean", "maybe the void on like the end of the map should be extended into
+more water"):
+- The water was one flat blue sheet. Now it's dark storm sea with rolling waves, whitecaps on the crests, and foam where it washes against the quay, the ship,
+  the barges and the pier.
+- It no longer ends at the map's edge: it runs out to the horizon on every side, the land side too. The gray wall round the water is gone.
+- A line of buoys marks how far out you can swim, in the same place as the wall was.
+- Looks only: swimming, the ladders, the ways onto the ship and what the AI does are the same.
+
 **Sell what's in a Ming box right there** ("on the boxes, when you open them, can you give an option to like take ... but then also sell?"):
 - **SELL, with its price, next to TAKE IT.** It sells that very item for what the trader who buys it pays: guns and gear 60% of their worth, valuables all of it.
   Something like it already in your stash is never touched (a worn gun of the same kind stays; one bolt comes off the pile, not the pile).
