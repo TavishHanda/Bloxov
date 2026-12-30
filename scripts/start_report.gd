@@ -94,7 +94,8 @@ func text() -> String:
 	lines.append("Setting: %s   %d FPS now   %d x %d" % [GameSettings.GRAPHICS_NAMES[GameSettings.graphics],
 		int(Engine.get_frames_per_second()), get_window().size.x, get_window().size.y])
 	if OS.has_feature("web"):
-		lines.append("Shaders in the background: %s   waiting: %d" % ["yes" if ShaderWarm.background_builds() else "NO", ShaderWarm.pending()])
+		lines.append("Shaders in the background: %s   waiting: %d" % [
+			"one at a time" if ShaderWarm.one_by_one() else "yes" if ShaderWarm.background_builds() else "NO", ShaderWarm.pending()])
 	lines.append(StartupTimes.line())
 	lines.append("Freezes over %.1f s: %d, %.1f s in all" % [FREEZE_MS / 1000.0, count, total_ms / 1000.0])
 	for freeze: Dictionary in freezes:

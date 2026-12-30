@@ -12,6 +12,21 @@ The owner (2026-12-30): "GOGO FIX IT" (the grenades), then "Use 240 and 320" (th
 from like getting hit by like 50%", and more on Dec 30 ("Wait for everything": one update, one server restart). **Net version 81** (the DMRs' damage is
 judged by the server): the website and the server change together, and older copies have to update before they can play online.
 
+**Firefox no longer freezes while the raid's files load, and a ping of 10,000 is gone** (a playtester on Firefox: "his game is super laggy and
+it's freezing" and "he gets like 10,000 ping"; the owner: "can we make ppls ping better"):
+- **Why Firefox froze:** a browser has to build every shader once. Chrome, Edge, Brave and Opera do it in the background; Firefox can't, so each of the
+  raid's shaders stopped the whole game while you walked round the hideout, and each was built in four versions where one or two do.
+- **Now the game never waits for one there.** Firefox builds about half as many while you load in, and the raid's only while you stand still or behind START RAID's
+  loading screen. As Firefox, with a stand-in graphics card taking 0.15 s a shader: 20 freezes (up to 3.6 s) in the first 20 seconds in
+  the hideout, now none; walking after 14-16 s instead of 25, and an online raid playing 30 s after START RAID instead of over a minute.
+  Other browsers build shaders as before.
+- **The 10,000 ping was two mistakes of ours.** A freeze of your own game counted as ping. And on a slow connection the server kept sending 20 updates a second
+  whether they fit or not, so they queued up and everything came later and later: at 20 kB/s 21,600 ms after 44 seconds, now about 1,000 at worst.
+- **Everyone:** updates about enemies are a third of the size, the server answers a little sooner, and things said only once (a door, a dropped
+  bag) can't get lost any more when your game stands still for a second. With 1% of the data lost on the way, spikes stay near 100 ms instead of 167.
+- A steady ping changes little: from Calgary about 75 of the 90 to 100 ms is the distance to the server in the eastern US.
+- F3 in a raid also shows your ping and how long the server's own work takes; F3 in the hideout says "one at a time" where shaders can't build in the background.
+
 **Snipers on the Park**: the owner: "turn some of the AIs on the park into snipers? I think there should be at least 5", then "make sure they have
 like randomized paths and are not easy to snipe down them selves by being on edge, if they are on edge they are scouting and have purpose
 then fall back if needed".

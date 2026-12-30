@@ -19,7 +19,7 @@ extends SceneTree
 const SECTIONS: Array[String] = [
 	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "hit_answers", "senses", "spotting", "close_range", "lost_close", "fog_sight", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "ai_stares", "hud", "touch", "free_cam", "own_shadow", "comfort", "pings",
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "map_holes", "through_walls", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
-	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "browser_start", "tutorial", "tips", "training", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
+	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "browser_start", "slow_browser", "tutorial", "tips", "training", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "pvp_body", "server_ring", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "stat_bars", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
 	"sound", "sound_polish", "netlock", "mapmodels", "web_packs", "web_engine", "visit_steps", "draw_calls", "raid_prep",
 ]
@@ -6144,6 +6144,80 @@ func _section_browser_start() -> void:
 	await _frames(3)
 
 
+## A browser that can't build shaders in the background (Firefox), and a connection or a game that falls behind (Browser lag 2).
+func _section_slow_browser() -> void:
+	# The raid's shaders: not while you play, but while you stand still, or behind the loading screen.
+	var was := [ShaderWarm._async, ShaderWarm._finishing]
+	var warm := ShaderWarm.new()   # (never in the tree: headless runs build nothing)
+	ShaderWarm._async = 2
+	ShaderWarm._finishing = false
+	_check(ShaderWarm.background_builds() and ShaderWarm.one_by_one(), "Firefox: shaders are built in the background, one after another")
+	warm._each_ms = 150.0
+	warm._still = 0.5
+	_check(not warm._may_build(), "slow shaders wait while you play")
+	warm._still = ShaderWarm.STILL_FOR
+	_check(warm._may_build(), "they're built while you stand still")
+	warm._on_input(InputEventMouseMotion.new())
+	_check(not warm._may_build(), "a move of the mouse stops them")
+	ShaderWarm.hurry()
+	_check(warm._may_build(), "the loading screen builds them all")
+	ShaderWarm._finishing = false
+	warm._each_ms = 3.0
+	_check(warm._may_build(), "quick shaders don't wait")
+	ShaderWarm._async = 1
+	ShaderWarm.hurry()
+	_check(not ShaderWarm.one_by_one() and not ShaderWarm._finishing, "Chrome, Edge, Brave and Opera build them as before")
+	await ShaderWarm.finish(self)
+	ShaderWarm._async = was[0]
+	ShaderWarm._finishing = was[1]
+	warm.free()
+	# The server: someone who falls behind gets fewer updates, so they don't pile up on the way.
+	var server := _net_peer("SlowServer")
+	var sent := func(peer: int, seconds: float, lag: float) -> int:
+		var n := 0
+		for i in int(seconds * Network.SEND_RATE):
+			var now := 100.0 + i / Network.SEND_RATE
+			if lag >= 0.0:
+				server._seen[peer] = now - lag
+			n += 1 if server._update_due(peer, now) else 0
+		return n
+	server._player_states = {7: [], 8: [], 9: []}
+	_check(sent.call(7, 2.0, 0.3) == 40, "a far away player gets every update")
+	_check(sent.call(8, 2.0, 3.0) <= 9, "one who is seconds behind gets a few a second")
+	_check(sent.call(9, 2.0, -1.0) == 40, "one who hasn't said yet gets every update")
+	_check(sent.call(5, 5.0, -1.0) == 100 and sent.call(5, 10.0, -1.0) <= 113, "one who takes long to load the raid gets two a second")
+	server._forget_raid(8)
+	_check(not server._seen.has(8) and not server._sent_at.has(8), "a new raid starts that over")
+	# The game: standing still ourselves isn't ping.
+	server._frame_at = server._now()
+	server._frozen_at = -1.0
+	server.ping_ms = 40
+	server._pong(Time.get_ticks_msec() - 60)
+	_check(server.ping_ms >= 60 and server.ping_ms < 200, "an answer in an ordinary frame is the ping (%d ms)" % server.ping_ms)
+	server._frame_at = server._now() - 9.0   # (this frame has taken nine seconds)
+	server._ping_left = 2.0
+	var before: int = server.ping_ms
+	server._pong(Time.get_ticks_msec() - 9050)
+	_check(server.ping_ms == before and server._ping_left <= 0.5, "an answer that waited for our own freeze isn't: asked again")
+	server._frame_at = server._now()
+	server._frozen_at = server._now() - 1.0
+	server._pong(Time.get_ticks_msec() - 3000)
+	_check(server.ping_ms == before, "nor one with a freeze on the way")
+	server._player_states = {}
+	server.queue_free()
+	# The AI in an update: small, and the same when it's unpacked.
+	var foes := [[9223372036854775000, 14, [Vector3(-212.125, 3.5, 88.0625), -3.0, 16383, 300], -1], [27011318, 0, [Vector3.ZERO, 6.2, 0, 0], 12]]
+	var packed := Network.pack_enemies(foes)
+	var back := Network.unpack_enemies(packed)
+	var same := packed.size() == 2 * Network.ENEMY_BYTES and back.size() == 2
+	for i in mini(back.size(), 2):
+		same = same and back[i][0] == foes[i][0] and back[i][1] == foes[i][1] and back[i][3] == foes[i][3] and back[i][2][0] == foes[i][2][0] \
+			and absf(angle_difference(back[i][2][1], foes[i][2][1])) < 0.001 and back[i][2][2] == foes[i][2][2] and back[i][2][3] == foes[i][2][3]
+	_check(same, "enemies come through an update as they were sent, %d bytes for two" % packed.size())
+	_check(Network.unpack_enemies(PackedByteArray([1, 2, 3])).is_empty(), "a broken update holds nobody")
+	await _frames(2)
+
+
 ## Tips for new players (Tips): the raid's when their moment comes, the hideout's after it, one switch for all of them.
 func _section_tips() -> void:
 	var saved_tutorial: Dictionary = Profile.tutorial.duplicate(true)
@@ -9749,6 +9823,7 @@ func _section_pvp() -> void:
 	var ran := 0.0
 	for k in 40:
 		c2.send_state([Vector3(-4 + 0.2 * k, 0.1, -10), 0.0, 0.0, 0.0, 0])
+		c1.send_state([Vector3(0, 0.1, 38), 0.0, 0.0, 0.0, 0])   # (as a game does all the time: the server hears it keeps up)
 		for f in 2:
 			OS.delay_msec(12)
 			await process_frame

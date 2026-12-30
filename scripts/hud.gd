@@ -867,7 +867,8 @@ func _update_debug(delta: float) -> void:
 			if _last_update_msec >= 0:
 				_worst_update_gap = maxi(_worst_update_gap, at - _last_update_msec)
 			_last_update_msec = at
-		online = "\nServer updates: longest gap %d ms (last 1s; ~50 is normal)" % _shown_update_gap
+		online = "\nServer updates: longest gap %d ms (last 1s; ~50 is normal)\nPing: %d ms, the server's own work takes %d ms at a time" % [
+			_shown_update_gap, Network.main.ping_ms, Network.main.server_frame_ms]
 	debug_label.text = "FPS: %d (slowest frame %d ms, last 1s)\nDraw calls: %d\nRaw mouse: %s\nBiggest mouse move (last 1s): %d px\nSpikes dropped: %d\nRecent X moves: %s\nEnemies: %d%s" % [
 		Engine.get_frames_per_second(), roundi(_shown_worst_frame),
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
