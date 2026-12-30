@@ -11710,9 +11710,8 @@ func _section_park() -> void:
 		"all the park's Raiders come: 2 at the start, one for each time (0.40.56)")
 	var volt_entry: Array = spawner_meta.get("bosses", []).filter(func(b: Dictionary) -> bool: return b.get("perches", false))
 	_check(perches.all(func(m: Node) -> bool: return m.has_meta("ground")) and volt_entry.size() == 1
-		and String(volt_entry[0]["scene"]).ends_with("boss_volt.tscn") and int(volt_entry[0]["guards"]) == 2
-		and int(spawner_meta.get("snipers", -1)) == 0,
-		"the park has Volt and two spotters (its perches are his: no sniper scavs), every perch with a spot below for them")
+		and String(volt_entry[0]["scene"]).ends_with("boss_volt.tscn") and int(volt_entry[0]["guards"]) == 2,
+		"the park has Volt and two spotters, every perch of his with a spot below for them")
 	# 0.40.66 (owner: "that map is a sniper haven so make sure most ai stay inside"; Volt's guards and troops approved).
 	var insides := {}
 	var guard_posts := {}
@@ -11727,8 +11726,8 @@ func _section_park() -> void:
 	_check(spawner_meta["shelter"] and float(spawner_meta["indoor_chance"]) >= 0.9 and insides.size() >= 20,
 		"the park's AI start and stay inside: %d buildings with spots for them" % insides.size())
 	_check(posts.size() == 8 and posts.filter(func(p: Array) -> bool: return int(p[0]) == 0).size() == 4
-		and posts.all(func(p: Array) -> bool: return insides.has(p[1])) and int(spawner_meta["scav_budget"]) == 23,
-		"Volt's 8 troops (4 at the start, 2 at 3:20, 2 at 6:40) come in for 8 of the park's scavs")
+		and posts.all(func(p: Array) -> bool: return insides.has(p[1])) and int(spawner_meta["scav_budget"]) + int(spawner_meta["snipers"]) == 23,
+		"Volt's 8 troops (4 at the start, 2 at 3:20, 2 at 6:40) come in for 8 of the park's scavs, its snipers for 5 more")
 	# The Works (owner, 2026-12-23): scavs and Raiders in the outer rooms, Volt's troops in the machine hall and round it,
 	# moved there from elsewhere: the park's totals stay the same.
 	var zones := {}
@@ -11740,7 +11739,7 @@ func _section_park() -> void:
 	var works: Dictionary = zones.get("Works", {})
 	var inner: Dictionary = zones.get("Works Inner", {})
 	_check(int(works.get("scavs", 0)) == 1 and int(works.get("raiders", 0)) == 1 and float(works.get("trickle", 0.0)) > 0.0
-		and starts == {"scavs": 8, "raiders": 2} and int(spawner_meta["raider_budget"]) == 7 and int(spawner_meta["max_alive"]) == 32,
+		and starts == {"scavs": 6, "raiders": 2} and int(spawner_meta["raider_budget"]) == 7 and int(spawner_meta["max_alive"]) == 32,
 		"The Works gets a scav, a Raider and later ones, out of the same totals (%s at the start)" % [starts])
 	var below: Array = posts.filter(func(p: Array) -> bool: return p[1] == "Machine Hall")
 	_check(below.map(func(p: Array) -> int: return int(p[0])) == [0, 200, 400] and ["Drop Tower", "Coaster Station", "Lift Hill"].all(
@@ -11878,6 +11877,30 @@ func _section_park() -> void:
 	for floor_y: float in [0.0, 4.0, 7.5, 11.0]:
 		var down := PhysicsRayQueryParameters3D.create(Vector3(-164, floor_y + 1.6, -88), Vector3(-164, floor_y + 1.6, 78), 1)
 		_check(not hotel_space.intersect_ray(down).is_empty(), "the hotel's corridor has no clear line end to end (%.1f m up)" % floor_y)
+	# 0.43.1 (owner: "turn some of the AIs on the park into snipers? I think there should be at least 5"): five of the 23 scavs,
+	# in places of their own, there from 0:00 whoever starts where.
+	var sniper_spots := map.get_node("EnemySpawns").get_children().filter(func(m: Node) -> bool: return m.has_meta("sniper_spot"))
+	# (scripts/sniper_scout.gd: each has lookouts by the edge and rests out of sight, all on a floor, off Volt's tower.)
+	var hidden_places := 0
+	var bad_spots: Array[String] = []
+	var tower: Node3D = perches.filter(func(m: Node3D) -> bool: return m.position.y > 40.0)[0]
+	for m: Node3D in sniper_spots:
+		var unseen := 0
+		for at: Vector3 in (m.get_meta("lookouts") as PackedVector3Array) + (m.get_meta("rests") as PackedVector3Array):
+			if at.y < 4.0 or Vector2(at.x - tower.position.x, at.z - tower.position.z).length() < 40.0 or hotel_space.intersect_ray(
+					PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.5, 0), at + Vector3(0, -0.4, 0), 1)).is_empty():
+				bad_spots.append("%s %s" % [m.get_meta("sniper_spot"), at])
+		for at: Vector3 in m.get_meta("lookouts"):
+			unseen += int(map.get_node("PlayerSpawns").get_children().all(func(p: Node3D) -> bool:
+				return p.global_position.distance_to(at) >= 120.0 or not hotel_space.intersect_ray(PhysicsRayQueryParameters3D.create(
+					at + Vector3(0, 1.6, 0), p.global_position + Vector3(0, 1.4, 0), 1)).is_empty()))
+		hidden_places += int(unseen >= 2)
+		if (m.get_meta("lookouts") as PackedVector3Array).size() < 3 or (m.get_meta("rests") as PackedVector3Array).size() < 3 \
+				or (m.get_meta("ways") as PackedVector3Array).size() != (m.get_meta("lookouts") as PackedVector3Array).size():
+			bad_spots.append("%s: too few" % m.get_meta("sniper_spot"))
+	_check(int(spawner_meta["snipers"]) >= 5 and sniper_spots.size() >= 8 and bad_spots.is_empty() and hidden_places >= int(spawner_meta["snipers"]),
+		"the park's %d snipers have %d places off Volt's tower, %d with lookouts no start is seen from (bad %s)" % [
+		int(spawner_meta["snipers"]), sniper_spots.size(), hidden_places, bad_spots])
 	NavigationServer3D.free_rid(nav_region)
 	NavigationServer3D.free_rid(nav_map)
 	var tower_ladders := map.find_children("*", "Ladder", true, false).filter(func(l: Node) -> bool: return l.get_meta("place", "") == "DropTower")
@@ -15833,6 +15856,43 @@ func _section_sniper() -> void:
 	_check(glints.size() == 2 and glints[0] >= 0.9, "aiming at you, its scope glints brightly")
 	_check(glints.size() == 2 and glints[1] == 0.0, "facing away: no glint")
 	sniper.queue_free()
+	player.health.heal(player.health.max_health)
+	await physics_frame
+	# The park's (0.43.1, owner: "randomized paths ... not easy to snipe ... by being on edge ... scouting and have purpose then fall
+	# back"): calm, it goes between its rests, kneeling, and short looks out; in a fight it's up for a shot or two, down, up elsewhere.
+	var scout := _spawn("res://scenes/sniper_scout.tscn", player.global_position + Vector3(0, 0, 35)) as SniperScout
+	_check(scout != null and scout.net_kind == 2 and scout.shot_damage == 35 and scout.health.max_health == 100,
+		"the park's sniper is the ordinary one online, with the same gun and health")
+	scout.shot_damage = 0
+	scout.sight_range = 0.0
+	var around := scout.global_position
+	var up := PackedVector3Array([around + Vector3(-4, 0, 0), around, around + Vector3(4, 0, 0)])
+	var down := PackedVector3Array([around + Vector3(-3, 0, 4), around + Vector3(0, 0, 5), around + Vector3(3, 0, 4)])
+	scout.take_nest(up, PackedVector3Array([Vector3.FORWARD, Vector3.FORWARD, Vector3.FORWARD]), down)
+	scout.barred = PackedVector3Array([up[1]])
+	var looked := {}
+	var rested := {}
+	var knelt := false
+	for i in 60 * 90:
+		await physics_frame
+		if scout._flat(scout._goal_spot - scout.global_position).length() < 0.5:
+			(looked if scout._at_lookout else rested)[scout._goal_spot] = true
+			knelt = knelt or (scout._crouched and not scout._at_lookout)
+	_check(looked.has(up[0]) and looked.has(up[2]) and not looked.has(up[1]) and rested.size() >= 2 and knelt,
+		"calm, it goes between its rests (%d, kneeling) and its lookouts, but not one it's kept off (%d)" % [rested.size(), looked.size()])
+	scout.barred.clear()
+	scout.sight_range = 120.0
+	scout._alert(player.global_position)
+	var phases := {}
+	var ups := {}
+	for i in 60 * 45:
+		await physics_frame
+		phases[scout._cover_phase] = true
+		if scout._cover_phase == Scav.Cover.PEEKING:
+			ups[scout._peek_point] = true
+	_check(phases.has(Scav.Cover.HOLDING) and phases.has(Scav.Cover.MOVING) and ups.size() >= 2,
+		"in a fight it falls back out of sight and comes up at another lookout (%d of 3)" % ups.size())
+	scout.queue_free()
 	player.health.heal(player.health.max_health)
 	await physics_frame
 

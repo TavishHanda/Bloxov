@@ -51,6 +51,9 @@ Phases so far: 0.5 guns, 0.6 scavs, 0.7 multiplayer (to 0.7.11), 0.8 HUD & inven
   time and building; a perch boss's `tower_guards` stand at `volt_guard` markers. `scenes/troop_volt.tscn` (kind 8),
   `guard_volt.tscn` (kind 9), one model `volt_crew.glb` with a fixed outfit each. Checks: `tests/park_shelter_report.gd`
   (time in the open; `sniper=16`), `tests/boss_duel.gd -- boss=volt`, smoke sections `volt`, `shelter`, `park`.
+  **The park's snipers** (0.43.1, owner 2026-12-30): 5 of its 23 scavs, `scripts/sniper_scout.gd` (scene `sniper_scout.tscn`, map metadata
+  `looks`), in 5 of the 8 `SNIPER_SPOTS` in `tools/gen_park.py` (found by `tools/park_sniper_spots.gd`; the `perch` markers are Volt's). They rest
+  out of sight, look out from random lookouts for a few seconds, and in a fight fall back after a shot or two or a hit.
   **Dropped items** (0.40.91, owner 2026-12-22; not a phase): each is a `GroundItem` (`scripts/ground_item.gd`, one stack; the server
   makes them online, named "Bag12" like bodies), drawn by `ground_item_look.gd` (never on the server). `ground_list.gd`: the
   ones near you as one grid in `LootUI`; it holds the items' own stacks, and `sync` compares each with what the server last

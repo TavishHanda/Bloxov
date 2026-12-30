@@ -12,6 +12,22 @@ The owner (2026-12-30): "GOGO FIX IT" (the grenades), then "Use 240 and 320" (th
 from like getting hit by like 50%", and more on Dec 30 ("Wait for everything": one update, one server restart). **Net version 81** (the DMRs' damage is
 judged by the server): the website and the server change together, and older copies have to update before they can play online.
 
+**Snipers on the Park**: the owner: "turn some of the AIs on the park into snipers? I think there should be at least 5", then "make sure they have
+like randomized paths and are not easy to snipe down them selves by being on edge, if they are on edge they are scouting and have purpose
+then fall back if needed".
+- **Five of the Park's scavs are snipers now,** every raid, there from the start. Same rifle and health as Frontlines' snipers: one 35-damage
+  shot every 3 to 4 seconds after lining it up for over a second, a scope that glints when it looks your way, 100 health.
+- **They move about.** Each has a whole roof, deck or hotel floor to itself. It rests out of sight, goes to a random lookout, looks the park over for
+  4 to 6 seconds and drops back to another rest: about a fifth of its time at the edge. A noise takes it to the lookout that faces it.
+- **In a fight** it steps up, never stands still, takes a shot or two and falls back out of your sight, then comes up somewhere else. Hit, it fires
+  back at most once first; badly hurt it goes at once and stays down longer. You have it in view about 4 seconds at a time.
+- **Eight places, five used each raid:** the Lift Hill, the Sky Wheel's tower, the clock tower's balcony, the slide tower, two floors of the hotel, the
+  Haunted House's roof and the Coaster Station's platform. You can get up to every one. None is on Volt's tower.
+- **The raid has as many enemies as before:** 18 scavs and 5 snipers instead of 23 scavs (the two that wandered the whole map and three that came
+  later), so 22 enemies are there at 0:00 instead of 19. Raiders, Volt and his people are unchanged, and the rest still keep inside.
+- For the first minute they keep off any lookout that sees where you start. "Kill 2 snipers" jobs can be done here now.
+- Other maps' snipers are unchanged. Online raids need the server restarted.
+
 **The Talon and the Arclight are DMRs** ("make the talent a DMR", "make the arclight a dmr type sniper too"; on the Arclight, "i want it to be the best weapon in the game but
 this is kinda insane"; damage no more than 5-10% down). No bolt to work: one shot per click. The Lancer stays the bolt-action.
 - **Arclight:** damage 95 -> 88, 48 -> 55 shots a minute, 6 -> 5 rounds (extended mag 9 -> 7, drum 12 -> 10), reload 2.3 -> 3.2 s. One headshot still kills through an

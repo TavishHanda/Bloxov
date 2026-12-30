@@ -43,7 +43,7 @@ extends Node3D
 @export var shelter := false
 ## Sniper scavs at the start (Scavs 2.0, owner): each on its own perch, picked from the markers with metadata
 ## `perch` (high spots: roofs, the bell tower), preferring perches no player is in sight of. They don't count
-## toward the scav budget.
+## toward the scav budget. A map whose perches are a boss's (the park's Volt) marks its snipers' own with `sniper_spot`.
 @export var snipers := 0
 ## How far a sniper can move around on its perch.
 @export var perch_radius := 3.0
@@ -93,6 +93,8 @@ var _used_perches: Array[Marker3D] = []
 ## With zones: how many of raider_times have come up.
 var _raider_wave := 0
 var snipers_spawned := 0
+## The park's snipers that still keep off some lookouts because of the start guard.
+var _scouts: Array[Scav] = []
 ## The boss of this raid (null if none).
 var boss_spawned: Scav = null
 ## Every boss of this raid (boss_spawned is the first).
@@ -106,12 +108,14 @@ const GUARD_OFFSETS: Array[Vector3] = [Vector3(2.5, 0, 1.5), Vector3(-2.5, 0, 1.
 
 func _ready() -> void:
 	_next_scav = randf_range(scav_interval_min, scav_interval_max)
-	if snipers > 0:
-		_spawn_snipers.call_deferred()
 	if looks.has("scav"):
 		enemy_scene = load(String(looks["scav"])) as PackedScene
 	if looks.has("raider"):
 		raider_scene = load(String(looks["raider"])) as PackedScene
+	if looks.has("sniper"):   # (0.43.1, the park's move about: SniperScout)
+		sniper_scene = load(String(looks["sniper"])) as PackedScene
+	if snipers > 0:
+		_spawn_snipers.call_deferred()
 	for crew: Dictionary in troops:
 		for post: Array in crew["posts"]:
 			_posts.append([float(post[0]), load(String(crew["scene"])), String(crew["zone"]), String(post[1])])
@@ -147,8 +151,8 @@ func _spawn_snipers() -> void:
 	var guard := _start_guard_on()
 	var perches: Array[Marker3D] = []
 	var watched: Array[Marker3D] = []
-	for child in get_children():
-		if child is Marker3D and child.get_meta("perch", false) and not _used_perches.has(child):
+	for child in _sniper_spots():
+		if not _used_perches.has(child):
 			if _perch_sees_player(child as Marker3D, players):
 				watched.append(child as Marker3D)
 			else:
@@ -165,6 +169,10 @@ func _spawn_snipers() -> void:
 		sniper.rotation.y = atan2(-face.x, -face.z)
 		sniper.home_center = perch.global_position
 		sniper.home_radius = perch_radius
+		if sniper is SniperScout:
+			(sniper as SniperScout).take_nest(perch.get_meta("lookouts"), perch.get_meta("ways"), perch.get_meta("rests"))
+			(sniper as SniperScout).barred = _barred(perch, players)
+			_scouts.append(sniper)
 		snipers_spawned += 1
 		_used_perches.append(perch)
 	if snipers_spawned < snipers:
@@ -172,15 +180,38 @@ func _spawn_snipers() -> void:
 		_next_sniper_try = maxf(_next_sniper_try, START_GUARD) if guard else INF
 
 
+## Where this map's snipers go: its `sniper_spot` markers, or with none its perches.
+func _sniper_spots() -> Array[Node]:
+	var own := get_children().filter(func(c: Node) -> bool: return c is Marker3D and c.has_meta("sniper_spot"))
+	return own if not own.is_empty() else get_children().filter(
+		func(c: Node) -> bool: return c is Marker3D and c.get_meta("perch", false))
+
+
+## The lookouts of a park sniper's place (SniperScout) that see a player, or a start while the start guard is on.
+func _barred(place: Marker3D, players: Array[Node]) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for spot: Vector3 in place.get_meta("lookouts"):
+		if _spot_sees_player(spot, players):
+			out.append(spot)
+	return out
+
+
+## (A place with lookouts of its own only waits when hardly any of them are out of sight of the starts.)
 func _perch_sees_player(perch: Marker3D, players: Array[Node]) -> bool:
+	if perch.has_meta("lookouts"):
+		return (perch.get_meta("lookouts") as PackedVector3Array).size() - _barred(perch, players).size() < 2
+	return _spot_sees_player(perch.global_position, players)
+
+
+func _spot_sees_player(from: Vector3, players: Array[Node]) -> bool:
 	var space := get_world_3d().direct_space_state
 	var spots := _starts()
 	for player in players:
 		if player is Node3D:
 			spots.append((player as Node3D).global_position)
 	for spot in spots:
-		if perch.global_position.distance_to(spot) < 120.0:
-			var query := PhysicsRayQueryParameters3D.create(perch.global_position + Vector3(0, 1.6, 0),
+		if from.distance_to(spot) < 120.0:
+			var query := PhysicsRayQueryParameters3D.create(from + Vector3(0, 1.6, 0),
 				spot + Vector3(0, 1.4, 0), 1)
 			if space.intersect_ray(query).is_empty():
 				return true
@@ -299,8 +330,8 @@ func _note_death(the_boss: Scav, b: Dictionary) -> void:
 
 ## A boss who lives on the map's perches (0.40.21, the park's Volt, owner OK'd): he starts on the highest one no
 ## loading player is in sight of (his home), his guards go to the ground below it, and he takes it from there
-## (Volt.take_perches, with the map's "volt_spot" markers: his patrol on the Drop Tower, 0.40.21). Snipers never
-## share the map with him (its "snipers" is 0).
+## (Volt.take_perches, with the map's "volt_spot" markers: his patrol on the Drop Tower, 0.40.21). The park's
+## sniper scavs have spots of their own (`sniper_spot`), never one of his.
 func _spawn_perch_boss(b: Dictionary) -> void:
 	var perches: Array[Marker3D] = []
 	for child in get_children():
@@ -403,6 +434,11 @@ func tick(delta: float) -> void:
 	_elapsed += delta
 	# (0.39.34: snipers and bosses held back at the start come in once the guard is over)
 	if not _start_guard_on():
+		if _elapsed >= START_GUARD:   # (offline too: nobody's shot in their first minute from a place they start in view of)
+			for scout in _scouts:
+				if is_instance_valid(scout):
+					(scout as SniperScout).barred.clear()
+			_scouts.clear()
 		if snipers_spawned < snipers and _elapsed >= _next_sniper_try:
 			_spawn_snipers()
 			_next_sniper_try = _elapsed + 10.0
@@ -484,7 +520,8 @@ func _spawn(scene: PackedScene, zone: Dictionary = {}, duo := true, building := 
 	var zone_name := String(zone.get("name", ""))
 	var candidates: Array[Marker3D] = []
 	for child in get_children():
-		if not child is Marker3D or child.get_meta("perch", false) or child.get_meta("boss_start", false) or child.has_meta("volt_guard"):
+		if not child is Marker3D or child.get_meta("perch", false) or child.get_meta("boss_start", false) or child.has_meta("volt_guard") \
+				or child.has_meta("sniper_spot"):
 			continue
 		if building != "" and String(child.get_meta("building", "")) != building:
 			continue
