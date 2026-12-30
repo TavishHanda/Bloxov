@@ -35,7 +35,7 @@ static func map_index() -> int:
 	return -1
 
 
-## Maps with thick fog, and how far anyone can see on them (metres): players, and the AI with them (Look.add_fog).
+## Maps with fog, and how far off anyone can see people on them (metres): players, and the AI with them (Look.add_fog).
 const FOG_END := {FRONTLINES: 100.0}
 
 ## Nodes of the raid scene whose contents come from the map.
@@ -51,7 +51,10 @@ func _notification(what: int) -> void:
 		load_map(self, path())
 		LoadingScreen.cover(self)
 	elif what == NOTIFICATION_READY:
-		Look.hide_behind_fog(self, get_node("Level"))
+		if has_meta(&"sight_fog"):
+			Look.trim_far(self)
+		if path() == FRONTLINES:
+			FarSquares.attach(self)
 		RaidPrep.release()   # (0.36.35: the raid has what was got ready for it now)
 	elif what == NOTIFICATION_EXIT_TREE:
 		if training:

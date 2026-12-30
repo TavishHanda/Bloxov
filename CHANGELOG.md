@@ -65,6 +65,17 @@ bloxov by a longshot":
   Bloxov 47% -> 81%. For comparison, a scav 7% and a Raider 43%, both unchanged.
 - For tests: `tests/boss_duel.gd` takes `foe=pmc_ai tier=light` (or kitted, geared) and `alert=1`.
 
+**Frontlines' fog is a soft haze now**: the owner: the fog is "too thick and dense and just ruins the atmosphere of the map and makes it
+hard to track where u are". From three looks they picked the soft haze.
+- **You can make out the whole map** as outlines through it: the hills, the forest and the buildings on the far side, and the clouds. It
+  takes on the sun's colour toward the sun.
+- **Nobody sees farther than before.** Players are drawn to 100 m and enemies see 70 m, on every graphics setting and through scopes.
+- **It draws less than the old fog did**, though you see more: on High about 10% fewer pieces and 30% less detail on average (22% fewer
+  pieces in the busiest view), on Low 3% and 27%. The far side of the map is drawn as a few joined pieces, the land and fence round it
+  aren't drawn whole any more, and shut loot boxes and doors are one piece from 14 m on. That last part makes Riptide and the Park about
+  10% lighter too. On Low and Medium, boxes and doors inside buildings stop being drawn sooner (26 and 32 m, was 40).
+- New loading picture for Frontlines. No net version change.
+
 **Metal ladders**: "make some ladders metal where it makes sense and then have the J hook at the top where it makes sense like
 to roofs". Looks only: no ladder moved, climbing is the same, and nothing new stops people or shots.
 - **81 of the 86 ladders are metal.** All 56 on Riptide and 15 in the park are worn grey steel, and the park's 10 pool ladders are

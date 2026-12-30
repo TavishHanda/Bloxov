@@ -67,7 +67,10 @@ static func hide_beyond_roofed(root: Node3D, outside: float, inside: float, spot
 	if not is_instance_valid(root) or not root.is_inside_tree():
 		return
 	if spots.all(func(spot: Vector3) -> bool: return roofed(root, root.global_transform * spot)):
-		hide_beyond(root, inside)
+		# (0.43.0: sooner on lower graphics, as the rooms round it do: FarView)
+		hide_beyond(root, inside * float(GameSettings.FAR_SCALE[GameSettings.graphics]))
+		for node in root.find_children("*", "GeometryInstance3D", true, false):   # (nor a shadow: the sun doesn't reach it)
+			(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## Whether there's world (layer 1) overhead, within 15 m above `at`.
@@ -205,6 +208,22 @@ func _merge_skinned() -> void:
 func _process(_delta: float) -> void:
 	if is_visible_in_tree():
 		_follow_joints()
+	_range_left -= 1
+	if _range_left <= 0:   # (now and then: guns and bags change)
+		_range_left = 30
+		limit_far()
+
+
+var _range_left := 0
+## (0.43.0) What someone carries stops being drawn this far off (a pixel or two wide), their body where the haze takes them.
+const CARRIED_SEEN := 120.0
+
+
+func limit_far() -> void:
+	var limit := minf(Look.people_seen, 100000.0)
+	for node in find_children("*", "GeometryInstance3D", true, false):
+		var part := node as GeometryInstance3D
+		part.visibility_range_end = limit if part.name == &"Merged" else minf(limit, CARRIED_SEEN)
 
 
 ## The skeleton takes the joints' current pose (BodyPose moved them).

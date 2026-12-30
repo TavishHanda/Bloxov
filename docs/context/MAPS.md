@@ -29,6 +29,12 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
   re-bake it: `xvfb-run -a godot --rendering-driver opengl3 -s tools/far_bake.gd -- <model>` (~2 min a model; the
   smoke test checks one exists), then check it with `tools/far_compare.gd -- <model>` (far mesh vs full model from
   just past the switch, side-by-side pictures of the worst view).
+- Frontlines' haze and its far side (0.43.0): the map shows to its edge as outlines (`Look.add_fog`: 88% haze from 105 m on), people aren't drawn past
+  `RaidMap.FOG_END` (`Look.people_seen`, `PixelModel.limit_far`), the AI sees 70% of that. What makes it cheap: `scripts/far_squares.gd` draws the far map as one
+  joined mesh per 44 m square, and per four squares from 165 m. **Re-bake after changing a building's far mesh, an outdoor piece or a car** (3 steps, about a
+  minute and a half): `tools/far_squares.gd`, `far_squares_seen.gd -- shoot <dir>`, `far_squares_seen.py <dir>`, `far_squares_seen.gd -- cut <dir>` (their headers).
+  The far side of the forest is `trees.gd` `_tree_across`; the land and fence outside are cut as they're imported (`mesh_cutter.gd` `cut_border`).
+  Shut loot boxes and doors are one piece each from 14 m on, on every map (`Layered.join`; `unjoin` before anything of one moves).
 - Enemy navigation: `scripts/nav_baker.gd` bakes the walkable area at raid start from nodes in the `nav_source`
   group (CSG boxes + world-layer box colliders). New solid map pieces must be under `Level`/`Loot` (or in that group).
 - Ladders (0.35.27): the origin is the foot, it leans on what's at -Z (`into()`), the climber is at +Z. After adding or moving one, run `godot --headless -s tools/ladder_audit.gd` (the floor it leads to must be on the side it leans on; the barn's was backwards until 0.35.27).

@@ -11672,7 +11672,8 @@ func _section_old_bloxov() -> void:
 		and (tree_list.get_meta(&"data", PackedFloat32Array()) as PackedFloat32Array).size() > 7 * 1000
 		and tree_list.get_meta(&"look", -1) == map_trees.get(&"look"),
 		"the map's trees come from their own list file, which the hideout builds them from")
-	# Fog (0.40.63, owner: "so you can't just kill ppl from anywhere"): nobody sees past FOG_END, the AI included.
+	# Fog (0.40.63, owner: "so you can't just kill ppl from anywhere"): nobody is seen past FOG_END, the AI see less than that.
+	# (0.43.0, the owner's pick: a soft haze that leaves the map's outlines, so people past it aren't drawn at all)
 	var was_path := RaidMap.scene_path
 	RaidMap.scene_path = MAP
 	var foggy: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
@@ -11680,16 +11681,30 @@ func _section_old_bloxov() -> void:
 	var fog_end: float = RaidMap.FOG_END[MAP]
 	var env := (foggy.get_node("WorldEnvironment") as WorldEnvironment).environment
 	_check(foggy.get_meta(&"sight_fog", 0.0) == fog_end and env.fog_mode == Environment.FOG_MODE_DEPTH
-		and env.fog_depth_end == fog_end and env.fog_density == 1.0 and _sky_hides_fog_edge(env)
-		and (load(Look.current) as Look).environment.fog_mode != Environment.FOG_MODE_DEPTH,
-		"Frontlines: fog solid at %d m, sky too (the saved look stays clear)" % fog_end)
-	# (0.41.16) a piece of the map is drawn until all of it is behind the fog
-	var piece := MeshInstance3D.new()
-	piece.mesh = BoxMesh.new()
-	(piece.mesh as BoxMesh).size = Vector3(60, 0, 80)
-	main.add_child(piece)
-	_check(is_equal_approx(Look.fog_reach(fog_end, piece), fog_end + 51.0), "the fog hides a map piece only once all of it is behind it")
-	piece.free()
+		and env.fog_depth_end == Look.HAZE_END and is_equal_approx(env.fog_density, Look.HAZE_THICK) and _sky_hides_fog_edge(env)
+		and (load(Look.current) as Look).environment.fog_mode != Environment.FOG_MODE_DEPTH and Look.people_seen == fog_end,
+		"Frontlines: a haze thickest at %d m, the sky the same colour (the saved look stays clear), nobody drawn past %d m" % [Look.HAZE_END, fog_end])
+	# (0.43.0) and someone's model does stop being drawn there, whatever they carry
+	var far_off := PixelModel.new()
+	for part_name: String in ["Merged", "Gun"]:
+		var part := MeshInstance3D.new()
+		part.name = part_name
+		far_off.add_child(part)
+	far_off.limit_far()
+	_check(far_off.get_children().all(func(n: Node) -> bool: return (n as GeometryInstance3D).visibility_range_end == fog_end),
+		"someone %d m off in the haze isn't drawn, their gun neither" % fog_end)
+	far_off.free()
+	# (0.43.0) the far side of the map in a few joined pieces: baked for every square something stands in
+	var far_meshes := load(FarSquares.FILE) as Resource
+	var far_squares: Dictionary = far_meshes.get_meta(&"squares")
+	var far_blocks: Dictionary = far_meshes.get_meta(&"blocks")
+	_check(far_squares.size() >= 60 and far_squares.keys().all(func(k: Vector2i) -> bool: return far_blocks.has(k / 2))
+		and (far_squares.values() + far_blocks.values()).all(func(m: Mesh) -> bool:
+			return range(m.get_surface_count()).all(func(i: int) -> bool: return m.surface_get_material(i) is ShaderMaterial)),
+		"Frontlines' far squares are baked (%d, and %d blocks of four), each with its texture" % [far_squares.size(), far_blocks.size()])
+	var border := foggy.find_child("outdoor_border", true, false)
+	_check(border != null and border.find_children("Land*", "MeshInstance3D", true, false).size() == 1
+		and border.find_children("Wire*", "MeshInstance3D", true, false).size() > 8, "the land and the fence outside are cut into pieces")
 	foggy.free()
 	var sniper: Scav = (load(SNIPER_SCENE) as PackedScene).instantiate()
 	var fogged_raid := SubViewport.new()
@@ -17882,7 +17897,8 @@ func _sky_hides_fog_edge(env: Environment) -> bool:
 	var painted := env.sky.sky_material as ShaderMaterial
 	if painted == null:
 		return env.fog_sky_affect == 1.0
-	return env.fog_sky_affect == 0.0 and env.fog_light_color.is_equal_approx(painted.get_shader_parameter("haze"))
+	return env.fog_sky_affect == 0.0 and env.fog_light_color.is_equal_approx(painted.get_shader_parameter("haze")) \
+		and is_equal_approx(env.fog_sun_scatter, float(painted.get_shader_parameter("scatter")))
 
 
 ## Look update (0.19): the raid wears the current look, and every saved look (the classic one included, the owner

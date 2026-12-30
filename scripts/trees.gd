@@ -15,6 +15,12 @@ extends Node3D
 const CELL := 50.0
 const FAR_FROM := 80.0     # (metres from a square's middle to its far version; FAR_MARGIN keeps it from flickering)
 const FAR_MARGIN := 6.0
+## (0.43.0) The forest outside the map is only ever seen from far off: one piece, no near version.
+## (0.43.0) From ACROSS_FROM on, the far trees of four squares are one piece.
+const ACROSS_CELL := 100.0
+const ACROSS_FROM := 140.0
+## The outside trees are as light as those, and from this far out (metres from the map's middle, along x or z) under half as many.
+const LIGHT_FROM := 265.0
 const STRIDE := 7          # x, ground y, z, trunk height, canopy width, kind (0 broadleaf, 1 pine, 2 birch, 3 dead,
                            # 4 fern, 5-7 crops: height, width), yaw
 const SHADER := preload("res://assets/shaders/trees.gdshader")
@@ -88,19 +94,32 @@ func _ready() -> void:
 		_builders.erase(key)
 		if builder != self:
 			builder.free()
+	var across := {}   # square middle -> the piece for right across the map
+	var far_ones: Array[MeshInstance3D] = []
 	for part: Array in _built_sets[key]:
 		var mi := MeshInstance3D.new()
 		mi.mesh = part[0]
 		mi.material_override = material
 		mi.position = part[1]
-		if part[2]:
+		if part[3] == 1:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif part[3] == 2:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.visibility_range_begin = ACROSS_FROM * (1.0 if GameSettings.graphics == GameSettings.HIGH else 0.8)
+			across[Vector2i(floori(part[1].x / ACROSS_CELL), floori(part[1].z / ACROSS_CELL))] = mi
+		elif part[2]:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # (0.39.39: far trees cast no sun shadow)
 			mi.visibility_range_begin = FAR_FROM
 			mi.visibility_range_begin_margin = FAR_MARGIN
+			far_ones.append(mi)
 		else:
 			mi.visibility_range_end = FAR_FROM
 			mi.visibility_range_end_margin = FAR_MARGIN
 		add_child(mi)
+	for mi in far_ones:
+		var whole: MeshInstance3D = across.get(Vector2i(floori(mi.position.x / ACROSS_CELL), floori(mi.position.z / ACROSS_CELL)))
+		if whole != null:
+			mi.visibility_parent = mi.get_path_to(whole)
 
 
 static func key_of(trees: PackedFloat32Array, tree_look: int) -> String:
@@ -136,10 +155,15 @@ static func prebuild(file: String, budget_usec: int) -> bool:
 func _start() -> void:
 	_cells = {}
 	for i in range(0, data.size(), STRIDE):
-		var key := Vector2i(floori(data[i] / CELL), floori(data[i + 2] / CELL))
+		var outside := int(data[i + 5]) >= FAR_PINE and maxf(absf(data[i]), absf(data[i + 2])) > 225.0   # (nearer ones shade the fence)
+		var key := Vector3i(floori(data[i] / CELL), 0, floori(data[i + 2] / CELL))
+		if outside:
+			key = Vector3i(0, 1, 0)
 		if not _cells.has(key):
 			_cells[key] = []
 		(_cells[key] as Array).append(i)
+		if not outside:   # (and once more for the map seen from right across it)
+			_cells.get_or_add(Vector3i(floori(data[i] / ACROSS_CELL), 2, floori(data[i + 2] / ACROSS_CELL)), []).append(i)
 	_squares = _cells.keys()
 	_square = 0
 	_far_pass = 0
@@ -152,15 +176,19 @@ func _start() -> void:
 ## square's full trees then its far version. True once every square is built.
 func _build_until(deadline: int) -> bool:
 	while _square < _squares.size():
-		var key: Vector2i = _squares[_square]
+		var key: Vector3i = _squares[_square]
+		var side: float = ACROSS_CELL if key.y == 2 else CELL
 		# (each square's mesh sits at its middle, so the far switch measures from there)
-		_origin = Vector3((key.x + 0.5) * CELL, 0.0, (key.y + 0.5) * CELL)
+		_origin = Vector3((key.x + 0.5) * side, 0.0, (key.z + 0.5) * side) if key.y != 1 else Vector3.ZERO
 		var list: Array = _cells[key]
 		while _next < list.size():
 			var i: int = list[_next]
-			if _far_pass:
+			if _far_pass or key.y > 0:
 				_coarse = true
-				_tree_far(i)
+				if key.y > 0:
+					_tree_across(i)
+				else:
+					_tree_far(i)
 			else:
 				_coarse = int(data[i + 5]) >= FAR_PINE
 				_tree(i)
@@ -169,10 +197,10 @@ func _build_until(deadline: int) -> bool:
 				return false
 		var mesh := _commit()
 		if mesh != null:
-			_made.append([mesh, _origin, _far_pass == 1])
+			_made.append([mesh, _origin, _far_pass == 1, key.y])
 		_next = 0
 		_far_pass += 1
-		if _far_pass == 2:
+		if _far_pass == 2 or key.y > 0:
 			_far_pass = 0
 			_square += 1
 	return true
@@ -283,6 +311,55 @@ func _tree_far(i: int) -> void:
 			_far_crown(at, turn, mid, Vector3(s * 0.38, tall * 0.55, s * 0.38), BIRCH, s * 0.27)
 		_:
 			_crop(at, turn, h, s, Vector2i(kind - WHEAT, 3))
+
+
+func _tree_across(i: int) -> void:
+	# The same outline again for right across the map, deep in the haze: a few cards.
+	var world := Vector3(data[i], data[i + 1], data[i + 2])
+	var at := world - _origin
+	var h := data[i + 3]
+	var s := data[i + 4]
+	var kind := int(data[i + 5])
+	var turn := Basis(Vector3.UP, deg_to_rad(data[i + 6]))
+	_rng.seed = hash(Vector2(world.x, world.z))
+	if kind == FERN:
+		return
+	if kind == DEAD:
+		_dead(at, turn, h)
+		return
+	if kind >= FAR_PINE and maxf(absf(world.x), absf(world.z)) > LIGHT_FROM:   # (under half of the outside forest, wider)
+		if _rng.randf() < 0.55:
+			return
+		s *= 1.3
+	if kind >= WHEAT and kind < FAR_PINE:
+		if _rng.randf() < 0.5:   # (half the clumps, wider)
+			var mid := Vector3(0, h * 0.5, 0)
+			for k in 2:
+				var a := PI * 0.5 * k + 0.4
+				_card(at, turn, mid, Vector3(cos(a), 0, sin(a)) * s * 0.75, Vector3(0, h * 0.5, 0), Vector2i(kind - WHEAT, 3), mid,
+					Vector3(s * 0.5, h * 0.5, s * 0.5), 1.0)
+		return
+	var pine := kind == PINE or kind == FAR_PINE
+	var tall := s * 0.7 + 1.0
+	var base := h - 2.6 if pine else h - 1.0
+	var top := h + tall + 0.8 if pine else base + tall
+	var mid := Vector3(0, (base + top) * 0.5, 0)
+	var wide := s * (0.55 if pine else 0.38 if kind == BIRCH else 0.5)
+	var half := Vector3(wide, (top - base) * 0.5, wide)
+	var leaves := PINE if pine else BIRCH if kind == BIRCH else BROAD
+	for k in 2:   # the trunk
+		_card(at, turn, Vector3(0, base * 0.5 + 0.5, 0), Basis(Vector3.UP, PI * 0.5 * k).x * (0.17 if kind == BIRCH else 0.24),
+			Vector3(0, base * 0.5 + 0.5, 0), BARK[leaves], mid, half, 0.0)
+	var spin := _rng.randf() * PI
+	if not pine:   # (the middle of the crown, so it isn't see-through)
+		_card(at, turn, mid, Basis(Vector3.UP, spin + PI * 0.5).x * wide * 0.72, Vector3(0, half.y * 0.72, 0), FILL[leaves], mid, half, 0.0)
+	for k in (3 if pine else 2):
+		var b := Basis(Vector3.UP, spin + PI * k / (3.0 if pine else 2.0))
+		if pine:
+			var step := (top - base) / 3.4
+			_card(at, turn, Vector3(0, base + k * step + step * 0.8, 0), b.x * s * 0.75 * (1.0 - k / 3.4 * 0.8), Vector3(0, step * 0.8, 0), CARD[PINE], mid, half, 1.0)
+		else:
+			_card(at, turn, mid + Vector3(0, (k - 0.5) * half.y * 0.25, 0), b.x * wide * 1.15, Vector3(0, half.y * 0.85, 0), CARD[leaves], mid, half, 0.0)
 
 
 # ---------------------------------------------------------------------------------------------- canopies
