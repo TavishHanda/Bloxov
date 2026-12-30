@@ -12143,6 +12143,17 @@ func _section_old_bloxov() -> void:
 	_check(cave.size() == 2 and cave.all(func(c: Node) -> bool: return c is LootContainer and c.get("loot_table") == "safe")
 		and sheet is MeshInstance3D and sheet.get_child_count() == 0,
 		"the waterfall room has two safes behind walk-through falling water (%d)" % cave.size())
+	_check(sheet.mesh.get_aabb().size.x > 4.5 and sheet.mesh.get_aabb().size.z > 2.0,
+		"the falling water hangs round the room's doorway on three sides (%v)" % sheet.mesh.get_aabb().size)
+	# (0.43.1, owner: "block their view too") nobody's eyes get through it, in or out; shots and people do
+	var water_space := (sheet as Node3D).get_world_3d().direct_space_state
+	var water_ok := true
+	for line: Array in [[Vector3(-159, 1.0, 47.2), Vector3(-171, 1.2, 47.2)], [Vector3(-164, 0.8, 53), Vector3(-167.6, 0.9, 47.8)], [Vector3(-164, 0.8, 41), Vector3(-167.6, 0.9, 46.6)]]:
+		for way: Array in [line, [line[1], line[0]]]:
+			var seen := water_space.intersect_ray(PhysicsRayQueryParameters3D.create(way[0], way[1], BoxMap.BUSH_LAYER)).is_empty()
+			var shot := water_space.intersect_ray(PhysicsRayQueryParameters3D.create(way[0], way[1], 1 | BoxMap.PROPS_LAYER | BoxMap.LEAVES_LAYER)).is_empty()
+			water_ok = water_ok and shot and not seen
+	_check(water_ok, "the AI can't see through the falling water from either side, and shots pass it")
 	# Field caches (map pass 0.25.17, owner: loot out in the countryside, but only cheap stuff): army crates out of
 	# town rolling the "field" table, which holds only ammo, meds, food and common scrap (no guns, gear or valuables).
 	var field := loot.filter(func(c: Node) -> bool: return String(c.get_meta("place", "")) == "Field")

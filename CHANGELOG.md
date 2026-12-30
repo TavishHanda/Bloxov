@@ -39,6 +39,13 @@ waterfall is taken":
 - Two AI PMCs from the same start make the same first three stops 10% of the time on Frontlines (34% before).
 - They open about 17% fewer containers a raid there (19.7, was 23.7). You meet as many of them as before, and it costs the server nothing.
 
+**The Frontlines waterfall looks like one, and hides its room** ("the waterfall still looks so bad. Like that, it's not hidden"):
+- It was a flat, see-through sheet no wider than the doorway behind it. Now the water runs over the rock, parts round it and falls in a wide curtain, with foam on the pool
+  and spray at its foot.
+- The curtain wraps round to the cliff on both sides, so the doorway can't be seen from the front or the side, on any graphics setting. You still walk straight through it.
+- **Enemies can't see through it either** ("Block their view too"): not in, not out. Shots still go through, and an enemy who saw you go in comes after you.
+- The room, its safes and the way in are the same.
+
 **The Talon and the Arclight are DMRs** ("make the talent a DMR", "make the arclight a dmr type sniper too"; on the Arclight, "i want it to be the best weapon in the game but
 this is kinda insane"; damage no more than 5-10% down). No bolt to work: one shot per click. The Lancer stays the bolt-action.
 - **Arclight:** damage 95 -> 88, 48 -> 55 shots a minute, 6 -> 5 rounds (extended mag 9 -> 7, drum 12 -> 10), reload 2.3 -> 3.2 s. One headshot still kills through an
