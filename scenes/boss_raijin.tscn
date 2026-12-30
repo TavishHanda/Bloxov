@@ -37,4 +37,4 @@ burst_cooldown_min = 0.25
 burst_cooldown_max = 0.4
 
 [node name="Health" parent="." index="2"]
-max_health = 400
+max_health = 320

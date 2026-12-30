@@ -11317,8 +11317,8 @@ func _section_riptide() -> void:
 		root.add_child(one)
 		hp[who] = [one.health.max_health, one.armor, one.shot_damage, one.accuracy_near, one.body_name, one.faction, one.net_kind]
 		one.free()
-	_check(hp.boss[0] == 250 and hp.boss_ace[0] == 300 and hp.boss_orbit[0] == 300 and hp.boss_raijin[0] == 400
-		and hp.boss_ace[4] == "Ace" and hp.boss_orbit[4] == "Orbit", "Ace and Orbit have 300 hp, Raijin 400, Bon 250 (%s)" % [hp])
+	_check(hp.boss[0] == 250 and hp.boss_ace[0] == 300 and hp.boss_orbit[0] == 300 and hp.boss_raijin[0] == 320
+		and hp.boss_ace[4] == "Ace" and hp.boss_orbit[4] == "Orbit", "Ace and Orbit have 300 hp, Raijin 320 (0.43.1), Bon 250 (%s)" % [hp])
 	# (0.40.x) Each Riptide boss has his own body, outfit and voice (were Bon's: raider.glb and his voice), and his own
 	# online puppet (they all showed as Bon online).
 	var boss_looks := {}
@@ -15590,12 +15590,12 @@ func _section_volt() -> void:
 	# second before he fires, pistol and falls back up close, two spotters on the ground who point him at you.
 	var volt := (load("res://scenes/boss_volt.tscn") as PackedScene).instantiate() as Volt
 	main.add_child(volt)
-	_check(volt.body_name == "Volt" and volt.health.max_health == 360 and volt.carried_gun == "arclight"
+	_check(volt.body_name == "Volt" and volt.health.max_health == 240 and volt.carried_gun == "arclight"
 		and volt.weapon_drop == "arclight" and volt.weapon_drop_chance == 1.0 and volt.shot_damage == 75
 		and is_equal_approx(volt.head_mult, 2.0) and is_equal_approx(volt.aim_time, 1.0) and not volt.glint
 		and volt.extra_drops[0] == "storm_cell" and Array(volt.extra_drops) == ["storm_cell", "jolt"] and volt.armor == "armor_heavy" and volt.helmet == "helmet_good"
 		and volt.net_kind == 7 and NetRaid.ENEMY_SCENES[7].resource_path == "res://scenes/boss_volt.tscn",
-		"Volt: 360 health, Heavy Armor and a Combat Helmet, 75 a shot (head 2x), a second's aim, always drops the Arclight, the Storm Cell and his Jolt")
+		"Volt: 240 health (0.43.1), Heavy Armor and a Combat Helmet, 75 a shot (head 2x), a second's aim, always drops the Arclight, the Storm Cell and his Jolt")
 	# 0.43.0 (owner: "just missing too many sniper shots from far away"): the shot after a move isn't a rushed one.
 	_check(volt.first_shot_accuracy_mult == 1.0, "Volt's rifle shots aren't rushed ones after he moves")
 	# (owner, 2026-12-22: the Assault Armor and Helmet come only off Raijin, whatever else is on the maps)
@@ -15751,7 +15751,7 @@ func _section_volt() -> void:
 	volt._settle_on(spots[0])
 	volt.global_position = spots[0].global_position
 	volt.hide_near = 0.0
-	volt.health.current = 100
+	volt.health.current = int(volt.health.max_health * Player.LOW_HEALTH)   # (a share of his health, whatever it is)
 	volt.health.take_damage(1, player.global_position)
 	var backed := false
 	var back := false
