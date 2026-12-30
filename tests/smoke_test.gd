@@ -13068,8 +13068,8 @@ func _section_ai_cleanup() -> void:
 
 
 func _section_pmc_routes() -> void:
-	# AI PMC routes (0.39.29, owner 2026-11-23): a bot takes a route starting near it, walks its turns, loots its stops
-	# in order and then leaves; in a fight with AI it doesn't chase more than CHASE_LEASH m from where the fight began.
+	# AI PMC routes (0.39.29, owner 2026-11-23): a bot gets a route from the point nearest it, walks its turns, loots its
+	# stops in order and then leaves; in a fight with AI it doesn't chase more than CHASE_LEASH m from where the fight began.
 	for node in RaidScope.nodes(main, &"enemies"):
 		node.free()
 	Scav.lod_enabled = false
@@ -13085,11 +13085,12 @@ func _section_pmc_routes() -> void:
 		{"name": "far", "points": [[200, 200], [-20, 5, "RouteB"]], "extract": "Nope"},
 		{"name": "near", "points": [[0, 0], [10, 10], [20, 5, "RouteA"], [0, 20]], "extract": "Nope"},
 	]
+	PmcRoutes.walk_by = 0.0
 	var bot := _spawn(PMC_AI_SCENE, Vector3(0, 0.1, 0)) as PmcAI
 	await physics_frame
 	bot._pick_route()
-	_check(String(bot.route.get("name", "")) == "near" and bot._route_stops.size() == 3 and (bot._route_stops[1] as Dictionary).has("place"),
-		"a bot takes the route that starts near it: 3 stops, the 2nd a loot stop (%s, %d)" % [bot.route.get("name", ""), bot._route_stops.size()])
+	_check(String(bot.route.get("name", "")) == "RouteA" and bot._route_stops.size() == 3 and (bot._route_stops[1] as Dictionary).has("place"),
+		"a bot's route starts at the point nearest it: 3 stops, the 2nd a loot stop (%s, %d)" % [bot.route.get("name", ""), bot._route_stops.size()])
 	_check(bot._route_next() and bot.plan == PmcAI.Plan.TRAVEL and bot._place_container == null,
 		"its first leg is the route's first turn")
 	bot.global_position = Vector3(10, 0.1, 10)
@@ -13100,7 +13101,7 @@ func _section_pmc_routes() -> void:
 	bot.global_position = Vector3(20, 0.1, 6)
 	_check(bot._route_next() and bot._route_i == 2 and bot._place_container == null, "searched: on to the next turn")
 	bot.global_position = Vector3(0, 0.1, 20)
-	_check(bot._route_next() and bot.route.get("name", "") == "far" and bot._place_container == boxes[1] and not bot.wants_to_leave(),
+	_check(bot._route_next() and bot.route.get("name", "") == "RouteB" and bot._place_container == boxes[1] and not bot.wants_to_leave(),
 		"route done before its leave time: it goes on along another one (%s)" % bot.route.get("name", ""))
 	bot._age = bot.leave_at + 1.0
 	_check(not bot._route_next() and bot.route.is_empty() and bot.wants_to_leave(),
@@ -13139,6 +13140,43 @@ func _section_pmc_routes() -> void:
 		"AI PMCs stay out of every boss's place (%s)" % [areas])
 	spawner.free()
 	PmcRoutes.test_routes = []
+	PmcRoutes.walk_by = PmcRoutes.WALK_BY
+	# 0.43.1 (owner: "randomize the AI loop path"): on the real maps every bot's way is its own, along drawn legs only, and
+	# few know the waterfall's room; the same dice make the same way.
+	var dice := RandomNumberGenerator.new()
+	for its_name: String in PmcRoutes.ROUTES:
+		var web := PmcRoutes.net(its_name)
+		var starts := {}
+		for r: Dictionary in PmcRoutes.ROUTES[its_name]:
+			starts[Vector2(r["points"][0][0], r["points"][0][1])] = true
+		var off_legs := 0
+		var hidden := 0
+		var no_exit := 0
+		var fewest_ways := 999
+		for start: Vector2 in starts:
+			var ways := {}
+			for i in 60:
+				dice.seed = i
+				var done := {}
+				var way := PmcRoutes.mixed(its_name, start, dice, done)
+				ways[way["name"]] = true
+				no_exit += 1 if String(way["extract"]) == "" else 0
+				var last := -1
+				for pt: Array in way["points"]:
+					if pt.size() > 2 and PmcRoutes.SECRET.has(pt[2]):
+						hidden += 1
+					var at := range(web["points"].size()).filter(func(n: int) -> bool:
+						return web["points"][n][0] == pt[0] and web["points"][n][1] == pt[1])
+					if at.is_empty() or (last >= 0 and not (web["legs"][last] as Array).has(at[0])):
+						off_legs += 1
+					last = at[0] if not at.is_empty() else -1
+				dice.seed = i
+				if PmcRoutes.mixed(its_name, start, dice, {})["points"] != way["points"]:
+					off_legs += 1000
+			fewest_ways = mini(fewest_ways, ways.size())
+		_check(off_legs == 0 and hidden == 0 and no_exit == 0 and fewest_ways >= 15,
+			"%s: at least %d different routes in 60 from every start, on drawn legs (%d off), past hidden places (%d in), all to an extract" % [
+				its_name, fewest_ways, off_legs, hidden])
 	# 0.41.1 (owner: starts "too close"): on Riptide and the Park the starts are 100 m apart or more, and each has routes
 	# of its own to an extract the AI can walk to, open from the start (the Park's flume is a swim).
 	for m in [1, 2]:

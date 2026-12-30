@@ -28,6 +28,17 @@ then fall back if needed".
 - For the first minute they keep off any lookout that sees where you start. "Kill 2 snipers" jobs can be done here now.
 - Other maps' snipers are unchanged. Online raids need the server restarted.
 
+**AI PMCs go their own way**: "Can you randomize the AI loop path? I feel like every single time I see someone on front lines, the loot in the
+waterfall is taken":
+- **Why it was always taken:** a raid's 5 AI PMCs start at most of the map's 8 starts, and the one at the west edge had a single route, with the
+  waterfall's room as its first stop. It was emptied in 45 of 45 test raids, half of them within 42 seconds.
+- **Every AI PMC now makes a route of its own** from the drawn paths: at each point it goes on along any path from there, either way round, and it
+  walks past some places. It still only walks where the drawn paths go. On all three maps; Bloxov himself already roamed.
+- **1 in 5 AI PMCs knows about the waterfall's room;** the rest walk past. Emptied in 5 of 45 test raids.
+- 13 new paths on Frontlines, 5 on Riptide and 5 in the Park join the routes to each other and give every start more than one way out.
+- Two AI PMCs from the same start make the same first three stops 10% of the time on Frontlines (34% before).
+- They open about 17% fewer containers a raid there (19.7, was 23.7). You meet as many of them as before, and it costs the server nothing.
+
 **The Talon and the Arclight are DMRs** ("make the talent a DMR", "make the arclight a dmr type sniper too"; on the Arclight, "i want it to be the best weapon in the game but
 this is kinda insane"; damage no more than 5-10% down). No bolt to work: one shot per click. The Lancer stays the bolt-action.
 - **Arclight:** damage 95 -> 88, 48 -> 55 shots a minute, 6 -> 5 rounds (extended mag 9 -> 7, drum 12 -> 10), reload 2.3 -> 3.2 s. One headshot still kills through an
