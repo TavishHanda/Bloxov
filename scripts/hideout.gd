@@ -2382,10 +2382,26 @@ func _show_signin_page(page: String) -> void:
 		box.placeholder_text = placeholder
 		box.secret = secret
 		box.max_length = longest
-		_style_edit(box)
-		_signin_box.add_child(box)
+		_style_edit(box, func(line: String) -> void: _signin_note.text = line)
 		_signin_fields[id] = box
+		if not TouchInput.active or id == "Confirm" and page == "account":   # (that one is typed on purpose)
+			_signin_box.add_child(box)
+			return box
+		var row := HBoxContainer.new()   # (touch screens: a PASTE button beside it)
+		row.add_theme_constant_override("separation", 8)
+		_signin_box.add_child(row)
+		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(box)
+		row.add_child(TextPaste.button(box))
 		return box
+	var tick := func(id: String, text: String, on: bool) -> CheckBox:
+		var check := CheckBox.new()
+		check.name = id
+		check.text = text
+		check.button_pressed = on
+		PauseMenuStyle.style_big_check(check)
+		_signin_box.add_child(check)
+		return check
 	var button := func(id: String, text: String, hazard: bool, on_press: Callable) -> Button:
 		var b := Button.new()
 		b.name = id
@@ -2405,12 +2421,8 @@ func _show_signin_page(page: String) -> void:
 			user.text = str(SessionStore.read().get("username", ""))
 			var password: LineEdit = edit.call("Password", "Password (10+ characters)", true, 128)
 			password.text_submitted.connect(func(_t: String) -> void: _press_sign_in("sign_in", false))
-			var remember := CheckBox.new()
-			remember.name = "Remember"
-			remember.text = "Remember me on this device"
-			remember.button_pressed = SessionStore.wants_remember()
+			var remember: CheckBox = tick.call("Remember", "Remember me on this device", SessionStore.wants_remember())
 			remember.toggled.connect(SessionStore.set_remember)
-			_signin_box.add_child(remember)
 			button.call("SignIn", "SIGN IN", true, _press_sign_in.bind("sign_in", false))
 			button.call("Again", "TAKE OVER HERE", false, func() -> void:
 				if _last_account.is_empty():
@@ -2436,12 +2448,8 @@ func _show_signin_page(page: String) -> void:
 			edit.call("Password", "Password (10+ characters)", true, 128)
 			var confirm: LineEdit = edit.call("Confirm", "Confirm password", true, 128)
 			confirm.text_submitted.connect(func(_t: String) -> void: _press_sign_in("sign_up", false))
-			var remember := CheckBox.new()
-			remember.name = "Remember"
-			remember.text = "Remember me on this device"
-			remember.button_pressed = SessionStore.wants_remember()
+			var remember: CheckBox = tick.call("Remember", "Remember me on this device", SessionStore.wants_remember())
 			remember.toggled.connect(SessionStore.set_remember)
-			_signin_box.add_child(remember)
 			button.call("Create", "CREATE ACCOUNT", true, _press_sign_in.bind("sign_up", false))
 			button.call("Back", "BACK", false, func() -> void:
 				_signin_note.text = ""
@@ -2474,10 +2482,7 @@ func _show_signin_page(page: String) -> void:
 			code.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			_signin_box.add_child(code)
 			_signin_fields["code_label"] = code
-			var saved := CheckBox.new()
-			saved.name = "Saved"
-			saved.text = "I saved it"
-			_signin_box.add_child(saved)
+			var saved: CheckBox = tick.call("Saved", "I saved it", false)
 			var done: Button = button.call("Done", "DONE", true, func() -> void:
 				signin_panel.visible = false
 				show_online()   # (a new account: straight on to the queue)
@@ -2903,7 +2908,11 @@ func _build_online_panel() -> void:
 
 
 ## A text box in the HUD look: sunk in (dark, black edge), yellow edge while typing, the pixel font.
-func _style_edit(edit: LineEdit) -> void:
+## Pasting works in it too (TextPaste); `say` tells the player when a paste doesn't fit (on the message tape if not given).
+func _style_edit(edit: LineEdit, say := Callable()) -> void:
+	TextPaste.watch(edit, say if say.is_valid() else func(line: String) -> void:
+		if line != "":
+			_message(line))
 	for state in ["normal", "focus", "read_only"]:
 		var box := StyleBoxFlat.new()
 		box.bg_color = HudStyle.DEEP

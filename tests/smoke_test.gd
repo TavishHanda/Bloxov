@@ -6782,6 +6782,14 @@ func _section_stash_modes() -> void:
 	# CREATE ACCOUNT has its own page with a confirm box (owner, 2026-11-07); passwords that differ aren't sent.
 	(hideout.signin_panel.find_child("SignUp", true, false) as Button).pressed.emit()
 	await process_frame
+	# The tick (0.43.1): the row is tall enough to tap, and on and off are told apart by a big yellow block.
+	var remember := hideout.signin_panel.find_child("Remember", true, false) as CheckBox
+	var tick_on := remember.get_theme_icon("checked").get_image()
+	var tick_off := remember.get_theme_icon("unchecked").get_image()
+	_check(remember.custom_minimum_size.y >= 44.0 and tick_on.get_width() >= 24 and tick_on.get_pixel(4, 4).is_equal_approx(HudStyle.HAZARD)
+		and tick_off.get_pixel(4, 4).is_equal_approx(HudStyle.DEEP) and tick_off.get_pixel(2, 2).is_equal_approx(HudStyle.INK),
+		"Remember me: a big yellow box with a tick when on, a dark one with a light edge when off")
+	await _paste_checks(hideout)
 	(hideout._signin_fields["Username"] as LineEdit).text = "tester_1"
 	(hideout._signin_fields["Password"] as LineEdit).text = "long password 1"
 	(hideout._signin_fields["Confirm"] as LineEdit).text = "long password 2"
@@ -6841,6 +6849,33 @@ func _section_stash_modes() -> void:
 	file.close()
 	Profile._loaded = false
 	Profile.load_profile()
+
+
+
+## Pasting into the sign-in boxes (0.43.1, TextPaste): what a copy drags along goes, a paste that doesn't fit is refused.
+func _paste_checks(hideout: Node) -> void:
+	var user := hideout._signin_fields["Username"] as LineEdit
+	var password := hideout._signin_fields["Password"] as LineEdit
+	_check(TextPaste.put(user, "  tester_1 \r\n") and user.text == "tester_1", "a pasted username loses the spaces and line break round it")
+	_check(TextPaste.put(password, "long pass word 1\n") and password.text == "long pass word 1", "a pasted password keeps the spaces inside it")
+	user.select_all()
+	_check(TextPaste.put(user, "tester_2") and user.text == "tester_2", "pasting over what's selected replaces it")
+	_check(not TextPaste.put(user, "x".repeat(13)) and user.text == "tester_2" and hideout._signin_note.text.contains("too long"),
+		"a paste too long for the box is refused, and says so (%s)" % hideout._signin_note.text)
+	password.select_all()
+	_check(TextPaste.put(password, "y".repeat(128)) and password.text.length() == 128 and hideout._signin_note.text == "",
+		"a 128-character password fits, and the note goes")
+	_check(user.get_menu().get_item_index(LineEdit.MENU_PASTE) == -1 and user.get_menu().get_item_index(TextPaste.MENU_ID) >= 0,
+		"right click > Paste goes through TextPaste")
+	_check(hideout.signin_panel.find_child("PasteUsername", true, false) == null, "no PASTE button with a mouse and keyboard")
+	var touch := TouchInput.active
+	TouchInput.active = true
+	hideout._show_signin_page("sign_up")
+	_check(["Username", "Password", "Confirm"].all(func(id: String) -> bool:
+		return hideout.signin_panel.find_child("Paste" + id, true, false) is Button), "touch screens get a PASTE button beside each box")
+	TouchInput.active = touch
+	hideout._show_signin_page("sign_up")
+	await process_frame
 
 
 func _section_backup() -> void:

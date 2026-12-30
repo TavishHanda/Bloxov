@@ -26,6 +26,15 @@ more water"):
 - **You can't sell by accident:** SELL starts working half a second after it comes up, and Space, Enter and Escape still take the item.
 - The same in PvP, once the server's stash with the item in it has arrived. No server change.
 
+**Paste your username and password, and a Remember me tick you can see** ("Allow players to copy paste their username and passwords when logging in. Also make
+sure that like remember me tick is like actually like visible when people press it."):
+- **Pasting works the first time in the browser.** Ctrl+V (Cmd+V on a Mac) did nothing the first time and then pasted what you'd copied BEFORE, so your username
+  could end up in the hidden password box. Right click > Paste is fixed too. The same for the other text boxes in the hideout, like a friend's party code.
+- **A PASTE button beside each sign-in box on touch screens.**
+- Spaces and line breaks picked up at the ends of a copy are left out, and a paste too long for the box says so instead of being cut short.
+- **Remember me:** a bigger box, yellow with a black tick when it's on, empty with a light edge when it's off. "I saved it" on the recovery code page looks the same.
+- A hidden password still can't be copied out of its box.
+
 **Volt and Raijin have less health.** Volt 240 (360 before), Raijin 320 (400). Raijin still has the most of any boss; Volt now has a little less than Bon's 250.
 Their armor, damage and heals are the same.
 
