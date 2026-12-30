@@ -97,3 +97,7 @@ Phases so far: 0.5 guns, 0.6 scavs, 0.7 multiplayer (to 0.7.11), 0.8 HUD & inven
   into the sun's shadow map, fed by `RemotePlayer.capture` with no delay (`follow`). So a new pose or action for other players' bodies
   shows in your shadow by itself. Its legs follow `Player.step_phase()` (`BodyPose.walk_phase`). `assets/own_shadow.gdshader` slides the
   upper body along the sunlight past the first-person gun, or the gun goes dark whenever the sun is behind you. Smoke section `own_shadow`.
+  **What attachments do, on the gun's bars** (0.42.X, a playtester 2026-12-29; not a phase): `scripts/gun_stat_bars.gd` has seven bars (owner:
+  no more than that), one for every stat an attachment changes but zoom and noise; a new kind of attachment stat needs one too (`amounts`, `scores`, and `LOWER` when less is better; smoke
+  section `stat_bars` fails without it). `LootUI.preview_gun` picks the gun (last pointed at, else equipped first), `show_fitted` is taking
+  one off, `_say_change` keeps the result up after it goes on or comes off. Looks only: nothing here changes a gun.

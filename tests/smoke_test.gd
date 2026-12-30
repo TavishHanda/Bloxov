@@ -20,7 +20,7 @@ const SECTIONS: Array[String] = [
 	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "hit_answers", "senses", "spotting", "close_range", "lost_close", "fog_sight", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "ai_stares", "hud", "touch", "free_cam", "own_shadow", "comfort", "pings",
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "map_holes", "through_walls", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "browser_start", "tutorial", "tips", "training", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
-	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "pvp_body", "server_ring", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
+	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "pvp_body", "server_ring", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "stat_bars", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
 	"sound", "sound_polish", "netlock", "mapmodels", "web_packs", "web_engine", "visit_steps", "draw_calls", "raid_prep",
 ]
 ## Sections that build on what an earlier one left behind. Running one also runs these (recursively).
@@ -2798,6 +2798,156 @@ func _section_attachments() -> void:
 		and Profile._read_stack(Profile._write_stack(looted)).found_parts == ["grip"], "found attachments survive saves and the network")
 
 
+func _section_stat_bars() -> void:
+	# What an attachment does shows on the gun's stat bars (0.42.7, a playtester: hovering one made the gun's stats
+	# disappear). Every gun with everything that fits it, against what the gun in your hands really gets.
+	var stat := func(name: String) -> int: return GunStatBars.STATS.find(name)
+	var real := func(stack: ItemStack) -> Dictionary:
+		gun._apply_stats(stack)
+		return {"DAMAGE": gun.damage, "RANGE": 1.0 / maxf(gun.pellet_spread_deg, 0.001),
+			"ACCURACY": gun.spread_for(1.0, false, false, false), "CONTROL": gun.recoil_pitch_deg, "MAG": gun.mag_size, "RELOAD": gun.reload_time,
+			"AIM SPEED": gun.ads_time, "zoom": 1.0 / tan(deg_to_rad(gun.ads_fov) * 0.5), "quiet": gun.noise_radius}
+	var held := gun.weapon
+	var pairs := 0
+	var wrong: Array[String] = []
+	var bar_box := GunStatBars.new()
+	for gun_id: String in ItemDB.ITEMS:
+		if ItemDB.kind(gun_id) != "weapon":
+			continue
+		var plain := ItemStack.new(gun_id)
+		var bare: Dictionary = real.call(plain)
+		for part: String in ItemDB.ITEMS:
+			var slot := ItemDB.attachment_slot_for(gun_id, part)
+			if slot == "":
+				continue
+			pairs += 1
+			var fitted := GunStatBars.with_part(plain, slot, part)
+			var got: Dictionary = real.call(fitted)
+			var on := GunStatBars.changes(plain, fitted)
+			var off := GunStatBars.changes(fitted, plain)
+			bar_box.show_change(plain, fitted)
+			var moved := 0
+			for i in GunStatBars.STATS.size():
+				var name: String = GunStatBars.STATS[i]
+				var expect: float = float(got[name]) - float(bare[name])
+				if name != "MAG":
+					expect *= (-100.0 if name in GunStatBars.LOWER else 100.0) / float(bare[name])
+				moved += int(on[i] != 0)
+				if absf(expect - on[i]) > 0.51 or (absf(expect) > 0.01 and on[i] == 0) or off[i] != -on[i]:
+					wrong.append("%s+%s %s: says %d, is %.1f" % [gun_id, part, name, on[i], expect])
+				var values: Array = bar_box._values[i]
+				if signf(snappedf(values[1] - values[0], 0.0001)) != signf(on[i]) and not (values[0] == 1.0 and on[i] > 0):
+					wrong.append("%s+%s %s: the bar doesn't move with %d" % [gun_id, part, name, on[i]])
+				if (bar_box._changes[i].text == "") != (on[i] == 0) or bar_box._changes[i].text.begins_with("+") != (on[i] > 0):
+					wrong.append("%s+%s %s: the words are off (%s)" % [gun_id, part, name, bar_box._changes[i].text])
+			# (zoom and noise have no bar: they're words beside the title)
+			var also := GunStatBars.extras(plain, fitted)
+			var zoom: float = (float(got["zoom"]) / float(bare["zoom"]) - 1.0) * 100.0
+			var quiet: float = (1.0 - float(got["quiet"]) / float(bare["quiet"])) * 100.0
+			if absf(zoom - also[0]) > 0.51 or absf(quiet - also[1]) > 0.51 or GunStatBars.extras(fitted, plain) != [-also[0], -also[1]]:
+				wrong.append("%s+%s: zoom and quiet say %s, are %.1f and %.1f" % [gun_id, part, also, zoom, quiet])
+			if moved == 0:
+				wrong.append("%s+%s shows nothing" % [gun_id, part])
+	_check(wrong.is_empty() and pairs > 100, "all %d gun and attachment pairs show what they really change, on and off (%s)" % [pairs, wrong.slice(0, 5)])
+	# (every stat any attachment touches has a bar, but zoom and noise: those are words, owner 2026-12-29 "too many bars")
+	var shown := {"recoil": "CONTROL", "recoil_yaw": "CONTROL", "ads_time": "AIM SPEED", "spread": "ACCURACY",
+		"pellet_spread": "RANGE", "mag": "MAG", "reload": "RELOAD"}
+	for part: String in ItemDB.ITEMS:
+		for key: String in ItemDB.item(part).get("mult", {}).keys() + ItemDB.item(part).get("set", {}).keys():
+			_check(key in ["ads_fov", "noise"] or shown.has(key) and int(stat.call(shown.get(key, ""))) >= 0, "%s's %s has a bar" % [part, key])
+	# The worst of everything still leaves room on the bars.
+	var loaded_down := ItemStack.new("sniper")
+	loaded_down.attachments = {"scope": "scope_8x", "barrel": "heavy_suppressor"}
+	var with_drum := GunStatBars.with_part(loaded_down, "mag", "drum_mag")
+	bar_box.show_change(loaded_down, with_drum)
+	_check(bar_box._values[stat.call("AIM SPEED")][1] < bar_box._values[stat.call("AIM SPEED")][0] and loaded_down.attachments.size() == 2,
+		"a Lancer with everything on still shows a Drum Mag slowing its aim, and the gun itself isn't touched")
+	bar_box.free()
+	gun._apply_stats(held)
+
+	# In the inventory: pointing at an attachment keeps a gun's bars up, with your gun's name.
+	var hound := ItemStack.new("ak")
+	var viper := ItemStack.new("viper")
+	var old := [inv.equipped("primary"), inv.equipped("secondary")]
+	inv.equipment["primary"] = hound
+	inv.equipment["secondary"] = viper
+	inv.equipment_changed.emit()
+	var bag := LootContainer.spawn_bag(main, player.global_position, "Bars Test", [["foregrip", 1], ["suppressor", 1], ["choke", 1], ["taped_grip", 1], ["shotgun", 1]])
+	loot_ui.open_for(bag)
+	await _frames(2)
+	var ui := loot_ui
+	ui._last_gun = null
+	ui._changed_gun = null
+	var bars := ui._stat_bars
+	var said := func(name: String) -> String: return bars._changes[stat.call(name)].text
+	var tall := ui._center.get_child(0).get_combined_minimum_size() as Vector2
+	var grip := _find_stack(bag.grid.stacks, "foregrip")
+	ui.show_info(grip)
+	_check(bars.showing() and ui._info_label.text.begins_with("Foregrip on your Hound") and said.call("CONTROL") == "+18%" and said.call("MAG") == "",
+		"pointing at a loose Foregrip: your Hound's bars stay, CONTROL +18%% (%s, %s)" % [ui._info_label.text, said.call("CONTROL")])
+	ui.show_info(viper)
+	ui.show_info(_find_stack(bag.grid.stacks, "suppressor"))
+	_check(ui._info_label.text.begins_with("Suppressor on your Viper") and said.call("CONTROL") == "+5%", "the gun you just looked at is the one it shows (%s)" % ui._info_label.text)
+	_check(bars._words[1].visible and bars._words[1].text == "+50% quiet" and not bars._words[0].visible, "a Suppressor says it's 50%% quieter, beside the title")
+	ui.show_info(_find_stack(bag.grid.stacks, "choke"))
+	_check(ui._info_label.text.begins_with("Choke on this Mauler") and said.call("RANGE") == "+18%", "a Choke shows on the Mauler you're looting (%s)" % ui._info_label.text)
+	bag.grid.remove(_find_stack(bag.grid.stacks, "shotgun"))
+	ui.show_info(_find_stack(bag.grid.stacks, "choke"))
+	_check(not bars._words[1].visible, "and that goes with the bars")
+	_check(not bars.showing() and ui._info_label.text.contains("fits none of your guns") and ui._info_detail.text.contains("Mauler"),
+		"with no shotgun around it says so, and which guns it fits (%s)" % ui._info_label.text)
+	# Another one in that slot: the difference from it. On the gun: what taking it off costs.
+	hound.attachments = {"grip": "taped_grip"}
+	ui.show_info(hound)
+	_check(ui._info_label.text == "Hound" and said.call("CONTROL") == "+10%", "the Hound itself shows what its Taped Grip adds")
+	ui.show_info(grip)
+	_check(ui._info_label.text.contains("instead of the Taped Grip") and said.call("CONTROL") == "+8%", "a Foregrip instead of the Taped Grip: +8%% (%s)" % said.call("CONTROL"))
+	ui.show_info(_find_stack(bag.grid.stacks, "taped_grip"))
+	_check(ui._info_label.text.contains("already on your Hound") and said.call("CONTROL") == "", "one it already has changes nothing")
+	var slot_view: EquipSlotView = null
+	for view in ui._views:
+		if view is EquipSlotView and (view as EquipSlotView).slot == "primary":
+			slot_view = view
+	for entry: Array in slot_view._part_rects():
+		if entry[0] == "grip":
+			slot_view._hover_parts((entry[1] as Rect2).get_center())
+	_check(ui._info_label.text.begins_with("Taking the Taped Grip off your Hound") and said.call("CONTROL") == "-10%",
+		"pointing at a fitted attachment shows what taking it off costs (%s, %s)" % [ui._info_label.text, said.call("CONTROL")])
+	# Putting it on and taking it off say what changed, though the gun under the mouse asks for its own details.
+	ui.attach_from_grid(bag.grid, grip, hound, null)
+	ui.show_info(hound)
+	_check(ui._info_label.text == "Foregrip on the Hound" and said.call("CONTROL") == "+8%" and hound.attachments["grip"] == "foregrip",
+		"after fitting it: what changed stays up (%s, %s)" % [ui._info_label.text, said.call("CONTROL")])
+	ui.detach(hound, "grip", bag.grid)
+	_check(ui._info_label.text == "Foregrip off the Hound" and said.call("CONTROL") == "-18%", "and after taking it off")
+	ui._changed_msec = -LootUI.CHANGE_STAYS
+	ui.show_info(hound)
+	_check(ui._info_label.text == "Hound", "then the gun's own details come back")
+	# Dragging one over a gun, and the right-click menu's lines.
+	await _frames(2)
+	var supp := _find_stack(bag.grid.stacks, "suppressor")
+	ui.start_drag(bag.grid, supp, Vector2.ZERO)
+	for view in ui._views:
+		if view is EquipSlotView and (view as EquipSlotView).slot == "secondary":
+			ui.hover_view = view
+	ui._show_drag()
+	_check(ui._info_label.text.begins_with("Suppressor on your Viper"), "dragged over the Viper it shows on the Viper (%s)" % ui._info_label.text)
+	ui.show_info(hound)
+	_check(ui._info_label.text.begins_with("Suppressor on your Viper"), "and what it passes over doesn't replace it")
+	ui._cancel_drag()
+	ui.open_menu(bag.grid, supp)
+	ui._menu.set_focused_item(ui._menu.get_item_index(LootUI.ATTACH))
+	ui._show_menu_line()
+	_check(ui._info_label.text.begins_with("Suppressor on your Hound"), "\"Attach to Hound\" in the menu shows it on the Hound (%s)" % ui._info_label.text)
+	ui._close_menu()
+	_check(ui._center.get_child(0).get_combined_minimum_size() == tall, "nothing jumps: the screen is the same size through all of it")
+	ui.close()
+	bag.queue_free()
+	inv.equipment["primary"] = old[0]
+	inv.equipment["secondary"] = old[1]
+	inv.equipment_changed.emit()
+
+
 func _section_new_guns() -> void:
 	# The Guns update's guns (0.15.2): Wasp (SMG), Mauler (shotgun), Lancer (sniper), each with its own ammo.
 	for id in ["smg", "shotgun", "sniper"]:
@@ -2998,16 +3148,20 @@ func _section_ai_loadouts() -> void:
 	var bare := GunStatBars.scores(ItemDB.weapon_stats(hound))
 	hound.attachments = {"grip": "foregrip", "barrel": "suppressor", "scope": "scope_4x"}
 	var dressed := GunStatBars.scores(ItemDB.weapon_stats(hound))
-	_check(dressed[3] > bare[3] and dressed[5] > bare[5] and dressed[4] < bare[4] and dressed[0] == bare[0],
-		"stat bars: a grip adds control, a suppressor quiet, a scope costs handling")
+	var bar_of := func(stat: String) -> int: return GunStatBars.STATS.find(stat)
+	_check(dressed[bar_of.call("CONTROL")] > bare[bar_of.call("CONTROL")]
+		and dressed[bar_of.call("AIM SPEED")] < bare[bar_of.call("AIM SPEED")] and dressed[0] == bare[0],
+		"stat bars: a grip adds control, a scope costs aim speed")
 	var mauler := GunStatBars.scores(ItemDB.item("shotgun"))
 	var lancer := GunStatBars.scores(ItemDB.item("sniper"))
 	var wasp := GunStatBars.scores(ItemDB.item("smg"))
-	_check(mauler[0] > bare[0] and lancer[2] > bare[2] and mauler[2] < wasp[2] and wasp[1] > bare[1] and lancer[3] < bare[3],
-		"stat bars compare guns: Mauler hits hardest, Lancer reaches farthest, Wasp fires fastest")
+	var reach: int = bar_of.call("RANGE")
+	_check(mauler[0] > bare[0] and lancer[reach] > bare[reach] and mauler[reach] < wasp[reach]
+		and lancer[bar_of.call("CONTROL")] < bare[bar_of.call("CONTROL")],
+		"stat bars compare guns: Mauler hits hardest, Lancer reaches farthest and kicks more")
 	var choked := ItemStack.new("shotgun")
 	choked.attachments = {"barrel": "choke"}
-	_check(GunStatBars.scores(ItemDB.weapon_stats(choked))[2] > mauler[2], "a choke gives the Mauler more range")
+	_check(GunStatBars.scores(ItemDB.weapon_stats(choked))[reach] > mauler[reach], "a choke gives the Mauler more range")
 	# A spawned one: its gun is what it drops.
 	var scav := (load(SCAV_SCENE) as PackedScene).instantiate() as Scav
 	main.add_child(scav)
@@ -5219,6 +5373,15 @@ func _section_hideout() -> void:
 		and hideout.screen._info_detail.text.contains("damage") and hideout.screen._info_detail.text.contains("rpm")
 		and hideout.screen._info_desc.text == ItemDB.description("ak"),
 		"hovering a gun at the trader shows what it is before you buy it (%s)" % hideout.screen._info_detail.text)
+	# An attachment there shows what it would do to your own gun (0.42.7).
+	hideout._preview("red_dot", 1)
+	_check(hideout.screen._stat_bars.showing() and hideout.screen._info_label.text.begins_with("Red Dot on "),
+		"an attachment at the trader shows on your gun (%s)" % hideout.screen._info_label.text)
+	var trader_view := TraderScreen.new(hideout)
+	root.add_child(trader_view)
+	trader_view._show_details(ItemStack.new("red_dot"))
+	_check(trader_view._bars.showing() and trader_view._detail_name.text == hideout.screen._info_label.text, "and the same on the trader's own screen")
+	trader_view.free()
 	money = Profile.money
 	hideout.buy("pistol", 1)
 	var bought_pistol := _find_stack(Profile.stash.stacks, "pistol")
@@ -14008,9 +14171,10 @@ func _section_hud() -> void:
 	worn_gun.durability = int(ItemDB.max_durability(fresh.id) * 0.1)
 	var bars := GunStatBars.new()
 	bars.show_gun(worn_gun)
-	var control_now: float = bars._values[3][1]
-	var control_bare: float = bars._values[3][0]
-	_check(control_now <= control_bare, "a worn gun's CONTROL bar shows a loss (%.3f vs %.3f)" % [control_now, control_bare])
+	var aim_bar := GunStatBars.STATS.find("ACCURACY")
+	_check(bars._values[aim_bar][1] < bars._values[aim_bar][2] - 0.02 and bars._values[aim_bar][0] == bars._values[aim_bar][1]
+		and bars._changes[aim_bar].text == "WORN" and GunStatBars.STATS.size() - bars._changes.filter(func(l: Label) -> bool: return l.text == "").size() == 1,
+		"a worn gun's ACCURACY bar, and only that one, says WORN (%s)" % [bars._values[aim_bar]])
 	bars.free()
 	# Floors: arrows for markers well above or below you, and the underground place you're in (polish).
 	_check(MapHUD.vertical_hint(8.0, 0.0) == 1 and MapHUD.vertical_hint(-4.0, 0.0) == -1 and MapHUD.vertical_hint(2.0, 0.0) == 0,
