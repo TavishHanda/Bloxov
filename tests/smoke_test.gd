@@ -1961,9 +1961,16 @@ func _section_items() -> void:
 	var blast := Grenade.spawn(main, near_scav.global_position + Vector3(2, 0.2, 0), Vector3.ZERO)
 	blast.fuse = 0.05
 	_check(blast.get_child_count() > 3, "a thrown grenade is a little blocky model, not one box (polish)")
-	await create_timer(0.2).timeout
+	blast.set_meta(&"force_reacts", true)   # (its flash too, though nothing is drawn here)
+	await create_timer(0.12).timeout
+	_check(main.has_node("BlastFlash") and main.get_node("BlastFlash").find_children("*", "Light3D", true, false).is_empty()
+		and main.get_children().filter(func(n: Node) -> bool: return n is OmniLight3D).is_empty(),
+		"a blast flashes without a real light (0.43.1: it lit whole rooms through their walls, and stopped the game the first time)")
+	await create_timer(0.08).timeout
 	_check(not is_instance_valid(blast) and (not is_instance_valid(near_scav) or near_scav.health.current < near_scav.health.max_health)
 		and far_scav.health.current == far_scav.health.max_health, "a grenade 2 m from a scav kills or hurts it, one 14 m off isn't touched")
+	await create_timer(0.4).timeout
+	_check(not main.has_node("BlastFlash"), "and the flash is gone a moment later")
 	var wall := StaticBody3D.new()
 	var wall_shape := CollisionShape3D.new()
 	wall_shape.shape = BoxShape3D.new()
