@@ -2799,7 +2799,7 @@ func _section_attachments() -> void:
 
 
 func _section_stat_bars() -> void:
-	# What an attachment does shows on the gun's stat bars (0.42.7, a playtester: hovering one made the gun's stats
+	# What an attachment does shows on the gun's stat bars (0.42.6, a playtester: hovering one made the gun's stats
 	# disappear). Every gun with everything that fits it, against what the gun in your hands really gets.
 	var stat := func(name: String) -> int: return GunStatBars.STATS.find(name)
 	var real := func(stack: ItemStack) -> Dictionary:
@@ -5373,7 +5373,7 @@ func _section_hideout() -> void:
 		and hideout.screen._info_detail.text.contains("damage") and hideout.screen._info_detail.text.contains("rpm")
 		and hideout.screen._info_desc.text == ItemDB.description("ak"),
 		"hovering a gun at the trader shows what it is before you buy it (%s)" % hideout.screen._info_detail.text)
-	# An attachment there shows what it would do to your own gun (0.42.7).
+	# An attachment there shows what it would do to your own gun (0.42.6).
 	hideout._preview("red_dot", 1)
 	_check(hideout.screen._stat_bars.showing() and hideout.screen._info_label.text.begins_with("Red Dot on "),
 		"an attachment at the trader shows on your gun (%s)" % hideout.screen._info_label.text)
@@ -9414,6 +9414,29 @@ func _section_pvp() -> void:
 	var world: RaidWorld = server._worlds.values()[0] if not server._worlds.is_empty() else null
 	_check(world != null and world.get_node_or_null("Main/Level") != null and world.get_node_or_null("Main/Player") == null,
 		"each online raid gets its own copy of the map on the server (map only)")
+	# The two squads start far apart, and their games were told the slots the server settled on (2026-12-30).
+	if world != null:
+		var its_raid: Dictionary = server.matchmaker.raids.values()[0]
+		var points := world.raid.get_node("PlayerSpawns").get_children()
+		var starts := []
+		var told := true
+		for c in [c1, c2]:
+			told = told and c.raid_spawn == its_raid["spawns"][c.multiplayer.get_unique_id()]
+			starts.append(Raid.spawn_position(points, int(c.raid_spawn[0]), 0, c.raid_seed))
+		var apart: float = starts[0].distance_to(starts[1])
+		var least := INF   # (the widest anyone at the worst-placed point could be, times the share)
+		for point: Node3D in points:
+			var widest := 0.0
+			for other: Node3D in points:
+				widest = maxf(widest, point.global_position.distance_to(other.global_position))
+			least = minf(least, widest * RaidWorld.SPREAD_SHARE)
+		_check(told and apart >= least - 0.1, "two squads start well apart, and each game knows where (%.0f m, at least %.0f)" % [apart, least])
+		# A duo stays together, a lone squad and a raid with more squads than points keep the slots they had.
+		var duo := world.spread_spawns({7: [0, 0], 8: [0, 1], 9: [1, 0]}, 5, 6)
+		_check(duo[7][0] == duo[8][0] and duo[7][1] == 0 and duo[8][1] == 1 and duo[9][0] != duo[7][0]
+			and world.spread_spawns({7: [0, 0], 8: [0, 1]}, 5, 6) == {7: [0, 0], 8: [0, 1]}
+			and world.spread_spawns({1: [0, 0], 2: [1, 0], 3: [2, 0], 4: [3, 0], 5: [4, 0], 6: [5, 0]}, 5, 6)[6] == [5, 0],
+			"spreading squads keeps a duo side by side and leaves a lone squad or a crowded map alone (%s)" % str(duo))
 	# (Only the players' shots here: the raid's AI hitting the target made the hit list flaky.)
 	if world != null:
 		for connection in world.player_hit.get_connections():
@@ -10882,6 +10905,35 @@ func _left_on_stairs(world: RaidWorld, who: String) -> Scav:
 	return lost
 
 
+## Real squads never start near each other on `map` (owner, 2026-12-30), over 300 raids for 2 to 6 squads; and every
+## point stays in use, so nobody can count on an empty one (RaidWorld.spread_points).
+func _check_spread(map: Node, its_name: String) -> void:
+	var spots: Array[Vector2] = []
+	for spawn: Node3D in map.get_node("PlayerSpawns").get_children():
+		spots.append(Vector2(spawn.position.x, spawn.position.z))
+	var closest := {}
+	var proper := true
+	var rarest := 1 << 30
+	for squads in range(2, 7):
+		closest[squads] = INF
+		var used := {}
+		for roll in 300:
+			var picked := RaidWorld.spread_points(spots, squads, roll)
+			var different := {}
+			for i in picked:
+				different[i] = true
+				used[i] = int(used.get(i, 0)) + 1
+				for j in picked:
+					if i != j:
+						closest[squads] = minf(closest[squads], spots[i].distance_to(spots[j]))
+			proper = proper and different.size() == squads and picked == RaidWorld.spread_points(spots, squads, roll)
+		for i in spots.size():
+			rarest = mini(rarest, int(used.get(i, 0)))
+	_check(proper and closest[2] >= 200.0 and closest[3] >= 180.0 and closest[4] >= 130.0 and closest[6] >= 100.0 and rarest >= 15,
+		"%s: real squads start well apart (closest two over 300 raids, 2 to 6 squads: %s), every point in use (the rarest %d times)" % [
+		its_name, ", ".join(closest.values().map(func(d: float) -> String: return "%.0f m" % d)), rarest])
+
+
 func _section_riptide() -> void:
 	# Map 2 (2026-11-09): Riptide, the Leviathan and Site Zero under it, a gray box built by tools/gen_riptide.py. A
 	# solo raid can pick it in the hideout (RaidMap.MAPS); online raids stay on Frontlines for now.
@@ -10891,6 +10943,7 @@ func _section_riptide() -> void:
 	var map := (load(MAP) as PackedScene).instantiate()
 	_check(map.get_meta("map_name", "") == "Riptide" and map.get_node("Extracts").get_child_count() == 8
 		and map.get_node("PlayerSpawns").get_child_count() == 8, "Riptide: 8 extracts and 8 player spawns")
+	_check_spread(map, "Riptide")
 	var short := []
 	for spawn: Node3D in map.get_node("PlayerSpawns").get_children():
 		var far := map.get_node("Extracts").get_children().filter(func(e: Node3D) -> bool:
@@ -11377,6 +11430,7 @@ func _section_park() -> void:
 	var map := (load(MAP) as PackedScene).instantiate()
 	_check(map.get_meta("map_name", "") == "The Park" and map.get_node("Extracts").get_child_count() == 6
 		and map.get_node("PlayerSpawns").get_child_count() == 8, "the park: 6 extracts and 8 player spawns")
+	_check_spread(map, "the park")
 	var short := []
 	for spawn: Node3D in map.get_node("PlayerSpawns").get_children():
 		var far := map.get_node("Extracts").get_children().filter(func(e: Node3D) -> bool:
@@ -11580,6 +11634,7 @@ func _section_old_bloxov() -> void:
 	var map := (load(MAP) as PackedScene).instantiate()
 	_check(map.get_node("Extracts").get_child_count() == 6 and map.get_node("PlayerSpawns").get_child_count() == 8,
 		"Bloxov Frontlines: 6 extracts and 8 player spawns")
+	_check_spread(map, "Frontlines")
 	# Extracts near your spawn are closed for you (owner, 0.10.3): every spawn still has enough far ones to open.
 	var short := []
 	for spawn: Node3D in map.get_node("PlayerSpawns").get_children():

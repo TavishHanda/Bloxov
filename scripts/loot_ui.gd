@@ -94,7 +94,7 @@ var _info_detail: Label
 var _info_desc: Label
 ## A gun's stat bars under its details (0.15.12).
 var _stat_bars: GunStatBars
-## The gun you last pointed at: what the attachments you point at next are shown on (0.42.7).
+## The gun you last pointed at: what the attachments you point at next are shown on (0.42.6).
 var _last_gun: ItemStack = null
 ## The gun an attachment just went on or came off: what that changed stays up this long (ms), though the mouse is still
 ## on the gun.
@@ -883,7 +883,7 @@ func _update_drag() -> void:
 	_show_drag()
 
 
-## Dragging an attachment over a gun shows what it would change on that one (0.42.7).
+## Dragging an attachment over a gun shows what it would change on that one (0.42.6).
 func _show_drag() -> void:
 	if drag_slot != "" or ItemDB.kind(drag_stack.id) != "attachment":
 		return
@@ -1255,7 +1255,7 @@ func _close_menu() -> void:
 	_menu_slot = ""
 
 
-## Pointing at "Attach to ..." or "Remove ..." in the right-click menu shows what it would change (0.42.7).
+## Pointing at "Attach to ..." or "Remove ..." in the right-click menu shows what it would change (0.42.6).
 func _show_menu_line() -> void:
 	var line := _menu.get_focused_item() if _menu.visible else -1
 	var action := _menu.get_item_id(line) if line >= 0 and line < _menu.item_count else -1
@@ -1454,7 +1454,7 @@ func _fit_words(stack: ItemStack) -> void:
 	_info_desc.visible = not bars or wide < INFO_SIZE.x
 
 
-# --- What an attachment does (0.42.7, a playtester: "if I hover over an attachment the stats of the gun disappear")
+# --- What an attachment does (0.42.6, a playtester: "if I hover over an attachment the stats of the gun disappear")
 
 ## The guns around, in the order an attachment is shown on them: in your hands, carried, then the stash or what you're
 ## looting, then the ground.

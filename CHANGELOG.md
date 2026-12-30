@@ -77,6 +77,31 @@ to roofs". Looks only: no ladder moved, climbing is the same, and nothing new st
 - **On for new players:** everyone new, and anyone with 10 raids or fewer. Regulars don't suddenly get them; off stays off.
 - Store rules: nothing new is sent anywhere. Which tips you've had is saved with your profile on your own device.
 
+**Guns' stat bars show what an attachment does**: a playtester: "if I hover over an attachment the stats of the gun disappear." The
+owner: keep them, with "a little green bar for plus when the attachment helps something" and red for what it costs. Only what's
+shown changes: no gun or attachment number does.
+- **Pointing at an attachment keeps a gun's stats up and shows what it would change:** green and "+18%" for better, red and "-10%" for
+  worse. Plus always means better for you, also where less is better (kick, reload, noise). The title says which gun: the one you last
+  pointed at, else the one in your hands, else one you carry, have in the stash or are looting.
+- **If that slot is taken, you see the difference** from what's on it. Pointing at one that's on a gun shows what taking it off changes,
+  and after it goes on or comes off, what changed stays up a moment. Dragging one over a gun shows it on that gun, as do "Attach to" and
+  "Remove" in the right-click menu. If it fits nothing you have, it says so.
+- **Seven bars, no wider than the inventory above them:** damage, range, accuracy, control, aim speed (was "handling"), mag and reload.
+  Accuracy, mag and reload are new: mags changed nothing on the old six. The owner found ten too many, so quiet and fire rate went
+  (the rpm is still in the line above). Zoom and noise are words beside the title: "+94% zoom", "+50% quiet".
+- **Wear is its own colour** (brown, "WORN") on ACCURACY, so it never looks like an attachment's fault. It hardly showed before.
+- The same at the traders, on bodies in a raid, and by touch, with bigger bars on phones.
+
+**Real squads start well apart**, on every map: "make sure they're far enough apart from each other" (Riptide's player spawns),
+"make sure game picks them properly":
+- **The spots were fine, the picking wasn't.** Riptide's 8 starts are all 102 m or more apart and none can see another, but squads
+  were dealt random ones: two squads could get neighbours on an empty map (under 150 m apart in a third of raids).
+- **Now the server spreads them out.** On Riptide two squads start 289 m apart on average (215 before) and never under 221 m (102
+  before); three squads 227 m (143) and never under 206 m. Frontlines and the Park gain as much. With 5 or 6 squads the 8
+  starts are nearly full, so there is less to gain.
+- **Still a surprise:** every start stays in use, and there's always more than one way a raid can begin.
+- No spawn point moved. A duo still starts side by side. Online only (solo raids have one squad).
+
 **Quicker start in the browser**: a playtester (2026-12-30, Opera, a fast computer): "When I launch the game on my browser, it lags
 and dies until i opened my inventory and it went back to normal."
 - **The hideout draws less.** The menu's four character pictures (yours, CHARACTERS, the truck, Ming's box) were drawn again every frame
