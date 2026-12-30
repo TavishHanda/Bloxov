@@ -3243,7 +3243,8 @@ def write_scene():
             ""] + sea
     for name, sid, text, x, y, z, *delay in switches:
         out += [f'[node name="{name}" type="StaticBody3D" parent="Level"]', f"transform = {xform(x, y, z)}",
-                'script = ExtResource("9_switch")', f'switch_id = "{sid}"', f'prompt_text = "{text}"']
+                'script = ExtResource("9_switch")', f'switch_id = "{sid}"', f'prompt_text = "{text}"',
+                "alarm_near_db = -10"]   # (0.43.1, owner) half as loud to a player near it
         out += ([f"open_delay = {fmt(delay[0])}"] if delay else []) + [""]
     if shown:
         out += ['[node name="Models" type="Node3D" parent="Level"]', ""]

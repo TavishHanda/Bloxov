@@ -35,6 +35,10 @@ sure that like remember me tick is like actually like visible when people press 
 - **Remember me:** a bigger box, yellow with a black tick when it's on, empty with a light edge when it's off. "I saved it" on the recovery code page looks the same.
 - A hidden password still can't be copied out of its box.
 
+**Riptide's alarm is half as loud up close** ("lower the alarm on Riptide, like the noise of it for the actual user by 50%"): 10 dB quieter within 15 m of a
+klaxon, which the ear takes as half. Past that it eases back, and from 70 m on it is as loud as before, so people across the map still hear it. All three
+switches (sub bay, lifeboat, pilot boat). The AI come to it from as far as they did. The Park's monorail alarm is unchanged.
+
 **Volt and Raijin have less health.** Volt 240 (360 before), Raijin 320 (400). Raijin still has the most of any boss; Volt now has a little less than Bon's 250.
 Their armor, damage and heals are the same.
 

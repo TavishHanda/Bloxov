@@ -11267,6 +11267,20 @@ func _section_riptide() -> void:
 		sub.set_open(false)
 		power.use(Vector3.ZERO)
 		_check(sub.is_open and power.used and power.prompt() == "Power on", "throwing the switch opens the sub bay")
+		# 0.43.1 (owner): its alarm is half as loud (-10 dB) to a player near it, the same as ever far off; the AI still hear 70 m
+		var ear := Camera3D.new()
+		power.add_child(ear)
+		ear.make_current()
+		var here := ear.global_position
+		_check(is_equal_approx(power.alarm_quieter([here + Vector3(10, 0, 0), here + Vector3(90, 0, 0)]), -10.0), "the alarm is half as loud up close")
+		_check(is_zero_approx(power.alarm_quieter([here + Vector3(75, 0, 0)])), "and as loud as ever from far off")
+		ear.free()
+		_check(is_equal_approx(power.alarm_radius, 70.0), "the AI hear the alarm as far as before")
+	var loud_switch := MapSwitch.new()
+	var klaxons := world.raid.find_children("*", "MapSwitch", true, false)
+	_check(is_zero_approx(loud_switch.alarm_near_db) and klaxons.size() == 3 and klaxons.all(
+		func(s: MapSwitch) -> bool: return is_equal_approx(s.alarm_near_db, -10.0)), "all of Riptide's alarms are quieter up close, no other map's")
+	loud_switch.free()
 	# 0.38.7 (owner): the lifeboat (30 s) and the bow pilot boat (20 s) open a while after their switches, alarm and all
 	var boats := {"Lifeboat": ["LifeboatWinch", 30.0], "BowBoat": ["PilotBoatEngine", 20.0]}
 	for zone_name: String in boats:

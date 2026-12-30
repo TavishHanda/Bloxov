@@ -567,6 +567,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 66.9, 3.6, -119)
 script = ExtResource("9_switch")
 switch_id = "pilot_boat"
 prompt_text = "Start the pilot boat's engine"
+alarm_near_db = -10
 open_delay = 20
 
 [node name="SubBayPower" type="StaticBody3D" parent="Level"]
@@ -574,12 +575,14 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 61.7, -6.9, 98)
 script = ExtResource("9_switch")
 switch_id = "sub_bay"
 prompt_text = "Turn on the sub bay power"
+alarm_near_db = -10
 
 [node name="LifeboatWinch" type="StaticBody3D" parent="Level"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 65.3, 8.6, 97.6)
 script = ExtResource("9_switch")
 switch_id = "lifeboat"
 prompt_text = "Lower the lifeboat"
+alarm_near_db = -10
 open_delay = 30
 
 [node name="Models" type="Node3D" parent="Level"]
