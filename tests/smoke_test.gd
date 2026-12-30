@@ -340,7 +340,7 @@ func _section_reload() -> void:
 	GunViewModels.reload_pose(pistol, "pistol", -1.0, false)
 	# The reloads made in Blender (0.40.94): a clip for each gun, the new mag in the hand on its way, everything back
 	# where it was by the end, and the Mauler's shell in the fingers.
-	for key: String in ["rifle", "reaper", "talon", "mutt", "smg", "hornet", "pistol", "viper"]:
+	for key: String in ["rifle", "reaper", "talon", "arclight", "mutt", "smg", "hornet", "pistol", "viper"]:
 		var model := gun._models[key] as Node3D
 		for from_empty: bool in [false, true]:
 			GunViewModels.reload_pose(model, key, 0.0, from_empty)
@@ -514,26 +514,27 @@ func _section_ttk() -> void:
 	var ak := ItemDB.item("ak")
 	_check(ItemDB.falloff_mult(ak["falloff"], 20.0) == 1.0 and is_equal_approx(ItemDB.falloff_mult(ak["falloff"], 200.0), 0.65)
 		and is_equal_approx(float(ak["head"]), 1.6), "Hound: full damage to 30 m, 65% from 80 m, heads 1.6x")
-	for id: String in ["ak", "mutt", "reaper", "smg", "hornet", "pistol", "viper", "jolt", "talon", "sniper", "shotgun", "brawler"]:
+	for id: String in ["ak", "mutt", "reaper", "smg", "hornet", "pistol", "viper", "jolt", "talon", "arclight", "sniper", "shotgun", "brawler"]:
 		_check(ItemDB.item(id).get("falloff", []).size() == 3, "%s loses damage with distance" % id)
 	var lancer := ItemDB.item("sniper")
 	_check(lancer["damage"] * ItemDB.falloff_mult(lancer["falloff"], 600.0) * lancer["head"] >= 100.0
 		and ceili(100.0 / (lancer["damage"] * ItemDB.falloff_mult(lancer["falloff"], 600.0))) == 2,
 		"Lancer: one to the head or two to the body at any range")
-	var talon := ItemDB.item("talon")
-	_check(ceili(100.0 / (talon["damage"] * ItemDB.falloff_mult(talon["falloff"], 600.0))) == 2, "Talon: two to the body at any range")
+	for id: String in ["talon", "arclight"]:
+		var dmr := ItemDB.item(id)
+		_check(ceili(100.0 / (dmr["damage"] * ItemDB.falloff_mult(dmr["falloff"], 600.0))) == 2, "%s: two to the body at any range" % dmr["name"])
 	# Sniper heads (0.40.66, owner): damage through a new helmet, near and at the far end of the map.
 	var head_hit := func(gun_id: String, helmet_id: String, metres: float) -> int:
 		var g := ItemDB.item(gun_id)
 		var keeps: float = 1.0 - (float(ItemDB.item(helmet_id)["reduction"]) if helmet_id != "" else 0.0)
 		return roundi(roundi(g["damage"] * ItemDB.falloff_mult(g["falloff"], metres) * g["head"]) * keeps)
-	_check(head_hit.call("sniper", "helmet_good", 10.0) == 60 and head_hit.call("talon", "helmet_good", 10.0) == 95,
-		"through a Combat Helmet: Lancer head 60, Talon 95")
+	_check(head_hit.call("sniper", "helmet_good", 10.0) == 60 and head_hit.call("talon", "helmet_good", 10.0) == 71
+		and head_hit.call("arclight", "helmet_good", 10.0) == 87, "through a Combat Helmet: Lancer head 60, Talon 71, Arclight 87")
 	for metres: float in [10.0, 600.0]:
 		_check(head_hit.call("sniper", "", metres) >= 100 and head_hit.call("sniper", "helmet_basic", metres) < 100
-			and head_hit.call("talon", "helmet_basic", metres) >= 100 and head_hit.call("talon", "helmet_good", metres) < 100
-			and head_hit.call("arclight", "helmet_good", metres) >= 100 and head_hit.call("arclight", "helmet_assault", metres) < 100,
-			"one-shot heads at %d m: Lancer no helmet, Talon Old Helmet, Arclight Combat Helmet" % int(metres))
+			and head_hit.call("talon", "", metres) >= 100 and head_hit.call("talon", "helmet_basic", metres) < 100
+			and head_hit.call("arclight", "helmet_basic", metres) >= 100 and head_hit.call("arclight", "helmet_good", metres) < 100,
+			"one-shot heads at %d m: Lancer and Talon no helmet, Arclight Old Helmet" % int(metres))
 	# The Mutt's headshots (0.41.13, owner): 3 to a bare head, 4 through an Old Helmet, 5 through a Combat Helmet (worn down as hit).
 	for pair: Array in [["", 3], ["helmet_basic", 4], ["helmet_good", 5]]:
 		var head_health := Health.new()
@@ -2982,7 +2983,15 @@ func _section_new_guns() -> void:
 			and GunSounds.base_key(id) == GunSounds.base_key(pair[1]) and GunSounds.shot(id) == GunSounds.shot(pair[1]),
 			"%s: a %s with its ammo, sold by Ponta, its own model and its type's sounds" % [data["name"], base["name"]])
 	_check(not ItemDB.item("brawler").has("cycle") and ItemDB.item("brawler")["rpm"] > ItemDB.item("shotgun")["rpm"] * 1.5
-		and ItemDB.item("talon")["cycle"] == "bolt" and ItemDB.item("talon")["damage"] > ItemDB.item("sniper")["damage"], "the Brawler is semi-auto; the Talon is a bolt-action that hits harder than the Lancer")
+		and ItemDB.item("sniper")["cycle"] == "bolt", "the Brawler is semi-auto; the Lancer is the bolt-action")
+	# The DMRs (0.43.1, owner: "make the talent a DMR", "make the arclight a dmr type sniper too"): the Lancer, the Talon, the
+	# Arclight, each better than the one before.
+	for pair: Array in [["sniper", "talon"], ["talon", "arclight"]]:
+		var less := ItemDB.item(pair[0])
+		var more := ItemDB.item(pair[1])
+		_check(not more.has("cycle") and not more["auto"] and more["damage"] > less["damage"] and more["rpm"] > less["rpm"]
+			and more["damage"] * more["head"] > less["damage"] * less["head"] and more["ads_time"] < less["ads_time"]
+			and more["mag"] >= less["mag"], "the %s has no bolt to work, and beats the %s" % [more["name"], less["name"]])
 	_check(ItemDB.attachment_slot_for("brawler", "choke") == "barrel" and ItemDB.attachment_slot_for("talon", "scope_8x") == "scope"
 		and ItemDB.attachment_slot_for("talon", "suppressor") == "barrel" and ItemDB.attachment_slot_for("viper", "red_dot") == "sight",
 		"the new guns take their type's attachments (the 8x on the Talon too)")
@@ -3035,7 +3044,7 @@ func _section_new_guns() -> void:
 	dummy_health.current = 100000
 	player.teleport_to(dummy.global_position + Vector3(0, 0, 8))
 	await _frames(3)
-	for id: String in ["pistol", "ak", "smg", "shotgun", "sniper", "viper", "hornet", "brawler", "talon", "mutt", "jolt"]:
+	for id: String in ["pistol", "ak", "smg", "shotgun", "sniper", "viper", "hornet", "brawler", "talon", "arclight", "mutt", "jolt"]:
 		var test_gun := ItemStack.new(id)
 		test_gun.loaded = 5
 		var slot := ItemDB.equip_slot(id)
@@ -15859,8 +15868,8 @@ func _section_volt() -> void:
 	var sold := false
 	for trader: Variant in Traders.LIST.values():
 		sold = sold or JSON.stringify(trader).contains("arclight")
-	_check(arc["rarity"] == "epic" and arc["value"] == 30000 and arc["damage"] == 95 and arc["mag"] == 6
-		and arc["damage"] > lancer["damage"] and arc["mag"] > lancer["mag"] and arc["ads_time"] < lancer["ads_time"]
+	_check(arc["rarity"] == "epic" and arc["value"] == 30000 and arc["damage"] == 88 and arc["mag"] == 5
+		and arc["damage"] > lancer["damage"] and arc["ads_time"] < lancer["ads_time"]
 		and arc["rpm"] > lancer["rpm"] and arc.get("special", false) and not sold and HeldGun.MODELS.has("arclight")
 		and AILoadouts.NET_GUNS.has("arclight") and ItemDB.attachment_slot_for("arclight", "scope_8x") == "scope",
 		"the Arclight: purple, better than the Lancer, takes the 8x, and no trader sells it")

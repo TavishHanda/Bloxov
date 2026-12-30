@@ -104,13 +104,16 @@ const ITEMS := {
 		"bloom": 0.0, "max_bloom": 0.0, "recoil": 3.5, "recoil_yaw": 0.7, "noise": 40.0, "falloff": [12.0, 30.0, 0.4], "flash": 1.5, "shot_db": -1.5, "shot_pitch": 1.08,
 		"slots": ["barrel", "grip", "sight"]},
 	# Volt's rifle (0.40.21, owner OK'd 2026-12-12: better than the Lancer, loot-only, never sold by a trader).
-	"arclight": {"name": "Arclight", "desc": "Volt's own bolt-action rifle. Its headshots go through a Combat Helmet, it holds six, quicker to aim and to work the bolt. Only Volt carries one.", "short": "Arclight", "kind": "weapon", "slot": "primary", "rarity": "epic", "w": 5, "h": 1, "stack": 1, "value": 30000, "durability": 400,
-		"model": "arclight", "ammo": "sniper_ammo", "auto": false, "cycle": "bolt", "damage": 95, "head": 2.3, "rpm": 48, "mag": 6, "reload": 2.3,
+	# A DMR, like the Talon, since 0.43.1 (owner 2026-12-30: "a DMR type sniper"; "it to be the best weapon in the game but
+	# this is kinda insane"; damage no more than 10% down). No bolt, so what a shot is worth had to come from elsewhere:
+	# one helmet less with a headshot, five rounds, a longer reload. Any faster and it kills several people quicker than the bolt did.
+	"arclight": {"name": "Arclight", "desc": "Volt's own marksman rifle, one shot per click. Two to the body, or one to the head through an Old Helmet. Only Volt carries one.", "short": "Arclight", "kind": "weapon", "slot": "primary", "rarity": "epic", "w": 5, "h": 1, "stack": 1, "value": 30000, "durability": 400,
+		"model": "arclight", "ammo": "sniper_ammo", "auto": false, "damage": 88, "head": 1.8, "rpm": 55, "mag": 5, "mag_ext": 7, "reload": 3.2,
 		"spread": 0.03, "hip_spread": 2.6, "move_spread": 2.8, "ads_time": 0.34, "ads_fov": 45.0,
 		"bloom": 0.0, "max_bloom": 0.0, "recoil": 5.0, "recoil_yaw": 0.5, "noise": 60.0, "falloff": [80.0, 200.0, 0.85], "flash": 1.5, "shot_db": -0.5, "shot_pitch": 0.92,
 		"slots": ["scope", "barrel", "grip", "mag"], "special": true},
-	"talon": {"name": "Talon", "desc": "Heavy bolt-action sniper rifle. Hits much harder than the Lancer: one to the head goes through an Old Helmet.", "short": "Talon", "kind": "weapon", "slot": "primary", "rarity": "rare", "w": 5, "h": 1, "stack": 1, "value": 26000, "durability": 400,
-		"model": "talon", "ammo": "sniper_ammo", "auto": false, "cycle": "bolt", "damage": 90, "head": 1.92, "rpm": 44, "mag": 5, "reload": 2.3,
+	"talon": {"name": "Talon", "desc": "Semi-auto marksman rifle, one shot per click. Fires faster and hits harder than the Lancer. Two to the body, or one to a bare head.", "short": "Talon", "kind": "weapon", "slot": "primary", "rarity": "rare", "w": 5, "h": 1, "stack": 1, "value": 26000, "durability": 400,
+		"model": "talon", "ammo": "sniper_ammo", "auto": false, "damage": 83, "head": 1.55, "rpm": 50, "mag": 5, "mag_ext": 7, "reload": 3.0,
 		"spread": 0.03, "hip_spread": 2.8, "move_spread": 2.9, "ads_time": 0.37, "ads_fov": 45.0,
 		"bloom": 0.0, "max_bloom": 0.0, "recoil": 5.0, "recoil_yaw": 0.4, "noise": 60.0, "falloff": [80.0, 200.0, 0.85], "flash": 1.2, "shot_db": -2.0, "shot_pitch": 1.1,
 		"slots": ["scope", "barrel", "grip", "mag"]},

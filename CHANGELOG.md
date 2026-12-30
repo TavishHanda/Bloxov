@@ -9,8 +9,17 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 
 ## 0.43.1 (No more flashbangs)
 The owner (2026-12-30): "GOGO FIX IT" (the grenades), then "Use 240 and 320" (the bosses) and "reduce the knockback
-from like getting hit by like 50%". Net version unchanged (80): older copies can still join. The
-server runs the bosses, so online raids need it restarted; solo raids have it in the game itself.
+from like getting hit by like 50%", and more on Dec 30 ("Wait for everything": one update, one server restart). **Net version 81** (the DMRs' damage is
+judged by the server): the website and the server change together, and older copies have to update before they can play online.
+
+**The Talon and the Arclight are DMRs** ("make the talent a DMR", "make the arclight a dmr type sniper too"; on the Arclight, "i want it to be the best weapon in the game but
+this is kinda insane"; damage no more than 5-10% down). No bolt to work: one shot per click. The Lancer stays the bolt-action.
+- **Arclight:** damage 95 -> 88, 48 -> 55 shots a minute, 6 -> 5 rounds (extended mag 9 -> 7, drum 12 -> 10), reload 2.3 -> 3.2 s. One headshot still kills through an
+  Old Helmet at any range; through a Combat Helmet it now takes two (head 2.3x -> 1.8x).
+- **Talon:** damage 90 -> 83, 44 -> 50 shots a minute, 5 rounds (extended mag 8 -> 7), reload 2.3 -> 3.0 s. One headshot kills with no helmet; any helmet takes two (1.92x -> 1.55x).
+- Three kills in a row with the Arclight take 7.9 s on the body (was 6.3) and 7.9 s on heads in Combat Helmets (was 2.5).
+- The Arclight loads a new magazine now, like the Talon, instead of pushing rounds in from the top.
+- Volt still always drops the Arclight, and his own shots are unchanged.
 
 **Riptide is out at sea now** ("make the water in Riptide look more like an ocean", "maybe the void on like the end of the map should be extended into
 more water"):
