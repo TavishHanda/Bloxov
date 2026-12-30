@@ -14345,7 +14345,7 @@ func _section_spotting() -> void:
 	victim._wander_time = 99.0
 	victim._wander_dir = Vector3.ZERO
 	victim.shot_damage = 0
-	victim.hit_style = Scav.HitStyle.OWN   # (it may duck first and hold its fire, 0.42.7: that isn't what this checks)
+	victim.hit_style = Scav.HitStyle.OWN   # (it may duck first and hold its fire, 0.42.6: that isn't what this checks)
 	var shots := [0]
 	victim.fired.connect(func(_end: Vector3) -> void: shots[0] += 1)
 	await physics_frame
