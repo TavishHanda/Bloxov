@@ -383,6 +383,7 @@ func _ready() -> void:
 	super()
 	if puppet:
 		return
+	_apply_skill()
 	_ears.seed = hash(character_seed) ^ 0x5eed   # (0.39.21: its hearing's own dice)
 	add_to_group(&"pmc_bots")   # (0.36.10: how every other AI finds the bots it may fight, Scav._closest_rival)
 	curious = randf() < CURIOUS_CHANCE
@@ -1388,9 +1389,8 @@ func _alert(known_pos: Vector3, reaction := -1.0) -> void:
 ## A hit from a scav, Raider, sniper or Bon does `ai_damage` of its damage (0.36.13; 0.36.15: per map).
 func take_hit_from(attacker: Node3D, amount: int, head: bool) -> void:
 	var ai := attacker as Scav
-	var share := minf(ai_damage, scav_damage) if _is_scav(ai) else ai_damage
-	if ai != null and not ai.counts_as_pmc() and share != 1.0:
-		amount = maxi(1, roundi(amount * share))
+	if ai != null and not ai.counts_as_pmc() and ai_damage != 1.0:
+		amount = maxi(1, roundi(amount * ai_damage))
 	super(attacker, amount, head)
 
 
@@ -1460,6 +1460,42 @@ func _group_to_avoid(known_pos: Vector3) -> bool:
 	return threat >= GROUP_THREAT
 
 
+# ---- How good a shot it is (0.43.0, owner 2026-12-29: "ai pmc difficulty should range from a bit better to scav to somewhat better
+# than a raider, with the best being bloxov by a longshot") ---------------------------------------------------------
+# Its gear shows its skill: before, every AI PMC shot exactly like a Raider and only its armor and heals differed. Real skill only
+# (aim, reactions, a steady hand), no hidden damage. Measured with tests/boss_duel.gd (foe=pmc_ai tier=... alert=1).
+
+## By kit level (AILoadouts.PMC_KITS), on top of the scene's numbers (a Raider's). "aim": its hit chance; "wait": the pause between
+## bursts; "react": how long it takes to react and to line up its first shot; "first": the first, rushed shot's share of its hit
+## chance (everyone else 0.7); "shaken": what being hit takes off its hit chance (everyone else 0.4).
+const SKILL := {
+	"light": {"aim": 0.9, "wait": 1.12, "react": 1.2, "first": 0.65, "shaken": 0.4},
+	"kitted": {"aim": 1.08, "wait": 0.88, "react": 1.0, "first": 0.75, "shaken": 0.3},
+	"geared": {"aim": 1.1, "wait": 0.87, "react": 0.9, "first": 0.8, "shaken": 0.3},
+}
+
+
+func _skill() -> Dictionary:
+	return SKILL.get(pmc_tier, {})
+
+
+func _apply_skill() -> void:
+	var skill := _skill()
+	if skill.is_empty():
+		return
+	accuracy_near = minf(accuracy_near * skill["aim"], 1.0)
+	accuracy_far *= skill["aim"]
+	accuracy_long *= skill["aim"]
+	burst_cooldown_min *= skill["wait"]
+	burst_cooldown_max *= skill["wait"]
+	reaction_time *= skill["react"]
+	reaction_time_far *= skill["react"]
+	startle_reaction_time *= skill["react"]
+	aim_time *= skill["react"]
+	first_shot_accuracy_mult = skill["first"]
+	flinch_accuracy_penalty = skill["shaken"]
+
+
 # ---- Against scavs (0.43.0, owner 2026-12-29: "AI Pmc should never lose to scavs") -------------------------------
 # Only with a scav (or a deckhand, Riptide's scavs) as its target or shooting it: players, bots, Raiders, snipers and bosses
 # get the AI PMC they always got. A scav's hit doesn't throw its aim off either (`_on_damaged`): with two or three on it, it was
@@ -1468,9 +1504,6 @@ func _group_to_avoid(known_pos: Vector3) -> bool:
 ## Between two bursts at a scav it waits only this long (it was 0.5-0.75 s), but it never fires faster than a player with
 ## the same gun can (its ItemDB "rpm").
 const SCAV_PAUSE := 0.25
-## The most of a scav's damage it takes, on every map (Frontlines' own share for all AI, MAP_TUNING, is 0.6). 1.0 = no change.
-const SCAV_DAMAGE := 1.0
-var scav_damage := SCAV_DAMAGE
 
 
 static func _is_scav(who: Variant) -> bool:   # (any type: it may be gone already)

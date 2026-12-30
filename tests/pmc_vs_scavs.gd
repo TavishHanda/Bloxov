@@ -5,7 +5,7 @@ extends SceneTree
 ##   godot --headless --fixed-fps 60 -s tests/pmc_vs_scavs.gd -- map=0 scavs=1 runs=48 seconds=90 seed=1
 ## map: 0 Frontlines, 1 Riptide, 2 the Park. tier=light / kitted / geared: only AI PMCs with that kit. gun=ak...: with that gun.
 ## lo, hi: how far apart they start (they can see each other). foe=raider...: another enemy instead (the map's own look).
-## near=1: as if a real player is close by (it never breaks off a fight then). set=scav_damage:0.6: other numbers for the AI PMC.
+## near=1: as if a real player is close by (it never breaks off a fight then). set=ai_damage:0.6: other numbers for the AI PMC.
 ## log=1: a line for each time it died.
 
 const AT_ONCE := 6

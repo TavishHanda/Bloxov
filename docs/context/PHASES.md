@@ -42,7 +42,7 @@ Phases so far: 0.5 guns, 0.6 scavs, 0.7 multiplayer (to 0.7.11), 0.8 HUD & inven
   **Bloxov** (0.40.60, owner 2026-12-22; not a phase): the super AI PMC, 1 raid with bots in 5 (`BotNames.bloxov_in_raid`, by the
   raid's seed), in the first bot's place. `scenes/bloxov_ai.tscn` (numbers, loot) on `scripts/bloxov_ai.gd` (`BloxovAI extends
   PmcAI`: goes to gunfire, steers round nobody, never extracts, takes no loot; gold trim added on screens only).
-  Puppet kind 13. Counts as a PMC everywhere. No message says he's in the raid (owner). Ordinary AI PMC numbers, much smarter (owner): weaves, new cover each peek, corner fire and flanks, ambushes, keeps off shotguns, closes on snipers, retreats to heal, watches others fight first, 2 grenades (`RaidWorld.ai_throws_grenade`).
+  Puppet kind 13. Counts as a PMC everywhere. No message says he's in the raid (owner). The best aim of the AI PMCs (0.43.0, `HIS_SKILL`) and much smarter (owner): weaves, new cover each peek, corner fire and flanks, ambushes, keeps off shotguns, closes on snipers, retreats to heal, watches others fight first, 2 grenades (`RaidWorld.ai_throws_grenade`).
   Checks: `BLOXOV=1` with `tests/bot_raid_report.gd`, smoke section `bloxov` (every other section turns him off).
   **Park AI and Volt's people** (0.40.66, owner 2026-12-22; not a phase): a map's spawner metadata `shelter` makes its AI keep
   under a roof (`ScavBase.shelter`, `shelter_buildings`; `_run_to_shelter` in scav_fight.gd, `_pick_shelter_stop` in

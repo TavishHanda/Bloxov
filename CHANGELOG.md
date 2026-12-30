@@ -52,8 +52,18 @@ against scavs (and deckhands, Riptide's):
 - **They wait 0.25 s between bursts at a scav** (0.5 to 0.75 s before), never firing faster than a player with that gun could.
 - Test fights on all three maps, AI PMC killed: by one scav 5% -> 0% (0 of 165), by two 30% -> 8%, by three 46% -> 30%, by four
   54% -> 41%.
-- Unchanged: scavs, how AI PMCs fight players, other AI PMCs, Raiders, snipers and bosses, and their health, aim and damage.
+- Unchanged: scavs, Raiders, snipers and bosses, and the health and damage of AI PMCs. (Their aim and pace: next.)
 - For tests: `tests/pmc_vs_scavs.gd`. The smoke test's raid clock is refilled between sections (its 10 minutes had run out).
+
+**AI PMC difficulty**: "ai pmc difficulty should range from a bit better to scav to somewhat better than a raider, with the best being
+bloxov by a longshot":
+- **An AI PMC's gear now shows how good it is.** They all shot exactly like a Raider; only armor and heals differed. Basic gear: a little
+  slower and less accurate. Medium gear: a steadier shot than a Raider. Best gear: steadier still, with quicker reactions and shorter pauses.
+  Health, damage and speed are unchanged, and no hidden damage help was added.
+- **Bloxov is the best of them by far:** he aims better, reacts faster and stays steady when hit.
+- How often they beat a scripted player (30% of its shots hit, 138 to 238 fights each): basic gear 36% -> 28%, medium 40% -> 49%, best 46% -> 60%,
+  Bloxov 47% -> 81%. For comparison, a scav 7% and a Raider 43%, both unchanged.
+- For tests: `tests/boss_duel.gd` takes `foe=pmc_ai tier=light` (or kitted, geared) and `alert=1`.
 
 **Metal ladders**: "make some ladders metal where it makes sense and then have the J hook at the top where it makes sense like
 to roofs". Looks only: no ladder moved, climbing is the same, and nothing new stops people or shots.

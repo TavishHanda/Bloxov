@@ -10240,10 +10240,9 @@ func _section_bloxov() -> void:
 		"he takes one bot's place (3 bots, one is him)")
 	var him := his[0] as BloxovAI
 	var plain := (load(PMC_AI_SCENE) as PackedScene).instantiate() as Scav
-	var same: Array = ["shot_damage", "burst_size", "burst_interval", "burst_cooldown_min", "burst_cooldown_max", "accuracy_near", "accuracy_far", "accuracy_long",
-		"reaction_time", "aim_time", "move_speed", "heals", "heal_amount", "gear_holds", "sight_range", "hearing_mult"]
+	var same: Array = ["shot_damage", "burst_size", "burst_interval", "move_speed", "heals", "heal_amount", "gear_holds", "sight_range", "hearing_mult"]
 	_check(same.all(func(stat: String) -> bool: return him.get(stat) == plain.get(stat)) and him.health.max_health == plain.get_node("Health").max_health
-		and him.carried_gun == "ak" and him.counts_as_pmc() and him.loner, "Bloxov has an ordinary AI PMC's numbers, a Hound, and is always alone (owner: smarter, not stronger)")
+		and him.carried_gun == "ak" and him.counts_as_pmc() and him.loner, "Bloxov has an ordinary AI PMC's health, damage and speed, a Hound, and is always alone (his aim is better, PmcAI.SKILL)")
 	plain.free()
 	_check(BloxovAI._gun_by_noise(float(ItemDB.ITEMS["sniper"]["noise"])) == "sniper" and BloxovAI._gun_by_noise(float(ItemDB.ITEMS["ak"]["noise"])) == "",
 		"he knows a sniper rifle by its shot")
@@ -12306,9 +12305,10 @@ func _section_pmc_ai() -> void:
 		var m := Characters.multipliers((bot as PmcAI).character["state"], (bot as PmcAI).character["id"])
 		var near := 0.85 / (float(m.get("recoil", 1.0)) * float(m.get("hip_spread", 1.0)))
 		var aimed := 1.0 / (float(m.get("recoil", 1.0)) * float(m.get("aim_spread", 1.0)))
-		var skill := bot.accuracy_far / (0.5 * aimed)
-		spread_ok = spread_ok and skill >= 0.899 and skill <= 1.101 and is_equal_approx(bot.accuracy_near, minf(minf(near, 1.0) * skill, 1.0)) \
-			and is_equal_approx(bot.accuracy_long, 0.3 * aimed * skill)
+		var aim := float((bot as PmcAI)._skill().get("aim", 1.0))   # (and its kit's aim, 0.43.0, checked in pmc_breakoff)
+		var skill := bot.accuracy_far / (0.5 * aimed * aim)
+		spread_ok = spread_ok and skill >= 0.899 and skill <= 1.101 and is_equal_approx(bot.accuracy_near, minf(minf(minf(near, 1.0) * skill, 1.0) * aim, 1.0)) \
+			and is_equal_approx(bot.accuracy_long, 0.3 * aimed * aim * skill)
 	_check(spread_ok, "each AI PMC rolls one skill for all its hit chances (%.3f, %.3f)" % [a.accuracy_near, b.accuracy_near])
 	_check(String(a.faction).begins_with("pmc_") and a.faction != b.faction, "every AI PMC is its own side (always alone)")
 	_check(not scav.loner and scav.uses_fight_budget and not scav.silent and not scav.operator_look and scav.skill_spread == 0.0
@@ -12385,7 +12385,7 @@ func _pmc_character_checks() -> void:
 	var f := func(stat: String) -> float: return float(m.get(stat, 1.0))
 	_check(bot.character_seed == bot.get_instance_id() and is_equal_approx(bot.move_speed, ref.move_speed * f.call("move") * f.call("sprint"))
 		and is_equal_approx(bot.hearing_mult, ref.hearing_mult * f.call("hearing")) and is_equal_approx(bot.heal_time, ref.heal_time * f.call("heal_time"))
-		and is_equal_approx(bot.aim_time, ref.aim_time * f.call("ads")) and is_equal_approx(bot.search_mult, f.call("search"))
+		and is_equal_approx(bot.aim_time, ref.aim_time * f.call("ads") * float(bot._skill().get("react", 1.0))) and is_equal_approx(bot.search_mult, f.call("search"))
 		and is_equal_approx(bot.footstep_range, Scav.STEP_HEAR_RANGE * f.call("steps")),
 		"an AI PMC moves, hears, heals, aims, searches and makes noise as its character (%s level %d)" % [bot.character["id"], bot.character["level"]])
 	# A KORR searches faster, a VEGA's steps carry less far, a SABLE hears further (a character's real numbers).
@@ -13705,8 +13705,7 @@ func _section_pmc_breakoff() -> void:
 	far.set_physics_process(false)
 	far.state = Scav.State.IDLE
 	# The reserve dial (pending the owner): AI hits on a bot do AI_DAMAGE_TO_BOT of their damage; 1.0 = no change.
-	bot.scav_damage = 1.0   # (its own share of a scav's hit comes below)
-	# (Its armor wears with every hit and may stop a point less of the next one: the same armor for all three.)
+	# (Its armor wears with every hit and may stop a point less of the next one: the same armor for both.)
 	var armor_share := bot.health.damage_multiplier
 	var hp_before := bot.health.current
 	bot.take_hit_from(far, 20, false)
@@ -13718,13 +13717,6 @@ func _section_pmc_breakoff() -> void:
 	bot.take_hit_from(far, 20, false)
 	var half_loss := hp_before - bot.health.current
 	bot.ai_damage = was_damage
-	bot.scav_damage = PmcAI.SCAV_DAMAGE
-	hp_before = bot.health.current
-	bot.health.damage_multiplier = armor_share
-	bot.take_hit_from(far, 20, false)
-	var scav_loss := hp_before - bot.health.current
-	_check(PmcAI.SCAV_DAMAGE == 1.0 and scav_loss == full_loss or scav_loss < full_loss,
-		"a scav's hit does x%.2f of its damage to an AI PMC (%d instead of %d)" % [PmcAI.SCAV_DAMAGE, scav_loss, full_loss])
 	_check(PmcAI.AI_DAMAGE_TO_BOT == 1.0 and was_damage == 1.0 and full_loss > 0 and half_loss < full_loss,
 		"AI damage to bots: off by default (x1.0); at x0.5 a scav's hit takes %d instead of %d" % [half_loss, full_loss])
 	# Per map (0.36.15): Frontlines gets its MAP_TUNING (hidden handicap, leave after 2 broken-off fights).
@@ -13783,6 +13775,29 @@ func _section_pmc_breakoff() -> void:
 	bot.set_physics_process(true)
 	bot.health.heal(bot.health.max_health)
 	bot._set_state(Scav.State.IDLE)
+	# How good a shot it is goes by its kit (0.43.0, PmcAI.SKILL); Bloxov is the best of them, all others keep their scene's numbers.
+	var aims := {}
+	for tier: String in ["light", "kitted", "geared"]:
+		var shooter: PmcAI = null
+		while shooter == null or shooter.pmc_tier != tier or shooter.carried_gun != "ak":   # (a geared one may swap to a new gun)
+			if shooter != null:
+				shooter.free()
+			shooter = (load("res://scenes/pmc_ai.tscn") as PackedScene).instantiate() as PmcAI
+			shooter.skill_spread = 0.0
+			shooter.loadout = "ak"
+			main.add_child(shooter)
+		var traits: Dictionary = Characters.multipliers(shooter.character["state"], shooter.character["id"])
+		aims[tier] = snappedf(shooter.accuracy_far * float(traits.get("recoil", 1.0)) * float(traits.get("aim_spread", 1.0)), 0.001)
+		aims[tier + " wait"] = snappedf(shooter.burst_cooldown_min, 0.001)
+		shooter.free()
+	var best := (load("res://scenes/bloxov_ai.tscn") as PackedScene).instantiate() as PmcAI
+	main.add_child(best)
+	aims["bloxov"] = snappedf(best.accuracy_far, 0.001)
+	aims["bloxov wait"] = snappedf(best.burst_cooldown_min, 0.001)
+	best.free()
+	_check(aims["light"] < 0.5 and 0.5 < aims["kitted"] and aims["kitted"] <= aims["geared"] and aims["geared"] < aims["bloxov"]
+		and aims["light wait"] > 0.5 and 0.5 > aims["geared wait"] and aims["geared wait"] > aims["bloxov wait"],
+		"an AI PMC's skill goes by its kit, a Raider's between light and kitted, Bloxov best (%s)" % aims)
 	# Its call for help when it spots a bot, and a buddy dropped by a bot, pull in one at most between them.
 	BotFight.reset(bot)
 	FightBudget.reset(bot)
