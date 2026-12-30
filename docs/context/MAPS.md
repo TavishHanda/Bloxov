@@ -60,6 +60,8 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
 - Riptide's `stairs` meta (0.41.17): the generator notes every `ramp()` 2 m or wider that climbs more than 1 m, and every stairwell with the
   2.5 m outside its doors. `scripts/stairs.gd` reads it: AI with `keeps_off_stairs` (AI PMCs and Riptide's bosses, guards, Raiders and,
   since 0.41.57, deckhands) walk the stairs but never pick a spot to stop there; trading shots on them, they walk off firing. The other maps note none yet, so nothing changes on them.
+- Riptide's places for later enemies (0.43.1, `ARRIVAL_SPOTS`): after moving walls, floors or loot there, run `godot --headless -s
+  tools/arrival_spots.gd`, put what it prints in `gen_riptide.py`, run that again. The `riptide` smoke section checks each can be walked to.
 - Riptide's hitboxes (0.40.76) are read back out of the finished models: `python3 art_source/scripts/fit_shapes.py [model ...]` writes
   `art_source/riptide_shapes.json`, then `gen_riptide.py`, import, `nav_bake.gd`. Run it after rebuilding a model. Same rules as the
   park's (solid / open / overhead). `STRUCTURE` and `walked()` keep the gray box for walls, floors, ramps and decks: a deck or a

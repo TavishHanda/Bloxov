@@ -70,6 +70,21 @@ this is kinda insane"; damage no more than 5-10% down). No bolt to work: one sho
 - The Arclight loads a new magazine now, like the Talon, instead of pushing rounds in from the top.
 - Volt still always drops the Arclight, and his own shots are unchanged.
 
+**Riptide starts calmer**: the owner: "can we make it more spread out, 27 at the beginning is too much i think", "~21 enemies is good and make sure
+they spawn like near players still when they do (but still spread across the map to an extent and randomized)", "or maybe if not randomized please
+research the best system for this":
+- **21 enemies at the start instead of 27,** and still 34 in all. One Deckhand less at the Landing, its south end, the bow deck and the hold, one Exion
+  Trooper less in the tower and in the lab. The three bosses, their guards and the sniper are as before.
+- **13 come in later instead of 7:** 8 Deckhands, one every 65 to 85 seconds, and 5 Troopers at 2:30, 4:30, 6:30, 8:30 and 10:30.
+- **They come in near a player now,** the way Left 4 Dead, Warframe and Helldivers 2 do it. The game takes the player who has had the fewest so far (players
+  close together count as one), scores the hidden places round them and draws one of the best five. It used to be a random part of the map:
+  half came in over 228 m away, and 6 in 10 were never met.
+- **Distance is now how far they have to walk.** At least 40 m to walk to any player, and on another deck at least 25 m straight as well, so nobody
+  appears right above or below you. Never in sight, nor where you could see them a step or two on, nor in a room you were in during the last minute.
+- 200 places to come in at instead of 38, all over the map. Troopers still stay on the ship.
+- In a fight, the next one waits up to 20 seconds (a Trooper up to a minute) for a calmer moment.
+- Other maps are unchanged. Online raids need the server restarted.
+
 **Riptide is out at sea now** ("make the water in Riptide look more like an ocean", "maybe the void on like the end of the map should be extended into
 more water"):
 - The water was one flat blue sheet. Now it's dark storm sea with rolling waves, whitecaps on the crests, and foam where it washes against the quay, the ship,

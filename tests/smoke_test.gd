@@ -11238,6 +11238,74 @@ func _check_spread(map: Node, its_name: String) -> void:
 		its_name, ", ".join(closest.values().map(func(d: float) -> String: return "%.0f m" % d)), rarest])
 
 
+## Riptide's later enemies (0.43.1, owner: "27 at the beginning is too much", "~21 enemies is good", the rest near players,
+## careful with the ship's decks): ArrivalPicker.
+func _check_arrivals(world: RaidWorld, spawner: EnemySpawner) -> void:
+	var meta: Dictionary = {}
+	var map := (load("res://scenes/maps/riptide.tscn") as PackedScene).instantiate()
+	meta = map.get_meta("spawner")
+	map.free()
+	var scavs := int(meta.roamers)
+	var raiders := 0
+	for zone: Dictionary in meta.zones:
+		scavs += int(zone.scavs)
+		raiders += int(zone.raiders)
+	var others := int(meta.snipers) + (meta.bosses as Array).size() * 3
+	_check(scavs + raiders + others == 21 and int(meta.scav_budget) + int(meta.raider_budget) + others == 34
+		and raiders + (meta.raider_times as PackedFloat32Array).size() == int(meta.raider_budget),
+		"Riptide starts with 21 enemies and has 34 in all (%d, %d)" % [scavs + raiders + others, int(meta.scav_budget) + int(meta.raider_budget) + others])
+	_check(ArrivalPicker.near(Vector3.ZERO, Vector3(35, 0, 0), 40.0) and not ArrivalPicker.near(Vector3.ZERO, Vector3(41, 0, 0), 40.0)
+		and ArrivalPicker.near(Vector3.ZERO, Vector3(5, -8, 0), 40.0) and not ArrivalPicker.near(Vector3.ZERO, Vector3(30, -8, 0), 40.0),
+		"nobody comes in within 40 m on your floor, or right above or below you")
+	for i in 3:
+		await physics_frame
+	var was_running := spawner.is_physics_processing()
+	spawner.set_physics_process(false)
+	var picker := ArrivalPicker.new(spawner)
+	var lost := []
+	var from := AINav.closest(spawner, Vector3(-95, 2.5, -8))
+	for place: Array in picker._places:
+		var at: Vector3 = place[0]
+		var zone: Dictionary = place[1]
+		if picker.walk(at, from) == INF or Vector2(at.x - zone.center.x, at.z - zone.center.z).length() > float(zone.radius) + 0.5:
+			lost.append(at)
+	_check(picker._places.size() >= 150 and lost.is_empty(),
+		"Riptide's %d places for later enemies can all be walked to, each in its zone (not: %s)" % [picker._places.size(), str(lost)])
+	# One player by the landing and one down in the hold: turn about, never in sight, 40 m or more to walk, not far off.
+	var stands: Array[Vector3] = [AINav.closest(spawner, Vector3(-99.8, 2.6, -16.4)), AINav.closest(spawner, Vector3(48, -3.9, 20.3))]
+	for i in 2:
+		world.update_proxy(901 + i, [stands[i], 0.0, 0.0, 0.0, 0])
+	await physics_frame
+	var bad := []
+	var came := [0, 0]
+	var spots := {}
+	var now := 200.0
+	for n in 12:
+		var place: Array = []
+		for frame in 600:
+			now += 1.0 / 60.0
+			picker.note(now)
+			place = picker.step("scavs", now)
+			if not place.is_empty():
+				break
+		if place.is_empty():
+			bad.append("none")
+			continue
+		var at: Vector3 = place[0]
+		var walks := stands.map(func(p: Vector3) -> float: return picker.walk(at, p))
+		var whose := 0 if walks[0] < walks[1] else 1
+		came[whose] += 1
+		spots[at] = true
+		if walks.min() < 40.0 or walks.min() > ArrivalPicker.WALK_NEAR or stands.any(func(p: Vector3) -> bool: return p.distance_to(at) < ArrivalPicker.OTHER_FLOOR) \
+				or picker.seen(at, picker.views()):
+			bad.append([at, walks])
+	_check(bad.is_empty() and came == [6, 6] and spots.size() >= 6,
+		"later enemies come in hidden, 40 to 120 m to walk from a player, shared between two far apart, at different places (%s, %d places, bad: %s)" % [came, spots.size(), bad])
+	for i in 2:
+		world.forget(901 + i)
+	spawner.set_physics_process(was_running)
+
+
 func _section_riptide() -> void:
 	# Map 2 (2026-11-09): Riptide, the Leviathan and Site Zero under it, a gray box built by tools/gen_riptide.py. A
 	# solo raid can pick it in the hideout (RaidMap.MAPS); online raids stay on Frontlines for now.
@@ -11310,6 +11378,7 @@ func _section_riptide() -> void:
 		kinds[String(e.scene_file_path).get_file().get_basename()] = true
 	_check(kinds.has("deckhand") and not kinds.has("scav") and not kinds.has("raider"),
 		"Riptide's scavs are Deckhands and its Raiders Exion Troopers (%s)" % [kinds.keys()])
+	await _check_arrivals(world, spawner)
 	# 0.41.82: on the server nobody sees an AI's body, so it isn't posed there; what you hit still kneels with it.
 	if raijin_spawned != null:
 		var head := raijin_spawned.get_node("HeadShape") as CollisionShape3D
