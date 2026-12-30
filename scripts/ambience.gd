@@ -32,6 +32,8 @@ const ROOM_DB := -30.0
 const CREEK_DB := -26.0   # (0.20.10, owner: water "way too loud")
 const WATERFALL_DB := -20.0
 const RUMBLE_DB := -16.0
+## A rumble swells in over this long (s) instead of starting with a thump, so it's never taken for a shot (0.43.0).
+const RUMBLE_SWELL := 0.7
 ## Trees within WOODS_RADIUS m for the birds at full.
 const WOODS_RADIUS := 25.0
 const WOODS_FULL := 12
@@ -201,15 +203,20 @@ func _duck(delta: float) -> void:
 func _rumbles(delta: float, db: float, low_pitch: float) -> bool:
 	_rumble_left -= delta
 	if _rumble_left <= 0.0:
+		if Hearing.hushed():
+			_rumble_left = 2.0   # (someone is shooting far off: the war waits its turn, 0.43.0)
+			return false
 		_rumble_left = _dice.randf_range(25.0, 70.0)
 		var rumble := AudioStreamPlayer.new()
 		rumble.stream = RUMBLES[_dice.randi() % RUMBLES.size()]
 		rumble.bus = BUS
-		rumble.volume_db = db + _dice.randf_range(-4.0, 2.0)
+		var loud := db + _dice.randf_range(-4.0, 2.0)
+		rumble.volume_db = loud - 30.0
 		rumble.pitch_scale = _dice.randf_range(low_pitch, 1.1)
 		add_child(rumble)
 		rumble.finished.connect(rumble.queue_free)
 		rumble.play()
+		rumble.create_tween().tween_property(rumble, "volume_db", loud, RUMBLE_SWELL)
 		return true
 	return false
 

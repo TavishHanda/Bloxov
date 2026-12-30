@@ -7,9 +7,9 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.42.6 (Heads up)
-Everything the owner asked for on 2026-12-29 and 30, in one update with one server restart. Net version unchanged (80): older copies
-can still join. The server runs the AI, so online raids need the server restarted; solo raids have it in the game itself.
+## 0.43.0 (Heads up)
+The owner (2026-12-30): "we should make this update a 0.43 update". Everything asked for on 2026-12-29 and 30, in one update with
+one server restart. Net version unchanged (80): older copies can still join. The server runs the AI, so online raids need the server restarted; solo raids have it in the game itself.
 
 **Volt**, "just missing too many sniper shots from far away", and "his secondary is just insane rn, so make sure he always
 drops the jolt and is actually using the jolt":
@@ -76,6 +76,19 @@ to roofs". Looks only: no ladder moved, climbing is the same, and nothing new st
 - **The button guide has one more stop,** at the end: what a tip looks like, and TURN TIPS OFF.
 - **On for new players:** everyone new, and anyone with 10 raids or fewer. Regulars don't suddenly get them; off stays off.
 - Store rules: nothing new is sent anywhere. Which tips you've had is saved with your profile on your own device.
+
+**Far gunfire sounds like guns, and you can tell which side it's on** (the owner: far shooting "sounds like explosions ... it needs to be more
+like gunshots", and you need "to be able to tell where ... it's coming from"):
+- **The boom is gone.** Past 45 m every shot of every gun also played one shared deep boom, louder than the gun itself, so a fight
+  across the map was a row of the same explosion. Each gun was also cut to its lowest notes out there.
+- **Every gun has its own far shot now:** the Hound a hard crack with a chest behind it, the Reaper tighter and brighter, the Wasp a dry tap,
+  the Stinger a hollow pop, the Mauler a wide low clap, the Lancer a crack and then a thump. Guns of the same type share it at their own pitch.
+  Behind a building it's duller and softer, and duller again from behind you.
+- **Left and right are plainer:** far shots come from further round to their side, and there's a crack in them to place.
+- **The war is still there,** under the shots: a burst leaves a soft echo between the buildings, and the far-off rumbles swell in instead
+  of thumping and wait while someone's shooting far off.
+- Heard from as far as before, never more than four at once, and about as loud; at 50 to 70 m, where shots used to drop away, they stand out
+  more. Nothing changes within 45 m, for your own gun or for what the AI hears.
 
 **Guns' stat bars show what an attachment does**: a playtester: "if I hover over an attachment the stats of the gun disappear." The
 owner: keep them, with "a little green bar for plus when the attachment helps something" and red for what it costs. Only what's

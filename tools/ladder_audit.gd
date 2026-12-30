@@ -1,6 +1,6 @@
 extends SceneTree
 ## Checks every ladder on the maps faces the right way (0.35.27): the floor it leads up to must be on its
-## into() side (the side it leans on), not behind the climber. A hooked one (0.42.6) needs its two feet on that floor
+## into() side (the side it leans on), not behind the climber. A hooked one (0.43.0) needs its two feet on that floor
 ## and nothing in the way of its rails. Run: godot --headless -s tools/ladder_audit.gd
 
 const MAPS := ["res://scenes/maps/old_bloxov.tscn", "res://scenes/maps/riptide.tscn", "res://scenes/maps/park.tscn"]

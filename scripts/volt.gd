@@ -63,14 +63,14 @@ extends Scav
 @export var sidearm_range := 15.0
 ## His sidearm and its numbers: a Jolt (0.40.81, owner: "how does he shoot so fast at close range?"; it was a Stinger in
 ## bursts of 2-4, faster than a player can click one). One hard shot at a time.
-## 0.42.6 (owner: "i feel like his secondary is just insane rn"): six shots, then the reload every AI does, and the gun's
+## 0.43.0 (owner: "i feel like his secondary is just insane rn"): six shots, then the reload every AI does, and the gun's
 ## own falloff. It also fired twice as fast as sidearm_cooldown says (_trip counted the wait between shots twice).
 @export var sidearm := "jolt"
 @export var sidearm_damage := 30
 @export var sidearm_burst := 1
 @export var sidearm_cooldown := 0.65
 ## The pistol's first shot after a fresh sighting is rushed, as every AI's is. His rifle's isn't (first_shot_accuracy_mult
-## in his scene, 0.42.6, owner: "just missing too many sniper shots from far away"): he runs to another lookout after each
+## in his scene, 0.43.0, owner: "just missing too many sniper shots from far away"): he runs to another lookout after each
 ## shot, so every one of them counted as a fresh sighting, though he aims a full second first.
 @export var sidearm_first_shot := 0.7
 ## His rifle's head hits (the Lancer's 2x; the AI's other hits on heads only lose the helmet's share).
@@ -114,7 +114,7 @@ var sidearm_out := false
 
 func _ready() -> void:
 	super()
-	if not puppet:   # (always on his body, as his Arclight is: 0.42.6, owner)
+	if not puppet:   # (always on his body, as his Arclight is: 0.43.0, owner)
 		extra_drops = extra_drops + PackedStringArray([sidearm])
 
 

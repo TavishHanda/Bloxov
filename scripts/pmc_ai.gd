@@ -1460,7 +1460,7 @@ func _group_to_avoid(known_pos: Vector3) -> bool:
 	return threat >= GROUP_THREAT
 
 
-# ---- Against scavs (0.42.6, owner 2026-12-29: "AI Pmc should never lose to scavs") -------------------------------
+# ---- Against scavs (0.43.0, owner 2026-12-29: "AI Pmc should never lose to scavs") -------------------------------
 # Only with a scav (or a deckhand, Riptide's scavs) as its target or shooting it: players, bots, Raiders, snipers and bosses
 # get the AI PMC they always got. A scav's hit doesn't throw its aim off either (`_on_damaged`): with two or three on it, it was
 # flinching all the time, which took 40 points off its hit chance. Measured with tests/pmc_vs_scavs.gd.

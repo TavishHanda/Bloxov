@@ -27,7 +27,7 @@ const NET_HEAL := 128
 const NET_AIR := 256
 ## Reloading (0.41.3).
 const NET_RELOAD := 512
-## Which way its last hit pushed it, in eighths of a turn (three bits, 0.42.6). (0 = straight back.)
+## Which way its last hit pushed it, in eighths of a turn (three bits, 0.43.0). (0 = straight back.)
 const NET_HIT_SIDE := 11
 ## Puppet only: [arrival seconds, state] buffer, drawn RemotePlayer.INTERP_DELAY in the past like other players.
 var _net_buffer: Array = []
@@ -124,7 +124,7 @@ func _physics_process(delta: float) -> void:
 				_chatter("idle")
 			_mutter_left = _mutter_dice.randf_range(20.0, 50.0)
 	# Crouched only while hiding at low cover (holding, or patching up there); up again to peek or move.
-	# (0.42.6: or down on a knee for a moment because it was hit.)
+	# (0.43.0: or down on a knee for a moment because it was hit.)
 	_tick_answers(delta)
 	_crouched = (_cover_low and state == State.ENGAGE and _cover_phase in [Cover.HOLDING, Cover.HEALING]) or _ducks_from_hit()
 
@@ -164,7 +164,7 @@ func _physics_process(delta: float) -> void:
 	# Chased you too far from its area: give up and head back (it won't re-spot you for a few seconds unless shot).
 	_home_return_left -= delta
 	_wary_left -= delta
-	# (0.42.6: not in the middle of being shot at, _stand_ground_left: it stands and fights there first.)
+	# (0.43.0: not in the middle of being shot at, _stand_ground_left: it stands and fights there first.)
 	if stays_home and _stand_ground_left <= 0.0 and state in [State.ALERT, State.ENGAGE, State.INVESTIGATE] and not _near_home(global_position):
 		_cover_phase = Cover.NONE
 		_hold_fire()
@@ -301,7 +301,7 @@ func _process(delta: float) -> void:
 	_lunge_left -= delta
 	# Visible jolt when hit: the body snaps back and settles. Bash: leans back to wind up, then lunges.
 	# (The model faces -Z, so a positive X rotation tips it backward and a negative one forward.)
-	# (0.42.6: away from the shot, whichever side it came from; it always tipped backward.)
+	# (0.43.0: away from the shot, whichever side it came from; it always tipped backward.)
 	var rock := HIT_ROCK * maxf(_flinch_left - (flinch_time - HIT_ROCK_TIME), 0.0) / HIT_ROCK_TIME
 	var tilt := rock * _hit_side.x
 	var healing := _net_flags & NET_HEAL != 0 if puppet else is_healing()
@@ -472,7 +472,7 @@ func _take_hit(source_position: Vector3) -> void:
 		_alert(_shot_guess(source_position), startle_reaction_time)
 
 
-## The jolt you see on every hit, from any distance (0.42.6): the flash, and the chest and head snapping away from the shot
+## The jolt you see on every hit, from any distance (0.43.0): the flash, and the chest and head snapping away from the shot
 ## as other players' do (BodyPose.flinch), on top of the whole body rocking that way (`_process`).
 const HIT_ROCK := 0.34
 const HIT_ROCK_TIME := 0.3

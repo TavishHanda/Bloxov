@@ -64,7 +64,7 @@ Phases so far: 0.5 guns, 0.6 scavs, 0.7 multiplayer (to 0.7.11), 0.8 HUD & inven
   `_count_bullet`), "Grenades" (`Grenade._tell_ai` -> `notice_grenade`, `grenade_reaction`, `grenade_freeze`, `_dodge_grenade`)
   and "A sniper on its perch" (`perch_ducks`, `_duck_on_perch`, reusing the cover phases). Smoke sections `ai_reload`,
   `ai_grenades`. **Update 2** (0.41.4): `circles` (Ace), `stand_off` (Orbit), `BloxovAI._come_out`; section `boss_styles`.
-  **Under fire** (0.42.6, owner 2026-12-29; not a phase): what a hit makes an AI do, `scav_hits.gd` (`hit_style` per scene: scared, trained, boss, PMC,
+  **Under fire** (0.43.0, owner 2026-12-29; not a phase): what a hit makes an AI do, `scav_hits.gd` (`hit_style` per scene: scared, trained, boss, PMC,
   perch, own; `_answer_the_hit`, `_answering`), the jolt in `scav.gd` (`_show_hit`, `NET_HIT_SIDE`). Measure with `tests/hit_react_report.gd`; section `hit_answers`.
   **Update 3** (0.41.5): `notices_bodies`, `_find_body`; section `ai_bodies`. The AI is locked again (aim and bursts only).
   **One at a time** (0.41.34, owner 2026-12-24; not a phase): `scripts/push_turns.gd` (one enemy at a time may chase, rush or go
@@ -97,7 +97,7 @@ Phases so far: 0.5 guns, 0.6 scavs, 0.7 multiplayer (to 0.7.11), 0.8 HUD & inven
   into the sun's shadow map, fed by `RemotePlayer.capture` with no delay (`follow`). So a new pose or action for other players' bodies
   shows in your shadow by itself. Its legs follow `Player.step_phase()` (`BodyPose.walk_phase`). `assets/own_shadow.gdshader` slides the
   upper body along the sunlight past the first-person gun, or the gun goes dark whenever the sun is behind you. Smoke section `own_shadow`.
-  **What attachments do, on the gun's bars** (0.42.6, a playtester 2026-12-29; not a phase): `scripts/gun_stat_bars.gd` has seven bars (owner:
+  **What attachments do, on the gun's bars** (0.43.0, a playtester 2026-12-29; not a phase): `scripts/gun_stat_bars.gd` has seven bars (owner:
   no more than that), one for every stat an attachment changes but zoom and noise; a new kind of attachment stat needs one too (`amounts`, `scores`, and `LOWER` when less is better; smoke
   section `stat_bars` fails without it). `LootUI.preview_gun` picks the gun (last pointed at, else equipped first), `show_fitted` is taking
   one off, `_say_change` keeps the result up after it goes on or comes off. Looks only: nothing here changes a gun.

@@ -1,7 +1,7 @@
 class_name GunStatBars
 extends HBoxContainer
 ## A gun's stats as bars in the inventory's details area (0.15.12, owner OK'd), so guns can be compared without firing
-## them. Seven bars (0.42.6, owner: "too many bars", so no QUIET, ZOOM or FIRE RATE: the line above has the rpm, and a
+## them. Seven bars (0.43.0, owner: "too many bars", so no QUIET, ZOOM or FIRE RATE: the line above has the rpm, and a
 ## change to zoom or noise is words beside the title, put_words). Longer is always better for you: a longer RELOAD bar is
 ## a quicker reload.
 ## Two ways to show one: a gun as it is (show_gun: what its attachments add up to against the bare gun), or a change

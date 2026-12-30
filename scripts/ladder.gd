@@ -14,7 +14,7 @@ extends Area3D
 		if is_inside_tree():
 			_build()
 @export var width := 0.6
-## What it's made of (0.42.6, owner: "make some ladders metal where it makes sense"): the wooden ones lean in barns,
+## What it's made of (0.43.0, owner: "make some ladders metal where it makes sense"): the wooden ones lean in barns,
 ## cabins and on the lake's jetties; steel goes up walls, roofs, the ship and the quay; pool steel is bright and clean.
 enum Stuff { WOOD, STEEL, POOL }
 @export var made_of := Stuff.WOOD:
@@ -22,7 +22,7 @@ enum Stuff { WOOD, STEEL, POOL }
 		made_of = value
 		if is_inside_tree():
 			_build()
-## Its rails go on up past the top, curve over and come down on the floor there, like a real roof ladder's (0.42.6,
+## Its rails go on up past the top, curve over and come down on the floor there, like a real roof ladder's (0.43.0,
 ## owner: "the J hook at the top where it makes sense, like to roofs"). Not where it comes up through a hatch. Metal
 ## only. Looks only: nothing to bump into and nothing that stops a shot, the same as the rest of the ladder.
 @export var hooked := false:
@@ -155,7 +155,7 @@ func _bar(tool: SurfaceTool, pos: Vector3, size: Vector3) -> void:
 	tool.append_from(box, 0, Transform3D(Basis.IDENTITY, pos))
 
 
-## A metal ladder (0.42.6), one mesh with one material like the wooden one, whatever it's painted.
+## A metal ladder (0.43.0), one mesh with one material like the wooden one, whatever it's painted.
 func _metal_look() -> Mesh:
 	if _metal == null:
 		_metal = StandardMaterial3D.new()

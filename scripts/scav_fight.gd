@@ -1612,7 +1612,7 @@ func _fire_at_target(dist: float) -> void:
 	# The bullet's path starts inside the scav's own body (excluded), not the gun barrel: with someone right
 	# in its face, a ray from the barrel tip would start past them and miss. Chest height normally; from the
 	# eyes when the chest's line is blocked (over a hill crest, a windowsill), since the eyes are what saw them.
-	# (0.42.6: from a knee, that much lower.)
+	# (0.43.0: from a knee, that much lower.)
 	var space := get_world_3d().direct_space_state
 	var knee := Vector3(0, KNEE_DROP * _crouch_amount, 0)
 	var chest_from := global_position + Vector3(0, 1.3, 0) - knee

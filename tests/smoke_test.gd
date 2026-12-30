@@ -191,7 +191,7 @@ func _reset() -> void:
 		player.health.heal(player.health.max_health)
 		gun._bloom = 0.0
 		gun._flinch_spread = 0.0
-	# (0.42.6: every section plays in the same raid, and they had grown past its 10 minutes: it ended before the extract checks)
+	# (0.43.0: every section plays in the same raid, and they had grown past its 10 minutes: it ended before the extract checks)
 	var raid := main.get_node_or_null("Raid") if main != null and is_instance_valid(main) else null
 	if raid != null and raid.result == "":
 		raid.time_left = raid.raid_time
@@ -688,7 +688,7 @@ func _section_scav_hit() -> void:
 	player.health.heal(player.health.max_health)
 
 
-## 0.42.6 (owner: "when they get shot, they need to do something", at any distance and whatever they were doing).
+## 0.43.0 (owner: "when they get shot, they need to do something", at any distance and whatever they were doing).
 func _section_hit_answers() -> void:
 	player.teleport_to(START_SPOT)
 	var spot := START_SPOT + Vector3(0, 0, 14)
@@ -1436,7 +1436,7 @@ func _section_ladder() -> void:
 	# (0.41.14) One mesh to draw, not one for every rung, and shared by ladders of a size.
 	_check(ladder._look().get_surface_count() == 1 and ladder._look() == ladder._look()
 		and is_equal_approx(ladder._look().get_aabb().size.y, ladder.height + 0.6), "a ladder is drawn as one piece")
-	# (0.42.6) The metal ones too, hook and all: up past the top, over, and down onto the floor in there.
+	# (0.43.0) The metal ones too, hook and all: up past the top, over, and down onto the floor in there.
 	var metal := (load("res://scenes/ladder.tscn") as PackedScene).instantiate() as Ladder
 	metal.made_of = Ladder.Stuff.STEEL
 	metal.hooked = true
@@ -2799,7 +2799,7 @@ func _section_attachments() -> void:
 
 
 func _section_stat_bars() -> void:
-	# What an attachment does shows on the gun's stat bars (0.42.6, a playtester: hovering one made the gun's stats
+	# What an attachment does shows on the gun's stat bars (0.43.0, a playtester: hovering one made the gun's stats
 	# disappear). Every gun with everything that fits it, against what the gun in your hands really gets.
 	var stat := func(name: String) -> int: return GunStatBars.STATS.find(name)
 	var real := func(stack: ItemStack) -> Dictionary:
@@ -5373,7 +5373,7 @@ func _section_hideout() -> void:
 		and hideout.screen._info_detail.text.contains("damage") and hideout.screen._info_detail.text.contains("rpm")
 		and hideout.screen._info_desc.text == ItemDB.description("ak"),
 		"hovering a gun at the trader shows what it is before you buy it (%s)" % hideout.screen._info_detail.text)
-	# An attachment there shows what it would do to your own gun (0.42.6).
+	# An attachment there shows what it would do to your own gun (0.43.0).
 	hideout._preview("red_dot", 1)
 	_check(hideout.screen._stat_bars.showing() and hideout.screen._info_label.text.begins_with("Red Dot on "),
 		"an attachment at the trader shows on your gun (%s)" % hideout.screen._info_label.text)
@@ -10967,7 +10967,7 @@ func _section_riptide() -> void:
 		"Riptide's loot spots are tagged by place (%s unknown)" % [unknown.map(func(c: Node) -> String: return c.name)])
 	var ladders := map.find_child("Ladders", true, false)
 	_check(ladders != null and ladders.get_child_count() >= 12, "Riptide has its ladders (boats, bow, tower, tube...)")
-	# (0.42.6, owner: metal "where it makes sense", the J hook "like to roofs")
+	# (0.43.0, owner: metal "where it makes sense", the J hook "like to roofs")
 	_check(ladders.get_children().all(func(l: Ladder) -> bool:
 		return l.made_of == Ladder.Stuff.STEEL and (l.hooked or l.get_meta("place") != "Roof")), "Riptide's ladders are steel, and the ones up to roofs have hooked tops")
 	map.free()
@@ -13745,7 +13745,7 @@ func _section_pmc_breakoff() -> void:
 	tuned_root.free()
 	bot.health.heal(bot.health.max_health)
 	bot._set_state(Scav.State.IDLE)
-	# Against scavs (0.42.6): a scav's hit doesn't throw its aim off and it waits less between bursts, never firing faster than a
+	# Against scavs (0.43.0): a scav's hit doesn't throw its aim off and it waits less between bursts, never firing faster than a
 	# player with that gun; a Raider's or a player's hit, and fighting a Raider, are as before.
 	var tough := _spawn(RAIDER_SCENE, center + Vector3(6, 0, -30)) as Scav
 	tough.set_physics_process(false)
@@ -14621,7 +14621,7 @@ func _section_spotting() -> void:
 	victim._wander_time = 99.0
 	victim._wander_dir = Vector3.ZERO
 	victim.shot_damage = 0
-	victim.hit_style = Scav.HitStyle.OWN   # (it may duck first and hold its fire, 0.42.6: that isn't what this checks)
+	victim.hit_style = Scav.HitStyle.OWN   # (it may duck first and hold its fire, 0.43.0: that isn't what this checks)
 	var shots := [0]
 	victim.fired.connect(func(_end: Vector3) -> void: shots[0] += 1)
 	await physics_frame
@@ -15559,7 +15559,7 @@ func _section_volt() -> void:
 		and volt.extra_drops[0] == "storm_cell" and Array(volt.extra_drops) == ["storm_cell", "jolt"] and volt.armor == "armor_heavy" and volt.helmet == "helmet_good"
 		and volt.net_kind == 7 and NetRaid.ENEMY_SCENES[7].resource_path == "res://scenes/boss_volt.tscn",
 		"Volt: 360 health, Heavy Armor and a Combat Helmet, 75 a shot (head 2x), a second's aim, always drops the Arclight, the Storm Cell and his Jolt")
-	# 0.42.6 (owner: "just missing too many sniper shots from far away"): the shot after a move isn't a rushed one.
+	# 0.43.0 (owner: "just missing too many sniper shots from far away"): the shot after a move isn't a rushed one.
 	_check(volt.first_shot_accuracy_mult == 1.0, "Volt's rifle shots aren't rushed ones after he moves")
 	# (owner, 2026-12-22: the Assault Armor and Helmet come only off Raijin, whatever else is on the maps)
 	var assault_in: Array[String] = []
@@ -15740,7 +15740,7 @@ func _section_volt() -> void:
 	_check(volt.sidearm_out and volt.carried_gun == "jolt" and volt.burst_size == 1 and volt.going_to != null
 		and volt.glint_strength(player.camera.global_position) == 0.0,
 		"someone close: out comes his pistol (no glint) and he backs off to the far side")
-	# 0.42.6 (owner: "his secondary is just insane"): it fired twice as fast as it should on the move and never ran dry.
+	# 0.43.0 (owner: "his secondary is just insane"): it fired twice as fast as it should on the move and never ran dry.
 	player.health.heal(player.health.max_health)
 	volt.shot_damage = 0   # (the pistol brought its own)
 	volt.fight_speed = 0.0   # (held here, still on his way somewhere, so he goes on firing)
@@ -17377,7 +17377,7 @@ func _section_sound() -> void:
 		return (GunSounds.VARIANTS[k][v] as AudioStream).get_length() <= far_lens[k])), "far shots are no longer than before the remake")
 	_check(GunSounds.shot_for("ak", 5.0, GunSounds.Place.OUTDOOR, Hearing.Block.NONE, false) == GunSounds.DEFAULT_SHOT
 		and GunSounds.shot_for("ak", 30.0, GunSounds.Place.OUTDOOR, Hearing.Block.NONE, false) == GunSounds.VARIANTS["default"]["mid"]
-		and GunSounds.shot_for("ak", 80.0, GunSounds.Place.OUTDOOR, Hearing.Block.NONE, false) == GunSounds.VARIANTS["default"]["far"]
+		and GunSounds.shot_for("ak", 80.0, GunSounds.Place.OUTDOOR, Hearing.Block.NONE, false) == GunSounds.VARIANTS["default"]["field"]
 		and GunSounds.shot_for("ak", 5.0, GunSounds.Place.ROOM, Hearing.Block.NONE, false) == GunSounds.VARIANTS["default"]["room"]
 		and GunSounds.shot_for("ak", 30.0, GunSounds.Place.ROOM, Hearing.Block.NONE, false) == GunSounds.VARIANTS["default"]["room_far"],
 		"a shot changes with distance and indoors, and up close it is today's sound (0.30.0)")
@@ -17394,7 +17394,9 @@ func _section_sound() -> void:
 		and GunSounds.shot_for("ak", 5.0, GunSounds.Place.OUTDOOR, Hearing.Block.NONE, true)
 			== GunSounds.VARIANTS["default"]["behind"]
 		and GunSounds.shot_for("ak", 80.0, GunSounds.Place.OUTDOOR, Hearing.Block.NONE, true)
-			== GunSounds.VARIANTS["default"]["far"]
+			== GunSounds.VARIANTS["default"]["field_behind"]
+		and GunSounds.shot_for("ak", 80.0, GunSounds.Place.ROOM, Hearing.Block.WALL, true)
+			== GunSounds.VARIANTS["default"]["field_wall"]
 		and GunSounds.shot_for("ak", 5.0, GunSounds.Place.ROOM, Hearing.Block.NONE, true)
 			== GunSounds.VARIANTS["default"]["room"]
 		and GunSounds.shot_for("ak", 5.0, GunSounds.Place.ROOM, Hearing.Block.WALL, false)
@@ -17417,7 +17419,28 @@ func _section_sound() -> void:
 						var variant := GunSounds.shot_for(id, d, place, block, behind) as AudioStreamWAV
 						complete = complete and variant != null and variant.data.size() > 0
 	_check(complete, "every gun has a shot at every distance, indoors and out, through every blocker, with no missing files")
-	# 0.20.1, hearing where things are: a far shot rolls in as a boom too, a sound behind a wall is muffled, a bullet
+	# Far gunfire (0.43.0, owner: far shots sounded like explosions, and you couldn't tell from where). A full-auto burst
+	# keeps its rhythm: four far shots may sound at once, so an automatic's far file is no longer than four of its shots.
+	_check([["ak", "default"], ["reaper", "reaper"], ["smg", "wasp"], ["hornet", "wasp"]].all(func(g: Array) -> bool:
+		return ["field", "field_behind", "field_wall"].all(func(v: String) -> bool:
+			return (GunSounds.VARIANTS[g[1]][v] as AudioStream).get_length() <= 4.0 * 60.0 / float(ItemDB.item(g[0])["rpm"]) + 0.001)),
+		"a far burst of an automatic loses no shots to the four-at-once limit")
+	_check(GunSounds.far_db(60.0) < GunSounds.far_db(100.0) and GunSounds.far_db(100.0) < GunSounds.far_db(150.0)
+		and linear_to_db(6.0 / 60.0) + GunSounds.far_db(60.0) > linear_to_db(6.0 / 100.0) + GunSounds.far_db(100.0)
+		and linear_to_db(6.0 / 100.0) + GunSounds.far_db(100.0) > linear_to_db(6.0 / 150.0) + GunSounds.far_db(150.0),
+		"a far shot still gets quieter with distance")
+	var ears := player.camera
+	var round_to := func(side: float, up: float, ahead: float) -> Vector3:
+		return ears.global_transform.affine_inverse() * Hearing.widened(ears, ears.global_transform * Vector3(side, up, -ahead))
+	var w_front: Vector3 = round_to.call(0.0, 0.0, 100.0)
+	var w_side: Vector3 = round_to.call(-100.0, 0.0, 0.0)
+	var w_right: Vector3 = round_to.call(30.0, 8.0, 90.0)
+	var w_back: Vector3 = round_to.call(30.0, 0.0, -90.0)
+	_check(w_front.distance_to(Vector3(0, 0, -100)) < 0.1 and w_side.distance_to(Vector3(-100, 0, 0)) < 0.1
+		and w_right.x > 40.0 and w_right.z < 0.0 and absf(w_right.y - 8.0) < 0.01 and w_back.x > 40.0 and w_back.z > 0.0
+		and absf(w_right.length() - Vector3(30, 8, -90).length()) < 0.1,
+		"a far shot comes from further round to its own side: never the wrong side, nearer or farther")
+	# 0.20.1, hearing where things are: a far fight echoes too (0.43.0), a sound behind a wall is muffled, a bullet
 	# passing close snaps past, and there's an echo under a roof.
 	var sounds := func() -> Array: return main.get_children().filter(func(n: Node) -> bool: return n is AudioStreamPlayer3D)
 	var ear := player.camera.global_position
@@ -17426,14 +17449,24 @@ func _section_sound() -> void:
 	# (0.39.24) sounds left over from earlier sections can still be playing on a slow runner (46 on Windows CI): this
 	# checks the boom and the snap, not the crowd limit (that has its own check above), so count from an empty mix.
 	Effects._playing = 0
+	Hearing._roll_next = 0
 	Hearing.gunshot(main, ear + Vector3(0, 0, 120), ear + Vector3(1, 0, -50), -4.0)
 	Effects._playing += crowd
 	var added: Array = sounds.call().slice(before)
-	_check(added.size() == 2 and added.any(func(a: AudioStreamPlayer3D) -> bool: return a.stream == Hearing.DISTANT_SHOT)
+	_check(added.size() == 2 and added.any(func(a: AudioStreamPlayer3D) -> bool: return a.stream in Hearing.FAR_ROLLS)
 		and added.any(func(a: AudioStreamPlayer3D) -> bool: return a.stream in Hearing.SNAPS),
-		"a far shot rolls in as a boom, and it snaps past when it flies by your head (0.20.1)%s" % (""
+		"a far shot leaves an echo, and it snaps past when it flies by your head (0.20.1)%s" % (""
 		if added.size() == 2 else " [%d added, %d playing before, listener %s]" % [added.size(), crowd,
 		Hearing.listener(main) == player.camera]))
+	before = sounds.call().size()
+	Hearing.gunshot(main, ear + Vector3(0, 0, 120), ear + Vector3(60, 0, 120), -4.0)
+	_check(sounds.call().size() == before and Hearing.hushed(), "...one echo at a time, and the war's rumbles wait (0.43.0)")
+	Effects.shot_at(main, GunSounds.VARIANTS["default"]["field"], ear + Vector3(100, 0, 0), -4.0, 1.0, 6.0)
+	Effects.shot_at(main, GunSounds.VARIANTS["default"]["mid"], ear + Vector3(30, 0, 0), -4.0, 1.0, 6.0)
+	var shots: Array = sounds.call().slice(before)
+	_check(shots.size() == 2 and shots[0].attenuation_filter_db == 0.0 and shots[0].volume_db > 0.0
+		and shots[1].attenuation_filter_db < -20.0 and is_equal_approx(shots[1].volume_db, -4.0),
+		"a far shot keeps its crack on the desktop too; one within 50 m plays as it always did (0.43.0)")
 	before = sounds.call().size()
 	Hearing.gunshot(main, ear + Vector3(0, 0, 20), ear + Vector3(30, 0, 20), -4.0)
 	_check(sounds.call().size() == before, "...a near shot that goes elsewhere adds nothing (today's shot only)")
@@ -18367,7 +18400,7 @@ func _section_sound_polish() -> void:
 	_check(WorldSounds.ITEMS["trauma_kit"] != WorldSounds.ITEMS["medkit"], "the trauma kit has its own use sound")
 	_check(WorldSounds.IMPACTS[BoxMap.SURFACE_WATER] != WorldSounds.IMPACTS[BoxMap.SURFACE_GROUND], "bullets into water splash")
 	_check(GunSounds.shot("reaper") != GunSounds.shot("ak") and GunSounds.base_key("reaper") == "reaper"
-		and GunSounds.shot_for("reaper", 80.0, GunSounds.Place.OUTDOOR, Hearing.Block.NONE, false) == GunSounds.VARIANTS["reaper"]["far"],
+		and GunSounds.shot_for("reaper", 80.0, GunSounds.Place.OUTDOOR, Hearing.Block.NONE, false) == GunSounds.VARIANTS["reaper"]["field"],
 		"the Reaper has its own shot, near and far")
 	_check(not Knife.SWING_SOUNDS.has(preload("res://audio/swing.wav")) and Knife.STAB_SOUND != Gun.HIT_SOUND,
 		"the knife has its own swing and stab")

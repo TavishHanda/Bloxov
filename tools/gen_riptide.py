@@ -397,7 +397,7 @@ def container(x, y, z, along="x", colour="container_a", high=1, kind=None, lengt
 
 def ladder(x, y, z, yaw, height, place, hook=True, drop=0.0):
     """A ladder's foot at (x, y, z); it leans toward -Z of its yaw (yaw 0 leans north, 90 west, -90 east, 180 south).
-    All of the port's are steel (0.42.6), their rails curving over onto the roof, deck or quay (`hook`, coming down on a
+    All of the port's are steel (0.43.0), their rails curving over onto the roof, deck or quay (`hook`, coming down on a
     floor `drop` lower), but not where one comes up through a hatch."""
     ladders.append((x, y, z, yaw, height, place, hook, drop))
 

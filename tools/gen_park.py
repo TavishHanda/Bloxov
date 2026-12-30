@@ -383,7 +383,7 @@ def room(u0, u1, v0, v1, y, h, colour="wall", n=(), s=(), w=(), e=(), floor=None
 
 
 def ladder(u, y, v, yaw, height, place, made="steel", hook=True):
-    """(0.42.6) `made`: "wood" (the lake's jetties), "steel" or "pool" (scripts/ladder.gd). `hook`: a metal one's rails
+    """(0.43.0) `made`: "wood" (the lake's jetties), "steel" or "pool" (scripts/ladder.gd). `hook`: a metal one's rails
     curve over onto the floor it leads to; not where it comes up through a hatch."""
     x, z = G(u, v)
     ladders.append((x, y, z, yaw, height, place, ("wood", "steel", "pool").index(made), hook and made != "wood"))

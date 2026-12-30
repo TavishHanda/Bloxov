@@ -59,7 +59,7 @@ standing rules) and you're caught up. Where this file and the code disagree, the
   `raid_end_screen.gd`, `game_settings.gd`.
 - **Sound:** `gun_sounds.gd` (per-gun shot streams and the near/mid/far/room/floor/behind choice), `effects.gd`
   `sound()`/`sound_at()`/`shot_at()` (2D/3D playback, the 40-sound cap), `hearing.gd` (what is in the way: wall, floor,
-  door, whole pane or opening; distant boom, snap, indoor flag, bus helpers, and the fight/step duck timers),
+  door, whole pane or opening; a far fight's echo, snap, indoor flag, bus helpers, and the fight/step duck timers),
   `surfaces.gd` (footsteps by surface; someone else's close step dips the ambience), `world_sounds.gd`, `ambience.gd`
   (raid wind/woods/water with the fight duck, and the hideout's steady bunker beds), `ui_sounds.gd`. Buses live in
   `default_bus_layout.tres` and are never added at runtime (web loses Master); `game_settings.gd` owns the bus volumes.

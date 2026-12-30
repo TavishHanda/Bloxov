@@ -32,7 +32,7 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
 - Enemy navigation: `scripts/nav_baker.gd` bakes the walkable area at raid start from nodes in the `nav_source`
   group (CSG boxes + world-layer box colliders). New solid map pieces must be under `Level`/`Loot` (or in that group).
 - Ladders (0.35.27): the origin is the foot, it leans on what's at -Z (`into()`), the climber is at +Z. After adding or moving one, run `godot --headless -s tools/ladder_audit.gd` (the floor it leads to must be on the side it leans on; the barn's was backwards until 0.35.27).
-  What it's made of and its top (0.42.6) are set in the generators' `ladder()`: wood (the default, Frontlines), steel or pool steel, and `hook` for
+  What it's made of and its top (0.43.0) are set in the generators' `ladder()`: wood (the default, Frontlines), steel or pool steel, and `hook` for
   rails that curve over onto a roof, deck or quay (`hook_drop` if the floor there is lower). No hook where it comes up through a hatch.
   Looks only (`ladder.gd` `_metal_look()`, texture `art_source/scripts/make_ladder.py`); the audit checks the hook fits.
 - Riptide's models (art pass from 0.35.31; plan: the "Riptide art plan" doc): `tools/gen_riptide.py` wraps boxes in

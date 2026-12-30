@@ -360,7 +360,7 @@ func _show_details(stack: ItemStack) -> void:
 		_detail_desc.text = ""
 		_bars.clear()
 		return
-	# (0.42.6) an attachment shows what it would change on your gun
+	# (0.43.0) an attachment shows what it would change on your gun
 	var part := ItemDB.kind(stack.id) == "attachment"
 	var gun: ItemStack = hideout.screen.preview_gun(stack.id) if part else null
 	_detail_name.text = (hideout.screen.part_title(stack.id, gun) if part else stack.title()) + ("  x%d" % stack.count if stack.count > 1 else "")

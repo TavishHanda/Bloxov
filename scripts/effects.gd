@@ -178,13 +178,13 @@ static func sound(world: Node, stream: AudioStream, volume_db := 0.0, pitch_jitt
 	audio.play()
 
 
-static func sound_at(world: Node, stream: AudioStream, pos: Vector3, volume_db := 0.0, pitch_jitter := 0.08, pitch := 1.0, unit_size := 6.0, max_distance := 0.0, bus := &"", muffle := true, delay := 0.0, rng: RandomNumberGenerator = null) -> void:
+static func sound_at(world: Node, stream: AudioStream, pos: Vector3, volume_db := 0.0, pitch_jitter := 0.08, pitch := 1.0, unit_size := 6.0, max_distance := 0.0, bus := &"", muffle := true, delay := 0.0, rng: RandomNumberGenerator = null) -> AudioStreamPlayer3D:
 	if world == null:
-		return  # the game server has no scene to show it in
+		return null  # the game server has no scene to show it in
 	var camera := Hearing.listener(world)
 	# Too much at once (0.20.7, for the web and phones): past MAX_SOUNDS playing, far-off sounds are skipped.
 	if _playing >= MAX_SOUNDS and camera and camera.global_position.distance_to(pos) > CROWDED_SKIP_BEYOND:
-		return
+		return null
 	var audio := AudioStreamPlayer3D.new()
 	audio.stream = stream
 	audio.volume_db = volume_db
@@ -211,12 +211,23 @@ static func sound_at(world: Node, stream: AudioStream, pos: Vector3, volume_db :
 				audio.play())
 	else:
 		audio.play()
+	return audio
 
 
 ## A gunshot at `pos` (0.30.1): its distance, room, floor and wall colour are baked into `stream`, so the runtime muffle
 ## stays off (the web build cannot run bus filters, and desktop and web should sound the same).
+## A far one (0.43.0) also comes from further round to its side, so left and right are plain, and without the engine's
+## own dulling with distance: only the desktop build did that, and it took off the crack that says "gun" and "there".
 static func shot_at(world: Node, stream: AudioStream, pos: Vector3, volume_db: float, pitch: float, unit_size: float, delay := 0.0) -> void:
-	sound_at(world, stream, pos, volume_db, 0.06, pitch, unit_size, 0.0, &"", Hearing.RUNTIME_MUFFLE, delay)
+	var camera := Hearing.listener(world)
+	var far := camera.global_position.distance_to(pos) if camera else 0.0
+	if far <= GunSounds.BAND_FAR:
+		sound_at(world, stream, pos, volume_db, 0.06, pitch, unit_size, 0.0, &"", Hearing.RUNTIME_MUFFLE, delay)
+		return
+	var audio := sound_at(world, stream, Hearing.widened(camera, pos), volume_db + GunSounds.far_db(far), 0.04,
+		lerpf(1.0, pitch, GunSounds.FAR_PITCH), unit_size, 0.0, &"", Hearing.RUNTIME_MUFFLE, delay)
+	if audio != null:
+		audio.attenuation_filter_db = 0.0
 
 
 static func _cube_particles(color: Color, size: float, amount: int) -> CPUParticles3D:
