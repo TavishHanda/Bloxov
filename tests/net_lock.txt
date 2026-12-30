@@ -1,6 +1,6 @@
-81
+82
 rpc 725ee97244b2
-scripts/item_db.gd 4282feb78138
+scripts/item_db.gd 7d5863b5a8dc
 scripts/online_profile.gd e78ca04dc907
 scripts/net_guard.gd 84f55060d44c
 scripts/net_accounts.gd 0e0cbae0fc2e
