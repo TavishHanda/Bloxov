@@ -45,8 +45,10 @@ func show_parts(built: Array) -> void:
 				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	model.rotation.y = turn
 	view.add_child(model)
+	draw_hidden()
 
 
 func _process(_delta: float) -> void:
+	_count_hidden()
 	if model != null and is_visible_in_tree():
 		model.rotation.y = turn

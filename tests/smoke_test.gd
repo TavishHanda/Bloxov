@@ -19,7 +19,7 @@ extends SceneTree
 const SECTIONS: Array[String] = [
 	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "hit_answers", "senses", "spotting", "close_range", "lost_close", "fog_sight", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "ai_stares", "hud", "touch", "free_cam", "own_shadow", "comfort", "pings",
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "map_holes", "through_walls", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
-	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "tips", "training", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
+	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "browser_start", "tutorial", "tips", "training", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "pvp_body", "server_ring", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
 	"sound", "sound_polish", "netlock", "mapmodels", "web_packs", "web_engine", "visit_steps", "draw_calls", "raid_prep",
 ]
@@ -5839,6 +5839,59 @@ func _section_tutorial() -> void:
 		"and which quest you finished or are nearest to (%s, %s)" % [done_line, RaidEndScreen.goals_text()])
 	Profile.tutorial = saved_tutorial
 	Profile.save_profile()
+
+
+## (Browser start, 2026-12-30) Behind the hideout nothing draws that nobody sees, the menu's freed notice isn't kept, the
+## MENU hint is redrawn only when it changes, and F3's report counts freezes.
+func _section_browser_start() -> void:
+	var step := int(Profile.tutorial["step"])
+	Profile.tutorial["step"] = Tutorial.DONE
+	var opened_was := MenuHint.opened
+	MenuHint.opened = false
+	var world: HideoutWorld = (load("res://scenes/hideout_world.tscn") as PackedScene).instantiate()
+	root.add_child(world)
+	await _frames(12)
+	if world.menu_open():   # (a new player's character pick opens it)
+		world.close_menu()
+	MenuHint.opened = false
+	await _frames(40)
+	var views := world.menu.find_children("*", "TextureRect", true, false).filter(func(n: Node) -> bool: return n is CharacterPreview)
+	var drawing := func() -> int:
+		return views.filter(func(v: CharacterPreview) -> bool: return v.view.render_target_update_mode != SubViewport.UPDATE_DISABLED).size()
+	_check(views.size() >= 4 and drawing.call() == 0, "walking round: none of the menu's %d character pictures draws (%d do)" % [views.size(), drawing.call()])
+	_check(world.menu._tab_notice == null or is_instance_valid(world.menu._tab_notice), "the menu keeps no freed tab notice")
+	var redraws := [0]
+	world._menu_button.draw.connect(func() -> void: redraws[0] += 1)
+	await _frames(96)   # (one whole nudge)
+	_check(redraws[0] >= 1 and redraws[0] <= 4, "the MENU hint is redrawn only as its cap moves (%d times in 96 frames)" % redraws[0])
+	world.open_menu()
+	await _frames(20)
+	var doll: CharacterPreview = world.menu.screen._doll_view
+	_check(doll.is_visible_in_tree() and doll.view.render_target_update_mode != SubViewport.UPDATE_DISABLED, "the menu open: your character draws")
+	world.close_menu()
+	await _frames(40)
+	_check(drawing.call() == 0, "closed again: it stops")
+	redraws[0] = 0
+	await _frames(96)
+	_check(redraws[0] == 0, "the menu has been opened: the hint holds still")
+	var report: StartReport = world.get_node("StartReport")
+	StartReport.freezes.clear()
+	StartReport.count = 0
+	StartReport.total_ms = 0.0
+	for ms: float in [16.0, 250.0, 1200.0, 130.0, 101.0, 400.0, 300.0]:
+		StartReport.note(ms, 12.0, ms > 1000.0)
+	_check(StartReport.count == 6 and StartReport.freezes.size() == 5 and StartReport.freezes[0]["ms"] == 1200.0 and StartReport.freezes[0]["menu"],
+		"F3's report keeps the longest freezes")
+	_check(report.text().contains("1.2 s long, 12 s in, menu open") and report.text().contains("nothing is sent"), "F3's report says them")
+	_check(StartReport.is_software("ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device), SwiftShader driver)")
+		and not StartReport.is_software("ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Ti Direct3D11 vs_5_0 ps_5_0, D3D11)"), "F3's report knows drawing without a graphics chip")
+	StartReport.freezes.clear()
+	StartReport.count = 0
+	StartReport.total_ms = 0.0
+	world.queue_free()
+	MenuHint.opened = opened_was
+	Profile.tutorial["step"] = step
+	await _frames(3)
 
 
 ## Tips for new players (Tips): the raid's when their moment comes, the hideout's after it, one switch for all of them.

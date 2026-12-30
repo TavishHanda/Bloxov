@@ -8,7 +8,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
 ## 0.42.6 (Heads up)
-Everything the owner asked for on 2026-12-29, in one update with one server restart. Net version unchanged (80): older copies
+Everything the owner asked for on 2026-12-29 and 30, in one update with one server restart. Net version unchanged (80): older copies
 can still join. The server runs the AI, so online raids need the server restarted; solo raids have it in the game itself.
 
 **Volt**, "just missing too many sniper shots from far away", and "his secondary is just insane rn, so make sure he always
@@ -76,6 +76,15 @@ to roofs". Looks only: no ladder moved, climbing is the same, and nothing new st
 - **The button guide has one more stop,** at the end: what a tip looks like, and TURN TIPS OFF.
 - **On for new players:** everyone new, and anyone with 10 raids or fewer. Regulars don't suddenly get them; off stays off.
 - Store rules: nothing new is sent anywhere. Which tips you've had is saved with your profile on your own device.
+
+**Quicker start in the browser**: a playtester (2026-12-30, Opera, a fast computer): "When I launch the game on my browser, it lags
+and dies until i opened my inventory and it went back to normal."
+- **The hideout draws less.** The menu's four character pictures (yours, CHARACTERS, the truck, Ming's box) were drawn again every frame
+  behind the hideout, menu open or not. Now only while you can see them. Without a graphics chip a frame takes half as long.
+- **The MENU hint and the tutorial's arrow** are redrawn only when they change, not every frame.
+- **First visits load quicker (web engine).** The last 26 shaders that were waited for one by one before the hideout shows are built side
+  by side. Everyone downloads the engine (7 MB) once more.
+- **F3 in the hideout** shows the browser, the graphics chip, the load times and the longest freezes, for a screenshot. Nothing is sent.
 
 ## 0.42.5 (Evened out)
 The owner (2026-12-29) on two character skills: KORR's Hip Fire is "too much", "make it ~20% fully maxed", and "nerf VEGA

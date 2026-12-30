@@ -37,6 +37,9 @@ use: `https://docs.godotengine.org/en/4.7/`. Most of the code already followed t
 - Draw calls cost most: share materials, merge parts, hide what's far. A material's first use stops the game while its shader
   compiles, so never change a material's features (transparency and so on) in a raid; make the variant up front
   (`scripts/shader_warm.gd`).
+- A SubViewport on `UPDATE_WHEN_PARENT_VISIBLE` draws every frame even inside a hidden menu: the "parent" is the game's window. Turn it
+  off (`UPDATE_DISABLED`) while it can't be seen, as `CharacterPreview` does. A `_draw` with polygons redrawn every frame makes new
+  buffers every frame: call `queue_redraw` only when it looks different.
 - Never set `scaling_3d_scale` below 1 on the web (stalls every Windows browser).
 
 ## Input

@@ -117,6 +117,7 @@ func _ready() -> void:
 	LoadingScreen.curtain(self)   # (0.30.8: over the first frames, until it's drawing smoothly)
 	Music.play(&"hideout")
 	add_child(StartupTimes.new())   # (0.40.11: the raid's progress in the corner while it gets ready)
+	add_child(StartReport.new(self))   # (F3: what this browser made of the start)
 	add_child(preload("res://scripts/tree_prebuild.gd").new())   # (the raid's trees, a bit each frame; 0.29.8)
 	var level: Node3D = LEVEL.instantiate()
 	level.name = "Level"

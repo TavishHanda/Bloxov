@@ -36,6 +36,7 @@ var world: HideoutWorld
 var _card: CoachCard
 var _skip: Button
 var _marker: Control
+var _marker_seen := []   # what it was last drawn for
 ## The offer: a dark screen under the card, so a click anywhere else doesn't start the walking.
 var _offer: Control
 var _at := 0
@@ -238,7 +239,11 @@ func _process(_delta: float) -> void:
 	if world.menu_open():
 		_card.position.y = _marker.size.y - _card.size.y - 40.0
 	_marker.visible = _offer == null and not world.menu_open() and not world.in_range()
-	_marker.queue_redraw()
+	# (only when you've moved or turned, or the card changed: as in MenuHint)
+	var seen := [world.walker.camera.global_transform, _at, _card.position.y, _card.size.y, _marker.size]
+	if seen != _marker_seen:
+		_marker_seen = seen
+		_marker.queue_redraw()
 
 
 func _is_done(id: String) -> bool:
