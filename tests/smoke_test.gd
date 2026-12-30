@@ -13488,17 +13488,21 @@ func _section_pmc_breakoff() -> void:
 	far.state = Scav.State.IDLE
 	# The reserve dial (pending the owner): AI hits on a bot do AI_DAMAGE_TO_BOT of their damage; 1.0 = no change.
 	bot.scav_damage = 1.0   # (its own share of a scav's hit comes below)
+	# (Its armor wears with every hit and may stop a point less of the next one: the same armor for all three.)
+	var armor_share := bot.health.damage_multiplier
 	var hp_before := bot.health.current
 	bot.take_hit_from(far, 20, false)
 	var full_loss := hp_before - bot.health.current
 	var was_damage := bot.ai_damage
 	bot.ai_damage = 0.5
 	hp_before = bot.health.current
+	bot.health.damage_multiplier = armor_share
 	bot.take_hit_from(far, 20, false)
 	var half_loss := hp_before - bot.health.current
 	bot.ai_damage = was_damage
 	bot.scav_damage = PmcAI.SCAV_DAMAGE
 	hp_before = bot.health.current
+	bot.health.damage_multiplier = armor_share
 	bot.take_hit_from(far, 20, false)
 	var scav_loss := hp_before - bot.health.current
 	_check(PmcAI.SCAV_DAMAGE == 1.0 and scav_loss == full_loss or scav_loss < full_loss,
