@@ -1,5 +1,6 @@
 """The Hound: one picture for the whole gun, painted by paintkit.py. The same node names, places, sight line, muzzle,
 grip and magazine as make_gun.py's hound() had, so attachments, reloads, hands and aiming need no change.
+(The other guns: guns.py.)
 Run: python3 art_source/scripts/gun_kit/hound.py   -> assets/models/guns/hound.glb, then import, tools/gen_layered.gd and
 tools/gen_shader_warm.gd (both with a real renderer). Needs gcc once (tracer.c, the corner shadows)."""
 import math

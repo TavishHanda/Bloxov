@@ -46,43 +46,23 @@ def checker(pitch=3, amount=0.9, border=3, seed=13):
     return paint
 
 
-def cloth(weave=0.5, folds=1.4, seed=17, fold=14):
-    """Woven cloth: a faint weave, soft creases."""
+def rail(pitch=3):
+    """An optics rail: slots across it, every so many texels."""
     def paint(t):
-        s = np.where((t.iu + t.iv) % 2 == 0, 0.5, -0.5) * weave * 0.6
-        s += (smooth(t.iu * 1.0, t.iv * 2.2, fold, seed) - 0.5) * folds * 1.5
-        s += (smooth(t.iu * 2.0, t.iv * 0.7, fold * 0.6, seed + 1) - 0.5) * folds * 0.7
-        return s
+        across = abs(t.n[2]) < 0.5
+        return np.where(across & (t.iu % pitch == 0), -1.6, 0.0)
     return paint
 
 
-def leather(seed=21):
-    def paint(t):
-        s = (smooth(t.iu, t.iv, 4, seed) - 0.5) * 1.3 + (smooth(t.iu, t.iv, 13, seed + 1) - 0.5) * 1.4
-        return s - np.where(h(t.iu, t.iv, seed + 2) > 0.95, 0.8, 0.0)
-    return paint
-
-
-def chipped(under, share=0.10, seed=31, size=5, rust=None):
-    """Paint worn through at the edges and in a few chips: `under` = the colour below (rust: a ring of it round the chip)."""
-    base = brushed(0.5, 0.995, seed + 9)
-    u, r = rgb(under), rgb(rust) if rust else None
+def rusty(seed=61):
+    """Bare sheet metal gone rusty in patches."""
+    base = grit(0.5, 0.02, seed + 3, 5)
+    dark, mid = rgb("6b3218"), rgb("8a3f1f")
 
     def paint(t):
-        s = base(t)
-        lump = smooth(t.iu, t.iv, size, seed) * 0.6 + smooth(t.iu, t.iv, 2.1, seed + 1) * 0.4
-        near = np.clip(1.0 - t.ed / 5.0, 0, 1) * np.clip(t.open * 1.3 - 0.35, 0, 1)
-        k = lump + near * 0.33
-        chip = k > 1.0 - share * 2.2
-        col = np.broadcast_to(u, t.iu.shape + (3,)).copy()
-        col = np.where((h(t.iu, t.iv, seed + 3) > 0.6)[..., None], (col * 0.82).astype(np.uint8), col)
-        where = chip
-        if r is not None:
-            ring = (k > 1.0 - share * 3.6) & ~chip
-            col = np.where(ring[..., None], r, col)
-            where = chip | (ring & (h(t.iu, t.iv, seed + 4) > 0.25))
-        t.over = (col.astype(np.uint8), where)
-        return s
+        lump = smooth(t.iu, t.iv, 4, seed) * 0.6 + smooth(t.iu, t.iv, 1.6, seed + 1) * 0.4
+        t.over = (np.where((lump > 0.74)[..., None], mid, dark).astype(np.uint8), lump > 0.68)
+        return base(t)
     return paint
 
 
@@ -100,9 +80,28 @@ GUN = {
     "grip": Mat(["260c0a", "3a1410", "521d15", "6c2a1c", "883a26", "a55335", "c27a50"], 2.7, checker(), edge=1.1, rough=0.58, up=0.2),
     "hole": Mat(["08090b", "0d0f12", "14161a"], 0.6, None, edge=0, rough=0.95),
     "dot": Mat(["b8b4a6", "e2dccb", "f2eee2"], 1, None, edge=0, ao=0.5, rough=0.8),
-    "cloth_olive": Mat(["1f2215", "2e331f", "40472b", "545c38", "6b7449", "87905f"], 2.6, cloth(0.7, 1.5), edge=0.7, rough=1.0),
-    "cloth_red": Mat(["3a100d", "571914", "78231b", "992f25", "b84a38", "cf7358"], 2.8, cloth(0.6, 1.3, 19), edge=0.6, rough=1.0),
-    "leather": Mat(["1f110a", "311b10", "462818", "5e3721", "794b2f", "966343", "b08259"], 2.8, leather(), edge=1.2, rough=0.75),
-    "cord": Mat(["4a3f2c", "665840", "857555", "a3936e", "bfb08a"], 2.4, cloth(1.4, 0.6, 23), edge=0.5, rough=1.0),
     "brass": Mat(["4b3413", "6c4d1c", "8f6a28", "b08a3a", "cda95a", "e6cd8c"], 3.0, brushed(0.5, 0.98, 51), edge=0.9, rough=0.42, metal=0.6),
+    "black": Mat(["0b0c0e", "131417", "1b1c1f", "25272b", "33363b", "484c52", "666b71"], 2.2, grit(0.16, 0.002, 71, 8), edge=1.1, ao=1.2, grain=0.05, rough=0.72, metal=0.15, up=0.35),
+    "stipple": Mat(["0b0c0e", "131417", "1b1c1f", "25272b", "33363b", "484c52", "666b71"], 2.3, checker(3, 0.8, 1, 73), edge=0.9, ao=1.5, grain=0.2, rough=0.95, up=0.3),
+    "rail": Mat(["0b0c0e", "131417", "1b1c1f", "25272b", "33363b", "484c52", "666b71"], 2.6, rail(), edge=0.8, ao=1.2, grain=0.1, rough=0.75, metal=0.15, up=0.4),
+    "gunmetal": Mat(["111214", "1a1c1f", "25282c", "31353a", "42474d", "5f656b", "8d9397", "b9bcbb"], 2.8, brushed(0.14, 0.9985), edge=1.1, ao=1.7,
+                    grain=0.15, rough=0.66, metal=0.3, bare=(0.5, 0.6), up=0.35),
+    "grey": Mat(["202327", "2d3136", "3d4247", "4b5057", "5b6168", "71777d", "8f959a"], 2.8, grit(0.25, 0.006, 75, 7), edge=1.1, ao=1.7, grain=0.15,
+                rough=0.66, metal=0.25, bare=(0.5, 0.5), up=0.35),
+    "slide": Mat(["33383d", "454b52", "5a6168", "6f767d", "848b91", "9aa1a6", "bcc1c2"], 2.9, brushed(0.16, 0.9985, 77), edge=1.2, ao=2.0, grain=0.15,
+                 rough=0.55, metal=0.35, bare=(0.45, 0.6), up=0.35),
+    "tan": Mat(["4f4430", "655739", "7c6a48", "8b784f", "9a855c", "ad9a70", "c4b38c"], 3.7, grit(0.25, 0.008, 79, 7), edge=1.0, ao=2.4, grain=0.2,
+               rough=0.85, up=0.3),
+    "tan_grip": Mat(["4f4430", "655739", "7c6a48", "8b784f", "9a855c", "ad9a70", "c4b38c"], 2.8, checker(3, 0.8, 1, 81), edge=1.0, ao=2.2, grain=0.2,
+                    rough=0.95, up=0.3),
+    "olive": Mat(["2a2f18", "3d4228", "4c522f", "5b6236", "6c7443", "7d8450", "979d6a"], 2.9, grit(0.25, 0.008, 83, 7), edge=1.0, ao=2.2, grain=0.2,
+                 rough=0.85, up=0.3),
+    "olive_grip": Mat(["2a2f18", "3d4228", "4c522f", "5b6236", "6c7443", "7d8450", "979d6a"], 2.2, checker(3, 0.8, 1, 85), edge=1.0, ao=2.0, grain=0.2,
+                      rough=0.95, up=0.3),
+    "wood": Mat(["2f1d10", "422a18", "58381f", "6e4628", "80552e", "965f34", "b07a45", "c99a5e"], 3.7, grain(0.8, 6, 87), edge=1.2, ao=2.4, rough=0.72,
+                up=0.2),
+    "worn": Mat(["23262a", "31353a", "3e4349", "4b5057", "5d636a", "757b82", "9aa1a6"], 3.0, rusty(), edge=1.2, ao=2.0, grain=0.25, rough=0.8,
+                metal=0.2, bare=(0.55, 0.45), up=0.3),
+    "shell": Mat(["5e1f1a", "7c2a22", "963228", "b03a2e", "c4564a", "d98070"], 2.8, None, edge=0.8, ao=1.8, grain=0.2, rough=0.6, up=0.3),
+    "volt": Mat(["7a5c10", "a8801a", "c89c1f", "e8b923", "f2cf52", "f8e08a"], 2.8, grit(0.2, 0.004, 89, 7), edge=0.8, ao=1.8, grain=0.15, rough=0.6, up=0.25),
 }
