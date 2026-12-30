@@ -36,6 +36,7 @@ const RUN := 1.25
 ## In a fight it uses the spots within this walk (m) of where it is; a walk that takes longer than TRIP_LIMIT ends where it stands.
 const NEAR := 16.0
 const TRIP_LIMIT := 14.0
+const REST_LOD := 45.0
 
 var lookouts := PackedVector3Array()
 ## Which way each lookout looks out.
@@ -86,6 +87,17 @@ func take_nest(looks: PackedVector3Array, look_ways: PackedVector3Array, hidden:
 func _ready() -> void:
 	super()
 	fired.connect(func(_end: Vector3) -> void: _shots_seen += 1)
+
+
+## Calm and away from the edge it can see next to nobody, so it takes the far AIs' slow tick (Scav._lod_skip) from REST_LOD m on
+## and not only past its 120 m of sight, which is the whole park: that made each cost as much as an AI in front of you.
+func _far_from_players() -> bool:
+	if _at_lookout or lookouts.is_empty() or _spot > 0.0:
+		return super()
+	for node in RaidScope.nodes(self, &"player"):
+		if (node as Node3D).global_position.distance_squared_to(global_position) < REST_LOD * REST_LOD:
+			return false
+	return true
 
 
 # --- Calm ---
