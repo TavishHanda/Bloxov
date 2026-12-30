@@ -1388,8 +1388,9 @@ func _alert(known_pos: Vector3, reaction := -1.0) -> void:
 ## A hit from a scav, Raider, sniper or Bon does `ai_damage` of its damage (0.36.13; 0.36.15: per map).
 func take_hit_from(attacker: Node3D, amount: int, head: bool) -> void:
 	var ai := attacker as Scav
-	if ai != null and not ai.counts_as_pmc() and ai_damage != 1.0:
-		amount = maxi(1, roundi(amount * ai_damage))
+	var share := minf(ai_damage, scav_damage) if _is_scav(ai) else ai_damage
+	if ai != null and not ai.counts_as_pmc() and share != 1.0:
+		amount = maxi(1, roundi(amount * share))
 	super(attacker, amount, head)
 
 
@@ -1410,7 +1411,12 @@ func _on_damaged(amount: int, source_position: Vector3) -> void:
 			if state == State.ENGAGE:
 				_last_seen = _shot_guess(source_position)   # (where the shot came from: it watches that way from cover)
 	_hit_now = true
+	var flinch_was := _flinch_left
+	var fire_was := _fire_timer
 	super(amount, source_position)
+	if _is_scav(_hit_by) and not _target is Player:
+		_flinch_left = flinch_was   # (a scav's hit doesn't throw its aim off, "Against scavs"; fighting a player it still does)
+		_fire_timer = fire_was
 	_hit_now = false
 
 
@@ -1452,6 +1458,31 @@ func _group_to_avoid(known_pos: Vector3) -> bool:
 			return false   # (they're onto it already: it's a fight)
 		threat += threat_of(other)
 	return threat >= GROUP_THREAT
+
+
+# ---- Against scavs (0.42.6, owner 2026-12-29: "AI Pmc should never lose to scavs") -------------------------------
+# Only with a scav (or a deckhand, Riptide's scavs) as its target or shooting it: players, bots, Raiders, snipers and bosses
+# get the AI PMC they always got. A scav's hit doesn't throw its aim off either (`_on_damaged`): with two or three on it, it was
+# flinching all the time, which took 40 points off its hit chance. Measured with tests/pmc_vs_scavs.gd.
+
+## Between two bursts at a scav it waits only this long (it was 0.5-0.75 s), but it never fires faster than a player with
+## the same gun can (its ItemDB "rpm").
+const SCAV_PAUSE := 0.25
+## The most of a scav's damage it takes, on every map (Frontlines' own share for all AI, MAP_TUNING, is 0.6). 1.0 = no change.
+const SCAV_DAMAGE := 1.0
+var scav_damage := SCAV_DAMAGE
+
+
+static func _is_scav(who: Variant) -> bool:   # (any type: it may be gone already)
+	return is_instance_valid(who) and who is Scav and (who as Scav).net_kind in [0, 4]
+
+
+## The wait after a burst at a scav it sees.
+func _update_shooting(delta: float, dist: float, suppressing := false) -> void:
+	var wait := _fire_timer
+	super(delta, dist, suppressing)
+	if _fire_timer > wait and _shots_left <= 0 and _reload_left <= 0.0 and not suppressing and _is_scav(_target):
+		_fire_timer = minf(_fire_timer, maxf(SCAV_PAUSE, 60.0 / float(ItemDB.ITEMS.get(carried_gun, {}).get("rpm", 60.0))))
 
 
 # ---- Steering around other AI (0.36.5-0.36.9, back in 0.36.14 on top of the fighting) ----------------------------

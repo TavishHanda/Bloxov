@@ -44,6 +44,17 @@ walking up a ramp while getting shot at and he just wasnt shooting back":
 - For tests: `tests/hit_react_report.gd` (what every kind does when hit, by distance and by what it was doing), smoke section
   `hit_answers`.
 
+**AI PMCs against scavs**: "AI Pmc should never lose to scavs, i see them losing all the time". Only AI PMCs change, and only
+against scavs (and deckhands, Riptide's):
+- **Why they lost:** every hit from a scav spoiled their aim for 0.8 s. One scav rarely managed it; two or three kept it up all
+  the time, while the AI PMC stood in the open trading shots and reloading.
+- **A scav's hit no longer throws off their aim** or holds up their next shot. A player's, Raider's or boss's still does.
+- **They wait 0.25 s between bursts at a scav** (0.5 to 0.75 s before), never firing faster than a player with that gun could.
+- Test fights on all three maps, AI PMC killed: by one scav 5% -> 0% (0 of 165), by two 30% -> 8%, by three 46% -> 30%, by four
+  54% -> 41%.
+- Unchanged: scavs, how AI PMCs fight players, other AI PMCs, Raiders, snipers and bosses, and their health, aim and damage.
+- For tests: `tests/pmc_vs_scavs.gd`. The smoke test's raid clock is refilled between sections (its 10 minutes had run out).
+
 **Metal ladders**: "make some ladders metal where it makes sense and then have the J hook at the top where it makes sense like
 to roofs". Looks only: no ladder moved, climbing is the same, and nothing new stops people or shots.
 - **81 of the 86 ladders are metal.** All 56 on Riptide and 15 in the park are worn grey steel, and the park's 10 pool ladders are

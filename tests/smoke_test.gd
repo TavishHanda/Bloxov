@@ -191,6 +191,10 @@ func _reset() -> void:
 		player.health.heal(player.health.max_health)
 		gun._bloom = 0.0
 		gun._flinch_spread = 0.0
+	# (0.42.6: every section plays in the same raid, and they had grown past its 10 minutes: it ended before the extract checks)
+	var raid := main.get_node_or_null("Raid") if main != null and is_instance_valid(main) else null
+	if raid != null and raid.result == "":
+		raid.time_left = raid.raid_time
 	for item in get_nodes_in_group(GroundItem.GROUP):   # (what the last section dropped)
 		item.queue_free()
 	await physics_frame
@@ -13430,6 +13434,7 @@ func _section_pmc_breakoff() -> void:
 	far.set_physics_process(false)
 	far.state = Scav.State.IDLE
 	# The reserve dial (pending the owner): AI hits on a bot do AI_DAMAGE_TO_BOT of their damage; 1.0 = no change.
+	bot.scav_damage = 1.0   # (its own share of a scav's hit comes below)
 	var hp_before := bot.health.current
 	bot.take_hit_from(far, 20, false)
 	var full_loss := hp_before - bot.health.current
@@ -13439,6 +13444,12 @@ func _section_pmc_breakoff() -> void:
 	bot.take_hit_from(far, 20, false)
 	var half_loss := hp_before - bot.health.current
 	bot.ai_damage = was_damage
+	bot.scav_damage = PmcAI.SCAV_DAMAGE
+	hp_before = bot.health.current
+	bot.take_hit_from(far, 20, false)
+	var scav_loss := hp_before - bot.health.current
+	_check(PmcAI.SCAV_DAMAGE == 1.0 and scav_loss == full_loss or scav_loss < full_loss,
+		"a scav's hit does x%.2f of its damage to an AI PMC (%d instead of %d)" % [PmcAI.SCAV_DAMAGE, scav_loss, full_loss])
 	_check(PmcAI.AI_DAMAGE_TO_BOT == 1.0 and was_damage == 1.0 and full_loss > 0 and half_loss < full_loss,
 		"AI damage to bots: off by default (x1.0); at x0.5 a scav's hit takes %d instead of %d" % [half_loss, full_loss])
 	# Per map (0.36.15): Frontlines gets its MAP_TUNING (hidden handicap, leave after 2 broken-off fights).
@@ -13457,6 +13468,44 @@ func _section_pmc_breakoff() -> void:
 		"Frontlines bots get their own tuning (x%.2f damage, leave after %d breaks); Riptide's are untouched" % [fl_damage, fl_breaks])
 	probe.free()
 	tuned_root.free()
+	bot.health.heal(bot.health.max_health)
+	bot._set_state(Scav.State.IDLE)
+	# Against scavs (0.42.6): a scav's hit doesn't throw its aim off and it waits less between bursts, never firing faster than a
+	# player with that gun; a Raider's or a player's hit, and fighting a Raider, are as before.
+	var tough := _spawn(RAIDER_SCENE, center + Vector3(6, 0, -30)) as Scav
+	tough.set_physics_process(false)
+	bot.set_physics_process(false)
+	var shaken := {}
+	for by: String in ["scav", "raider", "player"]:
+		bot._target = tough if by == "raider" else far
+		bot._flinch_left = 0.0
+		if by == "player":
+			bot.health.take_damage(1, center)
+		else:
+			bot.take_hit_from(tough if by == "raider" else far, 1, false)
+		shaken[by] = bot._flinch_left > 0.0
+	_check(not shaken["scav"] and shaken["raider"] and shaken["player"], "a scav's hit doesn't spoil an AI PMC's aim, a Raider's or a player's does (%s)" % shaken)
+	var gun_was := bot.carried_gun
+	var waits := {}
+	for gun: String in ["ak", "shotgun"]:
+		bot.carried_gun = gun
+		for foe: Scav in [far, tough]:
+			bot._target = foe
+			bot._flinch_left = 0.0
+			bot._prep_left = 0.0
+			bot._reload_left = 0.0
+			bot._mag_left = 5
+			bot._shots_left = 1
+			bot._fire_timer = 0.0
+			bot._update_shooting(0.016, 10.0)
+			waits[gun + (" scav" if foe == far else " raider")] = snappedf(bot._fire_timer, 0.01)
+	bot.carried_gun = gun_was
+	_check(waits["ak scav"] == PmcAI.SCAV_PAUSE and waits["ak raider"] >= bot.burst_cooldown_min - 0.01,
+		"it waits %.2f s between bursts at a scav, %.2f s at a Raider" % [waits["ak scav"], waits["ak raider"]])
+	_check(waits["shotgun scav"] >= minf(60.0 / float(ItemDB.ITEMS["shotgun"]["rpm"]), bot.burst_cooldown_min) - 0.01,
+		"with a Mauler no faster than its pump lets a player (%.2f s)" % waits["shotgun scav"])
+	tough.free()
+	bot.set_physics_process(true)
 	bot.health.heal(bot.health.max_health)
 	bot._set_state(Scav.State.IDLE)
 	# Its call for help when it spots a bot, and a buddy dropped by a bot, pull in one at most between them.
@@ -14296,6 +14345,7 @@ func _section_spotting() -> void:
 	victim._wander_time = 99.0
 	victim._wander_dir = Vector3.ZERO
 	victim.shot_damage = 0
+	victim.hit_style = Scav.HitStyle.OWN   # (it may duck first and hold its fire, 0.42.7: that isn't what this checks)
 	var shots := [0]
 	victim.fired.connect(func(_end: Vector3) -> void: shots[0] += 1)
 	await physics_frame
