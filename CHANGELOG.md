@@ -8,11 +8,15 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
 ## 0.43.1 (No more flashbangs)
-The owner (2026-12-30): "GOGO FIX IT" (the grenades), then "Use 240 and 320" (the bosses). Net version unchanged (80): older copies can still join. The
+The owner (2026-12-30): "GOGO FIX IT" (the grenades), then "Use 240 and 320" (the bosses) and "reduce the knockback
+from like getting hit by like 50%". Net version unchanged (80): older copies can still join. The
 server runs the bosses, so online raids need it restarted; solo raids have it in the game itself.
 
 **Volt and Raijin have less health.** Volt 240 (360 before), Raijin 320 (400). Raijin still has the most of any boss; Volt now has a little less than Bon's 250.
 Their armor, damage and heals are the same.
+
+**Half the knockback when you're hit.** The push, the kick to your aim and the camera shake are each half of what they were, from shots, blasts and melee hits.
+Damage is the same, and so is how much a hit loosens your next shots and how long a melee hit stops you aiming. AI are pushed as before.
 
 **Grenades no longer light up the whole screen** ("when grenades explode theres like a flashbang like visual bug", "a weird texture bug on the whole screen",
 "a split second thing"):

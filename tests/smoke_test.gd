@@ -491,6 +491,10 @@ func _section_recoil() -> void:
 	player.health.take_damage(25, player.global_position + Vector3(5, 0, 0))
 	await process_frame
 	_check(gun.current_spread() > spread_before + 0.5 and player.recoil.rotation.length() > 0.01, "getting shot flinches your aim")
+	var moving := player.velocity
+	player._on_damaged(25, player.global_position + Vector3(0, 0, -5))
+	_check(is_equal_approx((player.velocity - moving).length(), 1.25), "and pushes you, half as hard as it did (0.43.1: %.2f m/s)" % (player.velocity - moving).length())
+	player.velocity = moving
 	player.health.heal(player.health.max_health)
 	await create_timer(1.5).timeout
 
@@ -15302,7 +15306,7 @@ func _section_melee() -> void:
 			break
 	_check(bashed and hp - player.health.current == scav.melee_damage, "a scav bashes you up close (-%d hp)" % (hp - player.health.current))
 	_check(gun._aim_block_left > 0.0 and not gun.wants_aim(), "the bash knocks you out of aiming for a moment")
-	_check(player.velocity.length() > 3.0, "the bash shoves you back (%.1f m/s)" % player.velocity.length())
+	_check(player.velocity.length() > 3.0 and player.velocity.length() < 5.0, "the bash shoves you back, half as hard as it did (%.1f m/s)" % player.velocity.length())
 	scav.queue_free()
 	var raider := _spawn(RAIDER_SCENE, player.global_position + Vector3(0, 0, 30)) as Scav
 	_check(raider.melee_damage > scav.melee_damage and raider.melee_cooldown < scav.melee_cooldown, "Raiders bash harder and faster")
