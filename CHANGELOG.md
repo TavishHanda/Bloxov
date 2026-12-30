@@ -12,6 +12,12 @@ The owner (2026-12-30): "GOGO FIX IT" (the grenades), then "Use 240 and 320" (th
 from like getting hit by like 50%". Net version unchanged (80): older copies can still join. The
 server runs the bosses, so online raids need it restarted; solo raids have it in the game itself.
 
+**Sell what's in a Ming box right there** ("on the boxes, when you open them, can you give an option to like take ... but then also sell?"):
+- **SELL, with its price, next to TAKE IT.** It sells that very item for what the trader who buys it pays: guns and gear 60% of their worth, valuables all of it.
+  Something like it already in your stash is never touched (a worn gun of the same kind stays; one bolt comes off the pile, not the pile).
+- **You can't sell by accident:** SELL starts working half a second after it comes up, and Space, Enter and Escape still take the item.
+- The same in PvP, once the server's stash with the item in it has arrived. No server change.
+
 **Volt and Raijin have less health.** Volt 240 (360 before), Raijin 320 (400). Raijin still has the most of any boss; Volt now has a little less than Bon's 250.
 Their armor, damage and heals are the same.
 

@@ -5829,6 +5829,7 @@ func _section_hideout() -> void:
 	_check(hideout.box_opening._words.visible and hideout.box_opening._name.text == ItemDB.display_name(won), "then it shows what was inside")
 	(hideout.box_opening.find_child("TakeButton", true, false) as Button).pressed.emit()
 	_check(not hideout.box_opening.busy(), "TAKE IT closes the box")
+	_sell_from_box(hideout)
 	won = hideout.open_box("loot_box")
 	_check(won != "" and ItemDB.kind(won) == "valuable" and not ItemDB.item(won).get("special", false), "a Ming loot box gives a valuable")
 	_check(Profile.stash.stacks.all(func(s: ItemStack) -> bool: return s.id != won or not s.found), "a gambled valuable isn't found in raid")
@@ -5885,6 +5886,72 @@ func _section_hideout() -> void:
 	await _stash_tools(hideout)
 	hideout.queue_free()
 	await process_frame
+
+
+## SELL on the box screen (owner: "an option to like take ... but then also sell").
+func _sell_from_box(hideout: Node) -> void:
+	var opening: BoxOpening = hideout.box_opening
+	var sell := opening.find_child("SellButton", true, false) as Button
+	# (how a player gets there: the item is out, and SELL has been up for a moment)
+	var out := func(shown := BoxOpening.SELL_FROM) -> void:
+		opening._process(BoxOpening.SKIP_FROM + 0.01)
+		opening.skip()
+		opening._process(BoxOpening.RISE_AT + 0.001)
+		opening._process(shown)
+	# A worn gun of the same kind stays; the one from the box goes, for the trader's price on the button.
+	var worn := ItemStack.new("ak")
+	worn.durability = 200
+	Profile.stash.place(_spot_for(Profile.stash, worn))
+	var guns: int = Profile.stash.count_of("ak")
+	var money := Profile.money
+	var earned := int(Profile.stats["earned"])
+	var price := Traders.sell_price(ItemStack.new("ak"))
+	_check(hideout._give_box_item("gun_box", "ak") and Profile.stash.count_of("ak") == guns + 1, "(a Hound out of a Gun Box)")
+	var new_gun: ItemStack = hideout._box_stack()
+	out.call(0.01)
+	_check(opening._words.visible and sell.visible and sell.disabled and sell.text == "SELL " + ItemDB.money(price),
+		"SELL shows the trader's price, and a press the moment it comes up does nothing (%s)" % sell.text)
+	opening._press_sell()
+	_check(opening.busy() and Profile.money == money, "...so clicking fast through a box can't sell it")
+	opening._process(BoxOpening.SELL_FROM)
+	_check(not sell.disabled, "SELL works half a second later")
+	sell.pressed.emit()
+	sell.pressed.emit()
+	opening.sell_pressed.emit()
+	_check(not opening.busy() and Profile.money == money + price and int(Profile.stats["earned"]) == earned + price
+		and Profile.stash.count_of("ak") == guns and not Profile.stash.stacks.has(new_gun) and Profile.stash.stacks.has(worn),
+		"SELL sells the gun from the box once, however often it's pressed, and leaves the worn one")
+	# Scrap piles up: one leaves the pile.
+	while Profile.stash.take("scrap", 100) > 0:
+		pass
+	Profile.stash.add("scrap", 1)
+	money = Profile.money
+	hideout._give_box_item("loot_box", "scrap")
+	_check(Profile.stash.count_of("scrap") == 2, "(the scrap from the box went on the pile)")
+	out.call()
+	sell.pressed.emit()
+	_check(Profile.stash.count_of("scrap") == 1 and Profile.money == money + Traders.sell_price(ItemStack.new("scrap")),
+		"SELL takes one off a pile, not the pile")
+	Profile.stash.take("scrap", 1)
+	# The keys that skip always take it.
+	for action in ["ui_accept", "ui_cancel"]:
+		money = Profile.money
+		hideout._give_box_item("gun_box", "ak")
+		out.call()
+		var key := InputEventAction.new()
+		key.action = action
+		key.pressed = true
+		opening._input(key)
+		_check(not opening.busy() and Profile.money == money and Profile.stash.count_of("ak") == guns + 1, "%s takes the item, never sells it" % action)
+		Profile.stash.remove(hideout._box_stack())
+	Profile.stash.remove(worn)
+	# Everything any box can give has a buyer; NINE's files don't.
+	var sellable := true
+	for box: String in Traders.BOXES:
+		for rarity: String in Traders.BOXES[box]["tiers"]:
+			for id: String in Traders.box_items(box, rarity):
+				sellable = sellable and BoxOpening.sell_price(id) > 0
+	_check(sellable and BoxOpening.sell_price("nine_file_1") == 0, "everything in Ming's boxes can be sold, and what no trader buys can't")
 
 
 func _section_tutorial() -> void:
@@ -7636,6 +7703,113 @@ func _section_net() -> void:
 	_check(not Network.main.is_online(), "solo raids stay offline")
 
 
+## SELL on Ming's boxes in PvP: the real hideout, signed in to a server, sells what the server rolled.
+func _pvp_sell_from_box() -> void:
+	var was := Network.main
+	var save_was := Profile.online_save
+	Profile.load_profile()
+	var solo_file := FileAccess.get_file_as_string(Profile.PATH)
+	GameSettings.pvp_stash_forced = true
+	var server := _net_peer("BoxServer")
+	var c := _net_peer("BoxC")
+	var start := OnlineProfile.fresh()
+	start["money"] = 900000
+	start["stash_size"] = [OnlineProfile.STASH_WIDTH, 50]
+	server.start_server(19099)
+	server.use_stash(FakeStash.new())
+	Network.main = c
+	Profile.online_save = c.save_online
+	Profile.use_online(OnlineProfile.fresh())
+	var hideout = (load("res://scenes/hideout.tscn") as PackedScene).instantiate()
+	root.add_child(hideout)
+	await process_frame
+	var opening: BoxOpening = hideout.box_opening
+	var sell := opening.find_child("SellButton", true, false) as Button
+	opening.set_process(false)   # (its clock is moved by hand)
+	c.go_online("localhost:19099", "Boxer")
+	c.account("sign_up", {"username": "boxer_1", "password": "long password 1"})
+	await _until(func() -> bool: return c.signed_in())
+	var id: int = c.multiplayer.get_unique_id()
+	var record: Dictionary = server.accounts.by_peer[id]
+	record["profile"] = OnlineProfile.clean(start)
+	c._profile_sync(record["profile"].duplicate(true))
+	var refused := []
+	c.notice.connect(func(text: String) -> void: refused.append(text))
+	var count := func(profile: Dictionary, item: String) -> int: return int(OnlineProfile.tally(profile)["all"].get(item, 0))
+	var all_ok := true
+	var n := 0
+	for box: String in ["gun_box", "gear_box", "loot_box", "loot_box", "gun_box", "loot_box"]:
+		n += 1
+		server.guard.forget(id)
+		var before: Dictionary = record["profile"].duplicate(true)
+		hideout.open_box(box)
+		opening._process(BoxOpening.SKIP_FROM + 0.01)
+		opening.skip()
+		if n == 1:
+			# Its answer without the stash that follows it: SELL waits for that.
+			_check(opening.item == "" and not opening.can_sell, "a PvP box can't be sold before the server has rolled it")
+			opening.sell_pressed.emit()
+		await _until(func() -> bool: return opening.can_sell)
+		var won := opening.item
+		opening._process(BoxOpening.RISE_AT + 0.001)
+		opening._process(BoxOpening.SELL_FROM)
+		var money := Profile.money
+		var paid := Traders.sell_price(ItemStack.new(won))
+		_check(not sell.disabled and money == int(before["money"]) - int(Traders.BOXES[box]["price"]), "(PvP %s: %s, SELL is up)" % [box, won])
+		sell.pressed.emit()
+		sell.pressed.emit()
+		_check(Profile.money == money + paid and not opening.busy(), "a PvP box item sells once (%s for %d)" % [won, paid])
+		var due := money + paid
+		await _until(func() -> bool: return int(server.accounts.by_peer[id]["profile"]["money"]) == due, 3.0)
+		var now: Dictionary = server.accounts.by_peer[id]["profile"]
+		record = server.accounts.by_peer[id]
+		all_ok = all_ok and int(now["money"]) == due and count.call(now, won) == count.call(before, won)
+	await _frames(5)
+	_check(all_ok and refused.is_empty() and server.guard.strike_points(id, server._now()) == 0.0,
+		"the server takes every sale from a box: the item gone, the money right, nothing refused (%s)" % [refused])
+	# The server's answer and its stash apart: SELL stays off in between.
+	opening.start("gun_box")
+	hideout._on_box_opened("gun_box", "ak")
+	opening._process(BoxOpening.SKIP_FROM + 0.01)
+	opening.skip()
+	opening._process(BoxOpening.RISE_AT + 0.001)
+	opening._process(BoxOpening.SELL_FROM)
+	var hold := Profile.money
+	sell.pressed.emit()
+	_check(sell.visible and sell.disabled and opening.busy() and Profile.money == hold, "a PvP item can't be sold until the server's stash with it in is here")
+	var with_it: Dictionary = record["profile"].duplicate(true)
+	var grid := GridInventory.new("Stash", OnlineProfile.STASH_WIDTH, 50)
+	Profile._read_grid(with_it["stash"], grid)
+	var spot := grid.find_spot("ak")
+	with_it["stash"].append({"id": "ak", "count": 1, "x": spot[0], "y": spot[1]} if not spot[2] else {"id": "ak", "count": 1, "x": spot[0], "y": spot[1], "r": true})
+	c._profile_sync(with_it)
+	opening._process(0.01)
+	_check(not sell.disabled and hideout._box_stack() != null, "...then it can")
+	# The connection goes with the box open: nothing is sold here that the server wouldn't know of.
+	var guns := Profile.stash.count_of("ak")
+	hold = Profile.money
+	c._token = ""
+	c.go_offline()
+	sell.pressed.emit()
+	_check(not c.signed_in() and Profile.money == hold and Profile.stash.count_of("ak") == guns and not opening.busy(),
+		"with the connection gone, SELL leaves the item in the stash")
+	hideout.queue_free()
+	await process_frame
+	Network.main = was
+	Profile.use_solo()
+	Profile.online_save = save_was
+	GameSettings.pvp_stash_forced = false
+	var file := FileAccess.open(Profile.PATH, FileAccess.WRITE)
+	file.store_string(solo_file)
+	file.close()
+	Profile._loaded = false
+	Profile.load_profile()
+	server.multiplayer.multiplayer_peer.close()
+	for net: Network in [server, c]:
+		net.get_parent().queue_free()
+	await process_frame
+
+
 func _section_steam() -> void:
 	# The Steam version (0.39.43). Without GodotSteam, or on a headless run, SteamBuild is a harmless no everywhere.
 	_check(not SteamBuild.start() and not SteamBuild.running() and SteamBuild.status in ["not the Steam build", "headless"],
@@ -9251,6 +9425,7 @@ func _section_pvp_hideout() -> void:
 	file.close()
 	Profile._loaded = false
 	Profile.load_profile()
+	await _pvp_sell_from_box()
 
 
 func _spot_for(grid: GridInventory, stack: ItemStack) -> ItemStack:

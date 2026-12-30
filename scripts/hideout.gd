@@ -30,6 +30,11 @@ var locker_screen: LockerScreen
 var _leaving := false
 ## Ming's box being opened (0.40.87): over everything, and no other box can be bought until it's taken.
 var box_opening: BoxOpening
+## Where in the stash the item from the box on screen is (NO_CELL = not known, or not there yet).
+var _box_cell := NO_CELL
+const NO_CELL := Vector2i(-1, -1)
+## The server rolled it (PvP), so the server has to hear about the sale too.
+var _box_online := false
 ## The shared pool's expedition points and who went, as we left (the cutscene says what was earned).
 var _points_before := 0
 var _who := ""
@@ -199,6 +204,7 @@ func _ready() -> void:
 	add_child(locker_screen)
 	box_opening = BoxOpening.new()
 	box_opening.gave_up.connect(func() -> void: _message("Ming's not answering. Check your stash before trying again."))
+	box_opening.sell_pressed.connect(sell_box_item)
 	add_child(box_opening)
 	character_screen = CharacterScreen.new(self)
 	character_screen.visible = false
@@ -445,18 +451,35 @@ func open_box(box: String) -> String:
 	if Profile.mode == Profile.ONLINE and Network.main.signed_in():
 		# PvP (0.31.3): the server rolls it (_on_box_opened says what was inside, the box rattles until then; the stash comes back from the server).
 		save_now()
+		_box_cell = NO_CELL
+		_box_online = true
 		Network.main.open_box(box)
 		box_opening.start(box)
 		return ""
 	var id := Traders.open_box(box)
-	if Profile.stash.add(id, 1) > 0:
+	if not _give_box_item(box, id):
 		_message("No room in your stash")
 		return ""
 	Profile.money -= price
 	Effects.sound(self, SELL_SOUND, -16.0)
-	box_opening.start(box, id)
 	_queue_save()
 	return id
+
+
+## Puts what came out of a box in the stash, remembers where, and shows the box opening. False if there's no room.
+func _give_box_item(box: String, id: String) -> bool:
+	var had := {}
+	for stack in Profile.stash.stacks:
+		had[stack] = stack.count
+	if Profile.stash.add(id, 1) > 0:
+		return false
+	box_opening.start(box, id)
+	_box_online = false
+	for stack in Profile.stash.stacks:   # (a new stack, or one it was added to)
+		if stack.count != int(had.get(stack, 0)):
+			_box_cell = Vector2i(stack.x, stack.y)
+	box_opening.can_sell = _box_stack() != null
+	return true
 
 
 ## PvP: the server opened a box for us.
@@ -466,10 +489,55 @@ func _on_box_opened(box: String, id: String) -> void:
 		_message("No room in your stash" if Profile.money >= int(Traders.BOXES[box]["price"]) else "Not enough money")
 		return
 	Effects.sound(self, SELL_SOUND, -16.0)
+	_box_online = true
+	_box_cell = NO_CELL   # (the stash with it in comes right behind: _find_box_item)
 	if box_opening.busy() and box_opening.box == box and box_opening.item == "":
 		box_opening.reveal(id)
 	else:   # (the answer came after we'd stopped waiting for it)
 		box_opening.start(box, id)
+
+
+## PvP: the server's stash with the box's item in it has arrived. It puts the item last (OnlineProfile.open_box), new and bare.
+func _find_box_item() -> void:
+	if not _box_online:   # (a box from before signing in: this stash never had its item)
+		box_opening.can_sell = false
+		return
+	if not box_opening.busy() or box_opening.item == "" or _box_cell != NO_CELL:
+		return
+	var stash: Variant = Network.main.online_profile.get("stash")
+	if stash is Array and not stash.is_empty() and stash[-1] is Dictionary and stash[-1].get("id") == box_opening.item:
+		_box_cell = Vector2i(int(stash[-1].get("x", -1)), int(stash[-1].get("y", -1)))
+	box_opening.can_sell = _box_stack() != null
+
+
+## The stash stack the box's item is in, or null.
+func _box_stack() -> ItemStack:
+	for stack in Profile.stash.stacks:
+		if stack.id == box_opening.item and Vector2i(stack.x, stack.y) == _box_cell:
+			return stack
+	return null
+
+
+## SELL on the box screen: the item that came out, and only that one, goes to the trader who buys it.
+func sell_box_item() -> void:
+	if not box_opening.busy() or not box_opening.can_sell:
+		return
+	var stack := _box_stack()
+	var net := Network.main
+	box_opening.close()
+	_box_cell = NO_CELL
+	if stack == null or _box_online and (not net.signed_in() or net.in_raid):
+		_message("Couldn't sell it now. It's in your stash.")
+		return
+	if stack.count > 1:   # (scrap and bolts pile up: one of them is the box's)
+		stack.count -= 1
+		Profile.stash.changed.emit()
+		_sold(ItemStack.new(stack.id))
+	else:
+		sell(Profile.stash, stack)
+	_fill_trader()
+	if trader_screen.visible:
+		trader_screen.refresh()
 
 
 ## A stash upgrade (0.16.0, owner): more rows, bought with money. Returns true if it worked.
@@ -993,8 +1061,13 @@ func sell(grid: GridInventory, stack: ItemStack) -> void:
 	if ItemDB.item(stack.id).get("quest", false):   # (NINE's files: nobody buys them, they unlock NINE)
 		_message("Traders won't touch %s. Keep it for NINE." % stack.title())
 		return
-	var price := sell_price(stack)   # (free kit items go for $0, 0.16.7: a way to clear them out)
 	grid.remove(stack)
+	_sold(stack)
+
+
+## The trader pays for something that's just left your stash or your kit.
+func _sold(stack: ItemStack) -> void:
+	var price := sell_price(stack)   # (free kit items go for $0, 0.16.7: a way to clear them out)
 	Profile.money += price
 	Profile.stats["earned"] += price
 	_message("Sold %s to %s for %s" % [stack.title() + (" x%d" % stack.count if stack.count > 1 else ""),
@@ -2094,6 +2167,7 @@ func _show_online_profile() -> void:
 		return
 	Profile.use_online(net.online_profile)
 	_reload_stash()
+	_find_box_item()
 
 
 # --- PvP sign-in (plan §8, §10) --------------------------------------------------------
