@@ -107,10 +107,13 @@ const ITEMS := {
 	# A DMR, like the Talon, since 0.43.1 (owner 2026-12-30: "a DMR type sniper"; "it to be the best weapon in the game but
 	# this is kinda insane"; damage no more than 10% down). No bolt, so what a shot is worth had to come from elsewhere:
 	# one helmet less with a headshot, five rounds, a longer reload. Any faster and it kills several people quicker than the bolt did.
-	"arclight": {"name": "Arclight", "desc": "Volt's own marksman rifle, one shot per click. Two to the body, or one to the head through an Old Helmet. Only Volt carries one.", "short": "Arclight", "kind": "weapon", "slot": "primary", "rarity": "epic", "w": 5, "h": 1, "stack": 1, "value": 30000, "durability": 400,
+	# Full damage to 40 m, down to 70% at 100 m (owner 2026-12-30: "some more damage falloff"). It was 85% at 200 m, hardly ever
+	# felt: three in four sightlines on Riptide and the Park are under 80 m, and Frontlines shows nobody past 100 m. At 70% it
+	# still takes two to the body, bare or in Light Armor, and one to a bare head, at any range.
+	"arclight": {"name": "Arclight", "desc": "Volt's own marksman rifle, one shot per click. Two to the body. One to the head, through an Old Helmet up to 70 m. Only Volt carries one.", "short": "Arclight", "kind": "weapon", "slot": "primary", "rarity": "epic", "w": 5, "h": 1, "stack": 1, "value": 30000, "durability": 400,
 		"model": "arclight", "ammo": "sniper_ammo", "auto": false, "damage": 88, "head": 1.8, "rpm": 55, "mag": 5, "mag_ext": 7, "reload": 3.2,
 		"spread": 0.03, "hip_spread": 2.6, "move_spread": 2.8, "ads_time": 0.34, "ads_fov": 45.0,
-		"bloom": 0.0, "max_bloom": 0.0, "recoil": 5.0, "recoil_yaw": 0.5, "noise": 60.0, "falloff": [80.0, 200.0, 0.85], "flash": 1.5, "shot_db": -0.5, "shot_pitch": 0.92,
+		"bloom": 0.0, "max_bloom": 0.0, "recoil": 5.0, "recoil_yaw": 0.5, "noise": 60.0, "falloff": [40.0, 100.0, 0.7], "flash": 1.5, "shot_db": -0.5, "shot_pitch": 0.92,
 		"slots": ["scope", "barrel", "grip", "mag"], "special": true},
 	"talon": {"name": "Talon", "desc": "Semi-auto marksman rifle, one shot per click. Fires faster and hits harder than the Lancer. Two to the body, or one to a bare head.", "short": "Talon", "kind": "weapon", "slot": "primary", "rarity": "rare", "w": 5, "h": 1, "stack": 1, "value": 26000, "durability": 400,
 		"model": "talon", "ammo": "sniper_ammo", "auto": false, "damage": 83, "head": 1.55, "rpm": 50, "mag": 5, "mag_ext": 7, "reload": 3.0,

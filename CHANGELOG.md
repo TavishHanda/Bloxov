@@ -7,6 +7,18 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.43.2 (Closer range)
+The owner (2026-12-30): "RELEASE IT". **Net version 82** (the server judges gun damage): the website and the server change together.
+
+**The Arclight loses damage with distance now** (the owner, 2026-12-30: "Can we add some more damage falloff to the arc light? The damage falloff is currently almost non-existent."):
+- **Full damage (88) to 40 m, 75 at 70 m, 62 from 100 m on.** It was full to 80 m and still 75 at 200 m. Three in four sightlines on Riptide and the
+  Park are under 80 m, and Frontlines shows nobody past 100 m, so the old drop was hardly ever felt.
+- **What you notice:** a headshot goes through an Old Helmet to about 73 m (was any range), Heavy Armor takes three to the body from about 67 m (was 185) and
+  Assault Armor from about 44 m (was 94).
+- **The same at any range:** two to the body with no armor or Light Armor, one to a bare head, two through a Combat or Assault Helmet.
+- It still kills quicker than the Lancer at every range. The Talon needs one shot fewer against Heavy Armor between about 67 and 143 m.
+- Volt's own shots are unchanged. Net version 82: older copies have to update before they can play online.
+
 ## 0.43.1 (No more flashbangs)
 The owner (2026-12-30): "GOGO FIX IT" (the grenades), then "Use 240 and 320" (the bosses) and "reduce the knockback
 from like getting hit by like 50%", and more on Dec 30 ("Wait for everything": one update, one server restart). **Net version 81** (the DMRs' damage is

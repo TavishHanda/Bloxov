@@ -533,8 +533,15 @@ func _section_ttk() -> void:
 	for metres: float in [10.0, 600.0]:
 		_check(head_hit.call("sniper", "", metres) >= 100 and head_hit.call("sniper", "helmet_basic", metres) < 100
 			and head_hit.call("talon", "", metres) >= 100 and head_hit.call("talon", "helmet_basic", metres) < 100
-			and head_hit.call("arclight", "helmet_basic", metres) >= 100 and head_hit.call("arclight", "helmet_good", metres) < 100,
-			"one-shot heads at %d m: Lancer and Talon no helmet, Arclight Old Helmet" % int(metres))
+			and head_hit.call("arclight", "", metres) >= 100 and head_hit.call("arclight", "helmet_good", metres) < 100,
+			"one-shot heads at %d m: Lancer, Talon and Arclight with no helmet, none through a Combat Helmet" % int(metres))
+	# The Arclight's drop-off (owner 2026-12-30: "some more damage falloff"): full to 40 m, 70% from 100 m, felt inside a normal fight.
+	var arclight := ItemDB.item("arclight")
+	var arclight_hit := func(metres: float) -> int: return roundi(arclight["damage"] * ItemDB.falloff_mult(arclight["falloff"], metres))
+	_check(arclight_hit.call(40.0) == 88 and arclight_hit.call(70.0) == 75 and arclight_hit.call(100.0) == 62 and arclight_hit.call(600.0) == 62,
+		"the Arclight: 88 damage to 40 m, 75 at 70 m, 62 from 100 m")
+	_check(head_hit.call("arclight", "helmet_basic", 70.0) >= 100 and head_hit.call("arclight", "helmet_basic", 80.0) < 100,
+		"the Arclight: one to the head through an Old Helmet at 70 m, two from 80 m")
 	# The Mutt's headshots (0.41.13, owner): 3 to a bare head, 4 through an Old Helmet, 5 through a Combat Helmet (worn down as hit).
 	for pair: Array in [["", 3], ["helmet_basic", 4], ["helmet_good", 5]]:
 		var head_health := Health.new()
