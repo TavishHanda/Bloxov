@@ -1770,6 +1770,8 @@ func _send_raid_start(id: int) -> void:
 		_health.erase(peer)
 		guard.reset_moves(peer)
 	_log("raid %d started: %s (map ready in %.1f s)" % [id, ", ".join(real_names), world_ms / 1000.0])
+	# The squads' starts, spread out over this map's points (before anyone, the AI too, is told where they are).
+	raid["spawns"] = world.spread_spawns(raid["spawns"], int(raid["seed"]), randi())
 	# (0.38.10) the AI keeps away from where the squads start: it comes in before any of them is in the raid world
 	world.set_player_starts(raid["spawns"].values().map(func(spawn: Array) -> int: return int(spawn[0])), int(raid["seed"]))
 	# AI PMCs (0.36.2; Matchmaker.bots is 0 unless the map has bots on): at the spawn points the real squads didn't take.

@@ -7,6 +7,152 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.43.0 (Heads up)
+The owner (2026-12-30): "we should make this update a 0.43 update". Everything asked for on 2026-12-29 and 30, in one update with
+one server restart. Net version unchanged (80): older copies can still join. The server runs the AI, so online raids need the server restarted; solo raids have it in the game itself.
+
+**Volt**, "just missing too many sniper shots from far away", and "his secondary is just insane rn, so make sure he always
+drops the jolt and is actually using the jolt":
+- **His rifle shots no longer count as rushed.** An AI's first shot after it catches sight of you again lands 30% less often.
+  Volt runs to another lookout after every shot, so that was nearly all of his (921 of 928 measured), though he aims a full
+  second first. At 100 m he hits someone standing 57% of the time (35% before), sprinting 31% (17%). He is deadlier from far
+  away for it: trading shots in the open you last about 22 s (29 before), peeking 31 s (41 before).
+- **His Jolt fires once every 0.65 s, as it was meant to.** It fired every 0.33 s: walking away from you he counted the wait
+  between shots twice. It also never ran dry. Now it holds six, then he reloads for 2.5 s like every AI (you see and hear it),
+  and it loses damage with distance like yours. 30 a hit and his aim are unchanged. Up close he does about 31 damage a second
+  to someone standing (81 before); in Light Armor you last about 4.3 s (1.8 before).
+- **He always drops the Jolt** (it was half the time), with its ammo, as he does the Arclight and the Storm Cell.
+- His guards, spotters and troops are no different here.
+
+**Every enemy reacts to being shot**: "the AI should have a reaction to be getting shot no matter the distance", and "orbit was
+walking up a ramp while getting shot at and he just wasnt shooting back":
+- **Every hit shows, at once and at any distance:** the body snaps away from the shot, whichever side it came from (it only ever
+  tipped backward), like other players' do. Hit on the move, an enemy also breaks its stride for a moment.
+- **Then it does something that suits who it is.** Scavs and deckhands duck or bolt for cover. Raiders, Troopers and guards
+  drop to a knee or step aside and shoot back. AI PMCs crouch or sidestep while firing, and zigzag when they run. Snipers drop to
+  a knee and keep aiming. Bosses never duck: they turn on you. Volt keeps his own ways and only gets the jolt.
+- **Orbit on the ramp.** Coming at you by a way that starts off away from you, an enemy walked it with its back to you and its fire
+  held, however often you hit it. And one that had come too far from its area walked home without a glance. Both now turn,
+  stand and fight; the second goes no farther from home for it.
+- **Someone it can't see** gives away the direction, not the spot. Some fire a burst back that way. In the Frontlines fog nothing
+  changes about how far they see (70 m) or what they know past that.
+- **A fast gun can't hold anyone helpless:** one stumble in 1.6 s and one answer in 2.2 to 3.4 s; in between, only the jolt.
+- Measured with 1,300 test hits before and after (13 things it could be doing, 10 to 100 m, all three maps): 97% are answered within
+  0.6 s with something you can make out from far off (81% before). Orbit, under fire on Riptide's ramps, spent 36% of the time not
+  shooting back; now 4%. Against a scripted player (110 to 160 fights with each kind) most fights are as hard as before, within the
+  spread of the test; Orbit wins 32% (23% before).
+- For tests: `tests/hit_react_report.gd` (what every kind does when hit, by distance and by what it was doing), smoke section
+  `hit_answers`.
+
+**AI PMCs against scavs**: "AI Pmc should never lose to scavs, i see them losing all the time". Only AI PMCs change, and only
+against scavs (and deckhands, Riptide's):
+- **Why they lost:** every hit from a scav spoiled their aim for 0.8 s. One scav rarely managed it; two or three kept it up all
+  the time, while the AI PMC stood in the open trading shots and reloading.
+- **A scav's hit no longer throws off their aim** or holds up their next shot. A player's, Raider's or boss's still does.
+- **They wait 0.25 s between bursts at a scav** (0.5 to 0.75 s before), never firing faster than a player with that gun could.
+- Test fights on all three maps, AI PMC killed: by one scav 5% -> 0% (0 of 165), by two 30% -> 8%, by three 46% -> 30%, by four
+  54% -> 41%.
+- Unchanged: scavs, Raiders, snipers and bosses, and the health and damage of AI PMCs. (Their aim and pace: next.)
+- For tests: `tests/pmc_vs_scavs.gd`. The smoke test's raid clock is refilled between sections (its 10 minutes had run out).
+
+**AI PMC difficulty**: "ai pmc difficulty should range from a bit better to scav to somewhat better than a raider, with the best being
+bloxov by a longshot":
+- **An AI PMC's gear now shows how good it is.** They all shot exactly like a Raider; only armor and heals differed. Basic gear: a little
+  slower and less accurate. Medium gear: a steadier shot than a Raider. Best gear: steadier still, with quicker reactions and shorter pauses.
+  Health, damage and speed are unchanged, and no hidden damage help was added.
+- **Bloxov is the best of them by far:** he aims better, reacts faster and stays steady when hit.
+- How often they beat a scripted player (30% of its shots hit, 138 to 238 fights each): basic gear 36% -> 28%, medium 40% -> 49%, best 46% -> 60%,
+  Bloxov 47% -> 81%. For comparison, a scav 7% and a Raider 43%, both unchanged.
+- For tests: `tests/boss_duel.gd` takes `foe=pmc_ai tier=light` (or kitted, geared) and `alert=1`.
+
+**Frontlines' fog is a soft haze now**: the owner: the fog is "too thick and dense and just ruins the atmosphere of the map and makes it
+hard to track where u are". From three looks they picked the soft haze.
+- **You can make out the whole map** as outlines through it: the hills, the forest and the buildings on the far side, and the clouds. It
+  takes on the sun's colour toward the sun.
+- **Nobody sees farther than before.** Players are drawn to 100 m and enemies see 70 m, on every graphics setting and through scopes.
+- **It draws less than the old fog did**, though you see more: on High about 10% fewer pieces and 30% less detail on average (22% fewer
+  pieces in the busiest view), on Low 3% and 27%. The far side of the map is drawn as a few joined pieces, the land and fence round it
+  aren't drawn whole any more, and shut loot boxes and doors are one piece from 14 m on. That last part makes Riptide and the Park about
+  10% lighter too. On Low and Medium, boxes and doors inside buildings stop being drawn sooner (26 and 32 m, was 40).
+- New loading picture for Frontlines. No net version change.
+
+**Metal ladders**: "make some ladders metal where it makes sense and then have the J hook at the top where it makes sense like
+to roofs". Looks only: no ladder moved, climbing is the same, and nothing new stops people or shots.
+- **81 of the 86 ladders are metal.** All 56 on Riptide and 15 in the park are worn grey steel, and the park's 10 pool ladders are
+  clean white steel. The barn's, the cabin's and the three on the lake's wooden jetties stay wood.
+- **70 have hooked tops,** like real roof ladders: the rails go on up a metre, spread a little, curve over and come down on the
+  roof, deck or poolside, so you walk out between them. Worn yellow on the steel ones, so you can see where a ladder is from the
+  ground. The 11 metal ladders that come up through a hole in a floor or roof keep a plain top.
+- Each is still one piece to draw. `tools/ladder_audit.gd` now checks that every hook stands on the floor with nothing in its way.
+
+**New gun models**: the owner: "maybe upgrade the gun models a bit", the Hound first, then "Do the other guns too". Looks only: every gun
+shoots, sounds and handles the same.
+- **All 13 guns have finer models:** same shape, sights, grip and magazine, with real edges, screws and slots, worn paint and metal that
+  catches the light. Attachments sit where they did.
+- Each is 414 to 1,282 triangles, in one draw instead of 5 to 13. `art_source/scripts/gun_kit/` makes them (`hound.py`, and `guns.py` for the
+  other 12); `make_gun.py` now makes only the attachments and the shapes the skins are built on.
+- The 12 skins (four each for the Hound, the Wasp and the Lancer) are models of their own and keep the old shape for now.
+
+**Tips for new players**: "I see new players and they just don't know what to do." The tutorial stays as it is.
+- **Tips say what to press when you need it.** Low health: "Low health! Press 3 to use your Bandage", with your own key and what
+  you really carry. Also: an empty gun, no rounds left, nothing to heal with, a full bag, better armor in front of you, a closed
+  extract, a teammate down. 29 for raids (there were 11).
+- **And after the raid:** 19 in the hideout and the menus: putting loot in the stash, selling, repairing, handing in, spending a point,
+  the free kit, and one line on what each screen is for the first time you open it.
+- **They come back until you've got it.** A tip that matters can show a few times; do what it says once and it's gone for good. One
+  at a time, and only the urgent ones while you're being shot at.
+- **Show tips turns them all off,** first in OPTIONS and in the pause menu. The first few tips say so, and in the menus have the button.
+- **The button guide has one more stop,** at the end: what a tip looks like, and TURN TIPS OFF.
+- **On for new players:** everyone new, and anyone with 10 raids or fewer. Regulars don't suddenly get them; off stays off.
+- Store rules: nothing new is sent anywhere. Which tips you've had is saved with your profile on your own device.
+
+**Far gunfire sounds like guns, and you can tell which side it's on** (the owner: far shooting "sounds like explosions ... it needs to be more
+like gunshots", and you need "to be able to tell where ... it's coming from"):
+- **The boom is gone.** Past 45 m every shot of every gun also played one shared deep boom, louder than the gun itself, so a fight
+  across the map was a row of the same explosion. Each gun was also cut to its lowest notes out there.
+- **Every gun has its own far shot now:** the Hound a hard crack with a chest behind it, the Reaper tighter and brighter, the Wasp a dry tap,
+  the Stinger a hollow pop, the Mauler a wide low clap, the Lancer a crack and then a thump. Guns of the same type share it at their own pitch.
+  Behind a building it's duller and softer, and duller again from behind you.
+- **Left and right are plainer:** far shots come from further round to their side, and there's a crack in them to place.
+- **The war is still there,** under the shots: a burst leaves a soft echo between the buildings, and the far-off rumbles swell in instead
+  of thumping and wait while someone's shooting far off.
+- Heard from as far as before, never more than four at once, and about as loud; at 50 to 70 m, where shots used to drop away, they stand out
+  more. Nothing changes within 45 m, for your own gun or for what the AI hears.
+
+**Guns' stat bars show what an attachment does**: a playtester: "if I hover over an attachment the stats of the gun disappear." The
+owner: keep them, with "a little green bar for plus when the attachment helps something" and red for what it costs. Only what's
+shown changes: no gun or attachment number does.
+- **Pointing at an attachment keeps a gun's stats up and shows what it would change:** green and "+18%" for better, red and "-10%" for
+  worse. Plus always means better for you, also where less is better (kick, reload, noise). The title says which gun: the one you last
+  pointed at, else the one in your hands, else one you carry, have in the stash or are looting.
+- **If that slot is taken, you see the difference** from what's on it. Pointing at one that's on a gun shows what taking it off changes,
+  and after it goes on or comes off, what changed stays up a moment. Dragging one over a gun shows it on that gun, as do "Attach to" and
+  "Remove" in the right-click menu. If it fits nothing you have, it says so.
+- **Seven bars, no wider than the inventory above them:** damage, range, accuracy, control, aim speed (was "handling"), mag and reload.
+  Accuracy, mag and reload are new: mags changed nothing on the old six. The owner found ten too many, so quiet and fire rate went
+  (the rpm is still in the line above). Zoom and noise are words beside the title: "+94% zoom", "+50% quiet".
+- **Wear is its own colour** (brown, "WORN") on ACCURACY, so it never looks like an attachment's fault. It hardly showed before.
+- The same at the traders, on bodies in a raid, and by touch, with bigger bars on phones.
+
+**Real squads start well apart**, on every map: "make sure they're far enough apart from each other" (Riptide's player spawns),
+"make sure game picks them properly":
+- **The spots were fine, the picking wasn't.** Riptide's 8 starts are all 102 m or more apart and none can see another, but squads
+  were dealt random ones: two squads could get neighbours on an empty map (under 150 m apart in a third of raids).
+- **Now the server spreads them out.** On Riptide two squads start 289 m apart on average (215 before) and never under 221 m (102
+  before); three squads 227 m (143) and never under 206 m. Frontlines and the Park gain as much. With 5 or 6 squads the 8
+  starts are nearly full, so there is less to gain.
+- **Still a surprise:** every start stays in use, and there's always more than one way a raid can begin.
+- No spawn point moved. A duo still starts side by side. Online only (solo raids have one squad).
+
+**Quicker start in the browser**: a playtester (2026-12-30, Opera, a fast computer): "When I launch the game on my browser, it lags
+and dies until i opened my inventory and it went back to normal."
+- **The hideout draws less.** The menu's four character pictures (yours, CHARACTERS, the truck, Ming's box) were drawn again every frame
+  behind the hideout, menu open or not. Now only while you can see them. Without a graphics chip a frame takes half as long.
+- **The MENU hint and the tutorial's arrow** are redrawn only when they change, not every frame.
+- **First visits load quicker (web engine).** The last 26 shaders that were waited for one by one before the hideout shows are built side
+  by side. Everyone downloads the engine (7 MB) once more.
+- **F3 in the hideout** shows the browser, the graphics chip, the load times and the longest freezes, for a screenshot. Nothing is sent.
+
 ## 0.42.5 (Evened out)
 The owner (2026-12-29) on two character skills: KORR's Hip Fire is "too much", "make it ~20% fully maxed", and "nerf VEGA
 too". No net version change. Points already spent stay where they are.

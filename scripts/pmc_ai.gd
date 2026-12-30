@@ -383,6 +383,7 @@ func _ready() -> void:
 	super()
 	if puppet:
 		return
+	_apply_skill()
 	_ears.seed = hash(character_seed) ^ 0x5eed   # (0.39.21: its hearing's own dice)
 	add_to_group(&"pmc_bots")   # (0.36.10: how every other AI finds the bots it may fight, Scav._closest_rival)
 	curious = randf() < CURIOUS_CHANCE
@@ -1410,7 +1411,12 @@ func _on_damaged(amount: int, source_position: Vector3) -> void:
 			if state == State.ENGAGE:
 				_last_seen = _shot_guess(source_position)   # (where the shot came from: it watches that way from cover)
 	_hit_now = true
+	var flinch_was := _flinch_left
+	var fire_was := _fire_timer
 	super(amount, source_position)
+	if _is_scav(_hit_by) and not _target is Player:
+		_flinch_left = flinch_was   # (a scav's hit doesn't throw its aim off, "Against scavs"; fighting a player it still does)
+		_fire_timer = fire_was
 	_hit_now = false
 
 
@@ -1452,6 +1458,64 @@ func _group_to_avoid(known_pos: Vector3) -> bool:
 			return false   # (they're onto it already: it's a fight)
 		threat += threat_of(other)
 	return threat >= GROUP_THREAT
+
+
+# ---- How good a shot it is (0.43.0, owner 2026-12-29: "ai pmc difficulty should range from a bit better to scav to somewhat better
+# than a raider, with the best being bloxov by a longshot") ---------------------------------------------------------
+# Its gear shows its skill: before, every AI PMC shot exactly like a Raider and only its armor and heals differed. Real skill only
+# (aim, reactions, a steady hand), no hidden damage. Measured with tests/boss_duel.gd (foe=pmc_ai tier=... alert=1).
+
+## By kit level (AILoadouts.PMC_KITS), on top of the scene's numbers (a Raider's). "aim": its hit chance; "wait": the pause between
+## bursts; "react": how long it takes to react and to line up its first shot; "first": the first, rushed shot's share of its hit
+## chance (everyone else 0.7); "shaken": what being hit takes off its hit chance (everyone else 0.4).
+const SKILL := {
+	"light": {"aim": 0.9, "wait": 1.12, "react": 1.2, "first": 0.65, "shaken": 0.4},
+	"kitted": {"aim": 1.08, "wait": 0.88, "react": 1.0, "first": 0.75, "shaken": 0.3},
+	"geared": {"aim": 1.1, "wait": 0.87, "react": 0.9, "first": 0.8, "shaken": 0.3},
+}
+
+
+func _skill() -> Dictionary:
+	return SKILL.get(pmc_tier, {})
+
+
+func _apply_skill() -> void:
+	var skill := _skill()
+	if skill.is_empty():
+		return
+	accuracy_near = minf(accuracy_near * skill["aim"], 1.0)
+	accuracy_far *= skill["aim"]
+	accuracy_long *= skill["aim"]
+	burst_cooldown_min *= skill["wait"]
+	burst_cooldown_max *= skill["wait"]
+	reaction_time *= skill["react"]
+	reaction_time_far *= skill["react"]
+	startle_reaction_time *= skill["react"]
+	aim_time *= skill["react"]
+	first_shot_accuracy_mult = skill["first"]
+	flinch_accuracy_penalty = skill["shaken"]
+
+
+# ---- Against scavs (0.43.0, owner 2026-12-29: "AI Pmc should never lose to scavs") -------------------------------
+# Only with a scav (or a deckhand, Riptide's scavs) as its target or shooting it: players, bots, Raiders, snipers and bosses
+# get the AI PMC they always got. A scav's hit doesn't throw its aim off either (`_on_damaged`): with two or three on it, it was
+# flinching all the time, which took 40 points off its hit chance. Measured with tests/pmc_vs_scavs.gd.
+
+## Between two bursts at a scav it waits only this long (it was 0.5-0.75 s), but it never fires faster than a player with
+## the same gun can (its ItemDB "rpm").
+const SCAV_PAUSE := 0.25
+
+
+static func _is_scav(who: Variant) -> bool:   # (any type: it may be gone already)
+	return is_instance_valid(who) and who is Scav and (who as Scav).net_kind in [0, 4]
+
+
+## The wait after a burst at a scav it sees.
+func _update_shooting(delta: float, dist: float, suppressing := false) -> void:
+	var wait := _fire_timer
+	super(delta, dist, suppressing)
+	if _fire_timer > wait and _shots_left <= 0 and _reload_left <= 0.0 and not suppressing and _is_scav(_target):
+		_fire_timer = minf(_fire_timer, maxf(SCAV_PAUSE, 60.0 / float(ItemDB.ITEMS.get(carried_gun, {}).get("rpm", 60.0))))
 
 
 # ---- Steering around other AI (0.36.5-0.36.9, back in 0.36.14 on top of the fighting) ----------------------------

@@ -60,4 +60,6 @@ func _post_import(scene: Node) -> Object:
 		if not String(mesh_instance.name).begins_with("Interior_") \
 				and not get_source_file().get_file().get_basename() in WHOLE and get_source_file().contains("/buildings/"):
 			(load("res://tools/mesh_cutter.gd") as GDScript).call(&"cut", mesh_instance)
+		if mesh_instance.mesh.get_surface_count() > 1 and get_source_file().get_file() == "outdoor_border.glb":
+			(load("res://tools/mesh_cutter.gd") as GDScript).call(&"cut_border", mesh_instance)
 	return scene

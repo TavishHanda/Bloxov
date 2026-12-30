@@ -17,10 +17,10 @@ extends SceneTree
 
 ## Every section, in the order they run.
 const SECTIONS: Array[String] = [
-	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "senses", "spotting", "close_range", "lost_close", "fog_sight", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "ai_stares", "hud", "touch", "free_cam", "own_shadow", "comfort", "pings",
+	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "hit_answers", "senses", "spotting", "close_range", "lost_close", "fog_sight", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "ai_stares", "hud", "touch", "free_cam", "own_shadow", "comfort", "pings",
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "map_holes", "through_walls", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
-	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "tutorial", "training", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
-	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "pvp_body", "server_ring", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
+	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "browser_start", "tutorial", "tips", "training", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
+	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "pvp_body", "server_ring", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "stat_bars", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
 	"sound", "sound_polish", "netlock", "mapmodels", "web_packs", "web_engine", "visit_steps", "draw_calls", "raid_prep",
 ]
 ## Sections that build on what an earlier one left behind. Running one also runs these (recursively).
@@ -191,6 +191,10 @@ func _reset() -> void:
 		player.health.heal(player.health.max_health)
 		gun._bloom = 0.0
 		gun._flinch_spread = 0.0
+	# (0.43.0: every section plays in the same raid, and they had grown past its 10 minutes: it ended before the extract checks)
+	var raid := main.get_node_or_null("Raid") if main != null and is_instance_valid(main) else null
+	if raid != null and raid.result == "":
+		raid.time_left = raid.raid_time
 	for item in get_nodes_in_group(GroundItem.GROUP):   # (what the last section dropped)
 		item.queue_free()
 	await physics_frame
@@ -682,6 +686,89 @@ func _section_scav_hit() -> void:
 	await _frames(3)
 	_check(not is_instance_valid(enemy), "dead enemy is removed")
 	player.health.heal(player.health.max_health)
+
+
+## 0.43.0 (owner: "when they get shot, they need to do something", at any distance and whatever they were doing).
+func _section_hit_answers() -> void:
+	player.teleport_to(START_SPOT)
+	var spot := START_SPOT + Vector3(0, 0, 14)
+
+	# On its way home from too far a chase it used to walk on, whatever hit it. Now it stands and fights there.
+	var raider := _spawn(RAIDER_SCENE, spot) as Scav
+	raider.shot_damage = 0
+	raider.stays_home = true
+	raider.home_center = spot + Vector3(0, 0, 200)
+	raider.home_radius = 5.0
+	raider.leash = 5.0
+	raider._home_return_left = 60.0
+	raider.rotation.y = PI   # (its back to the player)
+	var shots := [0]
+	raider.fired.connect(func(_end: Vector3) -> void: shots[0] += 1)
+	await _frames(5)
+	raider.health.take_damage(5, player.global_position)
+	await _frames(90)
+	var to_player := raider._flat(player.global_position - raider.global_position).normalized()
+	_check(raider.state == Scav.State.ENGAGE and raider._flat(-raider.global_basis.z).dot(to_player) > 0.8 and shots[0] > 0,
+		"shot on its way home, a Raider turns and fires back (%d shots)" % shots[0])
+	_check(raider._strays_from_guards(player.global_position), "...but goes no farther from home for it")
+	raider.free()
+
+	# Coming at someone by a way that leads away from them (Orbit on the ramp): shot, it stops, turns and fires.
+	var boss := _spawn(BOSS_SCENE, spot) as Scav
+	boss.shot_damage = 0
+	boss.set_physics_process(false)
+	boss._target = player
+	boss._can_see = true
+	boss._last_seen = player.global_position
+	boss.state = Scav.State.ENGAGE
+	boss.tactic = Scav.Tactic.CHASE
+	boss.rotation.y = PI
+	boss.health.take_damage(5, player.global_position)
+	_check(boss.tactic == Scav.Tactic.STAND and not boss._ducks_from_hit(), "a boss with his back to whoever shoots him stops and turns on them")
+	boss.free()
+
+	# A fast gun can't hold anyone helpless: one stumble and one answer, then only jolts for a while.
+	var scav := _spawn(SCAV_SCENE, spot) as Scav
+	scav.shot_damage = 0
+	scav.health.max_health = 1000
+	scav.health.current = 1000
+	await _frames(5)
+	var held := 0
+	for i in 300:
+		if i % 6 == 0:
+			scav.health.take_damage(1, player.global_position)
+		await physics_frame
+		if scav._stumble_left > 0.0 or scav._answer == Scav.Answer.DUCK:
+			held += 1
+	_check(held < 150, "ten hits a second for 5 s hold a scav up for less than half of it (%d%%)" % (held / 3))
+
+	# What others see: the side it was hit from goes with its state, and their copy of it jolts that way.
+	scav.set_physics_process(false)
+	scav.rotation.y = 0.0   # (facing -Z)
+	scav.health.take_damage(1, scav.global_position + Vector3(-5, 0, 0))
+	_check(scav._hit_side.y > 0.9, "hit from its left, it's pushed to its right")
+	var copy := (load(SCAV_SCENE) as PackedScene).instantiate() as Scav
+	copy.puppet = true
+	main.add_child(copy)
+	var before := scav.net_capture()
+	before[3] = int(before[3]) - 1
+	copy.net_push(before, 0.0)
+	copy.net_push(scav.net_capture(), 0.01)
+	copy._puppet_update(0.016)
+	_check(copy._hit_side.y > 0.9 and copy._hit_flash_time > 0.0 and copy.body_pose._flinch_vel.length() > 1.0,
+		"online, its copy jolts the same way")
+	copy.free()
+
+	# Out of its sight, a hit gives away the direction, never the exact spot.
+	scav.state = Scav.State.ENGAGE
+	scav._target = player
+	scav._can_see = false
+	scav._answer_wait = 0.0
+	scav.health.take_damage(1, player.global_position)
+	_check(scav._last_seen != player.global_position and scav._last_seen.distance_to(player.global_position) < 6.0,
+		"hit by someone it can't see, it knows only roughly where from")
+	scav.free()
+	PushTurns.reset(player)   # (the Raider may have had the turn to come at the player)
 
 
 func _section_movement() -> void:
@@ -1349,6 +1436,20 @@ func _section_ladder() -> void:
 	# (0.41.14) One mesh to draw, not one for every rung, and shared by ladders of a size.
 	_check(ladder._look().get_surface_count() == 1 and ladder._look() == ladder._look()
 		and is_equal_approx(ladder._look().get_aabb().size.y, ladder.height + 0.6), "a ladder is drawn as one piece")
+	# (0.43.0) The metal ones too, hook and all: up past the top, over, and down onto the floor in there.
+	var metal := (load("res://scenes/ladder.tscn") as PackedScene).instantiate() as Ladder
+	metal.made_of = Ladder.Stuff.STEEL
+	metal.hooked = true
+	var steel := metal._look()
+	var hook := steel.get_aabb()
+	_check(steel.get_surface_count() == 1 and steel == metal._look() and steel != ladder._look()
+		and is_equal_approx(hook.end.y, metal.height + Ladder.HOOK_UP + Ladder.RAIL * 0.5) and hook.position.z < -Ladder.HOOK_IN,
+		"a metal ladder with a hooked top is drawn as one piece too")
+	metal.made_of = Ladder.Stuff.POOL
+	metal.hooked = false
+	_check(metal._look() != steel and metal._look().surface_get_material(0) == steel.surface_get_material(0),
+		"metal ladders share one material, whatever they're painted")
+	metal.free()
 	player.teleport_to(spot + Vector3(0, 0.1, 1.2))
 	player.rotation.y = 0.0   # facing -Z, at the ladder
 	await create_timer(0.3).timeout
@@ -2697,6 +2798,156 @@ func _section_attachments() -> void:
 		and Profile._read_stack(Profile._write_stack(looted)).found_parts == ["grip"], "found attachments survive saves and the network")
 
 
+func _section_stat_bars() -> void:
+	# What an attachment does shows on the gun's stat bars (0.43.0, a playtester: hovering one made the gun's stats
+	# disappear). Every gun with everything that fits it, against what the gun in your hands really gets.
+	var stat := func(name: String) -> int: return GunStatBars.STATS.find(name)
+	var real := func(stack: ItemStack) -> Dictionary:
+		gun._apply_stats(stack)
+		return {"DAMAGE": gun.damage, "RANGE": 1.0 / maxf(gun.pellet_spread_deg, 0.001),
+			"ACCURACY": gun.spread_for(1.0, false, false, false), "CONTROL": gun.recoil_pitch_deg, "MAG": gun.mag_size, "RELOAD": gun.reload_time,
+			"AIM SPEED": gun.ads_time, "zoom": 1.0 / tan(deg_to_rad(gun.ads_fov) * 0.5), "quiet": gun.noise_radius}
+	var held := gun.weapon
+	var pairs := 0
+	var wrong: Array[String] = []
+	var bar_box := GunStatBars.new()
+	for gun_id: String in ItemDB.ITEMS:
+		if ItemDB.kind(gun_id) != "weapon":
+			continue
+		var plain := ItemStack.new(gun_id)
+		var bare: Dictionary = real.call(plain)
+		for part: String in ItemDB.ITEMS:
+			var slot := ItemDB.attachment_slot_for(gun_id, part)
+			if slot == "":
+				continue
+			pairs += 1
+			var fitted := GunStatBars.with_part(plain, slot, part)
+			var got: Dictionary = real.call(fitted)
+			var on := GunStatBars.changes(plain, fitted)
+			var off := GunStatBars.changes(fitted, plain)
+			bar_box.show_change(plain, fitted)
+			var moved := 0
+			for i in GunStatBars.STATS.size():
+				var name: String = GunStatBars.STATS[i]
+				var expect: float = float(got[name]) - float(bare[name])
+				if name != "MAG":
+					expect *= (-100.0 if name in GunStatBars.LOWER else 100.0) / float(bare[name])
+				moved += int(on[i] != 0)
+				if absf(expect - on[i]) > 0.51 or (absf(expect) > 0.01 and on[i] == 0) or off[i] != -on[i]:
+					wrong.append("%s+%s %s: says %d, is %.1f" % [gun_id, part, name, on[i], expect])
+				var values: Array = bar_box._values[i]
+				if signf(snappedf(values[1] - values[0], 0.0001)) != signf(on[i]) and not (values[0] == 1.0 and on[i] > 0):
+					wrong.append("%s+%s %s: the bar doesn't move with %d" % [gun_id, part, name, on[i]])
+				if (bar_box._changes[i].text == "") != (on[i] == 0) or bar_box._changes[i].text.begins_with("+") != (on[i] > 0):
+					wrong.append("%s+%s %s: the words are off (%s)" % [gun_id, part, name, bar_box._changes[i].text])
+			# (zoom and noise have no bar: they're words beside the title)
+			var also := GunStatBars.extras(plain, fitted)
+			var zoom: float = (float(got["zoom"]) / float(bare["zoom"]) - 1.0) * 100.0
+			var quiet: float = (1.0 - float(got["quiet"]) / float(bare["quiet"])) * 100.0
+			if absf(zoom - also[0]) > 0.51 or absf(quiet - also[1]) > 0.51 or GunStatBars.extras(fitted, plain) != [-also[0], -also[1]]:
+				wrong.append("%s+%s: zoom and quiet say %s, are %.1f and %.1f" % [gun_id, part, also, zoom, quiet])
+			if moved == 0:
+				wrong.append("%s+%s shows nothing" % [gun_id, part])
+	_check(wrong.is_empty() and pairs > 100, "all %d gun and attachment pairs show what they really change, on and off (%s)" % [pairs, wrong.slice(0, 5)])
+	# (every stat any attachment touches has a bar, but zoom and noise: those are words, owner 2026-12-29 "too many bars")
+	var shown := {"recoil": "CONTROL", "recoil_yaw": "CONTROL", "ads_time": "AIM SPEED", "spread": "ACCURACY",
+		"pellet_spread": "RANGE", "mag": "MAG", "reload": "RELOAD"}
+	for part: String in ItemDB.ITEMS:
+		for key: String in ItemDB.item(part).get("mult", {}).keys() + ItemDB.item(part).get("set", {}).keys():
+			_check(key in ["ads_fov", "noise"] or shown.has(key) and int(stat.call(shown.get(key, ""))) >= 0, "%s's %s has a bar" % [part, key])
+	# The worst of everything still leaves room on the bars.
+	var loaded_down := ItemStack.new("sniper")
+	loaded_down.attachments = {"scope": "scope_8x", "barrel": "heavy_suppressor"}
+	var with_drum := GunStatBars.with_part(loaded_down, "mag", "drum_mag")
+	bar_box.show_change(loaded_down, with_drum)
+	_check(bar_box._values[stat.call("AIM SPEED")][1] < bar_box._values[stat.call("AIM SPEED")][0] and loaded_down.attachments.size() == 2,
+		"a Lancer with everything on still shows a Drum Mag slowing its aim, and the gun itself isn't touched")
+	bar_box.free()
+	gun._apply_stats(held)
+
+	# In the inventory: pointing at an attachment keeps a gun's bars up, with your gun's name.
+	var hound := ItemStack.new("ak")
+	var viper := ItemStack.new("viper")
+	var old := [inv.equipped("primary"), inv.equipped("secondary")]
+	inv.equipment["primary"] = hound
+	inv.equipment["secondary"] = viper
+	inv.equipment_changed.emit()
+	var bag := LootContainer.spawn_bag(main, player.global_position, "Bars Test", [["foregrip", 1], ["suppressor", 1], ["choke", 1], ["taped_grip", 1], ["shotgun", 1]])
+	loot_ui.open_for(bag)
+	await _frames(2)
+	var ui := loot_ui
+	ui._last_gun = null
+	ui._changed_gun = null
+	var bars := ui._stat_bars
+	var said := func(name: String) -> String: return bars._changes[stat.call(name)].text
+	var tall := ui._center.get_child(0).get_combined_minimum_size() as Vector2
+	var grip := _find_stack(bag.grid.stacks, "foregrip")
+	ui.show_info(grip)
+	_check(bars.showing() and ui._info_label.text.begins_with("Foregrip on your Hound") and said.call("CONTROL") == "+18%" and said.call("MAG") == "",
+		"pointing at a loose Foregrip: your Hound's bars stay, CONTROL +18%% (%s, %s)" % [ui._info_label.text, said.call("CONTROL")])
+	ui.show_info(viper)
+	ui.show_info(_find_stack(bag.grid.stacks, "suppressor"))
+	_check(ui._info_label.text.begins_with("Suppressor on your Viper") and said.call("CONTROL") == "+5%", "the gun you just looked at is the one it shows (%s)" % ui._info_label.text)
+	_check(bars._words[1].visible and bars._words[1].text == "+50% quiet" and not bars._words[0].visible, "a Suppressor says it's 50%% quieter, beside the title")
+	ui.show_info(_find_stack(bag.grid.stacks, "choke"))
+	_check(ui._info_label.text.begins_with("Choke on this Mauler") and said.call("RANGE") == "+18%", "a Choke shows on the Mauler you're looting (%s)" % ui._info_label.text)
+	bag.grid.remove(_find_stack(bag.grid.stacks, "shotgun"))
+	ui.show_info(_find_stack(bag.grid.stacks, "choke"))
+	_check(not bars._words[1].visible, "and that goes with the bars")
+	_check(not bars.showing() and ui._info_label.text.contains("fits none of your guns") and ui._info_detail.text.contains("Mauler"),
+		"with no shotgun around it says so, and which guns it fits (%s)" % ui._info_label.text)
+	# Another one in that slot: the difference from it. On the gun: what taking it off costs.
+	hound.attachments = {"grip": "taped_grip"}
+	ui.show_info(hound)
+	_check(ui._info_label.text == "Hound" and said.call("CONTROL") == "+10%", "the Hound itself shows what its Taped Grip adds")
+	ui.show_info(grip)
+	_check(ui._info_label.text.contains("instead of the Taped Grip") and said.call("CONTROL") == "+8%", "a Foregrip instead of the Taped Grip: +8%% (%s)" % said.call("CONTROL"))
+	ui.show_info(_find_stack(bag.grid.stacks, "taped_grip"))
+	_check(ui._info_label.text.contains("already on your Hound") and said.call("CONTROL") == "", "one it already has changes nothing")
+	var slot_view: EquipSlotView = null
+	for view in ui._views:
+		if view is EquipSlotView and (view as EquipSlotView).slot == "primary":
+			slot_view = view
+	for entry: Array in slot_view._part_rects():
+		if entry[0] == "grip":
+			slot_view._hover_parts((entry[1] as Rect2).get_center())
+	_check(ui._info_label.text.begins_with("Taking the Taped Grip off your Hound") and said.call("CONTROL") == "-10%",
+		"pointing at a fitted attachment shows what taking it off costs (%s, %s)" % [ui._info_label.text, said.call("CONTROL")])
+	# Putting it on and taking it off say what changed, though the gun under the mouse asks for its own details.
+	ui.attach_from_grid(bag.grid, grip, hound, null)
+	ui.show_info(hound)
+	_check(ui._info_label.text == "Foregrip on the Hound" and said.call("CONTROL") == "+8%" and hound.attachments["grip"] == "foregrip",
+		"after fitting it: what changed stays up (%s, %s)" % [ui._info_label.text, said.call("CONTROL")])
+	ui.detach(hound, "grip", bag.grid)
+	_check(ui._info_label.text == "Foregrip off the Hound" and said.call("CONTROL") == "-18%", "and after taking it off")
+	ui._changed_msec = -LootUI.CHANGE_STAYS
+	ui.show_info(hound)
+	_check(ui._info_label.text == "Hound", "then the gun's own details come back")
+	# Dragging one over a gun, and the right-click menu's lines.
+	await _frames(2)
+	var supp := _find_stack(bag.grid.stacks, "suppressor")
+	ui.start_drag(bag.grid, supp, Vector2.ZERO)
+	for view in ui._views:
+		if view is EquipSlotView and (view as EquipSlotView).slot == "secondary":
+			ui.hover_view = view
+	ui._show_drag()
+	_check(ui._info_label.text.begins_with("Suppressor on your Viper"), "dragged over the Viper it shows on the Viper (%s)" % ui._info_label.text)
+	ui.show_info(hound)
+	_check(ui._info_label.text.begins_with("Suppressor on your Viper"), "and what it passes over doesn't replace it")
+	ui._cancel_drag()
+	ui.open_menu(bag.grid, supp)
+	ui._menu.set_focused_item(ui._menu.get_item_index(LootUI.ATTACH))
+	ui._show_menu_line()
+	_check(ui._info_label.text.begins_with("Suppressor on your Hound"), "\"Attach to Hound\" in the menu shows it on the Hound (%s)" % ui._info_label.text)
+	ui._close_menu()
+	_check(ui._center.get_child(0).get_combined_minimum_size() == tall, "nothing jumps: the screen is the same size through all of it")
+	ui.close()
+	bag.queue_free()
+	inv.equipment["primary"] = old[0]
+	inv.equipment["secondary"] = old[1]
+	inv.equipment_changed.emit()
+
+
 func _section_new_guns() -> void:
 	# The Guns update's guns (0.15.2): Wasp (SMG), Mauler (shotgun), Lancer (sniper), each with its own ammo.
 	for id in ["smg", "shotgun", "sniper"]:
@@ -2897,16 +3148,20 @@ func _section_ai_loadouts() -> void:
 	var bare := GunStatBars.scores(ItemDB.weapon_stats(hound))
 	hound.attachments = {"grip": "foregrip", "barrel": "suppressor", "scope": "scope_4x"}
 	var dressed := GunStatBars.scores(ItemDB.weapon_stats(hound))
-	_check(dressed[3] > bare[3] and dressed[5] > bare[5] and dressed[4] < bare[4] and dressed[0] == bare[0],
-		"stat bars: a grip adds control, a suppressor quiet, a scope costs handling")
+	var bar_of := func(stat: String) -> int: return GunStatBars.STATS.find(stat)
+	_check(dressed[bar_of.call("CONTROL")] > bare[bar_of.call("CONTROL")]
+		and dressed[bar_of.call("AIM SPEED")] < bare[bar_of.call("AIM SPEED")] and dressed[0] == bare[0],
+		"stat bars: a grip adds control, a scope costs aim speed")
 	var mauler := GunStatBars.scores(ItemDB.item("shotgun"))
 	var lancer := GunStatBars.scores(ItemDB.item("sniper"))
 	var wasp := GunStatBars.scores(ItemDB.item("smg"))
-	_check(mauler[0] > bare[0] and lancer[2] > bare[2] and mauler[2] < wasp[2] and wasp[1] > bare[1] and lancer[3] < bare[3],
-		"stat bars compare guns: Mauler hits hardest, Lancer reaches farthest, Wasp fires fastest")
+	var reach: int = bar_of.call("RANGE")
+	_check(mauler[0] > bare[0] and lancer[reach] > bare[reach] and mauler[reach] < wasp[reach]
+		and lancer[bar_of.call("CONTROL")] < bare[bar_of.call("CONTROL")],
+		"stat bars compare guns: Mauler hits hardest, Lancer reaches farthest and kicks more")
 	var choked := ItemStack.new("shotgun")
 	choked.attachments = {"barrel": "choke"}
-	_check(GunStatBars.scores(ItemDB.weapon_stats(choked))[2] > mauler[2], "a choke gives the Mauler more range")
+	_check(GunStatBars.scores(ItemDB.weapon_stats(choked))[reach] > mauler[reach], "a choke gives the Mauler more range")
 	# A spawned one: its gun is what it drops.
 	var scav := (load(SCAV_SCENE) as PackedScene).instantiate() as Scav
 	main.add_child(scav)
@@ -5118,6 +5373,15 @@ func _section_hideout() -> void:
 		and hideout.screen._info_detail.text.contains("damage") and hideout.screen._info_detail.text.contains("rpm")
 		and hideout.screen._info_desc.text == ItemDB.description("ak"),
 		"hovering a gun at the trader shows what it is before you buy it (%s)" % hideout.screen._info_detail.text)
+	# An attachment there shows what it would do to your own gun (0.43.0).
+	hideout._preview("red_dot", 1)
+	_check(hideout.screen._stat_bars.showing() and hideout.screen._info_label.text.begins_with("Red Dot on "),
+		"an attachment at the trader shows on your gun (%s)" % hideout.screen._info_label.text)
+	var trader_view := TraderScreen.new(hideout)
+	root.add_child(trader_view)
+	trader_view._show_details(ItemStack.new("red_dot"))
+	_check(trader_view._bars.showing() and trader_view._detail_name.text == hideout.screen._info_label.text, "and the same on the trader's own screen")
+	trader_view.free()
 	money = Profile.money
 	hideout.buy("pistol", 1)
 	var bought_pistol := _find_stack(Profile.stash.stacks, "pistol")
@@ -5717,25 +5981,6 @@ func _section_tutorial() -> void:
 		"REPLAY TUTORIAL from the hideout's OPTIONS: out of the menu, on the offer")
 	world.queue_free()
 	await process_frame
-	# Raid tips: once each, off with the switch.
-	var tips: RaidTips = main.get_node("HUD").tips
-	Profile.tutorial = Profile.fresh_tutorial()
-	raid.time_left = raid.raid_time   # (nothing else due: a full clock, a loaded gun)
-	gun.in_mag = 5
-	tips._raid_time = 3.0
-	tips._showing = ""
-	tips._queue.clear()
-	tips._process(0.0)   # (the HUD's tips pause with the game, and the test's raid sits paused here)
-	_check(tips.showing() == "start" and tips._card.visible and RaidTips.seen("start"), "the raid's first tip: find loot, get out")
-	tips.want("start")
-	_check(not tips._queue.has("start"), "a tip comes up only once")
-	player.health.damaged.emit(5, Vector3.ZERO)
-	tips._process(0.0)
-	_check(tips.showing() == "hurt", "getting hit shows the healing tip at once, over whatever was up")
-	raid.time_left = RaidTips.CLOCK_AT - 1.0
-	tips._process(0.0)
-	_check(tips.showing() == "clock", "two minutes left: the tip to head out comes up at once")
-	raid.time_left = raid.raid_time
 	# What killed you (0.41.33): who, with what, how far; a fall; nothing after a while.
 	var cause := DeathCause.new(player)
 	var shooter := _spawn(RAIDER_SCENE, player.global_position + Vector3(0, 0, -30)) as Scav
@@ -5755,11 +6000,358 @@ func _section_tutorial() -> void:
 	Quests.just_finished = []
 	_check(done_line == "DONE  Zeroing In, $2,000" and RaidEndScreen.goals_text().begins_with("NEXT  "),
 		"and which quest you finished or are nearest to (%s, %s)" % [done_line, RaidEndScreen.goals_text()])
-	Tutorial.set_tips(false)
-	tips._process(0.0)
-	_check(not tips._card.visible and tips._queue.is_empty(), "tips off: none show")
 	Profile.tutorial = saved_tutorial
 	Profile.save_profile()
+
+
+## (Browser start, 2026-12-30) Behind the hideout nothing draws that nobody sees, the menu's freed notice isn't kept, the
+## MENU hint is redrawn only when it changes, and F3's report counts freezes.
+func _section_browser_start() -> void:
+	var step := int(Profile.tutorial["step"])
+	Profile.tutorial["step"] = Tutorial.DONE
+	var opened_was := MenuHint.opened
+	MenuHint.opened = false
+	var world: HideoutWorld = (load("res://scenes/hideout_world.tscn") as PackedScene).instantiate()
+	root.add_child(world)
+	await _frames(12)
+	if world.menu_open():   # (a new player's character pick opens it)
+		world.close_menu()
+	MenuHint.opened = false
+	await _frames(40)
+	var views := world.menu.find_children("*", "TextureRect", true, false).filter(func(n: Node) -> bool: return n is CharacterPreview)
+	var drawing := func() -> int:
+		return views.filter(func(v: CharacterPreview) -> bool: return v.view.render_target_update_mode != SubViewport.UPDATE_DISABLED).size()
+	_check(views.size() >= 4 and drawing.call() == 0, "walking round: none of the menu's %d character pictures draws (%d do)" % [views.size(), drawing.call()])
+	_check(world.menu._tab_notice == null or is_instance_valid(world.menu._tab_notice), "the menu keeps no freed tab notice")
+	var redraws := [0]
+	world._menu_button.draw.connect(func() -> void: redraws[0] += 1)
+	await _frames(96)   # (one whole nudge)
+	_check(redraws[0] >= 1 and redraws[0] <= 4, "the MENU hint is redrawn only as its cap moves (%d times in 96 frames)" % redraws[0])
+	world.open_menu()
+	await _frames(20)
+	var doll: CharacterPreview = world.menu.screen._doll_view
+	_check(doll.is_visible_in_tree() and doll.view.render_target_update_mode != SubViewport.UPDATE_DISABLED, "the menu open: your character draws")
+	world.close_menu()
+	await _frames(40)
+	_check(drawing.call() == 0, "closed again: it stops")
+	redraws[0] = 0
+	await _frames(96)
+	_check(redraws[0] == 0, "the menu has been opened: the hint holds still")
+	var report: StartReport = world.get_node("StartReport")
+	StartReport.freezes.clear()
+	StartReport.count = 0
+	StartReport.total_ms = 0.0
+	for ms: float in [16.0, 250.0, 1200.0, 130.0, 101.0, 400.0, 300.0]:
+		StartReport.note(ms, 12.0, ms > 1000.0)
+	_check(StartReport.count == 6 and StartReport.freezes.size() == 5 and StartReport.freezes[0]["ms"] == 1200.0 and StartReport.freezes[0]["menu"],
+		"F3's report keeps the longest freezes")
+	_check(report.text().contains("1.2 s long, 12 s in, menu open") and report.text().contains("nothing is sent"), "F3's report says them")
+	_check(StartReport.is_software("ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device), SwiftShader driver)")
+		and not StartReport.is_software("ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Ti Direct3D11 vs_5_0 ps_5_0, D3D11)"), "F3's report knows drawing without a graphics chip")
+	StartReport.freezes.clear()
+	StartReport.count = 0
+	StartReport.total_ms = 0.0
+	world.queue_free()
+	MenuHint.opened = opened_was
+	Profile.tutorial["step"] = step
+	await _frames(3)
+
+
+## Tips for new players (Tips): the raid's when their moment comes, the hideout's after it, one switch for all of them.
+func _section_tips() -> void:
+	var saved_tutorial: Dictionary = Profile.tutorial.duplicate(true)
+	var was_touch := TouchInput.active
+	# The words: short, every key filled in, and the on-screen buttons on touch.
+	var names := {"med": "Bandage", "gun": "Stinger", "slot": "2", "ammo": "Rifle Rounds", "item": "Medium Backpack", "free_kit": "RAID WITH FREE KIT",
+		"trader": "The Big Don", "who": "VEGA", "button": "AS VEGA"}
+	var wrong: Array[String] = []
+	for touch: bool in [false, true]:
+		TouchInput.active = touch
+		for id: String in Tips.RAID.keys() + Tips.HOME.keys():
+			var words := Tips.words(id, names)
+			if words.contains("{") or words.contains("?.") or words.length() > 110 or (touch and Tips.RAID.has(id) and words.contains("ress ") and not words.contains("FIRE")) \
+					or (touch and (words.contains("click") or words.contains("Shift") or words.contains("Tab"))):
+				wrong.append(id)
+	TouchInput.active = false
+	_check(wrong.is_empty(), "every tip has short words for keys and for touch (%d tips; wrong: %s)" % [Tips.RAID.size() + Tips.HOME.size(), wrong])
+	var meds_key := Keybinds.code("hotbar_3")
+	Keybinds._put("hotbar_3", "key:%d" % KEY_G)
+	_check(Tips.words("low", names) == "Low health! Press G to use your Bandage.", "a rebound key is the one the tip names (%s)" % Tips.words("low", names))
+	Keybinds._put("hotbar_3", meds_key)
+	# The raid's. (The HUD's tips pause with the game, and the test's raid sits paused here: moved on by hand.)
+	var tips: RaidTips = main.get_node("HUD").tips
+	Profile.tutorial = Profile.fresh_tutorial()
+	raid.time_left = raid.raid_time
+	# (the sections before this one may have got out, or died: up and in the raid for this, and back as it was after)
+	var result_was := raid.result
+	var state_was := [player.extracted, player.is_dead, player.health.is_dead, player.health.current, player.kills]
+	var kit_was := Profile.capture_inventory(inv)
+	raid.result = ""
+	player.extracted = false
+	player.is_dead = false
+	player.health.is_dead = false
+	player.kills = 0
+	for zone in raid.get_extracts():
+		zone.player_inside = null
+	Profile.apply_inventory(inv, {"equipment": {"primary": {"id": "ak", "count": 1, "loaded": 5}, "backpack": {"id": "backpack_medium", "count": 1}}})
+	gun.in_mag = 5
+	inv.add("rifle_ammo", 30)
+	inv.add("bandage", 3)
+	player.health.current = 100
+	var skip := func(seconds: float) -> void:   # (nothing on the card, and that long gone by)
+		tips._drop()
+		tips._rest = 0.0
+		tips._raid_time += seconds
+		tips._since_hit = 999.0
+		gun._since_shot = 99.0
+		gun.is_reloading = false
+	tips.visible = true
+	skip.call(0.0)
+	tips._last_up = {}
+	tips._hip = 0
+	tips._raid_time = 3.0
+	tips._process(0.0)
+	_check(tips.showing() == "start" and tips._card.visible and tips._card.footer().contains("Show tips"), "the first tip: find loot, get out, and how to turn tips off (%s: %s)" % [tips.showing(), tips._card.text()])
+	player.health.current = 30
+	tips._process(0.1)
+	_check(tips.showing() == "low" and tips._card.text().contains("your Bandage"), "low health: what to press, at once, over whatever was up (%s)" % tips._card.text())
+	tips._process(1.5)
+	player.health.current = 80
+	tips._process(0.1)
+	_check(tips.showing() == "", "health back: the tip goes")
+	skip.call(5.0)
+	player.health.current = 30
+	tips._process(0.1)
+	_check(tips.showing() != "low", "low again straight after: not that one again yet (%s)" % tips.showing())
+	skip.call(30.0)
+	tips._process(0.1)
+	_check(tips.showing() == "low", "still never healed: it comes back")
+	player.try_heal()
+	tips._process(0.1)
+	_check(player.is_healing() and Tips.seen("low") and tips._card.cheering(), "healing: a green flash, and it's over for good")
+	player.cancel_heal()
+	player.heal_time_left = 0.0
+	tips._process(1.0)
+	skip.call(100.0)
+	tips._process(0.1)
+	_check(tips.showing() != "low", "low once more: not that one, you know how")
+	var bandages := inv.count_of("bandage")
+	inv.take("bandage", bandages)
+	skip.call(0.0)
+	tips._process(0.1)
+	_check(inv.heal_count() == 0 and tips.showing() == "low_none", "low with nothing to heal with: another tip (%s)" % tips._card.text())
+	player.health.current = 100
+	skip.call(100.0)
+	gun.in_mag = 0
+	tips._process(0.1)
+	_check(tips.showing() == "empty" and tips._card.text().contains("press R"), "an empty gun: reload")
+	inv.take("rifle_ammo", inv.count_of("rifle_ammo"))
+	inv.equip("secondary", ItemStack.new("pistol"))
+	inv.equipped("secondary").loaded = 12
+	skip.call(100.0)
+	tips._process(0.1)
+	_check(tips.showing() == "swap_gun" and tips._card.text().contains("Press 2 for your Stinger"), "no rounds left for it: your other gun (%s)" % tips._card.text())
+	inv.unequip("secondary")
+	skip.call(100.0)
+	tips._process(0.1)
+	_check(tips.showing() == "no_rounds" and tips._card.text().contains("Rifle Rounds"), "nor for any other: the knife, or out (%s)" % tips._card.text())
+	inv.add("rifle_ammo", 30)
+	gun.in_mag = 30
+	# One that can wait does, until it's quiet; one that can't doesn't.
+	skip.call(100.0)
+	tips._map_opened = false
+	tips._since_hit = 1.0
+	inv.add("bandage", 2)
+	Tips.retire("hurt")
+	tips._process(0.1)
+	var held := tips.showing()
+	raid.time_left = RaidTips.CLOCK_AT - 1.0
+	tips._process(0.1)
+	_check(held == "" and tips.showing() == "clock", "being shot at: only what can't wait (two minutes left)")
+	raid.time_left = raid.raid_time
+	skip.call(100.0)
+	tips._process(0.1)
+	_check(tips.showing() == "map", "quiet, and the map never opened: how to (%s)" % tips.showing())
+	var left := tips._left
+	tips.visible = false
+	tips._process(3.0)
+	tips.visible = true
+	_check(is_equal_approx(tips._left, left) and tips.showing() == "map", "behind the bag its time doesn't run")
+	# Better gear: only what you can see, and only what's plainly better.
+	inv.unequip("armor")
+	inv.unequip("backpack")
+	var body := LootContainer.spawn_bag(main, player.global_position + Vector3(1, 0, 0), "Raider", [ItemStack.new("armor_heavy")], 1.0, true)
+	tips._box = null
+	_check(tips._better_nearby().is_empty(), "a body you haven't searched: no tip about what's in it")
+	tips._box = body
+	_check(tips._better_nearby().get("item", "") == "Heavy Armor", "searched, and better armor left in it: it says so")
+	inv.equip("armor", ItemStack.new("armor_heavy"))
+	_check(tips._better_nearby().is_empty(), "wearing the same: it doesn't")
+	inv.unequip("armor")
+	body.queue_free()
+	tips._box = null
+	for id: String in Tips.RAID:
+		tips._its_time(id)
+	# How often: never more than its times.
+	Profile.tutorial = Profile.fresh_tutorial()
+	for i in 9:
+		if not Tips.seen("low"):
+			Tips.note_shown("low")
+	_check(Tips.times_shown("low") == int(Tips.RAID["low"]["times"]) and Tips.footer("low") == "", "never healing: it stops asking, and the line about the switch is only on the first few")
+	# The switch.
+	Profile.tutorial = Profile.fresh_tutorial()
+	skip.call(100.0)
+	player.health.current = 30
+	tips._process(0.1)
+	var on_before := tips.showing()
+	var toggle := main.get_node("HUD").menu.get_node("Margin/VBox/TipsToggle") as CheckBox
+	toggle.button_pressed = false
+	toggle.toggled.emit(false)
+	tips._process(0.1)
+	_check(toggle.text == "Show tips" and on_before == "low" and tips.showing() == "" and not tips._card.visible, "Show tips off in the pause menu: gone at once, and none come")
+	Tips.set_on(true)
+	_check(Tips.on() and not Tips.seen("low") and Tips.times_shown("low") == 0, "back on: they start over")
+	player.health.current = 100
+	tips._drop()
+	raid.result = result_was
+	Profile.apply_inventory(inv, kit_was)
+	player.extracted = state_was[0]
+	player.is_dead = state_was[1]
+	player.health.is_dead = state_was[2]
+	player.health.current = state_was[3]
+	player.kills = state_was[4]
+	# Who gets them.
+	var had := Profile.stats["raids"] as int
+	var settled := func(raids: int, saved: Dictionary) -> bool:
+		Profile.stats["raids"] = raids
+		Profile.tutorial = Profile.clean_tutorial(saved, false)
+		Profile._settle_tips(Profile.UNSETTLED_BOTH, Profile.UNSETTLED_ONLINE)
+		return Tips.on()
+	var old_on := {"step": 99, "tips": true, "seen": ["start"]}
+	_check(settled.call(3, old_on) and Tips.seen("start") and not settled.call(40, old_on) and not settled.call(3, {"step": 99, "tips": false, "seen": []}),
+		"a save from before: tips for someone with a few raids, not for a regular, and off stays off")
+	_check(settled.call(40, {"step": 99, "tips": true, "seen": [], "shown": {}}), "turned on by hand since: on, however many raids")
+	settled.call(3, old_on)
+	Profile.stats["raids"] = 40
+	Profile._settle_tips(Profile.UNSETTLED_ONLINE, 0)
+	_check(not Tips.on() and not Profile.tutorial.has("unsettled"), "new to PvE but a regular in PvP: off too")
+	Profile.stats["raids"] = had
+	await _hideout_tips()
+	TouchInput.active = was_touch
+	HideoutTips.last_raid = ""
+	Profile.tutorial = saved_tutorial
+	Profile.save_profile()
+
+
+## The hideout's half: what to do after a raid, and in the menus.
+func _hideout_tips() -> void:
+	Profile.tutorial = Profile.fresh_tutorial()
+	Profile.tutorial["step"] = Tutorial.DONE
+	var kept := [Profile.stats.duplicate(), Profile.money, Profile.loadout.duplicate(true), Profile.characters.duplicate(true)]
+	Profile.stats["raids"] = 1
+	Profile.free_kit_raid = -1
+	Profile.characters["picked"] = true
+	HideoutTips.last_raid = "extracted"
+	var world: HideoutWorld = (load("res://scenes/hideout_world.tscn") as PackedScene).instantiate()
+	world.position = Vector3(0, -1000, 0)
+	root.add_child(world)
+	await process_frame
+	var tips := world.tips
+	tips.process_mode = Node.PROCESS_MODE_DISABLED   # (moved on by hand)
+	var pass_time := func() -> void:
+		tips._rest = 0.0
+		for i in 3:
+			tips._look_wait = 0.0
+			tips._process(1.0)
+	pass_time.call()
+	_check(tips.showing() == "loot_home" and not tips._card._close.visible, "home from a raid: put your loot away (%s)" % tips._card.text())
+	world.open_menu()
+	world.menu.inventory.clear()
+	for slot: String in Inventory.SLOTS:
+		world.menu.inventory.equipment[slot] = null
+	world.menu._refresh()
+	tips._process(0.1)
+	_check(tips.showing() == "" and Tips.seen("loot_home"), "the menu open: that one's done")
+	for i in Profile.stash.stacks.duplicate():
+		Profile.stash.remove(i)
+	pass_time.call()
+	_check(tips.showing() == "free_kit" and tips._card.text().contains(world.menu._free_kit_button.text), "nothing on you and no gun at home: the free kit (%s)" % tips._card.text())
+	Profile.stash.add("ak", 1)
+	pass_time.call()
+	tips._drop()
+	pass_time.call()
+	_check(Tips.seen("free_kit") and tips.showing() == "no_gun", "a gun in the stash: put it on (%s)" % tips.showing())
+	world.menu.inventory.equip("primary", ItemStack.new("ak"))
+	world.menu.inventory.add("beans", 1)
+	pass_time.call()
+	tips._drop()
+	pass_time.call()
+	_check(tips.showing() == "to_stash" and tips._card._close.visible, "loot on you: how to move it to the stash (%s)" % tips.showing())
+	# In a browser the menu starts under TabLock's notice, which goes once this tab has the game (reading it after that
+	# closed the web version). Off the web there is none, so one is put up here and taken down the way the browser's is.
+	var notice := ColorRect.new()
+	world.menu.add_child(notice)
+	world.menu._tab_notice = notice
+	world.menu._tab_ok = false
+	var under_it := tips.place()
+	world.menu._check_tab()
+	await process_frame
+	await process_frame
+	_check(under_it == "" and tips.place() == "gear" and not is_instance_valid(notice) and not str(world.menu._tab_notice).contains("reed"),
+		"the browser's one-tab notice: no tip under it, and once it's gone nothing still reads it (%s, %s)" % [tips.place(), world.menu._tab_notice])
+	var own_grid: GridInventory = world.menu.inventory.pockets
+	for stack: ItemStack in own_grid.stacks.duplicate():
+		if stack.id == "beans":
+			own_grid.remove(stack)
+			Profile.stash.add("beans", 1)
+	pass_time.call()
+	_check(Tips.seen("to_stash"), "moved: it's done")
+	tips._drop()
+	pass_time.call()
+	_check(tips.showing() == "sell", "loot in the stash: how to sell it (%s)" % tips.showing())
+	world.menu.open_options()
+	tips._process(0.1)
+	_check(not tips._card.visible, "OPTIONS open: no tip over it")
+	var first := world.menu._options_scroll.get_child(0).find_child("ShowTips", true, false) as CheckButton
+	_check(first != null and first.button_pressed, "Show tips is in OPTIONS")
+	first.button_pressed = false
+	world.menu.close_options()
+	pass_time.call()
+	_check(not Tips.on() and tips.showing() == "" and not tips._card.visible, "off there: none in the hideout either")
+	Tips.set_on(true)
+	var odd: Array[String] = []
+	for screen: String in ["traders", "craft", "characters", "record"]:
+		world.menu.show_screen(screen)
+		tips._drop()
+		pass_time.call()
+		if tips.showing() != "at_" + screen:
+			odd.append(screen + ": " + tips.showing())
+	world.menu.show_screen("gear")
+	world.menu.open_map_select()
+	tips._drop()
+	pass_time.call()
+	_check(odd.is_empty() and tips.showing() == "at_map", "each screen says what it's for, once (%s)" % [odd])
+	world.menu.close_windows()
+	for id: String in Tips.HOME:
+		if tips._its_time(id):
+			tips._names(id)
+	world.menu.start_tour()
+	tips._drop()
+	pass_time.call()
+	var tour: MenuTour = world.menu.tour
+	while tour._at < tour.count() - 1:
+		tour.next()
+	_check(tips.showing() == "" and tour.title() == "TIPS" and tour._sample.visible and tour._tips_switch.visible,
+		"the button guide ends on what a tip looks like, with none over it")
+	tour._tips_switch.pressed.emit()
+	_check(not Tips.on() and tour._tips_switch.text == "TURN TIPS ON", "and a button there turns them off")
+	tour.finish()
+	world.queue_free()
+	await process_frame
+	Profile.stats = kept[0]
+	Profile.money = kept[1]
+	Profile.loadout = kept[2]
+	Profile.characters = kept[3]
 
 
 ## The practice raid (0.41.68), played through with real keys where it matters: every step can be done, every gate opens,
@@ -5785,8 +6377,9 @@ func _section_training() -> void:
 	_check(guide.step_id() == "look" and me.inventory.all_stacks().is_empty() and guide.card.title() == "LOOK AROUND",
 		"the practice raid starts with nothing on you, on looking around")
 	var own_tips: RaidTips = yard.get_node("HUD").tips
-	own_tips.want("start")
-	_check(own_tips._queue.is_empty() and RaidTips.on(), "no raid tips over it")
+	own_tips._raid_time = 3.0
+	own_tips._process(0.1)
+	_check(own_tips.showing() == "" and not own_tips._card.visible and Tips.on(), "no tips over it")
 	_check(not yard.get_node("Level").get_children().is_empty() and yard.get_node("EnemySpawner").scavs_spawned == 0, "no enemies until the fight")
 	# Every step's words, for keys and for touch.
 	var clean := true
@@ -8821,6 +9414,29 @@ func _section_pvp() -> void:
 	var world: RaidWorld = server._worlds.values()[0] if not server._worlds.is_empty() else null
 	_check(world != null and world.get_node_or_null("Main/Level") != null and world.get_node_or_null("Main/Player") == null,
 		"each online raid gets its own copy of the map on the server (map only)")
+	# The two squads start far apart, and their games were told the slots the server settled on (2026-12-30).
+	if world != null:
+		var its_raid: Dictionary = server.matchmaker.raids.values()[0]
+		var points := world.raid.get_node("PlayerSpawns").get_children()
+		var starts := []
+		var told := true
+		for c in [c1, c2]:
+			told = told and c.raid_spawn == its_raid["spawns"][c.multiplayer.get_unique_id()]
+			starts.append(Raid.spawn_position(points, int(c.raid_spawn[0]), 0, c.raid_seed))
+		var apart: float = starts[0].distance_to(starts[1])
+		var least := INF   # (the widest anyone at the worst-placed point could be, times the share)
+		for point: Node3D in points:
+			var widest := 0.0
+			for other: Node3D in points:
+				widest = maxf(widest, point.global_position.distance_to(other.global_position))
+			least = minf(least, widest * RaidWorld.SPREAD_SHARE)
+		_check(told and apart >= least - 0.1, "two squads start well apart, and each game knows where (%.0f m, at least %.0f)" % [apart, least])
+		# A duo stays together, a lone squad and a raid with more squads than points keep the slots they had.
+		var duo := world.spread_spawns({7: [0, 0], 8: [0, 1], 9: [1, 0]}, 5, 6)
+		_check(duo[7][0] == duo[8][0] and duo[7][1] == 0 and duo[8][1] == 1 and duo[9][0] != duo[7][0]
+			and world.spread_spawns({7: [0, 0], 8: [0, 1]}, 5, 6) == {7: [0, 0], 8: [0, 1]}
+			and world.spread_spawns({1: [0, 0], 2: [1, 0], 3: [2, 0], 4: [3, 0], 5: [4, 0], 6: [5, 0]}, 5, 6)[6] == [5, 0],
+			"spreading squads keeps a duo side by side and leaves a lone squad or a crowded map alone (%s)" % str(duo))
 	# (Only the players' shots here: the raid's AI hitting the target made the hit list flaky.)
 	if world != null:
 		for connection in world.player_hit.get_connections():
@@ -9624,10 +10240,9 @@ func _section_bloxov() -> void:
 		"he takes one bot's place (3 bots, one is him)")
 	var him := his[0] as BloxovAI
 	var plain := (load(PMC_AI_SCENE) as PackedScene).instantiate() as Scav
-	var same: Array = ["shot_damage", "burst_size", "burst_interval", "burst_cooldown_min", "burst_cooldown_max", "accuracy_near", "accuracy_far", "accuracy_long",
-		"reaction_time", "aim_time", "move_speed", "heals", "heal_amount", "gear_holds", "sight_range", "hearing_mult"]
+	var same: Array = ["shot_damage", "burst_size", "burst_interval", "move_speed", "heals", "heal_amount", "gear_holds", "sight_range", "hearing_mult"]
 	_check(same.all(func(stat: String) -> bool: return him.get(stat) == plain.get(stat)) and him.health.max_health == plain.get_node("Health").max_health
-		and him.carried_gun == "ak" and him.counts_as_pmc() and him.loner, "Bloxov has an ordinary AI PMC's numbers, a Hound, and is always alone (owner: smarter, not stronger)")
+		and him.carried_gun == "ak" and him.counts_as_pmc() and him.loner, "Bloxov has an ordinary AI PMC's health, damage and speed, a Hound, and is always alone (his aim is better, PmcAI.SKILL)")
 	plain.free()
 	_check(BloxovAI._gun_by_noise(float(ItemDB.ITEMS["sniper"]["noise"])) == "sniper" and BloxovAI._gun_by_noise(float(ItemDB.ITEMS["ak"]["noise"])) == "",
 		"he knows a sniper rifle by its shot")
@@ -10289,6 +10904,35 @@ func _left_on_stairs(world: RaidWorld, who: String) -> Scav:
 	return lost
 
 
+## Real squads never start near each other on `map` (owner, 2026-12-30), over 300 raids for 2 to 6 squads; and every
+## point stays in use, so nobody can count on an empty one (RaidWorld.spread_points).
+func _check_spread(map: Node, its_name: String) -> void:
+	var spots: Array[Vector2] = []
+	for spawn: Node3D in map.get_node("PlayerSpawns").get_children():
+		spots.append(Vector2(spawn.position.x, spawn.position.z))
+	var closest := {}
+	var proper := true
+	var rarest := 1 << 30
+	for squads in range(2, 7):
+		closest[squads] = INF
+		var used := {}
+		for roll in 300:
+			var picked := RaidWorld.spread_points(spots, squads, roll)
+			var different := {}
+			for i in picked:
+				different[i] = true
+				used[i] = int(used.get(i, 0)) + 1
+				for j in picked:
+					if i != j:
+						closest[squads] = minf(closest[squads], spots[i].distance_to(spots[j]))
+			proper = proper and different.size() == squads and picked == RaidWorld.spread_points(spots, squads, roll)
+		for i in spots.size():
+			rarest = mini(rarest, int(used.get(i, 0)))
+	_check(proper and closest[2] >= 200.0 and closest[3] >= 180.0 and closest[4] >= 130.0 and closest[6] >= 100.0 and rarest >= 15,
+		"%s: real squads start well apart (closest two over 300 raids, 2 to 6 squads: %s), every point in use (the rarest %d times)" % [
+		its_name, ", ".join(closest.values().map(func(d: float) -> String: return "%.0f m" % d)), rarest])
+
+
 func _section_riptide() -> void:
 	# Map 2 (2026-11-09): Riptide, the Leviathan and Site Zero under it, a gray box built by tools/gen_riptide.py. A
 	# solo raid can pick it in the hideout (RaidMap.MAPS); online raids stay on Frontlines for now.
@@ -10298,6 +10942,7 @@ func _section_riptide() -> void:
 	var map := (load(MAP) as PackedScene).instantiate()
 	_check(map.get_meta("map_name", "") == "Riptide" and map.get_node("Extracts").get_child_count() == 8
 		and map.get_node("PlayerSpawns").get_child_count() == 8, "Riptide: 8 extracts and 8 player spawns")
+	_check_spread(map, "Riptide")
 	var short := []
 	for spawn: Node3D in map.get_node("PlayerSpawns").get_children():
 		var far := map.get_node("Extracts").get_children().filter(func(e: Node3D) -> bool:
@@ -10321,6 +10966,9 @@ func _section_riptide() -> void:
 		"Riptide's loot spots are tagged by place (%s unknown)" % [unknown.map(func(c: Node) -> String: return c.name)])
 	var ladders := map.find_child("Ladders", true, false)
 	_check(ladders != null and ladders.get_child_count() >= 12, "Riptide has its ladders (boats, bow, tower, tube...)")
+	# (0.43.0, owner: metal "where it makes sense", the J hook "like to roofs")
+	_check(ladders.get_children().all(func(l: Ladder) -> bool:
+		return l.made_of == Ladder.Stuff.STEEL and (l.hooked or l.get_meta("place") != "Roof")), "Riptide's ladders are steel, and the ones up to roofs have hooked tops")
 	map.free()
 	RaidMap.scene_path = MAP
 	var world := RaidWorld.new()
@@ -10781,6 +11429,7 @@ func _section_park() -> void:
 	var map := (load(MAP) as PackedScene).instantiate()
 	_check(map.get_meta("map_name", "") == "The Park" and map.get_node("Extracts").get_child_count() == 6
 		and map.get_node("PlayerSpawns").get_child_count() == 8, "the park: 6 extracts and 8 player spawns")
+	_check_spread(map, "the park")
 	var short := []
 	for spawn: Node3D in map.get_node("PlayerSpawns").get_children():
 		var far := map.get_node("Extracts").get_children().filter(func(e: Node3D) -> bool:
@@ -10984,6 +11633,7 @@ func _section_old_bloxov() -> void:
 	var map := (load(MAP) as PackedScene).instantiate()
 	_check(map.get_node("Extracts").get_child_count() == 6 and map.get_node("PlayerSpawns").get_child_count() == 8,
 		"Bloxov Frontlines: 6 extracts and 8 player spawns")
+	_check_spread(map, "Frontlines")
 	# Extracts near your spawn are closed for you (owner, 0.10.3): every spawn still has enough far ones to open.
 	var short := []
 	for spawn: Node3D in map.get_node("PlayerSpawns").get_children():
@@ -11022,7 +11672,8 @@ func _section_old_bloxov() -> void:
 		and (tree_list.get_meta(&"data", PackedFloat32Array()) as PackedFloat32Array).size() > 7 * 1000
 		and tree_list.get_meta(&"look", -1) == map_trees.get(&"look"),
 		"the map's trees come from their own list file, which the hideout builds them from")
-	# Fog (0.40.63, owner: "so you can't just kill ppl from anywhere"): nobody sees past FOG_END, the AI included.
+	# Fog (0.40.63, owner: "so you can't just kill ppl from anywhere"): nobody is seen past FOG_END, the AI see less than that.
+	# (0.43.0, the owner's pick: a soft haze that leaves the map's outlines, so people past it aren't drawn at all)
 	var was_path := RaidMap.scene_path
 	RaidMap.scene_path = MAP
 	var foggy: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
@@ -11030,16 +11681,30 @@ func _section_old_bloxov() -> void:
 	var fog_end: float = RaidMap.FOG_END[MAP]
 	var env := (foggy.get_node("WorldEnvironment") as WorldEnvironment).environment
 	_check(foggy.get_meta(&"sight_fog", 0.0) == fog_end and env.fog_mode == Environment.FOG_MODE_DEPTH
-		and env.fog_depth_end == fog_end and env.fog_density == 1.0 and _sky_hides_fog_edge(env)
-		and (load(Look.current) as Look).environment.fog_mode != Environment.FOG_MODE_DEPTH,
-		"Frontlines: fog solid at %d m, sky too (the saved look stays clear)" % fog_end)
-	# (0.41.16) a piece of the map is drawn until all of it is behind the fog
-	var piece := MeshInstance3D.new()
-	piece.mesh = BoxMesh.new()
-	(piece.mesh as BoxMesh).size = Vector3(60, 0, 80)
-	main.add_child(piece)
-	_check(is_equal_approx(Look.fog_reach(fog_end, piece), fog_end + 51.0), "the fog hides a map piece only once all of it is behind it")
-	piece.free()
+		and env.fog_depth_end == Look.HAZE_END and is_equal_approx(env.fog_density, Look.HAZE_THICK) and _sky_hides_fog_edge(env)
+		and (load(Look.current) as Look).environment.fog_mode != Environment.FOG_MODE_DEPTH and Look.people_seen == fog_end,
+		"Frontlines: a haze thickest at %d m, the sky the same colour (the saved look stays clear), nobody drawn past %d m" % [Look.HAZE_END, fog_end])
+	# (0.43.0) and someone's model does stop being drawn there, whatever they carry
+	var far_off := PixelModel.new()
+	for part_name: String in ["Merged", "Gun"]:
+		var part := MeshInstance3D.new()
+		part.name = part_name
+		far_off.add_child(part)
+	far_off.limit_far()
+	_check(far_off.get_children().all(func(n: Node) -> bool: return (n as GeometryInstance3D).visibility_range_end == fog_end),
+		"someone %d m off in the haze isn't drawn, their gun neither" % fog_end)
+	far_off.free()
+	# (0.43.0) the far side of the map in a few joined pieces: baked for every square something stands in
+	var far_meshes := load(FarSquares.FILE) as Resource
+	var far_squares: Dictionary = far_meshes.get_meta(&"squares")
+	var far_blocks: Dictionary = far_meshes.get_meta(&"blocks")
+	_check(far_squares.size() >= 60 and far_squares.keys().all(func(k: Vector2i) -> bool: return far_blocks.has(k / 2))
+		and (far_squares.values() + far_blocks.values()).all(func(m: Mesh) -> bool:
+			return range(m.get_surface_count()).all(func(i: int) -> bool: return m.surface_get_material(i) is ShaderMaterial)),
+		"Frontlines' far squares are baked (%d, and %d blocks of four), each with its texture" % [far_squares.size(), far_blocks.size()])
+	var border := foggy.find_child("outdoor_border", true, false)
+	_check(border != null and border.find_children("Land*", "MeshInstance3D", true, false).size() == 1
+		and border.find_children("Wire*", "MeshInstance3D", true, false).size() > 8, "the land and the fence outside are cut into pieces")
 	foggy.free()
 	var sniper: Scav = (load(SNIPER_SCENE) as PackedScene).instantiate()
 	var fogged_raid := SubViewport.new()
@@ -11655,9 +12320,10 @@ func _section_pmc_ai() -> void:
 		var m := Characters.multipliers((bot as PmcAI).character["state"], (bot as PmcAI).character["id"])
 		var near := 0.85 / (float(m.get("recoil", 1.0)) * float(m.get("hip_spread", 1.0)))
 		var aimed := 1.0 / (float(m.get("recoil", 1.0)) * float(m.get("aim_spread", 1.0)))
-		var skill := bot.accuracy_far / (0.5 * aimed)
-		spread_ok = spread_ok and skill >= 0.899 and skill <= 1.101 and is_equal_approx(bot.accuracy_near, minf(minf(near, 1.0) * skill, 1.0)) \
-			and is_equal_approx(bot.accuracy_long, 0.3 * aimed * skill)
+		var aim := float((bot as PmcAI)._skill().get("aim", 1.0))   # (and its kit's aim, 0.43.0, checked in pmc_breakoff)
+		var skill := bot.accuracy_far / (0.5 * aimed * aim)
+		spread_ok = spread_ok and skill >= 0.899 and skill <= 1.101 and is_equal_approx(bot.accuracy_near, minf(minf(minf(near, 1.0) * skill, 1.0) * aim, 1.0)) \
+			and is_equal_approx(bot.accuracy_long, 0.3 * aimed * aim * skill)
 	_check(spread_ok, "each AI PMC rolls one skill for all its hit chances (%.3f, %.3f)" % [a.accuracy_near, b.accuracy_near])
 	_check(String(a.faction).begins_with("pmc_") and a.faction != b.faction, "every AI PMC is its own side (always alone)")
 	_check(not scav.loner and scav.uses_fight_budget and not scav.silent and not scav.operator_look and scav.skill_spread == 0.0
@@ -11734,7 +12400,7 @@ func _pmc_character_checks() -> void:
 	var f := func(stat: String) -> float: return float(m.get(stat, 1.0))
 	_check(bot.character_seed == bot.get_instance_id() and is_equal_approx(bot.move_speed, ref.move_speed * f.call("move") * f.call("sprint"))
 		and is_equal_approx(bot.hearing_mult, ref.hearing_mult * f.call("hearing")) and is_equal_approx(bot.heal_time, ref.heal_time * f.call("heal_time"))
-		and is_equal_approx(bot.aim_time, ref.aim_time * f.call("ads")) and is_equal_approx(bot.search_mult, f.call("search"))
+		and is_equal_approx(bot.aim_time, ref.aim_time * f.call("ads") * float(bot._skill().get("react", 1.0))) and is_equal_approx(bot.search_mult, f.call("search"))
 		and is_equal_approx(bot.footstep_range, Scav.STEP_HEAR_RANGE * f.call("steps")),
 		"an AI PMC moves, hears, heals, aims, searches and makes noise as its character (%s level %d)" % [bot.character["id"], bot.character["level"]])
 	# A KORR searches faster, a VEGA's steps carry less far, a SABLE hears further (a character's real numbers).
@@ -13054,12 +13720,15 @@ func _section_pmc_breakoff() -> void:
 	far.set_physics_process(false)
 	far.state = Scav.State.IDLE
 	# The reserve dial (pending the owner): AI hits on a bot do AI_DAMAGE_TO_BOT of their damage; 1.0 = no change.
+	# (Its armor wears with every hit and may stop a point less of the next one: the same armor for both.)
+	var armor_share := bot.health.damage_multiplier
 	var hp_before := bot.health.current
 	bot.take_hit_from(far, 20, false)
 	var full_loss := hp_before - bot.health.current
 	var was_damage := bot.ai_damage
 	bot.ai_damage = 0.5
 	hp_before = bot.health.current
+	bot.health.damage_multiplier = armor_share
 	bot.take_hit_from(far, 20, false)
 	var half_loss := hp_before - bot.health.current
 	bot.ai_damage = was_damage
@@ -13083,6 +13752,67 @@ func _section_pmc_breakoff() -> void:
 	tuned_root.free()
 	bot.health.heal(bot.health.max_health)
 	bot._set_state(Scav.State.IDLE)
+	# Against scavs (0.43.0): a scav's hit doesn't throw its aim off and it waits less between bursts, never firing faster than a
+	# player with that gun; a Raider's or a player's hit, and fighting a Raider, are as before.
+	var tough := _spawn(RAIDER_SCENE, center + Vector3(6, 0, -30)) as Scav
+	tough.set_physics_process(false)
+	bot.set_physics_process(false)
+	var shaken := {}
+	for by: String in ["scav", "raider", "player"]:
+		bot._target = tough if by == "raider" else far
+		bot._flinch_left = 0.0
+		if by == "player":
+			bot.health.take_damage(1, center)
+		else:
+			bot.take_hit_from(tough if by == "raider" else far, 1, false)
+		shaken[by] = bot._flinch_left > 0.0
+	_check(not shaken["scav"] and shaken["raider"] and shaken["player"], "a scav's hit doesn't spoil an AI PMC's aim, a Raider's or a player's does (%s)" % shaken)
+	var gun_was := bot.carried_gun
+	var waits := {}
+	for gun: String in ["ak", "shotgun"]:
+		bot.carried_gun = gun
+		for foe: Scav in [far, tough]:
+			bot._target = foe
+			bot._flinch_left = 0.0
+			bot._prep_left = 0.0
+			bot._reload_left = 0.0
+			bot._mag_left = 5
+			bot._shots_left = 1
+			bot._fire_timer = 0.0
+			bot._update_shooting(0.016, 10.0)
+			waits[gun + (" scav" if foe == far else " raider")] = snappedf(bot._fire_timer, 0.01)
+	bot.carried_gun = gun_was
+	_check(waits["ak scav"] == PmcAI.SCAV_PAUSE and waits["ak raider"] >= bot.burst_cooldown_min - 0.01,
+		"it waits %.2f s between bursts at a scav, %.2f s at a Raider" % [waits["ak scav"], waits["ak raider"]])
+	_check(waits["shotgun scav"] >= minf(60.0 / float(ItemDB.ITEMS["shotgun"]["rpm"]), bot.burst_cooldown_min) - 0.01,
+		"with a Mauler no faster than its pump lets a player (%.2f s)" % waits["shotgun scav"])
+	tough.free()
+	bot.set_physics_process(true)
+	bot.health.heal(bot.health.max_health)
+	bot._set_state(Scav.State.IDLE)
+	# How good a shot it is goes by its kit (0.43.0, PmcAI.SKILL); Bloxov is the best of them, all others keep their scene's numbers.
+	var aims := {}
+	for tier: String in ["light", "kitted", "geared"]:
+		var shooter: PmcAI = null
+		while shooter == null or shooter.pmc_tier != tier or shooter.carried_gun != "ak":   # (a geared one may swap to a new gun)
+			if shooter != null:
+				shooter.free()
+			shooter = (load("res://scenes/pmc_ai.tscn") as PackedScene).instantiate() as PmcAI
+			shooter.skill_spread = 0.0
+			shooter.loadout = "ak"
+			main.add_child(shooter)
+		var traits: Dictionary = Characters.multipliers(shooter.character["state"], shooter.character["id"])
+		aims[tier] = snappedf(shooter.accuracy_far * float(traits.get("recoil", 1.0)) * float(traits.get("aim_spread", 1.0)), 0.001)
+		aims[tier + " wait"] = snappedf(shooter.burst_cooldown_min, 0.001)
+		shooter.free()
+	var best := (load("res://scenes/bloxov_ai.tscn") as PackedScene).instantiate() as PmcAI
+	main.add_child(best)
+	aims["bloxov"] = snappedf(best.accuracy_far, 0.001)
+	aims["bloxov wait"] = snappedf(best.burst_cooldown_min, 0.001)
+	best.free()
+	_check(aims["light"] < 0.5 and 0.5 < aims["kitted"] and aims["kitted"] <= aims["geared"] and aims["geared"] < aims["bloxov"]
+		and aims["light wait"] > 0.5 and 0.5 > aims["geared wait"] and aims["geared wait"] > aims["bloxov wait"],
+		"an AI PMC's skill goes by its kit, a Raider's between light and kitted, Bloxov best (%s)" % aims)
 	# Its call for help when it spots a bot, and a buddy dropped by a bot, pull in one at most between them.
 	BotFight.reset(bot)
 	FightBudget.reset(bot)
@@ -13526,9 +14256,10 @@ func _section_hud() -> void:
 	worn_gun.durability = int(ItemDB.max_durability(fresh.id) * 0.1)
 	var bars := GunStatBars.new()
 	bars.show_gun(worn_gun)
-	var control_now: float = bars._values[3][1]
-	var control_bare: float = bars._values[3][0]
-	_check(control_now <= control_bare, "a worn gun's CONTROL bar shows a loss (%.3f vs %.3f)" % [control_now, control_bare])
+	var aim_bar := GunStatBars.STATS.find("ACCURACY")
+	_check(bars._values[aim_bar][1] < bars._values[aim_bar][2] - 0.02 and bars._values[aim_bar][0] == bars._values[aim_bar][1]
+		and bars._changes[aim_bar].text == "WORN" and GunStatBars.STATS.size() - bars._changes.filter(func(l: Label) -> bool: return l.text == "").size() == 1,
+		"a worn gun's ACCURACY bar, and only that one, says WORN (%s)" % [bars._values[aim_bar]])
 	bars.free()
 	# Floors: arrows for markers well above or below you, and the underground place you're in (polish).
 	_check(MapHUD.vertical_hint(8.0, 0.0) == 1 and MapHUD.vertical_hint(-4.0, 0.0) == -1 and MapHUD.vertical_hint(2.0, 0.0) == 0,
@@ -13920,6 +14651,7 @@ func _section_spotting() -> void:
 	victim._wander_time = 99.0
 	victim._wander_dir = Vector3.ZERO
 	victim.shot_damage = 0
+	victim.hit_style = Scav.HitStyle.OWN   # (it may duck first and hold its fire, 0.43.0: that isn't what this checks)
 	var shots := [0]
 	victim.fired.connect(func(_end: Vector3) -> void: shots[0] += 1)
 	await physics_frame
@@ -14854,9 +15586,11 @@ func _section_volt() -> void:
 	_check(volt.body_name == "Volt" and volt.health.max_health == 360 and volt.carried_gun == "arclight"
 		and volt.weapon_drop == "arclight" and volt.weapon_drop_chance == 1.0 and volt.shot_damage == 75
 		and is_equal_approx(volt.head_mult, 2.0) and is_equal_approx(volt.aim_time, 1.0) and not volt.glint
-		and volt.extra_drops[0] == "storm_cell" and Array(volt.extra_drops).slice(1) in [[], ["jolt"]] and volt.sidearm_drop_chance == 0.5 and volt.armor == "armor_heavy" and volt.helmet == "helmet_good"
+		and volt.extra_drops[0] == "storm_cell" and Array(volt.extra_drops) == ["storm_cell", "jolt"] and volt.armor == "armor_heavy" and volt.helmet == "helmet_good"
 		and volt.net_kind == 7 and NetRaid.ENEMY_SCENES[7].resource_path == "res://scenes/boss_volt.tscn",
-		"Volt: 360 health, Heavy Armor and a Combat Helmet, 75 a shot (head 2x), a second's aim, drops the Arclight and the Storm Cell, half the time his Jolt")
+		"Volt: 360 health, Heavy Armor and a Combat Helmet, 75 a shot (head 2x), a second's aim, always drops the Arclight, the Storm Cell and his Jolt")
+	# 0.43.0 (owner: "just missing too many sniper shots from far away"): the shot after a move isn't a rushed one.
+	_check(volt.first_shot_accuracy_mult == 1.0, "Volt's rifle shots aren't rushed ones after he moves")
 	# (owner, 2026-12-22: the Assault Armor and Helmet come only off Raijin, whatever else is on the maps)
 	var assault_in: Array[String] = []
 	for file in DirAccess.get_files_at("res://scenes"):
@@ -15032,15 +15766,40 @@ func _section_volt() -> void:
 		await physics_frame
 	volt.fired.disconnect(count_shot)
 	_check(pistol_shots[0] > 0, "backing off, he fires his pistol")
+	_check(is_equal_approx(volt.first_shot_accuracy_mult, 0.7), "his pistol's first shot at someone still is")
 	_check(volt.sidearm_out and volt.carried_gun == "jolt" and volt.burst_size == 1 and volt.going_to != null
 		and volt.glint_strength(player.camera.global_position) == 0.0,
 		"someone close: out comes his pistol (no glint) and he backs off to the far side")
+	# 0.43.0 (owner: "his secondary is just insane"): it fired twice as fast as it should on the move and never ran dry.
+	player.health.heal(player.health.max_health)
+	volt.shot_damage = 0   # (the pistol brought its own)
+	volt.fight_speed = 0.0   # (held here, still on his way somewhere, so he goes on firing)
+	volt._mag_left = -1
+	volt._reload_left = 0.0
+	volt._prep_left = 0.0
+	volt._fire_timer = 0.1
+	var shot_times: Array[float] = []
+	var time_shot := func(_end: Vector3) -> void: shot_times.append(t[0])
+	volt.fired.connect(time_shot)
+	var reload_sent := false
+	for i in 480:
+		await physics_frame
+		t[0] += 1.0 / 60.0
+		volt._trip_time = 0.0
+		reload_sent = reload_sent or int(volt.net_capture()[2]) & (Scav.NET_RELOAD | Volt.NET_SIDEARM) == Scav.NET_RELOAD | Volt.NET_SIDEARM
+	volt.fired.disconnect(time_shot)
+	volt.fight_speed = 5.2
+	_check(shot_times.size() >= 7 and absf(shot_times[1] - shot_times[0] - volt.sidearm_cooldown) < 0.05
+		and absf(shot_times[5] - shot_times[0] - volt.sidearm_cooldown * 5.0) < 0.15,
+		"his Jolt fires once every %.2f s (%s)" % [volt.sidearm_cooldown, shot_times.map(func(x: float) -> float: return snappedf(x - shot_times[0], 0.01))])
+	_check(shot_times.size() >= 7 and shot_times[6] - shot_times[5] >= Volt.RELOAD_TIME and reload_sent,
+		"six shots, then he reloads (players online are told too)")
 	volt._settle_on(spots[0])
 	volt.global_position = spots[0].global_position
 	volt._calm_left = 0.0
 	await physics_frame
 	await physics_frame
-	_check(not volt.sidearm_out and volt.carried_gun == "arclight" and volt.shot_damage == 0,
+	_check(not volt.sidearm_out and volt.carried_gun == "arclight" and volt.shot_damage == 0 and volt.first_shot_accuracy_mult == 1.0 and not volt.reloads,
 		"settled with nobody close, the rifle comes back")
 	# His troops and tower guards (0.40.66, numbers approved by the owner 2026-12-22).
 	var crew := {}
@@ -16648,7 +17407,7 @@ func _section_sound() -> void:
 		return (GunSounds.VARIANTS[k][v] as AudioStream).get_length() <= far_lens[k])), "far shots are no longer than before the remake")
 	_check(GunSounds.shot_for("ak", 5.0, GunSounds.Place.OUTDOOR, Hearing.Block.NONE, false) == GunSounds.DEFAULT_SHOT
 		and GunSounds.shot_for("ak", 30.0, GunSounds.Place.OUTDOOR, Hearing.Block.NONE, false) == GunSounds.VARIANTS["default"]["mid"]
-		and GunSounds.shot_for("ak", 80.0, GunSounds.Place.OUTDOOR, Hearing.Block.NONE, false) == GunSounds.VARIANTS["default"]["far"]
+		and GunSounds.shot_for("ak", 80.0, GunSounds.Place.OUTDOOR, Hearing.Block.NONE, false) == GunSounds.VARIANTS["default"]["field"]
 		and GunSounds.shot_for("ak", 5.0, GunSounds.Place.ROOM, Hearing.Block.NONE, false) == GunSounds.VARIANTS["default"]["room"]
 		and GunSounds.shot_for("ak", 30.0, GunSounds.Place.ROOM, Hearing.Block.NONE, false) == GunSounds.VARIANTS["default"]["room_far"],
 		"a shot changes with distance and indoors, and up close it is today's sound (0.30.0)")
@@ -16665,7 +17424,9 @@ func _section_sound() -> void:
 		and GunSounds.shot_for("ak", 5.0, GunSounds.Place.OUTDOOR, Hearing.Block.NONE, true)
 			== GunSounds.VARIANTS["default"]["behind"]
 		and GunSounds.shot_for("ak", 80.0, GunSounds.Place.OUTDOOR, Hearing.Block.NONE, true)
-			== GunSounds.VARIANTS["default"]["far"]
+			== GunSounds.VARIANTS["default"]["field_behind"]
+		and GunSounds.shot_for("ak", 80.0, GunSounds.Place.ROOM, Hearing.Block.WALL, true)
+			== GunSounds.VARIANTS["default"]["field_wall"]
 		and GunSounds.shot_for("ak", 5.0, GunSounds.Place.ROOM, Hearing.Block.NONE, true)
 			== GunSounds.VARIANTS["default"]["room"]
 		and GunSounds.shot_for("ak", 5.0, GunSounds.Place.ROOM, Hearing.Block.WALL, false)
@@ -16688,7 +17449,28 @@ func _section_sound() -> void:
 						var variant := GunSounds.shot_for(id, d, place, block, behind) as AudioStreamWAV
 						complete = complete and variant != null and variant.data.size() > 0
 	_check(complete, "every gun has a shot at every distance, indoors and out, through every blocker, with no missing files")
-	# 0.20.1, hearing where things are: a far shot rolls in as a boom too, a sound behind a wall is muffled, a bullet
+	# Far gunfire (0.43.0, owner: far shots sounded like explosions, and you couldn't tell from where). A full-auto burst
+	# keeps its rhythm: four far shots may sound at once, so an automatic's far file is no longer than four of its shots.
+	_check([["ak", "default"], ["reaper", "reaper"], ["smg", "wasp"], ["hornet", "wasp"]].all(func(g: Array) -> bool:
+		return ["field", "field_behind", "field_wall"].all(func(v: String) -> bool:
+			return (GunSounds.VARIANTS[g[1]][v] as AudioStream).get_length() <= 4.0 * 60.0 / float(ItemDB.item(g[0])["rpm"]) + 0.001)),
+		"a far burst of an automatic loses no shots to the four-at-once limit")
+	_check(GunSounds.far_db(60.0) < GunSounds.far_db(100.0) and GunSounds.far_db(100.0) < GunSounds.far_db(150.0)
+		and linear_to_db(6.0 / 60.0) + GunSounds.far_db(60.0) > linear_to_db(6.0 / 100.0) + GunSounds.far_db(100.0)
+		and linear_to_db(6.0 / 100.0) + GunSounds.far_db(100.0) > linear_to_db(6.0 / 150.0) + GunSounds.far_db(150.0),
+		"a far shot still gets quieter with distance")
+	var ears := player.camera
+	var round_to := func(side: float, up: float, ahead: float) -> Vector3:
+		return ears.global_transform.affine_inverse() * Hearing.widened(ears, ears.global_transform * Vector3(side, up, -ahead))
+	var w_front: Vector3 = round_to.call(0.0, 0.0, 100.0)
+	var w_side: Vector3 = round_to.call(-100.0, 0.0, 0.0)
+	var w_right: Vector3 = round_to.call(30.0, 8.0, 90.0)
+	var w_back: Vector3 = round_to.call(30.0, 0.0, -90.0)
+	_check(w_front.distance_to(Vector3(0, 0, -100)) < 0.1 and w_side.distance_to(Vector3(-100, 0, 0)) < 0.1
+		and w_right.x > 40.0 and w_right.z < 0.0 and absf(w_right.y - 8.0) < 0.01 and w_back.x > 40.0 and w_back.z > 0.0
+		and absf(w_right.length() - Vector3(30, 8, -90).length()) < 0.1,
+		"a far shot comes from further round to its own side: never the wrong side, nearer or farther")
+	# 0.20.1, hearing where things are: a far fight echoes too (0.43.0), a sound behind a wall is muffled, a bullet
 	# passing close snaps past, and there's an echo under a roof.
 	var sounds := func() -> Array: return main.get_children().filter(func(n: Node) -> bool: return n is AudioStreamPlayer3D)
 	var ear := player.camera.global_position
@@ -16697,14 +17479,24 @@ func _section_sound() -> void:
 	# (0.39.24) sounds left over from earlier sections can still be playing on a slow runner (46 on Windows CI): this
 	# checks the boom and the snap, not the crowd limit (that has its own check above), so count from an empty mix.
 	Effects._playing = 0
+	Hearing._roll_next = 0
 	Hearing.gunshot(main, ear + Vector3(0, 0, 120), ear + Vector3(1, 0, -50), -4.0)
 	Effects._playing += crowd
 	var added: Array = sounds.call().slice(before)
-	_check(added.size() == 2 and added.any(func(a: AudioStreamPlayer3D) -> bool: return a.stream == Hearing.DISTANT_SHOT)
+	_check(added.size() == 2 and added.any(func(a: AudioStreamPlayer3D) -> bool: return a.stream in Hearing.FAR_ROLLS)
 		and added.any(func(a: AudioStreamPlayer3D) -> bool: return a.stream in Hearing.SNAPS),
-		"a far shot rolls in as a boom, and it snaps past when it flies by your head (0.20.1)%s" % (""
+		"a far shot leaves an echo, and it snaps past when it flies by your head (0.20.1)%s" % (""
 		if added.size() == 2 else " [%d added, %d playing before, listener %s]" % [added.size(), crowd,
 		Hearing.listener(main) == player.camera]))
+	before = sounds.call().size()
+	Hearing.gunshot(main, ear + Vector3(0, 0, 120), ear + Vector3(60, 0, 120), -4.0)
+	_check(sounds.call().size() == before and Hearing.hushed(), "...one echo at a time, and the war's rumbles wait (0.43.0)")
+	Effects.shot_at(main, GunSounds.VARIANTS["default"]["field"], ear + Vector3(100, 0, 0), -4.0, 1.0, 6.0)
+	Effects.shot_at(main, GunSounds.VARIANTS["default"]["mid"], ear + Vector3(30, 0, 0), -4.0, 1.0, 6.0)
+	var shots: Array = sounds.call().slice(before)
+	_check(shots.size() == 2 and shots[0].attenuation_filter_db == 0.0 and shots[0].volume_db > 0.0
+		and shots[1].attenuation_filter_db < -20.0 and is_equal_approx(shots[1].volume_db, -4.0),
+		"a far shot keeps its crack on the desktop too; one within 50 m plays as it always did (0.43.0)")
 	before = sounds.call().size()
 	Hearing.gunshot(main, ear + Vector3(0, 0, 20), ear + Vector3(30, 0, 20), -4.0)
 	_check(sounds.call().size() == before, "...a near shot that goes elsewhere adds nothing (today's shot only)")
@@ -17105,7 +17897,8 @@ func _sky_hides_fog_edge(env: Environment) -> bool:
 	var painted := env.sky.sky_material as ShaderMaterial
 	if painted == null:
 		return env.fog_sky_affect == 1.0
-	return env.fog_sky_affect == 0.0 and env.fog_light_color.is_equal_approx(painted.get_shader_parameter("haze"))
+	return env.fog_sky_affect == 0.0 and env.fog_light_color.is_equal_approx(painted.get_shader_parameter("haze")) \
+		and is_equal_approx(env.fog_sun_scatter, float(painted.get_shader_parameter("scatter")))
 
 
 ## Look update (0.19): the raid wears the current look, and every saved look (the classic one included, the owner
@@ -17638,7 +18431,7 @@ func _section_sound_polish() -> void:
 	_check(WorldSounds.ITEMS["trauma_kit"] != WorldSounds.ITEMS["medkit"], "the trauma kit has its own use sound")
 	_check(WorldSounds.IMPACTS[BoxMap.SURFACE_WATER] != WorldSounds.IMPACTS[BoxMap.SURFACE_GROUND], "bullets into water splash")
 	_check(GunSounds.shot("reaper") != GunSounds.shot("ak") and GunSounds.base_key("reaper") == "reaper"
-		and GunSounds.shot_for("reaper", 80.0, GunSounds.Place.OUTDOOR, Hearing.Block.NONE, false) == GunSounds.VARIANTS["reaper"]["far"],
+		and GunSounds.shot_for("reaper", 80.0, GunSounds.Place.OUTDOOR, Hearing.Block.NONE, false) == GunSounds.VARIANTS["reaper"]["field"],
 		"the Reaper has its own shot, near and far")
 	_check(not Knife.SWING_SOUNDS.has(preload("res://audio/swing.wav")) and Knife.STAB_SOUND != Gun.HIT_SOUND,
 		"the knife has its own swing and stab")
@@ -17767,10 +18560,18 @@ func _section_draw_calls() -> void:
 		if ResourceLoader.exists(path) and not hashes.has(path) and not look.begins_with("kit_bag"):
 			stale.append(path)
 	_check(stale.is_empty(), "the joined-up loot, door and gun meshes are up to date (else run tools/gen_layered.gd: %s)" % [stale])
-	var gun := HeldGun.scene("ak").instantiate()
+	var gun := HeldGun.scene("ak", "winter").instantiate()
 	var body := gun.get_node("Body") as MeshInstance3D
 	var one: Mesh = joined.get_meta(&"meshes").get(Layered.key(body))
-	_check(one != null and one.get_surface_count() == 1 and body.mesh.get_surface_count() > 1, "a held gun's body is one draw call")
+	_check(one != null and one.get_surface_count() == 1 and body.mesh.get_surface_count() > 1, "a held gun skin's body is one draw call")
+	var many: Array[String] = []   # (the plain guns come with one material each: nothing to join)
+	for id: String in HeldGun.MODELS:
+		var plain := HeldGun.scene(id).instantiate()
+		for piece: MeshInstance3D in plain.find_children("*", "MeshInstance3D", true, false):
+			if piece.mesh.get_surface_count() != 1 or joined.get_meta(&"meshes").has(Layered.key(piece)):
+				many.append("%s %s" % [id, piece.name])
+		plain.free()
+	_check(many.is_empty(), "every plain gun's parts are one draw call each as they are (not: %s)" % [many])
 	gun.free()
 
 

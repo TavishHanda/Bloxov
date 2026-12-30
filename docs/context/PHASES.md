@@ -42,7 +42,7 @@ Phases so far: 0.5 guns, 0.6 scavs, 0.7 multiplayer (to 0.7.11), 0.8 HUD & inven
   **Bloxov** (0.40.60, owner 2026-12-22; not a phase): the super AI PMC, 1 raid with bots in 5 (`BotNames.bloxov_in_raid`, by the
   raid's seed), in the first bot's place. `scenes/bloxov_ai.tscn` (numbers, loot) on `scripts/bloxov_ai.gd` (`BloxovAI extends
   PmcAI`: goes to gunfire, steers round nobody, never extracts, takes no loot; gold trim added on screens only).
-  Puppet kind 13. Counts as a PMC everywhere. No message says he's in the raid (owner). Ordinary AI PMC numbers, much smarter (owner): weaves, new cover each peek, corner fire and flanks, ambushes, keeps off shotguns, closes on snipers, retreats to heal, watches others fight first, 2 grenades (`RaidWorld.ai_throws_grenade`).
+  Puppet kind 13. Counts as a PMC everywhere. No message says he's in the raid (owner). The best aim of the AI PMCs (0.43.0, `HIS_SKILL`) and much smarter (owner): weaves, new cover each peek, corner fire and flanks, ambushes, keeps off shotguns, closes on snipers, retreats to heal, watches others fight first, 2 grenades (`RaidWorld.ai_throws_grenade`).
   Checks: `BLOXOV=1` with `tests/bot_raid_report.gd`, smoke section `bloxov` (every other section turns him off).
   **Park AI and Volt's people** (0.40.66, owner 2026-12-22; not a phase): a map's spawner metadata `shelter` makes its AI keep
   under a roof (`ScavBase.shelter`, `shelter_buildings`; `_run_to_shelter` in scav_fight.gd, `_pick_shelter_stop` in
@@ -64,6 +64,8 @@ Phases so far: 0.5 guns, 0.6 scavs, 0.7 multiplayer (to 0.7.11), 0.8 HUD & inven
   `_count_bullet`), "Grenades" (`Grenade._tell_ai` -> `notice_grenade`, `grenade_reaction`, `grenade_freeze`, `_dodge_grenade`)
   and "A sniper on its perch" (`perch_ducks`, `_duck_on_perch`, reusing the cover phases). Smoke sections `ai_reload`,
   `ai_grenades`. **Update 2** (0.41.4): `circles` (Ace), `stand_off` (Orbit), `BloxovAI._come_out`; section `boss_styles`.
+  **Under fire** (0.43.0, owner 2026-12-29; not a phase): what a hit makes an AI do, `scav_hits.gd` (`hit_style` per scene: scared, trained, boss, PMC,
+  perch, own; `_answer_the_hit`, `_answering`), the jolt in `scav.gd` (`_show_hit`, `NET_HIT_SIDE`). Measure with `tests/hit_react_report.gd`; section `hit_answers`.
   **Update 3** (0.41.5): `notices_bodies`, `_find_body`; section `ai_bodies`. The AI is locked again (aim and bursts only).
   **One at a time** (0.41.34, owner 2026-12-24; not a phase): `scripts/push_turns.gd` (one enemy at a time may chase, rush or go
   round the corner after a player, `_my_turn`/`_take_turn`; bosses exempt), cover only within `HIT_COVER_RADIUS` while it could
@@ -87,7 +89,15 @@ Phases so far: 0.5 guns, 0.6 scavs, 0.7 multiplayer (to 0.7.11), 0.8 HUD & inven
   **Button guide** (0.41.69): `menu_tour.gd` lights up one part of the hideout menu at a time; a new button on the bar needs a
   line in its `_stops` (the smoke test fails without one). The practice raid, the guide and the walk together must stay under 5
   minutes for a beginner (owner): cut something before adding a step.
+  **Tips for new players** (owner 2026-12-29; not a phase): every tip is an entry in `scripts/tips.gd` (words for keys and for
+  touch, how often it may come up); `raid_tips.gd` and `hideout_tips.gd` say when, `tip_card.gd` is the look. A tip ends for good
+  once the player does what it says. Never in the practice raid, over a window, or about something the player hasn't seen (what's
+  in an unsearched body). "Show tips" (OPTIONS, pause menu, the button guide's last stop) turns off all of them. Smoke section `tips`.
   **Your own shadow** (0.41.95, owner 2026-12-26; not a phase): `scripts/own_shadow.gd` keeps a `RemotePlayer` body on you, drawn only
   into the sun's shadow map, fed by `RemotePlayer.capture` with no delay (`follow`). So a new pose or action for other players' bodies
   shows in your shadow by itself. Its legs follow `Player.step_phase()` (`BodyPose.walk_phase`). `assets/own_shadow.gdshader` slides the
   upper body along the sunlight past the first-person gun, or the gun goes dark whenever the sun is behind you. Smoke section `own_shadow`.
+  **What attachments do, on the gun's bars** (0.43.0, a playtester 2026-12-29; not a phase): `scripts/gun_stat_bars.gd` has seven bars (owner:
+  no more than that), one for every stat an attachment changes but zoom and noise; a new kind of attachment stat needs one too (`amounts`, `scores`, and `LOWER` when less is better; smoke
+  section `stat_bars` fails without it). `LootUI.preview_gun` picks the gun (last pointed at, else equipped first), `show_fitted` is taking
+  one off, `_say_change` keeps the result up after it goes on or comes off. Looks only: nothing here changes a gun.

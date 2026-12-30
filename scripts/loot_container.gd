@@ -128,6 +128,7 @@ func _apply_look() -> void:
 		add_child(model)
 		PixelModel.make_crisp(model)
 		Layered.apply(model)
+		Layered.join(self)
 
 
 ## Searchable props the building models leave out for the game to draw (0.40.27, owner: the built-in drawers, lockers
@@ -189,6 +190,7 @@ func _apply_prop(size: Vector3) -> void:
 		holder.add_child(model)
 	PixelModel.make_crisp(holder)
 	Layered.apply(holder)
+	Layered.join(self)
 
 
 ## Stretches a loot model to `by` without its lids and doors going askew when they swing: each moving part becomes a
@@ -374,6 +376,7 @@ func moving_parts() -> Array[Node3D]:
 ## online see it too. (0.40.26, owner: opening and shutting should look right) Doors and lids swing open with a little
 ## bounce and shut with a firm stop; when there are two, the second follows a moment later, the way hands do it.
 func set_open(open: bool) -> void:
+	Layered.unjoin(self)
 	var k := 0
 	for lid in moving_parts():
 		if not lid.is_inside_tree():

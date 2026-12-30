@@ -212,6 +212,7 @@ func _add_leaf_model(hinge: Node3D, middle: Vector3, leaf_w: float, side: float)
 func _draw_less() -> void:
 	for node in find_children("*", "GeometryInstance3D", true, false):
 		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Layered.join(self)
 	PixelModel.hide_beyond_roofed(self, HIDE_BEYOND, HIDE_INDOORS, SIDES)
 
 
@@ -252,6 +253,7 @@ func set_state(new_state: int) -> void:
 	if new_state == state:
 		return
 	state = new_state
+	Layered.unjoin(self)
 	if is_inside_tree() and not Engine.is_editor_hint() and Time.get_ticks_msec() - _born_msec > 1000:   # (not as a raid loads)
 		WorldSounds.at(self, WorldSounds.DOOR_CLOSE if state == 0 else WorldSounds.DOOR_OPEN, global_position + Vector3.UP,
 			-6.0 if state == 0 else -8.0)

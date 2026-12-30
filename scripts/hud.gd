@@ -68,7 +68,7 @@ var _keys_wrap: MarginContainer
 var leave_confirm: VBoxContainer
 ## Open quests and progress, beside the pause menu (0.17.1).
 var quest_tracker: QuestTracker
-## One-time tips for new players (0.24.0).
+## Tips for new players (Tips).
 var tips: RaidTips
 ## Recording (0.31.12): the HUD is hidden (hide-HUD key or the pause menu), and the free camera.
 var hud_hidden := false
@@ -106,12 +106,12 @@ func _ready() -> void:
 	damage_numbers_toggle.toggled.connect(GameSettings.set_damage_numbers)
 	lean_toggle.button_pressed = GameSettings.lean_toggle
 	lean_toggle.toggled.connect(GameSettings.set_lean_toggle)
-	# Raid tips for new players (0.24.0): off here or in OPTIONS.
+	# Tips for new players (0.24.0): off here or in OPTIONS.
 	var tips_toggle := lean_toggle.duplicate() as CheckBox
 	tips_toggle.name = "TipsToggle"
-	tips_toggle.text = "Raid tips"
-	tips_toggle.button_pressed = RaidTips.on()
-	tips_toggle.toggled.connect(Tutorial.set_tips)
+	tips_toggle.text = "Show tips"
+	tips_toggle.button_pressed = Tips.on()
+	tips_toggle.toggled.connect(Tips.set_on)
 	lean_toggle.add_sibling(tips_toggle)
 	var bob_toggle := lean_toggle.duplicate() as CheckBox
 	bob_toggle.name = "ArmBobToggle"
@@ -174,9 +174,11 @@ func _ready() -> void:
 	add_child(pings)
 	map_hud = MapHUD.new(player, raid)
 	map_hud.pings = pings
+	tips.map_hud = map_hud
 	add_child(map_hud)
 	move_child(teammate_alert, -1)   # (over the map)
 	loot_ui = LootUI.new(player)
+	tips.loot_ui = loot_ui
 	add_child(loot_ui)
 	spectator = Spectator.new()
 	add_child(spectator)
@@ -336,7 +338,7 @@ func _process(delta: float) -> void:
 	# The end-of-raid screen hides all of it (the raid is over, 0.8.10).
 	for element: CanvasItem in [health_hud, ammo_hud, hotbar, crosshair, prompt_hud, extract_hud, world_labels, pings, downed_hud, tips]:
 		element.visible = not loot_ui.visible and not end_screen.visible and not spectator.visible and not free_cam.active
-	tips.visible = tips.visible and not touch.editing
+	tips.visible = tips.visible and not touch.editing and Tips.on()   # (off in the pause menu: gone while still paused)
 	teammate_alert.visible = not end_screen.visible and not free_cam.active
 	# (under a tip, or the SPECTATING plate and its buttons, not on top of them)
 	teammate_alert.top = maxf(TeammateAlertHUD.TOP, maxf(tips.card_bottom(), spectator.plate_bottom()) + 10.0)

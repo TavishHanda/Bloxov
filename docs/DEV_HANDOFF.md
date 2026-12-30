@@ -44,7 +44,7 @@ standing rules) and you're caught up. Where this file and the code disagree, the
 - **Raid:** `raid.gd` (clock, extracts, end + profile save), `enemy_spawner.gd`, `nav_baker.gd` (runtime navmesh),
   `raid_map.gd` + `box_map.gd` (0.10.0: the real map is swapped into main.tscn; see `docs/MAP_PLAN.md`),
   `scav.gd` (the AI, a chain of parts since 0.14.6: `scav_base.gd` settings/state -> `scav_senses.gd` ->
-  `scav_movement.gd` -> `scav_fight.gd` -> `scav.gd` per-frame brain/damage/online; each part can only use the parts
+  `scav_movement.gd` -> `scav_fight.gd` -> `scav_hits.gd` (what a hit makes it do) -> `scav.gd` per-frame brain/damage/online; each part can only use the parts
   before it, so put new code in the lowest part that has what it needs; `puppet` mode for online copies; Raiders are `scenes/raider.tscn` = same script,
   different exports; fights go through one decision layer since 0.12.29: `_fight` picks one `Tactic` in `_decide` and
   keeps it until `_should_rethink`; add new fight behavior as a tactic there, not as its own per-frame check),
@@ -59,7 +59,7 @@ standing rules) and you're caught up. Where this file and the code disagree, the
   `raid_end_screen.gd`, `game_settings.gd`.
 - **Sound:** `gun_sounds.gd` (per-gun shot streams and the near/mid/far/room/floor/behind choice), `effects.gd`
   `sound()`/`sound_at()`/`shot_at()` (2D/3D playback, the 40-sound cap), `hearing.gd` (what is in the way: wall, floor,
-  door, whole pane or opening; distant boom, snap, indoor flag, bus helpers, and the fight/step duck timers),
+  door, whole pane or opening; a far fight's echo, snap, indoor flag, bus helpers, and the fight/step duck timers),
   `surfaces.gd` (footsteps by surface; someone else's close step dips the ambience), `world_sounds.gd`, `ambience.gd`
   (raid wind/woods/water with the fight duck, and the hideout's steady bunker beds), `ui_sounds.gd`. Buses live in
   `default_bus_layout.tres` and are never added at runtime (web loses Master); `game_settings.gd` owns the bus volumes.

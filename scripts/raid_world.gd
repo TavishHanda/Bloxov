@@ -434,6 +434,77 @@ const BOT_CALM_RANGE := 60.0
 const BOT_CALM_SLACK := 2
 
 
+## How close to the widest spread a pick may be (spread_points): 2 or 3 squads have room to spare, so more spreads will
+## do and starts are harder to guess; with 4 or more the points are nearly all taken and only the widest are good enough.
+const SPREAD_SHARE := 0.8
+const SPREAD_SHARE_FULL := 0.9
+
+
+## Real squads start well apart (owner, 2026-12-30: "make sure game picks them properly"): Matchmaker.spawn_slots deals
+## the slots out blind, so two squads could get neighbouring points on an empty map. Swaps each squad's slot in `spawns`
+## (peer -> [slot, place]) for one whose point is far from the others'. Only the server needs this: a slot still means
+## the same point on every machine (Raid.spawn_position). `roll` is the server's own dice, not the raid's seed: players'
+## games know the seed, and could work out where everyone starts from it.
+func spread_spawns(spawns: Dictionary, seed_value: int, roll: int) -> Dictionary:
+	var holder := raid.get_node_or_null("PlayerSpawns")
+	var slots: Array[int] = []
+	for spawn: Array in spawns.values():
+		if not slots.has(int(spawn[0])):
+			slots.append(int(spawn[0]))
+	if holder == null or slots.size() < 2 or slots.size() > holder.get_child_count():
+		return spawns   # (a lone squad gets any point; more squads than points share them, as before)
+	var points := holder.get_children()
+	var raid_script: Script = load(RAID_SCRIPT)
+	var spots: Array[Vector2] = []
+	for slot in points.size():
+		var at: Vector3 = raid_script.call("spawn_position", points, slot, 0, seed_value)
+		spots.append(Vector2(at.x, at.z))
+	slots.sort()
+	var picked := spread_points(spots, slots.size(), roll)
+	var result := {}
+	for peer: Variant in spawns:
+		result[peer] = [picked[slots.find(int(spawns[peer][0]))], spawns[peer][1]]
+	return result
+
+
+## `count` of `spots` (their indexes), far from each other: the first is any of them, all as likely, so every point
+## stays in use; the rest are a random one of the groups whose closest two are nearly as far apart as they can be
+## with that first one (SPREAD_SHARE), at least two groups to choose from.
+static func spread_points(spots: Array[Vector2], count: int, roll: int) -> Array[int]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = roll
+	var groups: Array = [[rng.randi_range(0, spots.size() - 1)]]
+	var gaps: Array[float] = [INF]   # (each group's closest two)
+	for n in count - 1:
+		var next: Array = []
+		var next_gaps: Array[float] = []
+		for g in groups.size():
+			var group: Array = groups[g]
+			# (in order after the first, so each group comes up once)
+			for i in range(0 if group.size() == 1 else int(group[-1]) + 1, spots.size()):
+				if i == group[0]:
+					continue
+				var gap := gaps[g]
+				for j: int in group:
+					gap = minf(gap, spots[i].distance_to(spots[j]))
+				next.append(group + [i])
+				next_gaps.append(gap)
+		groups = next
+		gaps = next_gaps
+	var enough: float = gaps.max() * (SPREAD_SHARE if count <= 3 else SPREAD_SHARE_FULL)
+	# (never only one group to choose from, or the same starts would come up raid after raid: the next best join in)
+	var below := gaps.filter(func(gap: float) -> bool: return gap < enough)
+	if gaps.size() - below.size() == 1 and not below.is_empty():
+		enough = below.max()
+	var good: Array = []
+	for g in groups.size():
+		if gaps[g] >= enough:
+			good.append(groups[g])
+	var result: Array[int] = []
+	result.assign(good[rng.randi_range(0, good.size() - 1)])
+	return result
+
+
 ## Where the raid's real squads will start (their Matchmaker spawn slots), told to the AI spawner before its AI comes
 ## in (0.38.10): the AI used to be placed before any player was in this world, so it never kept away from them.
 func set_player_starts(slots: Array, seed_value: int) -> void:

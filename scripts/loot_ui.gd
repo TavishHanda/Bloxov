@@ -17,7 +17,7 @@ const CELL := GridView.CELL
 ## details area (wide enough for the longest line), and the height of the other side's scroll box.
 const PACK_WIDTH := CELL * 5
 const CARRIED_WIDTH := PACK_WIDTH + 20
-const INFO_SIZE := Vector2(1250, 86)
+const INFO_SIZE := Vector2(1250, 94)
 const OTHER_HEIGHT := 480
 const PICKUP_SOUND := preload("res://audio/mag_in.wav")   # (loading and unloading rounds; items sound like themselves, WorldSounds.loot_sound)
 ## The PMC body every playable character is built on (the tests measure it).
@@ -57,6 +57,9 @@ var price_handler: Callable
 ## Hideout: if set, worn guns and armor get "Repair for $X" (0.27.0); called with (grid or null if equipped, stack).
 var repair_handler: Callable
 
+## When something last didn't fit in your bag in a raid (0 = it hasn't): RaidTips says what to do about it.
+var no_room_msec := 0
+
 ## The stack being dragged (stays in its grid until dropped), where it came from, and its rotation.
 var drag_stack: ItemStack = null
 ## Something went on the ground since the last move (its sound, sound polish).
@@ -91,6 +94,16 @@ var _info_detail: Label
 var _info_desc: Label
 ## A gun's stat bars under its details (0.15.12).
 var _stat_bars: GunStatBars
+## The gun you last pointed at: what the attachments you point at next are shown on (0.43.0).
+var _last_gun: ItemStack = null
+## The gun an attachment just went on or came off: what that changed stays up this long (ms), though the mouse is still
+## on the gun.
+const CHANGE_STAYS := 2500
+var _changed_gun: ItemStack = null
+var _changed_msec := -CHANGE_STAYS
+## The gun an attachment being dragged is over, and the right-click menu's line under the mouse.
+var _drag_gun: ItemStack = null
+var _menu_shown := -1
 var _doll: PanelContainer
 const FIGURE_SIZE := Vector2(220, 452)
 const STAGE_SIZE := Vector2(220, 254)
@@ -242,6 +255,7 @@ func close(recapture := true) -> void:
 func _process(delta: float) -> void:
 	_fit_to_window()
 	_update_hold(delta)
+	_show_menu_line()
 	if not visible or player == null:
 		return
 	if player.out_of_fight():
@@ -866,6 +880,17 @@ func _update_drag() -> void:
 		if rect.has_point(mouse):
 			hover_view = view
 		view.queue_redraw()
+	_show_drag()
+
+
+## Dragging an attachment over a gun shows what it would change on that one (0.43.0).
+func _show_drag() -> void:
+	if drag_slot != "" or ItemDB.kind(drag_stack.id) != "attachment":
+		return
+	var gun := attach_target(hover_view) if hover_view != null else null
+	if gun != null and gun != _drag_gun:
+		_show_part(drag_stack, gun)
+	_drag_gun = gun
 
 
 func _finish_drag() -> void:
@@ -979,11 +1004,12 @@ func attach_from_grid(from: GridInventory, part: ItemStack, gun: ItemStack, gun_
 		return
 	var spot := Vector2i(part.x, part.y)
 	from.remove(part)
+	var before := GunStatBars.with_part(gun, "", "")
 	var result := inventory.attach(gun, part.id, part.found)
 	_return_parts(result, gun.id, from if from != null else gun_grid, spot)
 	(gun_grid if gun_grid != null else from).changed.emit()
-	_say("%s on the %s" % [ItemDB.display_name(part.id), ItemDB.display_name(gun.id)])
 	_after_move(part.id)
+	_say_change("%s on the %s" % [ItemDB.display_name(part.id), ItemDB.display_name(gun.id)], before, gun)
 
 
 ## Takes the attachment in `slot` off `gun` (in `gun_grid`, or equipped when null).
@@ -991,6 +1017,7 @@ func detach(gun: ItemStack, slot: String, gun_grid: GridInventory) -> void:
 	if not _room_for(_loosened(gun, slot)):
 		_no_room(false)
 		return
+	var before := GunStatBars.with_part(gun, "", "")
 	var result := inventory.detach(gun, slot)
 	if result[0] == "":
 		return
@@ -998,6 +1025,7 @@ func detach(gun: ItemStack, slot: String, gun_grid: GridInventory) -> void:
 	if gun_grid != null:
 		gun_grid.changed.emit()
 	_after_move(gun.id)
+	_say_change("%s off the %s" % [ItemDB.display_name(result[0]), ItemDB.display_name(gun.id)], before, gun)
 
 
 ## What comes off `gun` when `slot` changes to `part_id` ("" = nothing): the old attachment and the rounds that no
@@ -1145,6 +1173,7 @@ func _cancel_drag() -> void:
 	drag_from = null
 	drag_slot = ""
 	hover_view = null
+	_drag_gun = null
 	if _preview != null:
 		_preview.queue_free()
 		_preview = null
@@ -1224,6 +1253,21 @@ func _close_menu() -> void:
 	_menu_grid = null
 	_menu_stack = null
 	_menu_slot = ""
+
+
+## Pointing at "Attach to ..." or "Remove ..." in the right-click menu shows what it would change (0.43.0).
+func _show_menu_line() -> void:
+	var line := _menu.get_focused_item() if _menu.visible else -1
+	var action := _menu.get_item_id(line) if line >= 0 and line < _menu.item_count else -1
+	if action == _menu_shown:
+		return
+	_menu_shown = action
+	if action >= ATTACH and _menu_stack != null:
+		_show_part(_menu_stack, inventory.equipped(GUN_SLOTS[action - ATTACH]))
+	elif action >= DETACH:
+		var gun := inventory.equipped(_menu_slot) if _menu_slot != "" else _menu_stack
+		if gun != null:
+			show_fitted(gun, ItemDB.attachment_slots(gun.id)[action - DETACH])
 
 
 func _popup_menu() -> void:
@@ -1321,6 +1365,8 @@ func _on_slot_menu(action: int) -> void:
 
 
 func _no_room(to_player: bool) -> void:
+	if to_player and player != null:
+		no_room_msec = Time.get_ticks_msec()
 	_say("No room in your inventory" if to_player else "No room in %s" % _other_title())
 
 
@@ -1370,11 +1416,25 @@ func _say(text: String) -> void:
 	_info_label.remove_theme_color_override("font_color")
 	_info_detail.text = ""
 	_info_desc.text = ""
+	_info_desc.visible = true
 	_stat_bars.clear()
 
 
 func show_info(stack: ItemStack) -> void:
-	_info_label.text = stack.title() + ("  x%d" % stack.count if stack.count > 1 else "")
+	if _change_is_up(stack) or (drag_stack != null and stack != drag_stack and ItemDB.kind(drag_stack.id) == "attachment"):
+		return   # (an attachment being dragged keeps its own details)
+	if ItemDB.kind(stack.id) == "attachment":
+		_show_part(stack, preview_gun(stack.id))
+		return
+	_show_words(stack, stack.title())
+	if ItemDB.kind(stack.id) == "weapon":
+		_last_gun = stack
+	_stat_bars.show_gun(stack)
+
+
+## `stack`'s name (as `title` puts it), details and description.
+func _show_words(stack: ItemStack, title: String) -> void:
+	_info_label.text = title + ("  x%d" % stack.count if stack.count > 1 else "")
 	if stack.free:
 		_info_label.text += "  (free kit: sells for $0)"
 	elif stack.found and Quests.wants(stack.id):
@@ -1382,7 +1442,112 @@ func show_info(stack: ItemStack) -> void:
 	_info_label.add_theme_color_override("font_color", ItemDB.color(stack.id))
 	_info_detail.text = details(stack, price_handler.call(stack) if price_handler.is_valid() else -1)
 	_info_desc.text = ItemDB.description(stack.id)
-	_stat_bars.show_gun(stack)
+	_fit_words(stack)
+
+
+## The description gives up its line when the bars need the room: details long enough for two lines. (What's too tall
+## runs off the bottom of the screen.)
+func _fit_words(stack: ItemStack) -> void:
+	var bars := ItemDB.kind(stack.id) in ["weapon", "attachment"]
+	var font := _info_detail.get_theme_font("font")
+	var wide := font.get_string_size(_info_detail.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _info_detail.get_theme_font_size("font_size")).x
+	_info_desc.visible = not bars or wide < INFO_SIZE.x
+
+
+# --- What an attachment does (0.43.0, a playtester: "if I hover over an attachment the stats of the gun disappear")
+
+## The guns around, in the order an attachment is shown on them: in your hands, carried, then the stash or what you're
+## looting, then the ground.
+func guns_in_reach() -> Array[ItemStack]:
+	var guns: Array[ItemStack] = []
+	for slot in GUN_SLOTS:
+		if inventory.equipped(slot) != null:
+			guns.append(inventory.equipped(slot))
+	var grids := inventory.grids()
+	grids.append_array(other_grids())
+	if ground != null:
+		grids.append(ground.grid)
+	for grid in grids:
+		guns.append_array(grid.stacks.filter(func(s: ItemStack) -> bool: return ItemDB.kind(s.id) == "weapon"))
+	return guns
+
+
+## The gun to show attachment `part_id` on: the one you just looked at, else the first in reach it would go on (one that
+## doesn't have the same thing on already, if there is one). Null when it fits nothing here.
+func preview_gun(part_id: String) -> ItemStack:
+	var guns := guns_in_reach().filter(func(g: ItemStack) -> bool: return ItemDB.attachment_slot_for(g.id, part_id) != "")
+	if guns.has(_last_gun):
+		return _last_gun
+	for gun: ItemStack in guns:
+		if not gun.attachments.values().has(part_id):
+			return gun
+	return guns[0] if not guns.is_empty() else null
+
+
+## "your Hound", or where it is when you haven't got it on you.
+func gun_words(gun: ItemStack) -> String:
+	var name := ItemDB.display_name(gun.id)
+	if stash != null and stash.stacks.has(gun):
+		return "the %s in your stash" % name
+	if ground != null and ground.grid.stacks.has(gun):
+		return "the %s on the ground" % name
+	if other_grids().any(func(g: GridInventory) -> bool: return g.stacks.has(gun)):
+		return "this %s" % name   # (what you're looting)
+	return "your " + name
+
+
+## The words for attachment `part_id` shown on `gun` (null = it fits nothing you have). Shared with the trader screen.
+func part_title(part_id: String, gun: ItemStack) -> String:
+	var name := ItemDB.display_name(part_id)
+	if gun == null:
+		return "%s  (fits none of your guns)" % name
+	var on: String = gun.attachments.get(ItemDB.attachment_slot_for(gun.id, part_id), "")
+	if on == part_id:
+		return "%s  (already on %s)" % [name, gun_words(gun)]
+	return "%s on %s" % [name, gun_words(gun)] + (", instead of the %s" % ItemDB.display_name(on) if on != "" else "")
+
+
+## Attachment `part` in the details area, with `gun`'s bars showing what it would change.
+func _show_part(part: ItemStack, gun: ItemStack) -> void:
+	_show_words(part, part_title(part.id, gun))
+	preview_part(_stat_bars, part.id, gun)
+
+
+## `gun`'s bars in `bars`, with what attachment `part_id` would change on it. Shared with the trader screen.
+static func preview_part(bars: GunStatBars, part_id: String, gun: ItemStack) -> void:
+	if gun == null:
+		bars.clear()
+		return
+	bars.show_change(gun, GunStatBars.with_part(gun, ItemDB.attachment_slot_for(gun.id, part_id), part_id))
+
+
+## The attachment in `slot` of `gun`, with what taking it off would change. (Your gun's slots and a body's gun's.)
+func show_fitted(gun: ItemStack, slot: String) -> void:
+	var part: String = gun.attachments.get(slot, "")
+	if part == "":
+		show_info(gun)
+		return
+	_last_gun = gun
+	_changed_gun = null
+	_show_words(ItemStack.new(part), "Taking the %s off %s" % [ItemDB.display_name(part), gun_words(gun)])
+	_stat_bars.show_change(gun, GunStatBars.with_part(gun, slot, ""))
+
+
+## Says an attachment went on or came off, with what that changed. It stays up a moment: the gun is still under the
+## mouse (or a finger just tapped it) and would put its own details up straight away.
+func _say_change(text: String, before: ItemStack, gun: ItemStack) -> void:
+	_say(text)
+	_last_gun = gun
+	_changed_gun = gun
+	_changed_msec = Time.get_ticks_msec()
+	_stat_bars.show_change(before, gun)
+
+
+## Whether what an attachment just changed should stay up instead of `stack`'s details: for the gun itself, and for
+## a moment for anything (whatever lands under the mouse as the grids redraw).
+func _change_is_up(stack: ItemStack) -> bool:
+	var ago := Time.get_ticks_msec() - _changed_msec
+	return _changed_gun != null and (ago < 300 or (stack == _changed_gun and ago < CHANGE_STAYS))
 
 
 ## One line about an item: rarity, size, what it does, what it's worth (and sells for, if `sells_for` >= 0).
@@ -1733,7 +1898,8 @@ func _build() -> void:
 	_info_box.add_child(info_box)
 	_info_label = _title("", 30)
 	_info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	info_box.add_child(_info_label)
+	_stat_bars = GunStatBars.new()
+	_stat_bars.put_words(info_box, _info_label)
 	_info_detail = _small("")
 	_info_detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	info_box.add_child(_info_detail)
@@ -1743,7 +1909,6 @@ func _build() -> void:
 	_info_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_info_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info_box.add_child(_info_desc)
-	_stat_bars = GunStatBars.new()
 	info_box.add_child(_stat_bars)
 
 	var footer := HBoxContainer.new()

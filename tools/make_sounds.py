@@ -395,23 +395,6 @@ def rustle(variant):
     return out
 
 
-def distant_shot():
-    """A shot far off (0.20.1): a dull boom with no crack (the air ate the highs) and a long rolling echo."""
-    random.seed(1500)
-    n = length(1.6)
-    nz = noise(n, 0.9)
-    out, phase = [], 0.0
-    for i in range(n):
-        t = i / RATE
-        phase += 2 * math.pi * (55 + 40 * math.exp(-t * 12)) / RATE
-        out.append(math.sin(phase) * math.exp(-t * 9) + nz[i] * 2.5 * _env(t, 0.01, 7))
-    for delay, gain in ((0.22, 0.45), (0.5, 0.3), (0.85, 0.18)):   # (echoes off the hills and buildings)
-        d = length(delay)
-        for i in range(n - 1, d - 1, -1):
-            out[i] += out[i - d] * gain * 0.6
-    return [math.tanh(x * 1.5) for x in out]
-
-
 def snap(variant):
     """A bullet passing close (0.20.1; 0.20.9, owner: "kinda high pitched"): a dull crack, then a low falling whoosh."""
     random.seed(1600 + variant)
@@ -810,7 +793,6 @@ def main_sound_update():
         write(f"steps/water{v + 1}.wav", step_water(v))
     for v in range(2):
         write(f"steps/rustle{v + 1}.wav", rustle(v))
-    write("distant_shot.wav", distant_shot())
     for v in range(2):
         write(f"snap{v + 1}.wav", snap(v))
     (OUT / "world").mkdir(exist_ok=True)

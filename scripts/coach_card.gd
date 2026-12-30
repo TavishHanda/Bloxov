@@ -68,7 +68,7 @@ func _init() -> void:
 	_keys = Control.new()
 	_keys.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_keys.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_keys.draw.connect(_draw_keys)
+	_keys.draw.connect(func() -> void: draw_caps(_keys, _caps))
 	row.add_child(_keys)
 	var words := VBoxContainer.new()
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -102,11 +102,9 @@ func show_step(part: String, part_at: int, parts: int, title: String, text: Stri
 	_hint_text = hint
 	_hint.visible = false
 	_shown_for = 0.0
-	var wide := 0.0
-	for cap: String in _caps:
-		wide += cap_width(cap) + 6.0
+	var wide := caps_width(_caps)
 	_keys.visible = wide > 0.0
-	_keys.custom_minimum_size = Vector2(maxf(wide - 6.0, 0.0), CAP_HEIGHT + 8.0)
+	_keys.custom_minimum_size = Vector2(wide, CAP_HEIGHT + 8.0)
 	_keys.queue_redraw()
 	_pips.queue_redraw()
 	reset_size()
@@ -174,34 +172,42 @@ static func cap_width(cap: String) -> float:
 	return 32.0 if what in ["left", "right"] else maxf(HudStyle.text_width(what, 20) + 22.0, CAP_HEIGHT)
 
 
-func _draw_keys() -> void:
+static func caps_width(caps: Array) -> float:
+	var wide := 0.0
+	for cap: String in caps:
+		wide += cap_width(cap) + 6.0
+	return maxf(wide - 6.0, 0.0)
+
+
+## Draws `caps` in a row on `ci` (TipCard's too).
+static func draw_caps(ci: Control, caps: Array) -> void:
 	var x := 0.0
-	for cap: String in _caps:
+	for cap: String in caps:
 		var what := kind(cap)
 		var wide := cap_width(cap)
 		if what in ["left", "right", "move"]:
-			_draw_mouse(Vector2(x + wide * 0.5, 4.0), what)
+			_draw_mouse(ci, Vector2(x + wide * 0.5, 4.0), what)
 		else:
-			HudStyle.draw_yellow_cap(_keys, Rect2(x, 4.0, wide, CAP_HEIGHT), what)
+			HudStyle.draw_yellow_cap(ci, Rect2(x, 4.0, wide, CAP_HEIGHT), what)
 		x += wide + 6.0
 
 
 ## A mouse, seen from above, with the button to press lit up (or arrows either side: move it).
-func _draw_mouse(top: Vector2, what: String) -> void:
+static func _draw_mouse(ci: Control, top: Vector2, what: String) -> void:
 	var body := Rect2(top.x - 14.0, top.y, 28.0, CAP_HEIGHT)
-	_keys.draw_rect(body.grow(2.0), HudStyle.OUTLINE)
-	_keys.draw_rect(body, HudStyle.INK)
+	ci.draw_rect(body.grow(2.0), HudStyle.OUTLINE)
+	ci.draw_rect(body, HudStyle.INK)
 	for side in 2:
 		var lit: bool = what == ["left", "right"][side]
-		_keys.draw_rect(Rect2(body.position + Vector2(1.0 + side * 14.0, 1.0), Vector2(12.0, 16.0)),
+		ci.draw_rect(Rect2(body.position + Vector2(1.0 + side * 14.0, 1.0), Vector2(12.0, 16.0)),
 			HudStyle.HAZARD if lit else HudStyle.INK.darkened(0.25))
 		if lit:
-			_keys.draw_rect(Rect2(body.position + Vector2(1.0 + side * 14.0, 1.0), Vector2(12.0, 16.0)), HudStyle.DEEP, false, 2.0)
-	_keys.draw_rect(Rect2(top.x - 1.0, top.y + 4.0, 2.0, 9.0), HudStyle.DEEP)
+			ci.draw_rect(Rect2(body.position + Vector2(1.0 + side * 14.0, 1.0), Vector2(12.0, 16.0)), HudStyle.DEEP, false, 2.0)
+	ci.draw_rect(Rect2(top.x - 1.0, top.y + 4.0, 2.0, 9.0), HudStyle.DEEP)
 	if what == "move":
 		for way: float in [-1.0, 1.0]:
 			var tip := top + Vector2(34.0 * way, CAP_HEIGHT * 0.5)
-			_keys.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-12.0 * way, -9.0), tip + Vector2(-12.0 * way, 9.0)]), HudStyle.HAZARD)
+			ci.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-12.0 * way, -9.0), tip + Vector2(-12.0 * way, 9.0)]), HudStyle.HAZARD)
 
 
 ## The arrow over the place to go next, with its name and how far it is. It stays on the edge of the screen while the

@@ -67,9 +67,8 @@ func _gui_input(event: InputEvent) -> void:
 		var over := _part_at((event as InputEventMouseMotion).position)
 		if over != _hover:
 			_hover = over
-			var part: String = gun.attachments.get(over, "")
 			if ui.drag_stack == null:
-				ui.show_info(ItemStack.new(part) if part != "" else gun)
+				ui.show_fitted(gun, over)
 			queue_redraw()
 		return
 	if not (event is InputEventMouseButton and event.pressed):
