@@ -6067,6 +6067,18 @@ func _hideout_tips() -> void:
 	tips._drop()
 	pass_time.call()
 	_check(tips.showing() == "to_stash" and tips._card._close.visible, "loot on you: how to move it to the stash (%s)" % tips.showing())
+	# In a browser the menu starts under TabLock's notice, which goes once this tab has the game (reading it after that
+	# closed the web version). Off the web there is none, so one is put up here and taken down the way the browser's is.
+	var notice := ColorRect.new()
+	world.menu.add_child(notice)
+	world.menu._tab_notice = notice
+	world.menu._tab_ok = false
+	var under_it := tips.place()
+	world.menu._check_tab()
+	await process_frame
+	await process_frame
+	_check(under_it == "" and tips.place() == "gear" and not is_instance_valid(notice) and not str(world.menu._tab_notice).contains("reed"),
+		"the browser's one-tab notice: no tip under it, and once it's gone nothing still reads it (%s, %s)" % [tips.place(), world.menu._tab_notice])
 	var own_grid: GridInventory = world.menu.inventory.pockets
 	for stack: ItemStack in own_grid.stacks.duplicate():
 		if stack.id == "beans":

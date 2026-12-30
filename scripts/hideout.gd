@@ -272,6 +272,7 @@ func _check_tab() -> void:
 	if _tab_ok:
 		if _tab_notice != null:
 			_tab_notice.queue_free()
+			_tab_notice = null   # (never keep a freed one: reading it crashes the web version)
 		_offer_rejoin.call_deferred()
 		return
 	if _tab_notice == null:

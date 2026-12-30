@@ -79,7 +79,8 @@ func place() -> String:
 		return "walk"
 	if menu.tour != null or menu._loading != null or menu.box_opening.visible or menu.purchase.visible:
 		return ""
-	for window: Control in [menu.options_window, menu._loadouts_panel, menu.gear_warning, menu.hand_in_window, menu._menu_layer,
+	# (not `window: Control`: that makes a typed list, and a freed one in it is an engine error every frame)
+	for window in [menu.options_window, menu._loadouts_panel, menu.gear_warning, menu.hand_in_window, menu._menu_layer,
 			menu._online_panel, menu.signin_panel, menu._pvp_cover, menu._tab_notice, menu.rejoin_panel]:
 		if is_instance_valid(window) and window.visible:
 			return ""
