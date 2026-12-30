@@ -1134,6 +1134,8 @@ def main():
             m = Model(gun)
             build(m, look)
             name = gun if look == PICKED[gun] else f"{gun}_{look}"
+            if name == "hound":   # its model comes from gun_kit/hound.py; hound() here is the shape its skins are made on
+                continue
             write_model(os.path.join(OUT, name + ".glb"), m, textures)
             if every and look == PICKED[gun]:
                 write_model(os.path.join(OUT, f"{gun}_{look}.glb"), m, textures)

@@ -41,6 +41,9 @@ static func make_crisp(root: Node) -> void:
 			var material := mesh_instance.mesh.surface_get_material(i) as BaseMaterial3D
 			if material != null:
 				material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+				if material.metallic_texture != null:   # (a gun with its own picture of what shines: the Hound)
+					material.metallic_specular = 0.4
+					continue
 				material.metallic = 0.0
 				material.roughness = 1.0
 

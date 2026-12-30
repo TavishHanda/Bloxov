@@ -74,6 +74,12 @@ to roofs". Looks only: no ladder moved, climbing is the same, and nothing new st
   ground. The 11 metal ladders that come up through a hole in a floor or roof keep a plain top.
 - Each is still one piece to draw. `tools/ladder_audit.gd` now checks that every hook stands on the floor with nothing in its way.
 
+**A new Hound**: the owner: "maybe upgrade the gun models a bit", the Hound first. Looks only: it shoots, sounds and handles the same.
+- **The Hound has a finer model:** same shape, sights, grip and magazine, with real edges, screws and slots, worn paint and metal that catches the
+  light. Attachments sit where they did. The other guns are as they were.
+- 1,244 triangles (372 before), in one draw instead of five. It is made by `art_source/scripts/gun_kit/hound.py` now, not `make_gun.py`.
+- Its four skins (Winter, Tiger, Commander, Wildwood) are models of their own and keep the old shape for now.
+
 **Tips for new players**: "I see new players and they just don't know what to do." The tutorial stays as it is.
 - **Tips say what to press when you need it.** Low health: "Low health! Press 3 to use your Bandage", with your own key and what
   you really carry. Also: an empty gun, no rounds left, nothing to heal with, a full bag, better armor in front of you, a closed

@@ -18544,10 +18544,14 @@ func _section_draw_calls() -> void:
 		if ResourceLoader.exists(path) and not hashes.has(path) and not look.begins_with("kit_bag"):
 			stale.append(path)
 	_check(stale.is_empty(), "the joined-up loot, door and gun meshes are up to date (else run tools/gen_layered.gd: %s)" % [stale])
-	var gun := HeldGun.scene("ak").instantiate()
+	var gun := HeldGun.scene("reaper").instantiate()
 	var body := gun.get_node("Body") as MeshInstance3D
 	var one: Mesh = joined.get_meta(&"meshes").get(Layered.key(body))
 	_check(one != null and one.get_surface_count() == 1 and body.mesh.get_surface_count() > 1, "a held gun's body is one draw call")
+	var hound := HeldGun.scene("ak").instantiate()   # (its model comes with one material: nothing to join)
+	_check((hound.get_node("Body") as MeshInstance3D).mesh.get_surface_count() == 1 and not joined.get_meta(&"meshes").has(Layered.key(hound.get_node("Body"))),
+		"the Hound's body is one draw call as it is")
+	hound.free()
 	gun.free()
 
 
