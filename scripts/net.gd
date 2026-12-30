@@ -234,8 +234,30 @@ var states_time := 0.0
 var state_times := {}
 ## Round trip to the server in ms (-1 = not measured yet), and when we ask next.
 var ping_ms := -1
+## How long one round of the server's own work takes just now (ms): shown on F3, to tell a busy server from a long way there.
+var server_frame_ms := 0
 var _ping_left := 0.0
 const PING_EVERY := 2.0
+## (Browser lag 2, a playtester's ping of 10,000) Our own game standing still isn't the connection: an answer that came in while
+## a frame took longer than this (s) says nothing about the way there, so it's asked again instead of shown.
+const FROZEN := 0.25
+var _frame_at := -1.0
+var _frozen_at := -1.0
+## Server: how far behind (s) a player may be with the updates before they get fewer, and how far apart those are then (s).
+## Sent regardless, updates a slow connection can't take in time queue up on the way, and everything after them (the ping
+## too) is late by the whole queue, more and more. The same for a player who is still loading after LOADING_LONG: they see none of it yet.
+const BEHIND := 0.6
+const BEHIND_EVERY := 0.25
+const LOADING_EVERY := 0.5
+const LOADING_LONG := 5.0
+## Room for what comes in while our game stands still (bytes). Godot's own 64 kB was full after a second or two of a raid's
+## updates, and what came next was lost, things that are only said once too (a door, a dropped bag).
+const INBOX := 1048576
+## Server: peer -> the server time of the newest update they say they have, and when we last sent them one.
+var _seen := {}
+var _sent_at := {}
+## Server: peer -> when they got their raid's first update (they may still be loading it).
+var _first_sent := {}
 ## Teammates' pings (PingHUD, which this file can't name): how many kinds there are, and how far off one can be (m).
 const MARK_KINDS := 4
 const MARK_REACH := 330.0
@@ -247,7 +269,17 @@ const WEAK_SILENCE := 1.0
 var _state_times := {}
 var _pings := {}
 ## In a raid: every living scav/Raider as the server last sent them (RaidWorld.enemy_states), and when.
-var enemies: Array = []
+## (Unpacked when they're asked for: after a freeze only the newest of all that came in is.)
+var enemies: Array = []:
+	get:
+		if not _enemies_packed.is_empty():
+			enemies = unpack_enemies(_enemies_packed)
+			_enemies_packed = PackedByteArray()
+		return enemies
+	set(list):
+		_enemies_packed = PackedByteArray()
+		enemies = list
+var _enemies_packed := PackedByteArray()
 var enemies_msec := 0
 ## Client: the gun each other player in our raid holds and its fitted parts, as the server last relayed them (sent only
 ## when they change): peer -> [weapon id, {slot: part id}]. Their bodies show the parts (RemotePlayer). Looks only.
@@ -309,6 +341,7 @@ var _kicked := {}
 ## Server: the slowest frame and how many frames took over 50 ms since the last stats line (0.39.1, logged with it).
 var _frame_worst := 0.0
 var _frames_slow := 0
+var _frame_usual := 0.0
 ## What each player in a raid carries (NetGuard.count_stacks: item id -> how many), from their kit as the raid
 ## starts plus what they took, minus what they put down, fired and threw (0.25.1).
 var _carried := {}
@@ -624,10 +657,12 @@ func _leave_raid() -> void:
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
-func _state(state: Array) -> void:
+func _state(state: Array, seen := 0.0) -> void:
 	var peer := _sender("state")
 	if peer == 0 or matchmaker.players[peer]["raid"] == 0:
 		return
+	if is_finite(seen):
+		_seen[peer] = seen
 	if not is_valid_state(state):
 		_caught(peer, "bad_data", "state")
 		return
@@ -1655,6 +1690,9 @@ func _drop(peer: int) -> void:
 func _forget_raid(peer: int) -> void:
 	_log_ping(peer)
 	_state_times.erase(peer)
+	_seen.erase(peer)
+	_sent_at.erase(peer)
+	_first_sent.erase(peer)
 	for table: Dictionary in [_last_attacker, _player_kills, _tagged, _settled, _body_due, _hits_out, _last_shot, _last_noise, _shot_budget,
 			_live, _absent, _died_loading]:
 		table.erase(peer)
@@ -1820,7 +1858,36 @@ func _now() -> float:
 	return Time.get_ticks_msec() / 1000.0
 
 
+## Client: true when our game just stood still, or did since `since` (our clock, s). What came in meanwhile waited for us.
+func _stood_still(since := INF) -> bool:
+	return (_frame_at >= 0.0 and _now() - _frame_at > FROZEN) or _frozen_at >= since
+
+
+## Server: whether `peer` gets this round of updates (BEHIND).
+func _update_due(peer: int, now: float) -> bool:
+	var every := 0.0
+	if not _player_states.has(peer):
+		every = LOADING_EVERY if now - float(_first_sent.get_or_add(peer, now)) > LOADING_LONG else 0.0
+	elif float(_seen.get(peer, 0.0)) > 0.0 and now - float(_seen[peer]) > BEHIND:
+		every = BEHIND_EVERY
+	if every > 0.0 and now - float(_sent_at.get(peer, -INF)) < every:
+		return false
+	_sent_at[peer] = now
+	return true
+
+
+## Server (Browser lag 2: "can we make ppls ping better"): what players sent is read here too, not only once a frame, so a ping
+## or a shot waits less for its turn: with 4 raids 13 -> 10 ms in all, and 3% less work together with pack_enemies. (--max-fps 120 in
+## server/start.sh takes off 2 ms more for 10% more work: not on Heroku's shared processor, maybe on our own server.)
+func _physics_process(_delta: float) -> void:
+	if mode == Mode.SERVER and multiplayer.has_multiplayer_peer():
+		multiplayer.poll()
+
+
 func _process(delta: float) -> void:
+	if _stood_still():
+		_frozen_at = _now()
+	_frame_at = _now()
 	if mode == Mode.OFFLINE and _rejoin_until > 0.0 and _now() >= _rejoin_next:
 		if _now() > _rejoin_until:
 			_rejoin_until = 0.0
@@ -1838,6 +1905,7 @@ func _process(delta: float) -> void:
 		return
 	# (0.39.1) how the server keeps up: slow frames make everyone's raid stutter at once.
 	_frame_worst = maxf(_frame_worst, delta)
+	_frame_usual = lerpf(_frame_usual, delta, 0.05)
 	if delta > 0.05:
 		_frames_slow += 1
 	for id in matchmaker.tick(delta):
@@ -1895,12 +1963,44 @@ func _process(delta: float) -> void:
 				# (remembered as it goes out: shots are checked between the very states the shooter's screen moves between)
 				if _worlds.has(id):
 					_worlds[id].record(peer, shown[peer], times[peer])
-		var enemy_list: Array = _worlds[id].enemy_states() if _worlds.has(id) else []
+		var enemy_list := pack_enemies(_worlds[id].enemy_states() if _worlds.has(id) else [])
 		if _worlds.has(id):
 			_worlds[id].record_enemies(now)
 		for peer in matchmaker.raids[id]["players"]:
-			if _peer_open(peer):
+			if _peer_open(peer) and _update_due(peer, now):
 				_states.rpc_id(peer, shown, times, now, enemy_list)
+
+
+## The AI in one update (RaidWorld.enemy_states) in 28 bytes each, not 85: with it an update nearly always fits in one packet, so
+## fewer get lost on the way, and a slow connection keeps up. Their places are sent exactly, facing to 0.01 degrees.
+const ENEMY_BYTES := 28
+static func pack_enemies(list: Array) -> PackedByteArray:
+	var bytes := PackedByteArray()
+	bytes.resize(list.size() * ENEMY_BYTES)
+	var at := 0
+	for entry: Array in list:
+		var state: Array = entry[2]
+		var pos: Vector3 = state[0]
+		bytes.encode_s64(at, entry[0])
+		bytes.encode_u8(at + 8, entry[1])
+		bytes.encode_float(at + 9, pos.x)
+		bytes.encode_float(at + 13, pos.y)
+		bytes.encode_float(at + 17, pos.z)
+		bytes.encode_u16(at + 21, roundi(wrapf(state[1], 0.0, TAU) / TAU * 65536.0) & 0xFFFF)
+		bytes.encode_u16(at + 23, state[2])
+		bytes.encode_u16(at + 25, int(state[3]) & 0xFFFF)
+		bytes.encode_s8(at + 27, entry[3])
+		at += ENEMY_BYTES
+	return bytes
+
+
+static func unpack_enemies(bytes: PackedByteArray) -> Array:
+	var list := []
+	for at in range(0, bytes.size() - ENEMY_BYTES + 1, ENEMY_BYTES):
+		list.append([bytes.decode_s64(at), bytes.decode_u8(at + 8),
+			[Vector3(bytes.decode_float(at + 9), bytes.decode_float(at + 13), bytes.decode_float(at + 17)),
+				bytes.decode_u16(at + 21) / 65536.0 * TAU, bytes.decode_u16(at + 23), bytes.decode_u16(at + 25)], bytes.decode_s8(at + 27)])
+	return list
 
 
 # --- Client --------------------------------------------------------------------------
@@ -1931,6 +2031,7 @@ func _connect_to(address: String, player_name: String) -> void:
 		var local := address.begins_with("localhost") or address.begins_with("127.") or address.begins_with("192.168.")
 		address = ("ws://" if local else "wss://") + address
 	var peer := WebSocketMultiplayerPeer.new()
+	peer.inbound_buffer_size = INBOX
 	# (the net version, so a front door with old and new servers side by side picks one we can play on: server/src/door.js)
 	var err := peer.create_client(address.trim_suffix("/") + ("" if address.contains("/s/") else "/") + "?net=%d" % net_version())
 	if err != OK:
@@ -1979,6 +2080,8 @@ func _disconnect() -> void:
 	hideout_acts = []
 	party_names = []
 	states.clear()
+	states_time = 0.0
+	ping_ms = -1
 
 
 func join_party(code: String) -> void:
@@ -2024,7 +2127,7 @@ func leave_raid() -> void:
 ## Sends our state (RemotePlayer.capture) to the server (the raid calls this SEND_RATE times a second).
 func send_state(state: Array) -> void:
 	if in_online_raid():
-		_state.rpc_id(1, state)
+		_state.rpc_id(1, state, states_time)
 
 
 ## Tells the server we fired (it decides what the shot hit; send_gun_parts first, so it knows the parts on the gun).
@@ -2201,11 +2304,15 @@ func _ping(asked: int, last: int) -> void:
 		sums[0] += 1
 		sums[1] += mini(last, 5000)
 		sums[2] = maxi(sums[2], mini(last, 5000))
-	_pong.rpc_id(peer, asked)
+	_pong.rpc_id(peer, asked, roundi(_frame_usual * 1000.0))
 
 
 @rpc("authority", "call_remote", "reliable")
-func _pong(asked: int) -> void:
+func _pong(asked: int, server_frame := 0) -> void:
+	server_frame_ms = server_frame
+	if _stood_still(asked / 1000.0):
+		_ping_left = minf(_ping_left, 0.5)   # (asked again soon)
+		return
 	ping_ms = maxi(Time.get_ticks_msec() - asked, 0)
 
 
@@ -2217,6 +2324,9 @@ func _log_ping(peer: int) -> void:
 
 
 func _on_connected(player_name: String) -> void:
+	var ws := multiplayer.multiplayer_peer as WebSocketMultiplayerPeer
+	if ws != null and ws.get_peer(1) != null and not OS.has_feature("web"):   # (browsers do this by themselves)
+		ws.get_peer(1).set_no_delay(true)   # (small messages leave at once; Godot misses this when the connection is made quickly)
 	_hello.rpc_id(1, str(net_version()), player_name, my_look)
 
 
@@ -2667,6 +2777,8 @@ func _raid_start(seed_value: int, time_left: float, raid_names: Dictionary, team
 	names = raid_names
 	teammates = team
 	states.clear()
+	states_time = 0.0
+	ping_ms = -1
 	_clock = NetClock.new()
 	enemies = []   # (the last raid's)
 	remote_parts.clear()
@@ -2686,6 +2798,8 @@ func _raid_rejoined(time_left: float, raid_names: Dictionary, team: Array[int], 
 	teammates = team
 	looks = raid_looks
 	states.clear()
+	states_time = 0.0
+	ping_ms = -1
 	_clock = NetClock.new()
 	remote_parts.clear()
 	remote_gear.clear()
@@ -2893,12 +3007,16 @@ func _enemy_event(id: int, kind: String, pos: Vector3) -> void:
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
-func _states(all: Dictionary, times: Dictionary, server_time: float, enemy_list: Array) -> void:
+func _states(all: Dictionary, times: Dictionary, server_time: float, enemy_list: PackedByteArray) -> void:
 	if not in_online_raid():
 		return
-	enemies = enemy_list
+	enemies = []
+	_enemies_packed = enemy_list
 	enemies_msec = Time.get_ticks_msec()
-	_clock.got(server_time, _now())
+	if _stood_still() and _clock.ready():
+		_clock.last_arrival = _now()   # (it waited for us: that says nothing about the connection)
+	else:
+		_clock.got(server_time, _now())
 	states_time = server_time
 	state_times = times
 	states = all.duplicate()

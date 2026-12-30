@@ -28,6 +28,9 @@ const CURTAIN_PICTURE := "res://assets/textures/title_dusk.jpg"
 const CURTAIN_FADE := 0.35
 ## (0.41.25) The longest it stays up (seconds): on a first visit, small things may still be building after that.
 const CURTAIN_MAX := 5.0
+## (Browser lag 2) The same where shaders are built one after another (Firefox, ShaderWarm.one_by_one): the picture would
+## stand still for each of them, so they're all built behind it.
+const SETTLE_MAX_SLOW := 20.0
 ## Gameplay tips (true for desktop and phones alike: no keys named).
 const TIPS := [
 	"Crouch-walking is quiet: scavs hear sprinting footsteps from much farther away.",
@@ -159,6 +162,7 @@ func _ready() -> void:
 ## (0.36.30) The web build downloads the map models in the background (WebPacks): if START RAID comes before
 ## they're all in, this waits for the rest, showing how far along it is. Returns at once when they're in.
 func wait_for_map() -> void:
+	ShaderWarm.hurry()   # (Firefox: the raid's shaders are built meanwhile)
 	if not WEB_PACKS.raid_ready():
 		WEB_PACKS.pace("fast")   # (the page stops resting between pieces)
 	while not WEB_PACKS.raid_ready():
@@ -177,6 +181,12 @@ func wait_for_map() -> void:
 func show_progress(done: float) -> void:
 	if entering != null:
 		entering.text = "LOADING THE RAID... %d%%" % int(done * 100.0)
+
+
+## (Browser lag 2) The last of the raid's shaders, where they can't be built in the background (Firefox).
+func show_graphics(done: float) -> void:
+	if entering != null:
+		entering.text = "GETTING THE GRAPHICS READY... %d%%" % int(done * 100.0)
 
 
 ## Back to ENTERING THE RAID for the last step, drawn before the game stops drawing to make the raid.
@@ -215,6 +225,8 @@ static func settle(tree: SceneTree, at_least := 0.0, at_most := SETTLE_MAX) -> v
 	var last := start
 	var smooth := 0
 	var recent: Array[float] = []
+	if at_most > 0.0 and ShaderWarm.one_by_one():
+		at_most = maxf(at_most, SETTLE_MAX_SLOW)
 	while true:
 		await tree.process_frame
 		var now := Time.get_ticks_usec()
@@ -270,6 +282,8 @@ static func _lift(layer: CanvasLayer, picture: TextureRect) -> void:
 		ShaderWarm.held = false
 		page_done()
 		return
+	if OS.has_feature("web"):
+		await _look_round(layer)
 	await settle(layer.get_tree(), 0.0, CURTAIN_MAX)
 	ShaderWarm.held = false
 	page_done()
@@ -280,6 +294,38 @@ static func _lift(layer: CanvasLayer, picture: TextureRect) -> void:
 	var tween := layer.create_tween()
 	tween.tween_property(picture, "modulate:a", 0.0, CURTAIN_FADE)
 	tween.tween_callback(layer.queue_free)
+
+
+## (Browser lag 2) Where the picture stands still while a shader is built (Firefox), turning round for the first time in the
+## hideout froze it for what comes into view. So what's behind you is asked for too, behind the curtain: a tiny view each
+## way, for a few frames.
+static func _look_round(layer: CanvasLayer) -> void:
+	var tree := layer.get_tree()
+	for i in 2:   # (the engine says how this browser builds shaders once it has drawn something)
+		await tree.process_frame
+	if not is_instance_valid(layer) or not layer.is_inside_tree() or not ShaderWarm.one_by_one():
+		return
+	var camera := layer.get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var views: Array[SubViewport] = []
+	for turn in [90.0, 180.0, 270.0]:
+		var view := SubViewport.new()
+		view.size = Vector2i(64, 64)
+		view.world_3d = layer.get_viewport().find_world_3d()
+		view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		var eye := Camera3D.new()
+		eye.fov = 100.0
+		view.add_child(eye)
+		layer.add_child(view)
+		eye.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(turn + camera.global_rotation_degrees.y)), camera.global_position)
+		eye.current = true
+		views.append(view)
+	for i in 3:
+		await tree.process_frame
+	for view in views:
+		if is_instance_valid(view):
+			view.queue_free()
 
 
 ## True in a browser that hasn't loaded a raid on this Godot version yet (its shaders aren't built and kept yet).

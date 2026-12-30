@@ -33,7 +33,7 @@ HEADER = ["guide", "maps", "guns", "bosses", "updates", "faq"]
 HEALTH = 100   # scenes/player.tscn; checked in game_data()
 
 GROUPS = [("Rifles", ["ak", "mutt", "reaper"]), ("SMGs", ["smg", "hornet"]), ("Shotguns", ["shotgun", "brawler"]),
-          ("Sniper rifles", ["sniper", "talon", "arclight"]), ("Pistols", ["pistol", "viper", "jolt"])]
+          ("Sniper rifles", ["sniper"]), ("DMRs", ["talon", "arclight"]), ("Pistols", ["pistol", "viper", "jolt"])]
 ONLY_FROM = {"reaper": ("Raijin", "raijin"), "arclight": ("Volt", "volt")}
 AMMO = {"rifle_ammo": "Rifle Rounds", "smg_ammo": "SMG Rounds", "shells": "Shotgun Shells",
         "sniper_ammo": "Sniper Rounds", "pistol_ammo": "Pistol Rounds"}
@@ -126,7 +126,7 @@ def gun_cards(game: Game) -> str:
                      ("Full damage to", "%d m" % near), ("Past %d m" % far, "%d%% damage" % round(left * 100)),
                      ("Ammo", AMMO[g["ammo"]]), ("Get it", game.where(i))]
             cards += '<div class="gun" id="%s">%s<h3>%s</h3><p>%s</p><dl>%s</dl></div>\n' % (
-                g["name"].lower(), picture("gun-%s.webp" % i, "The %s, a %s in Bloxov" % (g["name"], group[:-1].lower() if group != "SMGs" else "SMG")),
+                g["name"].lower(), picture("gun-%s.webp" % i, "The %s, a %s in Bloxov" % (g["name"], group[:-1] if group in ("SMGs", "DMRs") else group[:-1].lower())),
                 g["name"], html.escape(g["desc"]), "".join("<dt>%s</dt><dd>%s</dd>" % f for f in facts))
         out += "<h2>%s</h2>\n<div class=\"cards\">\n%s</div>\n" % (group, cards)
     return out

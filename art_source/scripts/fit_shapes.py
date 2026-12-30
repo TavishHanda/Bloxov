@@ -35,7 +35,7 @@ MODELS = ("south_port", "quay_front", "north_point", "harbor_plaza", "leviathan_
 # Walls, floors, roofs and the ground's own pieces: the gray box is the shape.
 STRUCTURE = {
     "scaffold", "fire_stair", "bent_deck", "wreckage", "war_boom", "war_slab", "war_beam",
-    "seawall", "fabshed", "workshop", "boathouse", "tshed", "weighbridge", "railshed", "signalbox", "laneshed", "sgarage",
+    "fabshed", "workshop", "boathouse", "tshed", "weighbridge", "railshed", "signalbox", "laneshed", "sgarage",
     "sshed", "bargeoffice", "bosun", "headhouse", "grainstore", "slip_deck", "plate", "mole", "signalhut", "quay_wall",
     "gallery", "cannery", "nshed", "lh", "lh_ledge", "lh_floor", "lh_shaft", "lh_parapet", "lh_stair", "keeper", "lh_gallery", "lh_watch", "lh_roof", "bund", "tower", "customs", "canteen",
     "garage", "gatehouse", "road", "hull_curve", "deck_curve", "slip_hull", "boat_hull", "ocont_part", "wheelhouse",

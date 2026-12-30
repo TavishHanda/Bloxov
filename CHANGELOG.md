@@ -7,6 +7,126 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.43.1 (No more flashbangs)
+The owner (2026-12-30): "GOGO FIX IT" (the grenades), then "Use 240 and 320" (the bosses) and "reduce the knockback
+from like getting hit by like 50%", and more on Dec 30 ("Wait for everything": one update, one server restart). **Net version 81** (the DMRs' damage is
+judged by the server): the website and the server change together, and older copies have to update before they can play online.
+
+**Firefox no longer freezes while the raid's files load, and a ping of 10,000 is gone** (a playtester on Firefox: "his game is super laggy and
+it's freezing" and "he gets like 10,000 ping"; the owner: "can we make ppls ping better"):
+- **Why Firefox froze:** a browser has to build every shader once. Chrome, Edge, Brave and Opera do it in the background; Firefox can't, so each of the
+  raid's shaders stopped the whole game while you walked round the hideout, and each was built in four versions where one or two do.
+- **Now the game never waits for one there.** Firefox builds about half as many while you load in, and the raid's only while you stand still or behind START RAID's
+  loading screen. As Firefox, with a stand-in graphics card taking 0.15 s a shader: 20 freezes (up to 3.6 s) in the first 20 seconds in
+  the hideout, now none; walking after 14-16 s instead of 25, and an online raid playing 30 s after START RAID instead of over a minute.
+  Other browsers build shaders as before.
+- **The 10,000 ping was two mistakes of ours.** A freeze of your own game counted as ping. And on a slow connection the server kept sending 20 updates a second
+  whether they fit or not, so they queued up and everything came later and later: at 20 kB/s 21,600 ms after 44 seconds, now about 1,000 at worst.
+- **Everyone:** updates about enemies are a third of the size, the server answers a little sooner, and things said only once (a door, a dropped
+  bag) can't get lost any more when your game stands still for a second. With 1% of the data lost on the way, spikes stay near 100 ms instead of 167.
+- A steady ping changes little: from Calgary about 75 of the 90 to 100 ms is the distance to the server in the eastern US.
+- F3 in a raid also shows your ping and how long the server's own work takes; F3 in the hideout says "one at a time" where shaders can't build in the background.
+
+**Snipers on the Park**: the owner: "turn some of the AIs on the park into snipers? I think there should be at least 5", then "make sure they have
+like randomized paths and are not easy to snipe down them selves by being on edge, if they are on edge they are scouting and have purpose
+then fall back if needed".
+- **Five of the Park's scavs are snipers now,** every raid, there from the start. Same rifle and health as Frontlines' snipers: one 35-damage
+  shot every 3 to 4 seconds after lining it up for over a second, a scope that glints when it looks your way, 100 health.
+- **They move about.** Each has a whole roof, deck or hotel floor to itself. It rests out of sight, goes to a random lookout, looks the park over for
+  4 to 6 seconds and drops back to another rest: about a fifth of its time at the edge. A noise takes it to the lookout that faces it.
+- **In a fight** it steps up, never stands still, takes a shot or two and falls back out of your sight, then comes up somewhere else. Hit, it fires
+  back at most once first; badly hurt it goes at once and stays down longer. You have it in view about 4 seconds at a time.
+- **Eight places, five used each raid:** the Lift Hill, the Sky Wheel's tower, the clock tower's balcony, the slide tower, two floors of the hotel, the
+  Haunted House's roof and the Coaster Station's platform. You can get up to every one. None is on Volt's tower.
+- **The raid has as many enemies as before:** 18 scavs and 5 snipers instead of 23 scavs (the two that wandered the whole map and three that came
+  later), so 22 enemies are there at 0:00 instead of 19. Raiders, Volt and his people are unchanged, and the rest still keep inside.
+- For the first minute they keep off any lookout that sees where you start. "Kill 2 snipers" jobs can be done here now.
+- Other maps' snipers are unchanged. Online raids need the server restarted.
+
+**AI PMCs go their own way**: "Can you randomize the AI loop path? I feel like every single time I see someone on front lines, the loot in the
+waterfall is taken":
+- **Why it was always taken:** a raid's 5 AI PMCs start at most of the map's 8 starts, and the one at the west edge had a single route, with the
+  waterfall's room as its first stop. It was emptied in 45 of 45 test raids, half of them within 42 seconds.
+- **Every AI PMC now makes a route of its own** from the drawn paths: at each point it goes on along any path from there, either way round, and it
+  walks past some places. It still only walks where the drawn paths go. On all three maps; Bloxov himself already roamed.
+- **1 in 5 AI PMCs knows about the waterfall's room;** the rest walk past. Emptied in 5 of 45 test raids.
+- 13 new paths on Frontlines, 5 on Riptide and 5 in the Park join the routes to each other and give every start more than one way out.
+- Two AI PMCs from the same start make the same first three stops 10% of the time on Frontlines (34% before).
+- They open about 17% fewer containers a raid there (19.7, was 23.7). You meet as many of them as before, and it costs the server nothing.
+
+**The Frontlines waterfall looks like one, and hides its room** ("the waterfall still looks so bad. Like that, it's not hidden"):
+- It was a flat, see-through sheet no wider than the doorway behind it. Now the water runs over the rock, parts round it and falls in a wide curtain, with foam on the pool
+  and spray at its foot.
+- The curtain wraps round to the cliff on both sides, so the doorway can't be seen from the front or the side, on any graphics setting. You still walk straight through it.
+- **Enemies can't see through it either** ("Block their view too"): not in, not out. Shots still go through, and an enemy who saw you go in comes after you.
+- The room, its safes and the way in are the same.
+
+**The Talon and the Arclight are DMRs** ("make the talent a DMR", "make the arclight a dmr type sniper too"; on the Arclight, "i want it to be the best weapon in the game but
+this is kinda insane"; damage no more than 5-10% down). No bolt to work: one shot per click. The Lancer stays the bolt-action.
+- **Arclight:** damage 95 -> 88, 48 -> 55 shots a minute, 6 -> 5 rounds (extended mag 9 -> 7, drum 12 -> 10), reload 2.3 -> 3.2 s. One headshot still kills through an
+  Old Helmet at any range; through a Combat Helmet it now takes two (head 2.3x -> 1.8x).
+- **Talon:** damage 90 -> 83, 44 -> 50 shots a minute, 5 rounds (extended mag 8 -> 7), reload 2.3 -> 3.0 s. One headshot kills with no helmet; any helmet takes two (1.92x -> 1.55x).
+- Three kills in a row with the Arclight take 7.9 s on the body (was 6.3) and 7.9 s on heads in Combat Helmets (was 2.5).
+- The Arclight loads a new magazine now, like the Talon, instead of pushing rounds in from the top.
+- Volt still always drops the Arclight, and his own shots are unchanged.
+
+**Riptide starts calmer**: the owner: "can we make it more spread out, 27 at the beginning is too much i think", "~21 enemies is good and make sure
+they spawn like near players still when they do (but still spread across the map to an extent and randomized)", "or maybe if not randomized please
+research the best system for this":
+- **21 enemies at the start instead of 27,** and still 34 in all. One Deckhand less at the Landing, its south end, the bow deck and the hold, one Exion
+  Trooper less in the tower and in the lab. The three bosses, their guards and the sniper are as before.
+- **13 come in later instead of 7:** 8 Deckhands, one every 65 to 85 seconds, and 5 Troopers at 2:30, 4:30, 6:30, 8:30 and 10:30.
+- **They come in near a player now,** the way Left 4 Dead, Warframe and Helldivers 2 do it. The game takes the player who has had the fewest so far (players
+  close together count as one), scores the hidden places round them and draws one of the best five. It used to be a random part of the map:
+  half came in over 228 m away, and 6 in 10 were never met.
+- **Distance is now how far they have to walk.** At least 40 m to walk to any player, and on another deck at least 25 m straight as well, so nobody
+  appears right above or below you. Never in sight, nor where you could see them a step or two on, nor in a room you were in during the last minute.
+- 200 places to come in at instead of 38, all over the map. Troopers still stay on the ship.
+- In a fight, the next one waits up to 20 seconds (a Trooper up to a minute) for a calmer moment.
+- Other maps are unchanged. Online raids need the server restarted.
+
+**Riptide is out at sea now** ("make the water in Riptide look more like an ocean", "maybe the void on like the end of the map should be extended into
+more water"):
+- The water was one flat blue sheet. Now it's dark storm sea with rolling waves, whitecaps on the crests, and foam where it washes against the quay, the ship,
+  the barges and the pier.
+- It no longer ends at the map's edge: it runs out to the horizon on every side, the land side too. The gray wall round the water is gone.
+- A line of buoys marks how far out you can swim, in the same place as the wall was.
+- Looks only: swimming, the ladders, the ways onto the ship and what the AI does are the same.
+
+**Sell what's in a Ming box right there** ("on the boxes, when you open them, can you give an option to like take ... but then also sell?"):
+- **SELL, with its price, next to TAKE IT.** It sells that very item for what the trader who buys it pays: guns and gear 60% of their worth, valuables all of it.
+  Something like it already in your stash is never touched (a worn gun of the same kind stays; one bolt comes off the pile, not the pile).
+- **You can't sell by accident:** SELL starts working half a second after it comes up, and Space, Enter and Escape still take the item.
+- The same in PvP, once the server's stash with the item in it has arrived. No server change.
+
+**Paste your username and password, and a Remember me tick you can see** ("Allow players to copy paste their username and passwords when logging in. Also make
+sure that like remember me tick is like actually like visible when people press it."):
+- **Pasting works the first time in the browser.** Ctrl+V (Cmd+V on a Mac) did nothing the first time and then pasted what you'd copied BEFORE, so your username
+  could end up in the hidden password box. Right click > Paste is fixed too. The same for the other text boxes in the hideout, like a friend's party code.
+- **A PASTE button beside each sign-in box on touch screens.**
+- Spaces and line breaks picked up at the ends of a copy are left out, and a paste too long for the box says so instead of being cut short.
+- **Remember me:** a bigger box, yellow with a black tick when it's on, empty with a light edge when it's off. "I saved it" on the recovery code page looks the same.
+- A hidden password still can't be copied out of its box.
+
+**Riptide's alarm is half as loud up close** ("lower the alarm on Riptide, like the noise of it for the actual user by 50%"): 10 dB quieter within 15 m of a
+klaxon, which the ear takes as half. Past that it eases back, and from 70 m on it is as loud as before, so people across the map still hear it. All three
+switches (sub bay, lifeboat, pilot boat). The AI come to it from as far as they did. The Park's monorail alarm is unchanged.
+
+**Volt and Raijin have less health.** Volt 240 (360 before), Raijin 320 (400). Raijin still has the most of any boss; Volt now has a little less than Bon's 250.
+Their armor, damage and heals are the same.
+
+**Half the knockback when you're hit.** The push, the kick to your aim and the camera shake are each half of what they were, from shots, blasts and melee hits.
+Damage is the same, and so is how much a hit loosens your next shots and how long a melee hit stops you aiming. AI are pushed as before.
+
+**Grenades no longer light up the whole screen** ("when grenades explode theres like a flashbang like visual bug", "a weird texture bug on the whole screen",
+"a split second thing"):
+- A blast was the only real light in a raid, and it shone through walls: every wall, floor and ceiling near it, and in the next room, jumped
+  bright at once for a third of a second. Now the flash is at the blast itself: a white-hot middle, a glow round it and on the ground, stopped by walls.
+- **The first grenade no longer stops the game.** The game had to build new shaders for everything that light touched (the same fault muzzle flashes had until 0.17.8).
+- Pieces flying right past your eyes break up instead of covering the screen.
+- Looks only: a grenade's damage, range, shake, sound and what AI hear are the same.
+- Tests: a blast flashes without a real light, and its flash is gone a moment later.
+
 ## 0.43.0 (Heads up)
 The owner (2026-12-30): "we should make this update a 0.43 update". Everything asked for on 2026-12-29 and 30, in one update with
 one server restart. Net version unchanged (80): older copies can still join. The server runs the AI, so online raids need the server restarted; solo raids have it in the game itself.

@@ -384,8 +384,6 @@ def build_south(name="south_port"):
             m.box(row["pos"], row["size"], mat("rip_white" if row["pos"][0] + OX > 40.0 else "rip_yellow"))
         elif kind == "plate":
             m.box(row["pos"], row["size"], lambda n, mid, q: "rip_deck" if n[1] > 0.7 else "rip_iron")
-        elif kind == "seawall":
-            m.box(row["pos"], row["size"], lambda n, mid, q: None if n[1] < -0.7 else "rs_rock")
         elif kind == "mole":       # the breakwater: concrete on top, rock below the quay's edge
             m.box(row["pos"], row["size"], lambda n, mid, q: "rq_quay" if n[1] > 0.7 else (None if n[1] < -0.7 else
                   ("rq_conc" if mid[1] > SHORE - 1.0 else "rs_rock")))
@@ -426,5 +424,6 @@ def build_south(name="south_port"):
     out = os.path.join(ROOT, "assets", "models", "buildings", name + ".glb")
     mb.write_glb(out, b, textures, mat_info, atlas=cells, atlas_name="riptide_atlas")
     mb.set_import_script(out)
+    R.built_from.save(name)
     print("exported", out)
     return tris

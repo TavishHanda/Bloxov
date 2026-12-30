@@ -123,16 +123,14 @@ const COVER_LOOK := 10.0
 const SUPPRESS_TIME := 3.0
 const PRESS_RANGE := 35.0
 const HIDE_WAIT := 10.0
-## Routes (0.39.29, owner 2026-11-23: "a bunch of paths then randomizing between them"; PmcRoutes). A bot takes one at
-## random of those starting within ROUTE_START_NEAR m of where it spawned (none: the nearest start's), walks it, loots its
-## stops and leaves by its extract. Other AI in the way: it waits in cover (within ROUTE_HIDE m) up to ROUTE_WAIT s, then
+## Routes (0.39.29, owner 2026-11-23: "a bunch of paths then randomizing between them"; PmcRoutes). A bot gets one made for it
+## from the drawn legs, starting at the point nearest where it spawned (0.43.1, PmcRoutes.mixed), walks it, loots its stops
+## and leaves by its extract. Other AI in the way: it waits in cover (within ROUTE_HIDE m) up to ROUTE_WAIT s, then
 ## carries on. A stop it can't reach after ROUTE_TRIES goes is skipped.
-const ROUTE_START_NEAR := 80.0
 const ROUTE_WAIT := 7.0   # (0.40.35, owner: was 20 s, often stood in the open)
 const ROUTE_HIDE := 12.0
 const ROUTE_TRIES := 3
 const ROUTE_STOP_REACHED := 6.0
-const NEXT_ROUTES := 3
 ## In a fight with another AI (not a player), it doesn't run after it more than CHASE_LEASH m from where the fight
 ## started: it fights from there, from cover (owner 2026-11-23: fight and kill them, but no runs across the open).
 const CHASE_LEASH := 15.0
@@ -238,7 +236,8 @@ var _route_tries := 0
 var _route_extract: Node3D = null
 var _route_picked := false
 var _route_dice := RandomNumberGenerator.new()
-var _routes_done := {}   # (by name)
+var _stops_done := {}   # (0.43.1, by PmcRoutes.net number: the places its routes have had as stops)
+var _secrets := {}      # (0.43.1: the hidden places it knows about, PmcRoutes.SECRET)
 var _places_done := {}   # (by id: every place it has started on)
 var _hide_spot := Vector3.INF
 var _route_blocked := false
@@ -694,36 +693,27 @@ func _spotting(delta: float, to_target: Vector3, dist: float, mult: float) -> bo
 
 # --- Routes (0.39.29) -------------------------------------------------------------------------------------------------
 
-## Picks its route: one of the map's routes that start near it, at random (its own dice); none on a map without routes.
+## Picks its first route (0.43.1: a way of its own made from the map's drawn legs, PmcRoutes.mixed, with its own dice); none
+## on a map without routes.
 func _pick_route() -> void:
 	_route_picked = true
-	var routes := PmcRoutes.for_map(_map_name)
-	if routes.is_empty():
+	if PmcRoutes.for_map(_map_name).is_empty():
 		return
-	var near: Array = []
-	var best_d := INF
-	for r: Dictionary in routes:
-		var first: Array = r["points"][0]
-		best_d = minf(best_d, _flat(Vector3(first[0], 0, first[1]) - global_position).length())
-	for r: Dictionary in routes:
-		var first: Array = r["points"][0]
-		var d := _flat(Vector3(first[0], 0, first[1]) - global_position).length()
-		if d <= ROUTE_START_NEAR or d <= best_d + 1.0:
-			near.append(r)
 	_route_dice.seed = hash(leave_seed if leave_seed != 0 else get_instance_id()) ^ 0x2007e
-	_take_route(near[_route_dice.randi_range(0, near.size() - 1)])
+	for hidden: String in PmcRoutes.SECRET:
+		if _route_dice.randf() < float(PmcRoutes.SECRET[hidden]):
+			_secrets[hidden] = true
+	_pick_next_route()
 
 
-## Its route is done and it isn't time to leave (0.41.2): another one, at random of the NEXT_ROUTES nearest it hasn't
-## walked, without the places it has been to. False when there's none left.
+## Its route is done and it isn't time to leave (0.41.2): another one from where it is, without the places it has been to.
+## False when there's none left.
 func _pick_next_route() -> bool:
-	var left := PmcRoutes.for_map(_map_name).filter(func(r: Dictionary) -> bool: return not _routes_done.has(r["name"]))
-	var gap := func(r: Dictionary) -> float:
-		return _flat(Vector3(r["points"][1][0], 0, r["points"][1][1]) - global_position).length()
-	left.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return gap.call(a) < gap.call(b))
-	left = left.slice(0, NEXT_ROUTES)
-	while not left.is_empty():
-		_take_route(left.pop_at(_route_dice.randi_range(0, left.size() - 1)))
+	while true:
+		var next := PmcRoutes.mixed(_map_name, Vector2(global_position.x, global_position.z), _route_dice, _stops_done, _secrets)
+		if next.is_empty():
+			return false
+		_take_route(next)
 		_route_stops = _route_stops.filter(func(s: Dictionary) -> bool:
 			return not s.has("place") or not _places_done.has(s["place"]["id"]))
 		if _route_stops.any(func(s: Dictionary) -> bool: return s.has("place")):
@@ -733,7 +723,6 @@ func _pick_next_route() -> bool:
 
 func _take_route(picked: Dictionary) -> void:
 	route = picked
-	_routes_done[route.get("name", "")] = true
 	_route_extract = null
 	_route_stops.clear()
 	var all_places := places(self)

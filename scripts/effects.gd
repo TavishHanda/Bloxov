@@ -5,6 +5,7 @@ extends RefCounted
 ## Nodes the HUD draws a label for (damage numbers, teammate name tags): see WorldLabelsHUD.
 const WORLD_LABELS := &"hud_world_labels"
 const DAMAGE_NUMBER_LIFE := 0.75
+const BLAST_GLOW := preload("res://assets/shaders/blast_glow.gdshader")
 
 static var _materials: Dictionary = {}
 
@@ -42,6 +43,21 @@ static func warm_up(camera: Camera3D) -> void:
 	particles.lifetime = 1.0
 	holder.add_child(particles)
 	particles.restart()
+	# A grenade's flash and pieces (0.43.1), so the first blast doesn't stop the game either.
+	for face: float in [1.0, 0.0]:
+		holder.add_child(_glow(1.0, face, 0.05))
+	var piece := MeshInstance3D.new()
+	var piece_mesh := BoxMesh.new()
+	piece_mesh.material = _near_faded(Color(1.0, 0.6, 0.2))
+	piece.mesh = piece_mesh
+	piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(piece)
+	var pieces := _cube_particles(Color(1.0, 0.6, 0.2), 0.16, 1)
+	(pieces.mesh as BoxMesh).material = piece_mesh.material
+	pieces.local_coords = true
+	pieces.lifetime = 1.0
+	holder.add_child(pieces)
+	pieces.restart()
 	if DisplayServer.get_name() != "headless":
 		for look: String in LootContainer.KIT_BAGS.values():
 			holder.add_child(KitBag.build(look))
@@ -104,11 +120,103 @@ static func water_splash(world: Node, pos: Vector3, big := false) -> void:
 	_emit(world, particles, pos, 1.2)
 
 
-## Explodes something into voxel chunks (enemy deaths).
-static func burst(world: Node, pos: Vector3, color: Color) -> void:
+## A grenade's flash (0.43.1): a glow round the blast, one on the ground under it, and a white-hot middle, gone in a third of
+## a second. It was a real light until then, the only one in a raid. A real light without shadows shines through walls, so a
+## blast lit up every wall, floor and ceiling of the rooms round it at once, the next room's too. The game also had to build
+## new shaders for everything it touched (as with muzzle flashes until 0.17.8), which stopped the picture on the first blast.
+const FLASH_TIME := 0.32
+const FLASH_SIZE := 7.5
+const FLASH_GROUND := 9.0
+const GROUND_GLOW := 1.7   # (how much stronger than the one facing you: it's seen edge-on)
+
+
+static func blast_flash(world: Node, at: Vector3) -> void:
+	if world == null or not world.is_inside_tree():
+		return  # the game server has no scene to show it in
+	var holder := Node3D.new()
+	holder.name = "BlastFlash"
+	world.add_child(holder)
+	holder.global_position = at
+	# (smaller the nearer you are to it, the middle too: a glow, never the whole screen)
+	var camera := world.get_viewport().get_camera_3d()
+	var far := camera.global_position.distance_to(at) if camera != null else 10.0
+	var halo := _glow(minf(FLASH_SIZE, far * 1.2), 1.0, 1.0)
+	holder.add_child(halo)
+	halo.position = Vector3(0, 0.6, 0)
+	var glows: Array[ShaderMaterial] = [halo.material_override as ShaderMaterial]
+	var room := 2.0   # (metres to the nearest wall)
+	# On the ground under it, tilted with the slope, and only as far as the walls round it (no light in the next room).
+	var space := world.get_viewport().get_world_3d().direct_space_state
+	var ground := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.2, 0), at + Vector3(0, -2.0, 0), 1))
+	if not ground.is_empty():
+		var normal: Vector3 = ground.normal
+		var pool := _glow(FLASH_GROUND, 0.0, GROUND_GLOW)
+		holder.add_child(pool)
+		var side := normal.cross(Vector3.FORWARD if absf(normal.z) < 0.9 else Vector3.RIGHT).normalized()
+		pool.global_transform = Transform3D(Basis(side, side.cross(normal), normal).orthonormalized(),
+			(ground.position as Vector3) + normal * 0.06)
+		var from := pool.global_position + normal * 0.25
+		var reach := PackedFloat32Array()
+		for i in 12:
+			var way := pool.global_basis * Vector3(cos(TAU * i / 12.0), sin(TAU * i / 12.0), 0.0) * FLASH_GROUND * 0.5
+			var wall := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + way, 1))
+			if not wall.is_empty():
+				room = minf(room, from.distance_to(wall.position))
+			reach.append(1.1 if wall.is_empty() else from.distance_to(wall.position) / (FLASH_GROUND * 0.5))
+		var on_ground := pool.material_override as ShaderMaterial
+		on_ground.set_shader_parameter(&"reach", reach)
+		glows.append(on_ground)
+	# The middle: a white-hot block (small by a wall, so no corner of it sticks out on the other side).
+	var core := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3.ONE * minf(0.9 * clampf((far - 1.0) / 3.0, 0.0, 1.0), room * 1.1)
+	mesh.material = _near_faded(Color(1.0, 0.95, 0.78))
+	core.mesh = mesh
+	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	core.position = Vector3(0, 0.5, 0)
+	core.rotation = Vector3(0.6, 0.5, 0.3)
+	holder.add_child(core)
+	var tween := holder.create_tween().set_parallel()
+	tween.tween_method(func(left: float) -> void:
+		for i in glows.size():
+			glows[i].set_shader_parameter(&"strength", left * (GROUND_GLOW if i == 1 else 1.0)), 1.0, 0.0, FLASH_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(core, "scale", Vector3.ONE * 0.01, FLASH_TIME * 0.45).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tween.chain().tween_callback(holder.queue_free)
+
+
+static func _glow(size: float, face: float, strength: float) -> MeshInstance3D:
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * size
+	var material := ShaderMaterial.new()
+	material.shader = BLAST_GLOW
+	material.set_shader_parameter(&"face", face)
+	material.set_shader_parameter(&"strength", strength)
+	var glow := MeshInstance3D.new()
+	glow.mesh = quad
+	glow.material_override = material
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return glow
+
+
+## As `unshaded`, but breaking up and gone right in front of your eyes: a piece flying past can't cover the screen.
+static func _near_faded(color: Color) -> StandardMaterial3D:
+	var key := [color, "near"]
+	if not _materials.has(key):
+		var mat := unshaded(color).duplicate() as StandardMaterial3D
+		mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+		mat.distance_fade_min_distance = 0.45
+		mat.distance_fade_max_distance = 0.65
+		_materials[key] = mat
+	return _materials[key]
+
+
+## Explodes something into voxel chunks (enemy deaths). `near_fade` (grenades, 0.43.1): see _near_faded.
+static func burst(world: Node, pos: Vector3, color: Color, near_fade := false) -> void:
 	if world == null:
 		return  # the game server has no scene to show it in
 	var particles := _cube_particles(color, 0.16, 30)
+	if near_fade:
+		(particles.mesh as BoxMesh).material = _near_faded(color)
 	particles.lifetime = 1.2
 	particles.direction = Vector3.UP
 	particles.spread = 75.0

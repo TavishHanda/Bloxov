@@ -131,6 +131,18 @@ connection, up to 0.25 s when updates come unevenly. Other players, the AI's pup
 on your side of a wall (`can_shoot_from`). The client measures its ping every 2 s (shown top left, with "weak connection"
 when it matters); the server logs each player's average and worst per raid, to decide `MAX_REWIND` with real numbers.
 
+## Ping, and players who fall behind (Browser lag 2, 0.43.1)
+Measured 2026-12-30 with the server on Heroku (US East): Tavish's 90-100 ms from Calgary is about 75 ms of distance (Calgary to
+Washington; Montreal 62, Seattle 18), up to a frame of theirs (17 ms at 60 FPS) and the server's turn (13 -> 10 ms with 4 raids). So only a server nearer
+to a player makes a steady ping much lower. What the code must keep doing:
+- **Never send updates blindly.** WebSocket is TCP: `unreliable` RPCs are reliable there, and what a connection can't take queues up on the way
+  (a ping of 10,000 and climbing at 20 kB/s). Clients say with each state which update they have (`_state(..., seen)`); one more than
+  `BEHIND` behind, or still loading, gets a few a second (`_update_due`).
+- **Our own freeze isn't ping:** an answer that waited for a frame over `FROZEN` is asked again (`_pong`), and updates read after one don't
+  count as late (`_states`).
+- The AI goes out packed (`pack_enemies`, 28 bytes each), so an update nearly always fits in one packet: with 1% of packets lost, 95% of pings
+  stay under 100 ms instead of 167. The server also reads its sockets in `_physics_process`. F3 in a raid shows how long the server's own work takes.
+
 ## The net version (0.35.14)
 `config/net_version` in `project.godot` is a whole number, separate from `config/version`. A client sends it in `_hello`
 (as text); the server lets in the same number, tells a lower one (or an old game's "0.35.1") "update" and a higher one
