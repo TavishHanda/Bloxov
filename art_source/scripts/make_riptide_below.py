@@ -100,7 +100,9 @@ def place(x, y, z):
         if z < -92.0:
             return "FORE PEAK"
         if z > 74.0:
-            return "MACHINE SHOP" if x < -4.0 else "WORKSHOP"
+            if y > -0.5:                      # (the gallery, 4 m over the workshop's floor)
+                return "OFFICE" if x < -11.1 and z < 81.0 else "WORKSHOP"
+            return "PAINT STORE" if x > 7.5 and 92.8 < z < 102.8 else "WORKSHOP"
         if x < -HOLD_X:
             return "PORT PASSAGE"
         if x > HOLD_X:
@@ -119,7 +121,7 @@ def place(x, y, z):
     return None
 
 
-PLACES = ["FORE PEAK", "MACHINE SHOP", "WORKSHOP", "PORT PASSAGE", "STBD PASSAGE", "CARGO HOLD", "PUMP ROOM",
+PLACES = ["FORE PEAK", "OFFICE", "PAINT STORE", "WORKSHOP", "PORT PASSAGE", "STBD PASSAGE", "CARGO HOLD", "PUMP ROOM",
           "FORE TANKS", "TANK DECK", "AFT TANKS", "ENGINE ROOM", "SHAFT ROOM", "STAIRS", "SUB BAY POWER"]
 LEVEL_NAMES = {DECK: "MAIN DECK", A: "HOLD DECK", B: "ENGINE DECK", LAB2: "SITE ZERO"}
 
@@ -613,6 +615,8 @@ def lamps(m, hull_rows):
             spots.append((x, DECK, float(z), hull_rows))
         for x in (-12.5, 0.0, 12.5):
             spots.append((x, A, float(z) + 3.0, rows))
+        for x in (-14.5, 14.5):               # (under the stern workshop's gallery and in its paint store)
+            spots.append((x, 0.0, float(z), rows))
     for x, top, z, src in spots:
         if in_rect(STAIRS, x, z, 0.6) or in_rect(T_STAIRS, x, z, 0.6) or in_rect(MOON, x, z, 0.8):
             continue
@@ -997,6 +1001,7 @@ def build_below(name="below_decks"):
         if is_door(o):
             door_frame(m, o)
             door_signs(m, o)
+    riptide_life.stern_crane(m, -10.6, 5.4, 75.0, 95.0, 0.0, 82.7, DECK - SLAB, -0.55)
     lamps(m, hull_rows)
     hold_beams(m, hull_rows)
     hull_pipes(m)
