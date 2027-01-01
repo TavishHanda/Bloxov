@@ -10298,7 +10298,11 @@ func _section_online_ai() -> void:
 	_check(allowed >= 10 and allowed <= 15, "what they fired while nothing came through all counts (%d)" % allowed)
 	server._state_times.erase(778)
 	server._stalls.erase(778)
-	_check(not server._spend_shot(778, 750.0), "and only then")
+	server._shot_budget[778] = [0.0, server._now() - 0.8]
+	allowed = 0
+	for i in 40:
+		allowed += 1 if server._spend_shot(778, 750.0) else 0
+	_check(allowed >= 4 and allowed <= 6, "and only then: the same wait with the connection up still counts four (%d)" % allowed)
 	var listener: Node = scavs1[1]
 	listener.set("state", Scav.State.IDLE)
 	w1.shot_noise(listener.global_position, listener.global_position, 25.0, listener.global_position + Vector3(5, 0, 0))
