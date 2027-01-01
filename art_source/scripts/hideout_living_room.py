@@ -505,7 +505,7 @@ def dress(mh, ctx):
     lantern_post(mh, ctx, px - 3.2, pz + 1.95, 1.5, 3.6, k=1)
     lantern_post(mh, ctx, px - 2.6, pz - 2.7, 1.3, 3.2, k=0)
     mess, market = mh.LAY.tunnels[3], mh.LAY.tunnels[1]
-    # (0.42.3: both shelves beside the mouths' steel beams, not in them)
+    # (0.43.3: both shelves beside the mouths' steel beams, not in them)
     c.shelf(-6.2, mess.a0 - mess.lip - 0.19, 180.0, w=0.7)
     # A reading corner on the other side of the market's mouth, where the stats board stood.
     rx = -(market.a0 - market.lip)

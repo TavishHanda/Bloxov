@@ -105,6 +105,8 @@ func show_result(kills: int) -> void:
 	# (0.41.33) the first death or two: what to do now, in place of only what was lost.
 	if raid.result != "extracted" and int(Profile.stats["extracts"]) == 0 and int(Profile.stats["deaths"]) <= 2:
 		_kept.text = "Your stash is safe at home. Broke? There's a free kit for every raid."
+	elif _extracted and Tips.on() and int(Profile.stats["extracts"]) <= 2:
+		_kept.text = "It's all yours. At home, put it in your stash or sell it."
 	_loot_title.text = best_find() if _extracted else "LOOT"
 	_goals.text = goals_text()
 	_goals.visible = _goals.text != ""

@@ -3,6 +3,7 @@ extends CanvasLayer
 ## A quick tour of the hideout menu (0.41.69, owner: new players "just don't know what each button does"): everything
 ## goes dark except one part of the screen, with its name and one line on what it's for. A click anywhere (or Space)
 ## goes on to the next. It's part of the tutorial (Tutorial, step "tour"), and MENU > BUTTON GUIDE plays it any time.
+## The last stop shows what a tip looks like, with a button to turn tips off (Tips; owner, 2026-12-29).
 ## A stop whose buttons aren't on screen (phones have tabs instead, FREE KIT comes and goes) is left out, so a new
 ## button on the bar needs a line in `_stops` and nothing else.
 
@@ -21,6 +22,8 @@ var _count: Label
 var _title: Label
 var _text: Label
 var _next: Button
+var _sample: TipCard
+var _tips_switch: Button
 
 
 func _init(owner_menu: Node) -> void:
@@ -30,7 +33,13 @@ func _init(owner_menu: Node) -> void:
 
 
 func _ready() -> void:
+	_sample = TipCard.new()
+	_sample.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_sample.position = Vector2(-TipCard.WIDTH * 0.5, 110)
+	add_child(_sample)
+	_sample.show_tip(Tips.words("low", {"med": ItemDB.display_name("bandage")}), Tips.caps("low"), "", HudStyle.BLOOD)
 	_tour = _stops().filter(func(stop: Dictionary) -> bool: return not _shown(stop).is_empty())
+	_sample.visible = false
 	_shade = Control.new()
 	_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_shade.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -60,6 +69,10 @@ func _ready() -> void:
 	_count = UiKit.heading("", 20, HudStyle.INK_DIM)
 	_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_count)
+	_tips_switch = _button("TipsSwitch", "", HudStyle.FACE, func() -> void:
+		Tips.set_on(not Tips.on())
+		_say_tips())
+	row.add_child(_tips_switch)
 	row.add_child(_button("SkipTour", "SKIP", HudStyle.FACE, finish))
 	_next = _button("NextTour", "NEXT", HudStyle.HAZARD, next)
 	row.add_child(_next)
@@ -102,6 +115,8 @@ func _stops() -> Array[Dictionary]:
 		{"title": "MAP", "parts": [menu._map_button], "text": "Pick where your next raid is."},
 		{"title": "START RAID", "parts": [menu._raid_button], "text": "Go in with what you're wearing."},
 		{"title": "BACK TO THE HIDEOUT", "parts": [menu.back_button], "text": "Closes this, so you can walk around."},
+		{"title": "TIPS", "parts": [_sample], "sample": true,
+			"text": "Tips like this one come up as you play. Turn them off any time: MENU, OPTIONS, Show tips."},
 	]
 
 
@@ -156,11 +171,18 @@ func _show() -> void:
 		menu.open_menu_dropdown()
 	else:
 		menu.close_menu_dropdown()
+	_sample.visible = stop.get("sample", false)
+	_tips_switch.visible = _sample.visible
+	_say_tips()
 	_title.text = stop["title"]
 	_text.text = stop["text"]
 	_count.text = "%d / %d" % [_at + 1, _tour.size()]
 	_next.text = "NEXT" if _at < _tour.size() - 1 else "DONE"
 	_card.reset_size()
+
+
+func _say_tips() -> void:
+	_tips_switch.text = "TURN TIPS OFF" if Tips.on() else "TURN TIPS ON"
 
 
 func _input(event: InputEvent) -> void:

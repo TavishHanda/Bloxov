@@ -36,6 +36,8 @@ func _run() -> void:
 	var found := _collect(raid)
 	await _settle()
 	found.merge(_collect(raid))
+	_add(found, load("res://assets/materials/ocean.tres"), false, false, false)   # (Riptide's sea and its buoys)
+	_add(found, load("res://assets/materials/ocean_buoys.tres"), true, true, false)
 	_save("raid", found)
 	raid.queue_free()
 	await _settle()

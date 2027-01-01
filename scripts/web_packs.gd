@@ -82,6 +82,11 @@ static func raid_ready() -> bool:
 	return _late_left.is_empty()
 
 
+## The same, without asking the page (it's looked at every 0.25 s here): cheap enough for every frame.
+static func all_in() -> bool:
+	return _late_left.is_empty()
+
+
 ## How much of the background download is done, 0 to 1.
 static func progress() -> float:
 	if _late_left.is_empty():

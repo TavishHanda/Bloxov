@@ -395,9 +395,11 @@ def container(x, y, z, along="x", colour="container_a", high=1, kind=None, lengt
     box(x - lx / 2, y, z - lz / 2, x + lx / 2, y + 2.6 * high, z + lz / 2, colour, kind=kind)
 
 
-def ladder(x, y, z, yaw, height, place):
-    """A ladder's foot at (x, y, z); it leans toward -Z of its yaw (yaw 0 leans north, 90 west, -90 east, 180 south)."""
-    ladders.append((x, y, z, yaw, height, place))
+def ladder(x, y, z, yaw, height, place, hook=True, drop=0.0):
+    """A ladder's foot at (x, y, z); it leans toward -Z of its yaw (yaw 0 leans north, 90 west, -90 east, 180 south).
+    All of the port's are steel (0.43.0), their rails curving over onto the roof, deck or quay (`hook`, coming down on a
+    floor `drop` lower), but not where one comes up through a hatch."""
+    ladders.append((x, y, z, yaw, height, place, hook, drop))
 
 
 # (owner, 2026-12: "the loot containers and their placements are just completely off") Each container's look suits
@@ -670,11 +672,11 @@ def quay():
     gaps = [(-124.0, 12.0), (2.6, 10.0), (39.0, 3.0), (121.0, 6.0), (163.0, 14.0)]
     gaps += [(crane_line(-29.7), 5.2)]                  # (0.41.0) the fallen crane broke through
     gaps += [(z, 2.0) for z in WATER_LADDERS_QUAY]      # (0.33.6) the ladders up out of the sea
-    # the sea's edge (0.33.6, swimming): a low sea wall round the far water, so nobody swims off the map
-    with modeled("south_port", -90.0, 110.0), kinded("seawall"):     # (art pass 5)
-        box(HALF - 0.6, -4.0, -HALF, HALF, 3.0, HALF, "rock")
-        for z0, z1 in ((-HALF, -HALF + 0.6), (HALF - 0.6, HALF)):
-            box(QUAY, -4.0, z0, HALF, 3.0, z1, "rock")
+    # the sea's edge (0.33.6, swimming), so nobody swims off the map: a line of buoys (scripts/ocean.gd draws them) that stops
+    # people only, where a low sea wall stood until Tavish asked for an ocean (2026-12-29: the wall made it a pool)
+    bars.append((HALF - 0.3, 28.0, 0.0, 0.6, 64.0, 2 * HALF, 0.0))
+    for z in (-HALF + 0.3, HALF - 0.3):
+        bars.append(((QUAY + HALF) / 2, 28.0, z, HALF - QUAY, 64.0, 0.6, 0.0))
     with modeled("quay_front", -30.0, 0.0), kinded("parapet"):
         wall("z", -29.7, -HALF, HALF, SHORE, 0.9, "concrete", [(c, w, 0.0, 0.9) for c, w in gaps], t=0.6)
     with modeled("south_port", -90.0, 110.0), kinded("fence"):
@@ -1009,7 +1011,7 @@ def lighthouse(lx, lz):
         room(hx0, hx1, hz0, hz1, SHORE, 3.0, "wall", w=[door(lz)], e=[door(lz)], n=[window(hx0 + 4.0)], s=[window(hx0 + 5.5)],
              roof="roof")
     top = SHORE + 3.0 + SLAB_T
-    ladder(hx0 + 1.5, SHORE, hz1 + 0.4, 0, top - SHORE, "Lighthouse")
+    ladder(hx0 + 1.5, SHORE, hz1 + 0.4, 0, top - SHORE, "Lighthouse", drop=0.25)
     ladder(lx - RB - 0.4, top, lz, -90, LM - top, "Lighthouse")
     # what's in the rooms: (kind, x0, x1, z0, z1 from the middle, floor, height)
     for kind, x0, x1, z0, z1, f, h in LIGHTHOUSE_PROPS:
@@ -1347,7 +1349,7 @@ def plaza():
                  e=[gate(2.6, 5.0), window(-8.0, 2.0, 5.4, 6.8), window(12.0, 2.0, 5.4, 6.8)], floor="concrete",
                  roof_holes=[(-64.7, -63.3, 4.15, 5.6)])
             # (the map design pass: upstairs had one stair) a hatch in the roof, its ladder on the offices' wall
-            ladder(-64.0, SHORE + 4.5, 4.4, 0, 4.5 + SLAB_T, "CustomsRoof")
+            ladder(-64.0, SHORE + 4.5, 4.4, 0, 4.5 + SLAB_T, "CustomsRoof", hook=False)
             ladder(-51.0, SHORE, hz1 + 0.4, 0, 9.0 + SLAB_T, "CustomsRoof")   # (owner 2026-11-20: roof access) up the south wall
             slab(hx0, hx1, hz0, hz1, SHORE + 4.5, "concrete", holes=[(-66.5, -57.0, -13.6, -10.5)])
             # (0.40.58) 1 m further from the west wall, so there is room to come round the foot of its rail, and 0.2 m wider
@@ -2108,7 +2110,7 @@ def hull_inside():
     hull_slab(HULL_A, "metal", holes=[hole(MOON), hole(BOW_STAIRS), hole(TOWER_STAIRS)] + BLAST_HOLD
          + [(SX0 + 0.25 if x < 48 else x, x if x < 48 else SX1 - 0.25, z - 0.8, z + 0.8) for x, z, yaw in SIDE_LADDERS])
     for x, z, yaw in SIDE_LADDERS:
-        ladder(x, HULL_B, z, yaw, HULL_A - HULL_B, "SideLadder")
+        ladder(x, HULL_B, z, yaw, HULL_A - HULL_B, "SideLadder", hook=False)
     hold_h = DECK - SLAB_T - HULL_A
     doors_w = [door(z, 2.0) for z in (-80.0, -60.0 + 3, -36.0, -18.0, 16.0, 40.0, 60.0)]
     wall("z", 36.0, -92.0, 74.0, HULL_A, hold_h, "metal", doors_w[:-1] + [((BLAST_SIDE[0] + BLAST_SIDE[1]) / 2, 7.5, 0.0, hold_h)])
@@ -2310,7 +2312,7 @@ def moon_pool():
     with modeled("below_decks", 48.0, 0.0):    # (art step 3: the catwalk and the rails on the hull's decks)
         moon_rails(x0, x1, z0, z1, W)
     # (0.35.16: the ladder faces away from the pipe, at the hatch's south edge, so its top steps off onto the catwalk)
-    ladder(48.0, LAB1, 1.2, 180, HULL_B - LAB1, "Riser")
+    ladder(48.0, LAB1, 1.2, 180, HULL_B - LAB1, "Riser", hook=False)
     labels.append(("MOON POOL", 48, -12, 0))
     with modeled("leviathan_hull", 48.0, 0.0):    # (art step 1: the rails on the open decks and the riser)
         for y in (DECK, DRILL):
@@ -2616,7 +2618,7 @@ def lab():
     wall("z", ER, -74.0, -46.0, LAB2, H, "lab", [door(-62.0), window(-68.0, 2.4), door(-51.0)])   # the security office
     glaze("z", ER, [(-69.2, -66.8)], LAB2 + 1.0, LAB2 + 2.2)
     room(tx0 - 0.3, tx1 + 0.3, tz0 - 0.3, tz1 + 0.3, LAB2, HULL_B - SLAB_T - LAB2, "lab", s=[(47.2, DOOR_W, 0.0, DOOR_H)])
-    ladder(47.2, LAB2, tz0 + 0.1, 0, HULL_B - LAB2, "ServiceTube")
+    ladder(47.2, LAB2, tz0 + 0.1, 0, HULL_B - LAB2, "ServiceTube", hook=False)
     labels.append(("SERVICE TUBE", 47, -66, 0))
     low(51.5, -66.0, 56.0, -65.0, kind="reception")     # the security desk, an L facing the stairs
     low(55.0, -65.0, 56.0, -61.0, kind="reception")
@@ -2936,17 +2938,24 @@ def lab_props():
 # (0.35.34, owner: three bosses. Fore and Aft are Ace's and Orbit's patrols in the lower hull, the pump room end and the
 # engine room end; nothing else starts there. The hold keeps 2 scavs, was 4, as the bosses' crews moved in.)
 # (0.41.105, owner: enemies "always grouped up together") The Landing and the ship's deck are split into parts, so their AI
-# patrol apart instead of meeting at the same loot. Same numbers as before: 5 on the shore, 4 on the deck.
-AI_ZONES = [("Landing North", -105.0, SHORE, -95.0, 42.0, 1, 0, 0.25), ("Landing", -95.0, SHORE, -8.0, 48.0, 2, 0, 0.3),
-            ("Landing South", -82.0, SHORE, 92.0, 50.0, 2, 0, 0.25),
-            ("Deck Fore", 48.0, DECK, -62.0, 42.0, 2, 0, 0.5), ("Deck", 48.0, DECK, 26.0, 44.0, 2, 0, 0.5),
-            ("Tower", 48.0, DECK2, 90.0, 26.0, 0, 2, 1.0), ("Hold", 48.0, HULL_A, 0.0, 80.0, 2, 0, 1.0),
-            ("Lab", 48.0, LAB2, 30.0, 70.0, 0, 2, 1.5),
+# patrol apart instead of meeting at the same loot.
+# (0.43.1, owner: 27 at the start "is too much", "~21 enemies is good" and "more spread out") 6 fewer at the start: a
+# scav less in Landing, Landing South, Deck Fore and the Hold, a Raider less in the Tower and the Lab. The raid's total
+# stays 34: those six come in later, near the players (AI_LATER_*, `arrivals`: scripts/arrival_picker.gd).
+AI_ZONES = [("Landing North", -105.0, SHORE, -95.0, 42.0, 1, 0, 0.25), ("Landing", -95.0, SHORE, -8.0, 48.0, 1, 0, 0.3),
+            ("Landing South", -82.0, SHORE, 92.0, 50.0, 1, 0, 0.25),
+            ("Deck Fore", 48.0, DECK, -62.0, 42.0, 1, 0, 0.5), ("Deck", 48.0, DECK, 26.0, 44.0, 2, 0, 0.5),
+            ("Tower", 48.0, DECK2, 90.0, 26.0, 0, 1, 1.0), ("Hold", 48.0, HULL_A, 0.0, 80.0, 1, 0, 1.0),
+            ("Lab", 48.0, LAB2, 30.0, 70.0, 0, 1, 1.5),
             ("Fore", 48.0, (HULL_A + HULL_B) / 2, -60.0, 40.0, 0, 0, 0.0),
             ("Aft", 48.0, (HULL_A + HULL_B) / 2, 62.0, 40.0, 0, 0, 0.0)]
 # How far up and down a zone's area reaches (the ship's decks are stacked): the lab's two decks; the hold and the
 # engine/pump deck. Zones not listed reach any height.
 ZONE_HEIGHT = {"Lab": 7.0, "Fore": 4.0, "Aft": 4.0}
+# Later Raiders come aboard anywhere on the ship, not only where the first ones start; the shore gets scavs only.
+AI_LATER_RAIDERS_AT = ("Deck Fore", "Deck", "Hold")
+AI_LATER_SCAVS = 8
+AI_LATER_RAIDERS = (150, 270, 390, 510, 630)   # (seconds into the raid)
 AI_ROAMERS = 2
 AI_SNIPERS = 1
 # (0.35.34, owner: "3 bosses ... each have 2 kinda somewhat non threatening guards"; all tougher than Bon, Raijin the
@@ -2970,6 +2979,52 @@ ZONE_SPOTS = {
     "Lab": [(48.0, LAB1, 15.0), (47.0, LAB2, -26.5), (54.0, LAB2, 5.0), (33.0, LAB2, 50.0), (63.0, LAB2, 50.0),
             (47.0, LAB2, 81.0), (48.0, LAB2, 65.0)],
 }
+# Where the later enemies can come in (0.43.1): the spots above and hidden places between them. Printed by
+# `godot --headless -s tools/arrival_spots.gd`: run it again after moving walls or loot (it reads the scene).
+ARRIVAL_SPOTS = {
+    "Landing North": [(-115.0, 2.6, -127.0), (-100.0, 2.6, -99.0), (-134.0, 2.6, -85.0), (-103.5, 2.6, -115.6),
+        (-80.0, 2.6, -83.5), (-133.2, 2.6, -101.2), (-105.0, 2.6, -69.5), (-116.1, 2.6, -78.3), (-75.3, 2.6, -97.3),
+        (-99.4, 2.6, -85.8), (-105.3, 2.6, -55.1), (-140.7, 2.6, -73.7), (-113.4, 2.6, -102.0), (-118.1, 2.6, -58.7),
+        (-122.5, 2.6, -113.0), (-91.7, 2.6, -56.2), (-77.5, 2.6, -70.1), (-99.7, 2.6, -134.6), (-146.7, 2.6, -97.4),
+        (-81.8, 2.6, -129.7), (-136.3, 2.6, -115.3), (-65.5, 2.6, -87.2), (-72.4, 2.6, -111.8)],
+    "Landing": [(-70.0, 2.6, -40.0), (-110.0, 2.6, 0.0), (-62.0, 2.6, 0.0), (-113.2, 2.6, -28.4), (-94.7, 2.6, 28.8),
+        (-123.0, 2.6, 22.3), (-100.6, 2.6, -11.2), (-93.2, 2.6, 7.6), (-120.6, 2.6, -11.0), (-105.7, 2.6, 13.4),
+        (-120.9, 6.1, -22.0), (-84.9, 2.6, -5.0), (-94.7, 6.1, -17.7), (-119.7, 2.6, 9.7), (-59.0, 2.6, -27.0),
+        (-87.8, 2.6, -43.4), (-80.3, 2.6, 10.3), (-104.6, 2.6, -40.7), (-53.0, 2.6, -10.3), (-110.6, 2.6, 35.9),
+        (-138.9, 2.6, -15.9), (-56.8, 2.6, 12.0), (-80.8, 2.6, -28.7), (-80.8, 2.6, 25.6), (-131.7, 2.6, 4.6),
+        (-135.4, 2.6, -32.5), (-68.6, 2.6, 20.5), (-75.2, 2.6, -15.6)],
+    "Landing South": [(-80.0, 2.6, 104.0), (-112.0, 2.6, 104.0), (-74.0, 2.6, 130.0), (-51.0, 2.6, 84.0),
+        (-56.7, 2.6, 111.2), (-126.8, 2.6, 100.7), (-96.0, 2.6, 62.3), (-45.0, 2.6, 102.3), (-91.8, 2.6, 88.1),
+        (-61.0, 2.6, 65.8), (-100.7, 2.6, 119.5), (-46.1, 2.6, 120.9), (-74.6, 2.6, 85.9), (-110.9, 2.6, 69.6),
+        (-85.7, 2.6, 118.8), (-34.4, 2.6, 86.3), (-111.0, 2.6, 90.3), (-78.2, 2.6, 55.8), (-41.6, 2.6, 72.4),
+        (-93.2, 2.6, 107.3), (-93.8, 2.6, 140.2), (-98.5, 2.6, 76.7), (-109.6, 2.6, 56.0), (-113.6, 2.6, 123.8),
+        (-74.3, 2.6, 70.0), (-123.4, 2.6, 77.8), (-59.9, 2.6, 96.5), (-57.1, 2.6, 134.2), (-44.1, 2.6, 59.6),
+        (-123.7, 2.6, 115.6), (-66.4, 2.6, 46.4)],
+    "Deck Fore": [(40.0, 4.1, -58.0), (56.0, 4.1, -40.0), (48.0, 7.1, -95.5), (37.8, 4.1, -91.7), (59.5, 4.1, -93.9),
+        (64.7, 1.1, -84.9), (53.4, 4.1, -81.9), (56.9, 4.1, -64.4), (40.0, 4.1, -76.7)],
+    "Deck": [(36.0, 4.1, -6.0), (60.0, 4.1, 6.0), (44.0, 4.1, 52.0), (48.0, 12.1, -10.0), (54.2, 4.1, 65.8),
+        (32.5, 1.6, 5.4), (50.8, 12.1, 12.3), (64.9, 1.1, 45.0), (67.9, 1.1, 59.2), (37.3, 4.1, 38.3)],
+    "Tower": [(38.5, 7.6, 88.0), (48.0, 7.6, 102.0), (39.0, 11.1, 102.5), (48.0, 14.6, 78.0), (44.0, 4.1, 102.0),
+        (45.0, 4.1, 75.5), (52.3, 7.6, 89.0), (55.2, 14.6, 99.9), (48.5, 11.1, 93.5), (60.4, 4.1, 102.4),
+        (36.5, 14.6, 94.6), (37.4, 11.1, 79.9), (63.5, 4.1, 86.2), (39.3, 1.3, 113.0)],
+    "Hold": [(48.0, -3.9, -60.0), (33.0, -3.9, -30.0), (63.0, -3.9, 10.0), (48.0, -3.9, 40.0), (40.0, -7.9, 50.0),
+        (48.0, -7.9, -20.0), (37.8, -3.9, 64.0), (42.6, -3.9, 77.9), (58.3, -3.9, -50.0), (31.5, -3.9, -71.9),
+        (62.0, -3.9, -74.4), (34.7, -3.9, -3.0), (58.9, -3.9, 61.4), (63.3, -3.9, -8.3), (62.7, -3.9, 23.2),
+        (33.2, -3.9, 25.6), (62.8, -3.9, 49.0), (31.6, -3.9, -55.6), (45.7, -7.9, 28.0), (47.2, -7.9, -69.4),
+        (63.5, -3.9, 75.2), (49.7, -7.9, -41.8), (49.9, -7.9, 72.6), (48.2, -3.9, -34.6), (33.5, -3.9, 47.9),
+        (35.0, -3.9, -42.9), (48.0, -3.9, 20.3), (64.1, -7.9, -39.5), (51.2, -3.9, -16.3), (63.2, -3.9, -23.3),
+        (45.1, -3.9, -72.8), (41.9, -7.9, -53.7), (64.6, -3.9, -61.5), (31.6, -7.9, 17.5), (57.2, -7.9, 17.9),
+        (63.0, -3.9, -36.9), (47.8, -7.9, 1.8), (57.5, -7.55, 41.2), (53.0, -7.9, 56.6), (35.1, -7.9, 77.6),
+        (37.6, -3.9, 9.8), (37.8, -3.9, -17.8), (55.3, -7.9, -58.2), (40.6, -7.9, -32.4), (62.0, -7.9, -15.6)],
+    "Lab": [(48.0, -12.15, 15.0), (47.0, -18.15, -26.5), (54.0, -18.15, 5.0), (33.0, -18.15, 50.0), (63.0, -18.15, 50.0),
+        (47.0, -18.15, 81.0), (48.0, -18.15, 65.0), (37.4, -12.15, 98.5), (64.3, -18.15, 31.0), (35.3, -18.15, 30.6),
+        (45.0, -18.15, 39.8), (64.5, -12.15, -11.4), (38.0, -12.15, 25.5), (32.6, -18.15, 90.0), (64.5, -12.15, 42.0),
+        (40.3, -12.15, 83.5), (61.8, -18.15, 71.8), (36.6, -18.15, -0.2), (57.8, -18.15, 98.9), (57.9, -12.15, 74.6),
+        (39.4, -12.15, 5.0), (51.5, -18.15, 20.3), (33.3, -18.15, 72.3), (47.1, -18.15, -12.6), (64.3, -12.15, 13.6),
+        (44.5, -12.15, 64.6), (51.6, -12.15, 97.5), (42.5, -18.15, 98.9), (63.8, -18.15, 16.0), (61.4, -18.15, -5.6),
+        (63.0, -12.15, 56.5), (57.8, -12.15, 25.6), (33.6, -18.15, 16.3), (48.1, -12.15, 39.6), (51.2, -12.15, -7.1),
+        (60.0, -18.15, -31.0), (31.8, -18.15, -32.5), (32.6, -18.15, -15.0), (60.2, -12.15, -33.8), (42.9, -18.15, -39.3)],
+}
 ROAMER_SPOTS = [(-12.0, PIER, 1.0), (-14.0, SHORE, -121.0), (5.0, BARGE, 117.5)]
 
 
@@ -2984,18 +3039,23 @@ def ai():
 def spawner_meta():
     zones = ", ".join(f'{{"name": "{n}", "center": Vector3({fmt(x)}, {fmt(y)}, {fmt(z)}), "radius": {fmt(r)}, '
                       + (f'"height": {fmt(ZONE_HEIGHT[n])}, ' if n in ZONE_HEIGHT else "")
-                      + f'"scavs": {s}, "raiders": {rd}, "trickle": {fmt(t)}}}' for n, x, y, z, r, s, rd, t in AI_ZONES)
+                      + f'"scavs": {s}, "raiders": {rd}, "trickle": {fmt(t)}'
+                      + (', "later_raiders": true' if n in AI_LATER_RAIDERS_AT else "") + "}" for n, x, y, z, r, s, rd, t in AI_ZONES)
     scavs = sum(z[5] for z in AI_ZONES) + AI_ROAMERS
     raiders = sum(z[6] for z in AI_ZONES)
     bosses = ", ".join(f'{{"zone": "{zone}", "guards": {AI_GUARDS}, "chance": 1.0, "scene": "{scene}", '
                        f'"guard_scene": "res://scenes/guard_riptide.tscn"}}' for zone, scene in AI_BOSSES)
     looks = ", ".join(f'"{k}": "{v}"' for k, v in AI_LOOKS.items())
     crews = len(AI_BOSSES) * (1 + AI_GUARDS)
+    arrivals = ", ".join(f'"{zone}": PackedVector3Array({", ".join(fmt(v) for spot in spots for v in spot)})'
+                         for zone, spots in ARRIVAL_SPOTS.items())
     return (f'metadata/spawner = {{"zones": [{zones}], "roamers": {AI_ROAMERS}, "snipers": {AI_SNIPERS}, "initial_count": 0, '
             f'"bosses": [{bosses}], "looks": {{{looks}}}, '
-            f'"max_alive": {25 + crews}, "scav_budget": {scavs + 4}, "raider_budget": {raiders + 3}, '
-            '"scav_interval_min": 60.0, "scav_interval_max": 80.0, '
-            '"raider_times": PackedFloat32Array(240, 480, 660), "min_distance_from_player": 40.0, '
+            f'"max_alive": {25 + crews}, "scav_budget": {scavs + AI_LATER_SCAVS}, "raider_budget": {raiders + len(AI_LATER_RAIDERS)}, '
+            '"scav_interval_min": 65.0, "scav_interval_max": 85.0, '
+            f'"arrivals": {{{arrivals}}}, '
+            f'"raider_times": PackedFloat32Array({", ".join(map(str, AI_LATER_RAIDERS))}), '
+            '"min_distance_from_player": 40.0, '
             '"scav_keys": {"impound_key": 0.02}}')   # (0.38.7: now and then a scav has the Impound Key)
 
 
@@ -3129,7 +3189,8 @@ def xform(x, y, z, yaw=0.0):
 
 
 def sea_planes():
-    """The sea's surface (y 0) round the ship, so it isn't drawn inside the hull: four flat pieces."""
+    """The sea (y 0): the water you swim in, four pieces round the ship and strips by its bow and stern, and what's drawn: one
+    mesh with waves out to the horizon (Ocean) that leaves out the land and the ship, so it isn't drawn inside the hull."""
     pieces = [(QUAY, -HALF, HALF, SZ0 - 0.3), (QUAY, SZ1 + 0.3, HALF, HALF),
               (QUAY, SZ0 - 0.3, SX0 - 0.3, SZ1 + 0.3), (SX1 + 0.3, SZ0 - 0.3, HALF, SZ1 + 0.3)]
     out = []
@@ -3138,9 +3199,6 @@ def sea_planes():
         out += [f'[node name="Swim{i}" type="Area3D" parent="Level"]',
                 f"transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, {fmt((x0 + x1) / 2)}, 0, {fmt((z0 + z1) / 2)})",
                 'script = ExtResource("10_swim")', f"size = Vector3({fmt(x1 - x0)}, {fmt(-SEABED + 1.0)}, {fmt(z1 - z0)})", ""]
-        out += [f'[node name="Sea{i}" type="MeshInstance3D" parent="Level"]',
-                f"transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, {fmt((x0 + x1) / 2)}, 0, {fmt((z0 + z1) / 2)})",
-                f'mesh = SubResource("sea_{i}")', 'material_override = SubResource("sea_mat")', "cast_shadow = 0", ""]
     # (0.36.17) the corners round the shaped bow and stern: water you swim in (strips, the sides of a swim box can't
     # slant) and the sea's surface (SeaFill: flat polygons up to the hull's plate)
     polys = []
@@ -3165,12 +3223,12 @@ def sea_planes():
     out += ['[node name="SeaFill" type="MeshInstance3D" parent="Level"]', 'script = ExtResource("11_seafill")',
             "polygons = Array[PackedVector2Array]([" + ", ".join(
                 "PackedVector2Array(" + ", ".join(f"{fmt(x)}, {fmt(z)}" for x, z in pts) + ")" for pts in polys) + "])",
-            'material_override = SubResource("sea_mat")', "cast_shadow = 0", ""]
-    subs = ['[sub_resource type="StandardMaterial3D" id="sea_mat"]', "transparency = 1",
-            "albedo_color = Color(0.13, 0.27, 0.35, 0.86)", "roughness = 0.15", "metallic_specular = 0.6", ""]
-    for i, (x0, z0, x1, z1) in enumerate(pieces):
-        subs += [f'[sub_resource type="PlaneMesh" id="sea_{i}"]', f"size = Vector2({fmt(x1 - x0)}, {fmt(z1 - z0)})", ""]
-    return subs, out
+            'material_override = ExtResource("13_ocean")', "cast_shadow = 0", ""]
+    out += ['[node name="Ocean" type="MeshInstance3D" parent="Level"]', 'script = ExtResource("14_oceangd")',
+            f"map_half = {fmt(HALF)}", f"quay = {fmt(QUAY)}",
+            f"ship = Rect2({fmt(SX0 - 0.3)}, {fmt(SZ0 - 0.3)}, {fmt(SX1 - SX0 + 0.6)}, {fmt(SZ1 - SZ0 + 0.6)})",
+            'material_override = ExtResource("13_ocean")', "cast_shadow = 0", ""]
+    return out
 
 
 LOCKED_PLACES = {"Impound"}   # (loot behind a key door)
@@ -3182,7 +3240,7 @@ EXTRACT_ROOM = {"Boathouse": 4.3, "BowBoat": 1.9, "SubBay": 3.8}
 
 def write_scene():
     xs, zs, hs = terrain()
-    subs, sea = sea_planes()
+    sea = sea_planes()
     solid_mesh, shot_mesh = mesh(shaped), mesh(shots)
     scenes = {"crate": "res://scenes/loot_crate.tscn", "locker": "res://scenes/loot_locker.tscn",
               "safe": "res://scenes/loot_safe.tscn", "ladder": "res://scenes/ladder.tscn",
@@ -3194,7 +3252,9 @@ def write_scene():
            '[ext_resource type="Script" path="res://scripts/swim_zone.gd" id="10_swim"]',
            '[ext_resource type="Script" path="res://scripts/sea_fill.gd" id="11_seafill"]',
            # (0.40.4, polish sweep: the port's ground was plain sand colour; now paved concrete slabs)
-           '[ext_resource type="Material" path="res://assets/materials/port_ground.tres" id="12_ground"]']
+           '[ext_resource type="Material" path="res://assets/materials/port_ground.tres" id="12_ground"]',
+           '[ext_resource type="Material" path="res://assets/materials/ocean.tres" id="13_ocean"]',
+           '[ext_resource type="Script" path="res://scripts/ocean.gd" id="14_oceangd"]']
     ids = {}
     for n, (kind, path) in enumerate(scenes.items(), start=3):
         ids[kind] = f"{n}_{kind}"
@@ -3204,8 +3264,7 @@ def write_scene():
         out.append('[ext_resource type="Script" path="res://scripts/pixel_model.gd" id="m_pixel"]')
     for m in shown:
         out.append(f'[ext_resource type="PackedScene" path="res://assets/models/buildings/{m["name"]}.glb" id="m_{m["name"]}"]')
-    out += [""] + subs
-    out += ["; Generated by tools/gen_riptide.py: edit that script and re-run it, don't edit this file.", "",
+    out += ["", "; Generated by tools/gen_riptide.py: edit that script and re-run it, don't edit this file.", "",
             '[node name="Riptide" type="Node3D"]',
             'metadata/map_name = "Riptide"',
             spawner_meta(),
@@ -3242,7 +3301,8 @@ def write_scene():
             ""] + sea
     for name, sid, text, x, y, z, *delay in switches:
         out += [f'[node name="{name}" type="StaticBody3D" parent="Level"]', f"transform = {xform(x, y, z)}",
-                'script = ExtResource("9_switch")', f'switch_id = "{sid}"', f'prompt_text = "{text}"']
+                'script = ExtResource("9_switch")', f'switch_id = "{sid}"', f'prompt_text = "{text}"',
+                "alarm_near_db = -10"]   # (0.43.1, owner) half as loud to a player near it
         out += ([f"open_delay = {fmt(delay[0])}"] if delay else []) + [""]
     if shown:
         out += ['[node name="Models" type="Node3D" parent="Level"]', ""]
@@ -3250,9 +3310,10 @@ def write_scene():
         out += [f'[node name="{m["name"]}" parent="Level/Models" instance=ExtResource("m_{m["name"]}")]',
                 f"transform = {xform(m['x'], 0.0, m['z'])}", 'script = ExtResource("m_pixel")', ""]
     out += ['[node name="Ladders" type="Node3D" parent="Level"]', ""]
-    for i, (x, y, z, yaw, height, place) in enumerate(ladders):
+    for i, (x, y, z, yaw, height, place, hook, drop) in enumerate(ladders):
         out += [f'[node name="Ladder{i + 1}" parent="Level/Ladders" instance=ExtResource("{ids["ladder"]}")]',
-                f"transform = {xform(x, y, z, yaw)}", f"height = {fmt(height)}", f'metadata/place = "{place}"', ""]
+                f"transform = {xform(x, y, z, yaw)}", f"height = {fmt(height)}", "made_of = 1"]
+        out += ["hooked = true"] * hook + [f"hook_drop = {fmt(drop)}"] * (drop != 0.0) + [f'metadata/place = "{place}"', ""]
     out += ['[node name="Loot" type="Node3D" parent="."]', ""]
     for name, kind, x, y, z, yaw, table, place in loot:
         x, z, yaw = LOOT_SPOT.get(name, (x, z, yaw))

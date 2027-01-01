@@ -4589,6 +4589,7 @@ CAVE_STREAM = []                     # (a stream from the waterfall to the creek
 CREEK_HEAD = [(CAVE_FACE + 0.2, sum(CAVE_DOOR[:2]) / 2), (CAVE_FACE + 4.6, sum(CAVE_DOOR[:2]) / 2), (15.2, 224.1)]
 CREEK_HEAD_FADE = 1.2                # (m from the head to the full channel)
 NO_TREES.append((0.0, CAVE_Z[0] - 2.0, CAVE_FACE + 3.0, CAVE_Z[1] + 2.0))
+WATERFALL_SIGHT = os.path.join(MODEL_JSON_DIR, "..", "waterfall_sight.json")
 cave_floor = [0.0, 0.0]              # (the doorway's ground height and the water's at the fall, set in terrain())
 
 
@@ -4622,6 +4623,9 @@ def cave_room(x, z):
         obox((ramp[0] + ramp[2]) / 2, -0.13, ramp[1], dz1 - dz0 + 0.4, 0.3, ramp[2] - ramp[0], 90.0, "concrete")
     add_loot("Waterfall", "safe", rx0 + 0.45, rz0 + 1.8, y=0.02, yaw=-90.0)
     add_loot("Waterfall", "safe", rx0 + 0.45, rz1 - 1.8, y=0.02, yaw=-90.0)
+    # the falling water, for the AI's eyes (0.43.1, owner: "block their view too"): thin boxes along it that shots and
+    # people pass, written by tools/make_waterfall.gd with the water itself
+    sight_boxes.extend(json.load(open(WATERFALL_SIGHT)))
 
 
 def stream_line(ter):

@@ -128,7 +128,6 @@ func _ready() -> void:
 	Profile.load_profile()
 	Characters.begin(Profile.characters)
 	_apply_character()
-	Look.limit_camera(camera)
 	Effects.warm_up(camera)
 	hand = HandItem.new()
 	camera.add_child(hand)
@@ -848,19 +847,24 @@ func _on_grenade_kill(target: String, _ai: Node) -> void:
 	killed.emit(target)
 
 
+## How much of the old push, aim kick and shake you get when you're hit, by a shot, a blast or a bash (0.43.1, owner:
+## "reduce the knockback from like getting hit by like 50%"). Only yours: AI hit by anyone are shoved as before.
+const HIT_KNOCK := 0.5
+
+
 func _on_damaged(amount: int, source_position: Vector3) -> void:
 	_hurt_at = Time.get_ticks_msec() / 1000.0
 	_check_overdrive()
-	add_shake(0.55)
+	add_shake(0.55 * sqrt(HIT_KNOCK))   # (what you see of a shake is its amount squared)
 	# Flinch: getting shot throws your aim off and loosens your next shots.
-	var flinch := flinch_deg * clampf(amount / 25.0, 0.4, 2.0)
+	var flinch := flinch_deg * clampf(amount / 25.0, 0.4, 2.0) * HIT_KNOCK
 	add_kick(flinch * randf_range(0.6, 1.0), flinch * randf_range(-0.7, 0.7))
 	gun.add_flinch(amount)
 	Effects.sound(get_tree().current_scene, HURT_SOUND, 0.0, 0.1)
 	var push := global_position - source_position
 	push.y = 0.0
 	if push.length() > 0.01:
-		velocity += push.normalized() * 2.5
+		velocity += push.normalized() * 2.5 * HIT_KNOCK
 
 
 ## Hit by an enemy's melee bash: normal damage and flinch, plus a hard shove and a moment you can't aim.
@@ -874,8 +878,8 @@ func take_bash(amount: int, from: Vector3, shove: float, aim_block: float) -> vo
 	var push := global_position - from
 	push.y = 0.0
 	if push.length() > 0.01:
-		velocity += push.normalized() * shove
-	add_kick(3.0, randf_range(-2.0, 2.0))
+		velocity += push.normalized() * shove * HIT_KNOCK
+	add_kick(3.0 * HIT_KNOCK, randf_range(-2.0, 2.0) * HIT_KNOCK)
 	gun.block_aim(aim_block)
 
 

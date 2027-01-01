@@ -62,13 +62,17 @@ extends Scav
 ## Anyone he sees this close: out comes the pistol and he backs off.
 @export var sidearm_range := 15.0
 ## His sidearm and its numbers: a Jolt (0.40.81, owner: "how does he shoot so fast at close range?"; it was a Stinger in
-## bursts of 2-4, faster than a player can click one). One hard shot at a time, about the same damage a second.
+## bursts of 2-4, faster than a player can click one). One hard shot at a time.
+## 0.43.0 (owner: "i feel like his secondary is just insane rn"): six shots, then the reload every AI does, and the gun's
+## own falloff. It also fired twice as fast as sidearm_cooldown says (_trip counted the wait between shots twice).
 @export var sidearm := "jolt"
 @export var sidearm_damage := 30
 @export var sidearm_burst := 1
 @export var sidearm_cooldown := 0.65
-## The chance his body has the Jolt on it (his Arclight always is).
-@export var sidearm_drop_chance := 0.5
+## The pistol's first shot after a fresh sighting is rushed, as every AI's is. His rifle's isn't (first_shot_accuracy_mult
+## in his scene, 0.43.0, owner: "just missing too many sniper shots from far away"): he runs to another lookout after each
+## shot, so every one of them counted as a fresh sighting, though he aims a full second first.
+@export var sidearm_first_shot := 0.7
 ## His rifle's head hits (the Lancer's 2x; the AI's other hits on heads only lose the helmet's share).
 @export var head_mult := 2.0
 ## How far his spotters walk around the ground spot under his tower.
@@ -110,7 +114,7 @@ var sidearm_out := false
 
 func _ready() -> void:
 	super()
-	if not puppet and randf() < sidearm_drop_chance:
+	if not puppet:   # (always on his body, as his Arclight is: 0.43.0, owner)
 		extra_drops = extra_drops + PackedStringArray([sidearm])
 
 
@@ -512,7 +516,7 @@ func _trip(delta: float) -> void:
 	if _trip_sight_left <= 0.0:
 		_trip_sight_left = 0.1
 		_can_see = dist < sight_range and _has_line_of_sight()
-	_fire_timer = maxf(_fire_timer - delta, 0.0)
+	_tick_reload(delta)
 	var goal := _back_spot(going_to)
 	var desired := _path_velocity(goal, fight_speed if state == State.ENGAGE else move_speed)
 	if _can_see and global_position.distance_to(_target.global_position) < sidearm_range * 1.5:   # (not someone on the ground below)
@@ -525,6 +529,7 @@ func _trip(delta: float) -> void:
 		_update_shooting(delta, dist)
 		desired *= 0.7   # (backing off while firing)
 	else:
+		_fire_timer = maxf(_fire_timer - delta, 0.0)   # (above, _update_shooting counts it)
 		_face(desired, delta)
 	_unstick_left -= delta
 	if _unstick_left > 0.0 and desired.length() > 0.5:
@@ -556,6 +561,12 @@ func _try_take_cover(_radius := -1.0) -> void:
 
 func _try_flank(_to_target: Vector3, _dist: float, _side := 0.0, _longest := 30.0) -> bool:
 	return false
+
+
+## His pistol's empty: he reloads on the move (no cover run or sidestep, as above).
+func _start_reload() -> void:
+	_reload_left = RELOAD_TIME
+	_hold_fire()
 
 
 ## A grenade up here (0.41.3): off to a lookout on another side.
@@ -593,13 +604,16 @@ func _draw_sidearm() -> void:
 		return
 	sidearm_out = true
 	_rifle = {"carried_gun": carried_gun, "shot_damage": shot_damage, "burst_size": burst_size,
-		"burst_cooldown_min": burst_cooldown_min, "burst_cooldown_max": burst_cooldown_max, "aim_time": aim_time,
-		"shot_sound": shot_sound, "shot_pitch": shot_pitch}
+		"burst_cooldown_min": burst_cooldown_min, "burst_cooldown_max": burst_cooldown_max, "aim_time": aim_time, "reloads": reloads,
+		"first_shot_accuracy_mult": first_shot_accuracy_mult, "shot_sound": shot_sound, "shot_pitch": shot_pitch}
 	shot_damage = sidearm_damage
 	burst_size = sidearm_burst
 	burst_cooldown_min = sidearm_cooldown
 	burst_cooldown_max = sidearm_cooldown
 	aim_time = 0.2
+	first_shot_accuracy_mult = sidearm_first_shot
+	reloads = true
+	_mag_left = -1   # (full each time he draws it)
 	_fire_timer = minf(_fire_timer, 0.3)
 	_show_gun(sidearm)
 
@@ -611,6 +625,7 @@ func _holster() -> void:
 	sidearm_out = false
 	for stat: String in _rifle:
 		set(stat, _rifle[stat])
+	_reload_left = 0.0
 	_show_gun(carried_gun)
 
 
@@ -642,7 +657,10 @@ func _fire_at_target(dist: float) -> void:
 ## His rifle's head hits do head_mult (the pistol's are a scav's).
 func _hit_target() -> void:
 	if sidearm_out:
+		var full := shot_damage
+		shot_damage = roundi(full * ItemDB.falloff_mult(ItemDB.ITEMS[sidearm]["falloff"], global_position.distance_to(_target.global_position)))
 		super()
+		shot_damage = full
 		return
 	var head := randf() < HEAD_HIT_CHANCE
 	var amount := roundi(shot_damage * head_mult) if head else shot_damage

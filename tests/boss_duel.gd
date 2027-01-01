@@ -6,7 +6,8 @@ extends SceneTree
 ## boss: volt, bon, raijin, ace, orbit. mode=react: hits do 1 damage and nobody dies (what does he do when shot?);
 ## mode=duel: real damage both ways until one drops. player=open (stands in the open), peek (2.5 s out, 2.5 s hidden).
 ## foe=scav / raider / trooper...: that enemy in the boss's place instead (run_fire= overrides its chance to shoot on
-## cover runs), to compare ordinary fights.
+## cover runs), to compare ordinary fights. foe=pmc_ai: tier=light / kitted / geared for that kit only (0.43.0). alert=1: he
+## knows where the player is from the start, so every run is a fight.
 ## Player: `acc` = share of shots that hit (0.5), `dmg` and `gap` = damage and seconds between shots (30 and 0.12;
 ## against Volt a Lancer, 90 and 1.5), body armor `armor` = share of damage it stops (0.3), 100 health.
 
@@ -14,7 +15,7 @@ const AT_ONCE := 6
 const BOSSES := {"volt": [2, "Volt"], "bon": [0, "Bon"], "raijin": [1, "Raijin"], "ace": [1, "Ace"], "orbit": [1, "Orbit"]}
 
 var opt := {"boss": "volt", "runs": "24", "seconds": "45", "mode": "react", "seed": "1", "player": "open", "acc": "0.5",
-	"foe": "", "run_fire": "", "dmg": "", "gap": "", "armor": "0.3", "guards": "0"}
+	"foe": "", "run_fire": "", "dmg": "", "gap": "", "armor": "0.3", "guards": "0", "tier": "", "alert": "0"}
 
 
 func _initialize() -> void:
@@ -80,6 +81,9 @@ func _set_up() -> Dictionary:
 	if opt["foe"] != "":
 		# (another kind of enemy, in the boss's place)
 		var foe := (load("res://scenes/%s.tscn" % opt["foe"]) as PackedScene).instantiate() as Scav
+		while opt["tier"] != "" and AILoadouts.pmc_tier(foe.get_instance_id()) != opt["tier"]:
+			foe.free()
+			foe = (load("res://scenes/%s.tscn" % opt["foe"]) as PackedScene).instantiate() as Scav
 		foe.position = (world.raid as Node3D).to_local(boss.global_position)
 		boss.queue_free()
 		boss = foe
@@ -120,7 +124,7 @@ func _set_up() -> Dictionary:
 		"shots": 0, "first_shot": -1.0, "hits": 0, "hurt": 0.0, "seen": 0.0, "away": 0.0, "longest_quiet": 0.0, "last_shot": 0.0,
 		"over": "", "hp": 100.0, "states": {}, "landed": 0, "run_shots": 0, "run_time": 0.0,
 		"still": 0.0, "still_most": 0.0, "still_at": Vector3.INF, "view": 0.0, "view_most": 0.0}
-	if far:
+	if far or opt["alert"] == "1":
 		boss._alert(spot)   # (he's onto the player from the start)
 	boss.fired.connect(func(_end: Vector3) -> void:
 		duel["shots"] += 1

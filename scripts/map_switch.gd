@@ -12,11 +12,20 @@ extends StaticBody3D
 @export var alarm_radius := 70.0
 ## Klaxon blasts, ALARM_GAP s apart.
 @export var alarm_blasts := 6
+## How much quieter (dB) the klaxon is to a player near it (0.43.1, owner: Riptide's "like the noise of it for the actual
+## user by 50%"). -10 is half as loud to the ear. All of it within ALARM_NEAR m of a klaxon, none past ALARM_FAR: across the
+## map it is as loud as ever. The AI hear it as before.
+@export var alarm_near_db := 0.0
 ## (0.38.7, owner: "maybe takes some time to open") seconds from throwing it until its extracts open: the lifeboat
 ## lowering (30 s), the pilot boat's engine warming up (20 s). 0 opens them at once. The alarm sounds the whole time.
 @export var open_delay := 0.0
 
 const ALARM_GAP := 2.4
+const ALARM_DB := 4.0
+const ALARM_RANGE := 120.0
+## (far enough apart that it never gets louder as you walk away)
+const ALARM_NEAR := 15.0
+const ALARM_FAR := 70.0
 ## Its middle over the floor (m): the map generators put it there (tools/gen_riptide.py, gen_park.py `switches`).
 const HEIGHT := 1.1
 
@@ -130,7 +139,21 @@ func _alarm(at: Array[Vector3], blasts: int) -> void:
 	for blast in blasts:
 		if not is_inside_tree():
 			return
+		var quieter := alarm_quieter(at)
 		for pos in at:
-			WorldSounds.at(self, WorldSounds.ALARM, pos, 4.0, 120.0)
+			var klaxon := Effects.sound_at(get_tree().current_scene, WorldSounds.ALARM, pos, ALARM_DB + quieter, 0.06, 1.0, 4.0, ALARM_RANGE)
+			if klaxon != null:
+				klaxon.max_db += quieter   # (right beside it, this cap is what you hear)
 			RaidScope.call_all(self, &"enemies", &"hear_noise", [pos, alarm_radius])
 		await get_tree().create_timer(ALARM_GAP, false).timeout
+
+
+## How much quieter (dB) this blast is for whoever is listening here, by how near they are to the nearest klaxon.
+func alarm_quieter(at: Array[Vector3]) -> float:
+	var ear := Hearing.listener(self)
+	if ear == null or alarm_near_db == 0.0:
+		return 0.0
+	var near := INF
+	for pos in at:
+		near = minf(near, ear.global_position.distance_to(pos))
+	return alarm_near_db * (1.0 - smoothstep(ALARM_NEAR, ALARM_FAR, near))

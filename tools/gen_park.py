@@ -382,9 +382,11 @@ def room(u0, u1, v0, v1, y, h, colour="wall", n=(), s=(), w=(), e=(), floor=None
         slab(u0, u1, v0, v1, y + h + SLAB_T, roof)
 
 
-def ladder(u, y, v, yaw, height, place):
+def ladder(u, y, v, yaw, height, place, made="steel", hook=True):
+    """(0.43.0) `made`: "wood" (the lake's jetties), "steel" or "pool" (scripts/ladder.gd). `hook`: a metal one's rails
+    curve over onto the floor it leads to; not where it comes up through a hatch."""
     x, z = G(u, v)
-    ladders.append((x, y, z, yaw, height, place))
+    ladders.append((x, y, z, yaw, height, place, ("wood", "steel", "pool").index(made), hook and made != "wood"))
 
 
 POOL_Y = -0.35       # (park cover round) the sunken pools' water: 35 cm under the paving, 8 cm coping over it
@@ -420,13 +422,13 @@ def sunk_pool(u0, v0, u1, v1, depth, ladders=(), beach=0.0):
     for side, at in ladders:
         top = 0.08 - (POOL_Y - 1.6)
         if side == "N":
-            ladder(at, POOL_Y - 1.6, v0 + 0.4, 0, top, "Water")
+            ladder(at, POOL_Y - 1.6, v0 + 0.4, 0, top, "Water", "pool")
         elif side == "S":
-            ladder(at, POOL_Y - 1.6, deep1 - 0.4, 180, top, "Water")
+            ladder(at, POOL_Y - 1.6, deep1 - 0.4, 180, top, "Water", "pool")
         elif side == "W":
-            ladder(u0 + 0.4, POOL_Y - 1.6, at, 90, top, "Water")
+            ladder(u0 + 0.4, POOL_Y - 1.6, at, 90, top, "Water", "pool")
         else:
-            ladder(u1 - 0.4, POOL_Y - 1.6, at, -90, top, "Water")
+            ladder(u1 - 0.4, POOL_Y - 1.6, at, -90, top, "Water", "pool")
 
 
 def boxes_meta_kind(kind):
@@ -980,7 +982,7 @@ def edges():
         for u in (334, 341, 348):
             for v in (166.5, 173.5):
                 box(u - 0.3, LAKE_BED, v - 0.3, u + 0.3, -0.2, v + 0.3, "wood", kind="piling")
-    ladder(352.4, LAKE_Y - 1.6, 170.0, 90, KERB - (LAKE_Y - 1.6), "Water")
+    ladder(352.4, LAKE_Y - 1.6, 170.0, 90, KERB - (LAKE_Y - 1.6), "Water", "wood")
     for k, v in enumerate((164.0, 176.0)):
         with grouped("boat"):
             box(336 + k * 6, LAKE_Y - 0.2, v - 1.2, 340 + k * 6, LAKE_Y + 0.4, v + 1.2, "red", kind="boat")   # rowboats
@@ -990,8 +992,8 @@ def edges():
     # The flume's outflow pontoon: swim out from the Splash Zone and climb on to leave.
     with grouped("pontoon"):
         box(337.0, -0.9, 291.0, 349.0, -0.5, 301.0, "wood", kind="pontoon")
-    ladder(336.6, LAKE_Y - 1.6, 296.0, -90, -0.5 - (LAKE_Y - 1.6), "Water")
-    ladder(349.4, LAKE_Y - 1.6, 296.0, 90, -0.5 - (LAKE_Y - 1.6), "Water")
+    ladder(336.6, LAKE_Y - 1.6, 296.0, -90, -0.5 - (LAKE_Y - 1.6), "Water", "wood")
+    ladder(349.4, LAKE_Y - 1.6, 296.0, 90, -0.5 - (LAKE_Y - 1.6), "Water", "wood")
     x, z = G(343, 296)
     extracts.append(("FlumeOut", "FLUME OUTFLOW", x, -0.5, z))
     label("FLUME OUT", 343, 287)
@@ -2650,7 +2652,7 @@ def drop_tower():
             wall("u", hv1 + 0.05, hu0, hu1, y, 1.1, "steel", t=0.1)
         below, mid = TOWER_DECKS[k], (hu0 + hu1) / 2
         box(mid - 0.4, below, hv0 - 0.12, mid + 0.4, y - SLAB_T, hv0, "steel", kind="ladder_plate")
-        ladder(mid, below, hv0 + 0.1, 0, y - below, "DropTower")
+        ladder(mid, below, hv0 + 0.1, 0, y - below, "DropTower", hook=False)
     box(172, 46.2, 71, 188, 46.5, 93, "red", solid=False, kind="drop_hat")                     # the hat
     for u0, v0, u1, v1 in ((179.8, 71.1, 180.2, 71.5), (179.8, 92.5, 180.2, 92.9), (171.9, 81.8, 172.3, 82.2),
                            (187.7, 81.8, 188.1, 82.2)):
@@ -3167,7 +3169,7 @@ def _keep_clear_points():
         if any(u0 <= u <= u1 and v0 <= v <= v1 for u0, v0, u1, v1 in footprints):
             continue
         pts.append((u, v, 3.5))
-    for x, y, z, yaw, h, place in ladders:
+    for x, y, z, yaw, h, place, _, _ in ladders:
         if place != "DropTower":
             pts.append((x + HALF, z + HALF, 3.5))
     for e in extracts:
@@ -3859,11 +3861,43 @@ TROOP_POSTS = [(0, "Drop Tower"), (0, "Machine Hall"), (0, "Coaster Station"), (
 TOWER_GUARDS = [(178, 76.6, 42.0, 0), (182, 76.6, 42.0, 0), (178, 78.6, 42.0, 0),
                 (182, 76.8, 21.0, 1), (178, 76.8, 21.0, 1), (186.0, 77.5, 21.0, 1)]
 ROAMER_SPOTS = [(45, 160), (318, 150), (200, 42), (240, 300)]
-AI_ROAMERS = 2
-AI_SCAV_TOTAL = 23     # whole raid, start + later (0.40.66: 8 fewer, Volt's 8 troops came in for them)
+AI_ROAMERS = 0
+AI_SCAV_TOTAL = 18     # whole raid, start + later (0.40.66: 8 fewer, Volt's 8 troops came in for them)
 AI_RAIDER_TOTAL = 7
-AI_SNIPERS = 0   # (0.40.21: the perches are Volt's now)
-AI_LOOKS = {}
+# Sniper scavs (owner, 2026-12-30: "turn some of the AIs on the park into snipers? I think there should be at least 5"): five of
+# the 23 scavs, the two roamers and three of the later ones, so the raid's total is the same. Each raid picks five of these
+# places: (name, floor, [lookouts: u, v, facing x, z], [rests: u, v]). scripts/sniper_scout.gd walks them at random, out of sight
+# at the rests, for a look at the lookouts. Found by tools/park_sniper_spots.gd; each has a way up for players and none is near
+# Volt's tower. At least five places must have two lookouts out of sight of every start (smoke section `park`).
+AI_SNIPERS = 5
+SNIPER_SPOTS = [
+    ("Lift Hill", 21.0,
+     [(63.0, 57.1, 0.77, 0.64), (57.6, 60.7, 0.73, 0.68), (63.0, 54.1, 0.90, 0.44), (58.2, 57.7, 0.63, 0.78), (63.0, 50.5, 0.97, 0.24), (63.0, 45.1, 0.97, 0.25)],
+     [(59.4, 45.7), (57.6, 51.7), (60.6, 51.1), (58.8, 48.7), (62.4, 45.1), (62.4, 48.7)]),
+    ("Sky Wheel", 24.0,
+     [(287.1, 156.1, -0.90, -0.43), (287.1, 159.7, -1.00, 0.08), (295.5, 156.1, -0.33, -0.94), (290.7, 156.1, -0.43, -0.90), (296.1, 160.3, 0.43, 0.90)],
+     [(290.7, 163.9), (291.3, 157.3), (294.3, 162.7), (294.3, 159.7), (289.5, 160.9), (294.3, 156.1)]),
+    ("Clock Tower", 16.0,
+     [(193.0, 313.0, 0.98, 0.18), (187.0, 313.0, -0.98, 0.20), (190.5, 313.0, -0.06, 1.00)],
+     [(187.5, 308.5), (192.0, 310.0), (189.5, 309.5), (189.5, 312.0), (192.0, 312.5), (187.0, 312.5)]),
+    ("Slide Tower", 12.0,
+     [(301.1, 243.1, -1.00, 0.04), (301.1, 246.1, -0.96, 0.28), (304.1, 243.1, -1.00, -0.05), (304.1, 246.1, -0.92, 0.39), (307.1, 243.1, -0.92, -0.40), (311.9, 243.1, -0.67, -0.74)],
+     [(309.5, 249.7), (311.3, 247.3), (310.7, 244.3), (305.3, 249.1), (308.3, 246.7), (313.7, 244.3)]),
+    ("Hotel North", 11.0,
+     [(25.3, 146.9, 1.00, 0.09), (25.3, 122.9, 0.99, 0.15), (25.3, 134.9, 0.98, 0.18), (25.3, 153.3, 0.99, -0.15), (25.3, 105.3, 0.99, -0.13), (25.3, 164.5, 0.99, 0.16)],
+     [(19.7, 130.9), (11.7, 105.3), (11.7, 131.7), (11.7, 145.3), (11.7, 151.7), (12.5, 117.3)]),
+    ("Hotel South", 7.5,
+     [(25.3, 195.3, 0.94, -0.33), (25.3, 183.3, 0.97, -0.25), (25.3, 201.7, 0.90, -0.44), (25.3, 171.3, 0.99, -0.14), (25.3, 236.1, 0.81, 0.59), (25.3, 208.1, 0.73, -0.69)],
+     [(19.7, 236.9), (21.3, 206.5), (21.3, 199.3), (11.7, 195.3), (11.7, 201.7), (11.7, 208.1)]),
+    ("Haunted House", 5.25,
+     [(72.5, 244.5, 0.21, 0.98), (74.5, 207.5, 0.59, -0.81), (66.5, 244.5, 0.19, 0.98), (74.5, 238.5, 0.15, 0.99), (60.5, 244.5, 0.21, 0.98), (74.5, 213.5, 0.63, -0.78)],
+     [(75.5, 227.5), (65.5, 223.5), (63.5, 230.5), (55.5, 231.5), (69.5, 228.5)]),
+    # (its west end has nothing to hide behind: only the east end, by the stairs, picked by hand from the tool's list)
+    ("Coaster Station", 4.5,
+     [(120.9, 134.3, 0.77, -0.63), (117.7, 134.3, 0.57, -0.82), (114.5, 134.3, 0.48, -0.88)],
+     [(118.5, 143.9), (120.0, 145.0), (115.3, 145.5), (115.3, 141.5)]),
+]
+AI_LOOKS = {"sniper": "res://scenes/sniper_scout.tscn"}
 
 
 def ai():
@@ -3887,7 +3921,7 @@ def spawner_meta():
         + (f', "height": {fmt(h)}' if h else "") + (', "later_scavs": true' if n in LATER_SCAVS else "") + "}"
         for n, u, v, y, r, s, rd, t, h in AI_ZONES)
     # (0.40.26, owner picked "Riptide-like start, trickle in" 2026-12-18: 27 AI at 0:00 jumped him at his spawn) the
-    # zones start 10 scavs + the roamers + 2 Raiders; the rest of the same totals come in over the raid
+    # zones start 6 scavs + 2 Raiders (and the snipers); the rest of the same totals come in over the raid
     # (0.40.56, owner: 2 Raiders each at 3:20 and 6:40 and 1 at 9:00; one each time only made 5 of the 7)
     # (one crew for each zone the posts are in: a troop keeps to its own zone's buildings)
     crews = {}
@@ -3897,8 +3931,9 @@ def spawner_meta():
                        for zone, posts in crews.items())
     scavs = AI_SCAV_TOTAL
     raiders = AI_RAIDER_TOTAL
+    looks = ", ".join(f'"{k}": "{v}"' for k, v in AI_LOOKS.items())
     return (f'metadata/spawner = {{"zones": [{zones}], "roamers": {AI_ROAMERS}, "snipers": {AI_SNIPERS}, '
-            f'"initial_count": 0, "bosses": [{VOLT}], "max_alive": 32, "shelter": true, '
+            f'"initial_count": 0, "bosses": [{VOLT}], "looks": {{{looks}}}, "max_alive": 32, "shelter": true, '
             f'"troops": [{troops}], "indoor_chance": 0.9, "scav_budget": {scavs}, '
             f'"raider_budget": {raiders}, "scav_interval_min": 25.0, "scav_interval_max": 40.0, '
             f'"raider_times": PackedFloat32Array(200, 200, 400, 400, 540), "min_distance_from_player": 40.0}}')
@@ -4372,9 +4407,10 @@ def write_scene():
         out += [f'[node name="{m}" parent="Level/Models" instance=ExtResource("m_{m}")]',
                 f"transform = {xform(origins[m][0], 0.0, origins[m][1])}", 'script = ExtResource("m_pixel")', ""]
     out += ['[node name="Ladders" type="Node3D" parent="Level"]', ""]
-    for i, (x, y, z, yaw, height, place) in enumerate(ladders):
+    for i, (x, y, z, yaw, height, place, made, hook) in enumerate(ladders):
         out += [f'[node name="Ladder{i + 1}" parent="Level/Ladders" instance=ExtResource("{ids["ladder"]}")]',
-                f"transform = {xform(x, y, z, yaw)}", f"height = {fmt(height)}", f'metadata/place = "{place}"', ""]
+                f"transform = {xform(x, y, z, yaw)}", f"height = {fmt(height)}"]
+        out += [f"made_of = {made}"] * (made > 0) + ["hooked = true"] * hook + [f'metadata/place = "{place}"', ""]
     out += ['[node name="Loot" type="Node3D" parent="."]', ""]
     for name, kind, x, y, z, yaw, table, place, look in loot:
         x, z = x + LOOT_NUDGE.get(name, (0, 0))[0], z + LOOT_NUDGE.get(name, (0, 0))[1]
@@ -4410,6 +4446,15 @@ def write_scene():
         x, z = G(u, v)
         out += [f'[node name="VoltGuardSpot{i + 1}" type="Marker3D" parent="EnemySpawns"]', f"transform = {xform(x, y + 0.3, z)}",
                 f"metadata/volt_guard = {post}", ""]
+    def packed(points):
+        return "PackedVector3Array(" + ", ".join(f"{fmt(round(c, 2))}" for p in points for c in p) + ")"
+    for i, (what, y, lookouts, rests) in enumerate(SNIPER_SPOTS):
+        x, z = G(*lookouts[0][:2])
+        out += [f'[node name="SniperSpot{i + 1}" type="Marker3D" parent="EnemySpawns"]', f"transform = {xform(x, y + 0.3, z)}",
+                f'metadata/sniper_spot = "{what}"',
+                "metadata/lookouts = " + packed((G(u, v)[0], y, G(u, v)[1]) for u, v, _, _ in lookouts),
+                "metadata/ways = " + packed((fx, 0, fz) for _, _, fx, fz in lookouts),
+                "metadata/rests = " + packed((G(u, v)[0], y, G(u, v)[1]) for u, v in rests), ""]
     with open(OUT, "w") as f:
         f.write("\n".join(out))
 
