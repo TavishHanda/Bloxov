@@ -704,7 +704,7 @@ func _on_died() -> void:
 	# (Scavs: their body shows as the backpack they wore, LootContainer.BACKPACK_BODIES, 0.17.12.)
 	var bag := LootContainer.spawn_bag(get_parent(), global_position, title, drops, 1.0, true, in_pack)
 	if _hit_by is Scav and is_instance_valid(_hit_by) and _hit_by.has_method(&"killed_an_ai"):
-		_hit_by.call(&"killed_an_ai", bag)   # (an AI PMC loots its kills, 0.43.5)
+		_hit_by.call(&"killed_an_ai", bag)   # (an AI PMC loots its kills, 0.43.6)
 	if not _someone_knows():
 		bag.set_meta("side", faction)
 		bag.add_to_group(UNFOUND)

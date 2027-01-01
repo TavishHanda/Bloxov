@@ -1,6 +1,6 @@
 class_name PmcFight
 extends PmcStance
-## How the AI PMCs fight like players (0.43.5, owner 2026-12-27, "make sure that AI PMC are programmed to fight like the
+## How the AI PMCs fight like players (0.43.6, owner 2026-12-27, "make sure that AI PMC are programmed to fight like the
 ## real players"): what only Bloxov did before (0.40.60), moved here so every AI PMC does it: a new cover and another spot
 ## to look out from after each peek, backing off to patch up when badly hurt, and a grenade at someone who camps. No
 ## better numbers. How they lean, crouch and lie down: pmc_stance.gd. PmcAI (pmc_ai.gd) builds on this; scavs, Raiders and bosses never use it (their behaviour is locked).

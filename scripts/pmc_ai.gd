@@ -143,7 +143,7 @@ const BREAK_FAR := 45.0
 ## PLACE_SPREAD m of each other form one place.
 const RETRY_WAIT := 3.0
 const PLACE_SPREAD := 25.0
-## Sprinting between places (0.43.5, owner picked it 2026-12-27): a player's own speed and stamina (player_base.gd:
+## Sprinting between places (0.43.6, owner picked it 2026-12-27): a player's own speed and stamina (player_base.gd:
 ## SPRINT_SPEED sprint_speed, 100 stamina, drained and won back at the same rates). Out in the open with SPRINT_LEFT m or
 ## more to go, it sprints down to TIRED and starts again at RESTED. Not indoors, on stairs, wounded or in a fight.
 const SPRINT_SPEED := 5.15
@@ -154,7 +154,7 @@ const SPRINT_LEFT := 12.0
 const TIRED := 10.0
 const RESTED := 80.0
 const SPRINT_STRIDE := 2.35
-## Looting its kills (0.43.5, owner picked it 2026-12-27): an AI it killed itself, its body this near when the fight is
+## Looting its kills (0.43.6, owner picked it 2026-12-27): an AI it killed itself, its body this near when the fight is
 ## over. Never a real player's body. One stack, out of the same MAX_TAKEN.
 const BODY_NEAR := 25.0
 const SHOT_MEMORY := 60.0
@@ -898,7 +898,7 @@ func _on_search_done(container: Node3D) -> void:
 		box.set_meta(RaidWorld.BOT_LID, true)
 	if _taken >= MAX_TAKEN or (world != null and world.is_open_by_player(String(box.name))):
 		return
-	# (A body, 0.43.5: its pockets and its backpack; its gun and what it wears stay on it.)
+	# (A body, 0.43.6: its pockets and its backpack; its gun and what it wears stay on it.)
 	var grids: Array[GridInventory] = [box.grid]
 	if box.pack != null:
 		grids.append(box.pack)

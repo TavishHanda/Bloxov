@@ -1,6 +1,6 @@
 class_name PmcStance
 extends Scav
-## How the AI PMCs hold themselves in a fight, like players do (0.43.5, owner 2026-12-27: "Do the AI like lean, crouch,
+## How the AI PMCs hold themselves in a fight, like players do (0.43.6, owner 2026-12-27: "Do the AI like lean, crouch,
 ## prone ... that type of behavior needs to be done"). Looks and hitboxes go together: what you see is what you can hit.
 ## - Lean: peeking at a corner they stop at its edge and lean round it with a player's lean, if that's enough to see
 ##   you; and whenever they only see you past an edge, they lean that way.

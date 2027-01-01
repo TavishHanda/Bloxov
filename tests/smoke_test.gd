@@ -13853,7 +13853,7 @@ func _fighting_bot(pos: Vector3) -> PmcAI:
 
 
 func _section_pmc_players() -> void:
-	# AI PMCs act more like players (0.43.5, owner picked all five 2026-12-27): they weave while they shoot, look out from
+	# AI PMCs act more like players (0.43.6, owner picked all five 2026-12-27): they weave while they shoot, look out from
 	# another spot after each peek, back off to heal from a player, throw the grenade in their kit at a camper, sprint
 	# between places on a player's stamina, and loot the AI they killed (never a real player's body).
 	for node in RaidScope.nodes(main, &"enemies"):

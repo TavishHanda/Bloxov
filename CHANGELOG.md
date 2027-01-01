@@ -7,9 +7,9 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.43.5 (Real company)
+## 0.43.6 (Real company)
 The owner (2026-12-27): "make sure that AI PMC are [programmed] to fight like the real players", then picked all five changes below, and "Do the AI
-like lean, crouch, prone ... that type of behavior needs to be done." AI PMCs only: scavs, Raiders and bosses are as they were. **Net version 83**
+like lean, crouch, prone ... that type of behavior needs to be done." AI PMCs only: scavs, Raiders and bosses are as they were. **Net version 84**
 (AI PMCs lie down and lean, so every player's game has to show it): the website and the server change together.
 
 - **They move while they shoot:** side to side, instead of standing still in front of you.
@@ -19,6 +19,20 @@ like lean, crouch, prone ... that type of behavior needs to be done." AI PMCs on
 - **They sprint between places** at a player's speed and stamina, **and loot AI they killed** (never a real player's body).
 - **They lean round corners**, **crouch** now and then while shooting and when creeping up on you, and sometimes **lie down** to shoot from far off in the
   open. What you see is what you can hit, and they only see what someone in that pose could. Aim and damage are unchanged.
+
+## 0.43.5 (Signs of life)
+Web and Steam. **Net version 83** (the new pieces are solid, so the server and the game must agree about them).
+- **The bare rooms inside Riptide are furnished** (owner: "so barren ... give it some life"). About 185 new pieces, each
+  room showing what it was for: the lab's dock behind the observation room has a mini submarine, diving racks, pod carts
+  and a crane; the incubation hall has a feed main, glowing floor channels, carts and knocked-over barricades; the ring,
+  the labs, the offices and the medical rooms have their own equipment. The engine deck, pump room, stores and fore peak
+  of the ship got boilers, filters, shafts, chains and switchboards.
+- **The computers face the people using them** in the observation room and the control room (they had their backs to
+  the chairs).
+- The service deck's generator is drawn as a generator (it was a plain dark box).
+- No loot, enemies, walls or doors changed.
+- Tools: a Riptide model drawn by its own script now records which gray box it was drawn from (`built_from.py`), like
+  the others.
 
 ## 0.43.4 (Steel bunker)
 The owner (2026-12-26): "these big tunnel openings in the hideout. Do you think like we should change the design of them at all?"
