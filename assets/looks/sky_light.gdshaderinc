@@ -1,4 +1,4 @@
-// The light a raid's sky gives (0.43.10, the owner's "Golden" look): what shaded sides, corners and rooms are lit with. Only in the
+// The light a raid's sky gives (0.43.11, the owner's "Golden" look): what shaded sides, corners and rooms are lit with. Only in the
 // small copy of the sky the engine takes its ambient light from (AT_CUBEMAP_PASS), so the sky you see stays as it's painted.
 // Cool from above, warm toward the sun, bluer away from it, earthy from below.
 

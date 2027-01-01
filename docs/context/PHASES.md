@@ -115,3 +115,6 @@ Phases so far: 0.5 guns, 0.6 scavs, 0.7 multiplayer (to 0.7.11), 0.8 HUD & inven
   How they hold themselves (0.43.6): `scripts/pmc_stance.gd` (`PmcStance`, between Scav and `PmcFight`) leans them round corners,
   puts them on a knee while shooting or creeping up, and lies them down far off in the open. Eyes, gun and hitboxes move with the
   body; net flag bits 14-15 show it on players' copies. Doors were never a gap: `Door.ai_near` opens them for every AI.
+  **Holding a corner** (0.43.10, owner's pick; not a phase): `holds_aim` (on in the AI PMC, Bloxov, Raider, trooper and boss scenes; off for scavs,
+  snipers and Volt) and "Holding a corner" in `scripts/scav_fight.gd`: aims where a player went out of sight for `HOLD_AIM` s, then fires
+  `HELD_REACTION` s after they come back out there. Smoke section `jiggle`.

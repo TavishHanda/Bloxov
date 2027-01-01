@@ -26,6 +26,7 @@ script = ExtResource("1_scav")
 keeps_off_stairs = true
 faction = &"raider"
 hit_style = 1
+holds_aim = true
 move_speed = 3.6
 sight_range = 80.0
 give_up_time = 15.0

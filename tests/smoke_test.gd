@@ -17,7 +17,7 @@ extends SceneTree
 
 ## Every section, in the order they run.
 const SECTIONS: Array[String] = [
-	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "hit_answers", "senses", "spotting", "close_range", "lost_close", "fog_sight", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "pmc_players", "ai_cleanup", "ai_stares", "hud", "touch", "free_cam", "own_shadow", "comfort", "pings",
+	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "hit_answers", "senses", "spotting", "close_range", "lost_close", "fog_sight", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "pmc_players", "jiggle", "ai_cleanup", "ai_stares", "hud", "touch", "free_cam", "own_shadow", "comfort", "pings",
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "map_holes", "through_walls", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "browser_start", "slow_browser", "tutorial", "tips", "training", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "pvp_body", "server_ring", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "stat_bars", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
@@ -6760,7 +6760,7 @@ func _section_settings() -> void:
 	_check(sun.shadow_enabled and is_equal_approx(sun.directional_shadow_max_distance, 60.0) and
 		is_equal_approx(root.scaling_3d_scale, 1.0) and is_equal_approx(FarView.distance(), FarView.FROM),
 		"HIGH graphics: shadows to 60 m, full render scale, far meshes from %d m" % FarView.FROM)
-	# (0.43.10) The raid's glow is off on LOW; the computer version's extras (smooth edges, full models further out) are HIGH only.
+	# (0.43.11) The raid's glow is off on LOW; the computer version's extras (smooth edges, full models further out) are HIGH only.
 	var raid_env := (main.get_node("WorldEnvironment") as WorldEnvironment).environment
 	var high := [raid_env.glow_enabled, root.msaa_3d, root.mesh_lod_threshold]
 	GameSettings.set_graphics(GameSettings.MEDIUM)
@@ -14109,6 +14109,69 @@ func _section_pmc_players() -> void:
 	Scav.lod_enabled = lod_was
 
 
+func _section_jiggle() -> void:
+	# Jiggle peeking (0.43.10, owner: "AI's have trouble when the player jiggle peaks them ... because they lose LOS"): AI
+	# PMCs, Raiders and bosses hold their aim on the corner and fire soon after you're back out there; scavs don't.
+	for node in RaidScope.nodes(main, &"enemies"):
+		node.free()
+	var holds := func(path: String) -> bool:
+		var ai := (load(path) as PackedScene).instantiate() as Scav
+		var on := ai.holds_aim
+		ai.free()
+		return on
+	_check(["pmc_ai", "bloxov_ai", "raider", "trooper", "boss"].all(func(n: String) -> bool: return holds.call("res://scenes/%s.tscn" % n))
+		and not ["scav", "deckhand", "sniper", "boss_volt"].any(func(n: String) -> bool: return holds.call("res://scenes/%s.tscn" % n)),
+		"AI PMCs, Raiders and bosses hold a corner; scavs, snipers and Volt don't")
+	var lod_was := Scav.lod_enabled
+	Scav.lod_enabled = false
+	for path: String in ["res://scenes/raider.tscn", PMC_AI_SCENE]:
+		var before := await _jiggle_rate(path, false)
+		var after := await _jiggle_rate(path, true)
+		print("  (%s: shot at in %d and %d of 12 quick peeks)" % [path.get_file(), before, after])
+		_check(after >= before + 4, "%s: quick peeks at a corner it watches get shot at (%d of 12, was %d)" % [path.get_file(), after, before])
+	Scav.lod_enabled = lod_was
+
+
+## How many of 12 quick peeks (0.35 s out, 0.6 s gone) at the same corner `path`'s AI fires in.
+func _jiggle_rate(path: String, held: bool) -> int:
+	seed(7)
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	(shape.shape as BoxShape3D).size = Vector3(6, 4, 0.4)
+	wall.add_child(shape)
+	wall.position = Vector3(3, 2, 28.5)   # (its left edge at x 0)
+	main.add_child(wall)
+	var out := Vector3(-0.8, 0.1, 30)
+	var hidden := Vector3(1.2, 0.1, 30)
+	var shots := [0]
+	var answered := 0
+	player.teleport_to(hidden)
+	for i in 12:
+		# (A fresh one every time: on its feet, in the open, it has just seen you duck in.)
+		var ai := _spawn(path, Vector3(-3, 0.1, 14)) as Scav
+		ai.holds_aim = held
+		ai.fired.connect(func(_end: Vector3) -> void: shots[0] += 1)
+		player.teleport_to(out)
+		player.health.current = player.health.max_health
+		await physics_frame
+		ai.look_at(Vector3(out.x, ai.global_position.y, out.z))
+		ai._target = player
+		ai._last_seen = player.global_position
+		ai._set_state(Scav.State.ENGAGE)
+		await create_timer(0.35).timeout
+		player.teleport_to(hidden)
+		await create_timer(0.6).timeout
+		shots[0] = 0
+		player.teleport_to(out)
+		await create_timer(0.35).timeout
+		answered += 1 if shots[0] > 0 else 0
+		ai.free()
+	player.health.current = player.health.max_health
+	wall.free()
+	return answered
+
+
 func _section_pmc_fights_ai() -> void:
 	# AI against AI (0.36.10, owner approved): AI PMCs fight everyone (players, scavs, Raiders, snipers, Bon, other
 	# bots); every other AI fights AI PMCs as it fights players, and never each other. Same hit chances, no opening-burst
@@ -18689,7 +18752,7 @@ func _section_look() -> void:
 	var sun := main.get_node("Sun") as DirectionalLight3D
 	_check(current != null and world.environment == current.environment and is_equal_approx(sun.light_energy,
 		current.sun_energy), "the raid uses the current look (%s)" % Look.current)
-	# (0.43.10) every map's look gives its own light, uses the whole brightness, and the hideout stays out of the raids' indoor light
+	# (0.43.11) every map's look gives its own light, uses the whole brightness, and the hideout stays out of the raids' indoor light
 	for file: String in ["sunset", "sunset_park", "storm_blue"]:
 		var look := load("res://assets/looks/%s.tres" % file) as Look
 		var sky := look.environment.sky.sky_material as ShaderMaterial

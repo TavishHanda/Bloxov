@@ -1,6 +1,6 @@
 shader_type sky;
 render_mode use_debanding;
-// The sky of the park and Riptide: the same sum as the engine's ProceduralSkyMaterial (which they had up to 0.43.9), which can't
+// The sky of the park and Riptide: the same sum as the engine's ProceduralSkyMaterial (which they had up to 0.43.10), which can't
 // give off a light of its own (sky_light.gdshaderinc).
 
 #include "res://assets/looks/sky_light.gdshaderinc"
