@@ -25,6 +25,8 @@ import make_building as mb    # noqa: E402
 import bake_light             # noqa: E402
 import riptide_blast          # noqa: E402
 import riptide_breach         # noqa: E402
+import riptide_life           # noqa: E402
+import make_riptide_below as below   # noqa: E402  (the ship's own plant: its reels, forklifts, switchboards)
 from make_building import Canvas, Texture, uv_world   # noqa: E402
 from make_riptide import Model, mat, flat, cyl, t_part, t_item, t_lamp, KIT   # noqa: E402
 
@@ -386,6 +388,7 @@ def lab_decals(rng):
             c.put(x + 4, y + 1, "rh_red")
     a.add("notice", 64, 40, notice)
     riptide_breach.decals(a)
+    riptide_life.lab_decals(a)
 
     def plan(c):               # a "you are here" plan of the lab
         c.rect(0, 0, c.w, c.h, "rw_light")
@@ -1126,6 +1129,10 @@ def classify(row):
         return "wreckage"
     if row.get("kind") in LAB_KINDS:
         return "lab_prop"
+    if row.get("kind") in below.BELOW_KINDS:
+        return "ship_prop"
+    if row.get("kind") in riptide_life.KINDS:
+        return "life"
     if row.get("kind"):
         return "tower_prop"
     if row["pitch"]:
@@ -1167,7 +1174,14 @@ def build_lab(name="site_zero"):
         if k == "keel":
             keel(m, row)
         elif k == "lab_prop":
-            l_prop(m, row)
+            if row["kind"] == "tank_console" and row["pos"][2] > 50.0:
+                riptide_life.turned(m, row, l_prop)     # (its screen the right way up for whoever faces that tank)
+            else:
+                l_prop(m, row)
+        elif k == "ship_prop":
+            below.b_prop(m, row)
+        elif k == "life":
+            riptide_life.prop(m, row)
         elif k == "tower_prop":
             R.t_prop(m, row)          # (R._against is this script's against() while this runs)
         elif k == "wreckage":
@@ -1191,6 +1205,7 @@ def build_lab(name="site_zero"):
     lamps(m, below_rows)
     wall_art(m)
     riptide_breach.story(m)
+    riptide_life.lab_decor(m)
     b = m.b
     # (the ship's white is its deckhouse plate, weathered: everything white down here is clean lab white)
     b.mat_names = ["rip_labwhite" if n == "rip_white" else n for n in b.mat_names]

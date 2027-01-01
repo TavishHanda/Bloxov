@@ -29,6 +29,7 @@ import gen_riptide as G       # noqa: E402  (the outline of the hull: hull_half)
 from make_building import Canvas, Texture, uv_world   # noqa: E402
 from make_riptide import Model, mat, flat, cyl, t_part, t_item, t_lamp, KIT   # noqa: E402
 import riptide_blast as RB    # noqa: E402
+import riptide_life           # noqa: E402
 
 ROOT = mb.ROOT
 OX = 48.0                       # the model's origin in the world (x)
@@ -161,38 +162,9 @@ def below_decals(rng):
     w, h, p = R._sign("MAX STACK 2 HIGH", "ry_yel", "rx_black")
     a.add("max_stack", w, h, p)
 
-    def switchboard(c):        # 1 m x 2 m of switchboard: breaker doors, meters, a yellow warning triangle
-        c.rect(0, 0, c.w, c.h, "tp_bright")
-        for x0 in (0, c.w // 2):
-            c.frame(x0, 0, x0 + c.w // 2, c.h, "tp_bright_dark")
-            c.rect(x0 + 3, 4, x0 + c.w // 2 - 3, 12, "rx_iron")          # meters
-            for k in range(2):
-                cx = x0 + 6 + k * 9
-                c.rect(cx, 6, cx + 5, 10, "tp_paper")
-                c.put(cx + 2, 8, "rh_red")
-            for row in range(5):                                      # breakers
-                y = 18 + row * 8
-                for k in range(3):
-                    bx = x0 + 4 + k * 8
-                    c.rect(bx, y, bx + 5, y + 5, "rx_iron")
-                    c.rect(bx + 2, y + 1, bx + 3, y + 3, "rw_light" if (row + k) % 3 else "rh_red")
-            c.rect(x0 + c.w // 2 - 6, 30, x0 + c.w // 2 - 4, 40, "rx_iron")   # handle
-        for t in range(9):                                           # the warning triangle
-            for x in range(c.w // 2 - t, c.w // 2 + t + 1):
-                c.put(x, 54 + t, "ry_yel")
-        c.rect(c.w // 2, 56, c.w // 2 + 1, 60, "rx_black")
-    a.add("switchboard", 32, 64, switchboard)
+    a.add("switchboard", 32, 64, riptide_life.switchboard)
 
-    def genpanel(c):           # a generator's control panel: a screen, dials, buttons
-        c.rect(0, 0, c.w, c.h, "rx_iron")
-        c.frame(0, 0, c.w, c.h, "rx_black")
-        c.rect(3, 3, 13, 9, "tp_screen")
-        c.rect(4, 4, 9, 5, "tp_screen_on")
-        for k in range(3):
-            c.rect(16 + k * 4, 4, 18 + k * 4, 6, "tp_paper")
-        c.rect(3, 12, 6, 14, "rh_red")
-        c.rect(8, 12, 11, 14, "tp_screen_on")
-    a.add("genpanel", 28, 16, genpanel)
+    a.add("genpanel", 28, 16, riptide_life.genpanel)
 
     def cabinet(c):            # the sub bay's power cabinet: two doors, a big switch handle, a warning sign
         c.rect(0, 0, c.w, c.h, "tp_bright")
@@ -850,7 +822,7 @@ def floor_marks(m):
     b = m.b
     for row in m.data["boxes"]:
         k = classify(row)
-        if not (k == "engine" or row.get("kind") in ("machine", "generator") and deck_of(row["pos"][1]) == "B"):
+        if not (k == "engine" or row.get("kind") in ("machine", "generator", "boiler", "filter", "shaft") and deck_of(row["pos"][1]) == "B"):
             continue
         c, s = row["pos"], row["size"]
         y0 = c[1] - s[1] / 2
@@ -928,6 +900,8 @@ def classify(row):
         return "cargo"
     if row.get("kind") in BELOW_KINDS:
         return "below_prop"
+    if row.get("kind") in riptide_life.KINDS:
+        return "life"
     if row.get("kind"):
         return "tower_prop"
     if row["pitch"]:
@@ -984,6 +958,8 @@ def build_below(name="below_decks"):
             deck_curve(m, row)
         elif k == "below_prop":
             b_prop(m, row)
+        elif k == "life":
+            riptide_life.prop(m, row)
         elif k == "tower_prop":
             R.t_prop(m, row)
         elif k == "bent_deck":

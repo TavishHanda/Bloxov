@@ -109,6 +109,9 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
 - The wrecked lab (0.41.0): the pods (kinds `pod_*`), ducks, signs and footprints are `art_source/scripts/riptide_breach.py`
   (`story()` places the signs, `trail()` the prints). See-through things have no hitbox unless their kind is in
   `fit_shapes.py`'s `THICK_GLASS`. `drop_inside()` in `make_riptide.py` leaves out faces hidden inside another box.
+- What the rooms inside the ship are furnished with (0.43.5) is `LAB_LIFE` and `BELOW_LIFE` in `gen_riptide.py`, drawn by
+  `art_source/scripts/riptide_life.py` (`KINDS`; `lab_decor()` is the part that is looks only). A console is drawn facing
+  +z: use kind `console_n` for one whose chair is on its -z side.
 - The Leviathan's outline (0.36.17): `BOW_LINE` / `STERN_LINE` in `gen_riptide.py` (the bow narrows from z -93.5 to a
   2.8 m stem, the stern's corners round off at r 5). The plate there is yawed boxes (kind `hull_curve`), the decks
   `hull_slab` strips (kind `deck_curve`); `make_riptide.py` draws both smooth along the line. The sea's surface in the

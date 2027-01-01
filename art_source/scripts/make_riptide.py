@@ -1547,7 +1547,6 @@ def build(name="leviathan_hull"):
     out = os.path.join(ROOT, "assets", "models", "buildings", name + ".glb")
     mb.write_glb(out, b, textures, mat_info, atlas=cells, atlas_name="riptide_atlas")
     mb.set_import_script(out)
-    built_from.save(name)
     print("exported", out)
     return tris
 
@@ -2654,7 +2653,6 @@ def build_tower(name="bridge_tower"):
     out = os.path.join(ROOT, "assets", "models", "buildings", name + ".glb")
     mb.write_glb(out, b, textures, mat_info, atlas=cells, atlas_name="riptide_atlas")
     mb.set_import_script(out)
-    built_from.save(name)
     print("exported", out)
     return tris
 
@@ -2682,3 +2680,4 @@ if __name__ == "__main__":
         make_riptide_lab.build_lab(name)
     else:
         build_tower(name) if name == "bridge_tower" else build(name)
+    built_from.save(name)                   # (the parts drawn by another script record nothing themselves)
