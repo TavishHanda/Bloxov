@@ -6,7 +6,8 @@ extends Control
 ## then TAKE IT. (0.41.9, owner: "more dopamine rewarding": the drop, the climbing light, and a burst that gets bigger
 ## with the rarity.) About 2.6 s for a grey item and 3.8 s for a gold one, and no other box can be bought
 ## until it's taken (a press skips to the prize since 0.41.24). It only shows what already happened: the item is paid for and in your stash before the lid moves,
-## so closing the game loses nothing.
+## so closing the game loses nothing. SELL (0.43, owner: "take and then also sell") sells that very item from the stash, for what
+## the trader who buys it pays; the hideout does it (sell_box_item) and says when it can (can_sell).
 ## No spinning reel and no "almost won" (STORE_RULES.md section 5): the light never goes past what's really inside. The boxes and their two clips are made in Blender
 ## (art_source/scripts/make_ming_boxes.py). Online the box rattles until the server says what was in it.
 
@@ -31,13 +32,18 @@ const SKIP_FROM := 0.25
 ## What Ming says, by rarity (grey to gold).
 const QUIPS := [["IT HAPPENS.", "NEXT TIME!"], ["NOT BAD!", "USEFUL!"], ["OOH! NICE!", "HA! LOOK AT THAT!"],
 	["WAH! LUCKY!", "NOW WE'RE TALKING!"], ["JACKPOT!", "I SHOULD HAVE KEPT THAT ONE!"]]
+## SELL only takes a press this long after it comes up, so skipping with a few fast clicks can't sell by accident.
+const SELL_FROM := 0.5
 const RARITIES := ["common", "uncommon", "rare", "epic", "legendary"]
 
 signal gave_up
+signal sell_pressed
 
 var box := ""
 ## What came out ("" = not known yet: online, the server is rolling it).
 var item := ""
+## What came out is in the stash and can be sold (online: once the server's stash with it in has arrived).
+var can_sell := false
 var _time := 0.0
 ## Seconds since the lid went (-1 = still shut).
 var _open_time := -1.0
@@ -48,6 +54,8 @@ var _step := 0
 var _bump := 0.0
 var _landed := false
 var _skipped := false
+## Seconds since TAKE IT and SELL came up.
+var _shown_time := 0.0
 var _stage: CharacterPreview
 var _model: Node3D
 var _player: AnimationPlayer
@@ -62,6 +70,7 @@ var _tag_text: Label
 var _seam: TextureRect
 var _flash: ColorRect
 var _take: Button
+var _sell: Button
 var _words: VBoxContainer
 ## The burst when the lid goes: [direction, speed, size, spin] per bit, and what flutters down after for a purple or
 ## gold item: [x 0-1, delay, fall speed, size, sway].
@@ -138,11 +147,19 @@ func _init() -> void:
 	_worth = UiKit.note("", HudStyle.INK)
 	_worth.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_words.add_child(_worth)
+	var buttons := HBoxContainer.new()
+	buttons.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	buttons.add_theme_constant_override("separation", 16)
+	buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_words.add_child(buttons)
 	_take = UiKit.menu_button("TAKE IT", close, HudStyle.BRASS, 30, 56)
 	_take.name = "TakeButton"
 	_take.custom_minimum_size.x = 260
-	_take.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_words.add_child(_take)
+	buttons.add_child(_take)
+	_sell = UiKit.menu_button("SELL", _press_sell, UiKit.CASH_GREEN, 30, 56)
+	_sell.name = "SellButton"
+	_sell.custom_minimum_size.x = 260
+	buttons.add_child(_sell)
 	_flash = ColorRect.new()
 	_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -175,6 +192,8 @@ func start(which: String, won := "") -> void:
 	_bump = 0.0
 	_landed = false
 	_skipped = false
+	can_sell = false
+	_shown_time = 0.0
 	_title.text = str(Traders.BOXES[box]["name"]).to_upper()
 	if _model != null:
 		_stage.view.remove_child(_model)
@@ -205,6 +224,16 @@ func reveal(won: String) -> void:
 
 func close() -> void:
 	visible = false
+
+
+## What SELL pays: the trader's price for it, new and bare as it came out of the box (0 = nobody buys it).
+static func sell_price(id: String) -> int:
+	return 0 if ItemDB.item(id).get("quest", false) else Traders.sell_price(ItemStack.new(id))
+
+
+func _press_sell() -> void:
+	if visible and _words.visible and not _sell.disabled:
+		sell_pressed.emit()
 
 
 ## Straight to the prize. Online, before the server has said what's inside, it opens the moment it does.
@@ -243,7 +272,7 @@ func _process(delta: float) -> void:
 		_open_now()
 	if _open_time >= 0.0:
 		_open_time += delta
-		_rise()
+		_rise(delta)
 	elif _charge_time >= 0.0:
 		_charge_time += delta
 		_charge()
@@ -306,6 +335,9 @@ func _open() -> void:
 	_picture.custom_minimum_size = Vector2(260, 200) * (1.0 + 0.05 * (rank - 1))
 	_name.text = ItemDB.display_name(item)
 	_name.add_theme_color_override("font_color", color)
+	var price := sell_price(item)
+	_sell.text = "SELL %s" % ItemDB.money(price)
+	_sell.visible = price > 0
 	_tag_text.text = str(ItemDB.item(item)["rarity"]).to_upper()
 	var plate := UiKit.box(color, Color.BLACK, 3, 3, 4)
 	plate.content_margin_left = 16
@@ -323,8 +355,8 @@ func _open() -> void:
 	UISounds.play(self, UISounds.BOX_WINS[[0, 0, 1, 1, 2][rank - 1]], [-10.0, -8.0, -7.0, -5.0, -4.0][rank - 1])
 
 
-## The item comes up out of the box and hangs over it; then its name, its worth counting up, and TAKE IT.
-func _rise() -> void:
+## The item comes up out of the box and hangs over it; then its name, its worth counting up, and TAKE IT and SELL.
+func _rise(delta: float) -> void:
 	var t := clampf((_open_time - RISE_AT) / 0.45, 0.0, 1.0)
 	_light.light_energy = (1.3 + 0.25 * tier()) * clampf((_open_time - 0.12) / 0.2, 0.0, 1.0)
 	_seam.modulate.a = maxf(0.8 - _open_time * 1.6, 0.0)
@@ -339,7 +371,9 @@ func _rise() -> void:
 	var shown := _open_time >= TAKE_AT or _skipped and _open_time >= RISE_AT
 	if shown and not _words.visible:
 		UISounds.play(self, UISounds.EQUIP, -10.0)
+	_shown_time = _shown_time + delta if shown else 0.0
 	_words.visible = shown
+	_sell.disabled = not can_sell or _shown_time < SELL_FROM
 	var counted := ease(clampf((_open_time - (RISE_AT if _skipped else TAKE_AT)) / COUNT_UP, 0.0, 1.0), 0.4)
 	_worth.text = "MING: %s   ·   WORTH %s" % [_quip, ItemDB.money(roundi(ItemDB.value(item) * counted))]
 

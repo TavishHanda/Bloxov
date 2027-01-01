@@ -53,6 +53,85 @@ static func cut(node: MeshInstance3D) -> void:
 	node.mesh = _without_first(mesh)
 
 
+## The land outside Frontlines and the fence round it are one model 1.5 km wide with the camera always inside it, so it was
+## drawn whole and in full detail in every view, and again for the sun's shadows (0.43.0). Cut into the land (no shadow), the
+## fence's posts, its wire in FENCE_CELL squares and the roads and rails running on outside: those only near you.
+const FENCE_CELL := 88.0
+const FENCE_OUT := 182.0
+## The fence's barbed wire and its arms (THIN metres wide at most) stop WIRE_FAR metres from a square's middle (60 m or more from
+## you): under half a pixel there.
+const THIN := 0.06
+const WIRE_FAR := 105.0
+const ROAD_FAR := 240.0   # (from its middle, 300 m from the map's: you see it from its own end of the map)
+
+
+## (Changing how this cuts? Change a setting in outdoor_border.glb.import too, as ensure_tangents was for this: the web build names
+## its packs by the models and their settings (split_pck.py), so browsers would keep the model they have.)
+static func cut_border(node: MeshInstance3D) -> void:
+	var mesh := node.mesh as ArrayMesh
+	var rest := ArrayMesh.new()
+	for s in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(s)
+		var flags := mesh.surface_get_format(s) & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES
+		var material := mesh.surface_get_material(s)
+		var land := material is ShaderMaterial and material.resource_path.ends_with("ground.tres")
+		if not land and mesh.surface_get_array_index_len(s) < 3 * 5000:   # (signs and the like: small already)
+			rest.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
+			rest.surface_set_material(rest.get_surface_count() - 1, material)
+			continue
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var thin := PackedByteArray() if land else _thin(points, index)
+		var cells := {}
+		for t in index.size() / 3:
+			var mid := (points[index[t * 3]] + points[index[t * 3 + 1]] + points[index[t * 3 + 2]]) / 3.0
+			var key := Vector3i.ZERO
+			if not land and maxf(absf(mid.x), absf(mid.z)) > FENCE_OUT:   # (the roads and rails running on outside: a piece a side)
+				key = Vector3i(int(signf(mid.x)), 2, 0) if absf(mid.x) > absf(mid.z) else Vector3i(0, 2, int(signf(mid.z)))
+			elif not land and thin[t] != 0:
+				key = Vector3i(roundi(mid.x / FENCE_CELL), 1, roundi(mid.z / FENCE_CELL))
+			(cells.get_or_add(key, []) as Array).append(t)
+		for key: Vector3i in cells:
+			if land:
+				index = _lighten_far(arrays, FENCE_OUT + 55.0)
+				arrays[Mesh.ARRAY_INDEX] = index
+				cells[key] = range(index.size() / 3)
+			var part := MeshInstance3D.new()
+			part.name = "%s_%d_%d" % ["Land" if land else ["Fence", "Wire", "Road"][key.y], key.x, key.z]
+			part.mesh = _chunk(arrays, PackedInt32Array(cells[key]), material, flags)
+			if land or key.y > 0:
+				part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if key.y > 0:
+				part.visibility_range_end = WIRE_FAR if key.y == 1 else ROAD_FAR
+				part.visibility_range_end_margin = SMALL_FAR_MARGIN
+			node.add_child(part)
+			part.owner = node.owner if node.owner != null else node
+	node.mesh = rest
+
+
+## The land's triangles with those more than `from` metres out in a lighter level of detail (the hills, deep in the haze).
+static func _lighten_far(arrays: Array, from: float) -> PackedInt32Array:
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var near := PackedInt32Array()
+	var far := PackedInt32Array()
+	for t in range(0, index.size(), 3):
+		var mid := (points[index[t]] + points[index[t + 1]] + points[index[t + 2]]) / 3.0
+		var to := far if maxf(absf(mid.x), absf(mid.z)) > from else near
+		for k in 3:
+			to.append(index[t + k])
+	var maker := ImporterMesh.new()
+	var its := arrays.duplicate()
+	its[Mesh.ARRAY_INDEX] = far
+	maker.add_surface(Mesh.PRIMITIVE_TRIANGLES, its)
+	maker.generate_lods(60.0, 25.0, [])
+	for i in maker.get_surface_lod_count(0):
+		if maker.get_surface_lod_size(0, i) <= 40.0:
+			far = maker.get_surface_lod_indices(0, i)
+	near.append_array(far)
+	return near
+
+
 ## `node`'s mesh as it was before `cut` (tools that work on a whole building: far_bake.gd).
 static func whole(node: MeshInstance3D) -> ArrayMesh:
 	var chunks := node.find_children("*", "MeshInstance3D", false, false).filter(func(n: Node) -> bool:
@@ -100,6 +179,35 @@ static func _small(points: PackedVector3Array, index: PackedInt32Array) -> Packe
 	out.resize(index.size() / 3)
 	for t in out.size():
 		out[t] = int((boxes[_find(root, corner[index[t * 3]])] as AABB).get_longest_axis_size() <= SMALL_SIZE)
+	return out
+
+
+## 1 for each triangle of a separate piece at most THIN across (its area against its length).
+static func _thin(points: PackedVector3Array, index: PackedInt32Array) -> PackedByteArray:
+	var at := {}
+	var corner := PackedInt32Array()
+	corner.resize(points.size())
+	for i in points.size():
+		corner[i] = at.get_or_add(Vector3i((points[i] * 1000.0).round()), at.size())
+	var root := PackedInt32Array(range(at.size()))
+	for t in range(0, index.size(), 3):
+		var a := _find(root, corner[index[t]])
+		for k in [1, 2]:
+			root[_find(root, corner[index[t + k]])] = a
+	var boxes := {}
+	var areas := {}
+	for t in range(0, index.size(), 3):
+		var r := _find(root, corner[index[t]])
+		var a := points[index[t]]
+		var b := points[index[t + 1]]
+		var c := points[index[t + 2]]
+		areas[r] = float(areas.get(r, 0.0)) + (b - a).cross(c - a).length() * 0.5
+		boxes[r] = ((boxes[r] if boxes.has(r) else AABB(a, Vector3.ZERO)) as AABB).expand(a).expand(b).expand(c)
+	var out := PackedByteArray()
+	out.resize(index.size() / 3)
+	for t in out.size():
+		var r := _find(root, corner[index[t * 3]])
+		out[t] = int(float(areas[r]) <= 4.0 * THIN * (boxes[r] as AABB).size.length())
 	return out
 
 

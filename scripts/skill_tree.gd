@@ -3,8 +3,8 @@ extends Control
 ## The upgrade points as a skill tree in its own menu (owner 2026-11-20: "the traits screen to kinda be like a skill
 ## tree in its own menu"), opened from the CHARACTERS screen (CharacterScreen.open_tree). Remade in 0.41.66 (owner:
 ## "looks so bad", more modern): the character stands at the bottom and three glowing branches grow out of them, each in
-## its own colour. Left and right are the two upsides (12 small steps of +1% leading up to the skill's picture), the
-## middle is the passive (three big ranks: 1 free, 2 and 3 for 3 points each). Pressing any of it picks that skill, and
+## its own colour. Left and right are the two upsides (12 small steps of +1%, or +0.5% for Move Speed, leading up to the
+## skill's picture), the middle is the passive (three big ranks: 1 free, 2 and 3 for 3 points each). Pressing any of it picks that skill, and
 ## the panel on the right says what it does, what you have now and what the next step gives, with the UPGRADE button.
 ## Its downsides only grow with level (0.39.16, owner 2026-11-22), listed in red on the panel. A branch is bought from
 ## the bottom up (Characters.spend, through CharacterScreen.spend so the pockets and the save follow).

@@ -245,7 +245,7 @@ const KICK := {"rifle": 1.0, "reaper": 0.9, "pistol": 0.8, "smg": 0.65, "shotgun
 ## bolt goes home), "shells" (the Mauler: a shell at a time into the port underneath), "cylinder" (the Jolt, 0.40.81: the
 ## cylinder swings out to the left, rounds are pushed in from behind, it snaps shut).
 const RELOAD_STYLE := {"rifle": "rock", "reaper": "rock", "smg": "slap", "pistol": "drop", "sniper": "bolt", "shotgun": "shells",
-	"viper": "drop", "hornet": "slap", "brawler": "shells", "talon": "rock", "arclight": "bolt", "mutt": "rock", "jolt": "cylinder"}
+	"viper": "drop", "hornet": "slap", "brawler": "shells", "talon": "rock", "arclight": "rock", "mutt": "rock", "jolt": "cylinder"}
 
 
 ## The kick's offset to the model's place and turn, for kick amount `kick` (a spring, about 1 at its peak) and
@@ -346,12 +346,16 @@ const RELOAD_STEPS := 61
 const RELOAD_FPS := 30.0
 ## From here on the gun goes back to how it's normally held.
 const RELOAD_LOWER := 0.86
+## A gun without clips of its own that reloads with another's (the Arclight, a DMR since 0.43.1, with the Talon's): how far
+## its magazine, bolt and hand guard sit from that gun's, and its bolt's handle from that one's.
+const BORROWED := {"arclight": {"clip": "talon", "mag": Vector3(0, 0.025, 0.03), "bolt": Vector3(-0.034, -0.008, 0.04),
+	"handle": Vector3(0.022, -0.006, 0.04), "fore": Vector3(0, -0.017, 0.05)}}
 static var _reload_meshes := {}
 static var _reload_moves: Animation
 
 
 static func has_reload_clip(key: String) -> bool:
-	return key in RELOAD_CLIPS
+	return key in RELOAD_CLIPS or BORROWED.has(key)
 
 
 static func _load_reloads() -> void:
@@ -371,6 +375,9 @@ static func _load_reloads() -> void:
 ## of the camera, the others on the gun.
 static func reload_place(node: String, key: String, t: float, empty: bool) -> Transform3D:
 	_load_reloads()
+	if BORROWED.has(key):
+		var from := reload_place(node, BORROWED[key]["clip"], t, empty)
+		return Transform3D(from.basis, from.origin + _borrowed_shift(node, BORROWED[key], t, empty))
 	var clip := RELOAD_CLIPS.find(key + "_empty") if empty and RELOAD_CLIPS.has(key + "_empty") else RELOAD_CLIPS.find(key)
 	var at := (clip * RELOAD_STEPS + clampf(t, 0.0, 1.0) * (RELOAD_STEPS - 1)) / RELOAD_FPS
 	var place := Transform3D.IDENTITY
@@ -382,6 +389,20 @@ static func reload_place(node: String, key: String, t: float, empty: bool) -> Tr
 		elif _reload_moves.track_get_type(i) == Animation.TYPE_ROTATION_3D:
 			place.basis = Basis(_reload_moves.rotation_track_interpolate(i, at))
 	return place
+
+
+## How far `node` is moved on a gun that borrows another's reload: the hand goes from the hand guard to the magazine, then
+## (from empty) to the bolt's handle, and back.
+static func _borrowed_shift(node: String, by: Dictionary, t: float, empty: bool) -> Vector3:
+	match node:
+		"Mag":
+			return by["mag"]
+		"Bolt":
+			return by["bolt"]
+		"HandL":
+			var last: Vector3 = by["handle"] if empty else by["mag"]
+			return _track([[0.0, by["fore"]], [0.12, by["mag"]], [0.66, by["mag"]], [0.76, last], [0.86, last], [0.97, by["fore"]]], t)
+	return Vector3.ZERO
 
 
 ## A mesh of the reloads' model (a pistol's whole magazine, a shotgun shell) on `parent`, hidden.

@@ -5,8 +5,9 @@
 
 [sub_resource type="ShaderMaterial" id="SkyMat"]
 shader = ExtResource("2_sky")
-shader_parameter/haze = Color(0.863, 0.584, 0.388, 1)
-shader_parameter/high = Color(0.416, 0.329, 0.439, 1)
+shader_parameter/haze = Color(0.83, 0.64, 0.52, 1)
+shader_parameter/high = Color(0.42, 0.35, 0.47, 1)
+shader_parameter/scatter = 0.045
 
 [sub_resource type="Sky" id="Sky"]
 sky_material = SubResource("SkyMat")
@@ -36,4 +37,4 @@ sun_transform = Transform3D(-0.866025, -0.137819, 0.480631, 0.000000, 0.961262, 
 sun_color = Color(1.000, 0.671, 0.384, 1)
 sun_energy = 2.2
 cloud_color = Color(1.000, 0.878, 0.769, 1)
-sight_fog_color = Color(0.863, 0.584, 0.388, 1)
+sight_fog_color = Color(0.83, 0.64, 0.52, 1)

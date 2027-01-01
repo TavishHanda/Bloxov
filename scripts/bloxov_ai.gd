@@ -1,7 +1,7 @@
 class_name BloxovAI
 extends PmcAI
 ## Bloxov, the super AI PMC (0.40.60, owner 2026-12-22): in 1 raid in BotNames.BLOXOV_ONE_IN that has AI PMCs he takes one bot's place
-## (RaidWorld.spawn_bots). No better numbers than any other AI PMC (owner): he's just much smarter. scenes/bloxov_ai.tscn has his
+## (RaidWorld.spawn_bots). The best shot of them (0.43.0, HIS_SKILL) and much smarter. scenes/bloxov_ai.tscn has his
 ## gear and loot. He is an AI PMC in every system (kills, quests, XP). Nobody is told he's in the raid (owner): his
 ## black and gold look and his gold name in the kill feed give him away.
 ## What he does differently is all here, as overrides, so ordinary bots stay as they were: he goes toward gunfire,
@@ -33,6 +33,15 @@ func _ready() -> void:
 		return
 	curious = true
 	_taken = MAX_TAKEN   # (pockets full from the start: he leaves the loot in the boxes)
+
+
+## A better shot than any other AI PMC (0.43.0, owner: "the best being bloxov by a longshot"; PmcAI.SKILL). Until then he had the
+## same numbers as the rest (owner, 2026-12-22).
+const HIS_SKILL := {"aim": 1.2, "wait": 0.75, "react": 0.75, "first": 0.9, "shaken": 0.15}
+
+
+func _skill() -> Dictionary:
+	return HIS_SKILL
 
 
 ## Always himself: none of the six characters' looks or traits.
@@ -72,8 +81,8 @@ func pick_look(seed_value: int) -> void:
 
 
 # ---- How he plays -------------------------------------------------------------------------------------------------
-# (owner 2026-12-22: "not give him better stats but instead just make him super smart".) Same health, aim, damage, bursts
-# and heals as any AI PMC. He only knows what he sees and hears. The weaving and the shots at the corner you ducked behind
+# (owner 2026-12-22: "not give him better stats but instead just make him super smart".) Same health, damage and heals
+# as any AI PMC; a better aim since 0.43.0. He only knows what he sees and hears. The weaving and the shots at the corner you ducked behind
 # are the bosses' settings (`weave`, `corner_fire`, `corner_flank`, bloxov_ai.tscn).
 
 ## New cover, new angle: a cover or peek spot he used in the last USED_FOR s counts as taken (within USED_NEAR m).

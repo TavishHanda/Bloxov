@@ -43,7 +43,7 @@ extends Node3D
 @export var shelter := false
 ## Sniper scavs at the start (Scavs 2.0, owner): each on its own perch, picked from the markers with metadata
 ## `perch` (high spots: roofs, the bell tower), preferring perches no player is in sight of. They don't count
-## toward the scav budget.
+## toward the scav budget. A map whose perches are a boss's (the park's Volt) marks its snipers' own with `sniper_spot`.
 @export var snipers := 0
 ## How far a sniper can move around on its perch.
 @export var perch_radius := 3.0
@@ -64,6 +64,10 @@ extends Node3D
 var troops_spawned := 0
 ## The posts still to come: [when, scene, zone name, building].
 var _posts: Array[Array] = []
+## Later arrivals come in near the players instead of in a random zone (0.43.1, owner, Riptide): ArrivalPicker.
+## Zone name -> its places for them (PackedVector3Array).
+@export var arrivals := {}
+var _picker: ArrivalPicker = null
 ## Keys this map's scavs sometimes carry (0.38.7, Riptide's Impound Key): {item id: chance per scav}.
 @export var scav_keys := {}
 
@@ -93,6 +97,8 @@ var _used_perches: Array[Marker3D] = []
 ## With zones: how many of raider_times have come up.
 var _raider_wave := 0
 var snipers_spawned := 0
+## The park's snipers that still keep off some lookouts because of the start guard.
+var _scouts: Array[Scav] = []
 ## The boss of this raid (null if none).
 var boss_spawned: Scav = null
 ## Every boss of this raid (boss_spawned is the first).
@@ -106,12 +112,14 @@ const GUARD_OFFSETS: Array[Vector3] = [Vector3(2.5, 0, 1.5), Vector3(-2.5, 0, 1.
 
 func _ready() -> void:
 	_next_scav = randf_range(scav_interval_min, scav_interval_max)
-	if snipers > 0:
-		_spawn_snipers.call_deferred()
 	if looks.has("scav"):
 		enemy_scene = load(String(looks["scav"])) as PackedScene
 	if looks.has("raider"):
 		raider_scene = load(String(looks["raider"])) as PackedScene
+	if looks.has("sniper"):   # (0.43.1, the park's move about: SniperScout)
+		sniper_scene = load(String(looks["sniper"])) as PackedScene
+	if snipers > 0:
+		_spawn_snipers.call_deferred()
 	for crew: Dictionary in troops:
 		for post: Array in crew["posts"]:
 			_posts.append([float(post[0]), load(String(crew["scene"])), String(crew["zone"]), String(post[1])])
@@ -147,8 +155,8 @@ func _spawn_snipers() -> void:
 	var guard := _start_guard_on()
 	var perches: Array[Marker3D] = []
 	var watched: Array[Marker3D] = []
-	for child in get_children():
-		if child is Marker3D and child.get_meta("perch", false) and not _used_perches.has(child):
+	for child in _sniper_spots():
+		if not _used_perches.has(child):
 			if _perch_sees_player(child as Marker3D, players):
 				watched.append(child as Marker3D)
 			else:
@@ -165,6 +173,10 @@ func _spawn_snipers() -> void:
 		sniper.rotation.y = atan2(-face.x, -face.z)
 		sniper.home_center = perch.global_position
 		sniper.home_radius = perch_radius
+		if sniper is SniperScout:
+			(sniper as SniperScout).take_nest(perch.get_meta("lookouts"), perch.get_meta("ways"), perch.get_meta("rests"))
+			(sniper as SniperScout).barred = _barred(perch, players)
+			_scouts.append(sniper)
 		snipers_spawned += 1
 		_used_perches.append(perch)
 	if snipers_spawned < snipers:
@@ -172,15 +184,38 @@ func _spawn_snipers() -> void:
 		_next_sniper_try = maxf(_next_sniper_try, START_GUARD) if guard else INF
 
 
+## Where this map's snipers go: its `sniper_spot` markers, or with none its perches.
+func _sniper_spots() -> Array[Node]:
+	var own := get_children().filter(func(c: Node) -> bool: return c is Marker3D and c.has_meta("sniper_spot"))
+	return own if not own.is_empty() else get_children().filter(
+		func(c: Node) -> bool: return c is Marker3D and c.get_meta("perch", false))
+
+
+## The lookouts of a park sniper's place (SniperScout) that see a player, or a start while the start guard is on.
+func _barred(place: Marker3D, players: Array[Node]) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for spot: Vector3 in place.get_meta("lookouts"):
+		if _spot_sees_player(spot, players):
+			out.append(spot)
+	return out
+
+
+## (A place with lookouts of its own only waits when hardly any of them are out of sight of the starts.)
 func _perch_sees_player(perch: Marker3D, players: Array[Node]) -> bool:
+	if perch.has_meta("lookouts"):
+		return (perch.get_meta("lookouts") as PackedVector3Array).size() - _barred(perch, players).size() < 2
+	return _spot_sees_player(perch.global_position, players)
+
+
+func _spot_sees_player(from: Vector3, players: Array[Node]) -> bool:
 	var space := get_world_3d().direct_space_state
 	var spots := _starts()
 	for player in players:
 		if player is Node3D:
 			spots.append((player as Node3D).global_position)
 	for spot in spots:
-		if perch.global_position.distance_to(spot) < 120.0:
-			var query := PhysicsRayQueryParameters3D.create(perch.global_position + Vector3(0, 1.6, 0),
+		if from.distance_to(spot) < 120.0:
+			var query := PhysicsRayQueryParameters3D.create(from + Vector3(0, 1.6, 0),
 				spot + Vector3(0, 1.4, 0), 1)
 			if space.intersect_ray(query).is_empty():
 				return true
@@ -299,8 +334,8 @@ func _note_death(the_boss: Scav, b: Dictionary) -> void:
 
 ## A boss who lives on the map's perches (0.40.21, the park's Volt, owner OK'd): he starts on the highest one no
 ## loading player is in sight of (his home), his guards go to the ground below it, and he takes it from there
-## (Volt.take_perches, with the map's "volt_spot" markers: his patrol on the Drop Tower, 0.40.21). Snipers never
-## share the map with him (its "snipers" is 0).
+## (Volt.take_perches, with the map's "volt_spot" markers: his patrol on the Drop Tower, 0.40.21). The park's
+## sniper scavs have spots of their own (`sniper_spot`), never one of his.
 func _spawn_perch_boss(b: Dictionary) -> void:
 	var perches: Array[Marker3D] = []
 	for child in get_children():
@@ -403,6 +438,11 @@ func tick(delta: float) -> void:
 	_elapsed += delta
 	# (0.39.34: snipers and bosses held back at the start come in once the guard is over)
 	if not _start_guard_on():
+		if _elapsed >= START_GUARD:   # (offline too: nobody's shot in their first minute from a place they start in view of)
+			for scout in _scouts:
+				if is_instance_valid(scout):
+					(scout as SniperScout).barred.clear()
+			_scouts.clear()
 		if snipers_spawned < snipers and _elapsed >= _next_sniper_try:
 			_spawn_snipers()
 			_next_sniper_try = _elapsed + 10.0
@@ -416,6 +456,9 @@ func tick(delta: float) -> void:
 		return
 	if not _posts.is_empty():
 		_send_troops()
+	if not arrivals.is_empty():
+		_send_arrivals()
+		return
 	# (0.40.28: a spawn with no safe spot looks again in a few seconds, not every frame, and a Raider still waiting
 	# for a spot no longer holds up the scavs' arrivals.)
 	if zones.is_empty():
@@ -443,6 +486,36 @@ func tick(delta: float) -> void:
 			_next_scav = _elapsed + RETRY_WAIT
 
 
+## Later arrivals near the players (`arrivals`): one at a time, each once ArrivalPicker has a
+## place for it. None while the start guard is on.
+func _send_arrivals() -> void:
+	if _picker == null:
+		_picker = ArrivalPicker.new(self)
+	_picker.note(_elapsed)
+	var wave_due := _raider_wave < raider_times.size() and raiders_spawned < raider_budget and _elapsed >= raider_times[_raider_wave]
+	var scav_due := scavs_spawned < scav_budget and _elapsed >= _next_scav
+	if not (wave_due or scav_due) or _start_guard_on() or _elapsed < _next_look:
+		return
+	if not _picker.looking():   # (both due: turn about, so a Raider waiting for a place doesn't hold up the scavs)
+		_raider_turn = wave_due and (not scav_due or not _raider_turn)
+	var place := _picker.step("raiders" if _raider_turn else "scavs", _elapsed)
+	if place.is_empty():
+		if not _picker.looking():
+			_next_look = _elapsed + LOOK_WAIT
+		return
+	_place(raider_scene if _raider_turn else enemy_scene, place[1], place[0])
+	if _raider_turn:
+		_raider_wave += 1
+	else:
+		_next_scav = _elapsed + randf_range(scav_interval_min, scav_interval_max)
+
+
+## With `arrivals`: seconds between two searches when the last found nothing.
+const LOOK_WAIT := 2.0
+var _raider_turn := false
+var _next_look := 0.0
+
+
 ## A spawn that found no safe spot tries again this many seconds later (0.40.28).
 const RETRY_WAIT := 5.0
 var _next_raider_try := 0.0
@@ -458,17 +531,21 @@ func _pull(zone: Dictionary) -> float:
 	return float(zone.get("trickle", 0.0)) / (1.0 + float(_sent.get(String(zone.get("name", "")), 0)))
 
 
+## Do later arrivals of `kind` come in at `zone`?
+func _gets(zone: Dictionary, kind: String) -> bool:
+	return int(zone.get(kind, 0)) > 0 or bool(zone.get("later_" + kind, false))
+
+
 ## A zone for a later arrival, picked by "trickle" weight (_pull) among zones that start with that kind of AI (or have "later_" +
 ## kind: the park's Hub, whose scav at the start went to The Works).
 func _trickle_zone(kind: String) -> Dictionary:
 	var total := 0.0
-	var gets := func(zone: Dictionary) -> bool: return int(zone.get(kind, 0)) > 0 or bool(zone.get("later_" + kind, false))
 	for zone: Dictionary in zones:
-		if gets.call(zone):
+		if _gets(zone, kind):
 			total += _pull(zone)
 	var roll := randf() * total
 	for zone in zones:
-		if gets.call(zone) and float(zone.get("trickle", 0.0)) > 0.0:
+		if _gets(zone, kind) and float(zone.get("trickle", 0.0)) > 0.0:
 			roll -= _pull(zone)
 			if roll <= 0.0:
 				return zone
@@ -484,7 +561,8 @@ func _spawn(scene: PackedScene, zone: Dictionary = {}, duo := true, building := 
 	var zone_name := String(zone.get("name", ""))
 	var candidates: Array[Marker3D] = []
 	for child in get_children():
-		if not child is Marker3D or child.get_meta("perch", false) or child.get_meta("boss_start", false) or child.has_meta("volt_guard"):
+		if not child is Marker3D or child.get_meta("perch", false) or child.get_meta("boss_start", false) or child.has_meta("volt_guard") \
+				or child.has_meta("sniper_spot"):
 			continue
 		if building != "" and String(child.get_meta("building", "")) != building:
 			continue
@@ -519,6 +597,13 @@ func _spawn(scene: PackedScene, zone: Dictionary = {}, duo := true, building := 
 	var spot := picked.global_position
 	if free.is_empty():
 		spot = clear_spot_near(spot, Vector3(randf_range(-2.0, 2.0), 0, randf_range(-2.0, 2.0)))
+	_place(scene, zone, spot, duo, String(picked.get_meta("building", "")))
+	return true
+
+
+## Puts one enemy at `spot` in `zone` (in `building`, if it's in one), and maybe a Raider's partner (see _spawn).
+func _place(scene: PackedScene, zone: Dictionary, spot: Vector3, duo := true, building := "") -> void:
+	var zone_name := String(zone.get("name", ""))
 	var enemy := scene.instantiate() as Scav
 	get_parent().add_child(enemy)
 	enemy.global_position = on_floor(spot)
@@ -533,8 +618,8 @@ func _spawn(scene: PackedScene, zone: Dictionary = {}, duo := true, building := 
 		enemy.home_height = float(zone.get("height", 0.0))
 		enemy.home_avoid = zone.get("avoid", [])
 		enemy.home_edge = float(zone.get("edge", 0.0))
-	if picked.has_meta("building"):
-		enemy.indoor_rooms = building_rooms(String(picked.get_meta("building")))
+	if building != "":
+		enemy.indoor_rooms = building_rooms(building)
 	if shelter:
 		enemy.shelter = true
 		enemy.shelter_buildings = zone_buildings(zone_name)
@@ -562,7 +647,6 @@ func _spawn(scene: PackedScene, zone: Dictionary = {}, duo := true, building := 
 		for id in scav_keys:
 			if randf() < float(scav_keys[id]):
 				enemy.extra_drops = enemy.extra_drops + PackedStringArray([id])
-	return true
 
 
 ## Enemies come in at least this far (m) from every other one when a spot allows it (0.41.105, owner: they were "always
@@ -745,14 +829,19 @@ func _living_bots() -> Array[Node]:
 
 
 func _clear_of_bots(marker: Marker3D, bots: Array[Node]) -> bool:
+	for node in bots:
+		if marker.global_position.distance_to((node as Scav).global_position) < BOT_CLEAR:
+			return false
+	return _out_of_bots_sight(marker.global_position, bots)
+
+
+func _out_of_bots_sight(at: Vector3, bots: Array[Node]) -> bool:
 	var space := get_world_3d().direct_space_state
 	for node in bots:
 		var bot := node as Scav
-		var d := marker.global_position.distance_to(bot.global_position)
-		if d < BOT_CLEAR:
-			return false
+		var d := at.distance_to(bot.global_position)
 		if d < bot.sight_range + 20.0:
 			var eyes := bot.global_position + Vector3(0, 1.65, 0)
-			if space.intersect_ray(PhysicsRayQueryParameters3D.create(eyes, marker.global_position + Vector3(0, 1.4, 0), 1)).is_empty():
+			if space.intersect_ray(PhysicsRayQueryParameters3D.create(eyes, at + Vector3(0, 1.4, 0), 1)).is_empty():
 				return false
 	return true

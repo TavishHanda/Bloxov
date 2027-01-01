@@ -17,6 +17,7 @@ const TREE_STEP_USEC := 500000
 static var _path := ""
 static var _map: PackedScene
 static var _raid: PackedScene
+static var _far: Resource   # (0.43.0: Frontlines' far side in joined pieces)
 static var _shapes := []
 static var _shaped := false
 ## A prepare() is running.
@@ -55,6 +56,9 @@ static func prepare(tree: SceneTree, path: String, progress := Callable()) -> vo
 	if _raid == null:
 		_raid = load(RAID_SCENE) as PackedScene
 		await _step(tree, progress, 0.6)
+	if _far == null and path == RaidMap.FRONTLINES and ResourceLoader.exists(FarSquares.FILE):
+		_far = load(FarSquares.FILE)
+		await _step(tree, progress, 0.65)
 	if not _shaped:
 		_shapes = BoxMap.prebuild(_map) if _map != null else []
 		_shaped = true
@@ -82,6 +86,8 @@ static func prepare_now(path: String) -> void:
 	_path = path
 	_map = load(path) as PackedScene
 	_raid = load(RAID_SCENE) as PackedScene
+	if path == RaidMap.FRONTLINES and ResourceLoader.exists(FarSquares.FILE):
+		_far = load(FarSquares.FILE)
 	_shapes = BoxMap.prebuild(_map) if _map != null else []
 	_shaped = true
 
@@ -102,6 +108,7 @@ static func release() -> void:
 	_path = ""
 	_map = null
 	_raid = null
+	_far = null
 	BoxMap.let_go(_shapes)
 	_shapes = []
 	_shaped = false

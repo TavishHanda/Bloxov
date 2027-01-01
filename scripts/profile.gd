@@ -79,8 +79,8 @@ static var look: Dictionary = Operators.clean({})
 ## Your corner of the hideout (lively hideout): spot -> picked option, see Decor. Account-wide like the look.
 static var decor: Dictionary = {}
 ## The new-player tutorial (0.24.0, see Tutorial): {"step": hideout walk step (TUTORIAL_DONE = finished or skipped),
-## "tips": raid tips on, "seen": the raid tips already shown}. (Checked here, not in Tutorial: the Net autoload
-## reaches this script, and Tutorial's would pull in the player's.)
+## "tips": tips on (Tips), "seen": the ones that are over, "shown": tip -> times it came up, "unsettled": _settle_tips}.
+## (Checked here, not in Tutorial: the Net autoload reaches this script, and Tutorial's would pull in the player's.)
 const TUTORIAL_DONE := 99
 static var tutorial: Dictionary = fresh_tutorial()
 static var _loaded := false
@@ -220,24 +220,58 @@ static func _apply(data: Dictionary) -> void:
 	decor = Decor.clean(data.get("decor"))
 	# (a save from before the tutorial: anyone who has played already skips it, owner)
 	tutorial = clean_tutorial(data.get("tutorial"), not has_played())
+	_settle_tips(UNSETTLED_BOTH, UNSETTLED_ONLINE)
 
 
-## A new profile's tutorial: not started, raid tips on.
+## A new profile's tutorial: not started, tips on.
 static func fresh_tutorial() -> Dictionary:
-	return {"step": 0, "tips": true, "seen": []}
+	return {"step": 0, "tips": true, "seen": [], "shown": {}}
+
+
+## Who gets the tips (Tips): until they grew from 11 to a whole set, every save had them on unless they were switched
+## off, and once those 11 had shown that meant nothing. So the first time such a save is loaded, and the first time its
+## PvP stash is, someone with more than TIPS_MAX_RAIDS raids has them switched off. Anyone newer keeps them, off stays
+## off, and from then on only the switch decides.
+const TIPS_MAX_RAIDS := 10
+const UNSETTLED_BOTH := 2
+const UNSETTLED_ONLINE := 1
+
+
+## If the save is still waiting to be settled at `stage` (its raids are the ones in `stats` now), does that, and leaves
+## `next` still to do (0 = nothing).
+static func _settle_tips(stage: int, next: int) -> void:
+	var waiting := int(tutorial.get("unsettled", 0))
+	if waiting != stage:
+		return
+	if int(stats["raids"]) > TIPS_MAX_RAIDS:
+		tutorial["tips"] = false
+		next = 0
+	if next == 0:
+		tutorial.erase("unsettled")
+	else:
+		tutorial["unsettled"] = next
 
 
 ## A saved tutorial, checked. Missing (a save from before 0.24.0): `new_player` says whether to give it.
 static func clean_tutorial(saved, new_player: bool) -> Dictionary:
 	if not saved is Dictionary:
-		return fresh_tutorial() if new_player else {"step": TUTORIAL_DONE, "tips": false, "seen": []}
+		return fresh_tutorial() if new_player else {"step": TUTORIAL_DONE, "tips": false, "seen": [], "shown": {}}
 	var step = saved.get("step")
 	var seen: Array = []
 	for id in _array(saved.get("seen")):
 		if id is String and not seen.has(id):
 			seen.append(id)
-	return {"step": clampi(int(step), 0, TUTORIAL_DONE) if _is_number(step) else TUTORIAL_DONE,
-		"tips": saved.get("tips") == true, "seen": seen}
+	var out := {"step": clampi(int(step), 0, TUTORIAL_DONE) if _is_number(step) else TUTORIAL_DONE,
+		"tips": saved.get("tips") == true, "seen": seen, "shown": {}}
+	if saved.get("shown") is Dictionary:
+		for id in saved["shown"]:
+			if id is String and _is_number(saved["shown"][id]):
+				out["shown"][id] = maxi(int(saved["shown"][id]), 0)
+		if _is_number(saved.get("unsettled")):
+			out["unsettled"] = int(saved["unsettled"])
+	else:
+		out["unsettled"] = UNSETTLED_BOTH   # (saved before there was a count: _settle_tips)
+	return out
 
 
 ## Any sign of having played: a raid, money earned or spent, something in the stash, a quest or a trader level.
@@ -395,6 +429,7 @@ static func use_online(data: Dictionary) -> void:
 	look = keep_look
 	decor = keep_decor
 	tutorial = keep_tutorial
+	_settle_tips(UNSETTLED_ONLINE, 0)
 
 
 ## Back to the PvE stash: the solo profile as it was saved, with today's look and tutorial.
