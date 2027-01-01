@@ -106,7 +106,9 @@ func _row(entry: Array) -> Control:
 	row.custom_minimum_size.y = ROW_HEIGHT if single else ROW_HEIGHT * 1.4
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if single:
-		row.add_child(UiKit.item_picture(key, Vector2(44, ROW_HEIGHT)))
+		var picture := UiKit.item_picture(key, Vector2(44, ROW_HEIGHT))
+		picture.add_child(RarityMark.node(rarity_of(key), CORNER_BOTTOM_LEFT, 0.0, 1.0))
+		row.add_child(picture)
 	var label := UiKit.note(str(entry[0]) if single else key.capitalize(), color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER

@@ -372,6 +372,8 @@ func refresh() -> void:
 		pic.offset_right = -3
 		pic.offset_bottom = -5
 		b.add_child(pic)
+		if not shop_item.is_empty():
+			b.add_child(RarityMark.node(str(shop_item["rarity"]), CORNER_TOP_RIGHT, 4.0))
 		if locked:
 			var lock := PixelIcons.rect("lock", 2)
 			lock.position = Vector2(4, 4)

@@ -4253,6 +4253,11 @@ func _section_hideout_world() -> void:
 	await process_frame
 	_check(shop.visible and shop.trader == "guns" and shop._name.text == "PONTA" and shop._cards.get_child_count() >= 8,
 		"walking up to a trader opens their own screen, stock as cards (%d)" % shop._cards.get_child_count())
+	# Rarity without colour (colour-blind players): every item on sale carries its mark, and every rarity has one.
+	var marked := shop._cards.find_children("RarityMark", "Control", true, false).size()
+	var ranked := ItemDB.ITEMS.values().all(func(item: Dictionary) -> bool: return item["rarity"] in RarityMark.RANKS) \
+		and WalletRules.RARITY.keys().all(func(r: String) -> bool: return r in RarityMark.RANKS)
+	_check(ranked and marked == Traders.stock("guns").size(), "every rarity has a mark, and each card for sale shows one (%d)" % marked)
 	var money_before := Profile.money
 	Profile.money = 1000000
 	var stash_count: int = Profile.stash.stacks.size()

@@ -74,6 +74,7 @@ func _build_tile(id: String) -> Control:
 	tile.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tile.add_theme_stylebox_override("panel", UiKit.box(UiKit.PANEL_DARK, ItemDB.color(id).darkened(0.45), 2, 4))
 	tile.add_child(UiKit.glow(ItemDB.color(id), 0.2, Vector2(0.5, 0.3)))
+	tile.add_child(RarityMark.node(RarityMark.of_item(id)))
 	var body := UiKit.margin(tile, 8)
 	body.add_theme_constant_override("separation", 4)
 	var picture := UiKit.item_picture(id, Vector2(0, 70))
