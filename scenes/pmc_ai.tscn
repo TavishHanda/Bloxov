@@ -26,6 +26,7 @@ script = ExtResource("1_scav")
 keeps_off_stairs = true
 faction = &"pmc"
 hit_style = 3
+holds_aim = true
 loner = true
 uses_fight_budget = false
 move_speed = 3.6

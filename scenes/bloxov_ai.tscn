@@ -7,6 +7,7 @@
 script = ExtResource("2_script")
 faction = &"pmc"
 hit_style = 3
+holds_aim = true
 loner = true
 uses_fight_budget = false
 move_speed = 3.6

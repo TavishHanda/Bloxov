@@ -150,6 +150,11 @@ func _physics_process(delta: float) -> void:
 		if _can_see and not had_eyes and state == State.ENGAGE and _blind_time > reacquire_grace:
 			_prep_left = _reaction_for(dist)
 			_snap_shot = true
+			if _aim_was_held():
+				_prep_left = minf(_prep_left, HELD_REACTION)
+				_fire_timer = minf(_fire_timer, HELD_REACTION)
+	if _can_see and holds_aim:
+		_note_corner()
 	_blind_time = 0.0 if _can_see else _blind_time + delta
 	_unseen_time = 0.0 if _can_see else _unseen_time + delta
 
