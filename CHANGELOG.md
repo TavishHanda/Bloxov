@@ -7,6 +7,25 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.43.7 (Clear signal)
+The owner (2026-12-28): "when the ping shows and it goes to weak connection it also causes an insane fps lag drop", "on online can you make sure
+damage numbers show consistently", and (2026-12-27) the queue and its timer at the top left of the hideout. No net version change (old games still work).
+
+**Online lag:** a real browser was played over a connection slowed down and cut off on purpose, on 0.42.5 and today's version.
+- **What 0.43.1 had fixed already:** on a slow connection 0.42.5 fell 12 to 14 seconds behind the raid and threw updates away.
+- **After a hiccup, the shots of a whole fight came in at once** and were all drawn and played in one frame. Now at most 6 a frame; the rest are over already.
+- **"Weak connection" no longer shows for a low FPS.** Everything from the server is read once a frame, so a slow game looked like a slow
+  connection: that warning came on with a perfect one, for the first seconds of a raid too.
+
+**Damage numbers online:** every hit shows one now. They went missing when:
+- shots arrived in a bunch after a hiccup: only the first four counted (the others did no damage either). Up to a second of fire counts now;
+- updates were late, so you aimed at where someone had stood and the server checked where they were by then;
+- the player you hit had a slow connection or had dropped out: after 0.4 s the server's own number shows;
+- your game froze for a moment just as the number came up.
+
+**In the queue, the hideout's top left corner says so:** IN QUEUE with the time, how many players are in it and the map (IN LINE and how many
+are ahead of you when every raid is full). The menu's top bar says it too.
+
 ## 0.43.6 (Real company)
 The owner (2026-12-27): "make sure that AI PMC are [programmed] to fight like the real players", then picked all five changes below, and "Do the AI
 like lean, crouch, prone ... that type of behavior needs to be done." AI PMCs only: scavs, Raiders and bosses are as they were. **Net version 84**
