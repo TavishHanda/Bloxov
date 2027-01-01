@@ -6760,7 +6760,7 @@ func _section_settings() -> void:
 	_check(sun.shadow_enabled and is_equal_approx(sun.directional_shadow_max_distance, 60.0) and
 		is_equal_approx(root.scaling_3d_scale, 1.0) and is_equal_approx(FarView.distance(), FarView.FROM),
 		"HIGH graphics: shadows to 60 m, full render scale, far meshes from %d m" % FarView.FROM)
-	# (0.43.9) The raid's glow is off on LOW; the computer version's extras (smooth edges, full models further out) are HIGH only.
+	# (0.43.10) The raid's glow is off on LOW; the computer version's extras (smooth edges, full models further out) are HIGH only.
 	var raid_env := (main.get_node("WorldEnvironment") as WorldEnvironment).environment
 	var high := [raid_env.glow_enabled, root.msaa_3d, root.mesh_lod_threshold]
 	GameSettings.set_graphics(GameSettings.MEDIUM)
@@ -18689,7 +18689,7 @@ func _section_look() -> void:
 	var sun := main.get_node("Sun") as DirectionalLight3D
 	_check(current != null and world.environment == current.environment and is_equal_approx(sun.light_energy,
 		current.sun_energy), "the raid uses the current look (%s)" % Look.current)
-	# (0.43.9) every map's look gives its own light, uses the whole brightness, and the hideout stays out of the raids' indoor light
+	# (0.43.10) every map's look gives its own light, uses the whole brightness, and the hideout stays out of the raids' indoor light
 	for file: String in ["sunset", "sunset_park", "storm_blue"]:
 		var look := load("res://assets/looks/%s.tres" % file) as Look
 		var sky := look.environment.sky.sky_material as ShaderMaterial

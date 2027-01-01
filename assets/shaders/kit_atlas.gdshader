@@ -16,7 +16,7 @@ const float ATLAS_PX = 1024.0;
 const vec2 INSIDE_SCALE = vec2((CELL_PX - 1.0) / ATLAS_PX, (CELL_PX - 1.0) / ATLAS_PX);
 const vec2 INSIDE_OFFSET = vec2(0.5 / ATLAS_PX, 0.5 / ATLAS_PX);
 
-// (0.43.9, the owner's "Golden" look) Set per material, as each map has its own sheet; the hideout's stays at these, which change nothing.
+// (0.43.10, the owner's "Golden" look) Set per material, as each map has its own sheet; the hideout's stays at these, which change nothing.
 uniform vec3 indoor = vec3(1.0);        // times the light where the bake sees no sky: lamplit rooms
 uniform float deeper = 1.0;             // how dark the baked corners are (1 = as baked)
 uniform vec4 lamps[3];                  // textures that shine: their cell (x, y in the 16 x 16) and how bright
@@ -48,7 +48,7 @@ void fragment() {
 	METALLIC = 0.0;
 	// (0.42.0) Baked lamp glow: warm light on top of the ambient, 1 - alpha of it (0 everywhere a model has no lamps).
 	EMISSION = texel.rgb * vec3(1.0, 0.76, 0.48) * ((1.0 - COLOR.a) * 2.0) + texel.rgb * lit;
-	// (0.43.9) Wet with rain: darker, with a sheen of the sky at a low angle, most of it in the puddles.
+	// (0.43.10) Wet with rain: darker, with a sheen of the sky at a low angle, most of it in the puddles.
 	if (wet > 0.0) {
 		float w = wet * step(WET_FROM, world.y) * smoothstep(0.7, 0.95, up) * (1.0 - in_room);
 		float puddle = smoothstep(0.35, 0.65, 0.5 + 0.25 * sin(world.x * 0.9 + sin(world.z * 0.7) * 1.7)

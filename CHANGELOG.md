@@ -7,7 +7,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.43.9 (Golden hour)
+## 0.43.10 (Golden hour)
 The owner (2026-12-27): "make the graphics look a lot nicer with the most minimal changes", light on the browser, "maybe these could be like Steam
 only things", and the same gameplay for both. They picked look C, "Golden, plus Steam extras", from pictures. No net version change (looks only).
 
@@ -24,6 +24,17 @@ only things", and the same gameplay for both. They picked look C, "Golden, plus 
 
 **Steam and the computer versions, on High only:** smooth edges (4x), softer sun shadows, and full models further out. Nobody sees more than a
 browser player does. Medium and Low leave them out.
+
+## 0.43.9 (Stern workshop)
+Web and Steam. **Net version 86** (walls and floors moved, so the server and the game must agree about them).
+- **Riptide's back area is a new two-level workshop** (owner: "this back part of riptide with this wall and just whole area is
+  so fucking awkward", then picked layout A of two). The long wall that ended in the open is gone. A gallery runs 4 m over
+  the floor down the port side, with the foreman's office at its end; a bridge crosses to the tower stairs (a new door on their
+  half landing) and on to the roof of a paint store on the starboard side.
+- **Ways up:** a stair aft, two ladders and the tower stairs. **Ways in:** the same four as before.
+- The floor has low cover and a landmark: the ship's spare propeller under an overhead crane, which also breaks the straight
+  view from the cargo hold's door to the stern ramp.
+- The same two loot boxes: one moved up into the office. Same enemies; the ones that come in later can also come in up there.
 
 ## 0.43.8 (Nowhere door)
 The owner (2026-12-29): "This door here makes absoltuely no sense its blocked by a building". **Net version 85** (the Park's walls changed):

@@ -112,6 +112,9 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
 - What the rooms inside the ship are furnished with (0.43.5) is `LAB_LIFE` and `BELOW_LIFE` in `gen_riptide.py`, drawn by
   `art_source/scripts/riptide_life.py` (`KINDS`; `lab_decor()` is the part that is looks only). A console is drawn facing
   +z: use kind `console_n` for one whose chair is on its -z side.
+- The stern workshop (0.43.9) is `stern_shop()` in `gen_riptide.py`: the floor at HULL_A, the gallery, bridge and paint store
+  roof at y 0, their rails in `STERN_EDGES` (drawn with the ship's other rails, in `south_port`). The crane is looks only
+  (`riptide_life.stern_crane`). After moving walls or furniture on the ship, re-run `tools/arrival_spots.gd`.
 - The Leviathan's outline (0.36.17): `BOW_LINE` / `STERN_LINE` in `gen_riptide.py` (the bow narrows from z -93.5 to a
   2.8 m stem, the stern's corners round off at r 5). The plate there is yawed boxes (kind `hull_curve`), the decks
   `hull_slab` strips (kind `deck_curve`); `make_riptide.py` draws both smooth along the line. The sea's surface in the
@@ -145,7 +148,7 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
 - Lamps that must light a room well (0.42.1, the Drop Tower's, `make_park_drop_tower.py`): the baked vertex colour alone can't go
   past the ambient light. `after_bake()` writes a warm glow in the colour's alpha (1 - glow), which `kit_atlas.gdshader` adds
   as emission. No real lights.
-- The light of every raid (0.43.9 "Golden", owner): each map's look gives its own ambient light (`assets/looks/sky_light.gdshaderinc`, colours
+- The light of every raid (0.43.10 "Golden", owner): each map's look gives its own ambient light (`assets/looks/sky_light.gdshaderinc`, colours
   in the look's `.tres`). Rooms are warmed, lamp textures shine (`lamps` = their cell in the sheet, a new lamp texture needs adding) and
   Riptide's floors are wet in `assets/materials/{kit,riptide,park}_atlas.tres`. The hideout has its own, `hideout_atlas.tres`, without them.
 - `way_down()` is a stair's halfway door: a railed landing and a ladder to the ground.

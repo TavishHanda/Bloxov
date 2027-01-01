@@ -19,7 +19,7 @@ from make_riptide import cyl, flat, mat, t_item, t_part
 OX = 48.0
 LAB1, LAB2 = -12.25, -18.25
 KINDS = ("pod_cart", "rov", "dive_rack", "map_table", "gurney", "gurney_down", "bio_bin", "fume_hood", "xray", "cart", "cooler",
-         "whiteboard", "tank_lid", "barricade", "console_n", "shaft", "windlass", "chain", "boiler", "filter")
+         "whiteboard", "tank_lid", "barricade", "console_n", "shaft", "windlass", "chain", "boiler", "filter", "thruster")
 
 
 # ------------------------------------------------------------------------------------------------ pictures
@@ -109,6 +109,25 @@ def turned(m, row, draw):
     for k in range(s0, len(b.solids)):
         c, s, yaw, pitch = b.solids[k]
         b.solids[k] = ((2 * cx - c[0], c[1], 2 * cz - c[2]), s, yaw, -pitch)
+
+
+def blade(m, hub, r, thick, t):
+    """A propeller blade in the x-y plane out from `hub` at angle t: narrow at the root, broad, round at the tip, one edge
+    forward of the other."""
+    ux, uy, vx, vy = math.cos(t), math.sin(t), -math.sin(t), math.cos(t)
+    # (how far out, half its width)
+    span = [(0.42, 0.24), (r * 0.5, 0.5), (r * 0.78, 0.6), (r * 0.94, 0.42), (r, 0.16)]
+    def at(a, w, e):
+        return (hub[0] + ux * a + vx * w, hub[1] + uy * a + vy * w, hub[2] + w * 0.45 + e * thick / 2)
+    for (a0, w0), (a1, w1) in zip(span, span[1:]):
+        for e in (-1, 1):
+            q = [at(a0, -w0, e), at(a1, -w1, e), at(a1, w1, e), at(a0, w0, e)]
+            m.b.poly(q if e > 0 else q[::-1], (0, 0, e), "rip_bright", R.uv_world())
+        for w in (-1, 1):
+            q = [at(a0, w * w0, -1), at(a1, w * w1, -1), at(a1, w * w1, 1), at(a0, w * w0, 1)]
+            m.b.poly(q if w < 0 else q[::-1], (vx * w, vy * w, 0), "rip_iron", R.uv_world())
+    a, w = span[-1]
+    m.b.poly([at(a, -w, -1), at(a, w, -1), at(a, w, 1), at(a, -w, 1)], (ux, uy, 0), "rip_iron", R.uv_world())
 
 
 def prop(m, row):
@@ -308,6 +327,16 @@ def prop(m, row):
             tube(a, 0.0, mid, r + 0.05, 0.4, "rip_machine", "rip_iron", sides=14)
         for a in (-L / 2 + 0.08, L / 2 - 0.08):
             tube(a, 0.0, mid, r + 0.055, 0.16, "rip_iron", sides=14)
+    elif kind == "thruster":                 # the spare propeller on its cradle, blades and boss facing down the ship
+        mid = 0.35 + (s[1] - 0.35) / 2
+        r = (s[1] - 0.35) / 2
+        for e in (-1, 1):
+            part(e * (L / 2 - 0.5) - 0.3, e * (L / 2 - 0.5) + 0.3, -W / 2, W / 2, 0.0, 0.9, "rip_yellow")
+        part(-L / 2, L / 2, -W / 2 + 0.2, W / 2 - 0.2, 0.0, 0.35, "rip_iron")
+        tube(0.0, 0.0, mid, 0.5, W - 0.5, "rip_bright", "rip_iron", axis="across", sides=12)
+        for k in range(4):                   # four broad blades, each turned a little into the next
+            blade(m, (cx, y0 + mid, cz), r, 0.14, math.radians(45 + 90 * k))
+        tube(0.0, W / 2 - 0.2, mid, 0.3, 0.4, "rip_iron", axis="across", sides=10)
     elif kind == "windlass":                 # the anchors' winch: two drums of chain, the motor between them
         part(-L / 2, L / 2, -W / 2, W / 2, 0.0, 0.18, "rip_iron")
         r = min(W / 2, (s[1] - 0.18) / 2) - 0.02
@@ -487,3 +516,16 @@ def lab_decor(m):
             ("x", -10.15, -1, 44.3, LAB2 + 1.8, 2.2, "p_leak"), ("z", 65.75, -1, -37.0, LAB1 + 1.3, 2.0, "board"),
             ("x", -56.15, -1, 53.0, LAB2 + 1.7, 2.4, "p_gloves"), ("z", 37.15, 1, 4.6, LAB2 + 1.7, 2.2, "p_evac")):
         on(axis, at, n, mid, y, w, name)
+
+
+def stern_crane(m, x0, x1, z0, z1, at_x, at_z, top, hook):
+    """The stern workshop's overhead crane (looks only, over everyone's heads): two rails along the ship, the yellow
+    bridge between them, its trolley and the chain down to `hook`."""
+    t_item(m)
+    for x in (x0, x1):
+        t_part(m, x - 0.12, top - 0.45, z0, x + 0.12, top - 0.05, z1, "rip_iron")
+    for dz in (-0.45, 0.45):
+        t_part(m, x0, top - 0.8, at_z + dz - 0.14, x1, top - 0.35, at_z + dz + 0.14, "rip_yellow")
+    t_part(m, at_x - 0.55, top - 1.15, at_z - 0.6, at_x + 0.55, top - 0.8, at_z + 0.6, "rip_red")
+    cyl(m.b, (at_x, (top - 1.15 + hook) / 2, at_z), 0.05, top - 1.15 - hook, "rip_iron", "rip_iron", axis="y", sides=6)
+    m.b.group = None
