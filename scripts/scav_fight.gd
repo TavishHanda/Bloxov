@@ -311,6 +311,9 @@ func _fight(delta: float, sees: bool, to_target: Vector3, dist: float) -> Vector
 					return Vector3.ZERO
 				return _wait_for_target(delta)
 			# Lost sight: go to where it last saw you (it doesn't know where you went), then search.
+			if _holding_aim():
+				_face(_flat(_corner_at - global_position), delta)
+				return Vector3.ZERO
 			if _arrived(_last_seen) or _lost_sight_time > give_up_time:
 				_set_state(State.SEARCH)
 				_start_hunt()
@@ -1267,6 +1270,40 @@ func _fight_instead(sees: bool, dist: float) -> bool:
 	if _move_seen_from > shoot_range:
 		return true
 	return dist < close_fight_range and _flat(_target.global_position - _move_target_from).length() > 3.0
+
+
+# --- Holding a corner (`holds_aim`, 0.43.10) ---
+
+const HOLD_AIM := 1.0
+## A person's reaction to something they're already aiming at.
+const HELD_REACTION := 0.2
+## Back out within CORNER_NEAR m of where you went out of sight, with it still standing within HELD_STEP m of where it was
+## then and aimed that way (within about 25 degrees): it was waiting for that.
+const CORNER_NEAR := 3.0
+const HELD_STEP := 1.5
+const HELD_AIM_COS := 0.9
+## Where it last saw a player, and where it stood then (INF: nobody yet, or it's an AI).
+var _corner_at := Vector3.INF
+var _corner_from := Vector3.INF
+
+
+func _note_corner() -> void:
+	_corner_at = _target.global_position if is_instance_valid(_target) and not _target is Scav else Vector3.INF
+	_corner_from = global_position
+
+
+## Just lost a player in range: it waits for them there before it goes after them.
+func _holding_aim() -> bool:
+	return (holds_aim and _corner_at != Vector3.INF and _blind_time < HOLD_AIM
+		and _flat(_corner_at - global_position).length() <= shoot_range)
+
+
+## They came back out just where it was aiming.
+func _aim_was_held() -> bool:
+	if not holds_aim or _corner_at == Vector3.INF or not is_instance_valid(_target) or _target is Scav:
+		return false
+	return (_target.global_position.distance_to(_corner_at) < CORNER_NEAR and global_position.distance_to(_corner_from) < HELD_STEP
+		and _flat(-global_basis.z).normalized().dot(_flat(_target.global_position - global_position).normalized()) > HELD_AIM_COS)
 
 
 ## No shot right now: drop the burst and re-aim when a shot comes back.

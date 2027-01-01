@@ -99,6 +99,12 @@ enum State { IDLE, ALERT, ENGAGE, DEAD, INVESTIGATE, SEARCH }
 @export var reaction_range := 45.0
 ## The first shot after a fresh sighting is a snap shot: it lands this share as often (1 = no penalty).
 @export var first_shot_accuracy_mult := 0.7
+## Jiggle peeking (0.43.10, owner 2026-12-31: "the AI's have trouble when the player jiggle peaks them, i think its because
+## they lose LOS"; picked "AI PMCs, Raiders and bosses" 2027-01-01): losing sight of a player started its aim over, so quick
+## peeks were free. With this on it keeps its aim on where you went out of sight for HOLD_AIM s, and if you come back out
+## there it fires HELD_REACTION s later. Your first peek and a new spot are as before; so are scavs, snipers and Volt (his
+## full second of aim is his warning). See scav_fight.gd, "Holding a corner".
+@export var holds_aim := false
 ## Getting shot (or a bullet whizzing past) while unaware startles it: it turns and starts aiming after only this
 ## long, so whoever sees first gets the first shots, not a free kill (0.11.16: before, it died before it reacted).
 @export var startle_reaction_time := 0.15
