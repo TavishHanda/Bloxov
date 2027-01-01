@@ -72,6 +72,7 @@ held_model = "ak"
 kit = "pmc"
 burst_color = Color(0.66, 0.6, 0.42, 1)
 suppress_chance = 1.0
+weave = 0.45
 net_kind = 6
 silent = true
 operator_look = true

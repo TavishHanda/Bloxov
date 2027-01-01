@@ -1,5 +1,5 @@
 class_name PmcAI
-extends Scav
+extends PmcFight
 ## AI PMC brain (0.36.5, AI PMCs piece 6a): what a bot does when it isn't fighting. scenes/pmc_ai.tscn uses it; scavs,
 ## Raiders, snipers and Bon never do (their behaviour is locked, owner), so all of this lives here as overrides.
 ## Raid plan: it waits a moment, then loots 2-4 places (buildings, by their containers' `place`), the nearest first,
@@ -143,6 +143,20 @@ const BREAK_FAR := 45.0
 ## PLACE_SPREAD m of each other form one place.
 const RETRY_WAIT := 3.0
 const PLACE_SPREAD := 25.0
+## Sprinting between places (0.43.5, owner picked it 2026-12-27): a player's own speed and stamina (player_base.gd:
+## SPRINT_SPEED sprint_speed, 100 stamina, drained and won back at the same rates). Out in the open with SPRINT_LEFT m or
+## more to go, it sprints down to TIRED and starts again at RESTED. Not indoors, on stairs, wounded or in a fight.
+const SPRINT_SPEED := 5.15
+const SPRINT_DRAIN := 12.0
+const SPRINT_REGEN := 16.0
+const SPRINT_REST := 1.0
+const SPRINT_LEFT := 12.0
+const TIRED := 10.0
+const RESTED := 80.0
+const SPRINT_STRIDE := 2.35
+## Looting its kills (0.43.5, owner picked it 2026-12-27): an AI it killed itself, its body this near when the fight is
+## over. Never a real player's body. One stack, out of the same MAX_TAKEN.
+const BODY_NEAR := 25.0
 const SHOT_MEMORY := 60.0
 const _PLACES_META := &"pmc_places"
 ## (0.36.7, owner approved) Looting: one whole stack per container, the most valuable one, at most this many a raid.
@@ -252,6 +266,13 @@ var leave_slots := 1
 var _age := 0.0
 var _taken := 0
 var _exit_retry := 0.0
+var _stamina := 100.0
+var _stamina_wait := 0.0
+var _sprinting := false
+var _was_sprinting := false
+var _sprint_trait := 1.0      # its character's "move" and "sprint" traits
+var _kill_bags: Array[LootContainer] = []
+var _at_body := false         # the container it's going to or searching is a body, not one of a place's
 ## The extract it's heading to or standing in, and how much of its time is left.
 var extract: Node3D = null
 var _extract_left := 0.0
@@ -277,6 +298,7 @@ var breaks := 0
 func apply_character(mult: Dictionary) -> void:
 	var m := func(stat: String) -> float: return float(mult.get(stat, 1.0))
 	move_speed *= m.call("move") * m.call("sprint")   # (its move speed is its run; walking and patrol are shares of it)
+	_sprint_trait = m.call("move") * m.call("sprint")
 	hearing_mult *= m.call("hearing")
 	_step_trait = m.call("hearing")   # (0.39.21: a player's steps too)
 	aim_time *= m.call("ads")
@@ -391,6 +413,13 @@ func _ready() -> void:
 	_indoor_left = randf() * CHECK_EVERY
 	_roll_leave_time()
 	_apply_map_tuning()
+	_nades_left = int(AILoadouts.PMC_KITS[pmc_tier]["grenades"]) if kit == "pmc" and AILoadouts.PMC_KITS.has(pmc_tier) else 0
+
+
+## It backs off to heal from players and throws its grenade at them; from other AI it breaks off (`_check_break_off`).
+func _careful_with(foe: Node3D) -> bool:
+	return foe is Player
+
 
 
 ## Its map's MAP_TUNING (the raid's root carries the map's `map_name` meta, RaidMap.load_map), then the report's overrides.
@@ -431,8 +460,10 @@ func _physics_process(delta: float) -> void:
 		if _break_check <= 0.0:
 			_break_check = BREAK_CHECK
 			_check_break_off()
+	_sprinting = false   # (`_travel_speed` says so again each frame it does)
 	super(delta)
 	if not puppet and state != State.DEAD:
+		_update_stamina(delta)
 		_update_watch(delta)
 		_update_shot_at(delta)
 	if state != _seen_state and not puppet:
@@ -867,21 +898,30 @@ func _on_search_done(container: Node3D) -> void:
 		box.set_meta(RaidWorld.BOT_LID, true)
 	if _taken >= MAX_TAKEN or (world != null and world.is_open_by_player(String(box.name))):
 		return
+	# (A body, 0.43.5: its pockets and its backpack; its gun and what it wears stay on it.)
+	var grids: Array[GridInventory] = [box.grid]
+	if box.pack != null:
+		grids.append(box.pack)
 	var best: ItemStack = null
+	var best_in: GridInventory = null
 	var best_worth := -1
-	for stack in box.grid.stacks:
-		if not _takeable(stack.id):
-			continue
-		var worth := ItemDB.value(stack.id) * stack.count
-		if worth > best_worth:
-			best_worth = worth
-			best = stack
+	for grid in grids:
+		for stack in grid.stacks:
+			if not _takeable(stack.id):
+				continue
+			var worth := ItemDB.value(stack.id) * stack.count
+			if worth > best_worth:
+				best_worth = worth
+				best = stack
+				best_in = grid
 	if best == null:
 		return
-	box.grid.remove(best)
+	best_in.remove(best)
 	best.mark_found()
 	carried_loot.append(best)
 	_taken += 1
+	if box.remove_when_empty and box.is_empty():
+		box.queue_free()   # (as an emptied body does for a player)
 
 
 ## Never keys, nor anything marked special (quest and boss items, dog tags): those aren't for bots.
@@ -958,7 +998,8 @@ func _wander(delta: float) -> Vector3:
 			if _looting_left <= 0.0:
 				_searched[_place_container.get_instance_id() if is_instance_valid(_place_container) else 0] = true
 				_on_search_done(_place_container)
-				_searches_left -= 1
+				if not _at_body:
+					_searches_left -= 1
 				if _places_left <= 0 and _searches_left <= 0:
 					_places_left = 1   # (0.41.2: on to somewhere it hasn't been, until its leave time)
 				_set_plan(Plan.HOLD, 0.5)
@@ -982,12 +1023,37 @@ func _wander(delta: float) -> Vector3:
 			_set_plan(Plan.HOLD, 0.5)
 		return Vector3.ZERO
 	var near := _flat(_wander_point - global_position).length() < WALK_NEAR and _indoors
-	var move := _path_velocity(_wander_point, move_speed * (1.0 if _hurry_left > 0.0 else (patrol_speed if near else jog_speed)))
+	var move := _path_velocity(_wander_point, patrol_speed * move_speed if near and _hurry_left <= 0.0 else _travel_speed(move_speed * (1.0 if _hurry_left > 0.0 else jog_speed)))
 	_face(move, delta, 4.0)
 	return move
 
 
+## How fast it goes on its way somewhere: a sprint while it has the breath for it, `jog` otherwise.
+func _travel_speed(jog: float) -> float:
+	if (_indoors or on_stairs() or is_wounded() or _flat(_wander_point - global_position).length() < SPRINT_LEFT
+			or _stamina <= TIRED or (_stamina < RESTED and not _was_sprinting)):
+		return jog
+	_sprinting = true
+	return SPRINT_SPEED * _sprint_trait
+
+
+func _update_stamina(delta: float) -> void:
+	_was_sprinting = _sprinting
+	if _sprinting:
+		_stamina = maxf(_stamina - SPRINT_DRAIN * delta, 0.0)
+		_stamina_wait = SPRINT_REST
+		return
+	_stamina_wait -= delta
+	if _stamina_wait <= 0.0:
+		_stamina = minf(_stamina + SPRINT_REGEN * delta, 100.0)
+
+
+func _step_length() -> float:
+	return SPRINT_STRIDE if horizontal_speed() > SPRINT_LOOK else super()
+
+
 func _go_to(spot: Vector3, container: Node3D) -> void:
+	_at_body = false
 	plan = Plan.TRAVEL
 	_held_for = 0.0
 	_place_container = container
@@ -1010,6 +1076,8 @@ func _next_destination(away_from := Vector3.INF) -> void:
 		return
 	if not _route_picked:
 		_pick_route()
+	if away_from == Vector3.INF and _go_loot_kill():
+		return
 	if not route.is_empty() and _route_next():
 		return
 	var others := _others_at()
@@ -1055,6 +1123,36 @@ func _next_destination(away_from := Vector3.INF) -> void:
 			_go_to(spot, null)
 			return
 	_set_plan(Plan.HOLD, RETRY_WAIT)
+
+
+## It killed an AI (Scav._on_died): its body is worth a look once the fight is over.
+func killed_an_ai(bag: LootContainer) -> void:
+	if not puppet and state != State.DEAD:
+		_kill_bags.append(bag)
+
+
+## Off to the nearest body of an AI it killed, if one is near, it can walk there, and nobody else is about.
+func _go_loot_kill() -> bool:
+	var bags := _kill_bags.filter(func(b: Variant) -> bool:
+		return is_instance_valid(b) and not b.is_queued_for_deletion() and _flat(b.global_position - global_position).length() < BODY_NEAR)
+	_kill_bags.clear()
+	if _taken >= MAX_TAKEN or bags.is_empty() or wants_to_leave():
+		return false
+	bags.sort_custom(func(a: LootContainer, b: LootContainer) -> bool:
+		return a.global_position.distance_squared_to(global_position) < b.global_position.distance_squared_to(global_position))
+	var others := _others_at()
+	for bag: LootContainer in bags:
+		var spot := _stop_spot(bag.global_position)
+		if spot == Vector3.ZERO:
+			continue
+		var way := AINav.path(self, global_position, spot)
+		if AINav.path_length(way) > BODY_NEAR * 1.5 or not _route_clear(way, others):
+			continue
+		_kill_bags.assign(bags.filter(func(b: LootContainer) -> bool: return b != bag))
+		_go_to(spot, bag)
+		_at_body = true
+		return true
+	return false
 
 
 ## Starts on `p` (a container there it hasn't searched, whose way passes the checks). False if none does.
@@ -1856,7 +1954,7 @@ func _walk_to_extract(delta: float) -> Vector3:
 			return Vector3.ZERO
 		_face(toward, delta, 4.0)
 		return toward.normalized() * move_speed * patrol_speed
-	var move := _path_velocity(_wander_point, move_speed * jog_speed)
+	var move := _path_velocity(_wander_point, _travel_speed(move_speed * jog_speed))
 	_face(move, delta, 4.0)
 	return move
 
