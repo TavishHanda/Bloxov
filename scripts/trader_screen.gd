@@ -277,6 +277,7 @@ func _fill_cards(lv: int) -> void:
 		var open: bool = entry[2] <= lv
 		var price := ItemDB.money(Traders.buy_price(id, amount)) if open else "LEVEL %d" % entry[2]
 		var card := _card(ItemIcons.get_icon(id), ItemDB.label(id, amount), ItemDB.color(id), price, open)
+		(card[0] as Control).add_child(RarityMark.node(RarityMark.of_item(id), CORNER_TOP_LEFT, 0.0))
 		var stack := ItemStack.new(id, mini(amount, ItemDB.max_stack(id)))
 		if ItemDB.kind(id) == "weapon":
 			stack.loaded = int(ItemDB.weapon_stats(stack)["mag"])
@@ -433,6 +434,7 @@ func _add_row(grid: GridInventory, stack: ItemStack, repair: bool) -> void:
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(picture)
+	picture.add_child(RarityMark.node(RarityMark.of_item(stack.id), CORNER_BOTTOM_LEFT, 0.0, 1.0))
 	var label := Label.new()
 	label.text = stack.title() + (" x%d" % stack.count if stack.count > 1 else "") + ("  %d%%" % roundi(stack.condition() * 100.0) if repair else "")
 	HudStyle.style_label(label, 20, ItemDB.color(stack.id))

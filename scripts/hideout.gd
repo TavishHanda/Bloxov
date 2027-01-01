@@ -3349,6 +3349,7 @@ func _fill_trader() -> void:
 		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		picture.modulate.a = 1.0 if open else 0.4
 		row.add_child(picture)
+		picture.add_child(RarityMark.node(RarityMark.of_item(id), CORNER_BOTTOM_LEFT, 0.0, 1.0))
 		var item_name := Label.new()
 		item_name.text = ItemDB.label(id, amount)
 		HudStyle.style_label(item_name, 20, ItemDB.color(id))
