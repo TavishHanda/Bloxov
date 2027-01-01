@@ -20,7 +20,7 @@ const STATS: Array[String] = ["raids", "extracts", "deaths", "earned"]
 
 ## A new PvP stash (plan §4.6, owner 2026-11-04; 3 Stingers, not 5: owner 2026-11-06): $50k, three Hounds, three
 ## Stingers, a red dot, foregrip and extended mag per Hound, a suppressor, ammo, meds, and one ready kit (light armor,
-## old helmet, medium backpack) worn with a Hound and a Stinger. Ordinary stacks, so it can be sold (the repeatable
+## old helmet, medium backpack) worn with a Hound and a Stinger, a medkit and 30 Stinger rounds in the backpack. Ordinary stacks, so it can be sold (the repeatable
 ## free kit stays unsellable).
 static func fresh() -> Dictionary:
 	var grid := GridInventory.new("Stash", STASH_WIDTH, STASH_ROWS[0])
@@ -54,7 +54,8 @@ static func fresh() -> Dictionary:
 				"backpack": {"id": "backpack_medium", "count": 1},
 			},
 			"pockets": [{"id": "rifle_ammo", "count": 90, "x": 0, "y": 0}, {"id": "bandage", "count": 1, "x": 1, "y": 0}],
-			"backpack": [],
+			# (owner: new players should have stuff on them, the same extras PvE starts with)
+			"backpack": [{"id": "medkit", "count": 1, "x": 0, "y": 0}, {"id": "pistol_ammo", "count": 30, "x": 2, "y": 0}],
 			"secure": [],
 			"hotbar": ["", "", "", ""],
 		},
