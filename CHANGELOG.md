@@ -7,8 +7,8 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.42.2 (Signs of life)
-Web and Steam. Net version 80 (the new pieces are solid, so the server and the game must agree about them).
+## 0.43.3 (Signs of life)
+Web and Steam. **Net version 83** (the new pieces are solid, so the server and the game must agree about them).
 - **The bare rooms inside Riptide are furnished** (owner: "so barren ... give it some life"). About 185 new pieces, each
   room showing what it was for: the lab's dock behind the observation room has a mini submarine, diving racks, pod carts
   and a crane; the incubation hall has a feed main, glowing floor channels, carts and knocked-over barricades; the ring,
@@ -20,6 +20,310 @@ Web and Steam. Net version 80 (the new pieces are solid, so the server and the g
 - No loot, enemies, walls or doors changed.
 - Tools: a Riptide model drawn by its own script now records which gray box it was drawn from (`built_from.py`), like
   the others.
+
+## 0.43.2 (Closer range)
+The owner (2026-12-30): "RELEASE IT". **Net version 82** (the server judges gun damage): the website and the server change together.
+
+**The Arclight loses damage with distance now** (the owner, 2026-12-30: "Can we add some more damage falloff to the arc light? The damage falloff is currently almost non-existent."):
+- **Full damage (88) to 40 m, 75 at 70 m, 62 from 100 m on.** It was full to 80 m and still 75 at 200 m. Three in four sightlines on Riptide and the
+  Park are under 80 m, and Frontlines shows nobody past 100 m, so the old drop was hardly ever felt.
+- **What you notice:** a headshot goes through an Old Helmet to about 73 m (was any range), Heavy Armor takes three to the body from about 67 m (was 185) and
+  Assault Armor from about 44 m (was 94).
+- **The same at any range:** two to the body with no armor or Light Armor, one to a bare head, two through a Combat or Assault Helmet.
+- It still kills quicker than the Lancer at every range. The Talon needs one shot fewer against Heavy Armor between about 67 and 143 m.
+- Volt's own shots are unchanged. Net version 82: older copies have to update before they can play online.
+
+## 0.43.1 (No more flashbangs)
+The owner (2026-12-30): "GOGO FIX IT" (the grenades), then "Use 240 and 320" (the bosses) and "reduce the knockback
+from like getting hit by like 50%", and more on Dec 30 ("Wait for everything": one update, one server restart). **Net version 81** (the DMRs' damage is
+judged by the server): the website and the server change together, and older copies have to update before they can play online.
+
+**Firefox no longer freezes while the raid's files load, and a ping of 10,000 is gone** (a playtester on Firefox: "his game is super laggy and
+it's freezing" and "he gets like 10,000 ping"; the owner: "can we make ppls ping better"):
+- **Why Firefox froze:** a browser has to build every shader once. Chrome, Edge, Brave and Opera do it in the background; Firefox can't, so each of the
+  raid's shaders stopped the whole game while you walked round the hideout, and each was built in four versions where one or two do.
+- **Now the game never waits for one there.** Firefox builds about half as many while you load in, and the raid's only while you stand still or behind START RAID's
+  loading screen. As Firefox, with a stand-in graphics card taking 0.15 s a shader: 20 freezes (up to 3.6 s) in the first 20 seconds in
+  the hideout, now none; walking after 14-16 s instead of 25, and an online raid playing 30 s after START RAID instead of over a minute.
+  Other browsers build shaders as before.
+- **The 10,000 ping was two mistakes of ours.** A freeze of your own game counted as ping. And on a slow connection the server kept sending 20 updates a second
+  whether they fit or not, so they queued up and everything came later and later: at 20 kB/s 21,600 ms after 44 seconds, now about 1,000 at worst.
+- **Everyone:** updates about enemies are a third of the size, the server answers a little sooner, and things said only once (a door, a dropped
+  bag) can't get lost any more when your game stands still for a second. With 1% of the data lost on the way, spikes stay near 100 ms instead of 167.
+- A steady ping changes little: from Calgary about 75 of the 90 to 100 ms is the distance to the server in the eastern US.
+- F3 in a raid also shows your ping and how long the server's own work takes; F3 in the hideout says "one at a time" where shaders can't build in the background.
+
+**Snipers on the Park**: the owner: "turn some of the AIs on the park into snipers? I think there should be at least 5", then "make sure they have
+like randomized paths and are not easy to snipe down them selves by being on edge, if they are on edge they are scouting and have purpose
+then fall back if needed".
+- **Five of the Park's scavs are snipers now,** every raid, there from the start. Same rifle and health as Frontlines' snipers: one 35-damage
+  shot every 3 to 4 seconds after lining it up for over a second, a scope that glints when it looks your way, 100 health.
+- **They move about.** Each has a whole roof, deck or hotel floor to itself. It rests out of sight, goes to a random lookout, looks the park over for
+  4 to 6 seconds and drops back to another rest: about a fifth of its time at the edge. A noise takes it to the lookout that faces it.
+- **In a fight** it steps up, never stands still, takes a shot or two and falls back out of your sight, then comes up somewhere else. Hit, it fires
+  back at most once first; badly hurt it goes at once and stays down longer. You have it in view about 4 seconds at a time.
+- **Eight places, five used each raid:** the Lift Hill, the Sky Wheel's tower, the clock tower's balcony, the slide tower, two floors of the hotel, the
+  Haunted House's roof and the Coaster Station's platform. You can get up to every one. None is on Volt's tower.
+- **The raid has as many enemies as before:** 18 scavs and 5 snipers instead of 23 scavs (the two that wandered the whole map and three that came
+  later), so 22 enemies are there at 0:00 instead of 19. Raiders, Volt and his people are unchanged, and the rest still keep inside.
+- For the first minute they keep off any lookout that sees where you start. "Kill 2 snipers" jobs can be done here now.
+- Other maps' snipers are unchanged. Online raids need the server restarted.
+
+**AI PMCs go their own way**: "Can you randomize the AI loop path? I feel like every single time I see someone on front lines, the loot in the
+waterfall is taken":
+- **Why it was always taken:** a raid's 5 AI PMCs start at most of the map's 8 starts, and the one at the west edge had a single route, with the
+  waterfall's room as its first stop. It was emptied in 45 of 45 test raids, half of them within 42 seconds.
+- **Every AI PMC now makes a route of its own** from the drawn paths: at each point it goes on along any path from there, either way round, and it
+  walks past some places. It still only walks where the drawn paths go. On all three maps; Bloxov himself already roamed.
+- **1 in 5 AI PMCs knows about the waterfall's room;** the rest walk past. Emptied in 5 of 45 test raids.
+- 13 new paths on Frontlines, 5 on Riptide and 5 in the Park join the routes to each other and give every start more than one way out.
+- Two AI PMCs from the same start make the same first three stops 10% of the time on Frontlines (34% before).
+- They open about 17% fewer containers a raid there (19.7, was 23.7). You meet as many of them as before, and it costs the server nothing.
+
+**The Frontlines waterfall looks like one, and hides its room** ("the waterfall still looks so bad. Like that, it's not hidden"):
+- It was a flat, see-through sheet no wider than the doorway behind it. Now the water runs over the rock, parts round it and falls in a wide curtain, with foam on the pool
+  and spray at its foot.
+- The curtain wraps round to the cliff on both sides, so the doorway can't be seen from the front or the side, on any graphics setting. You still walk straight through it.
+- **Enemies can't see through it either** ("Block their view too"): not in, not out. Shots still go through, and an enemy who saw you go in comes after you.
+- The room, its safes and the way in are the same.
+
+**The Talon and the Arclight are DMRs** ("make the talent a DMR", "make the arclight a dmr type sniper too"; on the Arclight, "i want it to be the best weapon in the game but
+this is kinda insane"; damage no more than 5-10% down). No bolt to work: one shot per click. The Lancer stays the bolt-action.
+- **Arclight:** damage 95 -> 88, 48 -> 55 shots a minute, 6 -> 5 rounds (extended mag 9 -> 7, drum 12 -> 10), reload 2.3 -> 3.2 s. One headshot still kills through an
+  Old Helmet at any range; through a Combat Helmet it now takes two (head 2.3x -> 1.8x).
+- **Talon:** damage 90 -> 83, 44 -> 50 shots a minute, 5 rounds (extended mag 8 -> 7), reload 2.3 -> 3.0 s. One headshot kills with no helmet; any helmet takes two (1.92x -> 1.55x).
+- Three kills in a row with the Arclight take 7.9 s on the body (was 6.3) and 7.9 s on heads in Combat Helmets (was 2.5).
+- The Arclight loads a new magazine now, like the Talon, instead of pushing rounds in from the top.
+- Volt still always drops the Arclight, and his own shots are unchanged.
+
+**Riptide starts calmer**: the owner: "can we make it more spread out, 27 at the beginning is too much i think", "~21 enemies is good and make sure
+they spawn like near players still when they do (but still spread across the map to an extent and randomized)", "or maybe if not randomized please
+research the best system for this":
+- **21 enemies at the start instead of 27,** and still 34 in all. One Deckhand less at the Landing, its south end, the bow deck and the hold, one Exion
+  Trooper less in the tower and in the lab. The three bosses, their guards and the sniper are as before.
+- **13 come in later instead of 7:** 8 Deckhands, one every 65 to 85 seconds, and 5 Troopers at 2:30, 4:30, 6:30, 8:30 and 10:30.
+- **They come in near a player now,** the way Left 4 Dead, Warframe and Helldivers 2 do it. The game takes the player who has had the fewest so far (players
+  close together count as one), scores the hidden places round them and draws one of the best five. It used to be a random part of the map:
+  half came in over 228 m away, and 6 in 10 were never met.
+- **Distance is now how far they have to walk.** At least 40 m to walk to any player, and on another deck at least 25 m straight as well, so nobody
+  appears right above or below you. Never in sight, nor where you could see them a step or two on, nor in a room you were in during the last minute.
+- 200 places to come in at instead of 38, all over the map. Troopers still stay on the ship.
+- In a fight, the next one waits up to 20 seconds (a Trooper up to a minute) for a calmer moment.
+- Other maps are unchanged. Online raids need the server restarted.
+
+**Riptide is out at sea now** ("make the water in Riptide look more like an ocean", "maybe the void on like the end of the map should be extended into
+more water"):
+- The water was one flat blue sheet. Now it's dark storm sea with rolling waves, whitecaps on the crests, and foam where it washes against the quay, the ship,
+  the barges and the pier.
+- It no longer ends at the map's edge: it runs out to the horizon on every side, the land side too. The gray wall round the water is gone.
+- A line of buoys marks how far out you can swim, in the same place as the wall was.
+- Looks only: swimming, the ladders, the ways onto the ship and what the AI does are the same.
+
+**Sell what's in a Ming box right there** ("on the boxes, when you open them, can you give an option to like take ... but then also sell?"):
+- **SELL, with its price, next to TAKE IT.** It sells that very item for what the trader who buys it pays: guns and gear 60% of their worth, valuables all of it.
+  Something like it already in your stash is never touched (a worn gun of the same kind stays; one bolt comes off the pile, not the pile).
+- **You can't sell by accident:** SELL starts working half a second after it comes up, and Space, Enter and Escape still take the item.
+- The same in PvP, once the server's stash with the item in it has arrived. No server change.
+
+**Paste your username and password, and a Remember me tick you can see** ("Allow players to copy paste their username and passwords when logging in. Also make
+sure that like remember me tick is like actually like visible when people press it."):
+- **Pasting works the first time in the browser.** Ctrl+V (Cmd+V on a Mac) did nothing the first time and then pasted what you'd copied BEFORE, so your username
+  could end up in the hidden password box. Right click > Paste is fixed too. The same for the other text boxes in the hideout, like a friend's party code.
+- **A PASTE button beside each sign-in box on touch screens.**
+- Spaces and line breaks picked up at the ends of a copy are left out, and a paste too long for the box says so instead of being cut short.
+- **Remember me:** a bigger box, yellow with a black tick when it's on, empty with a light edge when it's off. "I saved it" on the recovery code page looks the same.
+- A hidden password still can't be copied out of its box.
+
+**Riptide's alarm is half as loud up close** ("lower the alarm on Riptide, like the noise of it for the actual user by 50%"): 10 dB quieter within 15 m of a
+klaxon, which the ear takes as half. Past that it eases back, and from 70 m on it is as loud as before, so people across the map still hear it. All three
+switches (sub bay, lifeboat, pilot boat). The AI come to it from as far as they did. The Park's monorail alarm is unchanged.
+
+**Volt and Raijin have less health.** Volt 240 (360 before), Raijin 320 (400). Raijin still has the most of any boss; Volt now has a little less than Bon's 250.
+Their armor, damage and heals are the same.
+
+**Half the knockback when you're hit.** The push, the kick to your aim and the camera shake are each half of what they were, from shots, blasts and melee hits.
+Damage is the same, and so is how much a hit loosens your next shots and how long a melee hit stops you aiming. AI are pushed as before.
+
+**Grenades no longer light up the whole screen** ("when grenades explode theres like a flashbang like visual bug", "a weird texture bug on the whole screen",
+"a split second thing"):
+- A blast was the only real light in a raid, and it shone through walls: every wall, floor and ceiling near it, and in the next room, jumped
+  bright at once for a third of a second. Now the flash is at the blast itself: a white-hot middle, a glow round it and on the ground, stopped by walls.
+- **The first grenade no longer stops the game.** The game had to build new shaders for everything that light touched (the same fault muzzle flashes had until 0.17.8).
+- Pieces flying right past your eyes break up instead of covering the screen.
+- Looks only: a grenade's damage, range, shake, sound and what AI hear are the same.
+- Tests: a blast flashes without a real light, and its flash is gone a moment later.
+
+## 0.43.0 (Heads up)
+The owner (2026-12-30): "we should make this update a 0.43 update". Everything asked for on 2026-12-29 and 30, in one update with
+one server restart. Net version unchanged (80): older copies can still join. The server runs the AI, so online raids need the server restarted; solo raids have it in the game itself.
+
+**Volt**, "just missing too many sniper shots from far away", and "his secondary is just insane rn, so make sure he always
+drops the jolt and is actually using the jolt":
+- **His rifle shots no longer count as rushed.** An AI's first shot after it catches sight of you again lands 30% less often.
+  Volt runs to another lookout after every shot, so that was nearly all of his (921 of 928 measured), though he aims a full
+  second first. At 100 m he hits someone standing 57% of the time (35% before), sprinting 31% (17%). He is deadlier from far
+  away for it: trading shots in the open you last about 22 s (29 before), peeking 31 s (41 before).
+- **His Jolt fires once every 0.65 s, as it was meant to.** It fired every 0.33 s: walking away from you he counted the wait
+  between shots twice. It also never ran dry. Now it holds six, then he reloads for 2.5 s like every AI (you see and hear it),
+  and it loses damage with distance like yours. 30 a hit and his aim are unchanged. Up close he does about 31 damage a second
+  to someone standing (81 before); in Light Armor you last about 4.3 s (1.8 before).
+- **He always drops the Jolt** (it was half the time), with its ammo, as he does the Arclight and the Storm Cell.
+- His guards, spotters and troops are no different here.
+
+**Every enemy reacts to being shot**: "the AI should have a reaction to be getting shot no matter the distance", and "orbit was
+walking up a ramp while getting shot at and he just wasnt shooting back":
+- **Every hit shows, at once and at any distance:** the body snaps away from the shot, whichever side it came from (it only ever
+  tipped backward), like other players' do. Hit on the move, an enemy also breaks its stride for a moment.
+- **Then it does something that suits who it is.** Scavs and deckhands duck or bolt for cover. Raiders, Troopers and guards
+  drop to a knee or step aside and shoot back. AI PMCs crouch or sidestep while firing, and zigzag when they run. Snipers drop to
+  a knee and keep aiming. Bosses never duck: they turn on you. Volt keeps his own ways and only gets the jolt.
+- **Orbit on the ramp.** Coming at you by a way that starts off away from you, an enemy walked it with its back to you and its fire
+  held, however often you hit it. And one that had come too far from its area walked home without a glance. Both now turn,
+  stand and fight; the second goes no farther from home for it.
+- **Someone it can't see** gives away the direction, not the spot. Some fire a burst back that way. In the Frontlines fog nothing
+  changes about how far they see (70 m) or what they know past that.
+- **A fast gun can't hold anyone helpless:** one stumble in 1.6 s and one answer in 2.2 to 3.4 s; in between, only the jolt.
+- Measured with 1,300 test hits before and after (13 things it could be doing, 10 to 100 m, all three maps): 97% are answered within
+  0.6 s with something you can make out from far off (81% before). Orbit, under fire on Riptide's ramps, spent 36% of the time not
+  shooting back; now 4%. Against a scripted player (110 to 160 fights with each kind) most fights are as hard as before, within the
+  spread of the test; Orbit wins 32% (23% before).
+- For tests: `tests/hit_react_report.gd` (what every kind does when hit, by distance and by what it was doing), smoke section
+  `hit_answers`.
+
+**AI PMCs against scavs**: "AI Pmc should never lose to scavs, i see them losing all the time". Only AI PMCs change, and only
+against scavs (and deckhands, Riptide's):
+- **Why they lost:** every hit from a scav spoiled their aim for 0.8 s. One scav rarely managed it; two or three kept it up all
+  the time, while the AI PMC stood in the open trading shots and reloading.
+- **A scav's hit no longer throws off their aim** or holds up their next shot. A player's, Raider's or boss's still does.
+- **They wait 0.25 s between bursts at a scav** (0.5 to 0.75 s before), never firing faster than a player with that gun could.
+- Test fights on all three maps, AI PMC killed: by one scav 5% -> 0% (0 of 165), by two 30% -> 8%, by three 46% -> 30%, by four
+  54% -> 41%.
+- Unchanged: scavs, Raiders, snipers and bosses, and the health and damage of AI PMCs. (Their aim and pace: next.)
+- For tests: `tests/pmc_vs_scavs.gd`. The smoke test's raid clock is refilled between sections (its 10 minutes had run out).
+
+**AI PMC difficulty**: "ai pmc difficulty should range from a bit better to scav to somewhat better than a raider, with the best being
+bloxov by a longshot":
+- **An AI PMC's gear now shows how good it is.** They all shot exactly like a Raider; only armor and heals differed. Basic gear: a little
+  slower and less accurate. Medium gear: a steadier shot than a Raider. Best gear: steadier still, with quicker reactions and shorter pauses.
+  Health, damage and speed are unchanged, and no hidden damage help was added.
+- **Bloxov is the best of them by far:** he aims better, reacts faster and stays steady when hit.
+- How often they beat a scripted player (30% of its shots hit, 138 to 238 fights each): basic gear 36% -> 28%, medium 40% -> 49%, best 46% -> 60%,
+  Bloxov 47% -> 81%. For comparison, a scav 7% and a Raider 43%, both unchanged.
+- For tests: `tests/boss_duel.gd` takes `foe=pmc_ai tier=light` (or kitted, geared) and `alert=1`.
+
+**Frontlines' fog is a soft haze now**: the owner: the fog is "too thick and dense and just ruins the atmosphere of the map and makes it
+hard to track where u are". From three looks they picked the soft haze.
+- **You can make out the whole map** as outlines through it: the hills, the forest and the buildings on the far side, and the clouds. It
+  takes on the sun's colour toward the sun.
+- **Nobody sees farther than before.** Players are drawn to 100 m and enemies see 70 m, on every graphics setting and through scopes.
+- **It draws less than the old fog did**, though you see more: on High about 10% fewer pieces and 30% less detail on average (22% fewer
+  pieces in the busiest view), on Low 3% and 27%. The far side of the map is drawn as a few joined pieces, the land and fence round it
+  aren't drawn whole any more, and shut loot boxes and doors are one piece from 14 m on. That last part makes Riptide and the Park about
+  10% lighter too. On Low and Medium, boxes and doors inside buildings stop being drawn sooner (26 and 32 m, was 40).
+- New loading picture for Frontlines. No net version change.
+
+**Metal ladders**: "make some ladders metal where it makes sense and then have the J hook at the top where it makes sense like
+to roofs". Looks only: no ladder moved, climbing is the same, and nothing new stops people or shots.
+- **81 of the 86 ladders are metal.** All 56 on Riptide and 15 in the park are worn grey steel, and the park's 10 pool ladders are
+  clean white steel. The barn's, the cabin's and the three on the lake's wooden jetties stay wood.
+- **70 have hooked tops,** like real roof ladders: the rails go on up a metre, spread a little, curve over and come down on the
+  roof, deck or poolside, so you walk out between them. Worn yellow on the steel ones, so you can see where a ladder is from the
+  ground. The 11 metal ladders that come up through a hole in a floor or roof keep a plain top.
+- Each is still one piece to draw. `tools/ladder_audit.gd` now checks that every hook stands on the floor with nothing in its way.
+
+**New gun models**: the owner: "maybe upgrade the gun models a bit", the Hound first, then "Do the other guns too". Looks only: every gun
+shoots, sounds and handles the same.
+- **All 13 guns have finer models:** same shape, sights, grip and magazine, with real edges, screws and slots, worn paint and metal that
+  catches the light. Attachments sit where they did.
+- Each is 414 to 1,282 triangles, in one draw instead of 5 to 13. `art_source/scripts/gun_kit/` makes them (`hound.py`, and `guns.py` for the
+  other 12); `make_gun.py` now makes only the attachments and the shapes the skins are built on.
+- The 12 skins (four each for the Hound, the Wasp and the Lancer) are models of their own and keep the old shape for now.
+
+**Tips for new players**: "I see new players and they just don't know what to do." The tutorial stays as it is.
+- **Tips say what to press when you need it.** Low health: "Low health! Press 3 to use your Bandage", with your own key and what
+  you really carry. Also: an empty gun, no rounds left, nothing to heal with, a full bag, better armor in front of you, a closed
+  extract, a teammate down. 29 for raids (there were 11).
+- **And after the raid:** 19 in the hideout and the menus: putting loot in the stash, selling, repairing, handing in, spending a point,
+  the free kit, and one line on what each screen is for the first time you open it.
+- **They come back until you've got it.** A tip that matters can show a few times; do what it says once and it's gone for good. One
+  at a time, and only the urgent ones while you're being shot at.
+- **Show tips turns them all off,** first in OPTIONS and in the pause menu. The first few tips say so, and in the menus have the button.
+- **The button guide has one more stop,** at the end: what a tip looks like, and TURN TIPS OFF.
+- **On for new players:** everyone new, and anyone with 10 raids or fewer. Regulars don't suddenly get them; off stays off.
+- Store rules: nothing new is sent anywhere. Which tips you've had is saved with your profile on your own device.
+
+**Far gunfire sounds like guns, and you can tell which side it's on** (the owner: far shooting "sounds like explosions ... it needs to be more
+like gunshots", and you need "to be able to tell where ... it's coming from"):
+- **The boom is gone.** Past 45 m every shot of every gun also played one shared deep boom, louder than the gun itself, so a fight
+  across the map was a row of the same explosion. Each gun was also cut to its lowest notes out there.
+- **Every gun has its own far shot now:** the Hound a hard crack with a chest behind it, the Reaper tighter and brighter, the Wasp a dry tap,
+  the Stinger a hollow pop, the Mauler a wide low clap, the Lancer a crack and then a thump. Guns of the same type share it at their own pitch.
+  Behind a building it's duller and softer, and duller again from behind you.
+- **Left and right are plainer:** far shots come from further round to their side, and there's a crack in them to place.
+- **The war is still there,** under the shots: a burst leaves a soft echo between the buildings, and the far-off rumbles swell in instead
+  of thumping and wait while someone's shooting far off.
+- Heard from as far as before, never more than four at once, and about as loud; at 50 to 70 m, where shots used to drop away, they stand out
+  more. Nothing changes within 45 m, for your own gun or for what the AI hears.
+
+**Guns' stat bars show what an attachment does**: a playtester: "if I hover over an attachment the stats of the gun disappear." The
+owner: keep them, with "a little green bar for plus when the attachment helps something" and red for what it costs. Only what's
+shown changes: no gun or attachment number does.
+- **Pointing at an attachment keeps a gun's stats up and shows what it would change:** green and "+18%" for better, red and "-10%" for
+  worse. Plus always means better for you, also where less is better (kick, reload, noise). The title says which gun: the one you last
+  pointed at, else the one in your hands, else one you carry, have in the stash or are looting.
+- **If that slot is taken, you see the difference** from what's on it. Pointing at one that's on a gun shows what taking it off changes,
+  and after it goes on or comes off, what changed stays up a moment. Dragging one over a gun shows it on that gun, as do "Attach to" and
+  "Remove" in the right-click menu. If it fits nothing you have, it says so.
+- **Seven bars, no wider than the inventory above them:** damage, range, accuracy, control, aim speed (was "handling"), mag and reload.
+  Accuracy, mag and reload are new: mags changed nothing on the old six. The owner found ten too many, so quiet and fire rate went
+  (the rpm is still in the line above). Zoom and noise are words beside the title: "+94% zoom", "+50% quiet".
+- **Wear is its own colour** (brown, "WORN") on ACCURACY, so it never looks like an attachment's fault. It hardly showed before.
+- The same at the traders, on bodies in a raid, and by touch, with bigger bars on phones.
+
+**Real squads start well apart**, on every map: "make sure they're far enough apart from each other" (Riptide's player spawns),
+"make sure game picks them properly":
+- **The spots were fine, the picking wasn't.** Riptide's 8 starts are all 102 m or more apart and none can see another, but squads
+  were dealt random ones: two squads could get neighbours on an empty map (under 150 m apart in a third of raids).
+- **Now the server spreads them out.** On Riptide two squads start 289 m apart on average (215 before) and never under 221 m (102
+  before); three squads 227 m (143) and never under 206 m. Frontlines and the Park gain as much. With 5 or 6 squads the 8
+  starts are nearly full, so there is less to gain.
+- **Still a surprise:** every start stays in use, and there's always more than one way a raid can begin.
+- No spawn point moved. A duo still starts side by side. Online only (solo raids have one squad).
+
+**Quicker start in the browser**: a playtester (2026-12-30, Opera, a fast computer): "When I launch the game on my browser, it lags
+and dies until i opened my inventory and it went back to normal."
+- **The hideout draws less.** The menu's four character pictures (yours, CHARACTERS, the truck, Ming's box) were drawn again every frame
+  behind the hideout, menu open or not. Now only while you can see them. Without a graphics chip a frame takes half as long.
+- **The MENU hint and the tutorial's arrow** are redrawn only when they change, not every frame.
+- **First visits load quicker (web engine).** The last 26 shaders that were waited for one by one before the hideout shows are built side
+  by side. Everyone downloads the engine (7 MB) once more.
+- **F3 in the hideout** shows the browser, the graphics chip, the load times and the longest freezes, for a screenshot. Nothing is sent.
+
+## 0.42.5 (Evened out)
+The owner (2026-12-29) on two character skills: KORR's Hip Fire is "too much", "make it ~20% fully maxed", and "nerf VEGA
+too". No net version change. Points already spent stay where they are.
+- **KORR's Hip Fire is weaker:** 8% less hip-fire spread at level 20 (was 20%), 20% with all 12 points (was 32%). A point is
+  still worth 1%.
+- **VEGA's Move Speed is weaker:** 6% at level 20 (was 8%), 12% with all 12 points (was 20%). A point is worth 0.5% on this
+  skill (`Characters.UPSIDE_STEPS`); every other skill keeps 1%.
+- AI PMCs playing as KORR or VEGA change with them: a little less accurate up close, a little slower.
+
+## 0.42.4 (Body bags)
+The owner (2026-12-28): a friend on 0.41.111 was killed by a player on 0.42.2, and "he went to look for his body bag and there was
+nothing there". **Net version 80**, so copies older than this one have to update before they can play online.
+- **Players killed in a PvP raid leave their body bag again**, with their gear, their backpack and their dog tag. It wasn't the two
+  versions: since 0.40.49 nobody signed in left one when they were killed. Their game says what the secure pocket keeps just
+  before it sends the body, and the server took nothing more from them after that. It now takes that one body, without the
+  things they keep, so nothing can be kept and looted too. The fix is on the server.
+- A test now plays a real death: a signed-in player in the raid scene, shot by another.
+
+## 0.42.2 (Loose ends)
+The owner (2026-12-26): "make sure anything else u forgot to do that i said is done". Looks only; no net version change.
+- **The new house doors are on the Motel and the church toilets too,** which still had the old orange ones: chipped green on
+  the Motel, dark oak in the church.
+- **Volt's troops and guards keep their details from far away.** Their model was added after the fix for faces going blank at
+  a distance (0.40.25) and missed it, so pouches and other small parts dropped off past a few metres. The smoke test now
+  checks every character model.
 
 ## 0.42.1 (Lights on)
 On the web and Steam. No net version change.

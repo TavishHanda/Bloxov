@@ -5,8 +5,11 @@ The same model is used in first person (scripts/gun_view_models.gd) and in the h
 game uses the one in PICKED, written to assets/models/guns/<gun>.glb. Other looks go to <gun>_<look>.glb only when
 asked for on the command line (they're for the option sheets, not committed).
 
-Run: python3 art_source/scripts/make_gun.py            (the picked looks + attachments)
-     python3 art_source/scripts/make_gun.py all        (also every look, as <gun>_<look>.glb)
+The plain guns in the game come from gun_kit/ now (hound.py, guns.py): this draws the attachments, and the shapes the gun skins are
+made on (make_gun_skins.py).
+
+Run: python3 art_source/scripts/make_gun.py            (the attachments)
+     python3 art_source/scripts/make_gun.py all        (also every other look, as <gun>_<look>.glb)
 No Blender needed (the .glb is written directly, like make_loot.py). Textures: art_source/textures/guns/, 64 px per
 meter (seen up close), Bloxov palette.
 
@@ -1134,6 +1137,8 @@ def main():
             m = Model(gun)
             build(m, look)
             name = gun if look == PICKED[gun] else f"{gun}_{look}"
+            if look == PICKED[gun]:   # the game's models come from gun_kit/ (hound.py, guns.py); the shapes here are what the skins are made on
+                continue
             write_model(os.path.join(OUT, name + ".glb"), m, textures)
             if every and look == PICKED[gun]:
                 write_model(os.path.join(OUT, f"{gun}_{look}.glb"), m, textures)

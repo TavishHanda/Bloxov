@@ -815,7 +815,7 @@ func _depth() -> void:
 	var skip := {}   # materials you see through or push through
 	for m in mats.size():
 		var low := str(mats[m]["name"]).to_lower() + " " + " ".join(PackedStringArray(mats[m]["tags"]))
-		for w in ["glass", "water", "bush", "leaves", "decal", "pool", "smoke", "lake", "sea_mat", "beammat", "paintmat", "tree"]:
+		for w in ["glass", "water", "bush", "leaves", "decal", "pool", "smoke", "lake", "ocean", "beammat", "paintmat", "tree"]:
 			if low.contains(w): skip[m] = true
 	var tri_mat := PackedInt32Array()
 	for k in range(0, surf_meta.size(), 4):

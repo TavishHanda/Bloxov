@@ -13,6 +13,8 @@ static var opened := false
 var key := ""
 var _touch := false
 var _time := 0.0
+var _down := false   # (the cap is pressed in, drawn that way)
+var _lit := false
 
 
 func _init() -> void:
@@ -50,7 +52,12 @@ func _dress() -> void:
 func _process(delta: float) -> void:
 	if not _touch and is_visible_in_tree():
 		_time += delta
-		if not opened or is_hovered():
+		# (drawn again only when it looks different: a redraw every frame made the browser new shapes every frame, and
+		# only until the menu had been opened once)
+		var down := not opened and fmod(_time, 1.6) < 0.18
+		if down != _down or is_hovered() != _lit:
+			_down = down
+			_lit = is_hovered()
 			queue_redraw()
 
 
@@ -70,5 +77,5 @@ func _draw() -> void:
 	var small := HudStyle.spaced_font(20)
 	HudStyle.draw_text(self, UNDER, Vector2(right - HudStyle.text_width(UNDER, 20, small), 56), 20, Color(HudStyle.INK, 0.85), -1, 0, small)
 	var cap_w := HudStyle.yellow_cap_width(key)
-	var down := 3.0 if not opened and fmod(_time, 1.6) < 0.18 else 0.0
+	var down := 3.0 if _down else 0.0
 	HudStyle.draw_yellow_cap(self, Rect2(right - title_w - cap_w - 12, 5 + down, cap_w, 32), key)

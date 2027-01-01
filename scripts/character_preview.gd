@@ -10,6 +10,10 @@ extends TextureRect
 ## the column wider.
 
 const DRAG_TURN := 0.012       # radians per pixel dragged
+## (Browser start) Frames it draws while nobody sees it, after something new stands there: that starts building its
+## shaders, so it's ready when you open the screen. After that it only draws while it's on screen. It used to draw every
+## frame, always (Godot counts the game's window as the "parent", not the hidden menu): four of them behind the hideout.
+const HIDDEN_FRAMES := 3
 
 var view: SubViewport
 var camera: Camera3D
@@ -19,6 +23,7 @@ var model: Node3D
 var _stance: BodyPose
 var _time := 0.0
 var _distance := 5.6
+var _hidden_left := HIDDEN_FRAMES
 
 
 ## `distance`: how far the camera stands (nearer fills more of a small picture).
@@ -37,6 +42,7 @@ func _init(distance := 5.6) -> void:
 	view.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE
 	add_child(view)
 	texture = view.get_texture()
+	visibility_changed.connect(_draw_if_seen)
 	resized.connect(func() -> void: view.size = Vector2i(maxi(int(size.x), 8), maxi(int(size.y), 8)))
 	_build_scene()
 
@@ -59,6 +65,7 @@ func show_character(id: String, skin: String) -> void:
 	_stance.armed = false
 	_stance.update(0.0)
 	_relax()
+	draw_hidden()
 
 
 func _build_scene() -> void:
@@ -130,7 +137,27 @@ func _gui_input(event: InputEvent) -> void:
 		turn = wrapf(turn + (event as InputEventScreenDrag).relative.x * DRAG_TURN, -PI, PI)
 
 
+## Something new stands there: draw it a few frames even if it's hidden.
+func draw_hidden() -> void:
+	_hidden_left = HIDDEN_FRAMES
+	_draw_if_seen()
+
+
+func _draw_if_seen() -> void:
+	view.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE if is_visible_in_tree() or _hidden_left > 0 \
+		else SubViewport.UPDATE_DISABLED
+
+
+## Called every frame.
+func _count_hidden() -> void:
+	if _hidden_left > 0:
+		_hidden_left -= 1
+		if _hidden_left == 0:
+			_draw_if_seen()
+
+
 func _process(delta: float) -> void:
+	_count_hidden()
 	if model == null or not is_visible_in_tree():
 		return
 	_time += delta

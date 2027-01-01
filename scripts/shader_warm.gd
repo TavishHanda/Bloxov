@@ -29,6 +29,12 @@ extends Node
 ## its own threads (tools/web_engine/async_shaders.patch) and skips drawing a thing until its shader is in. With that
 ## engine (`background_builds()`), stand-ins start several builds at once (up to MAX_PENDING waiting) without any
 ## pauses, and are kept (hidden) afterwards so their shaders stay built for the real things that share them.
+## Browser lag 2 (2026-12-30, a playtester on Firefox: "his game is super laggy and it's freezing" while the raid's files
+## load). Firefox can't say when a shader is done (no KHR_parallel_shader_compile), so all of the above was off there: each
+## raid shader stopped the whole game while you walked the hideout, and every shader was built in four versions, not one or
+## two. Our engine now asks in a way that never makes the game wait, but Firefox still builds them one after another in the
+## process that draws the game, so the picture stands still for each. So there (`one_by_one()`) the raid's are built only
+## where that can't be felt: while you stand still, and behind the loading screen (`finish`), unless they're quick.
 
 const RAID_LIST := "res://assets/warm/raid_warm.tscn"
 const HIDEOUT_LIST := "res://assets/warm/hideout_warm.tscn"
@@ -57,8 +63,18 @@ const GENTLE_MAX_MS := 40.0
 ## (0.40.41, background builds) Most shaders the browser builds at once, and most stand-ins started a frame.
 const MAX_PENDING := 8
 const ASYNC_PER_FRAME := 4
-## -1 = not asked yet, 0 = the engine waits for each shader, 1 = the browser builds them in the background.
+## One at a time (Firefox): how long nothing may have been pressed or moved before the next one starts (s), and the time a
+## shader takes (ms) that is quick enough to build them anyway.
+const STILL_FOR := 1.5
+const QUICK_MS := 15.0
+## START RAID waits at most this long for the rest (s), and has this many going at once.
+const FINISH_MAX := 20.0
+const FINISH_PENDING := 3
+## -1 = not asked yet, 0 = the engine waits for each shader, 1 = the browser builds them in the background, 2 = in the
+## background too, but one after another in the process that draws the game (Firefox).
 static var _async := -1
+## One at a time: START RAID's loading screen is up, so they're all built now.
+static var _finishing := false
 
 var _queue: Array[GeometryInstance3D] = []
 var _shown: Array[GeometryInstance3D] = []
@@ -71,6 +87,9 @@ var _gentle_wait := 0
 var _usual_ms := 16.0
 ## (0.40.41) Stand-ins already drawn, kept so their shaders stay built (background builds only).
 var _kept: Array[GeometryInstance3D] = []
+## One at a time: seconds since anything was pressed or moved, and how long a shader takes here (ms, -1 = not known).
+var _still := 0.0
+var _each_ms := -1.0
 
 
 ## Starts building (once per game session; later calls do nothing).
@@ -120,12 +139,37 @@ static func background_builds() -> bool:
 		else:
 			# (-1: not known yet, the engine says once it builds its first 3D shader; a stock engine never does, so
 			# not seen by the time the game draws its first 3D view means no)
-			var on = JavaScriptBridge.eval("globalThis.BLOXOV_SHADERS ? (globalThis.BLOXOV_SHADERS.async ? 1 : 0) : -1", true)
+			var on = JavaScriptBridge.eval("globalThis.BLOXOV_SHADERS ? Number(globalThis.BLOXOV_SHADERS.async) : -1", true)
 			var said := int(on) if (on is int or on is float) else -1
 			if said < 0 and Engine.get_frames_drawn() < 30:
 				return false
-			_async = 1 if said == 1 else 0
-	return _async == 1
+			_async = clampi(said, 0, 2)
+	return _async >= 1
+
+
+## The browser builds shaders one after another where it draws the game (Firefox): the picture stops for each.
+static func one_by_one() -> bool:
+	return background_builds() and _async == 2
+
+
+## START RAID, one at a time only: builds the raid's shaders behind the loading screen, alongside its other work (`finish`
+## then waits for what's left).
+static func hurry() -> void:
+	_finishing = one_by_one()
+
+
+## Waits until they're all built, FINISH_MAX at most. `progress` gets 0..1.
+static func finish(tree: SceneTree, progress := Callable()) -> void:
+	hurry()
+	if not _finishing or _running == null:
+		return
+	var from := _drawn
+	var start := Time.get_ticks_msec()
+	while _running != null and not _done and Time.get_ticks_msec() - start < FINISH_MAX * 1000.0:
+		if progress.is_valid():
+			progress.call(float(_drawn - from) / maxi(_total - from, 1))
+		await tree.process_frame
+	_finishing = false
 
 
 ## (0.40.41) How many shaders the browser is still building in the background (0 without background builds).
@@ -162,6 +206,7 @@ static func progress() -> float:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().root.window_input.connect(_on_input)
 	# The hideout first (0.34.13): the title screen waits only for these, so PLAY comes up in a few seconds. Its
 	# light: underground, no sun (Look.hideout_environment).
 	var hideout := _view("Hideout")
@@ -215,7 +260,25 @@ func _add_list(world: Node3D, path: String) -> void:
 			_queue.append(child)
 
 
-func _process(_delta: float) -> void:
+## (The window hears everything first: a menu or the player may take an event before it gets to `_input` here.)
+func _on_input(event: InputEvent) -> void:
+	if event is InputEventKey or event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag \
+			or event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.2):
+		_still = 0.0
+
+
+## One at a time: whether the next may start. The ones the hideout itself needed say how long one takes here.
+func _may_build() -> bool:
+	if _finishing:
+		return true
+	if _each_ms < 0.0:
+		var ms = JavaScriptBridge.eval("globalThis.BLOXOV_SHADERS && globalThis.BLOXOV_SHADERS.waits ? globalThis.BLOXOV_SHADERS.waited / globalThis.BLOXOV_SHADERS.waits : 1000", true)
+		_each_ms = float(ms) if (ms is float or ms is int) else 1000.0
+	return _still >= STILL_FOR or _each_ms <= QUICK_MS
+
+
+func _process(delta: float) -> void:
+	_still = 0.0 if held or Input.is_anything_pressed() else _still + delta   # (held: you're only just walking in)
 	# (the last frame's time includes building the shaders drawn in it)
 	var now := Time.get_ticks_usec()
 	var frame_ms := (now - _last_usec) / 1000.0
@@ -249,6 +312,8 @@ func _process(_delta: float) -> void:
 	if keep:
 		# (0.40.41) Starting a build costs next to nothing here; only how many the browser builds at once is limited.
 		var room := mini(ASYNC_PER_FRAME, MAX_PENDING - pending())
+		if one_by_one():
+			room = 0 if not _may_build() else 1 if pending() < (FINISH_PENDING if _finishing else 1) else 0
 		for i in mini(room, _queue.size()):
 			var node: GeometryInstance3D = _queue.pop_front()
 			node.visible = true

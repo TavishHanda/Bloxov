@@ -6,6 +6,7 @@
 [node name="BloxovAI" instance=ExtResource("1_pmc")]
 script = ExtResource("2_script")
 faction = &"pmc"
+hit_style = 3
 loner = true
 uses_fight_budget = false
 move_speed = 3.6

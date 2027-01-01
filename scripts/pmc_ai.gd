@@ -123,16 +123,14 @@ const COVER_LOOK := 10.0
 const SUPPRESS_TIME := 3.0
 const PRESS_RANGE := 35.0
 const HIDE_WAIT := 10.0
-## Routes (0.39.29, owner 2026-11-23: "a bunch of paths then randomizing between them"; PmcRoutes). A bot takes one at
-## random of those starting within ROUTE_START_NEAR m of where it spawned (none: the nearest start's), walks it, loots its
-## stops and leaves by its extract. Other AI in the way: it waits in cover (within ROUTE_HIDE m) up to ROUTE_WAIT s, then
+## Routes (0.39.29, owner 2026-11-23: "a bunch of paths then randomizing between them"; PmcRoutes). A bot gets one made for it
+## from the drawn legs, starting at the point nearest where it spawned (0.43.1, PmcRoutes.mixed), walks it, loots its stops
+## and leaves by its extract. Other AI in the way: it waits in cover (within ROUTE_HIDE m) up to ROUTE_WAIT s, then
 ## carries on. A stop it can't reach after ROUTE_TRIES goes is skipped.
-const ROUTE_START_NEAR := 80.0
 const ROUTE_WAIT := 7.0   # (0.40.35, owner: was 20 s, often stood in the open)
 const ROUTE_HIDE := 12.0
 const ROUTE_TRIES := 3
 const ROUTE_STOP_REACHED := 6.0
-const NEXT_ROUTES := 3
 ## In a fight with another AI (not a player), it doesn't run after it more than CHASE_LEASH m from where the fight
 ## started: it fights from there, from cover (owner 2026-11-23: fight and kill them, but no runs across the open).
 const CHASE_LEASH := 15.0
@@ -238,7 +236,8 @@ var _route_tries := 0
 var _route_extract: Node3D = null
 var _route_picked := false
 var _route_dice := RandomNumberGenerator.new()
-var _routes_done := {}   # (by name)
+var _stops_done := {}   # (0.43.1, by PmcRoutes.net number: the places its routes have had as stops)
+var _secrets := {}      # (0.43.1: the hidden places it knows about, PmcRoutes.SECRET)
 var _places_done := {}   # (by id: every place it has started on)
 var _hide_spot := Vector3.INF
 var _route_blocked := false
@@ -383,6 +382,7 @@ func _ready() -> void:
 	super()
 	if puppet:
 		return
+	_apply_skill()
 	_ears.seed = hash(character_seed) ^ 0x5eed   # (0.39.21: its hearing's own dice)
 	add_to_group(&"pmc_bots")   # (0.36.10: how every other AI finds the bots it may fight, Scav._closest_rival)
 	curious = randf() < CURIOUS_CHANCE
@@ -693,36 +693,27 @@ func _spotting(delta: float, to_target: Vector3, dist: float, mult: float) -> bo
 
 # --- Routes (0.39.29) -------------------------------------------------------------------------------------------------
 
-## Picks its route: one of the map's routes that start near it, at random (its own dice); none on a map without routes.
+## Picks its first route (0.43.1: a way of its own made from the map's drawn legs, PmcRoutes.mixed, with its own dice); none
+## on a map without routes.
 func _pick_route() -> void:
 	_route_picked = true
-	var routes := PmcRoutes.for_map(_map_name)
-	if routes.is_empty():
+	if PmcRoutes.for_map(_map_name).is_empty():
 		return
-	var near: Array = []
-	var best_d := INF
-	for r: Dictionary in routes:
-		var first: Array = r["points"][0]
-		best_d = minf(best_d, _flat(Vector3(first[0], 0, first[1]) - global_position).length())
-	for r: Dictionary in routes:
-		var first: Array = r["points"][0]
-		var d := _flat(Vector3(first[0], 0, first[1]) - global_position).length()
-		if d <= ROUTE_START_NEAR or d <= best_d + 1.0:
-			near.append(r)
 	_route_dice.seed = hash(leave_seed if leave_seed != 0 else get_instance_id()) ^ 0x2007e
-	_take_route(near[_route_dice.randi_range(0, near.size() - 1)])
+	for hidden: String in PmcRoutes.SECRET:
+		if _route_dice.randf() < float(PmcRoutes.SECRET[hidden]):
+			_secrets[hidden] = true
+	_pick_next_route()
 
 
-## Its route is done and it isn't time to leave (0.41.2): another one, at random of the NEXT_ROUTES nearest it hasn't
-## walked, without the places it has been to. False when there's none left.
+## Its route is done and it isn't time to leave (0.41.2): another one from where it is, without the places it has been to.
+## False when there's none left.
 func _pick_next_route() -> bool:
-	var left := PmcRoutes.for_map(_map_name).filter(func(r: Dictionary) -> bool: return not _routes_done.has(r["name"]))
-	var gap := func(r: Dictionary) -> float:
-		return _flat(Vector3(r["points"][1][0], 0, r["points"][1][1]) - global_position).length()
-	left.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return gap.call(a) < gap.call(b))
-	left = left.slice(0, NEXT_ROUTES)
-	while not left.is_empty():
-		_take_route(left.pop_at(_route_dice.randi_range(0, left.size() - 1)))
+	while true:
+		var next := PmcRoutes.mixed(_map_name, Vector2(global_position.x, global_position.z), _route_dice, _stops_done, _secrets)
+		if next.is_empty():
+			return false
+		_take_route(next)
 		_route_stops = _route_stops.filter(func(s: Dictionary) -> bool:
 			return not s.has("place") or not _places_done.has(s["place"]["id"]))
 		if _route_stops.any(func(s: Dictionary) -> bool: return s.has("place")):
@@ -732,7 +723,6 @@ func _pick_next_route() -> bool:
 
 func _take_route(picked: Dictionary) -> void:
 	route = picked
-	_routes_done[route.get("name", "")] = true
 	_route_extract = null
 	_route_stops.clear()
 	var all_places := places(self)
@@ -1410,7 +1400,12 @@ func _on_damaged(amount: int, source_position: Vector3) -> void:
 			if state == State.ENGAGE:
 				_last_seen = _shot_guess(source_position)   # (where the shot came from: it watches that way from cover)
 	_hit_now = true
+	var flinch_was := _flinch_left
+	var fire_was := _fire_timer
 	super(amount, source_position)
+	if _is_scav(_hit_by) and not _target is Player:
+		_flinch_left = flinch_was   # (a scav's hit doesn't throw its aim off, "Against scavs"; fighting a player it still does)
+		_fire_timer = fire_was
 	_hit_now = false
 
 
@@ -1452,6 +1447,64 @@ func _group_to_avoid(known_pos: Vector3) -> bool:
 			return false   # (they're onto it already: it's a fight)
 		threat += threat_of(other)
 	return threat >= GROUP_THREAT
+
+
+# ---- How good a shot it is (0.43.0, owner 2026-12-29: "ai pmc difficulty should range from a bit better to scav to somewhat better
+# than a raider, with the best being bloxov by a longshot") ---------------------------------------------------------
+# Its gear shows its skill: before, every AI PMC shot exactly like a Raider and only its armor and heals differed. Real skill only
+# (aim, reactions, a steady hand), no hidden damage. Measured with tests/boss_duel.gd (foe=pmc_ai tier=... alert=1).
+
+## By kit level (AILoadouts.PMC_KITS), on top of the scene's numbers (a Raider's). "aim": its hit chance; "wait": the pause between
+## bursts; "react": how long it takes to react and to line up its first shot; "first": the first, rushed shot's share of its hit
+## chance (everyone else 0.7); "shaken": what being hit takes off its hit chance (everyone else 0.4).
+const SKILL := {
+	"light": {"aim": 0.9, "wait": 1.12, "react": 1.2, "first": 0.65, "shaken": 0.4},
+	"kitted": {"aim": 1.08, "wait": 0.88, "react": 1.0, "first": 0.75, "shaken": 0.3},
+	"geared": {"aim": 1.1, "wait": 0.87, "react": 0.9, "first": 0.8, "shaken": 0.3},
+}
+
+
+func _skill() -> Dictionary:
+	return SKILL.get(pmc_tier, {})
+
+
+func _apply_skill() -> void:
+	var skill := _skill()
+	if skill.is_empty():
+		return
+	accuracy_near = minf(accuracy_near * skill["aim"], 1.0)
+	accuracy_far *= skill["aim"]
+	accuracy_long *= skill["aim"]
+	burst_cooldown_min *= skill["wait"]
+	burst_cooldown_max *= skill["wait"]
+	reaction_time *= skill["react"]
+	reaction_time_far *= skill["react"]
+	startle_reaction_time *= skill["react"]
+	aim_time *= skill["react"]
+	first_shot_accuracy_mult = skill["first"]
+	flinch_accuracy_penalty = skill["shaken"]
+
+
+# ---- Against scavs (0.43.0, owner 2026-12-29: "AI Pmc should never lose to scavs") -------------------------------
+# Only with a scav (or a deckhand, Riptide's scavs) as its target or shooting it: players, bots, Raiders, snipers and bosses
+# get the AI PMC they always got. A scav's hit doesn't throw its aim off either (`_on_damaged`): with two or three on it, it was
+# flinching all the time, which took 40 points off its hit chance. Measured with tests/pmc_vs_scavs.gd.
+
+## Between two bursts at a scav it waits only this long (it was 0.5-0.75 s), but it never fires faster than a player with
+## the same gun can (its ItemDB "rpm").
+const SCAV_PAUSE := 0.25
+
+
+static func _is_scav(who: Variant) -> bool:   # (any type: it may be gone already)
+	return is_instance_valid(who) and who is Scav and (who as Scav).net_kind in [0, 4]
+
+
+## The wait after a burst at a scav it sees.
+func _update_shooting(delta: float, dist: float, suppressing := false) -> void:
+	var wait := _fire_timer
+	super(delta, dist, suppressing)
+	if _fire_timer > wait and _shots_left <= 0 and _reload_left <= 0.0 and not suppressing and _is_scav(_target):
+		_fire_timer = minf(_fire_timer, maxf(SCAV_PAUSE, 60.0 / float(ItemDB.ITEMS.get(carried_gun, {}).get("rpm", 60.0))))
 
 
 # ---- Steering around other AI (0.36.5-0.36.9, back in 0.36.14 on top of the fighting) ----------------------------

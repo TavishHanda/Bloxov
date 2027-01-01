@@ -56,22 +56,6 @@ func _box(at: Vector3, size: Vector3, color: Color) -> void:
 	add_child(mesh)
 
 
-## A short bright flash of light that dies away (looks only; never on the game server).
-func _flash(world: Node, at: Vector3) -> void:
-	if not Reacts.wanted(self) or world == null or not world.is_inside_tree():
-		return
-	var light := OmniLight3D.new()
-	light.light_color = Color(1.0, 0.8, 0.5)
-	light.light_energy = 10.0
-	light.omni_range = radius * 1.8
-	light.shadow_enabled = false
-	world.add_child(light)
-	light.global_position = at + Vector3(0, 0.6, 0)
-	var tween := light.create_tween()
-	tween.tween_property(light, "light_energy", 0.0, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tween.tween_callback(light.queue_free)
-
-
 ## Called with an AI's scene name and the AI itself when this grenade kills it (quests, the kill feed for AI PMCs).
 var on_kill := Callable()
 ## Called with each player or AI just before this grenade hurts it (the server: who to credit if it dies of it).
@@ -141,10 +125,11 @@ func explode() -> void:
 	exploded = true
 	var world := get_parent()
 	var at := global_position
-	_flash(world, at)
-	Effects.burst(world, at + Vector3(0, 0.3, 0), Color(1.0, 0.6, 0.2))
-	Effects.burst(world, at + Vector3(0, 0.4, 0), Color(1.0, 0.92, 0.6))   # (a brighter, hotter puff)
-	Effects.burst(world, at + Vector3(0, 0.5, 0), Color(0.35, 0.33, 0.3))
+	if Reacts.wanted(self):
+		Effects.blast_flash(world, at)   # (0.43.1: no real light any more, see there)
+	Effects.burst(world, at + Vector3(0, 0.3, 0), Color(1.0, 0.6, 0.2), true)
+	Effects.burst(world, at + Vector3(0, 0.4, 0), Color(1.0, 0.92, 0.6), true)   # (a brighter, hotter puff)
+	Effects.burst(world, at + Vector3(0, 0.5, 0), Color(0.35, 0.33, 0.3), true)
 	Effects.sound_at(world, EXPLOSION_SOUND, at, 6.0, 0.05, 1.0, 14.0, 150.0)
 	Reacts.blast(world, at, radius)   # (0.22.0: lamps swing, cans fly; looks only)
 	for node in RaidScope.nodes(self, &"player"):

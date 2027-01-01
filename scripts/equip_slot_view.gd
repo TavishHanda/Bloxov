@@ -231,7 +231,7 @@ func _on_hover() -> void:
 		ui.show_info(stack)
 
 
-## Pointing at an attachment slot shows that attachment's info; back on the gun shows the gun's.
+## Pointing at an attachment slot shows that attachment, and what taking it off would change; back on the gun shows the gun's.
 func _hover_parts(point: Vector2) -> void:
 	var part_slot := _part_at(point)
 	if part_slot == _hover_part:
@@ -239,6 +239,5 @@ func _hover_parts(point: Vector2) -> void:
 	_hover_part = part_slot
 	var stack := inventory.equipped(slot)
 	if stack != null and ui.drag_stack == null:
-		var part: String = stack.attachments.get(part_slot, "")
-		ui.show_info(ItemStack.new(part) if part != "" else stack)
+		ui.show_fitted(stack, part_slot)
 	queue_redraw()

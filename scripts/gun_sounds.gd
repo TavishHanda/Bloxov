@@ -39,9 +39,21 @@ const BAND_NEAR := 20.0
 const BAND_FAR := 50.0
 ## Through a wall, a shut door or a whole pane: today's -5 dB (Hearing.MUFFLED_DB) on top of the far variant's 900 Hz
 ## cut. A shot through an opening is only 3 dB down and arrives 20 ms late (it came round the doorway).
+##
+## Far gunfire (0.43.0, owner: "it needs to be more like gunshots and ... tell where ... it's coming from"): past
+## BAND_FAR every gun has its own far shot (tools/make_far_shots.py): out in the open, behind you, or round a building.
+## The `far` file (all low notes) is only for a shot behind a wall closer than that.
 const OPENING_DB := -3.0
 const BLOCKED_DB := Hearing.MUFFLED_DB
 const OPENING_DELAY := 0.02
+## A far shot is a crack, with none of the low boom that used to carry it over the wind, so it plays FAR_DB louder than
+## its file; and it loses loudness more slowly than one close by: FAR_GIVE_BACK_DB more by Hearing.SHOT_MAX_RANGE, so it
+## is still a gun, and not a tick, at the edge of hearing. All told no louder than the boom was (peaks a little under).
+## A suppressor still takes off as much as it did (about 12 dB: NetRaid.on_player_fired).
+const FAR_DB := 4.5
+const FAR_GIVE_BACK_DB := 6.8
+## How much of a gun's own pitch a far shot keeps: the AI's lower pitches (down to 0.55) turn a crack into a thud.
+const FAR_PITCH := 0.5
 
 ## One set per base sound: ak uses "default" (the original shot.wav), the pistol its own since 0.30.0.
 const VARIANTS := {
@@ -52,6 +64,9 @@ const VARIANTS := {
 		"room_far": preload("res://audio/guns/default_room_far.wav"),
 		"floor": preload("res://audio/guns/default_floor.wav"),
 		"behind": preload("res://audio/guns/default_behind.wav"),
+		"field": preload("res://audio/guns/default_field.wav"),
+		"field_behind": preload("res://audio/guns/default_field_behind.wav"),
+		"field_wall": preload("res://audio/guns/default_field_wall.wav"),
 	},
 	"pistol": {
 		"mid": preload("res://audio/guns/pistol_mid.wav"),
@@ -60,6 +75,9 @@ const VARIANTS := {
 		"room_far": preload("res://audio/guns/pistol_room_far.wav"),
 		"floor": preload("res://audio/guns/pistol_floor.wav"),
 		"behind": preload("res://audio/guns/pistol_behind.wav"),
+		"field": preload("res://audio/guns/pistol_field.wav"),
+		"field_behind": preload("res://audio/guns/pistol_field_behind.wav"),
+		"field_wall": preload("res://audio/guns/pistol_field_wall.wav"),
 	},
 	"wasp": {
 		"mid": preload("res://audio/guns/wasp_mid.wav"),
@@ -68,6 +86,9 @@ const VARIANTS := {
 		"room_far": preload("res://audio/guns/wasp_room_far.wav"),
 		"floor": preload("res://audio/guns/wasp_floor.wav"),
 		"behind": preload("res://audio/guns/wasp_behind.wav"),
+		"field": preload("res://audio/guns/wasp_field.wav"),
+		"field_behind": preload("res://audio/guns/wasp_field_behind.wav"),
+		"field_wall": preload("res://audio/guns/wasp_field_wall.wav"),
 	},
 	"mauler": {
 		"mid": preload("res://audio/guns/mauler_mid.wav"),
@@ -76,6 +97,9 @@ const VARIANTS := {
 		"room_far": preload("res://audio/guns/mauler_room_far.wav"),
 		"floor": preload("res://audio/guns/mauler_floor.wav"),
 		"behind": preload("res://audio/guns/mauler_behind.wav"),
+		"field": preload("res://audio/guns/mauler_field.wav"),
+		"field_behind": preload("res://audio/guns/mauler_field_behind.wav"),
+		"field_wall": preload("res://audio/guns/mauler_field_wall.wav"),
 	},
 	"reaper": {
 		"mid": preload("res://audio/guns/reaper_mid.wav"),
@@ -84,6 +108,9 @@ const VARIANTS := {
 		"room_far": preload("res://audio/guns/reaper_room_far.wav"),
 		"floor": preload("res://audio/guns/reaper_floor.wav"),
 		"behind": preload("res://audio/guns/reaper_behind.wav"),
+		"field": preload("res://audio/guns/reaper_field.wav"),
+		"field_behind": preload("res://audio/guns/reaper_field_behind.wav"),
+		"field_wall": preload("res://audio/guns/reaper_field_wall.wav"),
 	},
 	"lancer": {
 		"mid": preload("res://audio/guns/lancer_mid.wav"),
@@ -92,6 +119,9 @@ const VARIANTS := {
 		"room_far": preload("res://audio/guns/lancer_room_far.wav"),
 		"floor": preload("res://audio/guns/lancer_floor.wav"),
 		"behind": preload("res://audio/guns/lancer_behind.wav"),
+		"field": preload("res://audio/guns/lancer_field.wav"),
+		"field_behind": preload("res://audio/guns/lancer_field_behind.wav"),
+		"field_wall": preload("res://audio/guns/lancer_field_wall.wav"),
 	},
 }
 
@@ -128,10 +158,14 @@ static func base_key(id: String) -> String:
 
 ## The sound to play for gun `id` heard `distance` metres away, from `place`, through `block` (0.30.0/0.30.1). A shot
 ## picks its variant when it is fired and keeps it: no crossfades, no popping. Up close outdoors it is today's file.
-## Precedence: floor > wall/door/whole pane > room > behind > distance band.
+## Precedence: far > floor > wall/door/whole pane > room > behind > distance band.
 static func shot_for(id: String, distance: float, place: Place, block: int, behind: bool) -> AudioStream:
 	var near := shot(id)
 	var variants: Dictionary = VARIANTS.get(base_key(id), {})
+	if distance > BAND_FAR:
+		if block != Hearing.Block.NONE and block != Hearing.Block.OPENING:
+			return variants.get("field_wall", near)
+		return variants.get("field_behind" if behind else "field", near)
 	if block == Hearing.Block.FLOOR:
 		return variants.get("floor", near)
 	if block == Hearing.Block.WALL or block == Hearing.Block.DOOR or block == Hearing.Block.GLASS:
@@ -141,11 +175,15 @@ static func shot_for(id: String, distance: float, place: Place, block: int, behi
 		return variants.get("room_far" if distance > BAND_NEAR else "room", near)
 	if behind and block == Hearing.Block.NONE and distance <= BAND_NEAR:
 		return variants.get("behind", near)
-	if distance > BAND_FAR:
-		return variants.get("far", near)
 	if distance > BAND_NEAR:
 		return variants.get("mid", near)
 	return near
+
+
+## The extra loudness (dB) of a far shot `distance` m away (see FAR_DB).
+static func far_db(distance: float) -> float:
+	var out := clampf((distance - BAND_FAR) / (Hearing.SHOT_MAX_RANGE - BAND_FAR), 0.0, 1.0)
+	return FAR_DB + FAR_GIVE_BACK_DB * sqrt(out)
 
 
 ## How much quieter `block` makes the shot on top of its baked file (0.30.1): the floor and behind files already carry

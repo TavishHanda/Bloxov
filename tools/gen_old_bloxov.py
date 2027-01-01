@@ -924,7 +924,9 @@ DOOR_LOOKS = {"GasStationTown": "metal", "GasStation": "metal", "Shops": "metal"
               "Police": "office", "Bank": "office", "TownHall": "office", "Offices": "office", "Pharmacy": "office",
               "School": "school", "Cabin": "plank", "Barn": "plank", "Shed": "plank",
               # (owner's pick, 2026-12-26: dark oak in the houses, green in the farmhouse: make_house_doors.py)
-              "BigHouse": "house_oak", "OldHouse": "house_oak", "RoadHouse": "house_oak", "Farmhouse": "house_green"}
+              "BigHouse": "house_oak", "OldHouse": "house_oak", "RoadHouse": "house_oak", "Farmhouse": "house_green",
+              # (the last two with the old orange door: the motel got the chipped green, the church the dark oak)
+              "Motel": "house_green", "Church": "house_oak"}
 # These looks come with a wooden frame round the doorway (scripts/door.gd), so their doorless doorways get one too.
 FRAMED_LOOKS = ("house_oak", "house_green")
 DOOR_DEFAULT = "wood"
@@ -4587,6 +4589,7 @@ CAVE_STREAM = []                     # (a stream from the waterfall to the creek
 CREEK_HEAD = [(CAVE_FACE + 0.2, sum(CAVE_DOOR[:2]) / 2), (CAVE_FACE + 4.6, sum(CAVE_DOOR[:2]) / 2), (15.2, 224.1)]
 CREEK_HEAD_FADE = 1.2                # (m from the head to the full channel)
 NO_TREES.append((0.0, CAVE_Z[0] - 2.0, CAVE_FACE + 3.0, CAVE_Z[1] + 2.0))
+WATERFALL_SIGHT = os.path.join(MODEL_JSON_DIR, "..", "waterfall_sight.json")
 cave_floor = [0.0, 0.0]              # (the doorway's ground height and the water's at the fall, set in terrain())
 
 
@@ -4620,6 +4623,9 @@ def cave_room(x, z):
         obox((ramp[0] + ramp[2]) / 2, -0.13, ramp[1], dz1 - dz0 + 0.4, 0.3, ramp[2] - ramp[0], 90.0, "concrete")
     add_loot("Waterfall", "safe", rx0 + 0.45, rz0 + 1.8, y=0.02, yaw=-90.0)
     add_loot("Waterfall", "safe", rx0 + 0.45, rz1 - 1.8, y=0.02, yaw=-90.0)
+    # the falling water, for the AI's eyes (0.43.1, owner: "block their view too"): thin boxes along it that shots and
+    # people pass, written by tools/make_waterfall.gd with the water itself
+    sight_boxes.extend(json.load(open(WATERFALL_SIGHT)))
 
 
 def stream_line(ter):

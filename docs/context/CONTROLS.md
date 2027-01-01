@@ -13,6 +13,7 @@ Moved out of `CLAUDE.md` on 2026-11-13. Read before adding or changing any contr
   screen over the hideout must make `HideoutWorld.wants_mouse` false while it's up, or its pointer is taken away.
 - **Escape** closes what's open first. With nothing open: in the hideout the game menu (`scripts/game_menu.gd`: resume,
   options, main menu, quit), in a raid the pause menu. Never the stash (owner), that's the inventory key.
+- **Tips** (`scripts/tips.gd`): a new control a new player wouldn't find by themselves gets a tip there, worded for keys and touch.
 - **Keybinds** (0.26, `scripts/keybinds.gd`): rebinding in OPTIONS, saved in the settings. Show keys with
   `Keybinds.name_of` / `cap`, never hard-coded letters. A new action whose default key a player may already use: give it
   spares in `NEW_SPARES`. The web build refuses Ctrl (owner);

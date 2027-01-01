@@ -113,9 +113,6 @@
 {"axis": "z", "at": 151.5, "a0": -232.6, "a1": -230.4, "y0": 2.5, "y1": 4.8, "t": 0.3}
 ],
 "boxes": [
-{"pos": [269.7, -0.5, -110.0], "size": [0.6, 7.0, 360.0], "yaw": 0.0, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "seawall"},
-{"pos": [165.3, -0.5, -289.7], "size": [209.4, 7.0, 0.6], "yaw": 0.0, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "seawall"},
-{"pos": [165.3, -0.5, 69.7], "size": [209.4, 7.0, 0.6], "yaw": 0.0, "pitch": 0.0, "colour": "rock", "solid": true, "kind": "seawall"},
 {"pos": [-89.5, 4.0, -110.0], "size": [0.6, 3.0, 360.0], "yaw": 0.0, "pitch": 0.0, "colour": "concrete", "solid": true, "kind": "fence"},
 {"pos": [-14.7, 4.0, -289.5], "size": [150.6, 3.0, 0.6], "yaw": 0.0, "pitch": 0.0, "colour": "concrete", "solid": true, "kind": "fence"},
 {"pos": [-14.7, 4.0, 69.5], "size": [150.6, 3.0, 0.6], "yaw": 0.0, "pitch": 0.0, "colour": "concrete", "solid": true, "kind": "fence"},

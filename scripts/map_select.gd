@@ -16,7 +16,7 @@ signal closed
 ## its photo hangs from there (screen pixels, the photo's middle), danger: 1-3.
 const INFO := [
 	{"at": Vector2(170, 268), "photo": Vector2(-190, 30), "danger": 1, "minutes": 10,
-		"tag": "The border town and the hills round it. Fog, tight streets and a town hall somebody is guarding.",
+		"tag": "The border town and the hills round it. Soft haze, tight streets and a town hall somebody is guarding.",
 		"bosses": [["BON", "bon"]]},
 	{"at": Vector2(330, 214), "photo": Vector2(40, -210), "danger": 3, "minutes": 15,
 		"tag": "The Landing, the drillship Leviathan, and Site Zero under the sea. The hardest raid there is.",

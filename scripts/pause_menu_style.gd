@@ -118,6 +118,22 @@ static func style_check(check: CheckBox) -> void:
 		check.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 
 
+## A bigger one that can't be missed (the sign-in page, 0.43.1): a light-edged box, all yellow with a black tick when on.
+## The whole row, tall enough for a finger, turns it on and off.
+static func style_big_check(check: CheckBox) -> void:
+	style_check(check)
+	check.custom_minimum_size.y = 44
+	check.add_theme_constant_override("h_separation", 12)
+	for state in ["unchecked", "checked"]:
+		check.add_theme_icon_override(state, _big_box(state == "checked"))
+	var focus := StyleBoxFlat.new()   # (for the Tab key)
+	focus.draw_center = false
+	focus.border_color = Color(HudStyle.INK, 0.35)
+	focus.set_border_width_all(2)
+	focus.set_expand_margin(SIDE_LEFT, 6)
+	check.add_theme_stylebox_override("focus", focus)
+
+
 ## The slider handle: a 12x22 gunmetal block (black outline, lit top edge) with a brass line down the middle.
 static func _handle(face: Color) -> ImageTexture:
 	var image := Image.create(12, 22, false, Image.FORMAT_RGBA8)
@@ -138,4 +154,18 @@ static func _box(ticked: bool) -> ImageTexture:
 	if ticked:
 		image.fill_rect(Rect2i(5, 5, 8, 8), HudStyle.HAZARD)
 		image.fill_rect(Rect2i(5, 5, 8, 2), HudStyle.HAZARD.lightened(0.35))
+	return ImageTexture.create_from_image(image)
+
+
+## The bigger checkbox, 28x28: a light edge round a dark hole, or a yellow block with a black tick.
+static func _big_box(ticked: bool) -> ImageTexture:
+	var image := Image.create(28, 28, false, Image.FORMAT_RGBA8)
+	image.fill(Color.BLACK)
+	image.fill_rect(Rect2i(2, 2, 24, 24), HudStyle.HAZARD if ticked else HudStyle.INK)
+	if not ticked:
+		image.fill_rect(Rect2i(4, 4, 20, 20), HudStyle.DEEP)
+		return ImageTexture.create_from_image(image)
+	image.fill_rect(Rect2i(2, 2, 24, 2), HudStyle.HAZARD.lightened(0.35))
+	for step in [[6, 12], [8, 14], [10, 16], [12, 14], [14, 12], [16, 10], [18, 8], [20, 6]]:   # (the tick, in 2-pixel steps)
+		image.fill_rect(Rect2i(step[0], step[1], 2, 6), Color.BLACK)
 	return ImageTexture.create_from_image(image)

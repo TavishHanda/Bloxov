@@ -198,13 +198,14 @@ func _fit_cards() -> void:
 func _build_details(root: VBoxContainer) -> void:
 	var details := VBoxContainer.new()
 	_details = details
-	details.custom_minimum_size = Vector2(0, 80)
+	details.custom_minimum_size = Vector2(0, 88)
 	details.add_theme_constant_override("separation", 0)
 	root.add_child(details)
 	_detail_name = Label.new()
 	HudStyle.style_label(_detail_name, 30)
 	_detail_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	details.add_child(_detail_name)
+	_bars = GunStatBars.new()
+	_bars.put_words(details, _detail_name)
 	_detail_line = _small()
 	_detail_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	details.add_child(_detail_line)
@@ -212,7 +213,6 @@ func _build_details(root: VBoxContainer) -> void:
 	_detail_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_detail_desc.modulate.a = 0.5
 	details.add_child(_detail_desc)
-	_bars = GunStatBars.new()
 	_bars.alignment = BoxContainer.ALIGNMENT_CENTER
 	details.add_child(_bars)
 
@@ -360,11 +360,17 @@ func _show_details(stack: ItemStack) -> void:
 		_detail_desc.text = ""
 		_bars.clear()
 		return
-	_detail_name.text = stack.title() + ("  x%d" % stack.count if stack.count > 1 else "")
+	# (0.43.0) an attachment shows what it would change on your gun
+	var part := ItemDB.kind(stack.id) == "attachment"
+	var gun: ItemStack = hideout.screen.preview_gun(stack.id) if part else null
+	_detail_name.text = (hideout.screen.part_title(stack.id, gun) if part else stack.title()) + ("  x%d" % stack.count if stack.count > 1 else "")
 	_detail_name.add_theme_color_override("font_color", ItemDB.color(stack.id))
 	_detail_line.text = LootUI.details(stack)
 	_detail_desc.text = ItemDB.description(stack.id)
-	_bars.show_gun(stack)
+	if part:
+		LootUI.preview_part(_bars, stack.id, gun)
+	else:
+		_bars.show_gun(stack)
 
 
 ## Everything you have that this trader buys: stash first, then pockets, backpack and secure pocket.

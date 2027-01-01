@@ -49,13 +49,43 @@ static func attach(model: Node3D) -> void:
 	far.set_meta(&"far_half", Vector2(box.size.x, box.size.z).length() * 0.5)
 	far.visibility_range_begin = distance(far)
 	far.add_to_group(&"far_view_far")
-	if full == model:
-		model.add_child(far)
-	else:
-		full.get_parent().add_child(far)
-		far.transform = full.transform
+	var small := _trim(far)   # (before it's in the scene)
+	for piece: MeshInstance3D in [far, small]:
+		if piece == null:
+			continue
+		if full == model:
+			model.add_child(piece)
+		else:
+			full.get_parent().add_child(piece)
+			piece.transform = full.transform
 	for part: MeshInstance3D in [full] + chunks:
 		part.visibility_parent = part.get_path_to(far)
+
+
+## (0.43.0) A far mesh's small surfaces (glass, signs, blood) are a draw call each and can't be seen from TRIM_AT on:
+## they get a mesh of their own that stops there.
+const TRIM_AT := 80.0
+
+
+static func _trim(far: MeshInstance3D) -> MeshInstance3D:
+	var mesh := far.mesh as ArrayMesh
+	if mesh == null or mesh.get_surface_count() < 2:
+		return null
+	var body := mesh.duplicate() as ArrayMesh
+	var bits := mesh.duplicate() as ArrayMesh
+	for i in range(mesh.get_surface_count() - 1, 0, -1):
+		body.surface_remove(i)
+	bits.surface_remove(0)
+	far.mesh = body
+	var small := MeshInstance3D.new()
+	small.name = "FarBits"
+	small.mesh = bits
+	small.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	small.set_meta(&"far_half", far.get_meta(&"far_half"))
+	small.visibility_range_begin = far.visibility_range_begin
+	small.visibility_range_end = TRIM_AT * GameSettings.FAR_SCALE[GameSettings.graphics]
+	small.add_to_group(&"far_view_far")
+	return small
 
 
 ## Where buildings switch to their far mesh with the current graphics setting: the most, or, given a model's far
@@ -71,3 +101,4 @@ static func distance(mesh: GeometryInstance3D = null) -> float:
 static func refresh(tree: SceneTree) -> void:
 	for far: GeometryInstance3D in tree.get_nodes_in_group(&"far_view_far"):
 		far.visibility_range_begin = distance(far)
+	FarSquares.refresh(tree)

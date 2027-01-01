@@ -1,6 +1,6 @@
 class_name Hearing
 extends RefCounted
-## Hearing where things are (Sound update 0.20.1, the PvP part): far-off shots get a rolling boom on top, sounds
+## Hearing where things are (Sound update 0.20.1, the PvP part): a far-off fight echoes between the buildings, sounds
 ## behind a wall come through muffled (`Effects.sound_at`), there's a light echo while you're indoors, and bullets
 ## that pass close snap past your head. Today's sounds play as before; these only add to them.
 ##
@@ -8,16 +8,27 @@ extends RefCounted
 ## sound comes round), and whether the shooter is behind your ear, so `GunSounds.shot_for` can pick a baked variant.
 ## Gunshots are not muffled again at runtime: the muffle lives in the WAVs so desktop and web hear the same thing.
 
-const DISTANT_SHOT := preload("res://audio/distant_shot.wav")
+const FAR_ROLLS: Array[AudioStream] = [preload("res://audio/far_roll1.wav"), preload("res://audio/far_roll2.wav")]
 const SNAPS: Array[AudioStream] = [preload("res://audio/snap1.wav"), preload("res://audio/snap2.wav")]
-## Beyond this a shot also rolls in as a far boom (full from DISTANT_FULL m).
+## Beyond this a burst also leaves an echo rolling off (full from DISTANT_FULL m). Until 0.43.0 every far shot of every
+## gun had the same deep boom instead, about 10 dB over the gun itself (owner: "it sounds like explosions").
 const DISTANT_FROM := 45.0
 const DISTANT_FULL := 90.0
-## Less war (0.38.13, owner: PvP "sounds like a straight up war"): the far boom is 4 dB softer than before, shots
-## past SHOT_MAX_RANGE m aren't heard at all, and at most FAR_AT_ONCE far shots (past DISTANT_FROM) sound at a time,
-## the rest are skipped. Shots that come at you (within SNAP_RADIUS of your head) are always heard; close ones and
-## your own gun are untouched.
-const DISTANT_DB := -8.0
+## The echo is well under the shots: it's the war in the background, never something to shoot back at. One at a time,
+## however many are shooting; the next may start this long (ms) after the last did. It starts ROLL_DELAY s after the
+## shot and pans only part of the way: it's the place that echoes, the crack says where the gun is.
+const ROLL_DB := -16.0
+const ROLL_EVERY := 1500
+const ROLL_DELAY := 0.13
+const ROLL_PANNING := 1.0
+## Far shots come from further round to their side than they are (0.43.0): this power of how far to the side they are
+## (0 straight ahead or behind, 1 square to one side). 1 = where they are. Straight ahead and square to the side stay.
+const WIDEN := 0.6
+## The war's own rumbles (Ambience) wait until no far shot has been heard for this long (s).
+const HUSH := 6.0
+## Less war (0.38.13, owner: PvP "sounds like a straight up war"): shots past SHOT_MAX_RANGE m aren't heard at all, and
+## at most FAR_AT_ONCE far shots (past DISTANT_FROM) sound at a time, the rest are skipped. Shots that come at you
+## (within SNAP_RADIUS of your head) are always heard; close ones and your own gun are untouched.
 const SHOT_MAX_RANGE := 150.0
 const FAR_AT_ONCE := 4
 ## A shot passing this close to your head snaps past (not from someone right next to you: you hear their gun).
@@ -29,6 +40,8 @@ const SNAP_SIDE := 2.0
 ## A shot that came at you: this share of the loudness it lost to distance comes back, at most AT_YOU_MAX_DB.
 const AT_YOU_GIVE_BACK := 0.5
 const AT_YOU_MAX_DB := 10.0
+## ... and this much past GunSounds.BAND_FAR, where every shot has got some of it back already (GunSounds.far_db).
+const AT_YOU_FAR_MAX_DB := 5.0
 ## Behind a wall: cut off the highs above this (Hz) and a little quieter. Footsteps and impacts still use this at
 ## runtime; gunshots use their baked variant instead (0.30.1).
 const MUFFLED_CUTOFF := 900.0
@@ -65,6 +78,11 @@ static var fight_left := 0.0
 static var step_left := 0.0
 ## When each far shot sounding now ends (Time msec), for FAR_AT_ONCE.
 static var _far_ends: Array[int] = []
+## When the next echo may start, and when the last far shot was heard (Time msec).
+static var _roll_next := 0
+static var _far_heard := -1000000
+## The far sounds' own dice, so they don't shift the game's (the smoke test seeds those).
+static var _dice := RandomNumberGenerator.new()
 
 
 ## The game's sound bus: World -> Master, with a small-room echo that's on only indoors. The buses are set up in
@@ -129,6 +147,24 @@ static func shot_heard(world: Node, from: Vector3, end: Vector3, length: float) 
 		return false
 	_far_ends.append(now + int(maxf(length, 0.3) * 1000.0))
 	return true
+
+
+## Where a far sound at `pos` is played from, so you hear its side (0.43.0, see WIDEN): as far off and as high as it is,
+## and in front if it's in front, only further round to its left or right.
+static func widened(camera: Camera3D, pos: Vector3) -> Vector3:
+	var ear := camera.global_transform.orthonormalized()
+	var at := ear.affine_inverse() * pos
+	var flat := Vector2(at.x, at.z).length()
+	if flat < 0.01:
+		return pos
+	var side := signf(at.x) * pow(absf(at.x) / flat, WIDEN)
+	var ahead := sqrt(maxf(0.0, 1.0 - side * side)) * (-1.0 if at.z < 0.0 else 1.0)
+	return ear * Vector3(side * flat, at.y, ahead * flat)
+
+
+## True while a far fight was heard in the last HUSH s: the war's rumbles wait, so one is never taken for a shot.
+static func hushed() -> bool:
+	return Time.get_ticks_msec() - _far_heard < int(HUSH * 1000.0)
 
 
 ## A shot at `pos` you can hear (0.30.3): the ambience ducks for FIGHT_TIME s. No listener (the game server): nothing.
@@ -222,7 +258,7 @@ static func behind(camera: Camera3D, pos: Vector3) -> bool:
 	return to.normalized().dot(-camera.global_transform.basis.z) < -0.25
 
 
-## Someone else's gunshot at `from` heading to `end`: the far boom if it's far, the snap if it passes close.
+## Someone else's gunshot at `from` heading to `end`: the echo if it's far, the snap if it passes close.
 static func gunshot(world: Node, from: Vector3, end: Vector3, volume_db: float) -> void:
 	var camera := listener(world)
 	if camera == null:
@@ -230,9 +266,17 @@ static func gunshot(world: Node, from: Vector3, end: Vector3, volume_db: float) 
 	var ear := camera.global_position
 	var far := ear.distance_to(from)
 	if far > DISTANT_FROM:
-		var fade := clampf((far - DISTANT_FROM) / (DISTANT_FULL - DISTANT_FROM), 0.0, 1.0)
-		Effects.sound_at(world, DISTANT_SHOT, from, volume_db + DISTANT_DB + linear_to_db(maxf(fade, 0.01)),
-			0.08, 1.0, 45.0, 0.0, &"", RUNTIME_MUFFLE)
+		var now := Time.get_ticks_msec()
+		_far_heard = now
+		if now >= _roll_next:
+			_roll_next = now + ROLL_EVERY
+			var fade := clampf((far - DISTANT_FROM) / (DISTANT_FULL - DISTANT_FROM), 0.0, 1.0)
+			var echo := Effects.sound_at(world, FAR_ROLLS[_dice.randi() % FAR_ROLLS.size()], from,
+				volume_db + ROLL_DB + linear_to_db(maxf(fade, 0.01)), 0.08, 1.0, 45.0, 0.0, &"", RUNTIME_MUFFLE,
+				ROLL_DELAY, _dice)
+			if echo != null:
+				echo.panning_strength = ROLL_PANNING
+				echo.attenuation_filter_db = 0.0
 	if far < SNAP_MIN_RANGE:
 		return
 	var closest := Geometry3D.get_closest_point_to_segment(ear, from, end)
@@ -253,5 +297,7 @@ static func at_you_db(world: Node, from: Vector3, end: Vector3, unit_size: float
 	var ear := camera.global_position
 	if Geometry3D.get_closest_point_to_segment(ear, from, end).distance_to(ear) >= SNAP_RADIUS:
 		return 0.0
-	return clampf(linear_to_db(ear.distance_to(from) / maxf(unit_size, 0.1)) * AT_YOU_GIVE_BACK, 0.0, AT_YOU_MAX_DB)
+	var far := ear.distance_to(from)
+	return clampf(linear_to_db(far / maxf(unit_size, 0.1)) * AT_YOU_GIVE_BACK, 0.0,
+		AT_YOU_FAR_MAX_DB if far > GunSounds.BAND_FAR else AT_YOU_MAX_DB)
 

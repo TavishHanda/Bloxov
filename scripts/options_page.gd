@@ -16,6 +16,9 @@ static func build(body: VBoxContainer, on_replay := Callable()) -> void:
 			body.remove_child(child)
 			child.queue_free()
 		build(body, on_replay))
+	# First, so a new player finds it: every tip on or off (Tips).
+	Profile.load_profile()
+	_toggle(body, "Show tips", Tips.on(), func(on: bool) -> void: Tips.set_on(on)).name = "ShowTips"
 	_slider(body, "Volume", GameSettings.volume, 0.0, 1.0, func(v: float) -> void: GameSettings.set_volume(v), "%d%%", 100.0)
 	for key: String in GameSettings.MIX_NAMES:
 		_slider(body, GameSettings.MIX_NAMES[key], float(GameSettings.mix[key]), 0.0, 1.0,
@@ -52,9 +55,7 @@ static func build(body: VBoxContainer, on_replay := Callable()) -> void:
 	_toggle(body, "Lean: tap to toggle (off: hold)", GameSettings.lean_toggle, func(on: bool) -> void: GameSettings.set_lean_toggle(on))
 	if not GameSettings.is_phone():
 		_key_rows(body)
-	# The new-player tutorial (0.24.0): its raid tips, and the whole thing again from the start.
-	Profile.load_profile()
-	_toggle(body, "Raid tips", RaidTips.on(), func(on: bool) -> void: Tutorial.set_tips(on))
+	# The new-player tutorial (0.24.0), the whole thing again from the start.
 	var tutorial_row := _row(body, "Tutorial")
 	var replay := Button.new()
 	replay.name = "ReplayTutorial"
