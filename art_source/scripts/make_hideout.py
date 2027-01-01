@@ -28,6 +28,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bake_light                                  # noqa: E402
 import hideout_living_room as living_room           # noqa: E402
+import hideout_tunnels                              # noqa: E402
 import make_building as mb                         # noqa: E402
 
 NAME = "hideout"
@@ -771,7 +772,7 @@ class Tunnel:
         pts += [(self.hw + out, BAND), (self.hw + out, 0.0)]
         return pts
 
-    def draw(self, ctx):
+    def draw(self, ctx, ribs=True):
         b = ctx.b
         a_s, a1, hw = self.a0 - self.lip, self.a1, self.hw
         ax = lambda a, y=1.5: self.P(0.0, y, a)                         # noqa: E731 (a point on the axis)
@@ -804,7 +805,7 @@ class Tunnel:
                  ax(a_s - 3), self.frame)
             quad(b, [self.P(r[0], r[1], a_s), self.P(s[0], s[1], a_s), self.P(s[0], s[1], a_s + self.lip + 2.0),
                      self.P(r[0], r[1], a_s + self.lip + 2.0)], ax(a_s + 0.3, 1.2), self.frame, away=True)
-        if self.ribs:
+        if self.ribs and ribs:
             mat, every, t = self.ribs
             a = self.a0 + every
             while a < a1 - 1.0:
@@ -1279,7 +1280,7 @@ def post_layout(rock=False):
     # The quests and stats boards hang on the concrete either side of the range's mouth, dead ahead of where you
     # spawn (0.41.46, owner: "quests board seems kinda out of place": they stood on legs in the middle of the floor).
     rng_t = L.tunnels[0]
-    face = rng_t.a0 - rng_t.lip
+    face = rng_t.a0 - rng_t.lip - (hideout_tunnels.BOARD_OUT if SHAPE == "mix" else 0.0)     # (0.43.4: on the steel beam)
     L.boards = [("quests", (rng_t.hw + 1.2, -face), (0.0, 1.0)), ("stats", (-rng_t.hw - 1.2, -face), (0.0, 1.0))]
     L.strings = [(20, 200, 7.0), (70, 250, 7.6), (110, 290, 7.2), (160, 340, 7.4)]
     L.work_lamps = [(-33.9, 4.4, 0.9, 3.0), (30.4, 4.5, 1.0, 3.0),
@@ -2926,7 +2927,9 @@ def dress(ctx):
     HANG_SIGNS.clear()
     dome(ctx, L.outline, L.C, L.profile, L.mats, L.amp, [t.hole for t in L.tunnels], seed="hall", tunnels=L.tunnels)
     for t in L.tunnels:
-        t.draw(ctx)
+        t.draw(ctx, ribs=SHAPE != "mix")
+        if SHAPE == "mix":                                             # (0.43.4: steel beams, signs and ribs)
+            hideout_tunnels.dress(sys.modules[__name__], ctx, t)
     if L.ledge:
         ledge(ctx)
     rng = random.Random("bays")
@@ -3017,6 +3020,7 @@ def decals(rng):
     a.add("dartboard", 96, 96, dartboard)
     a.add("map", 92, 56, bloxov_map)
     living_room.add_decals(a)
+    hideout_tunnels.add_decals(mb, a)
     return a
 
 
@@ -3296,7 +3300,8 @@ def buried(rows):
                 c = [(x * ax + z * az) / ln for x, z in q]
                 best = min(best, min(max(a), max(c)) - max(min(a), min(c)))
         return best
-    walls = [(r, corners(r)) for r in rows if r["solid"] and r["kind"] == "hd_solid" and r["size"][1] > 2.5 and not r["pitch"]]
+    beams = [e for e in EXTRA if e["size"][1] == hideout_tunnels.BEAM_H]      # (0.43.4: the steel round the mouths)
+    walls = [(r, corners(r)) for r in rows + beams if r["solid"] and r["kind"] == "hd_solid" and r["size"][1] > 2.5 and not r["pitch"]]
     for e in EXTRA:
         if e["size"][1] > 2.4:
             continue                                                   # (a wall or a pillar itself)
