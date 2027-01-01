@@ -48,6 +48,10 @@ var _open_id := ""
 var _open_grids: Array[GridInventory] = []
 var _dirty := false
 var _message_left := 0.0
+## Other people's and the AI's shots shown this frame (_shows_shot).
+var _shots_shown := 0
+var _shots_frame := -1
+const SHOTS_A_FRAME := 6
 var _send_left := 0.0
 var _last_states_msec := -1
 var _label: Label
@@ -457,7 +461,8 @@ func on_enemy_event(id: int, kind: String, pos: Vector3) -> void:
 		return
 	match kind:
 		"fired":
-			puppet.net_fired(pos)
+			if _shows_shot():
+				puppet.net_fired(pos)
 		"bash":
 			puppet.net_bash_started()
 		"died":
@@ -553,10 +558,20 @@ func send_gun_parts() -> void:
 		Network.main.send_gun_parts(weapon.id, weapon.attachments)
 
 
+## Whether one more shot is shown and heard this frame. After a hiccup in the connection a whole fight's worth comes in at once
+## (0.43.7, owner: an FPS drop with "weak connection"): each is a tracer, a sound and a few rays, and they're over already.
+func _shows_shot() -> bool:
+	if _shots_frame != Engine.get_process_frames():
+		_shots_frame = Engine.get_process_frames()
+		_shots_shown = 0
+	_shots_shown += 1
+	return _shots_shown <= SHOTS_A_FRAME
+
+
 ## Another player fired (0.15.28): their gun's sound where they stand (a suppressor: quieter, carries less far)
 ## and the tracer.
 func on_player_fired(peer: int, from: Vector3, end: Vector3, weapon: String, suppressed: bool) -> void:
-	if not ItemDB.ITEMS.has(weapon) or ItemDB.kind(weapon) != "weapon":
+	if not ItemDB.ITEMS.has(weapon) or ItemDB.kind(weapon) != "weapon" or not _shows_shot():
 		return
 	var stats := ItemDB.item(weapon)
 	var world := get_tree().current_scene

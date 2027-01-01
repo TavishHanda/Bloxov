@@ -150,7 +150,13 @@ var raid_map := 0
 ## Names of the people in our party, leader first.
 var party_names: PackedStringArray = []
 var is_leader := true
-var queued := false
+var queued := false:
+	set(on):
+		if on and not queued:
+			queued_msec = Time.get_ticks_msec()
+		queued = on
+## When we joined the queue (our clock): what the waiting time shown counts from.
+var queued_msec := 0
 ## Players waiting in the queue, and seconds until their raid starts (-1 = waiting for more players).
 var queue_waiting := 0
 var queue_countdown := -1.0
@@ -309,6 +315,13 @@ var _last_attacker := {}
 ## victim peer -> hits sent to them, oldest first: [attacker peer (0 = not a player), headshot, where] (0.17.1).
 ## Their game applies each through their armor and reports what it did, so the attacker's number shows that.
 var _hits_out := {}
+## Server: how long (s) a hit's damage number waits for the victim's own word on it (_late_numbers).
+const NUMBER_WAIT := 0.4
+## Server: peer -> [how long their connection last stood still (s), when it came back] (_spend_shot).
+var _stalls := {}
+const STALL := 0.2
+const STALL_MOST := 1.0
+const STALL_FRESH := 0.5
 ## Players killed by another player (0.15.28): their body gets their PMC dog tag.
 var _player_kills := {}
 ## Players whose body has had its dog tag this raid (one each, however many bodies their game says they left).
@@ -342,6 +355,9 @@ var _kicked := {}
 var _frame_worst := 0.0
 var _frames_slow := 0
 var _frame_usual := 0.0
+## Client: our slowest frame (s) of the last few seconds, as far back as NetClock looks, and when it was (connection_weak).
+var _frame_slow := 0.0
+var _frame_slow_at := -1.0
 ## What each player in a raid carries (NetGuard.count_stacks: item id -> how many), from their kit as the raid
 ## starts plus what they took, minus what they put down, fired and threw (0.25.1).
 var _carried := {}
@@ -678,6 +694,7 @@ func _state(state: Array, seen := 0.0) -> void:
 		_died_loading.erase(peer)
 		_forced_dead.rpc_id(peer)
 	_player_states[peer] = state
+	_note_stall(peer)
 	_state_times[peer] = _now()
 	if not state[4] & Hitbox.FLAG_DEAD:
 		_player_kills.erase(peer)
@@ -788,11 +805,10 @@ func _check_health(peer: int, state: Array, old_flags: int) -> void:
 
 ## Server: another player's hit on `victim` (before armor) comes off the server's count of their health, through the
 ## best armor (or on the head, helmet) they carry at full strength.
-func _hurt(victim: int, amount: int, head: bool, head_part := -1) -> void:
+## Returns what that comes to, for the shooter's damage number if the victim's game doesn't say (`_late_numbers`).
+func _hurt(victim: int, amount: int, head: bool, head_part := -1) -> int:
 	if head and head_part >= 0 and head_part < amount:   # (a blast on head and body: each through its own gear)
-		_hurt(victim, head_part, true)
-		_hurt(victim, amount - head_part, false)
-		return
+		return (_hurt(victim, head_part, true) if head_part > 0 else 0) + _hurt(victim, amount - head_part, false)
 	var best := 0.0
 	for id: String in _carried.get(victim, {}):
 		if int(_carried[victim][id]) > 0 and ItemDB.kind(id) == ("helmet" if head else "armor"):
@@ -801,6 +817,7 @@ func _hurt(victim: int, amount: int, head: bool, head_part := -1) -> void:
 	hp[0] -= roundi(amount * (1.0 - best))
 	if _absent.has(victim):
 		_absent[victim]["hp"] -= maxf(roundf(amount * (1.0 - best)), 1.0)
+	return maxi(roundi(amount * (1.0 - best)), 1)
 
 
 ## Server: the player who sent the request being handled, if it's within its rate limit (NetGuard.RATES);
@@ -1016,14 +1033,26 @@ func _killed_by_player(peer: int) -> bool:
 
 
 ## Fire-rate check: a gun's rate (a bit over, for timing) refills up to a few shots of slack, one used per shot.
+## When nothing came from them for a while (STALL), what they fired meanwhile comes in all at once: up to STALL_MOST seconds of it
+## counts (0.43.7: only four shots did; the rest hit on the shooter's screen and did nothing).
 func _spend_shot(peer: int, rpm: float) -> bool:
+	_note_stall(peer)
+	var stall: Array = _stalls.get(peer, [0.0, -INF])
+	var most := 4.0 + (float(stall[0]) * rpm / 60.0 if _now() - float(stall[1]) < STALL_FRESH else 0.0)
 	var budget: Array = _shot_budget.get(peer, [4.0, _now()])
-	var left: float = minf(budget[0] + (_now() - budget[1]) * rpm / 60.0 * 1.25, 4.0)
+	var left: float = minf(budget[0] + (_now() - budget[1]) * rpm / 60.0 * 1.25, most)
 	if left < 1.0:
 		_shot_budget[peer] = [left, _now()]
 		return false
 	_shot_budget[peer] = [left - 1.0, _now()]
 	return true
+
+
+## Server: notes how long nothing had come from `peer` (their game sends its state 20 times a second), if that was long.
+func _note_stall(peer: int) -> void:
+	var gap := _now() - float(_state_times.get(peer, _now()))
+	if gap > STALL:
+		_stalls[peer] = [minf(gap, STALL_MOST), _now()]
 
 
 ## Melee: the server checks what the knife reached (the same small fan of rays as on the player's screen).
@@ -1394,9 +1423,11 @@ func _damage(attacker: int, hit: Dictionary, amount: int, attacker_pos: Vector3,
 	if hit.has("peer"):
 		var victim: int = hit["peer"]
 		_last_attacker[victim] = [attacker, _now()]
-		_hurt(victim, amount, hit["headshot"], head_part)
+		var about := _hurt(victim, amount, hit["headshot"], head_part)
 		if _peer_open(victim) and not _absent.has(victim):
-			_send_hit(victim, amount, attacker_pos, hit["headshot"], attacker, hit.get("end", attacker_pos), -1, head_part)
+			_send_hit(victim, amount, attacker_pos, hit["headshot"], attacker, hit.get("end", attacker_pos), -1, head_part, about)
+		else:
+			shown = about   # (nobody there to say what it did)
 	else:
 		var hurt_world := _world_of(attacker)
 		if hurt_world != null:
@@ -1567,6 +1598,7 @@ func rejoin(old: int, new: int, fresh := false) -> void:
 	matchmaker.rebind(old, new)
 	# (not _hits_out: hits sent to the old connection never get their report, so every later one would be matched to
 	# the wrong hit)
+	_late_numbers(old, true)
 	_hits_out.erase(old)
 	for table: Dictionary in [_player_states, _reviving, _fix_sent, _carried, _in_extract, _health,
 			_player_kills, _last_shot, _shot_budget, _last_attacker, _fitted, _worn, _tagged, _settled, _body_due, _not_back,
@@ -1693,7 +1725,7 @@ func _forget_raid(peer: int) -> void:
 	_seen.erase(peer)
 	_sent_at.erase(peer)
 	_first_sent.erase(peer)
-	for table: Dictionary in [_last_attacker, _player_kills, _tagged, _settled, _body_due, _hits_out, _last_shot, _last_noise, _shot_budget,
+	for table: Dictionary in [_last_attacker, _player_kills, _tagged, _settled, _body_due, _hits_out, _stalls, _last_shot, _last_noise, _shot_budget,
 			_live, _absent, _died_loading]:
 		table.erase(peer)
 
@@ -1888,6 +1920,10 @@ func _process(delta: float) -> void:
 	if _stood_still():
 		_frozen_at = _now()
 	_frame_at = _now()
+	_frame_usual = lerpf(_frame_usual, delta, 0.05)
+	if delta >= _frame_slow or _now() - _frame_slow_at > NetClock.WINDOW:
+		_frame_slow = delta
+		_frame_slow_at = _now()
 	if mode == Mode.OFFLINE and _rejoin_until > 0.0 and _now() >= _rejoin_next:
 		if _now() > _rejoin_until:
 			_rejoin_until = 0.0
@@ -1905,13 +1941,14 @@ func _process(delta: float) -> void:
 		return
 	# (0.39.1) how the server keeps up: slow frames make everyone's raid stutter at once.
 	_frame_worst = maxf(_frame_worst, delta)
-	_frame_usual = lerpf(_frame_usual, delta, 0.05)
 	if delta > 0.05:
 		_frames_slow += 1
 	for id in matchmaker.tick(delta):
 		_send_raid_start(id)
 	if not _absent.is_empty():
 		_check_away()
+	for victim: int in _hits_out:
+		_late_numbers(victim)
 	if accounts != null:
 		accounts.tick(_now())   # (a death or leave waiting for the game's last word on the secure pocket)
 	_flush()
@@ -2133,7 +2170,7 @@ func send_state(state: Array) -> void:
 ## Tells the server we fired (it decides what the shot hit; send_gun_parts first, so it knows the parts on the gun).
 func send_shot(from: Vector3, dirs: PackedVector3Array, weapon: String) -> void:
 	if in_online_raid():
-		_shot.rpc_id(1, from, dirs, weapon, client_view_time())
+		_shot.rpc_id(1, from, dirs, weapon, client_aim_time())
 
 
 ## Tells the server the gun we hold and the parts on it (slot -> id), only when they changed since we last did. Its
@@ -2279,7 +2316,7 @@ func _marked(peer: int, kind: int, pos: Vector3, target: String) -> void:
 ## Tells the server we swung the knife (it decides what it hit).
 func send_knife(from: Vector3, dir: Vector3) -> void:
 	if in_online_raid():
-		_knife.rpc_id(1, from, dir, client_view_time())
+		_knife.rpc_id(1, from, dir, client_aim_time())
 
 
 ## The moment of the raid (server clock) we're seeing right now: other players and the AI are drawn there (NetClock).
@@ -2287,9 +2324,16 @@ func client_view_time() -> float:
 	return _clock.view_time(_now())
 
 
-## Our connection is bad enough to matter in a fight.
+## The moment a shot or a swing is aimed at. With updates late, everyone on our screen stands where the newest one had them, so
+## it's never later than that (0.43.7: such shots hit on our screen and missed on the server, so no damage number came).
+func client_aim_time() -> float:
+	return minf(client_view_time(), states_time) if states_time > 0.0 else client_view_time()
+
+
+## Our connection is bad enough to matter in a fight. Answers and updates are read once a frame, so at a low FPS they come in late
+## however good the connection is: a frame's worth of it is ours (0.43.7: a slow game was told it had a weak connection).
 func connection_weak() -> bool:
-	return in_online_raid() and (ping_ms > WEAK_PING or _clock.lateness > WEAK_LATE
+	return in_online_raid() and (ping_ms - _frame_slow * 1000.0 > WEAK_PING or _clock.lateness - _frame_slow > WEAK_LATE
 		or (_clock.ready() and _now() - _clock.last_arrival > WEAK_SILENCE))
 
 
@@ -2471,6 +2515,12 @@ func rejoining() -> bool:
 
 func signed_in() -> bool:
 	return is_client() and account_name != ""
+
+
+## Client: how long we've been in the queue, as "1:05".
+func queue_time() -> String:
+	var waited := (Time.get_ticks_msec() - queued_msec) / 1000
+	return "%d:%02d" % [waited / 60, waited % 60]
 
 
 ## Client: the hideout's PvP profile, after a change (not during a raid: the server owns it then).
@@ -2851,9 +2901,10 @@ func _raid_roster(raid_names: Dictionary, team: Array[int], raid_looks: Dictiona
 
 
 ## Server: sends a hit to a player and remembers who it was from, for their report of what it did.
-func _send_hit(victim: int, amount: int, from: Vector3, headshot: bool, attacker: int, pos: Vector3, burst := -1, head_part := -1) -> void:
+## `about`: what we reckon it does (`_hurt`), shown to the shooter if that report is long in coming.
+func _send_hit(victim: int, amount: int, from: Vector3, headshot: bool, attacker: int, pos: Vector3, burst := -1, head_part := -1, about := 0) -> void:
 	var queue: Array = _hits_out.get(victim, [])
-	queue.append([attacker, headshot, pos])
+	queue.append([attacker, headshot, pos, about, _now()])
 	if queue.size() > 32:
 		queue.pop_front()
 	_hits_out[victim] = queue
@@ -2884,6 +2935,16 @@ func _damage_taken(dealt: int) -> void:
 	var attacker: int = sent[0]
 	if attacker != 0 and dealt > 0 and _peer_open(attacker):
 		_damage_shown.rpc_id(attacker, clampi(dealt, 0, 999), sent[1], sent[2])
+
+
+## Server: the damage numbers of hits whose victim hasn't said what they did after NUMBER_WAIT (a slow connection, or gone:
+## `all` shows the rest at once): the shooter gets ours. The entry stays, so the reports still match up, but shows nothing more.
+func _late_numbers(victim: int, all := false) -> void:
+	for sent: Array in _hits_out.get(victim, []):
+		if sent[0] != 0 and (all or _now() - float(sent[4]) > NUMBER_WAIT):
+			if int(sent[3]) > 0 and _peer_open(sent[0]):
+				_damage_shown.rpc_id(sent[0], clampi(sent[3], 0, 999), sent[1], sent[2])
+			sent[0] = 0
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -3013,10 +3074,7 @@ func _states(all: Dictionary, times: Dictionary, server_time: float, enemy_list:
 	enemies = []
 	_enemies_packed = enemy_list
 	enemies_msec = Time.get_ticks_msec()
-	if _stood_still() and _clock.ready():
-		_clock.last_arrival = _now()   # (it waited for us: that says nothing about the connection)
-	else:
-		_clock.got(server_time, _now())
+	_clock.got(server_time, _now(), _stood_still())
 	states_time = server_time
 	state_times = times
 	states = all.duplicate()

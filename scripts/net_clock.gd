@@ -25,14 +25,23 @@ var _samples: Array[Vector2] = []   # (arrival on our clock, server's clock less
 var _target := 0.0
 var _shift := 0.0
 var _last_view := -1.0
+## The only update so far had been waiting for us (the raid was loading): a rough guess, until one comes in on time.
+var _rough := false
 
 
 func ready() -> bool:
 	return not _samples.is_empty()
 
 
-## An update stamped `server_time` arrived at `arrival` (our clock, seconds).
-func got(server_time: float, arrival: float) -> void:
+## An update stamped `server_time` arrived at `arrival` (our clock, seconds). `waited`: our own game stood still and it waited
+## for us, so how late it is says nothing about the connection (only used while there is nothing better).
+func got(server_time: float, arrival: float, waited := false) -> void:
+	if waited and ready() and not _rough:
+		last_arrival = arrival
+		return
+	if _rough:
+		_samples.clear()
+	_rough = waited
 	var first := _samples.is_empty()
 	_samples.append(Vector2(arrival, server_time - arrival))
 	while _samples[0].x < arrival - WINDOW:
