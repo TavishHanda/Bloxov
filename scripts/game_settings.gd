@@ -76,6 +76,8 @@ const RENDER_SCALE := [0.7, 0.85, 1.0]
 ## (0.39.42, owner: "yes as long as it doesn't look bad for player"; Godot's default is 1). Far things get lighter
 ## sooner: on HIGH the busiest Frontlines view draws about 14% fewer triangles.
 const LOD_PIXELS := [8.0, 6.0, 4.0]
+## ...and with the computer version's extras (has_extras).
+const EXTRA_LOD_PIXELS := 1.0
 
 ## Saved keys have had their old C crouch moved to Ctrl (computer versions, once: C can be picked again after).
 static var ctrl_crouch := false
@@ -353,6 +355,14 @@ static func is_phone() -> bool:
 	return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
 
 
+## The computer version's extras on High (0.43.9, owner: "Steam only things to make the game look nicer"): smooth edges, softer sun
+## shadows and full models further out. None of it shows anyone more than a browser does. Not in browsers, on phones, or where Godot
+## draws through ANGLE (smoothing edges there is slow).
+static func has_extras() -> bool:
+	return graphics == HIGH and not OS.has_feature("web") and not is_phone() \
+		and not RenderingServer.get_video_adapter_name().contains("ANGLE")
+
+
 ## Puts the graphics setting on the game's window and the raid being played (if any): render scale, the sun's
 ## shadows, and where buildings switch to their far mesh. Raids made later pick it up from Look.apply / FarView.
 static func apply_graphics() -> void:
@@ -360,11 +370,16 @@ static func apply_graphics() -> void:
 	if tree == null:
 		return
 	tree.root.scaling_3d_scale = render_scale()
-	tree.root.mesh_lod_threshold = LOD_PIXELS[graphics]
+	var extras := has_extras()
+	tree.root.mesh_lod_threshold = EXTRA_LOD_PIXELS if extras else LOD_PIXELS[graphics]
+	tree.root.msaa_3d = Viewport.MSAA_4X if extras else Viewport.MSAA_DISABLED
+	RenderingServer.directional_soft_shadow_filter_set_quality(
+		RenderingServer.SHADOW_QUALITY_SOFT_HIGH if extras else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 	RenderingServer.directional_shadow_atlas_set_size(SHADOW_SIZE[graphics], true)
 	var raid := tree.current_scene
 	if raid != null:
 		shadows_on(raid.get_node_or_null("Sun") as DirectionalLight3D)
+		glow_on(raid)
 	FarView.refresh(tree)
 
 
@@ -375,6 +390,13 @@ static func render_scale() -> float:
 	if OS.has_feature("web") or RenderingServer.get_video_adapter_name().contains("ANGLE"):
 		return 1.0
 	return RENDER_SCALE[graphics]
+
+
+## Turns the raid's glow on if its look has one (Look.glow), except on Low: it costs a few passes over the picture.
+static func glow_on(raid: Node) -> void:
+	var world := raid.get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if world != null and world.environment != null and raid.has_meta(&"look_glow"):
+		world.environment.glow_enabled = bool(raid.get_meta(&"look_glow")) and graphics != LOW
 
 
 ## Gives `sun` the graphics setting's shadows.

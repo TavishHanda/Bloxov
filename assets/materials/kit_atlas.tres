@@ -8,3 +8,5 @@ resource_name = "kit_atlas"
 render_priority = 0
 shader = ExtResource("1_shader")
 shader_parameter/atlas = ExtResource("2_atlas")
+shader_parameter/indoor = Vector3(1.5, 1.28, 0.98)
+shader_parameter/deeper = 1.3
