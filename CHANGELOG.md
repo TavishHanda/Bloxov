@@ -7,7 +7,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.43.12 (Golden hour)
+## 0.43.14 (Golden hour)
 The owner (2026-12-27): "make the graphics look a lot nicer with the most minimal changes", light on the browser, "maybe these could be like Steam
 only things", and the same gameplay for both. They picked look C, "Golden, plus Steam extras", from pictures. No net version change (looks only).
 
@@ -24,6 +24,11 @@ only things", and the same gameplay for both. They picked look C, "Golden, plus 
 
 **Steam and the computer versions, on High only:** smooth edges (4x), softer sun shadows, and full models further out. Nobody sees more than a
 browser player does. Medium and Low leave them out.
+
+## 0.43.13 (Rarity marks)
+The owner (2027-01-01) OK'd rarity marks for colour-blind players. Items now show how rare they are without the colour:
+one little block for common, up to five for legendary, in the rarity's colour. On inventory and stash tiles, gear slots
+and attachments, the hotbar, the traders, Ming's boxes, the workbench, the locker, handing items in and shop skins.
 
 ## 0.43.11 (Username hint on password reset)
 - **FORGOT PASSWORD? screen** now says to use the username you signed up with, not the name other players see in the game.

@@ -55,6 +55,7 @@ func _draw() -> void:
 			draw_rect(rect.grow(-1), color.darkened(0.7))
 			EquipSlotView.draw_part_picture(self, part, rect)
 			draw_rect(rect.grow(-1), color, false, 1.0)
+			RarityMark.draw(self, rect.position + Vector2(2, 2), RarityMark.of_item(part), 0.6)
 		else:
 			draw_string(font, Vector2(rect.position.x, rect.get_center().y + 3), EquipSlotView.SLOT_NAMES.get(part_slot, ""),
 				HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 8, Color(1, 1, 1, 0.35))

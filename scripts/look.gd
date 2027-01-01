@@ -8,7 +8,7 @@ extends Resource
 ## 0.20.10: its tonemap is Filmic (was ACES) with a bit more ambient light, so dark colours indoors aren't crushed to black.
 ## 0.41.22: the owner picked sunset light for Frontlines and the park and a bluer storm for Riptide (Steam screenshots,
 ## 2026-12-23): `sunset.tres`, `sunset_park.tres` (the sun from another side), `storm_blue.tres`. The old ones are kept.
-## 0.43.12 "Golden" (the owner's pick): those three use the picture's whole brightness (tonemap_exposure and white: nothing got past
+## 0.43.14 "Golden" (the owner's pick): those three use the picture's whole brightness (tonemap_exposure and white: nothing got past
 ## 213 of 255 before), glow, and are lit by their sky (sky_light.gdshaderinc) instead of one flat colour. The rest of it is in the
 ## buildings' materials (kit_atlas.gdshader). To put the old light back, set ambient_light_source to 2 in the .tres.
 ## Looks only: nothing here changes what the AI or players can see through.
@@ -63,7 +63,7 @@ static func apply(raid: Node, path: String = current) -> void:
 const HAZE_FROM := 12.0
 const HAZE_END := 105.0
 const HAZE_CURVE := 1.5     # (1 even, more = later)
-const HAZE_THICK := 0.92    # (1 hides everything; 0.88 up to 0.43.11, when nothing was as bright: this leaves people 90 m off as faint as then)
+const HAZE_THICK := 0.92    # (1 hides everything; 0.88 up to 0.43.13, when nothing was as bright: this leaves people 90 m off as faint as then)
 ## How far off people are drawn in the raid being played (PixelModel): the haze leaves outlines, and theirs mustn't show.
 static var people_seen := INF
 

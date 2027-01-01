@@ -4253,6 +4253,11 @@ func _section_hideout_world() -> void:
 	await process_frame
 	_check(shop.visible and shop.trader == "guns" and shop._name.text == "PONTA" and shop._cards.get_child_count() >= 8,
 		"walking up to a trader opens their own screen, stock as cards (%d)" % shop._cards.get_child_count())
+	# Rarity without colour (colour-blind players): every item on sale carries its mark, and every rarity has one.
+	var marked := shop._cards.find_children("RarityMark", "Control", true, false).size()
+	var ranked := ItemDB.ITEMS.values().all(func(item: Dictionary) -> bool: return item["rarity"] in RarityMark.RANKS) \
+		and WalletRules.RARITY.keys().all(func(r: String) -> bool: return r in RarityMark.RANKS)
+	_check(ranked and marked == Traders.stock("guns").size(), "every rarity has a mark, and each card for sale shows one (%d)" % marked)
 	var money_before := Profile.money
 	Profile.money = 1000000
 	var stash_count: int = Profile.stash.stacks.size()
@@ -6760,7 +6765,7 @@ func _section_settings() -> void:
 	_check(sun.shadow_enabled and is_equal_approx(sun.directional_shadow_max_distance, 60.0) and
 		is_equal_approx(root.scaling_3d_scale, 1.0) and is_equal_approx(FarView.distance(), FarView.FROM),
 		"HIGH graphics: shadows to 60 m, full render scale, far meshes from %d m" % FarView.FROM)
-	# (0.43.12) The raid's glow is off on LOW; the computer version's extras (smooth edges, full models further out) are HIGH only.
+	# (0.43.14) The raid's glow is off on LOW; the computer version's extras (smooth edges, full models further out) are HIGH only.
 	var raid_env := (main.get_node("WorldEnvironment") as WorldEnvironment).environment
 	var high := [raid_env.glow_enabled, root.msaa_3d, root.mesh_lod_threshold]
 	GameSettings.set_graphics(GameSettings.MEDIUM)
@@ -18752,7 +18757,7 @@ func _section_look() -> void:
 	var sun := main.get_node("Sun") as DirectionalLight3D
 	_check(current != null and world.environment == current.environment and is_equal_approx(sun.light_energy,
 		current.sun_energy), "the raid uses the current look (%s)" % Look.current)
-	# (0.43.12) every map's look gives its own light, uses the whole brightness, and the hideout stays out of the raids' indoor light
+	# (0.43.14) every map's look gives its own light, uses the whole brightness, and the hideout stays out of the raids' indoor light
 	for file: String in ["sunset", "sunset_park", "storm_blue"]:
 		var look := load("res://assets/looks/%s.tres" % file) as Look
 		var sky := look.environment.sky.sky_material as ShaderMaterial

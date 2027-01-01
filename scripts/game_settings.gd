@@ -355,7 +355,7 @@ static func is_phone() -> bool:
 	return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
 
 
-## The computer version's extras on High (0.43.12, owner: "Steam only things to make the game look nicer"): smooth edges, softer sun
+## The computer version's extras on High (0.43.14, owner: "Steam only things to make the game look nicer"): smooth edges, softer sun
 ## shadows and full models further out. None of it shows anyone more than a browser does. Not in browsers, on phones, or where Godot
 ## draws through ANGLE (smoothing edges there is slow).
 static func has_extras() -> bool:

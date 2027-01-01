@@ -5,7 +5,7 @@ extends EditorScenePostImport
 ## (assets/materials/kit_atlas.tres), so every raid building draws all its kit textures with one material.
 
 const ATLAS_MATERIAL := "res://assets/materials/kit_atlas.tres"
-## The hideout's (0.43.12): the same sheet, without the raids' indoor light.
+## The hideout's (0.43.14): the same sheet, without the raids' indoor light.
 const HIDEOUT_MATERIAL := "res://assets/materials/hideout_atlas.tres"
 ## The outdoor kit's earth banks and crater rims (World art 0.17, outdoor step 2) are drawn like the ground.
 const GROUND_MATERIAL := "res://assets/materials/ground.tres"
