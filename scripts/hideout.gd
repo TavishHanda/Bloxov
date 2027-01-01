@@ -2466,6 +2466,7 @@ func _show_signin_page(page: String) -> void:
 		"recover":
 			_signin_title.text = "PvP · NEW PASSWORD"
 			hint.call("Your recovery code was shown once when you made your account. With it you can set a new password. Without it (and with no email added), the PvP account can't be got back. Your PvE stash is never affected.")
+			hint.call("Use the username you signed up with, not the name other players see in the game.")
 			edit.call("Username", "Username", false, 20)
 			edit.call("Code", "Recovery code (XXXX-XXXX-XXXX)", false, 20)
 			edit.call("Password", "New password (10+ characters)", true, 128)
