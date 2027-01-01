@@ -7,6 +7,12 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.43.8 (Nowhere door)
+The owner (2026-12-29): "This door here makes absoltuely no sense its blocked by a building". **Net version 85** (the Park's walls changed):
+the website and the server change together.
+- **The Park theater's west lobby door is gone.** It opened onto the candy shop's wall, 70 cm away: too tight to walk through. The lobby
+  wall is solid there now. The theater keeps its two front doors and its back doors.
+
 ## 0.43.7 (Clear signal)
 The owner (2026-12-28): "when the ping shows and it goes to weak connection it also causes an insane fps lag drop", "on online can you make sure
 damage numbers show consistently", and (2026-12-27) the queue and its timer at the top left of the hideout. No net version change (old games still work).
