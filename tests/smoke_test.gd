@@ -6779,6 +6779,10 @@ func _section_stash_modes() -> void:
 		and counts.get("medkit") == 2 and counts.get("energy_drink") == 3 and counts.get("backpack_small") == 1
 		and counts.get("armor_light") == 1 and counts.get("helmet_basic") == 1 and counts.get("backpack_medium") == 1,
 		"the PvP starter stash has the decided kit (%s)" % counts)
+	var carried := {}
+	for entry: Dictionary in start["loadout"]["backpack"]:
+		carried[entry["id"]] = int(entry["count"])
+	_check(carried == {"medkit": 1, "pistol_ammo": 30}, "a new PvP player carries a medkit and spare Stinger rounds (%s)" % carried)
 	_check(start["stash"].all(func(entry: Dictionary) -> bool: return not entry.has("free")), "the PvP starter kit is ordinary (sellable) stacks")
 	Profile.look = Operators.clean({})
 	var look_text := Operators.to_text(Profile.look)
@@ -8049,7 +8053,7 @@ func _section_rejoin() -> void:
 	var back: Dictionary = b2.raid_return
 	_check(b2.in_raid and (back.get("pos") as Vector3).is_equal_approx(Vector3(3, 0.1, -10)) and int(back["health"]) == roundi(hp)
 		and back["kills"].size() == 1, "REJOIN RAID gives back the spot, the health and the kills (%s)" % back)
-	_check(OnlineProfile.count(b2.issued_kit).get("gold_watch", 0) == 1 and OnlineProfile.count(b2.issued_kit).get("medkit", 0) == 0
+	_check(OnlineProfile.count(b2.issued_kit).get("gold_watch", 0) == 1 and OnlineProfile.count(b2.issued_kit).get("medkit", 0) == 1   # (the starter kit's own, not the one made up)
 		and b2.issued_kit["equipment"].size() == kit["equipment"].size(), "and everything they carried, loot too, but nothing the server never counted")
 	_check(server.matchmaker.raids.values()[0]["players"].has(b2_id) and server._absent.has(b2_id) and world.proxies.has(b2_id),
 		"their character still stands there while the raid loads")
