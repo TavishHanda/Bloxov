@@ -232,8 +232,8 @@ static func bonus_valuable(rarities: Dictionary) -> String:
 
 
 ## What its body holds on top of the rolled loot (`kit`): its backpack, the rounds for its gun, some meds, and its kit
-## level's extras (a grenade, a valuable).
-static func pmc_extras(gun: String, pack: String, tier: String = "light") -> Array:
+## level's extras (a grenade, if it hasn't `thrown` it, and a valuable).
+static func pmc_extras(gun: String, pack: String, tier: String = "light", thrown := 0) -> Array:
 	var kit: Dictionary = PMC_KITS.get(tier, PMC_KITS["light"])
 	var extras: Array = []
 	if pack != "":
@@ -247,7 +247,7 @@ static func pmc_extras(gun: String, pack: String, tier: String = "light") -> Arr
 		medkits = 1
 	for i in medkits:
 		extras.append(["medkit", 1])
-	for i in int(kit["grenades"]):
+	for i in int(kit["grenades"]) - thrown:
 		extras.append(["grenade", 1])
 	var valuable := bonus_valuable(kit["valuable"])
 	if valuable != "":

@@ -17,7 +17,7 @@ extends SceneTree
 
 ## Every section, in the order they run.
 const SECTIONS: Array[String] = [
-	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "hit_answers", "senses", "spotting", "close_range", "lost_close", "fog_sight", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "ai_cleanup", "ai_stares", "hud", "touch", "free_cam", "own_shadow", "comfort", "pings",
+	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "hit_answers", "senses", "spotting", "close_range", "lost_close", "fog_sight", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "pmc_players", "ai_cleanup", "ai_stares", "hud", "touch", "free_cam", "own_shadow", "comfort", "pings",
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "map_holes", "through_walls", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "browser_start", "slow_browser", "tutorial", "tips", "training", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "pvp_body", "server_ring", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "stat_bars", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
@@ -13850,6 +13850,162 @@ func _face_off(a: Scav, b: Scav, center: Vector3, gap: float) -> void:
 ## An AI PMC for the AI-against-AI checks.
 func _fighting_bot(pos: Vector3) -> PmcAI:
 	return _spawn(PMC_AI_SCENE, pos) as PmcAI
+
+
+func _section_pmc_players() -> void:
+	# AI PMCs act more like players (0.43.6, owner picked all five 2026-12-27): they weave while they shoot, look out from
+	# another spot after each peek, back off to heal from a player, throw the grenade in their kit at a camper, sprint
+	# between places on a player's stamina, and loot the AI they killed (never a real player's body).
+	for node in RaidScope.nodes(main, &"enemies"):
+		node.free()
+	player.teleport_to(Vector3(38, 0.1, 38))
+	var lod_was := Scav.lod_enabled
+	Scav.lod_enabled = false
+	var bot := _blind_bot(Vector3(0, 0.1, 30))
+	var scav := _spawn("res://scenes/scav.tscn", Vector3(0, 0.1, 20)) as Scav
+	scav.process_mode = Node.PROCESS_MODE_DISABLED
+	await physics_frame
+	_check(bot.weave > 0.0 and scav.weave == 0.0, "an AI PMC moves side to side while it shoots; a scav doesn't")
+
+	# Peeks: a spot it used is taken for a while.
+	bot._use(Vector3(5, 0, 30))
+	var used_now := bot._spot_taken(Vector3(6, 0, 30))
+	bot._used[0][1] = 0.01
+	await physics_frame
+	await physics_frame
+	_check(used_now and not bot._was_used(Vector3(6, 0, 30)), "the cover it just peeked from counts as taken, then is free again")
+
+	# Backing off and grenades: against players only.
+	_check(bot._careful_with(player) and not bot._careful_with(scav), "it backs off to heal from a player, not from a scav")
+	bot._target = scav
+	bot.health.current = 10
+	_check(not bot._try_retreat(), "badly hurt by a scav it breaks off as before")
+	bot.health.current = bot.health.max_health
+	bot._target = null
+	var nades_ok := true
+	var geared := 0
+	for i in range(1, 60):
+		var tier := AILoadouts.pmc_tier(i)
+		if tier == "geared" and geared == 0:
+			geared = i
+		nades_ok = nades_ok and int(AILoadouts.PMC_KITS[tier]["grenades"]) == (1 if tier == "geared" else 0)
+	_check(nades_ok and geared > 0, "only Geared AI PMCs carry a grenade")
+	var nades_in := func(thrown: int) -> int:
+		return AILoadouts.pmc_extras("ak", "", "geared", thrown).filter(func(e: Variant) -> bool: return e is Array and e[0] == "grenade").size()
+	_check(nades_in.call(0) == 1 and nades_in.call(1) == 0, "one it has thrown isn't on its body")
+	bot._nades_left = 1
+	bot._camp_at = bot.global_position + Vector3(0, 0, -14)
+	bot._throw_grenade()
+	var nades := main.find_children("*", "Grenade", true, false)
+	_check(bot._nades_left == 0 and bot._nades_thrown == 1 and nades.size() == 1, "it throws the one it has")
+	for nade in nades:
+		nade.free()
+
+	# Sprinting on a player's stamina.
+	var stock := func(stat: StringName) -> float: return (player.get_script() as Script).get_property_default_value(stat)
+	_check(is_equal_approx(PmcAI.SPRINT_SPEED, stock.call(&"sprint_speed")) and PmcAI.SPRINT_DRAIN == stock.call(&"sprint_drain") and PmcAI.SPRINT_REGEN == stock.call(&"stamina_regen"),
+		"it sprints at a player's speed, on a player's stamina")
+	bot._indoors = false
+	bot._wander_point = bot.global_position + Vector3(60, 0, 0)
+	bot._stamina = 100.0
+	bot._was_sprinting = false
+	var ran := 0.0
+	var fast := bot._travel_speed(3.0)
+	while bot._travel_speed(3.0) > 3.0 and ran < 30.0:
+		bot._update_stamina(0.1)
+		bot._sprinting = false
+		ran += 0.1
+	bot._sprinting = false
+	bot._update_stamina(0.1)
+	var tired := bot._travel_speed(3.0)
+	for i in 70:
+		bot._sprinting = false
+		bot._update_stamina(0.1)
+	var rested := bot._travel_speed(3.0)
+	bot._indoors = true
+	var inside := bot._travel_speed(3.0)
+	bot._indoors = false
+	bot._sprinting = false
+	_check(is_equal_approx(fast, PmcAI.SPRINT_SPEED * bot._sprint_trait) and ran > 6.0 and ran < 9.0 and tired == 3.0 and rested > 4.0 and inside == 3.0,
+		"a sprint lasts %.1f s, then it jogs till it has its breath back; never indoors" % ran)
+
+	# Its kills: one stack from the body's pockets or backpack, its gun left on it.
+	bot._set_plan(PmcAI.Plan.HOLD, 999.0)
+	scav.global_position = bot.global_position + Vector3(6, 0, 0)
+	scav.weapon_drop = "ak"
+	scav.weapon_drop_chance = 1.0
+	scav.take_hit_from(bot, 5000, false)
+	await physics_frame
+	_check(bot._kill_bags.size() == 1, "it remembers the body of an AI it killed")
+	if bot._kill_bags.size() == 1:
+		var bag := bot._kill_bags[0]
+		bag.grid.stacks.clear()
+		bag.grid.add("gold_watch", 1)
+		bot._kill_bags.append(bag)
+		_check(bot._go_loot_kill() and bot._place_container == bag and bot._at_body, "with nobody about it goes to loot it")
+		var left := bot._searches_left
+		bot._on_search_done(bag)
+		_check(bot.carried_loot.size() == 1 and bot.carried_loot[0].id == "gold_watch" and bot._searches_left == left and not bag.gear["primary"].is_empty(),
+			"it takes one stack and leaves the gun on the body")
+		bot._kill_bags.assign([bag])
+		bot._taken = PmcAI.MAX_TAKEN
+		_check(not bot._go_loot_kill(), "not with its pockets full")
+		if is_instance_valid(bag):
+			bag.free()
+	bot.free()
+
+	# Leaning, crouching and lying down (owner: "Do the AI like lean, crouch, prone ... that needs to be done"): the body,
+	# its hitboxes, its eyes and what everyone else's copy shows go together.
+	var poser := _blind_bot(Vector3(0, 0.1, 30))
+	await physics_frame
+	await physics_frame
+	poser.set_physics_process(false)
+	poser.set_process(false)
+	poser.rotation.y = 0.0
+	poser.global_position.y = 0.0
+	var shown := func() -> int: return int(poser.net_capture()[2]) >> PmcStance.NET_STANCE & 3
+	var head := func() -> Vector3: return poser.to_local(poser.eye_position())
+	var tall: Vector3 = head.call()
+	_check(shown.call() == 0 and poser._room_to_lie(), "standing; there's room to lie down in the open")
+	poser.stance = PmcStance.Stance.PRONE
+	poser._update_crouch(1.0)
+	_check(shown.call() == 3 and head.call().y < 0.8 and poser.chest_height() < 0.6 and poser._stance_drop().y > 1.0,
+		"lying down, its head, hitboxes and gun are at the ground (head %.2f m)" % head.call().y)
+	poser.stance = PmcStance.Stance.KNEE
+	poser._update_crouch(1.0)
+	_check(poser._wants_low() and head.call().y > 0.8, "up again on a knee")
+	poser.stance = PmcStance.Stance.UP
+	poser._lean = 1.0
+	poser._update_crouch(1.0)
+	_check(shown.call() == 1 and head.call().x > 0.25 and head.call().y > 1.5, "leaning right, its head comes out to the right (%.2f m)" % head.call().x)
+	poser._lean = 0.0
+	poser._update_crouch(1.0)
+	_check((head.call() as Vector3).is_equal_approx(tall), "and it stands straight again")
+	# A wall's corner just right of its head: leaning right is enough to see past it.
+	var corner := StaticBody3D.new()
+	var corner_shape := CollisionShape3D.new()
+	corner_shape.shape = BoxShape3D.new()
+	(corner_shape.shape as BoxShape3D).size = Vector3(3.0, 3.0, 0.3)
+	corner.add_child(corner_shape)
+	corner.position = poser.global_position + Vector3(-1.35, 1.5, -0.9)   # (its edge at x 0.15)
+	main.add_child(corner)
+	await physics_frame
+	poser._last_seen = poser.global_position + Vector3(0, 0, -8)
+	_check(poser._lean_side() == 1.0 and not poser._room_to_lie(), "at a corner it leans out on the side that sees past it")
+	corner.free()
+	await physics_frame
+	_check(poser._lean_side() == 0.0, "no corner, no lean")
+	poser.free()
+	var copy := load(PMC_AI_SCENE).instantiate() as PmcAI
+	copy.puppet = true
+	copy.position = Vector3(0, 0, 30)
+	main.add_child(copy)
+	for i in 40:
+		copy.net_push([copy.position, 0.0, 3 << PmcStance.NET_STANCE, 0])
+		await process_frame
+	_check(copy._prone_amount > 0.9 and copy.to_local(copy.eye_position()).y < 0.8, "players' copies of it lie down too")
+	copy.free()
+	Scav.lod_enabled = lod_was
 
 
 func _section_pmc_fights_ai() -> void:

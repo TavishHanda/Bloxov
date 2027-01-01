@@ -107,3 +107,11 @@ Phases so far: 0.5 guns, 0.6 scavs, 0.7 multiplayer (to 0.7.11), 0.8 HUD & inven
   no more than that), one for every stat an attachment changes but zoom and noise; a new kind of attachment stat needs one too (`amounts`, `scores`, and `LOWER` when less is better; smoke
   section `stat_bars` fails without it). `LootUI.preview_gun` picks the gun (last pointed at, else equipped first), `show_fitted` is taking
   one off, `_say_change` keeps the result up after it goes on or comes off. Looks only: nothing here changes a gun.
+  **AI PMCs play like players** (0.43.6, owner picked it 2026-12-27; not a phase): `scripts/pmc_fight.gd` (`PmcFight extends Scav`,
+  between Scav and `PmcAI`) holds what was only Bloxov's: another cover and peek spot each time, backing off to heal, grenades
+  (`_nades_left`: the Geared kit's one, Bloxov's two). `_careful_with` keeps the last two to fights with players for ordinary AI PMCs.
+  `weave` is on in `scenes/pmc_ai.tscn`. In `PmcAI`: `_travel_speed` / `_update_stamina` (a player's sprint between places) and
+  `killed_an_ai` / `_go_loot_kill` (one stack off an AI it killed, never a real player's body). Smoke section `pmc_players`.
+  How they hold themselves (0.43.6): `scripts/pmc_stance.gd` (`PmcStance`, between Scav and `PmcFight`) leans them round corners,
+  puts them on a knee while shooting or creeping up, and lies them down far off in the open. Eyes, gun and hitboxes move with the
+  body; net flag bits 14-15 show it on players' copies. Doors were never a gap: `Door.ai_near` opens them for every AI.

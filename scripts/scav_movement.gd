@@ -174,10 +174,15 @@ func _update_footsteps(delta: float) -> void:
 		return
 	_stride_left -= speed * delta
 	if _stride_left <= 0.0:
-		_stride_left = 1.4
+		_stride_left = _step_length()
 		if _sneaking() or _net_flags & NET_SNEAK:
 			return  # sneaking up: no footstep sounds
 		Surfaces.step(self, STEP_DB, true, 0.9, STEP_UNIT_SIZE, footstep_range)
+
+
+## Meters between its footsteps.
+func _step_length() -> float:
+	return 1.4
 
 
 ## Looking around a spot (0.40.35): a sweep either side of `_look_center` with pauses (scav_base.gd).
@@ -264,6 +269,15 @@ func _pick_hunt_point() -> Vector3:
 
 func _ducked() -> bool:
 	return _crouched
+
+
+## AI PMCs also go low by choice, lean and lie down (pmc_stance.gd); the two free bits (14, 15) of the net flags say so.
+func _wants_low() -> bool:
+	return false
+
+
+func _stance_flags() -> int:
+	return 0
 
 
 ## Crouching behind low cover: it kneels, hitboxes fitted to the kneeling model (puppets follow the server's flag).

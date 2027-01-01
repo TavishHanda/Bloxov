@@ -126,7 +126,7 @@ func _physics_process(delta: float) -> void:
 	# Crouched only while hiding at low cover (holding, or patching up there); up again to peek or move.
 	# (0.43.0: or down on a knee for a moment because it was hit.)
 	_tick_answers(delta)
-	_crouched = (_cover_low and state == State.ENGAGE and _cover_phase in [Cover.HOLDING, Cover.HEALING]) or _ducks_from_hit()
+	_crouched = (_cover_low and state == State.ENGAGE and _cover_phase in [Cover.HOLDING, Cover.HEALING]) or _ducks_from_hit() or _wants_low()
 
 	if _target == null or not is_instance_valid(_target) or _target.out_of_fight():
 		_target = _pick_target()
@@ -682,7 +682,7 @@ func _on_died() -> void:
 	if bonus != "":
 		rolled.append([bonus, 1])
 	if kit == "pmc":
-		drops.append_array(AILoadouts.pmc_extras(carried_gun, pack, pmc_tier))
+		drops.append_array(AILoadouts.pmc_extras(carried_gun, pack, pmc_tier, _nades_thrown))
 	var title := body_name
 	if bot_name != "":
 		# (an AI PMC, 0.36.2: a player's body, dog tag and all)
@@ -703,6 +703,8 @@ func _on_died() -> void:
 	# Into the raid it died in (on the server, that's one of several raids, and there's no current scene).
 	# (Scavs: their body shows as the backpack they wore, LootContainer.BACKPACK_BODIES, 0.17.12.)
 	var bag := LootContainer.spawn_bag(get_parent(), global_position, title, drops, 1.0, true, in_pack)
+	if _hit_by is Scav and is_instance_valid(_hit_by) and _hit_by.has_method(&"killed_an_ai"):
+		_hit_by.call(&"killed_an_ai", bag)   # (an AI PMC loots its kills, 0.43.6)
 	if not _someone_knows():
 		bag.set_meta("side", faction)
 		bag.add_to_group(UNFOUND)
@@ -735,6 +737,7 @@ func net_capture() -> Array:
 	if is_wounded():
 		flags |= NET_WOUNDED
 	flags |= posmod(roundi(_hit_side.angle() / (TAU / 8.0)), 8) << NET_HIT_SIDE
+	flags |= _stance_flags()
 	return [global_position, rotation.y, flags, hits_taken]
 
 
