@@ -143,6 +143,15 @@ to a player makes a steady ping much lower. What the code must keep doing:
 - The AI goes out packed (`pack_enemies`, 28 bytes each), so an update nearly always fits in one packet: with 1% of packets lost, 95% of pings
   stay under 100 ms instead of 167. The server also reads its sockets in `_physics_process`. F3 in a raid shows how long the server's own work takes.
 
+## Lag that isn't the connection, and damage numbers (0.43.7)
+Measured in a real browser build with a proxy that delays, stalls or thins the connection: a bad connection costs no FPS by itself. What did:
+- **A pile of late events.** After a stall a whole fight's shots come in one frame (60 = ~65 ms in a browser): `NetRaid._shows_shot` shows
+  `SHOTS_A_FRAME`. New effects driven by a server message need the same care.
+- **The label had it backwards.** Everything is read once a frame, so a low FPS looked like a weak connection: `connection_weak` takes a frame's
+  time off, and `NetClock.got(..., waited)` ignores updates that waited for our own loading or freeze.
+Every hit shows its number: bursts that arrive after a stall count (`_spend_shot`, `_stalls`), shots are aimed at the newest update on
+screen (`client_aim_time`), and a hit on a player whose game doesn't report within `NUMBER_WAIT` shows the server's own number (`_late_numbers`).
+
 ## The net version (0.35.14)
 `config/net_version` in `project.godot` is a whole number, separate from `config/version`. A client sends it in `_hello`
 (as text); the server lets in the same number, tells a lower one (or an old game's "0.35.1") "update" and a higher one

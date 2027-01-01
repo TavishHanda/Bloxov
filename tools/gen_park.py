@@ -1969,7 +1969,7 @@ def theater():
     ]
     doors = [(5, 10, "S"), (8, 10, "S"), (3, 8, "N"), (10, 8, "N"), (1, 6, "E"), (12, 6, "W"), (7, 0, "N"),
              (3, 1, "S"), (10, 1, "S")]
-    # (0.43.7) No lobby door in the west wall: the candy shop stands 70 cm off it, too tight to walk through.
+    # (0.43.8) No lobby door in the west wall: the candy shop stands 70 cm off it, too tight to walk through.
     with grouped("theater"):
         grid_building(166, 226, 2.0, rows, 0, 7.0, "wall", doors, win_every=0)
         box(172, 0, 230.5, 188, 1.2, 234, "wood", kind="stage")                                    # the stage

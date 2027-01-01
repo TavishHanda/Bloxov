@@ -116,8 +116,6 @@ var _party_code_edit: LineEdit
 var _leave_party_button: Button
 var _queue_button: Button
 var _queue_info: Label
-## When the current queue wait began (reset every refresh while not queued), for the "Finding a raid... 0:42" line.
-var _queue_since_msec := 0
 var _was_queued := false
 var _start_now_button: Button
 var _online_status: Label
@@ -1867,8 +1865,7 @@ func _update_map_go() -> void:
 	elif not net.is_leader:
 		map_select.set_go("IN QUEUE" if net.queued else "WAITING", "Your party's leader starts the queue.", false)
 	elif net.queued:
-		var waited := int((Time.get_ticks_msec() - _queue_since_msec) / 1000.0)
-		map_select.set_go("LEAVE QUEUE", _queue_line(waited), true, true)
+		map_select.set_go("LEAVE QUEUE", _queue_line(), true, true)
 	else:
 		map_select.set_go("QUEUE", "%d player%s in the queue right now" % [net.queue_waiting, "" if net.queue_waiting == 1 else "s"], true)
 
@@ -2687,8 +2684,8 @@ func _on_connection_lost() -> void:
 
 
 ## What the queue says while you wait: normally the time, and with every raid taken (0.41.83) your place in line.
-func _queue_line(waited: int) -> String:
-	var time := "%d:%02d" % [waited / 60, waited % 60]
+func _queue_line() -> String:
+	var time := Network.main.queue_time()
 	var ahead := Network.main.queue_ahead
 	if ahead < 0:
 		return "Finding a raid... " + time
@@ -2721,8 +2718,6 @@ func _refresh_online() -> void:
 	if map_select != null and map_select.visible:   # (offline too: dropped from a party, the map is yours again)
 		map_select.open(map_index(), _map_note() == "", _map_note())
 	_refresh()   # (the free kit button reads TAKE FREE KIT while online)
-	if not net.queued:
-		_queue_since_msec = Time.get_ticks_msec()
 	# (0.41.65) only the leader presses QUEUE, so the rest of a party hear what they're missing as it starts
 	if net.queued and not _was_queued and online and not net.is_leader and not missing_essentials().is_empty():
 		_message("Before this raid: " + ", ".join(missing_essentials()).to_lower())
@@ -2749,8 +2744,7 @@ func _refresh_online() -> void:
 		_queue_info.text = "Your party leader starts the queue." + (" Queued..." if net.queued else "")
 	elif net.queued:
 		# Honest wording (0.36.3): no promise of other players; the raid may be filled with AI PMCs.
-		var waited := int((Time.get_ticks_msec() - _queue_since_msec) / 1000.0)
-		_queue_info.text = _queue_line(waited)
+		_queue_info.text = _queue_line()
 	else:
 		_queue_info.text = "%d player%s in the queue right now" % [net.queue_waiting, "" if net.queue_waiting == 1 else "s"]
 

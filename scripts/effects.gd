@@ -258,7 +258,8 @@ static func damage_number(world: Node, pos: Vector3, amount: int, critical: bool
 	marker.add_to_group(WORLD_LABELS)
 	world.add_child(marker)
 	marker.global_position = pos + Vector3(randf_range(-0.25, 0.25), 0.2, randf_range(-0.25, 0.25))
-	marker.get_tree().create_timer(DAMAGE_NUMBER_LIFE).timeout.connect(marker.queue_free)
+	# (and the frame it came in on: after a freeze that one alone can be longer than the number's life, and it was never seen)
+	marker.get_tree().create_timer(DAMAGE_NUMBER_LIFE + marker.get_process_delta_time()).timeout.connect(marker.queue_free)
 
 
 ## Sounds in the world playing now (sound_at), and how many before far ones are left out (0.20.7).

@@ -6210,8 +6210,68 @@ func _section_slow_browser() -> void:
 	server._frozen_at = server._now() - 1.0
 	server._pong(Time.get_ticks_msec() - 3000)
 	_check(server.ping_ms == before, "nor one with a freeze on the way")
+	# A low FPS isn't a weak connection, and neither is the raid's first update, which waited while it loaded (0.43.7).
+	server.mode = Network.Mode.CLIENT
+	server.in_raid = true
+	server._clock = NetClock.new()
+	server.ping_ms = 260
+	server._frame_slow = 0.016
+	_check(server.connection_weak(), "a ping of 260 is a weak connection")
+	server._frame_slow = 0.12
+	_check(not server.connection_weak(), "but not at 8 FPS, where half of it is our own frames")
+	var clock := NetClock.new()
+	clock.got(10.0, 12.0, true)
+	clock.got(10.05, 12.0, true)
+	_check(clock.ready() and clock.lateness == 0.0, "updates that waited for the raid to load aren't late")
+	clock.got(12.0, 12.1)
+	clock.got(12.05, 12.15)
+	_check(clock.lateness < 0.01 and absf(clock.view_time(12.15) - 11.95) < 0.05, "and the first one on time sets the clock (%.2f)" % clock.view_time(12.15))
+	clock.got(12.1, 14.0, true)
+	_check(clock.lateness < 0.01 and clock.last_arrival == 14.0, "nor does a freeze later on count")
+	# Shots are aimed at what's on screen: with updates late that's the newest one.
+	server.states_time = 12.05
+	server._clock = clock
+	_check(server.client_aim_time() <= 12.05, "a shot is never aimed at a moment we haven't seen")
+	server.mode = Network.Mode.OFFLINE
+	server.in_raid = false
 	server._player_states = {}
 	server.queue_free()
+	# A hiccup brings a whole fight at once: only a few of its shots are shown.
+	var net_raid := NetRaid.new()
+	var shots := 0
+	for i in 50:
+		shots += 1 if net_raid._shows_shot() else 0
+	await _frames(2)
+	_check(shots == NetRaid.SHOTS_A_FRAME and net_raid._shows_shot(), "a pile of late shots shows %d, and the next frame shows more" % shots)
+	net_raid.free()
+	# The queue, in the hideout's top left corner.
+	var net := Network.main
+	var net_was := [net.mode, net.queued, net.queue_ahead, net.queue_waiting, net.party_map]
+	var badge := OnlineBadge.new(true)
+	var small := OnlineBadge.new()
+	net.mode = Network.Mode.CLIENT
+	net.queued = true
+	net.queued_msec = Time.get_ticks_msec() - 65000
+	net.queued = true   # (told again: the time goes on)
+	net.queue_ahead = -1
+	net.queue_waiting = 2
+	net.party_map = 1
+	badge.refresh()
+	small.refresh()
+	_check(badge.text() == "IN QUEUE 1:05 · 2/6 players · Riptide" and small.text() == "IN QUEUE · 1:05", "in the queue the corner says so, with the time (%s)" % badge.text())
+	net.queue_ahead = 1
+	badge.refresh()
+	_check(badge.text() == "IN LINE 1:05 · 1 ahead of you · Riptide", "and your place with every raid full (%s)" % badge.text())
+	net.queued = false
+	badge.refresh()
+	_check(badge.state != "queue" and not badge.text().contains("1:05"), "out of the queue it's back as it was")
+	net.mode = net_was[0]
+	net.queued = net_was[1]
+	net.queue_ahead = net_was[2]
+	net.queue_waiting = net_was[3]
+	net.party_map = net_was[4]
+	badge.free()
+	small.free()
 	# The AI in an update: small, and the same when it's unpacked.
 	var foes := [[9223372036854775000, 14, [Vector3(-212.125, 3.5, 88.0625), -3.0, 16383, 300], -1], [27011318, 0, [Vector3.ZERO, 6.2, 0, 0], 12]]
 	var packed := Network.pack_enemies(foes)
@@ -6804,12 +6864,13 @@ func _section_stash_modes() -> void:
 	_check(Profile.mode == Profile.SOLO and Profile.money == solo_money and Profile.stash.count_of("gold_watch") == solo_watches,
 		"back in PvE the solo stash is as it was")
 	# The hideout with the preview flag: the switch, the raid guards, the sign-in shell.
+	SessionStore.clear()   # (an earlier run of this test on the same machine leaves one, and the button says GO ONLINE)
 	GameSettings.pvp_stash_forced = true
 	hideout = (load("res://scenes/hideout.tscn") as PackedScene).instantiate()
 	root.add_child(hideout)
 	await process_frame
 	_check(hideout.online_badge.text() == "OFFLINE · PvE solo" and hideout._account_button.text == "SIGN IN" and hideout.raid_allowed(false),
-		"PvE: the bar says OFFLINE beside SIGN IN, solo raids yes")
+		"PvE: the bar says OFFLINE beside SIGN IN, solo raids yes (%s, %s)" % [hideout.online_badge.text(), hideout._account_button.text])
 	SessionStore.clear()
 	# ONLINE from PvE (owner, 2026-11-06): it goes to the PvP stash and asks to sign in.
 	_check(not hideout.raid_allowed(true) and Profile.mode == Profile.ONLINE and hideout.signin_panel.visible,
@@ -9704,6 +9765,8 @@ func _section_pvp() -> void:
 	c2.player_fired.connect(func(_peer: int, _from: Vector3, _end: Vector3, weapon: String, _quiet: bool) -> void: got["heard"].append(weapon))
 	# (The target's game reports what each hit did after its armor; here, armor that takes 25% off.)
 	c2.got_hit.connect(func(amount: int, _from: Vector3, headshot: bool, _burst: int, head_part: int) -> void:
+		if got.has("mute"):
+			return
 		got["head_part"] = head_part
 		got["hits"].append([amount, headshot])
 		c2.report_damage(roundi(amount * 0.75)))
@@ -9759,6 +9822,20 @@ func _section_pvp() -> void:
 	await _frames(5)
 	var c1_id: int = c1.multiplayer.get_unique_id()
 	var c2_id: int = c2.multiplayer.get_unique_id()
+
+	# (0.43.7) A target whose game is slow to say what a hit did: the shooter gets the server's number, once.
+	got["mute"] = true
+	server._send_hit(c2_id, 40, Vector3.ZERO, false, c1_id, Vector3.ZERO, -1, -1, 30)
+	var waited_from := Time.get_ticks_msec()
+	while got.get("after_armor", []).is_empty() and Time.get_ticks_msec() - waited_from < 3000:
+		await process_frame
+	_check(got.get("after_armor", []) == [30] and Time.get_ticks_msec() - waited_from >= 350, "a hit nobody reports on shows the server's number (%s)" % str(got.get("after_armor", [])))
+	c2.report_damage(28)
+	await _until(func() -> bool: return server._hits_out.get(c2_id, []).is_empty())
+	await _frames(5)
+	_check(got["after_armor"] == [30] and server._hits_out.get(c2_id, []).is_empty(), "its late report doesn't show a second one")
+	got.erase("mute")
+	got.erase("after_armor")
 
 	# Target stands still facing the shooter; the shooter fires at the body, then the head.
 	# (Shots are checked where targets were ~0.1 s ago in real time, and the test runs faster than real time,
@@ -10212,6 +10289,20 @@ func _section_online_ai() -> void:
 	for i in 4:
 		allowed += 1 if server._spend_shot(777, 900.0) else 0
 	_check(allowed == 4 and not server._spend_shot(777, 900.0), "shots that arrive bunched up all count; an impossible rate doesn't")
+	# (0.43.7) Their connection stood still for 0.8 s while they held the trigger: all of it counts, and no more than that.
+	server._state_times[778] = server._now() - 0.8
+	server._shot_budget[778] = [4.0, server._now() - 0.8]
+	allowed = 0
+	for i in 40:
+		allowed += 1 if server._spend_shot(778, 750.0) else 0
+	_check(allowed >= 10 and allowed <= 15, "what they fired while nothing came through all counts (%d)" % allowed)
+	server._state_times.erase(778)
+	server._stalls.erase(778)
+	server._shot_budget[778] = [0.0, server._now() - 0.8]
+	allowed = 0
+	for i in 40:
+		allowed += 1 if server._spend_shot(778, 750.0) else 0
+	_check(allowed >= 4 and allowed <= 6, "and only then: the same wait with the connection up still counts four (%d)" % allowed)
 	var listener: Node = scavs1[1]
 	listener.set("state", Scav.State.IDLE)
 	w1.shot_noise(listener.global_position, listener.global_position, 25.0, listener.global_position + Vector3(5, 0, 0))
