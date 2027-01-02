@@ -16,6 +16,8 @@ import numpy as np
 SR = 22050
 OUT = Path(__file__).resolve().parent.parent / "audio"
 REMADE = {"items/trauma_kit.wav", "world/body_fall.wav", "ui/ping.wav", "ui/ping_enemy.wav"}   # (by make_small_sounds.py and make_background.py: written to art_source/sounds/)
+REMADE |= {f"items/{n}.wav" for n in ("knife_swing1", "knife_swing2", "knife_stab", "knife_hit_soft", "knife_hit_hard", "pouch", "drop")}   # (make_action_sounds.py)
+REMADE |= {f"world/{n}.wav" for n in ("splash_big", "splash_small", "swim1", "swim2", "swim3", "water_out")}
 
 
 # --- Building blocks ---------------------------------------------------------------------------------------------

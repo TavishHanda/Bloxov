@@ -43,6 +43,13 @@ VARIANTS = ("mid", "far", "room", "room_far", "floor", "behind")
 # The level each variant is made at, in dB against its base. Everything else is level-matched; these two carry their
 # own quieter level because the effect is meant to be a step back (plan §3.2).
 EXTRA_DB = {"floor": -2.0, "behind": -1.5}
+# The three guns remade in 0.43 (make_action_sounds.py) have their weight in other notes, so the same RMS isn't the same loudness to the ear. Their
+# variants are matched by ear instead (A-weighted, loudest 60 ms, in dB) to what they were, so no gun is heard from further away than before.
+HEARD = {
+    "wasp": {"mid": -15.3, "far": -18.9, "room": -13.7, "room_far": -19.5, "floor": -23.6, "behind": -15.2},
+    "mauler": {"mid": -15.3, "far": -18.1, "room": -14.4, "room_far": -19.0, "floor": -22.8, "behind": -15.4},
+    "lancer": {"mid": -14.5, "far": -17.8, "room": -13.2, "room_far": -18.2, "floor": -21.2, "behind": -14.6},
+}
 MAX_SECONDS = 2.0
 # Heard past Hearing.DISTANT_FROM: these keep the length they had before the remake.
 FAR_KINDS = ("mid", "far", "room_far", "floor")
@@ -206,6 +213,14 @@ def trim(samples, seconds):
     return out
 
 
+def heard(samples, db):
+    """Exactly `db` loud to the ear (only these files need numpy)."""
+    import numpy as np
+    import make_hifi_sounds as H
+    assert RATE == H.SR
+    return list(H.match(np.array(samples), float(10 ** (db / 20))))
+
+
 def build(name):
     global RATE
     base, RATE = read(BASES[name])
@@ -225,7 +240,9 @@ def build(name):
         samples = match_rms(soft_clip(made[kind]), level, EXTRA_DB.get(kind, 0.0))
         length = len(samples) / RATE - (longer if kind in FAR_KINDS else 0.0)
         samples = trim(samples, min(length, MAX_SECONDS))
-        write(f"{name}_{kind}.wav", samples)
+        if name in HEARD:
+            samples = heard(samples, HEARD[name][kind])
+        write(f"{name}_{kind}.wav", samples, 0.98 if name in HEARD else 0.95)
 
 
 def check():

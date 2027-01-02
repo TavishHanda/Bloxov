@@ -64,3 +64,9 @@ Bloxov's sounds from. All from BigSoundBank
 | arrow-target.wav | 0548 | an arrow hitting a straw target |
 | tombstone-drag.wav | 0580 | the tombstone again, from its first scrape |
 | snoring.wav | 0170 | a man snoring |
+| gunshots.wav | 0437, 0532, 0397 | a Beretta M12, a shotgun (two shots) and a Winchester Magnum (this one and the rest: for `tools/make_action_sounds.py`) |
+| tombstone-long.wav | 0580 | the tombstone again, a longer slide |
+| knife-table.wav | 1198 | a knife put on a table |
+| bathtub.wav | 0192 | a hand through bath water |
+| splash-step.wav | 0690 | a step into water |
+| drop-water.wav | 1383 | a water drop |

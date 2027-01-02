@@ -28,9 +28,9 @@ def case(i, q): return hit("plastic-case", i, .14, 22, q, 70, 5000)
 def tin(i, q, decay): return hit("metal-bucket", i, .2, decay, q, 200, 5000)
 
 
-def rip(v, secs):
+def rip(v, secs, pitch=.5):
     """Cloth torn, slowed so it is thick, not a hiss."""
-    return along("fabric-tear", .3 * v, secs, .5, 250, 4500, .35)
+    return along("fabric-tear", .3 * v, secs, pitch, 250, 4500, .35)
 
 
 def gulp(hz):
