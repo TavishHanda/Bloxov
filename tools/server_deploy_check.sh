@@ -24,7 +24,7 @@ git rev-parse --verify --quiet "$head^{commit}" >/dev/null || say now "head comm
 old=$(net_version "$deployed"); new=$(net_version "$head")
 [ "$old" != "$new" ] && say now "net version $old -> $new"
 
-files=$(git diff --name-only "$deployed" "$head") || say now "could not diff $deployed..$head"
+files=$(git diff --no-renames --name-only "$deployed" "$head") || say now "could not diff $deployed..$head"
 if echo "$files" | grep -qE '^(server/|Dockerfile$|heroku\.yml$|export_presets\.cfg$)'; then
   say now "server infra changed"
 fi
