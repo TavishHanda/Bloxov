@@ -19,8 +19,13 @@ keep the feel and style that we have". They picked each of these by ear from thr
   of one. **Bullets flying past** are a soft pop, then the air. All as loud as before.
 - **Jumping, landing and going prone** are heavier: push off, heel then toe, your bag on the ground. **Climbing over things, ladders, doors, the
   big bunker door and searching** have real cloth, hands, steel and wood in them. Three takes of a jump, landing and vault, two of a search.
-- `tools/make_steps.py`, `tools/make_step_variants.py` (muffled steps; it had stopped working since 0.40.42, fixed) `tools/make_gun_handling.py` and
+- `tools/make_steps.py`, `tools/make_step_variants.py` (muffled steps; it had stopped working since 0.40.42, fixed), `tools/make_gun_handling.py` and
   `tools/make_movement.py` make them. The old sounds are in `art_source/sounds/`, the recordings (CC0) in `art_source/sounds/recordings/`. No net version change.
+
+## 0.43.19 (Church door)
+The owner (2027-01-01), about a dark slab just inside the church: "is it just a glitch". It was the church's front door, one leaf modelled hanging
+open inward, flat and nearly black, in front of the toilets door. It's gone (he picked "Remove it"); the other leaf still lies on the path. The
+TOILETS and VESTRY signs move up so the new door frames no longer cover the bottom of the letters. Net version 87 (the map's collision changed).
 
 ## 0.43.18 (No more dots)
 The owner (2027-01-01) asked for the rarity dots from 0.43.13 to go. Items look as they did before; the rarity colours stay.
