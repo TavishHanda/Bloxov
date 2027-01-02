@@ -18393,7 +18393,8 @@ func _section_sound() -> void:
 	for k in Surfaces.STEPS.size():
 		shapes_match = shapes_match and (Surfaces.STEPS_WALL[k] as Array).size() == (Surfaces.STEPS[k] as Array).size() \
 			and (Surfaces.STEPS_FLOOR[k] as Array).size() == (Surfaces.STEPS[k] as Array).size()
-	_check(shapes_match and Surfaces.RUSTLES_WALL.size() == Surfaces.RUSTLES.size(),
+	_check(shapes_match and Surfaces.RUSTLES_WALL.size() == Surfaces.RUSTLES.size()
+		and Surfaces.RUSTLES_FLOOR.size() == Surfaces.RUSTLES.size(),
 		"every surface's step has a wall and a floor version (0.36.24)")
 	walker_behind.free()
 	walker_clear.free()
