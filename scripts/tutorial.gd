@@ -13,7 +13,7 @@ extends CanvasLayer
 ## Nothing here is sent anywhere: it's saved with the profile on your own device.
 
 const DONE := Profile.TUTORIAL_DONE
-## "at": the station the marker points to; "caps": what to press (CoachCard); keys are filled in (keys()).
+## "at": the station the marker points to; "caps": what to press (CoachCard); keys are filled in (Keybinds.words()).
 ## (Step 1 is where Training.mark_done puts you.)
 const STEPS: Array[Dictionary] = [
 	{"id": "offer", "title": "NEW HERE?", "text": "Learn a raid in a practice yard, one thing at a time."},
@@ -53,27 +53,7 @@ static func wants_hideout() -> bool:
 
 ## REPLAY TUTORIAL: the walk and the tips again from the start.
 static func replay() -> void:
-	Profile.tutorial = Profile.fresh_tutorial()
-	Profile.save_profile()
-
-
-## The key an action is on, as shown to the player ("F", "Shift", "Right mouse"; rebindable since 0.26.0).
-static func key(action: String) -> String:
-	return Keybinds.name_of(action)
-
-
-## `text` with {move}, {use} and the like swapped for the keys they're on.
-static func keys(text: String) -> String:
-	return text.format({
-		"move": key("move_forward") + key("move_left") + key("move_back") + key("move_right"),
-		"sprint": key("sprint"), "use": key("interact"), "aim": key("aim"), "reload": key("reload"),
-		"tab": key("inventory"), "heal": key("heal"), "map": key("map"), "extracts": key("extracts"),
-		"jump": key("jump"), "crouch": key("crouch"), "prone": key("prone"), "shoot": key("shoot"),
-		"ping": key("ping"), "forward": key("move_forward"), "melee": key("melee"),
-		"meds": key("hotbar_3"), "nade": key("hotbar_4"), "drink": key("hotbar_5"),
-		"fire": "click" if Keybinds.code("shoot") == "mouse:%d" % MOUSE_BUTTON_LEFT else "press " + key("shoot"),
-		"aim_low": "the right mouse button" if Keybinds.code("aim") == "mouse:%d" % MOUSE_BUTTON_RIGHT else key("aim"),
-	})
+	Profile.replay_tutorial()
 
 
 func _init(owner_world: HideoutWorld) -> void:
@@ -129,7 +109,7 @@ func _build_offer() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	box.add_child(row)
-	row.add_child(_choice("Training", "PRACTICE RAID", "loading_training", "Never played a shooter, or not one like this? Learn it all in a safe yard, one thing at a time. A few minutes.",
+	row.add_child(_choice("Training", "PRACTICE RAID", "map_cards/training", "Never played a shooter, or not one like this? Learn it all in a safe yard, one thing at a time. A few minutes.",
 		"START TRAINING", HudStyle.HAZARD, start_training))
 	row.add_child(_choice("Know", "I KNOW SHOOTERS", "title_dusk", "You've done this before. A quick look round your hideout, then your first raid.",
 		"SHOW ME THE HIDEOUT", HudStyle.FACE_HI, know_shooters))
@@ -180,6 +160,18 @@ func start_training() -> void:
 	world.menu.start_training()
 
 
+## The mouse looks round while you walk, so it can't reach SKIP TUTORIAL: this key does (the button names it).
+const SKIP_KEY := KEY_BACKSPACE
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key != null and key.pressed and not key.echo and key.physical_keycode == SKIP_KEY and _offer == null \
+			and _skip.visible and not world.menu_open() and not world.game_menu.visible and not world.in_range():
+		skip()
+		get_viewport().set_input_as_handled()
+
+
 func know_shooters() -> void:
 	_go_to(1)
 
@@ -218,7 +210,9 @@ func _go_to(step: int) -> void:
 func _process(_delta: float) -> void:
 	if _offer != null and world.menu_open():   # (a station's screen came up some other way: ask again after it)
 		_offer.visible = false
-	elif _offer != null and not _offer.visible:
+	elif _offer != null and (not _offer.visible or not world.walker.locked) and not world.game_menu.visible:
+		# (not locked: in a browser the menu can close just after this card came up, which hands the mouse to walking
+		# round. The pointer was gone then and SKIP TUTORIAL couldn't be pressed: owner, 2027-01-02)
 		_offer.visible = true
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		world.walker.locked = true
@@ -263,10 +257,11 @@ func _on_gear() -> bool:
 func _show() -> void:
 	var step := STEPS[_at]
 	var words := step_text(step_id())
-	var hint := String(TOUCH_HINTS.get(step_id(), "") if _touch else keys(String(step.get("hint", ""))))
+	var hint := String(TOUCH_HINTS.get(step_id(), "") if _touch else Keybinds.words(String(step.get("hint", ""))))
 	_card.visible = _offer == null
 	_card.show_step("YOUR HIDEOUT", maxi(_at - 1, 0), STEPS.size() - 1, step["title"], words, step.get("caps", []), hint)
 	_skip.visible = _at < STEPS.size() - 1
+	_skip.text = "SKIP TUTORIAL" if _touch else "SKIP TUTORIAL (%s)" % Keybinds.key_name("key:%d" % SKIP_KEY).to_upper()
 
 
 ## A step's words: keys filled in, or the touch buttons when those are in use.
@@ -276,7 +271,7 @@ func step_text(id: String) -> String:
 		return String(TOUCH_STEPS[id])
 	for entry: Dictionary in STEPS:
 		if entry["id"] == id:
-			return keys(String(entry["text"]))
+			return Keybinds.words(String(entry["text"]))
 	return ""
 
 

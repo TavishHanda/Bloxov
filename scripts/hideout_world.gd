@@ -114,6 +114,11 @@ const HINT_MOVE := 250.0
 
 func _ready() -> void:
 	get_tree().paused = false
+	if _in_pieces():
+		for what: Callable in [set_process, set_process_input, set_process_unhandled_input]:
+			what.call(false)   # (they expect everything below to be there)
+		LoadingScreen.building = true
+		get_viewport().disable_3d = true   # (not drawn until it is whole: nobody sees it behind the curtain)
 	LoadingScreen.curtain(self)   # (0.30.8: over the first frames, until it's drawing smoothly)
 	Music.play(&"hideout")
 	add_child(StartupTimes.new())   # (0.40.11: the raid's progress in the corner while it gets ready)
@@ -135,6 +140,7 @@ func _ready() -> void:
 	free_cam = FreeCam.new(walker)
 	add_child(free_cam)
 	Ambience.start_bunker(self)   # (0.30.2: the bunker's steady room tone)
+	await _breathe()
 	toys = HideoutToys.new()
 	toys.name = "Toys"
 	add_child(toys)
@@ -143,17 +149,22 @@ func _ready() -> void:
 	war.name = "War"
 	add_child(war)
 	war.setup(level, walker, toys)   # (the war upstairs: a shell now and then, dust off the roof)
+	await _breathe()
 	crew = HideoutCrew.new()
 	crew.name = "Crew"
 	add_child(crew)
 	crew.setup(level, walker)        # (the crew living here: asleep, cooking, playing cards, fixing, a coffee)
+	await _breathe()
 	cat = HideoutCat.new()
 	cat.name = "Cat"
 	cat.look = HostView.pet()
 	add_child(cat)
 	cat.setup(level, walker)         # (the hideout's cat: wanders, naps by the stove, you can pet it)
+	await _breathe()
 	_build_hud()
+	await _breathe()
 	_build_range(level)
+	await _breathe()
 	game_menu = GameMenu.new()
 	add_child(game_menu)
 	game_menu.resumed.connect(close_game_menu)
@@ -165,6 +176,7 @@ func _ready() -> void:
 	mouse_grab = MouseGrab.new(wants_mouse)
 	add_child(mouse_grab)
 	_build_boards(level)
+	await _breathe()
 	trophies = HideoutTrophies.new()
 	trophies.name = "Trophies"
 	add_child(trophies)
@@ -173,6 +185,7 @@ func _ready() -> void:
 	decor.name = "Decor"
 	add_child(decor)
 	decor.setup(level, walker)       # (your corner: your bunk, decorated how you like)
+	await _breathe()
 	garage = HideoutGarage.new()
 	garage.name = "Garage"
 	add_child(garage)
@@ -181,6 +194,7 @@ func _ready() -> void:
 	visits.name = "Visits"
 	add_child(visits)
 	visits.setup(walker, self, _hud)  # (0.39.0: PvP party mates walking round the leader's hideout with you)
+	await _breathe()
 	_menu_layer = CanvasLayer.new()
 	_menu_layer.layer = 5
 	add_child(_menu_layer)
@@ -193,6 +207,7 @@ func _ready() -> void:
 	_menu_layer.add_child(menu)
 	SafeArea.fit(menu)
 	menu.add_back_button("< HIDEOUT", "Back to walking round the hideout (%s)" % menu_key(), close_menu)
+	await _breathe()
 	# Online (back from a raid with your party): start on the menu.
 	if Network.main.is_client():
 		open_menu()
@@ -209,6 +224,22 @@ func _ready() -> void:
 	_first_pick()
 	_tell_gift()
 	_title_sign_in()
+	if LoadingScreen.building:
+		LoadingScreen.building = false
+		get_viewport().disable_3d = false
+		for what: Callable in [set_process, set_process_input, set_process_unhandled_input]:
+			what.call(true)
+
+
+## In a browser the page stands still while the hideout is made, so there it's made a piece a frame, behind the curtain
+## (owner, 2027-01-02: "my page went unresponsive"). Not when you come back with a party: others may be talking to it already.
+static func _in_pieces() -> bool:
+	return OS.has_feature("web") and not Network.main.is_client()
+
+
+func _breathe() -> void:
+	if LoadingScreen.building:
+		await get_tree().process_frame
 
 
 ## A new player picks VEGA or VOSS (owner, 2026-11-20): the CHARACTERS screen opens once the walk round is done.

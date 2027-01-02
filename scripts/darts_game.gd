@@ -340,7 +340,7 @@ func _build_hud() -> void:
 	_pick_button(box, "practice", "PRACTICE")
 	for who: String in TRADERS:
 		_pick_button(box, who, "PLAY %s" % trader_name(who).to_upper())
-	_pick_button(box, "", "WALK AWAY  (%s)" % HideoutWorld.use_key())
+	_pick_button(box, "", "WALK AWAY  (%s)" % Keybinds.name_of("interact"))
 
 
 func _pick_button(box: Container, who: String, text: String) -> void:
@@ -368,7 +368,7 @@ func _show_score() -> void:
 	for k in DARTS_PER_TURN:
 		line += ("   " if k > 0 else "") + (String(turn_darts[k][1]) if k < turn_darts.size() else "-")
 	var click := "Click" if not GameSettings.is_phone() and not TouchInput.active else "THROW"
-	var key := HideoutWorld.use_key()
+	var key := Keybinds.name_of("interact")
 	if mode == "practice":
 		var next := "%s: pull the darts out" % click if turn_darts.size() >= DARTS_PER_TURN else "Hold, let go in the green"
 		_score.text = "PRACTICE    %s    %s: stop\n%s    =  %d\nBEST  %d" % [next, key, line, turn_total(), best_round]

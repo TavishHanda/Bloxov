@@ -21,7 +21,7 @@ const ENEMY_HEALTH := 60
 const CRATE_LOOT := [["backpack_medium", 1], ["ak", 1], ["rifle_ammo", 60], ["bandage", 2]]
 
 ## "part": which of PARTS. "caps": what to press (CoachCard). "opens": the gate that opens once it's done.
-## Words: {keys} as in Tutorial.keys. "touch"/"touch_hint": the same for the on-screen controls.
+## Words: {keys} as in Keybinds.words. "touch"/"touch_hint": the same for the on-screen controls.
 const STEPS: Array[Dictionary] = [
 	{"id": "look", "part": 0, "title": "LOOK AROUND", "caps": ["look"],
 		"text": "Move the mouse. Look at the red board on each side.",
@@ -235,7 +235,7 @@ func words(what: String) -> String:
 	var step := STEPS[_at]
 	var touch_key := "touch" if what == "text" else "touch_hint"
 	var text := String(step.get(touch_key, step.get(what, "")) if TouchInput.active else step.get(what, ""))
-	return Tutorial.keys(text)
+	return Keybinds.words(text)
 
 
 func _process(delta: float) -> void:

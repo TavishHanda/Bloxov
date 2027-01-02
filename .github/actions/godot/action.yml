@@ -60,6 +60,8 @@ runs:
         cp tools/web_engine/custom.py tools/web_engine/bloxov.gdbuild "$src/"
         # (0.40.41) Shaders build in the background instead of freezing the game (async_shaders.patch's header).
         patch -p1 -d "$src" < tools/web_engine/async_shaders.patch
+        # (Quick start) It doesn't look outside its packs for res:// files (pack_lookups.patch's header).
+        patch -p1 -d "$src" < tools/web_engine/pack_lookups.patch
         (cd "$src" && timeout 45m scons platform=web target=template_release threads=no profile=custom.py \
           build_profile=bloxov.gdbuild -j"$(nproc)")
         mkdir -p slim-engine

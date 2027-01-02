@@ -1,0 +1,43 @@
+Bloxov (quick start, 2027-01-02): the web engine doesn't look outside its packs for res:// files. Each miss cost a
+JavaScript exception, about a quarter of the time the game's scripts took to load. Made with diff -ru a/ b/ on Godot 4.7.2.
+
+diff -ru a/core/io/file_access.cpp b/core/io/file_access.cpp
+--- a/core/io/file_access.cpp	2027-01-02 11:59:38.203834509 +0000
++++ b/core/io/file_access.cpp	2027-01-02 11:59:38.227999413 +0000
+@@ -51,10 +51,23 @@
+ 	return ret;
+ }
+ 
++// Bloxov: on the web everything under res:// is in the packs. Asking the page's file system for the rest (Godot looks
++// for a .remap beside every script and resource, for one) ends in a JavaScript exception each time.
++static bool _only_in_packs(const String &p_path) {
++#ifdef WEB_ENABLED
++	return p_path.begins_with("res://") && PackedData::get_singleton() && !PackedData::get_singleton()->is_disabled() && PackedData::get_singleton()->has_path("res://project.binary");
++#else
++	return false;
++#endif
++}
++
+ bool FileAccess::exists(const String &p_name) {
+ 	if (PackedData::get_singleton() && !PackedData::get_singleton()->is_disabled() && PackedData::get_singleton()->has_path(p_name)) {
+ 		return true;
+ 	}
++	if (_only_in_packs(p_name)) {
++		return false;
++	}
+ 
+ 	// Using file_exists because it's faster than trying to open the file.
+ 	Ref<FileAccess> ret = create_for_path(p_name);
+@@ -169,6 +182,12 @@
+ 			}
+ 			return ret;
+ 		}
++		if (_only_in_packs(p_path)) {
++			if (r_error) {
++				*r_error = ERR_FILE_NOT_FOUND;
++			}
++			return Ref<FileAccess>();
++		}
+ 	}
+ 
+ 	ret = create_for_path(p_path);

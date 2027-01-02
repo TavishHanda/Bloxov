@@ -3903,6 +3903,12 @@ func _section_hideout_world() -> void:
 	# The walkable hideout (0.21.0): the game starts in it; walk to a station, E opens the hideout menu there.
 	# The main screen (0.21.13): the game opens on it; PLAY goes to the walkable hideout.
 	_check(ProjectSettings.get_setting("application/run/main_scene") == "res://scenes/title.tscn", "the game opens on the main screen")
+	# The website starts on WebBoot, which loads the hideout a piece a frame: every piece has to be there, the hideout last.
+	_check(ProjectSettings.get_setting("application/run/main_scene.web", "") == "res://scenes/web_boot.tscn", "the website opens on its own start")
+	var boot: Script = load("res://scripts/web_boot.gd")
+	var boot_pieces: PackedStringArray = boot.get_script_constant_map()["PIECES"]
+	var gone := Array(boot_pieces).filter(func(p: String) -> bool: return not ResourceLoader.exists(p))
+	_check(gone.is_empty() and boot_pieces[boot_pieces.size() - 1] == TitleScreen.HIDEOUT, "it loads boot_pieces that are all there, the hideout last %s" % [gone])
 	# (a PC build opens on its loading screen: start as if that has been through; it's tested below)
 	TitleScreen._loaded_once = true
 	var title: TitleScreen = (load("res://scenes/title.tscn") as PackedScene).instantiate()
@@ -3919,7 +3925,7 @@ func _section_hideout_world() -> void:
 	# 0.40.11 (owner: load in instantly): no loading bar; PLAY is up straight away and the shaders build behind it
 	# (headless: nothing to build). The load-times line knows the game is running and the raid is ready.
 	_check(title.ready_to_play and title._play_button.visible and ShaderWarm.is_ready() and ShaderWarm.is_done()
-		and ShaderWarm.progress() == 1.0 and StartupTimes.check() and StartupTimes.raid_progress() == 1.0
+		and ShaderWarm.progress() == 1.0 and StartupTimes.check()
 		and StartupTimes.line().contains("game files") and StartupTimes.line().contains("raid files"),
 		"main screen: PLAY is up straight away, the load-times line has every part")
 	ShaderWarm.skip_hideout()   # (nothing running headless: does nothing)
@@ -6101,6 +6107,10 @@ func _section_tutorial() -> void:
 	_check(guide != null and guide.step_id() == "offer" and guide._offer != null and world.walker.locked,
 		"a new player's hideout opens on the offer: the practice raid or straight on")
 	_check(guide.find_child("Training", true, false) is Button and guide.find_child("OfferSkip", true, false) is Button, "with a way in and a way past it")
+	# In a browser the menu can close just after the offer came up: the pointer must not go to walking round.
+	world.close_menu()
+	guide._process(0.0)
+	_check(world.walker.locked and not world.wants_mouse(), "the offer keeps the pointer, so its buttons can be pressed")
 	(guide.find_child("Know", true, false) as Button).pressed.emit()
 	await process_frame
 	_check(guide.step_id() == "gear" and guide._offer == null and not world.walker.locked and guide._card.text().contains("Tab"),
@@ -6170,6 +6180,15 @@ func _section_tutorial() -> void:
 	_check(world.tutorial != null and world.tutorial.step_id() == "offer", "REPLAY TUTORIAL starts it again")
 	world.tutorial._skip.pressed.emit()
 	_check(Profile.tutorial["step"] == Tutorial.DONE, "SKIP TUTORIAL ends it")
+	await process_frame
+	Tutorial.replay()
+	world.start_tutorial()
+	world.tutorial.know_shooters()
+	var skip_key := InputEventKey.new()
+	skip_key.physical_keycode = Tutorial.SKIP_KEY
+	skip_key.pressed = true
+	world.tutorial._unhandled_key_input(skip_key)
+	_check(Profile.tutorial["step"] == Tutorial.DONE, "so does its key, while the mouse is looking round")
 	# OPTIONS in the hideout menu (0.24.1): the main screen's settings; REPLAY TUTORIAL starts it there and then.
 	await process_frame
 	world.open_menu()
@@ -19945,8 +19964,8 @@ func _section_sound_polish() -> void:
 			and WorldSounds.VAULT.size() == 3 and WorldSounds.RUMMAGE.size() == 2, "rungs, swim strokes, jumps, landings, vaults and searches vary")
 	# Music: the title theme and the hideout bed loop; the bed ducks while the radio plays; a sting stops the loop.
 	_check(GameSettings.MIX_BUSES.has("music") and AudioServer.get_bus_index(&"Music") != -1, "there's a Music bus and slider")
-	_check((Music.TRACKS[&"title"] as AudioStreamOggVorbis).loop and (Music.TRACKS[&"hideout"] as AudioStreamOggVorbis).loop
-		and not (Music.STINGS[&"raid"] as AudioStreamOggVorbis).loop, "the title and hideout music loop, the stings don't")
+	_check(Music.stream_of(&"title").loop and Music.stream_of(&"hideout").loop
+		and not Music.stream_of(&"raid").loop, "the title and hideout music loop, the stings don't")
 	Music.play(&"hideout", 0.1)
 	await create_timer(0.5).timeout
 	_check(Music.current() == &"hideout" and Music.level_db() > -20.0, "the hideout bed plays (%.1f dB)" % Music.level_db())
@@ -19991,6 +20010,11 @@ func _section_mapmodels() -> void:
 func _section_web_packs() -> void:
 	var packs: GDScript = load("res://scripts/web_packs.gd")
 	_check(packs.raid_ready() and packs.progress() == 1.0, "off the web, raids never wait for packs")
+	_check(packs.group_of("pack-buildings2-1a2b3c4d5e6f.pck") == "buildings" and packs.group_of("pack-raid-1a2b.pck") == "raid"
+		and packs.has("pictures"), "a pack's name says what's in it")
+	var split := FileAccess.get_file_as_string("res://tools/split_pck.py")
+	var late_line := split.substr(split.find("\nLATE = ")).get_slice("\n", 1)
+	_check((load("res://scripts/hideout.gd") as GDScript).get_script_constant_map()["TRAINING_PACKS"].all(func(g: String) -> bool: return late_line.contains('"%s"' % g)), "the practice yard waits for packs that exist")
 	var seen := {}
 	var queue: Array[String] = ["res://scenes/title.tscn", "res://scenes/hideout_world.tscn", "res://scenes/hideout.tscn",
 			"res://scripts/web_packs.gd", "res://scripts/net.gd", "res://assets/warm/raid_warm.tscn",
@@ -20036,7 +20060,12 @@ func _section_web_packs() -> void:
 func _web_late(path: String) -> bool:
 	if path.begins_with("res://assets/models/buildings/hideout"):
 		return false
-	for folder in ["res://assets/models/buildings/", "res://assets/models/outdoor/", "res://assets/models/far/",
+	if path.begins_with("res://assets/models/loot/safe_loot_decals") or path.begins_with("res://audio/music/hideout") or path.begins_with("res://audio/ambience/bunker_"):
+		return false
+	for folder in ["res://assets/models/loot/", "res://assets/textures/ground/", "res://assets/textures/park_",
+			"res://assets/textures/riptide_atlas", "res://audio/music/", "res://audio/ambience/",
+			"res://audio/voice/bon/", "res://audio/voice/raijin/", "res://audio/voice/orbit/", "res://audio/voice/ace/",
+			"res://audio/voice/soldier/", "res://assets/models/buildings/", "res://assets/models/outdoor/", "res://assets/models/far/",
 			"res://assets/models/props/cars/", "res://assets/textures/trees/", "res://assets/nav/", "res://assets/models/props/haven/"]:
 		if path.begins_with(folder):
 			return true

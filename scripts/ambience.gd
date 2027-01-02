@@ -7,14 +7,10 @@ extends Node
 
 ## The background noise of a raid (0.40.77, owner): steady open air, fainter indoors. The Ambience slider mutes it.
 ## Since 0.41.103 it and WIND are recordings of wind in trees (tools/make_wind.py).
-const RAID_AIR := preload("res://audio/ambience/raid_air.wav")
-const WIND := preload("res://audio/ambience/wind.wav")
-const WOODS := preload("res://audio/ambience/woods.wav")
-const CREEK := preload("res://audio/ambience/creek.wav")
-const WATERFALL := preload("res://audio/ambience/waterfall.wav")
-const ROOM := preload("res://audio/ambience/room.wav")
-const RUMBLES: Array[AudioStream] = [preload("res://audio/ambience/rumble1.wav"), preload("res://audio/ambience/rumble2.wav"),
-	preload("res://audio/ambience/rumble3.wav")]
+## The raid's sounds are loaded as the raid starts, never with preload: the web downloads them after the hideout is up
+## (tools/split_pck.py, "raidsound").
+const SOUNDS := "res://audio/ambience/%s.wav"
+const RUMBLE_TAKES := 3
 ## The hideout's own (0.30.2, owner: it sounded like the ocean, and the random noises had to go): three quiet, steady
 ## beds of different lengths, so the loop never lines up. A deep room rumble, a low ventilation rumble and an
 ## electrical hum; no one-off sounds and no war overhead.
@@ -62,6 +58,7 @@ var _dice := RandomNumberGenerator.new()
 ## The hideout's beds and the loudness (linear) each is faded toward.
 var _beds: Array[AudioStreamPlayer] = []
 var _bed_target: Array[float] = []
+var _rumble_takes: Array[AudioStream] = []
 ## The raid's current fight duck in dB (0 when quiet, DUCK_DB in a fight).
 var _duck_db := 0.0
 
@@ -88,12 +85,14 @@ func _ready() -> void:
 	Hearing.bus(BUS)
 	_rumble_left = _dice.randf_range(15.0, 40.0)
 	if not bunker:
-		_air = _loop(RAID_AIR)
-	_wind = _loop(WIND)
-	_woods = _loop(WOODS)
-	_room = _loop(ROOM)
-	_creek = _loop_at(CREEK, 3.0, 22.0)
-	_waterfall = _loop_at(WATERFALL, 5.0, 45.0)
+		_air = _loop(sound("raid_air"))
+		for i in RUMBLE_TAKES:
+			_rumble_takes.append(sound("rumble%d" % (i + 1)))
+	_wind = _loop(null if bunker else sound("wind"))
+	_woods = _loop(null if bunker else sound("woods"))
+	_room = _loop(null if bunker else sound("room"))
+	_creek = _loop_at(null if bunker else sound("creek"), 3.0, 22.0)
+	_waterfall = _loop_at(null if bunker else sound("waterfall"), 5.0, 45.0)
 	_creek.stop()
 	_waterfall.stop()   # (both until the map says where they are)
 	if bunker:
@@ -103,6 +102,11 @@ func _ready() -> void:
 			bed.pitch_scale = BUNKER_BED_PITCH[i]
 			_beds.append(bed)
 			_bed_target.append(db_to_linear(BUNKER_BED_DB[i]))
+
+
+## One of the raid's background sounds.
+static func sound(called: String) -> AudioStream:
+	return load(SOUNDS % called) as AudioStream
 
 
 ## A copy of `stream` that repeats end to start (the files are made to loop without a seam; .import files aren't
@@ -208,7 +212,7 @@ func _rumbles(delta: float, db: float, low_pitch: float) -> bool:
 			return false
 		_rumble_left = _dice.randf_range(25.0, 70.0)
 		var rumble := AudioStreamPlayer.new()
-		rumble.stream = RUMBLES[_dice.randi() % RUMBLES.size()]
+		rumble.stream = _rumble_takes[_dice.randi() % _rumble_takes.size()]
 		rumble.bus = BUS
 		var loud := db + _dice.randf_range(-4.0, 2.0)
 		rumble.volume_db = loud - 30.0

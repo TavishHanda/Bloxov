@@ -21,10 +21,7 @@ const DIP := 0.22            # the quick dip to black between shots
 const SETS := "res://assets/models/props/haven/haven_%s.glb"
 ## The background download (the WebPacks autoload's script: its state is static).
 const PACKS := preload("res://scripts/web_packs.gd")
-const MUSIC := preload("res://audio/music/expedition.ogg")
 const ENGINE := preload("res://audio/world/generator.wav")
-const SEA := preload("res://audio/ambience/creek.wav")
-const WIND := preload("res://audio/ambience/wind.wav")
 const SPLASH := preload("res://audio/world/splash_big.wav")
 const DOOR := preload("res://audio/world/heavy_door.wav")
 const MARKET := preload("res://audio/world/market.wav")
@@ -564,11 +561,11 @@ func _build_extras() -> void:
 
 func _build_sounds() -> void:
 	_music = AudioStreamPlayer.new()
-	_music.stream = MUSIC
+	_music.stream = load("res://audio/music/%s.ogg" % "expedition")   # (the web gets it late: no preload)
 	_music.bus = Hearing.bus(Music.BUS)
 	_music.volume_db = -3.0
 	add_child(_music)
-	for row: Array in [["engine", ENGINE, -15.0], ["sea", SEA, -15.0], ["wind", WIND, -14.0], ["market", MARKET, -13.0]]:
+	for row: Array in [["engine", ENGINE, -15.0], ["sea", Ambience.sound("creek"), -15.0], ["wind", Ambience.sound("wind"), -14.0], ["market", MARKET, -13.0]]:
 		var player := _sound(row[0], Ambience.looped(row[1]), row[2])
 		player.volume_db = -80.0
 		player.play()

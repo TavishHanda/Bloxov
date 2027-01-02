@@ -228,6 +228,12 @@ static func fresh_tutorial() -> Dictionary:
 	return {"step": 0, "tips": true, "seen": [], "shown": {}}
 
 
+## REPLAY TUTORIAL: the walk and the tips again from the start.
+static func replay_tutorial() -> void:
+	tutorial = fresh_tutorial()
+	save_profile()
+
+
 ## Who gets the tips (Tips): until they grew from 11 to a whole set, every save had them on unless they were switched
 ## off, and once those 11 had shown that meant nothing. So the first time such a save is loaded, and the first time its
 ## PvP stash is, someone with more than TIPS_MAX_RAIDS raids has them switched off. Anyone newer keeps them, off stays

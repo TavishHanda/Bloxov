@@ -4,7 +4,6 @@ extends Node3D
 ## for the local player: never synced, never on the server, and nothing the AI or anyone's sight depends on.
 ## A box of falling streaks follows the camera and stops under a roof; the rain sound drops low indoors.
 
-const SOUND := preload("res://audio/ambience/rain.wav")
 ## Streaks at once, and the box they fall through round the camera (metres).
 const COUNT := 700
 const AREA := Vector3(16.0, 7.0, 16.0)
@@ -45,7 +44,7 @@ func _ready() -> void:
 	_drops.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_drops)
 	_sound = AudioStreamPlayer.new()
-	_sound.stream = Ambience.looped(SOUND)
+	_sound.stream = Ambience.looped(Ambience.sound("rain"))   # (loaded here: the web gets it late)
 	_sound.bus = Hearing.bus(Ambience.BUS)
 	_sound.volume_db = OUTSIDE_DB
 	add_child(_sound)

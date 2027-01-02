@@ -1167,7 +1167,12 @@ func start_raid() -> void:
 		get_tree().change_scene_to_file(RAID_SCENE)
 
 
-## The tutorial's practice raid (0.41.68, Training). It waits for no download: the yard uses only what's already here.
+## What the practice yard uses of the web build's background downloads (WebPacks groups; they come first).
+const TRAINING_PACKS: Array[String] = ["pictures", "raid", "raidsound"]
+
+
+## The tutorial's practice raid (0.41.68, Training). In a browser it waits only for TRAINING_PACKS, never for the maps, and
+## its pieces load a step at a time with the loading screen counting up, as a raid's do (owner, 2027-01-02: it froze).
 func start_training() -> void:
 	if _loading != null:
 		return
@@ -1182,7 +1187,11 @@ func start_training() -> void:
 	over.add_child(_loading)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	get_tree().change_scene_to_file(RAID_SCENE)
+	await (_loading as LoadingScreen).wait_for_map(TRAINING_PACKS)
+	if RaidPrep.wanted():
+		await RaidPrep.prepare(get_tree(), RaidMap.TRAINING, (_loading as LoadingScreen).show_progress)
+		await (_loading as LoadingScreen).entering_now()
+	get_tree().change_scene_to_packed(RaidPrep.raid_scene())
 
 
 ## The connection dropped while an online raid was loading: waits until we're back in it (going in without it would
