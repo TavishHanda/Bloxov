@@ -5,6 +5,13 @@ How the parts fit together: `docs/context/ONLINE.md`, "Several game servers". No
 
 **Rules:** the owner orders and pays; the live accounts move only after the owner's yes to the plan; Heroku stays ready to take over.
 
+## Where it stands (2027-01-02)
+Bought: OVH VPS-2 in Beauharnois (4 cores, 8 GB, Ubuntu 26.04), paid for 6 months. Section 2 is done for the pool `pc`: 4 game
+servers, `play.bloxov.com`, encrypted backups to Backblaze B2, all accounts rehearsed. Heroku is still the live one: the
+switch-over (section 3) is next, about a week before Steam. It holds 8 raids, 48 players raiding (`MAX_RAIDS=2`,
+`docs/HOSTING_CAPACITY.md`). Only the owner's PC has the SSH key.
+The server keeps its own copy of these scripts: run `setup.sh` again (step 2.4) after changing `deploy/`.
+
 ## 1. Order (owner)
 4 cores, 8 GB, **Ubuntu 24.04**, North America, month to month, no extras.
 - First choice: OVH Canada VPS-2, Beauharnois. Sold out since at least 2026-12-26.
@@ -28,9 +35,10 @@ How the parts fit together: `docs/context/ONLINE.md`, "Several game servers". No
 
 ## 3. The switch-over (owner's yes first; early morning, about 15 minutes offline)
 1. Check that nobody is in a raid. Turning Heroku off ends raids.
+   **Set `OVH_ON` to `live` first:** with `test`, the next push to main turns Heroku's server on again beside ours.
 2. `/opt/bloxov/deploy/move_from_heroku.sh go pc`: turns Heroku's server off, copies the accounts and checks the counts.
 3. Sign in on `play.bloxov.com` from the editor and look at a stash.
-4. `web/server.json` to `{"address": "wss://play.bloxov.com"}`, `OVH_ON` to `live`, push. Web and Steam players follow on their
+4. `web/server.json` to `{"address": "wss://play.bloxov.com"}`, push. Web and Steam players follow on their
    next start. (`ServerAddress.BUILT_IN` can follow in a later version.)
 5. Leave the Heroku app and its database alone for at least a month.
 

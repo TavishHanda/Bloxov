@@ -23,7 +23,7 @@
 <body>
 <main>
   <h1>WHAT BLOXOV KEEPS ABOUT YOU</h1>
-  <p class="updated">Bloxov: No Man's Land, by Tavish. Last changed 25 December 2026.</p>
+  <p class="updated">Bloxov: No Man's Land, by Tavish. Last changed 1 January 2027.</p>
 
   <h2>PvE (solo)</h2>
   <p>Your progress (stash, loadout, traders, record, character) and your settings stay on your device. There is no
@@ -40,7 +40,7 @@
   <h2>PvP account (only if you make one)</h2>
   <p>Your username, your password scrambled (hashed) so it can't be read back, your PvP stash, money, loadout, stats,
   traders and quests, your raid results, and when you last played. No email and no real name are asked for. It's kept
-  in a database hosted by Heroku until you delete it. Accounts not used for 12 months are deleted. If the account is
+  in a database on a server we rent in Canada from OVHcloud until you delete it. Accounts not used for 12 months are deleted. If the account is
   banned for cheating, the ban's dates and reason are kept with it. If you sign in with Steam or link Steam to the
   account, your Steam ID (a number) is kept too, so Steam can sign you in. Steam only confirms who you are: we never
   see your Steam password, friends or anything else. UNLINK STEAM removes it.
@@ -57,12 +57,14 @@
 
   <h2>What Bloxov doesn't do</h2>
   <p>No ads, no tracking across other sites or apps, and nothing is sold or shared, apart from the hosts that run the
-  game: Heroku (the server and database) and Cloudflare (the website).</p>
+  game: OVHcloud (the server and database, in Canada), Backblaze (backups of the database, encrypted before they
+  are sent) and Cloudflare (the website). Until 1 January 2027 the server was hosted by Heroku, where the old copy of the
+  database stays for a short time as a way back.</p>
 
   <h2 id="delete">Deleting your data</h2>
   <p><b>PvP account:</b> in the game, ONLINE &gt; PvP ACCOUNT &gt; DELETE PvP ACCOUNT. Your account, PvP stash and
-  everything with it are deleted after 30 days; signing in before then cancels it. The host's backups may keep a copy
-  for a few days more. Can't get into the game? Email <a href="mailto:contact@bloxov.com">contact@bloxov.com</a> with
+  everything with it are deleted after 30 days; signing in before then cancels it. The backups may keep a copy
+  for up to 30 days more. Can't get into the game? Email <a href="mailto:contact@bloxov.com">contact@bloxov.com</a> with
   your username and we'll delete it (we may ask for your recovery code to check it's yours).</p>
   <p><b>PvE progress:</b> clear this site's data in your browser, or uninstall the game.</p>
 

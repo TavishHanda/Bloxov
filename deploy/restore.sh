@@ -4,6 +4,7 @@
 # The game servers stop meanwhile, and what is there now is saved first.
 file=$(readlink -f "${2:?usage: restore.sh <pool> <file.dump>}")
 . "$(dirname "$(readlink -f "$0")")/lib.sh" "$1"
+lock
 games=$(seq -f 'game%g' 1 8)
 dc stop $games api
 mkdir -p backups
@@ -16,4 +17,5 @@ dc exec -T db psql -U bloxov -d postgres -v ON_ERROR_STOP=1 -c 'drop database bl
 dc up -d api
 dc up -d --no-deps $(seq -f 'game%g' 1 "$GAMES")
 dc exec -T db psql -U bloxov -Atc "select 'accounts: ' || count(*) from accounts"
+rm -f STOPPED
 say "restored"
