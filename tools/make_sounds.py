@@ -20,6 +20,9 @@ REMADE |= {"steps/rustle1.wav", "steps/rustle2.wav"}
 # And reloads, the pump, the bolt, bullet hits and fly-bys (tools/make_gun_handling.py).
 REMADE |= {"mag_out.wav", "mag_in.wav", "shell_in.wav", "pump.wav", "bolt.wav", "snap1.wav", "snap2.wav", "world/impact_dirt.wav",
            "world/impact_wood.wav", "world/impact_concrete.wav"}
+# And moving about, doors and searching (tools/make_movement.py).
+REMADE |= {f"world/{n}.wav" for n in ("jump", "land", "vault", "prone", "rung", "rung2", "rung3", "ladder_grab", "ladder_off",
+                                    "door_open", "door_close", "heavy_door", "rummage")}
 # Replaced by Bloxov's own (0.41.41): tools/make_bloxov_sounds.py owns these files, so this script leaves them alone.
 CUSTOM = {"empty.wav", "sell.wav", "ui/equip.wav", "ui/buy.wav", "ui/box.wav", "ui/start.wav", "ui/extracted.wav",
           "ui/died.wav", "ui/repair.wav", "world/armor_hit.wav", "world/gear_break.wav", "world/key_break.wav",

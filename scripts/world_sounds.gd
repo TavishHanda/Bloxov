@@ -4,9 +4,13 @@ extends RefCounted
 ## searching, safes and bullet impacts by surface. Each plays on top of whatever played there before (the old step
 ## sounds on a landing or a vault stay).
 
-const JUMP := preload("res://audio/world/jump.wav")
-const LAND := preload("res://audio/world/land.wav")
-const VAULT := preload("res://audio/world/vault.wav")
+## Your body, doors and searching are tools/make_movement.py (0.43); the lists are takes, `take` picks one.
+const JUMP: Array[AudioStream] = [preload("res://audio/world/jump1.wav"), preload("res://audio/world/jump2.wav"),
+	preload("res://audio/world/jump3.wav")]
+const LAND: Array[AudioStream] = [preload("res://audio/world/land1.wav"), preload("res://audio/world/land2.wav"),
+	preload("res://audio/world/land3.wav")]
+const VAULT: Array[AudioStream] = [preload("res://audio/world/vault1.wav"), preload("res://audio/world/vault2.wav"),
+	preload("res://audio/world/vault3.wav")]
 const RUNG := preload("res://audio/world/rung.wav")
 const PRONE := preload("res://audio/world/prone.wav")
 const DOOR_OPEN := preload("res://audio/world/door_open.wav")
@@ -14,7 +18,7 @@ const DOOR_CLOSE := preload("res://audio/world/door_close.wav")
 const LOCKED := preload("res://audio/world/locked.wav")
 const UNLOCK := preload("res://audio/world/unlock.wav")
 const HEAVY_DOOR := preload("res://audio/world/heavy_door.wav")
-const RUMMAGE := preload("res://audio/world/rummage.wav")
+const RUMMAGE: Array[AudioStream] = [preload("res://audio/world/rummage1.wav"), preload("res://audio/world/rummage2.wav")]
 const SAFE := preload("res://audio/world/safe.wav")
 ## Riptide's sub bay power (0.33.3): the switch, and the klaxon it sets off.
 const POWER_ON := preload("res://audio/world/power_on.wav")
@@ -161,10 +165,14 @@ static func at(node: Node, stream: AudioStream, pos: Vector3, volume_db := 0.0, 
 	Effects.sound_at(node.get_tree().current_scene, stream, pos, volume_db, 0.06, 1.0, 4.0, range)
 
 
+## One of a sound's takes, on its own dice.
+static func take(takes: Array) -> AudioStream:
+	return takes[rng.randi() % takes.size()]
+
+
 ## One take of a hit on `surface`.
 static func impact_sound(surface: int) -> AudioStream:
-	var takes := IMPACTS[surface]
-	return takes[rng.randi() % takes.size()]
+	return take(IMPACTS[surface])
 
 
 ## A bullet hitting the map at `pos` (surface facing `normal`): a sound for what it hit (`others`: not your shot).

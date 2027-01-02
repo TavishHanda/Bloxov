@@ -30,3 +30,12 @@ Bloxov's sounds from. All from BigSoundBank
 | paintball-wood.wav | 0529 | paintballs hitting wood |
 | stone-falling.wav | 1022 | stones falling on stones |
 | sword-swing.wav | 0128 | a sword cutting the air |
+| canvas-bag.wav | 0576 | a canvas bag dropped on the floor (this one and the rest: for `tools/make_movement.py`) |
+| coat.wav | 1104 | a coat rubbed (6.7 s of it) |
+| hand-slap.wav | 0597 | slaps |
+| running-hard.wav | 1319 | running on concrete, harder steps |
+| closet-creak.wav | 0305 | a closet door creaking |
+| door-slam.wav | 0224 | a light door slammed |
+| tombstone.wav | 0580 | a tombstone slid along |
+| metal-door.wav | 0616 | a metal door creaking |
+| car-door.wav | 0655 | a car door slammed |

@@ -19315,7 +19315,8 @@ func _section_sound_polish() -> void:
 		"the Reaper has its own shot, near and far")
 	_check(not Knife.SWING_SOUNDS.has(preload("res://audio/swing.wav")) and Knife.STAB_SOUND != Gun.HIT_SOUND,
 		"the knife has its own swing and stab")
-	_check(WorldSounds.RUNGS.size() == 3 and WorldSounds.SWIM.size() == 3, "ladder rungs and swim strokes vary")
+	_check(WorldSounds.RUNGS.size() == 3 and WorldSounds.SWIM.size() == 3 and WorldSounds.JUMP.size() == 3 and WorldSounds.LAND.size() == 3
+			and WorldSounds.VAULT.size() == 3 and WorldSounds.RUMMAGE.size() == 2, "rungs, swim strokes, jumps, landings, vaults and searches vary")
 	# Music: the title theme and the hideout bed loop; the bed ducks while the radio plays; a sting stops the loop.
 	_check(GameSettings.MIX_BUSES.has("music") and AudioServer.get_bus_index(&"Music") != -1, "there's a Music bus and slider")
 	_check((Music.TRACKS[&"title"] as AudioStreamOggVorbis).loop and (Music.TRACKS[&"hideout"] as AudioStreamOggVorbis).loop

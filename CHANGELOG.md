@@ -9,7 +9,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 
 ## 0.43.22 (Boots on the ground)
 The owner (2027-01-01): some footsteps "are still like default ai sounds", "i like the style rn just want it to be my own", then "we should do them all,
-keep the feel and style that we have". They picked each of these by ear from three takes. The first two batches of giving every plain sound its own.
+keep the feel and style that we have". They picked each of these by ear from three takes. The first three batches of giving every plain sound its own.
 - **New footsteps** on dirt, wood, metal, concrete, in water and through bushes, for you, other players and every enemy. Each keeps the low thud it
   had; the plain noise on top is now a real boot on real ground, with a strap creaking softly. Wood has a soft block under the heel.
 - **Four takes of each instead of three** (bushes three, not two), so they repeat less.
@@ -17,8 +17,10 @@ keep the feel and style that we have". They picked each of these by ear from thr
 - **Reloads, the shotgun's pump and the sniper's bolt** have real metal in them, on the same beats. Shotgun shells pop in.
 - **Bullets hitting** dirt, wood and concrete: real earth, a thick log with splinters, heavy stone with crumbs falling; three takes of each instead
   of one. **Bullets flying past** are a soft pop, then the air. All as loud as before.
-- `tools/make_steps.py`, `tools/make_step_variants.py` (muffled steps; it had stopped working since 0.40.42, fixed) and `tools/make_gun_handling.py`
-  make them. The old sounds are in `art_source/sounds/`, the recordings (CC0) in `art_source/sounds/recordings/`. No net version change.
+- **Jumping, landing and going prone** are heavier: push off, heel then toe, your bag on the ground. **Climbing over things, ladders, doors, the
+  big bunker door and searching** have real cloth, hands, steel and wood in them. Three takes of a jump, landing and vault, two of a search.
+- `tools/make_steps.py`, `tools/make_step_variants.py` (muffled steps; it had stopped working since 0.40.42, fixed) `tools/make_gun_handling.py` and
+  `tools/make_movement.py` make them. The old sounds are in `art_source/sounds/`, the recordings (CC0) in `art_source/sounds/recordings/`. No net version change.
 
 ## 0.43.18 (No more dots)
 The owner (2027-01-01) asked for the rarity dots from 0.43.13 to go. Items look as they did before; the rarity colours stay.
