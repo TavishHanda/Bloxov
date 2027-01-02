@@ -3,7 +3,7 @@ Description=Bloxov: newest server version for pool %i
 
 [Timer]
 OnBootSec=2min
-OnUnitInactiveSec=5min
+OnUnitInactiveSec=1min
 
 [Install]
 WantedBy=timers.target
