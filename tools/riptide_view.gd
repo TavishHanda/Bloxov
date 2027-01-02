@@ -278,6 +278,10 @@ const VIEWS := {
 	# Site Zero (art step 4)
 	"lab-intake": [Vector3(50, -16.6, -72), Vector3(44, -17.5, -50)],
 	"lab-security": [Vector3(57, -16.6, -58), Vector3(64, -17.5, -70)],
+	"lab-armory": [Vector3(60, -16.6, -47.2), Vector3(64.5, -17.4, -55)],
+	"lab-armory-s": [Vector3(60, -16.6, -57.2), Vector3(65, -17.4, -48)],
+	"lab-armory-door": [Vector3(56.2, -16.6, -54.6), Vector3(59, -17.0, -50.6)],
+	"impound-safes": [Vector3(-94, 7.7, -25.6), Vector3(-94.5, 6.4, -30)],
 	"lab-lockers": [Vector3(36, -16.6, -66), Vector3(31, -17.5, -48)],
 	"lab-decon": [Vector3(38.75, -16.6, -59), Vector3(38.75, -17.5, -44)],
 	"lab-main": [Vector3(31.5, -13.5, -45), Vector3(52, -17.5, -14)],

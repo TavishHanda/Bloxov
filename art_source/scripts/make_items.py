@@ -342,6 +342,14 @@ def impound_key():
     key("steel_lt", "steel_dk", "orange")
 
 
+def count_room_key():
+    key("gold", "gold_dk", "red")
+
+
+def armory_key():
+    key("steel_lt", "iron", "blue")
+
+
 def bank_vault_key():
     key("gold", "gold_dk", None, True)
 
@@ -1338,6 +1346,8 @@ ITEMS = [
     "helmet_assault",
     "bunker_key",
     "impound_key",
+    "count_room_key",
+    "armory_key",
     "bank_vault_key",
     "duct_tape",
     "battery",

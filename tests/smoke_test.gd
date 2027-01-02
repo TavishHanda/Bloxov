@@ -2107,11 +2107,11 @@ func _section_items() -> void:
 		grails += grail_box.grid.count_of("holy_grail")
 		grail_box.free()
 	_check(not grail_rolled and grails >= 3 and grails < 40 and ItemDB.value("holy_grail") > ItemDB.value("golden_toilet")
-		and ItemDB.SPECIAL_FINDS.keys().all(func(n: String) -> bool: return n.begins_with("Bank_Safe") or n.begins_with("Bunker_Safe") or n.begins_with("LabWing_"))
+		and ItemDB.SPECIAL_FINDS.keys().all(func(n: String) -> bool: return n.begins_with("Bank_Safe") or n.begins_with("Bunker_Safe") or n.begins_with("LabWing_") or ItemDB.SPECIAL_FINDS[n].has("count_room_key"))
 		and ItemDB.item("golden_toilet").get("special", false) and ItemDB.TABLE_CHANCES["safe"]["golden_toilet"] == 0.03
 		and ItemDB.TABLE_CHANCES["scav"]["backpack_small"] == 0.07
 		and ItemDB.SPECIAL_FINDS["Bank_Safe1"]["holy_grail"] == 0.03 and ItemDB.SPECIAL_FINDS["Bank_Safe2"]["golden_toilet"] == 0.03
-		and ItemDB.SPECIAL_FINDS.keys().all(func(n: String) -> bool: return n.begins_with("LabWing_") or map_text.contains('name="%s"' % n)),
+		and ItemDB.SPECIAL_FINDS.keys().all(func(n: String) -> bool: return n.begins_with("LabWing_") or ItemDB.SPECIAL_FINDS[n].has("count_room_key") or map_text.contains('name="%s"' % n)),
 		"the Holy Grail: 1%% in bank vault and bunker safes (%d in 1500); golden toilet 3%% of safes; scav backpacks 7%%" % grails)
 	tag_raider.free()
 	tag_boss.free()
@@ -11577,8 +11577,20 @@ func _section_riptide() -> void:
 		and impound.look == "plain", "the impound room's steel door (no vault door on Riptide) takes the Impound Key")
 	var impound_loot := RaidScope.nodes(world.raid, &"loot_containers").filter(func(c: Node) -> bool:
 		return String(c.get_meta("place", "")) == "Impound")
-	_check(impound_loot.size() == 2 and impound_loot.all(func(c: Node) -> bool: return c.has_meta("locked")),
-		"the impound room holds a crate and a safe, left alone by the AI")
+	_check(impound_loot.size() == 3 and impound_loot.all(func(c: Node) -> bool: return c.has_meta("locked")),
+		"the impound room holds a crate and two safes, left alone by the AI")
+	# 0.43.16 (owner): Site Zero's armory, behind a steel door; Ace and Orbit sometimes carry its key
+	var armory := world.raid.get_node_or_null("KeyDoors/ArmoryDoor") as KeyDoor
+	_check(armory != null and armory.key == "armory_key" and ItemDB.item("armory_key")["door"] == "ArmoryDoor" and armory.look == "plain",
+		"Site Zero's armory door takes the Lab Armory Key")
+	var armory_loot := RaidScope.nodes(world.raid, &"loot_containers").filter(func(c: Node) -> bool:
+		return String(c.get_meta("place", "")) == "LabArmory")
+	_check(armory_loot.size() == 3 and armory_loot.all(func(c: Node) -> bool: return c.has_meta("locked")),
+		"the armory holds two lockers and a weapon case, left alone by the AI")
+	for boss_scene: String in ["res://scenes/boss_ace.tscn", "res://scenes/boss_orbit.tscn"]:
+		var boss := (load(boss_scene) as PackedScene).instantiate() as Scav
+		_check(is_equal_approx(float(boss.chance_drops.get("armory_key", 0.0)), 0.25), "%s has the armory key a quarter of the time" % boss_scene)
+		boss.free()
 	var clinic_loot := RaidScope.nodes(world.raid, &"loot_containers").filter(func(c: Node) -> bool:
 		return String(c.get_meta("place", "")) == "Clinic")
 	_check(clinic_loot.size() == 2 and ItemDB.PLACE_LOOT["Clinic"].has("painkillers") and ItemDB.PLACE_LOOT["SickBay"].has("trauma_kit"),
@@ -11959,6 +11971,18 @@ func _section_park() -> void:
 	_check(short.is_empty(), "every park spawn has 3+ extracts far enough away to be open for it (%s)" % [short])
 	var untagged := map.get_node("Loot").get_children().filter(func(c: Node) -> bool: return c.get_meta("place", "") == "")
 	_check(map.get_node("Loot").get_child_count() > 100 and untagged.is_empty(), "the park's loot spots are tagged by place")
+	# 0.43.16 (owner): the Count Room in The Works, behind a vault door; its key in two office safes and on some scavs
+	var count_door := map.get_node_or_null("KeyDoors/CountRoomDoor") as KeyDoor
+	_check(count_door != null and count_door.key == "count_room_key" and ItemDB.item("count_room_key")["door"] == "CountRoomDoor"
+		and count_door.look == "vault", "the Count Room's vault door takes the Count Room Key")
+	var count_loot := map.get_node("Loot").get_children().filter(func(c: Node) -> bool: return c.get_meta("place", "") == "CountRoom")
+	_check(count_loot.size() == 3 and count_loot.all(func(c: Node) -> bool: return c.has_meta("locked")),
+		"the Count Room holds two safes and a case, left alone by the AI")
+	_check((map.get_meta("spawner", {}) as Dictionary).get("scav_keys", {}).has("count_room_key"), "the park's scavs sometimes carry its key")
+	for find: String in ItemDB.SPECIAL_FINDS:
+		if ItemDB.SPECIAL_FINDS[find].has("count_room_key"):
+			_check(map.get_node_or_null("Loot/" + find) != null
+				and not FileAccess.get_file_as_string("res://scenes/maps/riptide.tscn").contains('name="%s"' % find), "%s is one of the park's own safes" % find)
 	var needs_power := map.get_node("Extracts").get_children().filter(func(e: Node) -> bool:
 		return String(e.get("needs_power")) == "monorail")
 	var switch := map.find_child("MonorailPower", true, false)

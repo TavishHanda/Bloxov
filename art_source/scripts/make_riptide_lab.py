@@ -183,7 +183,7 @@ def place(x, y, z):
             if x < 37.0:
                 return "LOCKER ROOM"
             if x > 59.0:
-                return "SECURITY"
+                return "SECURITY" if z < -58.5 else "ARMORY"
             if z < -56.0:
                 return "INTAKE"
             return "DECON" if x < 40.5 or x > 55.5 else "AIR PLANT"
@@ -239,7 +239,7 @@ TILED = ("WASHROOMS", "LOCKER ROOM")
 SIGNED = ["LOCKER ROOM", "SECURITY", "INTAKE", "DECON", "AIR PLANT", "MAIN LAB", "CLEANROOM", "WASHROOMS", "BREAK ROOM",
           "HUB", "RECEIVING", "MED BAY", "HOLDING", "RING", "INCUBATION HALL", "QUARTERS", "SERVER ROOM",
           "CONTROL ROOM", "LOBBY", "POWER", "STAIRS", "OFFICES", "DIRECTOR", "DOCK", "SUB BAY", "OBSERVATION",
-          "SERVICE TUBE", "MOON POOL", "SERVICE DECK", "STORES", "SEA GALLERY"]
+          "SERVICE TUBE", "MOON POOL", "SERVICE DECK", "STORES", "SEA GALLERY", "ARMORY"]
 
 
 def wall_mat(p):

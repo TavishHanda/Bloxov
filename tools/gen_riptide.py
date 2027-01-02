@@ -410,8 +410,8 @@ LOOT_LOOKS = {
               "Barges": "cargo_crate", "Deck": "deck_box", "Workshop": "toolbox", "EngineRoom": "toolbox",
               "PumpRoom": "toolbox", "Garage": "toolbox", "Shed": "toolbox", "Offices": "filing", "Officers": "filing",
               "Diner": "kitchen", "Galley": "kitchen", "Clinic": "stock_meds", "SickBay": "stock_meds",
-              "ShipArmory": "weapon_case", "Impound": "weapon_case", "LabWing": "sample_case", "LabCore": "sample_case"},
-    "locker": {"ShipArmory": "arms_locker", "Clinic": "med_cabinet", "SickBay": "med_cabinet", "LabDock": "lab_cabinet"},
+              "ShipArmory": "weapon_case", "Impound": "weapon_case", "LabArmory": "weapon_case", "LabWing": "sample_case", "LabCore": "sample_case"},
+    "locker": {"ShipArmory": "arms_locker", "LabArmory": "arms_locker", "Clinic": "med_cabinet", "SickBay": "med_cabinet", "LabDock": "lab_cabinet"},
     "safe": {},
 }
 DEFAULT_LOOK = {"crate": "cargo_crate", "locker": "locker", "safe": "safe"}
@@ -1300,6 +1300,7 @@ def impound_room(y, h):
     box(-93.4, y, -25.8, -92.2, y + 0.9, -25.2, "wood", kind="crates")
     add_loot("Impound", "crate", -95.9, y, -29.2, 0.0)                     # the weapon crate
     add_loot("Impound", "safe", -93.2, y, -29.3, 0.0)
+    add_loot("Impound", "safe", -93.65, y, -29.46, 180.0)                     # (0.43.16, owner: the room was worth too little)
 
 
 def plaza():
@@ -2725,6 +2726,14 @@ def lab():
         box(30.3, LAB2, z - 0.1, 33.5, LAB2 + 2.2, z + 0.1, "lab", kind="shower_wall")
     low(60.5, -73.5, 65.5, -72.5, 1.0, "core", kind="console")   # the security office's monitor desk, a weapons cage
     box(63.0, LAB2, -58.0, 65.7, LAB2 + 2.4, -54.0, "rust", kind="cage")
+    # (0.43.16, owner picked it 2027-01-02) the back of the security office is the ARMORY, behind a steel door the Lab Armory
+    # Key opens (Ace and Orbit sometimes carry it): two lockers and a weapon case. The office itself stays open.
+    wall("x", -58.5, ER, l1, LAB2, H, "lab")
+    key_doors.append(("ArmoryDoor", ER, LAB2, -51.0, 90.0, "armory_key", "LabArmory"))
+    labels.append(("ARMORY", 62, -52, 0))
+    add_loot("LabArmory", "locker", 65.4, LAB2, -51.6, 90.0)
+    add_loot("LabArmory", "locker", 65.4, LAB2, -50.4, 90.0)
+    add_loot("LabArmory", "crate", 62.6, LAB2, -46.45, 0.0)
     # the decon airlocks (z -56..-46) with a shower nib each side; the air plant between them
     wall("x", -56.0, WR, WC, LAB2, H, "lab", [door(wcx, cw - 0.6)])
     wall("x", -56.0, EC, ER, LAB2, H, "lab", [door(ecx, cw - 0.6)])
@@ -2987,6 +2996,8 @@ def glaze(axis, at, spans, y0, y1):
 LAB_PROPS = [
     # the security office: a filing cabinet, a desk
     ("files", 65.1, 65.7, -70.5, -68.9, LAB2, 1.3), ("desk", 61.5, 63.5, -66.6, -65.4, LAB2, 0.8),
+    # the armory: a bench to work on the guns, ammunition
+    ("bench", 59.2, 59.9, -57.8, -55.4, LAB2, 0.9), ("crates", 64.5, 65.7, -48.4, -46.6, LAB2, 1.4),
     # the washrooms: basins (north side), cubicles (south side)
     ("sinks", 36.1, 36.7, -8.5, -4.5, LAB2, 0.9), ("stalls", 30.3, 32.5, 4.0, 9.7, LAB2, 2.0),
     # the break room's kitchenette
@@ -3411,7 +3422,7 @@ def sea_planes():
     return out
 
 
-LOCKED_PLACES = {"Impound"}   # (loot behind a key door)
+LOCKED_PLACES = {"Impound", "LabArmory"}   # (loot behind a key door)
 
 
 # The room over the extracts under a roof (m): their masts are made to fit (ExtractZone.headroom).
