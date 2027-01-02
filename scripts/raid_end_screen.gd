@@ -148,7 +148,7 @@ static func goals_text() -> String:
 			return "%s, %s" % [Quests.entry(id)["name"], Quests.reward_text(id)]))
 	var best := ""
 	var most := -1.0
-	for id in Quests.daily_of(Quests.today()).filter(func(d: String) -> bool: return not Quests.daily_done(d)) + Quests.open_quests():
+	for id in Quests.daily_of(Quests.today()).filter(func(d: String) -> bool: return not Quests.daily_done(d)) + Quests.open_here():
 		var part := float(Quests.progress(id)) / int(Quests.entry(id)["count"])
 		if part > most:
 			most = part

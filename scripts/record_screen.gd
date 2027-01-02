@@ -68,6 +68,8 @@ func refresh() -> void:
 	_fill_side()
 	_fill_today()
 	UiKit.clear(_jobs)
+	if not Quests.open_leads().is_empty():
+		_add_leads()
 	for trader: String in Traders.LIST:
 		if not open_quests(trader).is_empty():
 			_add_trader(trader)
@@ -231,6 +233,28 @@ func _add_trader(trader: String) -> void:
 	_jobs.add_child(gap)
 
 
+## Rook's leads (0.43.21): one a map, and how many of each map's you've done.
+func _add_leads() -> void:
+	var head := _row(_jobs, 10)
+	head.add_child(UiKit.heading("ROOK'S LEADS", 30))
+	var what := UiKit.note("PLACES WORTH FINDING", HudStyle.BRASS)
+	what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(what)
+	var found := Quests.leads_in(Profile.quests_done).size()
+	head.add_child(UiKit.note("%d OF %d DONE" % [found, Quests.for_level(Quests.ROOK, 0).size()], HudStyle.INK))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	grid.mouse_filter = Control.MOUSE_FILTER_PASS
+	_jobs.add_child(grid)
+	for id in Quests.open_leads():
+		grid.add_child(_job_card(id))
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 6
+	_jobs.add_child(gap)
+
+
 func _job_card(id: String) -> Control:
 	var quest: Dictionary = Quests.LIST[id]
 	var card := PanelContainer.new()
@@ -253,7 +277,7 @@ func _job_card(id: String) -> Control:
 	called.clip_text = true
 	title.add_child(called)
 	if Quests.is_job(id):
-		title.add_child(UiKit.note("JOB", HudStyle.BRASS))
+		title.add_child(UiKit.note("LEAD" if Quests.is_lead(id) else "JOB", HudStyle.BRASS))
 	var about := UiKit.note(quest["text"], HudStyle.INK_DIM, true)
 	about.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	words.add_child(about)
@@ -347,6 +371,8 @@ func _picture_box(quest: Dictionary, size: Vector2, color: Color) -> PanelContai
 
 ## [what kind of picture, which one] for a quest: ["boss", "volt"], ["face", "raider"], ["item", "ak"], ["map", path].
 static func picture_of(quest: Dictionary) -> Array:
+	if quest.get("trader", "") == Quests.ROOK:
+		return ["map", LoadingScreen.MAP_SCREENS.get(RaidMap.MAPS[quest["map"]][1], [LoadingScreen.PICTURE])[0]]
 	var target := str(quest.get("target", ""))
 	match str(quest["kind"]):
 		"kill":
