@@ -13,9 +13,19 @@ the same money buys elsewhere.
 
 ## 0. What the server holds now (0.41.82, 2026-12-26)
 
-**Several servers on one machine since 0.41.83** (`docs/OVH_MOVE.md`): 4 raids per core, so a 4-core machine is about 12 to 16
-raids (72 to 96 players raiding), to be measured on the real one. A game server there takes 250 to 450 MB; the API, database
-and front door about 150 MB together.
+**Our own server (OVH VPS-2, 4 older 2.4 GHz cores, 4 game servers), measured 2027-01-02 at 0.43.10: 8 raids = 48 players
+raiding** (`MAX_RAIDS=2` in the pool's `.env`). Test players over the real internet, standing still; nobody was dropped in any run.
+
+| Raids (players on) | Whole machine | A game server | Frames slower than 50 ms in 5 min, per server |
+| --- | --- | --- | --- |
+| 8 (54) | 85% | 65-85% of a core | 27 / 122 / 450 / 824 of 18,000 |
+| 12 (80) | 99% | full | 2,250-2,430, the game ran 8-18% slow |
+| 16 (96) | 100% | full | (not a full 5 minutes) |
+
+The processor is the limit: 5 GB of memory stayed free, and other customers took no processor time. A raid costs about a third of a
+core (0.41.83 and 0.43.10 alike, release and debug build within a few %). The door and Caddy take about 0.3 core together. Where
+script time goes: moving the AI's bodies, then finding the closest walkable point (`AINav.closest`, ~0.7 ms each: the engine looks
+at the whole map) and paths (`AINav.path`, ~1.5 ms, mostly the same search). More players: a plan with more cores (about 2 raids a core).
 
 **Heroku Basic: 4 raids at once = 24 players raiding** (`MAX_RAIDS` 4). `MAX_ONLINE` stays 40. AI PMCs fill raids, so
 4 raids can also be 4 lone players.
@@ -48,8 +58,8 @@ Estimates from about 4 raids a core and 45-50 MB a raid (not measured; a faster 
 | --- | --- |
 | Heroku Standard-2X (1 GB, $50) | 24-30: the processor is the limit |
 | Heroku Performance-M (2.5 GB, 2 cores, $250) | 24-30, about 48 with several processes |
-| OVH VPS-2 (8 GB, 4 cores) | 24-30, about 90 with several processes |
-| OVH VPS-3 (12 GB, 6 cores) | 24-30, about 130 with several processes |
+| OVH VPS-2 (8 GB, 4 cores) | **48, measured** (above) |
+| OVH VPS-3 (12 GB, 6 cores) | about 72, from the VPS-2's numbers |
 
 ---
 

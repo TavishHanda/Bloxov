@@ -5,6 +5,13 @@ How the parts fit together: `docs/context/ONLINE.md`, "Several game servers". No
 
 **Rules:** the owner orders and pays; the live accounts move only after the owner's yes to the plan; Heroku stays ready to take over.
 
+## Where it stands (2027-01-02)
+Bought: OVH VPS-2 in Beauharnois (4 cores, 8 GB, Ubuntu 26.04), paid for 6 months. Section 2 is done for the pool `pc`: 4 game
+servers, `play.bloxov.com`, encrypted backups to Backblaze B2, all accounts rehearsed. Heroku is still the live one: the
+switch-over (section 3) is next, about a week before Steam. It holds 8 raids, 48 players raiding (`MAX_RAIDS=2`,
+`docs/HOSTING_CAPACITY.md`). Only the owner's PC has the SSH key.
+The server keeps its own copy of these scripts: run `setup.sh` again (step 2.4) after changing `deploy/`.
+
 ## 1. Order (owner)
 4 cores, 8 GB, **Ubuntu 24.04**, North America, month to month, no extras.
 - First choice: OVH Canada VPS-2, Beauharnois. Sold out since at least 2026-12-26.
