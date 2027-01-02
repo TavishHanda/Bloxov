@@ -7,6 +7,23 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.43.16 (Rook's Leads)
+A playtester (through the owner, 2027-01-02): "it's hard to know about the vault without prior knowledge ... we should make quests or add ways to promote
+finding more hidden places". The owner OK'd the list, and that the keys come with all their uses ("we shouldn't have special keys"). Net version 87.
+
+- **Leads:** 11 one-time quests from Rook, the crew member by the hideout's map. One per map is open at a time, from your first raid, in PvE and PvP.
+  Each one shows a place or a mechanic: Frontlines' bank, vault and bunker; Riptide's switch extracts, lighthouse safe, impound room and the way down to
+  Site Zero; the Park's Works, monorail power, swimming extract and the top of the Drop Tower. A lead done in a raid opens the next one in that same raid.
+- **Keys:** Case the Bank pays a Bank Vault Key, The Keeper's Safe an Impound Key. The Bunker Key still only comes off Bon.
+- **Moved:** Bank Job and Below the Town Hall were Supreme's 4th and 6th jobs and never mentioned a key. They're leads now, with the same pay. Done stays done.
+- **The raid map** shows a "?" ring round where the open lead is. Places you've found keep their name on it for good (VAULT, BUNKER, THE WORKS...).
+- **Where you see them:** a note on the war table, the RECORD page, the pause menu's quest list (this map's only), and Rook tells you when you talk to them.
+  A line in the raid says when you've followed one: "now get out alive".
+- An expedition keeps them: you only find a place once.
+- **The waterfall gets no lead** (owner), just a rumor from Finch.
+- **New tips:** where the key comes from, at a locked door; that a switch opens an extract and sounds the alarm; that you can't shoot in the water.
+- **Fixed:** Below the Town Hall and Pharmacy Run could be done at the Park, whose loot there has the same tags. They count on Frontlines only.
+
 ## 0.43.14 (Golden hour)
 The owner (2026-12-27): "make the graphics look a lot nicer with the most minimal changes", light on the browser, "maybe these could be like Steam
 only things", and the same gameplay for both. They picked look C, "Golden, plus Steam extras", from pictures. No net version change (looks only).

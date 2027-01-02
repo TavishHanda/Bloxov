@@ -461,8 +461,8 @@ func talk(m: Dictionary) -> Array:
 
 ## [name, the next of their lines] (each in turn, from a random start).
 func line_of(id: String) -> Array:
-	var lines: Array = CrewTalk.LINES[id]
-	var k: int = _said.get(id, _dice.randi() % lines.size())
+	var lines := CrewTalk.lines(id)
+	var k: int = _said.get(id, 0 if id == "roam_a" else _dice.randi() % lines.size())
 	_said[id] = k + 1
 	return [CrewTalk.name_of(id), lines[k % lines.size()]]
 

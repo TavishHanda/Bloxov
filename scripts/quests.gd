@@ -9,8 +9,10 @@ extends RefCounted
 ## kind "kill": `target` is the AI's scene name (scav, sniper, raider, boss; none = any), or "ai" for any AI but never a
 ## player (0.35.23, owner: the Mauler quest counts scavs, Raiders, guards and bosses), optional `weapon` = the gun's item id.
 ## kind "hand_in": `item` is an item id, or "kind:a,b" for any item of those kinds.
-## kind "extract": get out alive, optionally worth at least `min_value` more than you came in with, or at the extract `at` (its node name).
-## kind "visit": search a container in `place` (a container's place metadata; "BankVault" = a locked one in the bank).
+## kind "extract": get out alive, optionally worth at least `min_value` more than you came in with, or at the extract `at` (its node name, or a list).
+## kind "visit": search a container in `place` (a container's place metadata, or a list of them; "BankVault" = a locked one in
+## the bank, "TowerTop" = one at the top of the Drop Tower).
+## `map`: only on that map (RaidMap.MAPS' index). The park has a pharmacy and bunker loot of its own, which counted (0.43.16).
 ## kind "streak": get out alive `count` raids in a row; dying or leaving starts it again.
 ## A kill quest's `tag` asks for a certain kind of kill: "quiet" (a suppressor on the gun), "far" (FAR_KILL m or more
 ## out) or "grenade".
@@ -57,7 +59,7 @@ const LIST := {
 	"restock": {"trader": "meds", "level": 0, "name": "Restock", "text": "Hand in 4 Med Parts found in raid.",
 		"kind": "hand_in", "item": "med_supplies", "count": 4, "reward": 0, "items": [["medkit", 2]]},
 	"pharmacy_run": {"trader": "meds", "level": 0, "name": "Pharmacy Run", "text": "Search something in the Pharmacy, then extract.",
-		"kind": "visit", "place": "Pharmacy", "count": 1, "reward": 3000},
+		"kind": "visit", "place": "Pharmacy", "map": 0, "count": 1, "reward": 3000},
 	"clean_record": {"trader": "meds", "level": 0, "name": "Clean Record", "text": "Extract 3 raids in a row without dying.",
 		"kind": "streak", "count": 3, "reward": 5000, "items": [["medkit", 2]]},
 	"fuel_run": {"trader": "supplies", "level": 0, "name": "Fuel Run", "text": "Hand in 3 Fuel Cans found in raid.",
@@ -76,12 +78,36 @@ const LIST := {
 		"kind": "hand_in", "item": "intel_novarra", "count": 2, "reward": 9000},
 	"trophy_shelf": {"trader": "valuables", "level": 0, "name": "Trophy Shelf", "text": "Hand in 3 Raider Dog Tags found in raid.",
 		"kind": "hand_in", "item": "dog_tag", "count": 3, "reward": 5000},
-	"bank_job": {"trader": "valuables", "level": 0, "name": "Bank Job", "text": "Search a safe in the bank vault, then extract.",
-		"kind": "visit", "place": "BankVault", "count": 1, "reward": 8000},
 	"brotherhood_secrets": {"trader": "valuables", "level": 0, "name": "Brotherhood Secrets", "text": "Hand in Exion Orders found in raid.",
 		"kind": "hand_in", "item": "intel_exion", "count": 1, "reward": 14000},
-	"below_the_town_hall": {"trader": "valuables", "level": 0, "name": "Below the Town Hall", "text": "Search something in the bunker, then extract.",
-		"kind": "visit", "place": "Bunker", "count": 1, "reward": 10000},
+	# --- Rook's Leads (0.43.16, owner OK'd the list): "trader" is "rook", who isn't a trader: the crew member by the map.
+	# They show players the places and mechanics that are hard to know about. One per map (`map`: RaidMap.MAPS' index) is
+	# open at a time, in this order, and an expedition keeps them (you only find a place once). `spots`: what the raid map
+	# shows, [x, z, how wide (m), name]: a "?" ring while the lead is open, the name for good once it's done.
+	"case_the_bank": {"trader": "rook", "map": 0, "level": 0, "name": "Case the Bank", "text": "Search something in the bank on Frontlines, then extract. Its vault is locked: I'll get you a key.",
+		"kind": "visit", "place": "Bank", "count": 1, "reward": 2000, "items": [["bank_vault_key", 1]], "spots": [[-37.0, -52.0, 20.0, ""]]},
+	"bank_job": {"trader": "rook", "map": 0, "level": 0, "name": "Bank Job", "text": "Carry the Bank Vault Key to the bank on Frontlines, open the vault and search a safe, then extract.",
+		"kind": "visit", "place": "BankVault", "count": 1, "reward": 8000, "spots": [[-37.0, -46.0, 20.0, "VAULT"]]},
+	"below_the_town_hall": {"trader": "rook", "map": 0, "level": 0, "name": "Below the Town Hall", "text": "Bon carries the Bunker Key. Take it off him, search something in the bunker under the town hall, then extract.",
+		"kind": "visit", "place": "Bunker", "count": 1, "reward": 10000, "spots": [[-76.0, -20.0, 22.0, "BUNKER"]]},
+	"own_exit": {"trader": "rook", "map": 1, "level": 0, "name": "Make Your Own Exit", "text": "Throw a switch on the ship on Riptide and leave by the extract it opens. The alarm brings company.",
+		"kind": "extract", "at": ["BowBoat", "Lifeboat", "SubBay"], "count": 1, "reward": 5000,
+		"spots": [[64.0, -116.0, 16.0, "PILOT BOAT SWITCH"], [62.0, 98.0, 16.0, "SUB BAY + LIFEBOAT SWITCHES"]]},
+	"keepers_safe": {"trader": "rook", "map": 1, "level": 0, "name": "The Keeper's Safe", "text": "Climb the lighthouse on Riptide and search the safe at the top, then extract. There's a key in it for you.",
+		"kind": "visit", "place": "Lighthouse", "count": 1, "reward": 4000, "items": [["impound_key", 1]], "spots": [[-66.0, -158.0, 16.0, "SAFE UP TOP"]]},
+	"seized_goods": {"trader": "rook", "map": 1, "level": 0, "name": "Seized Goods", "text": "Carry the Impound Key to Harbor Tower on Riptide, search the impound room off the harbourmaster's office, then extract.",
+		"kind": "visit", "place": "Impound", "count": 1, "reward": 8000, "spots": [[-95.0, -27.0, 20.0, "IMPOUND ROOM"]]},
+	"under_the_ship": {"trader": "rook", "map": 1, "level": 0, "name": "Under the Ship", "text": "Go down the moon pool, the well in the ship's drill floor on Riptide. Search something in Site Zero, then extract.",
+		"kind": "visit", "place": ["LabWing", "LabCore", "LabDock"], "count": 1, "reward": 10000, "spots": [[48.0, 1.0, 16.0, "WAY DOWN TO SITE ZERO"]]},
+	"staff_only": {"trader": "rook", "map": 2, "level": 0, "name": "Staff Only", "text": "Find the stairs to The Works, under the park. Search something down there at the park, then extract.",
+		"kind": "visit", "place": ["Tunnel", "ControlRoom", "Costumes"], "count": 1, "reward": 4000,
+		"spots": [[-17.0, -27.0, 14.0, "THE WORKS"], [-72.0, -48.0, 14.0, "THE WORKS"], [-2.0, -97.0, 14.0, "THE WORKS"]]},
+	"last_ride": {"trader": "rook", "map": 2, "level": 0, "name": "Last Ride", "text": "Turn on the power in the Backlot's control room at the park, then leave by the Monorail.",
+		"kind": "extract", "at": "Monorail", "count": 1, "reward": 6000, "spots": [[82.0, -136.0, 20.0, "MONORAIL POWER"]]},
+	"washed_out": {"trader": "rook", "map": 2, "level": 0, "name": "Washed Out", "text": "Swim across the lake at the park and leave by the Flume Outflow. You can't shoot in the water.",
+		"kind": "extract", "at": "FlumeOut", "count": 1, "reward": 5000, "spots": [[162.0, 114.0, 18.0, ""]]},
+	"top_of_the_tower": {"trader": "rook", "map": 2, "level": 0, "name": "Top of the Tower", "text": "Climb the Drop Tower at the park and search something at the very top, then extract. Volt lives up there.",
+		"kind": "visit", "place": "TowerTop", "count": 1, "reward": 10000, "spots": [[0.0, -97.0, 16.0, "LOOT UP TOP"]]},
 }
 
 ## Daily quests (0.41.39, owner: "daily quests ... from a big pool"): three a day, one of each tier (0 easy, 1 medium,
@@ -135,11 +161,16 @@ static var daily_on := true
 
 ## How far out a "far" kill is, in metres.
 const FAR_KILL := 75.0
+## Who gives the leads, and how high (m) the top of the Drop Tower starts.
+const ROOK := "rook"
+const TOWER_TOP := 35.0
 
 ## This raid's kills, [[target, weapon, tags], ...]: they only count if you extract.
 static var raid_kills: Array = []
 ## This raid's places ("place:Pharmacy") you searched something in: they count if you extract.
 static var raid_marks: Array = []
+## The map this raid is on (RaidMap.MAPS' index, -1 = not one of them).
+static var raid_map := -1
 ## Quests finished by the last raid, for the hideout to announce.
 static var just_finished: Array[String] = []
 
@@ -151,6 +182,43 @@ static func for_level(trader: String, level: int) -> Array[String]:
 		if LIST[id]["trader"] == trader and int(LIST[id]["level"]) == level:
 			out.append(id)
 	return out
+
+
+static func is_lead(id: String) -> bool:
+	return LIST.has(id) and LIST[id]["trader"] == ROOK
+
+
+## A map's leads, in order.
+static func leads_of(map: int) -> Array[String]:
+	return for_level(ROOK, 0).filter(func(id: String) -> bool: return int(LIST[id]["map"]) == map)
+
+
+## The lead you can follow on `map` now ("" when they're all done).
+static func current_lead(map: int, done: Array = Profile.quests_done) -> String:
+	for id in leads_of(map):
+		if not done.has(id):
+			return id
+	return ""
+
+
+## Every map's open lead.
+static func open_leads() -> Array[String]:
+	return for_level(ROOK, 0).filter(func(id: String) -> bool: return current_lead(int(LIST[id]["map"])) == id)
+
+
+## The quests that can move in this raid: the open ones, without the leads of other maps.
+static func open_here() -> Array[String]:
+	return open_quests().filter(func(id: String) -> bool: return not is_lead(id) or int(LIST[id]["map"]) == raid_map)
+
+
+## Who a trader's quest or a lead is from.
+static func giver(id: String) -> String:
+	return "Rook" if is_lead(id) else Traders.title(LIST[id]["trader"])
+
+
+## Of finished quests, the leads: an expedition keeps these.
+static func leads_in(done: Variant) -> Array:
+	return done.filter(func(id: Variant) -> bool: return id is String and is_lead(id)) if done is Array else []
 
 
 static func is_job(id: String) -> bool:
@@ -169,6 +237,8 @@ static func current_job(trader: String, done: Array = Profile.quests_done) -> St
 static func is_open(id: String, level: int, done: Array) -> bool:
 	if done.has(id):
 		return false
+	if is_lead(id):
+		return current_lead(int(LIST[id]["map"]), done) == id
 	if is_job(id):
 		return current_job(LIST[id]["trader"], done) == id
 	return int(LIST[id]["level"]) == level + 1
@@ -186,11 +256,12 @@ static func open_for(trader: String) -> Array[String]:
 	return out
 
 
-## The quests you can work on now: each trader's for their next level, and their current job.
+## The quests you can work on now: each trader's for their next level, their current job, and each map's lead.
 static func open_quests() -> Array[String]:
 	var out: Array[String] = []
 	for trader: String in Traders.LIST:
 		out.append_array(open_for(trader))
+	out.append_array(open_leads())
 	return out
 
 
@@ -292,7 +363,8 @@ static func entry(id: String) -> Dictionary:
 
 
 ## A new raid: forget the last one's kills and places.
-static func raid_started() -> void:
+static func raid_started(map := -1) -> void:
+	raid_map = map
 	raid_day = today()
 	raid_kills = []
 	raid_marks = []
@@ -322,6 +394,8 @@ static func marks_of(box: Node) -> Array:
 	var out := ["place:" + place]
 	if place == "Bank" and box.get_meta("locked", false):
 		out.append("place:BankVault")
+	if place == "Bunker" and box is Node3D and (box as Node3D).position.y > TOWER_TOP:   # (the park's)
+		out.append("place:TowerTop")
 	return out
 
 
@@ -349,15 +423,28 @@ static func kill_counts(quest: Dictionary, kill: Array) -> bool:
 		and (not quest.has("tag") or tags.has(quest["tag"]))
 
 
-## What an extract adds to a quest: `kills` and `marks` from the raid, `loot_value` gained (what came out less what went in), at extract `at`.
-static func gain(quest: Dictionary, kills: Array, marks: Array, loot_value: int, at: String) -> int:
+## Whether extract `at` is the one a quest asks for, and whether `marks` has its place.
+static func _is_at(quest: Dictionary, at: String) -> bool:
+	return not quest.has("at") or (quest["at"].has(at) if quest["at"] is Array else quest["at"] == at)
+
+
+static func _was_in(quest: Dictionary, marks: Array) -> bool:
+	var places: Array = quest["place"] if quest["place"] is Array else [quest["place"]]
+	return places.any(func(place: String) -> bool: return marks.has("place:" + place))
+
+
+## What an extract adds to a quest: `kills` and `marks` from the raid, `loot_value` gained (what came out less what went in), at extract `at`
+## on `map` (-1: not known, any counts).
+static func gain(quest: Dictionary, kills: Array, marks: Array, loot_value: int, at: String, map := -1) -> int:
+	if quest.has("map") and map >= 0 and int(quest["map"]) != map:
+		return 0
 	match quest["kind"]:
 		"kill":
 			return kills.filter(func(kill: Variant) -> bool: return kill is Array and kill.size() >= 2 and kill_counts(quest, kill)).size()
 		"extract":
-			return 1 if loot_value >= int(quest.get("min_value", 0)) and (not quest.has("at") or quest["at"] == at) else 0
+			return 1 if loot_value >= int(quest.get("min_value", 0)) and _is_at(quest, at) else 0
 		"visit":
-			return 1 if marks.has("place:" + String(quest["place"])) else 0
+			return 1 if _was_in(quest, marks) else 0
 		"streak":
 			return 1
 	return 0
@@ -369,7 +456,7 @@ static func this_raid(id: String) -> int:
 	var quest := entry(id)
 	if quest["kind"] == "extract" and (quest.has("min_value") or quest.has("at")):
 		return 0
-	return gain(quest, raid_kills, raid_marks, 0, "")
+	return gain(quest, raid_kills, raid_marks, 0, "", raid_map)
 
 
 ## The raid is over. Extracted (at `at`, the extract's node name): its kills, places and the extract count toward
@@ -383,8 +470,12 @@ static func raid_ended(extracted: bool, loot_value: int, at := "", map := -1) ->
 		raid_kills = []
 		raid_marks = []
 		return
-	for id in open_quests():
-		var gained := gain(LIST[id], raid_kills, raid_marks, loot_value, at)
+	var open := open_quests()
+	for id: String in LIST:
+		# (a lead done in this raid opens the next one, which counts too if you've been there)
+		if not (is_open(id, 0, Profile.quests_done) if is_lead(id) else open.has(id)):
+			continue
+		var gained := gain(LIST[id], raid_kills, raid_marks, loot_value, at, map)
 		if gained > 0:
 			_advance(id, gained)
 	Profile.daily = daily_state(Profile.daily, raid_day)

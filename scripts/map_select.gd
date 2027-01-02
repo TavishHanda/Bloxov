@@ -33,6 +33,7 @@ const PORTRAIT := "res://assets/textures/war_table/%s.png"
 const CHART_SIZE := Vector2(432, 360)
 const FILE_WIDTH := 400.0
 const PHOTO := Vector2(236, 168)
+const LEAD_WIDTH := 350.0
 const PAPER := Color("e9e0c8")
 
 ## The map picked now, and whether it can be changed here (false: a party member, or in the queue).
@@ -57,6 +58,8 @@ var _danger: Label
 var _danger_bar: Control
 var _bosses: HBoxContainer
 var _boss_title: Label
+var _lead_panel: PanelContainer
+var _lead: VBoxContainer
 var _go: Button
 var _go_note: Label
 var _back: Button
@@ -94,6 +97,14 @@ func _ready() -> void:
 	_note = UiKit.note("", HudStyle.INK)
 	_note.add_theme_stylebox_override("normal", UiKit.box(Color(0.06, 0.07, 0.08, 0.82), Color.BLACK, 2, 2, 10))
 	add_child(_note)
+	_lead_panel = PanelContainer.new()   # (on the chart: the file has no room left)
+	_lead_panel.name = "Lead"
+	_lead_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lead_panel.add_theme_stylebox_override("panel", UiKit.box(Color(UiKit.PANEL_DARK, 0.94), HudStyle.BRASS, 2, 3, 12))
+	add_child(_lead_panel)
+	_lead = VBoxContainer.new()
+	_lead.add_theme_constant_override("separation", 2)
+	_lead_panel.add_child(_lead)
 	_build_file()
 	resized.connect(refresh)
 	refresh()
@@ -257,6 +268,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if visible:
 		_time += delta
+		if _lead_panel.position.y + _lead_panel.size.y != size.y - 16.0:
+			_place_lead()
 		_pins.queue_redraw()
 
 
@@ -313,10 +326,37 @@ func refresh() -> void:
 	UiKit.clear(_bosses)
 	for boss: Array in bosses:
 		_bosses.add_child(_boss_card(boss[0], boss[1], bosses.size() == 1))
+	_fill_lead()
 	set_go(go_text, go_note, go_enabled, go_waiting)
 	queue_redraw()
 	for child in get_children():
 		(child as CanvasItem).queue_redraw()
+
+
+## Rook's lead on the picked map (0.43.16): what to look for, what it pays, and how many you've done there.
+func _fill_lead() -> void:
+	UiKit.clear(_lead)
+	var all := Quests.leads_of(selected)
+	var done := all.filter(func(id: String) -> bool: return Profile.quests_done.has(id)).size()
+	var lead := Quests.current_lead(selected)
+	var head := HBoxContainer.new()
+	_lead.add_child(head)
+	var title := UiKit.note("ROOK'S LEAD" if lead != "" else "ROOK'S LEADS: ALL DONE", HudStyle.BRASS)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	head.add_child(UiKit.note("%d/%d" % [done, all.size()], HudStyle.INK))
+	if lead != "":
+		_lead.add_child(UiKit.heading(Quests.LIST[lead]["name"], 30))
+		_lead.add_child(UiKit.note(Quests.LIST[lead]["text"], HudStyle.INK, true))
+		_lead.add_child(UiKit.note("PAYS " + Quests.reward_text(lead), HudStyle.BRASS, true))
+	_lead_panel.custom_minimum_size.x = LEAD_WIDTH
+	_place_lead.call_deferred()
+
+
+## The lead's note sits in the chart's bottom right corner (once its words have wrapped and its height is known).
+func _place_lead() -> void:
+	_lead_panel.size = Vector2(LEAD_WIDTH, 0)
+	_lead_panel.position = Vector2(size.x - FILE_WIDTH - LEAD_WIDTH - 16.0, size.y - _lead_panel.size.y - 16.0)
 
 
 func _fact(value: String, what: String) -> Control:
