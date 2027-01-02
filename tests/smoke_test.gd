@@ -5002,7 +5002,7 @@ func _section_hideout_world() -> void:
 	for i in 15:
 		hcrew._process(0.1)
 	var faces: float = (-chat_model.global_basis.z).dot((walker.global_position - chat_model.global_position).normalized())
-	_check(is_same(found, chatty) and said[0] == "Rook" and said[1] in CrewTalk.lines("roam_a") and faces > 0.9
+	_check(is_same(found, chatty) and said[0] == "Rook" and said[1] in CrewTalk.LINES["roam_a"] and faces > 0.9
 		and float(chatty["wait"]) == wait_before and chat_model.position.distance_to(war_act["at"]) < 0.01,
 		"talking to %s: they say a line (%s), stand still and turn to you (%.2f)" % [said[0], said[1], faces])
 	_check(hcrew.talk(chatty)[1] != said[1], "talk again: their next line")
@@ -5036,7 +5036,7 @@ func _section_hideout_world() -> void:
 		walker.force_update_transform()
 		world._greet()
 		box_seen.append(talk_box.line.text if talk_box.visible else "")
-	_check(box_seen[0] == "" and box_seen[1] in CrewTalk.lines("trader_guns") and box_seen[2] == "" and box_seen[3] == box_seen[1],
+	_check(box_seen[0] == "" and box_seen[1] in CrewTalk.LINES["trader_guns"] and box_seen[2] == "" and box_seen[3] == box_seen[1],
 		"a trader's words show only while you look at them (%s)" % [box_seen])
 	world.station = null
 	walker.global_position += Vector3(0.0, 0.0, 12.0)
@@ -5727,8 +5727,8 @@ func _section_hideout() -> void:
 	_check(hideout._trader_title.text == "MERCY" and hideout._trader_rows.get_child_count() == Traders.stock("meds").size(),
 		"the trader tabs switch the stock shown, and a trader opens on what they sell (0.40.45)")
 	hideout.show_trader_view("quests")
-	_check(hideout._trader_rows.get_child_count() == Quests.for_level("meds", 2).size() + 4,
-		"QUESTS lists the current job and the next level's quests")
+	_check(hideout._trader_rows.get_child_count() == Quests.for_level("meds", 2).size() + 6,
+		"QUESTS lists the current job, the inside jobs and the next level's quests")
 	var trader_panel := hideout._trader_title.get_parent().get_parent().get_parent() as Control
 	var widths := {}
 	for trader: String in Traders.LIST:
@@ -5808,7 +5808,7 @@ func _section_hideout() -> void:
 	vault_safe.free()
 	_check(Quests.raid_marks.has("place:BankVault") and Quests.gain(Quests.LIST["bank_job"], [], Quests.raid_marks, 0, "") == 1
 		and Quests.gain(Quests.LIST["pharmacy_run"], [], Quests.raid_marks, 0, "") == 0, "searching a vault safe counts for the Bank Job")
-	_test_leads()
+	_test_inside_jobs()
 	_check(Quests.gain(Quests.LIST["long_haul"], [], [], 0, "Highway") == 1 and Quests.gain(Quests.LIST["long_haul"], [], [], 0, "FarmRoad") == 0
 		and Quests.gain(Quests.LIST["close_quarters"], [["raider", "shotgun", []], ["scav", "shotgun"]], [], 0, "") == 1,
 		"Long Haul only counts the Highway, Close Quarters only Raiders")
@@ -9714,18 +9714,19 @@ func _until(condition: Callable, seconds := 0.0) -> void:
 
 
 ## Daily quests (0.41.39): three a day from the pool, no repeats until it's been round, counted at an extract, paid once.
-## Rook's leads (0.43.21): one open a map, the places and extracts in them are on their map, solo and the server move them
+## Inside jobs (0.43.21): one open a map, the places and extracts in them are on their map, solo and the server move them
 ## the same, and an expedition keeps them.
-func _test_leads() -> void:
+func _test_inside_jobs() -> void:
 	var was := [Profile.quests_done.duplicate(), Profile.quest_progress.duplicate(), Profile.money]
 	Profile.quests_done = []
 	Profile.quest_progress = {}
-	_check(Quests.open_leads() == ["case_the_bank", "own_exit", "staff_only"] and Quests.current_job("valuables") == "pocket_change",
-		"each map has its first lead open (%s)" % [Quests.open_leads()])
+	_check(Quests.open_inside_jobs() == ["case_the_bank", "own_exit", "staff_only"] and Quests.current_job("valuables") == "pocket_change"
+		and Quests.open_for("valuables").has("case_the_bank") and Quests.open_for("supplies").has("own_exit") and not Quests.open_for("guns").has("lab_armory"),
+		"each map has its first inside job open, at its trader (%s)" % [Quests.open_inside_jobs()])
 	var lost := []
 	for map in RaidMap.MAPS.size():
 		var scene := FileAccess.get_file_as_string(RaidMap.MAPS[map][1])
-		for id in Quests.leads_of(map):
+		for id in Quests.inside_jobs_of(map):
 			var quest: Dictionary = Quests.LIST[id]
 			var wanted: Variant = quest.get("place", quest.get("at"))
 			for what: String in (wanted if wanted is Array else [wanted]):
@@ -9734,8 +9735,8 @@ func _test_leads() -> void:
 					lost.append([id, what])
 			if quest["spots"].is_empty():
 				lost.append(id)
-	_check(lost.is_empty(), "every lead's place or extract is on its map (%s)" % [lost])
-	# One raid that searches the bank and its vault does both leads; the park's own "bunker" loot does nothing for the bunker.
+	_check(lost.is_empty(), "every inside job's place or extract is on its map (%s)" % [lost])
+	# One raid that searches the bank and its vault does both jobs; the park's own "bunker" loot does nothing for the bunker.
 	var marks := ["place:Bank", "place:BankVault"]
 	var server := {"quest_progress": {}, "quests_done": [], "money": 0, "trader_levels": {}}
 	OnlineProfile.raid_quests(server, [], 0, marks, "Highway", -1, 0)
@@ -9744,10 +9745,10 @@ func _test_leads() -> void:
 	Profile.money = 0
 	Quests.raid_ended(true, 0, "Highway", 0)
 	_check(Profile.quests_done == ["case_the_bank", "bank_job"] and Profile.money == 10000 and server["quests_done"] == ["case_the_bank", "bank_job"]
-		and int(server["money"]) == 10000, "a lead opens the next one in the same raid, solo and on the server (%s, %s)" % [Profile.quests_done, server["quests_done"]])
+		and int(server["money"]) == 10000, "an inside job opens the next one in the same raid, solo and on the server (%s, %s)" % [Profile.quests_done, server["quests_done"]])
 	_check(Quests.gain(Quests.LIST["below_the_town_hall"], [], ["place:Bunker"], 0, "", 2) == 0 and Quests.gain(Quests.LIST["below_the_town_hall"], [], ["place:Bunker"], 0, "", 0) == 1
 		and Quests.gain(Quests.LIST["own_exit"], [], [], 0, "SubBay", 1) == 1 and Quests.gain(Quests.LIST["own_exit"], [], [], 0, "Cove", 1) == 0,
-		"the bunker lead only counts on Frontlines, and your own exit only by a switched one")
+		"the bunker job only counts on Frontlines, and your own exit only by a switched one")
 	var top := Node3D.new()
 	top.set_meta("place", "Bunker")
 	top.position.y = 42.0
@@ -9757,10 +9758,10 @@ func _test_leads() -> void:
 	var stash_ok: Array = Quests.give_rewards(stash)
 	var key: ItemStack = stash.stacks[0] if not stash.stacks.is_empty() else null
 	_check((stash_ok[0] as Array).has("case_the_bank") and key != null and key.id == "bank_vault_key" and key.durability == ItemDB.max_durability("bank_vault_key"),
-		"the key from a lead has all its uses")
+		"the key from an inside job has all its uses")
 	Profile.rewards_taken.erase("case_the_bank")
-	_check(Quests.leads_in(["bank_job", "quiet_work"]) == ["bank_job"] and CrewTalk.lines("roam_a")[0] == Quests.LIST[Quests.current_lead(maxi(RaidMap.map_index(), 0))]["text"],
-		"an expedition keeps the leads, and Rook tells you the open one")
+	_check(Quests.inside_jobs_in(["bank_job", "quiet_work"]) == ["bank_job"], "an expedition keeps the inside jobs")
+	_check(Quests.LIST.values().all(func(q: Dictionary) -> bool: return Traders.LIST.has(q["trader"])), "every quest comes from a trader")
 	for door_key: String in ItemDB.ITEMS.keys().filter(func(id: String) -> bool: return ItemDB.kind(id) == "key"):
 		_check(Tips.KEY_FROM.has(door_key), "the tip at a locked door says where the %s comes from" % door_key)
 	Profile.quests_done.assign(was[0])

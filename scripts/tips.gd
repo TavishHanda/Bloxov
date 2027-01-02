@@ -102,9 +102,9 @@ const RAID := {
 ## Where a key turns up, for the tip at its door.
 const KEY_FROM := {
 	"bunker_key": "Bon carries the Bunker Key, up in the town hall.",
-	"bank_vault_key": "Raiders and lockers sometimes hold the Bank Vault Key. Rook's first lead on this map pays one.",
-	"impound_key": "The ship's bridge and the workshops sometimes hold the Impound Key. Rook's lighthouse lead pays one.",
-	"count_room_key": "Safes in the park's offices sometimes hold the Count Room Key. Rook's Drop Tower lead pays one.",
+	"bank_vault_key": "Raiders and lockers sometimes hold the Bank Vault Key. Supreme's first inside job here pays one.",
+	"impound_key": "The ship's bridge and the workshops sometimes hold the Impound Key. Supreme's lighthouse job pays one.",
+	"count_room_key": "Safes in the park's offices sometimes hold the Count Room Key. Ponta's Drop Tower job pays one.",
 	"armory_key": "Ace and Orbit sometimes carry the Lab Armory Key.",
 }
 

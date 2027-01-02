@@ -318,14 +318,14 @@ static func raid_quests(profile: Dictionary, kills: Array, loot_value: int, mark
 	var done: Array = profile["quests_done"]
 	var open: Array[String] = []
 	for id: String in Quests.LIST:
-		if Quests.is_lead(id):
+		if Quests.is_inside_job(id):
 			continue
 		var trader := str(Quests.LIST[id]["trader"])
 		if Quests.is_open(id, clampi(int(levels.get(trader, 1)), 1, Traders.max_level(trader)), done):
 			open.append(id)
 	for id: String in Quests.LIST:
-		# (a lead done in this raid opens the next one, as Quests.raid_ended)
-		if not (Quests.is_open(id, 0, done) if Quests.is_lead(id) else open.has(id)):
+		# (an inside job done in this raid opens the next one, as Quests.raid_ended)
+		if not (Quests.is_open(id, 0, done) if Quests.is_inside_job(id) else open.has(id)):
 			continue
 		var quest: Dictionary = Quests.LIST[id]
 		var gained := Quests.gain(quest, kills, marks, loot_value, at, map)

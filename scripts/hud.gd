@@ -815,11 +815,11 @@ func _on_container_opened(container: LootContainer) -> void:
 	if container is GroundItem:   # (a dropped item: your inventory, with everything on the ground near you listed)
 		loot_ui.open_for(null)
 		return
-	var lead := Quests.current_lead(Quests.raid_map) if Quests.raid_map >= 0 else ""
-	var had := lead != "" and Quests.this_raid(lead) > 0
+	var job := Quests.current_inside_job(Quests.raid_map) if Quests.raid_map >= 0 else ""
+	var had := job != "" and Quests.this_raid(job) > 0
 	Quests.searched(container)   # (visit quests, 0.31.15; online the server notes it too, and its count is the one)
-	if lead != "" and not had and Quests.this_raid(lead) > 0:
-		show_note("LEAD FOLLOWED: %s. Now get out alive." % String(Quests.LIST[lead]["name"]).to_upper(), 5.0)
+	if job != "" and not had and Quests.this_raid(job) > 0:
+		show_note("INSIDE JOB DONE: %s. Now get out alive." % String(Quests.LIST[job]["name"]).to_upper(), 5.0)
 	var net_raid := get_node_or_null("../NetRaid") as NetRaid
 	if (Network.main.in_online_raid() or Network.main.rejoining()) and net_raid != null:
 		net_raid.request_open(container)
