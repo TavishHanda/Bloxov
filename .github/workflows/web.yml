@@ -2,7 +2,9 @@ name: Web build
 
 on:
   push:
-    branches: [main]
+    # `next` collects work for the next big update (docs/next/README.md): it is tested here and never deployed
+    # (every deploy step below is limited to refs/heads/main).
+    branches: [main, next]
     # Docs-only pushes (notes, plans, changelog) run nothing: no tests, no deploy, no server restart.
     paths-ignore:
       - "**.md"

@@ -67,11 +67,12 @@ session keeps doing gameplay, multiplayer and systems. Read `CLAUDE.md` first (t
 ## How to work without breaking things
 - **Versions:** 0.8 is the HUD & inventory phase (yours). The game is on **0.8.3**; your next update is 0.8.4, then
   0.8.5... (0.8.0-0.8.3 were first released as 0.7.12-0.7.15 and renumbered).
-- Same rules as `CLAUDE.md`: version bump + CHANGELOG entry per change, tests before every push (gate the push on
+- Same rules as `CLAUDE.md`: a `docs/next/` note per change, tests before every push (gate the push on
   the test log), commits as `TavishHanda <tavishhanda@hotmail.com>`, **no Claude co-author trailer**.
 - Look at it, don't guess: render real frames with `xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver
   opengl3 --resolution 1280x720 -s <script>` and save screenshots (check over bright sky, green ground, dark rooms).
-- Two sessions push to `main`: **pull/rebase right before you start and before you push**, keep commits small, and
+- Game changes go to the `next` branch, with no version number (`CLAUDE.md`, "Big updates"): **pull right before you
+  start and before you push**, keep commits small, and
   stay in the UI files above unless the change needs more. If you touch shared scripts (`hud.gd`, `loot_ui.gd`,
   `hideout.gd`), say so in the commit message.
 - `scripts/net.gd` is an autoload: don't make it depend on UI/player scripts (fresh imports in CI break).

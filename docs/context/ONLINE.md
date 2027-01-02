@@ -8,7 +8,7 @@ Accounts and the PvP stash: `docs/archive/STASH_UPDATE_PLAN.md`.
   `Network.main` (autoload names don't compile in the `-s` test). Offline by default. Server:
   `godot --headless -- --server [--port=9080]`. The `net` test section runs a server + two clients in one process.
   **Live on our own server since 2027-01-02** (0.43.16): `wss://play.bloxov.com`, OVHcloud in Canada, 4 game servers, 8 raids ("Several game
-  servers" below, `docs/OVH_MOVE.md`). CI job `server_image` publishes the image; the server fetches it within ~5 minutes and lets raids
+  servers" below, `docs/OVH_MOVE.md`). CI job `server_image` publishes the image; the server fetches it within ~1 minute and lets raids
   play out. Heroku (app `bloxov-server`) is switched off and kept as the way back: **never turn it on, and leave the repository variable
   `OVH_ON` on `live`**, or players are split over two databases.
   CI makes a new server version right away only for a `config/net_version` raise, server infra (`server/`,
@@ -51,7 +51,8 @@ no seat and none of this. On our own host (`deploy/`, how-to: `docs/OVH_MOVE.md`
 - **An account is on one server at a time:** `accounts.live_on` = that server's run (`boot`); saves from any other are refused
   (`not_owner`) and a sign-in elsewhere answers `elsewhere`. A run that stopped checking in, or was restarted, owns nothing.
 - **Net versions side by side:** clients connect with `?net=<n>`, and the door and the ring only pair equal ones.
-- **Updates:** CI tags the image `live`; `deploy/update.sh` drains and restarts one seat at a time.
+- **Updates:** CI tags the image `live`; `deploy/update.sh` drains and restarts one seat at a time, the emptiest first
+  (`server/test/update.test.js`). Changes in `deploy/` only reach the server when `setup.sh` is run there again.
 - Settings per server: `BLOXOV_MAX_RAIDS`, `BLOXOV_MAX_ONLINE`. New per-process state (a cache, a counter) is per seat: ask
   whether it must be shared.
 - Who hosts the game: the repository variable `OVH_ON` (web.yml, job `server_image`).
@@ -162,6 +163,9 @@ Different game versions with the same net version play together, so ordinary upd
 - **Raise it** (and deploy the server and web together) when an @rpc is added, removed, renamed or changes arguments;
   message shapes change; item ids/sizes/prices, trader stock, recipes, quests or loadout rules change; the map list or a
   map's geometry, spawns, loot or extracts change; or a number the server judges changes (gun damage, health, speed).
+- **When to merge one:** when few people are playing (`https://play.bloxov.com/health` shows `online` and `raids`), and
+  several together where you can. The website has the new game a few minutes before a server does (3-5 minutes seen with
+  net 87, longer while every server has a raid on), and until then players with it can't come online.
 - **Don't** for menus, art, sound, hideout looks, controls, text, performance or PvE-only changes.
 - The `netlock` smoke section fails when the @rpc list or a rule file in `tools/net_lock_core.gd` (`RULE_FILES`) differs
   from `tests/net_lock.txt` (comment and blank lines don't count). Decide, raise the net version if needed, then
