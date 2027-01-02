@@ -12,7 +12,9 @@ Moved out of `CLAUDE.md` on 2026-11-13. Read before adding or changing any contr
   The hideout and the raid's HUD each say when the game should have the mouse (`wants_mouse`) and MouseGrab takes it. A new
   screen over the hideout must make `HideoutWorld.wants_mouse` false while it's up, or its pointer is taken away.
 - **Escape** closes what's open first. With nothing open: in the hideout the game menu (`scripts/game_menu.gd`: resume,
-  options, main menu, quit), in a raid the pause menu. Never the stash (owner), that's the inventory key.
+  options, main menu, quit), in a raid `scripts/pause_menu.gd` (quests, settings, controls, leave). Both are a `SideMenu` (the owner's pick): buttons
+  down the left, a page beside them. Never the stash (owner), that's the inventory key. A new setting goes in
+  `scripts/options_page.gd` and shows on every OPTIONS page. `tools/escape_menu_view.gd` takes screenshots.
 - **Tips** (`scripts/tips.gd`): a new control a new player wouldn't find by themselves gets a tip there, worded for keys and touch.
 - **Keybinds** (0.26, `scripts/keybinds.gd`): rebinding in OPTIONS, saved in the settings. Show keys with
   `Keybinds.name_of` / `cap`, never hard-coded letters. A new action whose default key a player may already use: give it

@@ -124,6 +124,7 @@ var _tabs: HBoxContainer
 var _inventory_tab: Button
 var _quests_tab: Button
 var _quest_page: QuestTracker
+var _quest_panel: PanelContainer
 var _info_box: Control
 
 
@@ -1871,9 +1872,18 @@ func _build() -> void:
 	_columns.add_theme_constant_override("separation", 10)
 	_columns.alignment = BoxContainer.ALIGNMENT_CENTER
 	root.add_child(_columns)
+	_quest_panel = PanelContainer.new()
+	_quest_panel.visible = false
+	skin_panel(_quest_panel)
+	root.add_child(_quest_panel)
+	var quest_box := UiKit.margin(_quest_panel, 16)
+	quest_box.add_child(UiKit.heading("QUESTS", 40))
+	var quest_scroll := ScrollContainer.new()
+	quest_scroll.custom_minimum_size = Vector2(880, 540)
+	quest_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	quest_box.add_child(quest_scroll)
 	_quest_page = QuestTracker.new()
-	_quest_page.visible = false
-	root.add_child(_quest_page)
+	UiKit.scroll_inset(quest_scroll).add_child(_quest_page)
 	var player_panel := _panel(_columns)
 	_player_box = player_panel.get_meta("box")
 	_carried_panel = _panel(_columns)
@@ -1950,10 +1960,10 @@ func _tab_button(text: String, quests: bool) -> Button:
 func show_quests(quests: bool) -> void:
 	if quests:
 		_cancel_drag()
-		_quest_page.refresh(null)
+		_quest_page.refresh()
 	_columns.visible = not quests
 	_info_box.visible = not quests
-	_quest_page.visible = quests
+	_quest_panel.visible = quests
 	_mark_tab(_inventory_tab, not quests)
 	_mark_tab(_quests_tab, quests)
 
@@ -1968,7 +1978,7 @@ func _mark_tab(button: Button, active: bool) -> void:
 
 
 func quests_shown() -> bool:
-	return _quest_page.visible
+	return _quest_panel.visible
 
 
 func _notification(what: int) -> void:

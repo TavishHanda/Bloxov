@@ -96,6 +96,16 @@ static func glow(color: Color, strength: float, center := Vector2(0.5, 0.5)) -> 
 	return r
 
 
+## What goes in a scrolling list: it keeps its rows clear of the scroll bar.
+static func scroll_inset(scroll: ScrollContainer) -> MarginContainer:
+	var inset := MarginContainer.new()
+	inset.add_theme_constant_override("margin_right", 14)
+	inset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inset.mouse_filter = Control.MOUSE_FILTER_PASS
+	scroll.add_child(inset)
+	return inset
+
+
 static func margin(parent: Control, m: int) -> VBoxContainer:
 	var margin := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:

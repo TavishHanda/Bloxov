@@ -13,17 +13,11 @@ extends CanvasLayer
 @onready var vignette: ColorRect = $Vignette
 @onready var damage_indicator: Control = $DamageIndicator
 @onready var debug_label: Label = $Debug
-@onready var menu: PanelContainer = $Menu
-@onready var play_button: Button = $Menu/Margin/VBox/PlayButton
-@onready var volume_slider: HSlider = $Menu/Margin/VBox/VolumeRow/Slider
-@onready var volume_value: Label = $Menu/Margin/VBox/VolumeRow/Value
-@onready var sensitivity_slider: HSlider = $Menu/Margin/VBox/SensitivityRow/Slider
-@onready var damage_numbers_toggle: CheckBox = $Menu/Margin/VBox/DamageNumbers
-@onready var lean_toggle: CheckBox = $Menu/Margin/VBox/LeanToggle
-@onready var sensitivity_value: Label = $Menu/Margin/VBox/SensitivityRow/Value
-@onready var menu_version: Label = $Menu/Margin/VBox/Version
 @onready var corner_version: Label = $VersionCorner
 
+## The Escape menu, and its button that plays on.
+var menu: PauseMenu
+var play_button: Button
 var loot_ui: LootUI
 var end_screen: RaidEndScreen
 var death_cause: DeathCause
@@ -45,8 +39,6 @@ var downed_hud: DownedHUD
 var spectator: Spectator
 ## On-screen controls for touch screens (0.29.9; hidden until the screen is touched, always on phones).
 var touch: TouchControls
-## The pause menu's touch settings (only shown with the touch controls on).
-var _touch_rows: Array[Control] = []
 
 var _indicator_time := 0.0
 ## Playing, as soon as we have the mouse (the raid just started, or Escape closed the inventory): no pause menu meanwhile.
@@ -60,21 +52,11 @@ var mouse_grab: MouseGrab
 ## second after Escape let it go, so one quick click used to do nothing (owner: PLAY felt unresponsive).
 var _capture_until := 0
 var _capture_retry_at := 0
-## LEAVE RAID (0.14.24, owner) under PLAY, and the "are you sure?" box that takes its place when pressed.
-var leave_button: Button
-var _keys_button: Button
-var _keys_page: VBoxContainer
-var _keys_wrap: MarginContainer
-var leave_confirm: VBoxContainer
-## Open quests and progress, beside the pause menu (0.17.1).
-var quest_tracker: QuestTracker
 ## Tips for new players (Tips).
 var tips: RaidTips
 ## Recording (0.31.12): the HUD is hidden (hide-HUD key or the pause menu), and the free camera.
 var hud_hidden := false
 var free_cam: FreeCam
-var _hide_button: Button
-var _cam_button: Button
 ## A short note that fades (what a recording key just did), and the free camera's status line.
 var _note: Label
 var _note_until := 0
@@ -99,55 +81,21 @@ func _ready() -> void:
 		set_process_unhandled_input(false)
 		return
 	var version := "v%s" % ProjectSettings.get_setting("application/config/version", "?")
-	menu_version.text = version
 	corner_version.text = version
 
 	GameSettings.load_settings()
-	volume_slider.value = GameSettings.volume * 100.0
-	sensitivity_slider.value = GameSettings.sensitivity * 100.0
-	_update_slider_labels()
-	volume_slider.value_changed.connect(_on_volume_changed)
-	sensitivity_slider.value_changed.connect(_on_sensitivity_changed)
-	damage_numbers_toggle.button_pressed = GameSettings.damage_numbers
-	damage_numbers_toggle.toggled.connect(GameSettings.set_damage_numbers)
-	lean_toggle.button_pressed = GameSettings.lean_toggle
-	lean_toggle.toggled.connect(GameSettings.set_lean_toggle)
-	# Tips for new players (0.24.0): off here or in OPTIONS.
-	var tips_toggle := lean_toggle.duplicate() as CheckBox
-	tips_toggle.name = "TipsToggle"
-	tips_toggle.text = "Show tips"
-	tips_toggle.button_pressed = Tips.on()
-	tips_toggle.toggled.connect(Tips.set_on)
-	lean_toggle.add_sibling(tips_toggle)
-	var bob_toggle := lean_toggle.duplicate() as CheckBox
-	bob_toggle.name = "ArmBobToggle"
-	bob_toggle.text = "Arm bob"
-	bob_toggle.button_pressed = GameSettings.arm_bob
-	bob_toggle.toggled.connect(GameSettings.set_arm_bob)
-	damage_numbers_toggle.add_sibling(bob_toggle)
-	if GameSettings.has_window():
-		var full_toggle := lean_toggle.duplicate() as CheckBox
-		full_toggle.name = "FullscreenToggle"
-		full_toggle.text = "Full screen (F11)"
-		full_toggle.button_pressed = GameSettings.fullscreen
-		full_toggle.toggled.connect(GameSettings.set_fullscreen)
-		full_toggle.add_to_group("fullscreen_toggle")
-		bob_toggle.add_sibling(full_toggle)
-	_build_graphics_row()
-	_build_mix_rows()
-	# On press, not release: resumes the moment you click.
-	play_button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
-	play_button.pressed.connect(_capture_mouse)
-	PauseMenuStyle.apply(menu)
-	_show_graphics()
-	_build_leave()
+	menu = PauseMenu.new()
+	play_button = menu.play_button
+	add_child(menu)
+	menu.resume_asked.connect(_capture_mouse)
+	menu.leave_asked.connect(raid.leave)
+	menu.hide_hud_asked.connect(func() -> void:
+		toggle_hud()
+		_capture_mouse())
+	menu.free_cam_asked.connect(func() -> void:
+		toggle_free_cam()
+		_capture_mouse())
 	_build_recording()
-	quest_tracker = QuestTracker.new()
-	add_child(quest_tracker)
-	menu.visibility_changed.connect(_show_quests)
-	menu.get_node("Margin/VBox").minimum_size_changed.connect(_fit_menu)
-	get_viewport().size_changed.connect(_fit_menu)
-	_fit_menu()
 
 	hotbar = HotbarHUD.new(player)
 	add_child(hotbar)
@@ -197,11 +145,8 @@ func _ready() -> void:
 	touch = TouchControls.new(player, self)
 	add_child(touch)
 	move_child(touch, loot_ui.get_index())   # (under the inventory and end screens)
-	_build_touch_rows()
-	# Keep the pause menu (and the quest tracker beside it) on top of everything.
-	move_child(menu, -1)
-	move_child(quest_tracker, -1)
-	_show_quests.call_deferred()
+	menu.touch_layout_asked.connect(touch.start_edit)
+	move_child(menu, -1)   # (on top of everything)
 
 	player.health.damaged.connect(_on_player_damaged)
 	player.gun.hit_confirmed.connect(_on_hit_confirmed)
@@ -239,8 +184,8 @@ func _input(event: InputEvent) -> void:
 		elif menu.visible:
 			# Escape in the pause menu closes it (0.17.5, owner: it did nothing, only a click got you out).
 			# LEAVE RAID's question goes back to the menu first.
-			if leave_confirm != null and leave_confirm.visible:
-				cancel_leave()
+			if menu.leave_confirm.visible:
+				menu.cancel_leave()
 			elif OS.has_feature("web"):
 				# A browser never gives the mouse back on an Escape press, only on another key or a click: hide the menu
 				# and say so (still paused offline until then).
@@ -286,7 +231,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	# Clicking anywhere outside the menu panel also resumes.
+	# (the Escape menu takes the clicks on it; the rest resume)
 	if (menu.visible or resume_pending) and Keybinds.is_click(event):
 		_capture_mouse()
 	elif event is InputEventKey and event.pressed and not event.echo:
@@ -318,18 +263,8 @@ func _process(delta: float) -> void:
 	_resume_hint.visible = resume_pending and mouse_grab.hint_due
 	TouchInput.screen_free = captured and not other_screen_open and not player.controls_locked() and not touch.editing
 	menu.visible = not captured and not other_screen_open and not player.controls_locked() and not resume_pending and not touch.editing
-	for row in _touch_rows:
-		row.visible = TouchInput.active
-	# (the keyboard list and hold-or-tap lean are for keys: the touch rows take their place)
-	lean_toggle.visible = not TouchInput.active
-	var controls := menu.get_node("Margin/VBox/Controls") as Label
-	controls.visible = not TouchInput.active
-	if menu.visible and controls.visible:
-		controls.text = controls_text()
-	if not menu.visible:
-		cancel_leave()
-		_close_keys()
-	_keys_button.visible = not TouchInput.active
+	if menu.visible:
+		menu.refresh(timer_hud.text(), timer_hud.seconds_left() <= 60, Network.main.in_online_raid())
 	if not resume_pending:
 		_resume_from_menu = false
 	get_tree().paused = ((menu.visible or _resume_from_menu or touch.editing) and not Network.main.in_online_raid()) \
@@ -378,81 +313,6 @@ func _process(delta: float) -> void:
 ## so it's easy on a touch screen).
 ## The sound mix (0.20.7): MIX next to Volume opens a slider each for effects, voices, ambience and menus (hidden
 ## until asked for, so the menu stays short on phones).
-func _build_mix_rows() -> void:
-	var box := menu.get_node("Margin/VBox")
-	var volume_row := box.get_node("VolumeRow")
-	var at := volume_row.get_index()
-	var rows: Array[Node] = []
-	for key: String in GameSettings.mix:
-		var row := volume_row.duplicate() as HBoxContainer
-		row.name = "Mix_" + key
-		(row.get_node("Label") as Label).text = "  " + GameSettings.MIX_NAMES[key]
-		var slider := row.get_node("Slider") as HSlider
-		var value := row.get_node("Value") as Label
-		slider.value = GameSettings.mix[key] * 100.0
-		value.text = "%d%%" % roundi(slider.value)
-		slider.value_changed.connect(func(v: float) -> void:
-			GameSettings.set_mix(key, v / 100.0)
-			value.text = "%d%%" % roundi(v))
-		row.visible = false
-		at += 1
-		box.add_child(row)
-		box.move_child(row, at)
-		rows.append(row)
-	var toggle := Button.new()
-	toggle.name = "MixButton"
-	toggle.text = "MIX"
-	toggle.focus_mode = Control.FOCUS_NONE
-	toggle.custom_minimum_size = Vector2(64, 0)
-	LootUI.style_button(toggle, 18)
-	toggle.pressed.connect(func() -> void:
-		for row in rows:
-			row.visible = not row.visible)
-	volume_row.add_child(toggle)
-
-
-func _build_graphics_row() -> void:
-	var box := menu.get_node("Margin/VBox")
-	var row := HBoxContainer.new()
-	row.name = "GraphicsRow"
-	row.add_theme_constant_override("separation", 12)
-	var title := Label.new()
-	title.name = "Label"
-	title.text = "Graphics"
-	title.custom_minimum_size = Vector2(130, 0)
-	row.add_child(title)
-	var buttons := HBoxContainer.new()
-	buttons.name = "Buttons"
-	buttons.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	buttons.add_theme_constant_override("separation", 8)
-	row.add_child(buttons)
-	box.add_child(row)
-	box.move_child(row, box.get_node("SensitivityRow").get_index() + 1)
-
-
-## (Re)makes the graphics buttons, the current setting in hazard yellow.
-func _show_graphics() -> void:
-	var row := menu.get_node("Margin/VBox/GraphicsRow")
-	var title: Label = row.get_node("Label")
-	HudStyle.style_label(title, 20, HudStyle.INK_DIM)
-	title.add_theme_font_override("font", HudStyle.spaced_font(20))
-	var buttons := row.get_node("Buttons")
-	for old in buttons.get_children():
-		buttons.remove_child(old)
-		old.queue_free()
-	for quality in GameSettings.GRAPHICS_NAMES.size():
-		var button := Button.new()
-		button.name = GameSettings.GRAPHICS_NAMES[quality]
-		button.text = GameSettings.GRAPHICS_NAMES[quality].to_upper()
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.custom_minimum_size = Vector2(0, 40)
-		LootUI.style_button(button, 20, HudStyle.HAZARD if quality == GameSettings.graphics else HudStyle.FACE)
-		button.pressed.connect(func() -> void:
-			GameSettings.set_graphics(quality)
-			_show_graphics())
-		buttons.add_child(button)
-
-
 ## Hide HUD / free camera (0.31.12).
 func toggle_hud() -> void:
 	hud_hidden = not hud_hidden
@@ -518,38 +378,13 @@ func _update_recording() -> void:
 			parts.append("TIME STOPPED")
 		_cam_status.text = "  ·  ".join(parts)
 	if menu.visible:
-		_hide_button.text = "SHOW HUD" if hud_hidden else "HIDE HUD"
-		_cam_button.text = "CAMERA BACK" if free_cam.active else "FREE CAMERA"
-		_cam_button.visible = FreeCam.allowed() and (free_cam.active or not player.controls_locked())
+		menu.hide_button.text = "SHOW HUD" if hud_hidden else "HIDE HUD"
+		menu.cam_button.text = "CAMERA BACK" if free_cam.active else "FREE CAMERA"
+		menu.cam_button.visible = FreeCam.allowed() and (free_cam.active or not player.controls_locked())
 
 
-## The pause menu's recording row (touch screens have no F1 / F2), and the note and status lines.
+## The note and status lines of the recording tools.
 func _build_recording() -> void:
-	var box := play_button.get_parent()
-	var row := HBoxContainer.new()
-	row.name = "RecordingRow"
-	row.add_theme_constant_override("separation", 12)
-	_hide_button = Button.new()
-	_hide_button.name = "HideHudButton"
-	_cam_button = Button.new()
-	_cam_button.name = "FreeCamButton"
-	for button: Button in [_hide_button, _cam_button]:
-		button.custom_minimum_size = Vector2(0, 44)
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.focus_mode = Control.FOCUS_NONE
-		LootUI.style_button(button, 22)
-		row.add_child(button)
-	_hide_button.text = "HIDE HUD"
-	_cam_button.text = "FREE CAMERA"
-	_hide_button.pressed.connect(func() -> void:
-		toggle_hud()
-		_capture_mouse())
-	_cam_button.pressed.connect(func() -> void:
-		toggle_free_cam()
-		_capture_mouse())
-	box.add_child(row)
-	box.move_child(row, leave_confirm.get_index() + 1)
-
 	_note = Label.new()
 	_note.name = "RecordingNote"
 	_cam_status = Label.new()
@@ -576,118 +411,12 @@ func _build_recording() -> void:
 	HudStyle.style_label(_cam_status, 18, HudStyle.INK_DIM)
 
 
-func _build_leave() -> void:
-	var box := play_button.get_parent()
-	leave_button = Button.new()
-	leave_button.name = "LeaveButton"
-	leave_button.text = "LEAVE RAID"
-	leave_button.custom_minimum_size = Vector2(0, 52)
-	leave_button.focus_mode = Control.FOCUS_NONE
-	LootUI.style_button(leave_button, 30)
-	leave_button.pressed.connect(ask_leave)
-	box.add_child(leave_button)
-	box.move_child(leave_button, play_button.get_index() + 1)
-
-	leave_confirm = VBoxContainer.new()
-	leave_confirm.name = "LeaveConfirm"
-	leave_confirm.add_theme_constant_override("separation", 10)
-	leave_confirm.visible = false
-	var question := Label.new()
-	question.text = "Leave the raid? It counts as dying: everything you carried is lost (your secure pocket comes home)."
-	question.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	question.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	HudStyle.style_label(question, 20)
-	leave_confirm.add_child(question)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	leave_confirm.add_child(row)
-	for entry in [["STAY", HudStyle.FACE, cancel_leave], ["LEAVE", HudStyle.BLOOD, confirm_leave]]:
-		var button := Button.new()
-		button.name = entry[0].capitalize()
-		button.text = entry[0]
-		button.custom_minimum_size = Vector2(0, 52)
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.focus_mode = Control.FOCUS_NONE
-		LootUI.style_button(button, 30, entry[1])
-		button.pressed.connect(entry[2])
-		row.add_child(button)
-	box.add_child(leave_confirm)
-	box.move_child(leave_confirm, leave_button.get_index() + 1)
-	_build_keys_page(box)
-
-
 ## The practice raid (Training): the pause menu leaves it without losing anything, and it starts on one click instead
 ## of in the pause menu.
 func start_training() -> void:
-	leave_button.text = "LEAVE TRAINING"
-	(leave_confirm.get_child(0) as Label).text = "Leave the practice raid? You can play it again from OPTIONS, REPLAY TUTORIAL."
+	menu.set_training()
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not TouchInput.active:
 		resume_pending = true
-
-
-## CONTROLS in the pause menu (keys can be changed mid-raid, same editor as OPTIONS): swaps the menu's rows for the key list
-## and a BACK button. Not with touch controls (they have their own layout).
-func _build_keys_page(box: Container) -> void:
-	_keys_button = Button.new()
-	_keys_button.name = "KeysButton"
-	_keys_button.text = "CONTROLS"
-	_keys_button.custom_minimum_size = Vector2(0, 52)
-	_keys_button.focus_mode = Control.FOCUS_NONE
-	LootUI.style_button(_keys_button, 30)
-	_keys_button.pressed.connect(_open_keys)
-	box.add_child(_keys_button)
-	box.move_child(_keys_button, leave_confirm.get_index() + 1)
-	_keys_page = VBoxContainer.new()
-	_keys_page.name = "KeysPage"
-	_keys_page.add_theme_constant_override("separation", 10)
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 380)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	var body := VBoxContainer.new()
-	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 10)
-	scroll.add_child(body)
-	_keys_page.add_child(scroll)
-	var back := Button.new()
-	back.name = "KeysBack"
-	back.text = "BACK"
-	back.custom_minimum_size = Vector2(0, 52)
-	back.focus_mode = Control.FOCUS_NONE
-	LootUI.style_button(back, 30)
-	back.pressed.connect(_close_keys)
-	_keys_page.add_child(back)
-	var margin := MarginContainer.new()
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 24)
-	margin.add_child(_keys_page)
-	menu.add_child(margin)
-	margin.visible = false
-	_keys_wrap = margin
-	OptionsPage.build_keys(body)
-
-
-func _open_keys() -> void:
-	cancel_leave()
-	menu.get_node("Margin").visible = false
-	_keys_wrap.visible = true
-
-
-func _close_keys() -> void:
-	if _keys_wrap == null or not _keys_wrap.visible:
-		return
-	_keys_wrap.visible = false
-	menu.get_node("Margin").visible = true
-
-
-func _fit_menu() -> void:
-	PauseMenuStyle.fit(menu)
-
-
-## The quest tracker shows (freshly filled) with the pause menu.
-func _show_quests() -> void:
-	quest_tracker.visible = menu.visible and not RaidMap.training
-	if quest_tracker.visible:
-		quest_tracker.refresh(menu)
 
 
 ## Small phone screens shrink the whole HUD (it's laid out for a 720-high screen): the hotbar, health and ammo grow
@@ -703,74 +432,6 @@ func _scale_for_phone() -> void:
 		elif element == ammo_hud:
 			corner.x = element.size.x
 		element.pivot_offset = corner
-
-
-## The pause menu's touch settings, under the other checkboxes: aim while FIRE is held, the lean buttons, and
-## TOUCH LAYOUT (move, resize and hide the buttons). Only shown while the touch controls are on.
-func _build_touch_rows() -> void:
-	var auto_ads := lean_toggle.duplicate() as CheckBox
-	auto_ads.name = "TouchAutoAim"
-	auto_ads.text = "Aim while holding FIRE (touch)"
-	auto_ads.button_pressed = TouchInput.auto_ads
-	auto_ads.toggled.connect(func(on: bool) -> void:
-		TouchInput.auto_ads = on
-		GameSettings.save())
-	var anchor: Control = menu.get_node("Margin/VBox/TipsToggle")
-	anchor.add_sibling(auto_ads)
-	var lean_row := HBoxContainer.new()
-	lean_row.name = "TouchLean"
-	lean_row.add_theme_constant_override("separation", 8)
-	var lean_label := Label.new()
-	lean_label.text = "Lean buttons"
-	HudStyle.style_label(lean_label, 20, HudStyle.INK_DIM)
-	lean_row.add_child(lean_label)
-	var lean_buttons: Array[Button] = []
-	for i in 3:
-		var button := Button.new()
-		button.text = ["OFF", "NEAR COVER", "ALWAYS"][i]
-		button.toggle_mode = true
-		button.focus_mode = Control.FOCUS_NONE
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		LootUI.style_button(button, 18)
-		lean_buttons.append(button)
-		lean_row.add_child(button)
-	var show_lean := func() -> void:
-		for i in 3:
-			lean_buttons[i].set_pressed_no_signal(int(TouchInput.lean) == i)
-	for i in 3:
-		lean_buttons[i].pressed.connect(func() -> void:
-			TouchInput.lean = i as TouchInput.Lean
-			GameSettings.save()
-			show_lean.call())
-	show_lean.call()
-	auto_ads.add_sibling(lean_row)
-	var layout_button := Button.new()
-	layout_button.name = "TouchLayout"
-	layout_button.text = "TOUCH LAYOUT"
-	layout_button.focus_mode = Control.FOCUS_NONE
-	LootUI.style_button(layout_button, 20)
-	layout_button.pressed.connect(touch.start_edit)
-	lean_row.add_sibling(layout_button)
-	_touch_rows = [auto_ads, lean_row, layout_button]
-	for row in _touch_rows:
-		row.visible = false
-
-
-## LEAVE RAID pressed: ask first, in case it was a misclick.
-func ask_leave() -> void:
-	leave_button.visible = false
-	leave_confirm.visible = true
-
-
-func cancel_leave() -> void:
-	if leave_confirm != null and leave_confirm.visible:
-		leave_confirm.visible = false
-		leave_button.visible = true
-
-
-func confirm_leave() -> void:
-	cancel_leave()
-	raid.leave()
 
 
 func _capture_mouse() -> void:
@@ -794,21 +455,6 @@ func _retry_capture(captured: bool) -> void:
 	elif now >= _capture_retry_at:
 		_capture_retry_at = now + 150
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-
-
-func _on_volume_changed(value: float) -> void:
-	GameSettings.set_volume(value / 100.0)
-	_update_slider_labels()
-
-
-func _on_sensitivity_changed(value: float) -> void:
-	GameSettings.set_sensitivity(value / 100.0)
-	_update_slider_labels()
-
-
-func _update_slider_labels() -> void:
-	volume_value.text = "%d%%" % roundi(volume_slider.value)
-	sensitivity_value.text = "%.2fx" % (sensitivity_slider.value / 100.0)
 
 
 ## Kills get no special marker on purpose (like Tarkov): you see the body drop, or hear the kill sound.
@@ -895,20 +541,3 @@ func _update_debug(delta: float) -> void:
 		_worst_frame = 0.0
 		_shown_update_gap = _worst_update_gap
 		_worst_update_gap = 0
-
-
-## The pause menu's list of controls, with the player's own keys (0.40.4: it was written out with the default keys, so
-## it was wrong after rebinding in OPTIONS).
-static func controls_text() -> String:
-	var k := func(action: String) -> String:
-		return {"Left mouse": "Click", "Right mouse": "Right-click"}.get(Keybinds.key_of(action), Keybinds.key_of(action))
-	var moves: Array = ["move_forward", "move_left", "move_back", "move_right"].map(k)
-	# ("WASD", but "Up/Left/Down/Right")
-	var move := ("" if moves.all(func(key: String) -> bool: return key.length() == 1) else "/").join(moves)
-	var line1 := "%s move · Mouse look · %s shoot · %s aim · %s reload · %s knife" % [
-		move, k.call("shoot"), k.call("aim"), k.call("reload"), k.call("melee")]
-	var line2 := "%s sprint · %s jump · %s crouch · %s prone · %s/%s lean · %s search/loot · %s backpack" % [
-		k.call("sprint"), k.call("jump"), k.call("crouch"), k.call("prone"), k.call("lean_left"), k.call("lean_right"),
-		k.call("interact"), k.call("inventory")]
-	var line3 := "%s heal · %s map · %s extracts · %s ping · Esc menu" % [k.call("heal"), k.call("map"), k.call("extracts"), k.call("ping")]
-	return "\n".join([line1, line2, line3, "Find loot, then get to an open extract (green beam) before the timer runs out."])
