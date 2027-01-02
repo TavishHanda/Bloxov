@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Brings a pool to the newest released server without ending anyone's raid: update.sh [pool] [--restart]
-# A timer runs it every few minutes; it does nothing unless CI has moved the image's "live" tag. --restart (once a night)
+# A timer runs it every minute; it does nothing unless CI has moved the image's "live" tag. --restart (once a night)
 # goes round even with nothing new: a fresh start a day, as Heroku did (the anti-cheat's "twice in a day" counts on it).
 #
-# One game server at a time: it is asked to empty itself (its players in the hideout go to the others, its raids play
-# out), then starts again on the new version. If the new one doesn't come up, the rest stay on the old version and this
-# stops with an error.
+# One game server at a time, the emptiest first: after a new net version nobody with the new game can come online until
+# one server has it, so that mustn't wait for a raid while another server stands empty. Each is asked to empty itself (its
+# players in the hideout go to the others, its raids play out), then starts again on the new version. If the new one
+# doesn't come up, the rest stay on the old version and this stops with an error.
 pool=pc; restart=""
 for a in "$@"; do case "$a" in --restart) restart=1;; *) pool="$a";; esac; done
 . "$(dirname "$(readlink -f "$0")")/lib.sh" "$pool"
@@ -36,7 +37,21 @@ dc up -d --no-build api door
 
 seat_line() { admin servers 2> /dev/null | grep "^$1 " || true; }
 field() { sed -n "s/.* $2=\([^ ]*\).*/\1/p" <<< "$1"; }
-for i in $stale; do
+# The next one to do: one that isn't running, then the one with the fewest raids, then the fewest players (as of now: each
+# restart moves people). One the API doesn't know counts as empty.
+next_seat() {
+  local all i line raids online
+  all=$(admin servers 2> /dev/null || true)
+  for i in $stale; do
+    line=$(grep "^$i " <<< "$all" || true)
+    raids=$(field "$line" raids); online=$(field "$line" online)
+    grep -qx "game$i" <<< "$running" || { raids=-1; online=0; }
+    echo "${raids%%/*} ${online:-0} $i" | sed 's/^ /0 /'
+  done | sort -n -k1,1 -k2,2 -k3,3 | head -1 | cut -d' ' -f3
+}
+while [ -n "${stale// /}" ]; do
+  i=$(next_seat)
+  stale=" $stale "; stale="${stale/ $i / }"
   before=$(seat_line "$i")
   if [ -n "$before" ] && grep -qx "game$i" <<< "$running"; then
     admin drain "$i" > /dev/null
