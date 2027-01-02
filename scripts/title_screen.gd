@@ -109,6 +109,7 @@ var _poster: CenterContainer
 var _page: PanelContainer
 var _page_title: Label
 var _page_body: VBoxContainer
+var _page_scroll: ScrollContainer
 var _play_button: Button
 ## DISCORD, small in the top right corner (Community.shown says who gets it).
 var _discord: Button
@@ -446,7 +447,8 @@ func _build_ui() -> void:
 	_page_body = VBoxContainer.new()
 	_page_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_page_body.add_theme_constant_override("separation", 14)
-	scroll.add_child(_page_body)
+	_page_scroll = scroll
+	UiKit.scroll_inset(scroll).add_child(_page_body)
 
 
 func _button(text: String, on_press: Callable, size := 26, color := BUTTON_FACE, into: Node = null) -> Button:
@@ -469,7 +471,7 @@ func _show_page(id: String) -> void:
 	_poster.visible = id == ""   # (the page sits where the name and buttons were)
 	for child in _page_body.get_children():
 		child.queue_free()
-	(_page_body.get_parent() as ScrollContainer).scroll_vertical = 0   # (not where the last page was left)
+	_page_scroll.scroll_vertical = 0   # (not where the last page was left)
 	match id:
 		"options":
 			_page_title.text = "OPTIONS"

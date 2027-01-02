@@ -2496,7 +2496,7 @@ func _section_loot_ui() -> void:
 	loot_ui.open_for(null)
 	_check(loot_ui._tabs.visible and loot_ui._columns.visible and not loot_ui.quests_shown(), "the inventory opens on its INVENTORY tab")
 	loot_ui._quests_tab.pressed.emit()
-	_check(loot_ui.quests_shown() and not loot_ui._columns.visible and loot_ui._quest_page._list.get_child_count() > 1,
+	_check(loot_ui.quests_shown() and not loot_ui._columns.visible and loot_ui._quest_page.get_child_count() > 1,
 		"the QUESTS tab lists your quests")
 	loot_ui.close()
 	loot_ui.open_for(null)
@@ -4352,10 +4352,8 @@ func _section_hideout_world() -> void:
 		"the RECORD tab shows your record")
 	var no_picture := []   # (0.41.42: every quest's card has a picture that's really there)
 	for id: String in Quests.LIST.keys() + Quests.DAILY.keys():
-		var what := RecordScreen.picture_of(Quests.entry(id))
-		var there: bool = {"map": ResourceLoader.exists(what[1]), "face": ResourceLoader.exists(RecordScreen.FACES % what[1]),
-			"boss": ResourceLoader.exists(RecordScreen.BOSSES % what[1]), "item": ItemDB.ITEMS.has(what[1])}[what[0]]
-		if not there:
+		var photo := RecordScreen.picture_of(Quests.entry(id))
+		if not ResourceLoader.exists(RecordScreen.PHOTOS % photo) or (photo == "extract" and not Quests.entry(id)["kind"] in ["extract", "streak"]):
 			no_picture.append(id)
 	_check(no_picture.is_empty() and menu_node.record.find_children("Job_*", "", true, false).size() == Quests.open_quests().size(),
 		"every open quest has a card on it, and every quest a picture (%s)" % [no_picture])
@@ -5730,13 +5728,11 @@ func _section_hideout() -> void:
 	root.add_child(tracker)
 	Quests.raid_started()
 	Quests.record_kill("sniper", "ak")
-	var no_menu := Control.new()
-	tracker.refresh(no_menu)
-	no_menu.free()
+	tracker.refresh()
 	var tracker_text := ""
 	for label in tracker.find_children("*", "Label", true, false):
 		tracker_text += (label as Label).text + "\n"
-	_check(tracker_text.contains("OVERWATCH") and tracker_text.contains("Kill 2 snipers, then extract. +1 when you extract.") and not tracker_text.contains("ZEROING IN"),
+	_check(tracker_text.contains("Overwatch") and tracker_text.contains("+1 when you extract.") and not tracker_text.contains("Zeroing In"),
 		"the quest tracker lists the open quests and this raid's kills (%s)" % tracker_text.replace("\n", " | "))
 	Quests.raid_started()
 	tracker.free()
@@ -6135,7 +6131,7 @@ func _section_tutorial() -> void:
 	var options_button: Button = world.menu.find_child("OptionsButton", true, false)
 	options_button.pressed.emit()
 	await process_frame
-	var rows: Node = world.menu._options_scroll.get_child(0)
+	var rows: Node = world.menu._options_scroll.get_child(0).get_child(0)
 	_check(world.menu.options_window.visible and rows.get_child_count() >= 7, "OPTIONS in the hideout menu shows the settings (%d rows)" % rows.get_child_count())
 	var replay_button: Button = rows.find_child("ReplayTutorial", true, false)
 	replay_button.pressed.emit()
@@ -6504,7 +6500,9 @@ func _section_tips() -> void:
 	player.health.current = 30
 	tips._process(0.1)
 	var on_before := tips.showing()
-	var toggle := main.get_node("HUD").menu.get_node("Margin/VBox/TipsToggle") as CheckBox
+	var raid_menu: PauseMenu = main.get_node("HUD").menu
+	raid_menu.show_page("settings")
+	var toggle := raid_menu.find_child("ShowTips", true, false) as CheckButton
 	toggle.button_pressed = false
 	toggle.toggled.emit(false)
 	tips._process(0.1)
@@ -6810,21 +6808,22 @@ func _section_settings() -> void:
 	_check(AudioServer.is_bus_mute(0), "volume 0 mutes audio")
 	GameSettings.set_volume(0.5)
 	_check(not AudioServer.is_bus_mute(0) and AudioServer.get_bus_volume_db(0) < 0.0, "volume 50% lowers audio")
-	# The sound mix (0.20.7): a slider per bus under MIX, saved; 0 mutes just that bus.
-	var vbox := main.get_node("HUD/Menu/Margin/VBox")
-	_check(GameSettings.mix.keys().all(func(key: String) -> bool: return vbox.get_node_or_null("Mix_" + key) != null)
-		and vbox.get_node_or_null("VolumeRow/MixButton") != null, "MIX opens a slider for effects, voices, ambience and menus")
-	(vbox.get_node("Mix_ambience/Slider") as HSlider).value = 0.0
+	# The sound mix (0.20.7): a slider per bus in the Escape menu's SETTINGS, saved; 0 mutes just that bus.
+	var raid_menu: PauseMenu = main.get_node("HUD").menu
+	raid_menu.show_page("settings")
+	_check(GameSettings.mix.keys().all(func(key: String) -> bool: return raid_menu.find_child("Mix_" + key, true, false) != null)
+		and raid_menu.find_child("Volume", true, false) != null, "the raid's SETTINGS has the volume and a slider for effects, voices, ambience, menus and music")
+	var ambience_slider := raid_menu.find_child("Mix_ambience", true, false).get_node("Slider") as HSlider
+	ambience_slider.value = 0.0
 	var amb := AudioServer.get_bus_index(Ambience.BUS)
 	_check(amb >= 0 and AudioServer.is_bus_mute(amb) and not AudioServer.is_bus_mute(AudioServer.get_bus_index(Hearing.WORLD_BUS)),
 		"ambience at 0 mutes only the ambience")
-	(vbox.get_node("Mix_ambience/Slider") as HSlider).value = 100.0
+	ambience_slider.value = 1.0
 	_check(not AudioServer.is_bus_mute(amb) and GameSettings.mix["ambience"] == 1.0, "...and back up")
 	# Graphics (0.19): LOW drops the sun's shadows, draws 3D at a lower scale and switches buildings to their far mesh
 	# sooner; HIGH puts it all back. Three buttons in the pause menu. (In browsers the render scale stays 1, 0.20.20.)
 	var sun := main.get_node("Sun") as DirectionalLight3D
-	var buttons := main.get_node("HUD/Menu/Margin/VBox/GraphicsRow/Buttons")
-	_check(buttons.get_child_count() == 3, "the pause menu has LOW / MEDIUM / HIGH graphics buttons")
+	_check(raid_menu.find_child("Graphics", true, false).find_children("*", "Button", true, false).size() == 3, "the pause menu has LOW / MEDIUM / HIGH graphics buttons")
 	GameSettings.set_graphics(GameSettings.LOW)
 	_check(not sun.shadow_enabled and root.scaling_3d_scale < 1.0 and FarView.distance() < FarView.FROM,
 		"LOW graphics: no sun shadows, lower render scale, far meshes sooner")
@@ -7141,16 +7140,16 @@ func _section_backup() -> void:
 	var body := VBoxContainer.new()
 	root.add_child(body)
 	OptionsPage.build(body)
-	_check(body.get_node_or_null("BackupRow/SaveBackup") != null and body.get_node_or_null("BackupRow/LoadBackup") != null
+	_check(body.find_child("SaveBackup", true, false) != null and body.find_child("LoadBackup", true, false) != null
 		and body.get_node_or_null("BackupConfirm/Yes") != null, "OPTIONS has save backup buttons")
 	# (0.41.25) PRIVACY and CREDITS are there too: web players skip the main screen.
 	var privacy := body.get_node("PrivacyText") as Label
 	var credits := body.get_node("CreditsText") as Label
-	(body.get_node("AboutRow/Privacy") as Button).pressed.emit()
+	(body.find_child("Privacy", true, false) as Button).pressed.emit()
 	_check(privacy.visible and not credits.visible and privacy.text.contains("DELETE PvP ACCOUNT"), "OPTIONS: PRIVACY opens")
-	(body.get_node("AboutRow/Credits") as Button).pressed.emit()
+	(body.find_child("Credits", true, false) as Button).pressed.emit()
 	_check(credits.visible and not privacy.visible, "OPTIONS: CREDITS opens in its place")
-	(body.get_node("AboutRow/Credits") as Button).pressed.emit()
+	(body.find_child("Credits", true, false) as Button).pressed.emit()
 	_check(not credits.visible, "OPTIONS: pressing it again closes it")
 	body.queue_free()
 
@@ -7187,13 +7186,10 @@ func _section_keybinds() -> void:
 	press.pressed = true
 	press.shift_pressed = true
 	_check(press.is_action_pressed("interact"), "G works as use, even with Shift held (sprinting)")
-	_check("G search/loot" in (load("res://scripts/hud.gd") as Script).call("controls_text"),
-		"the pause menu's controls list shows the rebound key (G search/loot, 0.40.4)")
-	_check(LootUI.raid_hint().contains("Tab/G close"), "so does the inventory's hint line (%s)" % LootUI.raid_hint())
+	_check(LootUI.raid_hint().contains("Tab/G close"), "the inventory's hint line shows the rebound key (%s)" % LootUI.raid_hint())
 	var up_key := InputEventKey.new()
 	up_key.physical_keycode = KEY_UP
 	Keybinds.bind("move_forward", up_key)
-	_check("Up/A/S/D move" in (load("res://scripts/hud.gd") as Script).call("controls_text"), "arrow keys aren't run together in that list")
 	var aim_was := PromptHUD.cancel_key()
 	var x_key := InputEventKey.new()
 	x_key.physical_keycode = KEY_X
@@ -7240,8 +7236,8 @@ func _section_keybinds() -> void:
 	var body := VBoxContainer.new()
 	root.add_child(body)
 	OptionsPage.build(body)
-	var button := body.get_node_or_null("Key_heal/Bind") as Button
-	_check(button != null and button.text == "H" and body.get_node_or_null("KeysHeading/ResetKeys") != null,
+	var button := body.find_child("Key_heal", true, false).get_node("Bind") as Button
+	_check(button != null and button.text == "H" and body.find_child("ResetKeys", true, false) != null,
 		"OPTIONS lists the controls with their keys and RESET KEYS")
 	if button != null:
 		button.pressed.emit()
@@ -7257,7 +7253,7 @@ func _section_keybinds() -> void:
 		cancel.pressed = true
 		root.push_input(cancel)
 		_check(Keybinds.name_of("heal") == "J" and button.text == "J", "Escape cancels without changing it")
-		(body.get_node("KeysHeading/ResetKeys") as Button).pressed.emit()
+		(body.find_child("ResetKeys", true, false) as Button).pressed.emit()
 		_check(Keybinds.name_of("heal") == "H" and button.text == "H", "RESET KEYS puts the defaults back")
 	body.queue_free()
 	Keybinds.reset_all()
@@ -11586,17 +11582,16 @@ func _section_leave_raid() -> void:
 	var hud = raid_scene.get_node("HUD")
 	var leaver: Player = raid_scene.get_node("Player")
 	var leave_raid: Raid = raid_scene.get_node("Raid")
-	_check(hud.leave_button.get_index() == hud.play_button.get_index() + 1 and hud.leave_button.visible and not hud.leave_confirm.visible,
-		"the pause menu has LEAVE RAID under PLAY")
-	hud.leave_button.pressed.emit()
-	_check(not hud.leave_button.visible and hud.leave_confirm.visible and leave_raid.result == "", "LEAVE RAID asks first")
+	_check(hud.menu.leave_button.visible and not hud.menu.leave_confirm.visible, "the pause menu has LEAVE RAID")
+	hud.menu.leave_button.pressed.emit()
+	_check(not hud.menu.leave_button.visible and hud.menu.leave_confirm.visible and leave_raid.result == "", "LEAVE RAID asks first")
 	var confirm_buttons := {}
-	for button: Button in hud.leave_confirm.find_children("*", "Button", true, false):
+	for button: Button in hud.menu.leave_confirm.find_children("*", "Button", true, false):
 		confirm_buttons[button.text] = button
 	confirm_buttons["STAY"].pressed.emit()
-	_check(hud.leave_button.visible and not hud.leave_confirm.visible and leave_raid.result == "" and not leaver.is_dead, "STAY keeps you in the raid")
+	_check(hud.menu.leave_button.visible and not hud.menu.leave_confirm.visible and leave_raid.result == "" and not leaver.is_dead, "STAY keeps you in the raid")
 	var deaths: int = Profile.stats["deaths"]
-	hud.ask_leave()
+	hud.menu.ask_leave()
 	confirm_buttons["LEAVE"].pressed.emit()
 	_check(leave_raid.result == "left" and leaver.is_dead and Profile.stats["deaths"] == deaths + 1, "LEAVE counts as dying")
 	_check(hud.end_screen.visible and hud.end_screen.summary()["stamp"] == "LEFT THE RAID", "the end screen says you left (%s)" % hud.end_screen.summary()["stamp"])
@@ -15347,28 +15342,34 @@ func _section_hud() -> void:
 	await create_timer(Effects.DAMAGE_NUMBER_LIFE + 0.2).timeout
 	_check(get_nodes_in_group(Effects.WORLD_LABELS).filter(func(n: Node) -> bool: return n.get_meta("label_kind", "") == "damage").is_empty(),
 		"damage numbers disappear on their own")
-	# Pause menu (0.8.14): the controls list is re-flowed to fit, with every control still in it.
-	var listed := "WASD move · Mouse look · Click shoot · Right-click aim · R reload\nQ/E lean · F search/loot\nFind loot, then extract."
-	var flowed := PauseMenuStyle.reflow(listed, HudStyle.font(20), 20, 200.0)
-	var kept := true
-	for item in ["WASD move", "Right-click aim", "R reload", "Q/E lean", "F search/loot", "Find loot, then extract."]:
-		kept = kept and flowed.contains(item)
-	_check(kept and flowed.count("\n") >= 3, "the pause menu's controls list re-flows without losing a control")
 	# Timer (0.8.7): the timer reads the raid clock. Map (0.10.2): M opens and closes it, it shows the open extracts.
 	var hud_node := main.get_node("HUD")
 	var old_time := raid.time_left
 	raid.time_left = 75.2
 	_check(hud_node.timer_hud.text() == "01:16", "the raid timer shows 01:16 (%s)" % hud_node.timer_hud.text())
 	raid.time_left = old_time
-	# The pause menu never gets taller than the screen: with MIX open its rows scroll, every slider in the same look.
-	var pause: PanelContainer = hud_node.menu
-	var mix_button: Button = pause.get_node("Margin/VBox/VolumeRow/MixButton")
-	mix_button.pressed.emit()
-	PauseMenuStyle.fit(pause)
-	_check(pause.get_combined_minimum_size().y <= pause.get_viewport_rect().size.y, "the pause menu fits the screen with MIX open (%d px)" % pause.get_combined_minimum_size().y)
-	_check(GameSettings.mix.keys().all(func(key: String) -> bool:
-		return pause.get_node("Margin/VBox/Mix_%s/Slider" % key).has_theme_stylebox_override("slider")), "every MIX slider has the menu's look")
-	mix_button.pressed.emit()
+	# The Escape menu (a side panel since 2027-01-02) fits the screen on every page, LEAVE RAID's question up too; opening
+	# it shows the quests, and CONTROLS has the keys (or, with touch on, the touch settings).
+	var pause: PauseMenu = hud_node.menu
+	pause.visible = false
+	pause.visible = true
+	_check(pause.page == "quests" and pause.find_child("QuestTracker", true, false) != null, "the Escape menu opens on the quests")
+	pause.ask_leave()
+	await _frames(2)
+	for page_id: String in ["quests", "settings", "controls"]:
+		pause.show_page(page_id)
+		await _frames(2)
+		var screen_rect := pause.get_viewport_rect()
+		for panel: Control in [pause.get_node("Rail"), pause.get_node("Page")]:
+			_check(screen_rect.encloses(panel.get_global_rect()), "the Escape menu's %s fits the screen on %s (%s)" % [panel.name, page_id, panel.get_global_rect()])
+	_check(pause.find_child("Key_heal", true, false) != null, "CONTROLS has the keys")
+	var touch_was := TouchInput.active
+	TouchInput.active = true
+	pause.show_page("controls")
+	_check(pause.find_child("TouchLayout", true, false) != null and pause.find_child("TouchAutoAim", true, false) != null, "with touch on, CONTROLS has the touch settings")
+	TouchInput.active = touch_was
+	pause.visible = false
+	_check(pause.page == "" and not pause.leave_confirm.visible, "closing it takes back the question and the keys page")
 	# The kill feed (0.18.9, owner): your kills show up in it, the oldest lines drop off, and they fade away.
 	var feed: KillFeedHUD = hud_node.kill_feed
 	feed._lines.clear()   # (earlier sections shot a scav or two)

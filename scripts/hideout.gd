@@ -1957,8 +1957,8 @@ func _build_options_window() -> void:
 	options_window.name = "Options"
 	LootUI.skin_panel(options_window)
 	options_window.set_anchors_preset(Control.PRESET_CENTER)
-	options_window.custom_minimum_size = Vector2(760, 560)
-	options_window.position = Vector2(-380, -260)
+	options_window.custom_minimum_size = Vector2(960, 600)
+	options_window.position = Vector2(-480, -280)
 	options_window.visible = false
 	add_child(options_window)
 	var margin := MarginContainer.new()
@@ -1997,7 +1997,7 @@ func open_options() -> void:
 	var body := VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 14)
-	scroll.add_child(body)
+	UiKit.scroll_inset(scroll).add_child(body)
 	OptionsPage.build(body, func() -> void:
 		close_options()
 		replay_tutorial.emit())

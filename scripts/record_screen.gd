@@ -7,15 +7,28 @@ extends Control
 
 const SIDE_WIDTH := 300.0
 const FACES := "res://assets/textures/faces/%s.png"
-const BOSSES := "res://assets/textures/war_table/%s.png"
 ## A daily quest's group, by its tier: what the tag says and its colour (the war table's danger colours).
 const TIER_NAMES := ["EASY", "MEDIUM", "HARD"]
 const TIER_COLORS := [Color("8fd14f"), Color("f4a030"), Color("e2503c")]
-## What stands for a quest on its card: a boss's picture, the gun for an ammo, the thing for a kind of kill or item.
-const BOSS_PICTURES := {"boss": "bon", "boss_raijin": "raijin", "boss_ace": "ace", "boss_orbit": "orbit", "boss_volt": "volt", "any_boss": "bon"}
-const AMMO_PICTURES := {"pistol_ammo": "pistol", "smg_ammo": "smg", "rifle_ammo": "ak", "shells": "shotgun", "sniper_ammo": "sniper"}
-const TAG_PICTURES := {"quiet": "suppressor", "far": "scope_4x", "grenade": "grenade"}
-const KIND_PICTURES := {"kind:attachment": "red_dot", "kind:weapon": "ak", "kind:armor,helmet": "armor_light"}
+## A quest's photo (tools/gen_quest_pictures.gd takes them), by what it asks for: who to kill (with what), what to hand in,
+## where to go. `picture_of` looks in this order: ammo or weapon, tag, target, item, place
+## (a quest with several places goes by the last one).
+const PHOTOS := "res://assets/textures/quests/%s.jpg"
+const PICTURES := {
+	"pistol_ammo": "pistol", "smg_ammo": "smg", "rifle_ammo": "rifle", "shells": "shotgun", "shotgun": "shotgun", "sniper_ammo": "sniper_rifle",
+	"quiet": "quiet", "far": "far", "grenade": "grenade",
+	"scav": "scav", "raider": "raider", "sniper": "sniper", "ai": "crowd", "boss": "bon", "boss_raijin": "raijin", "boss_volt": "volt", "any_boss": "ace",
+	"kind:attachment": "attachments", "kind:armor,helmet": "armor", "kind:weapon": "guns", "bandage": "bandages", "gunpowder": "powder",
+	"med_supplies": "med_parts", "fuel_can": "fuel", "scrap": "scrap", "battery": "batteries", "cash": "cash", "intel_novarra": "reports",
+	"intel_exion": "orders", "dog_tag": "dog_tags",
+	"Highway": "highway", "Monorail": "monorail", "FlumeOut": "flume", "SubBay": "pilot_boat",
+	"Pharmacy": "pharmacy", "Bank": "bank", "BankVault": "bank_vault", "Bunker": "bunker", "TownHall": "town_hall", "Motel": "motel",
+	"School": "school", "Farmhouse": "farm", "TrainStation": "train",
+	"Lighthouse": "lighthouse", "Impound": "impound", "Hold": "hold", "LabWing": "lab", "SickBay": "sick_bay", "ShipBridge": "ship_bridge",
+	"LabArmory": "lab_armory", "LabDock": "moon_pool",
+	"Arcade": "arcade", "SkyWheel": "sky_wheel", "Haunted": "haunted", "LiftHill": "lift_hill", "Costumes": "works", "TowerTop": "drop_tower",
+	"CountRoom": "count_room",
+}
 
 var hideout: Node
 var _side: VBoxContainer
@@ -48,15 +61,10 @@ func _init(menu: Node) -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	jobs_box.add_child(scroll)
-	var inset := MarginContainer.new()   # (room for the scroll bar)
-	inset.add_theme_constant_override("margin_right", 14)
-	inset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	inset.mouse_filter = Control.MOUSE_FILTER_PASS
-	scroll.add_child(inset)
 	_jobs = VBoxContainer.new()
 	_jobs.add_theme_constant_override("separation", 8)
 	_jobs.mouse_filter = Control.MOUSE_FILTER_PASS
-	inset.add_child(_jobs)
+	UiKit.scroll_inset(scroll).add_child(_jobs)
 
 
 func open() -> void:
@@ -183,7 +191,7 @@ func _daily_card(id: String) -> Control:
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override("separation", 0)
 	card.add_child(rows)
-	var top := _picture_box(quest, Vector2(0, 108), color)
+	var top := _picture_box(quest, Vector2(0, 108))
 	rows.add_child(top)
 	var tag := UiKit.tag("DONE" if done else TIER_NAMES[tier], color)
 	tag.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -243,7 +251,7 @@ func _job_card(id: String) -> Control:
 	row.add_theme_constant_override("separation", 0)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(row)
-	row.add_child(_picture_box(quest, Vector2(104, 0), HudStyle.BRASS if Quests.is_job(id) else HudStyle.FACE_HI))
+	row.add_child(_picture_box(quest, Vector2(136, 0)))
 	var words := UiKit.margin(row, 8)
 	words.add_theme_constant_override("separation", 3)
 	(words.get_parent() as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -262,8 +270,41 @@ func _job_card(id: String) -> Control:
 	return card
 
 
+## A quest's card in the raid's Escape menu: who it's from, and what this raid adds once you're out.
+static func raid_card(id: String) -> Control:
+	var quest := Quests.entry(id)
+	var card := PanelContainer.new()
+	card.name = "Quest_" + id
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.custom_minimum_size = Vector2(200, 126)
+	card.mouse_filter = Control.MOUSE_FILTER_PASS   # (a finger on a card still scrolls the list)
+	card.add_theme_stylebox_override("panel", UiKit.box(UiKit.PANEL_DARK, Color.BLACK, 2, 4, 0))
+	var row := _row(card, 0)
+	row.add_child(_picture_box(quest, Vector2(136, 0)))
+	var words := UiKit.margin(row, 8)
+	words.add_theme_constant_override("separation", 3)
+	(words.get_parent() as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var title := _row(words, 6)
+	var called := UiKit.note(quest["name"], HudStyle.INK)
+	called.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiKit.two_lines(called)
+	title.add_child(called)
+	var from := "TODAY" if Quests.DAILY.has(id) else "INSIDE JOB" if Quests.is_inside_job(id) else Traders.title(quest["trader"]).to_upper()
+	var who := UiKit.note(from, HudStyle.BRASS)
+	who.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	title.add_child(who)
+	var about := UiKit.note(str(quest["text"]) + (" (At the trader.)" if quest["kind"] == "hand_in" else ""), HudStyle.INK_DIM, true)
+	about.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	words.add_child(about)
+	var pending := Quests.this_raid(id)
+	if pending > 0:
+		words.add_child(UiKit.note("+%d when you extract." % pending, HudStyle.EXTRACT))
+	_progress_line(words, id, int(quest["count"]), false)
+	return card
+
+
 # --- Pieces -----------------------------------------------------------------------------------------------------
-func _row(parent: Control, gap: int) -> HBoxContainer:
+static func _row(parent: Control, gap: int) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", gap)
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -272,7 +313,7 @@ func _row(parent: Control, gap: int) -> HBoxContainer:
 
 
 ## How far you are: a bar and "2/5".
-func _progress_line(parent: Control, id: String, count: int, done: bool) -> void:
+static func _progress_line(parent: Control, id: String, count: int, done: bool) -> void:
 	var have := count if done else mini(Quests.progress(id), count)
 	var row := _row(parent, 8)
 	var bar := UiKit.bar(float(have) / maxi(count, 1), HudStyle.EXTRACT if done else HudStyle.BRASS, 12.0)
@@ -282,7 +323,7 @@ func _progress_line(parent: Control, id: String, count: int, done: bool) -> void
 	row.add_child(UiKit.note("%d/%d" % [have, count], HudStyle.EXTRACT if done else HudStyle.INK))
 
 
-func _pay(parent: Control, id: String, done: bool) -> void:
+static func _pay(parent: Control, id: String, done: bool) -> void:
 	var row := _row(parent, 8)
 	var quest := Quests.entry(id)
 	if not done and int(quest["reward"]) == 0 and quest.has("items"):   # (paid in things, not money)
@@ -307,75 +348,29 @@ func _face(id: String, size: Vector2) -> Control:
 	return frame
 
 
-## The picture that stands for a quest, on a dark box with a glow: a map's photo fills the box, the rest sits in it.
-func _picture_box(quest: Dictionary, size: Vector2, color: Color) -> PanelContainer:
+## A quest's photo filling a dark box.
+static func _picture_box(quest: Dictionary, size: Vector2) -> PanelContainer:
 	var box := PanelContainer.new()
 	box.custom_minimum_size = size
 	box.clip_contents = true
 	box.mouse_filter = Control.MOUSE_FILTER_PASS
 	box.add_theme_stylebox_override("panel", UiKit.box(HudStyle.DEEP, Color.BLACK))
-	var what := picture_of(quest)
-	if what[0] == "map":
-		var photo := UiKit.picture(load(what[1]), Vector2.ZERO)
-		photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		box.add_child(photo)
-		return box
-	box.add_child(UiKit.glow(color, 0.45))
-	var texture: Texture2D
-	match what[0]:
-		"face", "boss":
-			var bust := AtlasTexture.new()
-			bust.atlas = load((FACES if what[0] == "face" else BOSSES) % what[1])
-			bust.region = Rect2(20, 6, 160, 128) if what[0] == "face" else Rect2(18, 0, 156, 118)
-			if size.x > 0.0:   # (a narrow box: head and shoulders fill it)
-				var tall := UiKit.picture(bust, Vector2.ZERO)
-				bust.region = Rect2(44, 6, 112, 128) if what[0] == "face" else Rect2(46, 0, 104, 118)
-				tall.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-				box.add_child(tall)
-				return box
-			texture = bust
-		_:
-			texture = ItemIcons.get_icon(what[1])
-	var inset := MarginContainer.new()
-	inset.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for side in ["left", "right", "top", "bottom"]:
-		inset.add_theme_constant_override("margin_" + side, 10 if what[0] == "item" else 0)
-	inset.add_child(UiKit.picture(texture, Vector2(0, 80)))
-	box.add_child(inset)
+	var photo := UiKit.picture(load(PHOTOS % picture_of(quest)), Vector2.ZERO)
+	photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	box.add_child(photo)
 	return box
 
 
-## [what kind of picture, which one] for a quest: ["boss", "volt"], ["face", "raider"], ["item", "ak"], ["map", path].
-static func picture_of(quest: Dictionary) -> Array:
-	if quest.has("spots"):
-		return ["map", LoadingScreen.MAP_SCREENS.get(RaidMap.MAPS[quest["map"]][1], [LoadingScreen.PICTURE])[0]]
-	var target := str(quest.get("target", ""))
-	match str(quest["kind"]):
-		"kill":
-			if BOSS_PICTURES.has(target):
-				return ["boss", BOSS_PICTURES[target]]
-			if quest.has("weapon"):
-				return ["item", quest["weapon"]]
-			if quest.has("ammo"):
-				return ["item", AMMO_PICTURES[quest["ammo"]]]
-			if quest.has("tag"):
-				return ["item", TAG_PICTURES[quest["tag"]]]
-			return ["face", target if target in ["scav", "sniper"] else "raider"]
-		"hand_in":
-			return ["item", KIND_PICTURES.get(quest["item"], quest["item"])]
-		"extract":
-			if quest.has("min_value"):
-				return ["item", "cash"]
-	return ["map", _photo_of(str(quest["text"]))]
-
-
-## The loading picture of the map a quest's words name (Frontlines when they name none).
-static func _photo_of(text: String) -> String:
-	for map: String in LoadingScreen.MAP_SCREENS:
-		var screen: Array = LoadingScreen.MAP_SCREENS[map]
-		if text.contains("on Riptide" if screen[1] == "Riptide" else "at the park"):
-			return screen[0]
-	return LoadingScreen.PICTURE
+## Which photo a quest shows. One with nothing of its own in PICTURES gets the helicopter: getting out.
+static func picture_of(quest: Dictionary) -> String:
+	if quest.has("min_value"):
+		return "haul"
+	for what: String in ["ammo", "weapon", "tag", "target", "item", "place", "at"]:
+		if quest.has(what):
+			var wanted: Variant = quest[what].back() if quest[what] is Array else quest[what]
+			if PICTURES.has(wanted):
+				return PICTURES[wanted]
+	return "extract"
 
 
 ## A trader's quests for their next level that you haven't done, and their current job.
