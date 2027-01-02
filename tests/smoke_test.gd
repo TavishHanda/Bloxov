@@ -20,7 +20,7 @@ const SECTIONS: Array[String] = [
 	"shoot", "reload", "ads", "arms", "accuracy", "recoil", "ttk", "scav_shoots", "knife", "scav_hit", "hit_answers", "senses", "spotting", "close_range", "lost_close", "fog_sight", "crest", "melee", "spawn_budget", "zones", "sniper", "boss", "volt", "shelter", "teamwork", "pathing", "ai_vault", "patrol", "ai_lod", "scav_looting", "cover", "ai_reload", "ai_grenades", "boss_styles", "ai_bodies", "lean", "hurt", "raiders", "pmc_ai", "pmc_plan", "pmc_apart", "pmc_leave", "pmc_fights_ai", "pmc_breakoff", "pmc_ears", "pmc_routes", "pmc_players", "jiggle", "ai_cleanup", "ai_stares", "hud", "touch", "free_cam", "own_shadow", "comfort", "pings",
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "map_holes", "through_walls", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "browser_start", "slow_browser", "tutorial", "tips", "training", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
-	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "pvp_body", "server_ring", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "stat_bars", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
+	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "pvp_body", "server_ring", "spectate", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "stat_bars", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
 	"sound", "sound_polish", "netlock", "mapmodels", "web_packs", "web_engine", "visit_steps", "draw_calls", "raid_prep",
 ]
 ## Sections that build on what an earlier one left behind. Running one also runs these (recursively).
@@ -191,6 +191,7 @@ func _reset() -> void:
 		player.health.heal(player.health.max_health)
 		gun._bloom = 0.0
 		gun._flinch_spread = 0.0
+	RaidMap.scene_path = ""   # (a raid on another map leaves that map set for the sections after it)
 	# (0.43.0: every section plays in the same raid, and they had grown past its 10 minutes: it ended before the extract checks)
 	var raid := main.get_node_or_null("Raid") if main != null and is_instance_valid(main) else null
 	if raid != null and raid.result == "":
@@ -8820,6 +8821,164 @@ func _section_server_ring() -> void:
 	for n: Network in [s1, s2]:
 		n.multiplayer.multiplayer_peer.close()
 	for n: Network in [s1, s2, a, b, c, d, e]:
+		n.get_parent().queue_free()
+
+
+func _section_spectate() -> void:
+	# The dev spectator (2027-01-02, NetWatch + RaidCamera): only an account the database marks may watch, whatever the game
+	# asks for; it finds raids on the host's other servers; it isn't in the raid (no place, no body, nobody hears of it)
+	# but gets all that happens there; and the raid scene puts the player away and flies a camera instead.
+	var s1 := _net_peer("WatchOne")
+	var s2 := _net_peer("WatchTwo")
+	var one := FakeStash.new()
+	var two := FakeStash.new()
+	two.share(one)
+	var servers := [s1, s2]
+	for i in 2:
+		servers[i].start_server(19111 + i)
+		servers[i].use_stash([one, two][i])
+		servers[i].accounts.boot = "watch%d" % (i + 1)
+		[one, two][i].token = "test secret"
+		servers[i].use_ring(ServerRing.make(servers[i], [one, two][i], i + 1))
+		servers[i].matchmaker.queue_countdown = 0.5
+		servers[i].matchmaker.bot_maps.clear()
+	var said := []
+	var join := func(who: String, seat: int, action: String) -> Network:
+		var c := _net_peer("Watch" + who + action)
+		c.seat_urls = {1: "localhost:19111", 2: "localhost:19112"}
+		c.account_result.connect(func(act: String, ok: bool, data: Dictionary) -> void: said.append([act, ok, data]))
+		c.go_online("localhost:%d" % (19110 + seat), who)
+		c.account(action, {"username": "watch_" + who.to_lower(), "password": "long password 1"})
+		await _until(func() -> bool: return c.signed_in(), 5.0)
+		return c
+	var a: Network = await join.call("Anna", 2, "sign_up")
+	var b: Network = await join.call("Bert", 2, "sign_up")
+	var dev: Network = await join.call("Dev", 1, "sign_up")
+	_check(dev.signed_in() and not dev.can_spectate, "a new account can't spectate")
+	a.set_queued(true)
+	b.set_queued(true)
+	await _until(func() -> bool: return a.in_raid and b.in_raid, 8.0)
+	var id: int = s2.matchmaker.raids.keys()[0]
+	var a_id: int = a.multiplayer.get_unique_id()
+	a.send_state([Vector3(3, 0.1, -10), 1.0, 0.2, 0.0, 0])
+	b.send_state([Vector3(-3, 0.1, -10), 1.0, 0.2, 0.0, 0])
+
+	# A game changed to think it may: the server says no, on either server.
+	var lists := []
+	dev.spectate_list.connect(func(raids: Array) -> void: lists.append(raids))
+	dev.can_spectate = true
+	dev.ask_raids()
+	dev.watch_raid(2, id)
+	await _until(func() -> bool: return false, 0.5)
+	_check(lists.is_empty() and not dev.in_raid and s1.watch.by_peer.is_empty() and s2.watch.by_peer.is_empty() and s1.matchmaker.players.size() == 1,
+		"an account that may not spectate gets no list and no raid, whatever its game asks")
+	var forged: Network = await join.call("Forger", 2, "sign_up")
+	forged.can_spectate = true
+	forged.watch_raid(2, id)
+	await _until(func() -> bool: return false, 0.3)
+	_check(not forged.in_raid and s2.watch.by_peer.is_empty(), "...on the raid's own server too")
+	forged.go_offline()
+
+	# Marked in the database (admin.js spectator): it counts from the next sign-in.
+	dev.go_offline()
+	await _until(func() -> bool: return s1.matchmaker.players.is_empty(), 5.0)
+	one.accounts["watch_dev"]["spectator"] = true
+	dev = await join.call("Dev", 1, "sign_in")
+	dev.spectate_list.connect(func(raids: Array) -> void: lists.append(raids))
+	_check(dev.can_spectate, "the marked account may spectate")
+	await _until(func() -> bool: return not (s1.ring.others[0]["status"].get("watch", []) as Array).is_empty(), 5.0)
+	dev.ask_raids()
+	await _until(func() -> bool: return not lists.is_empty(), 5.0)
+	_check(lists.size() == 1 and lists[0].size() == 1 and lists[0][0]["seat"] == 2 and lists[0][0]["id"] == id and lists[0][0]["players"] == ["Anna", "Bert"],
+		"the list has the raid on the other server, and who's in it (%s)" % [lists])
+	var feed := []
+	dev.kill_feed.connect(func(killer: String, victim: String, _m: bool, _o: bool) -> void: feed.append([killer, victim]))
+	var fired := []
+	dev.player_fired.connect(func(peer: int, _f: Vector3, _e: Vector3, weapon: String, _s: bool) -> void: fired.append([peer, weapon]))
+	dev.watch_raid(2, id)
+	await _until(func() -> bool: return dev.in_raid, 8.0)
+	var dev_id: int = dev.multiplayer.get_unique_id()
+	_check(dev.in_raid and dev.spectating and s2.watch.has(dev_id) and dev.names.values() == ["Anna", "Bert"], "WATCH takes them to that server and into the raid")
+	await _until(func() -> bool: return false, 0.3)
+	_check(dev.states.is_empty(), "nothing is sent before their game has the raid loaded")
+	a.send_gun_parts("ak", {})
+	await _until(func() -> bool: return false, 0.2)
+
+	# The raid scene, as their game loads it.
+	var was := Network.main
+	Network.main = dev
+	var profile_was := JSON.stringify(Profile.loadout)
+	var view := SubViewport.new()
+	view.own_world_3d = true
+	root.add_child(view)
+	var scene := (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	view.add_child(scene)
+	await _until(func() -> bool: return scene.get_node_or_null("RaidCamera") != null and scene.get_node("NetRaid").remotes.size() == 2, 8.0)
+	var cam := scene.get_node_or_null("RaidCamera") as RaidCamera
+	_check(cam != null and not scene.get_node("HUD").visible and not scene.get_node("Player").visible and not scene.get_node("Player").is_in_group("player")
+		and view.get_camera_3d() == cam.camera and JSON.stringify(Profile.loadout) == profile_was, "the raid loads with no player or HUD, nothing of theirs at risk, and the camera on")
+	_check(dev.remote_parts.get(a_id, []) == ["ak", {}], "what the players held already comes along")
+	await _frames(5)
+	_check(cam.view == RaidCamera.View.BEHIND and cam.target != null and cam.players().size() == 2, "it starts behind the first player")
+	var first := cam.target
+	cam.step_player(1)
+	_check(cam.target != first, "next player")
+	cam.step_player(-1)
+	_check(cam.target == first, "previous player")
+	cam.set_view(RaidCamera.View.EYES)
+	await _frames(3)
+	_check(not cam.target.model.visible and cam.camera.global_position.distance_to(cam.target.global_position + Vector3.UP * 1.6) < 0.2, "first person looks out of their eyes (%s, %s)" % [cam.target.model.visible, cam.camera.global_position - cam.target.global_position])
+	cam.set_view(RaidCamera.View.ROUND)
+	cam.look_by(0.0, 2.0)
+	await _frames(60)
+	_check(cam.target.model.visible and cam.camera.global_position.distance_to(cam.target.global_position) < 5.0, "orbit turns round them, their body back")
+	cam.set_view(RaidCamera.View.FREE)
+	cam.camera.global_position = cam.target.global_position + Vector3(0, 1.2, 8)
+	cam.look_by(0.0, -cam.yaw)
+	cam.look_by(-cam.pitch, 0.0)
+	await _frames(60)
+	cam.toggle_lock()
+	_check(cam.view == RaidCamera.View.FREE and cam.locked_on != null, "the free camera locks on to whoever is in the picture")
+	cam.hud_hidden = true
+	await _frames(2)
+	_check(not cam._names.visible and not cam._timer.visible and not cam._status.visible and not cam._help.visible and not cam._feed.visible, "hide HUD leaves nothing on the screen")
+
+	# Not in the raid.
+	var world: RaidWorld = s2._worlds[id]
+	dev.send_state([Vector3(0, 0.1, 0), 0.0, 0.0, 0.0, 0])
+	dev.send_shot(Vector3(3, 1.5, -5), PackedVector3Array([Vector3(0, 0, -1)]), "ak")
+	dev.set_queued(true)
+	a._shot.rpc_id(1, Vector3(3, 1.5, -10), PackedVector3Array([Vector3(0, 1, 0)]), "pistol", 0.0)
+	await _until(func() -> bool: return false, 0.5)
+	_check(s2.matchmaker.raids[id]["players"].size() == 2 and not s2._player_states.has(dev_id) and not world.proxies.has(dev_id)
+		and a.states.size() == 1 and b.states.size() == 1 and not a.names.has(dev_id) and a.player_count() == 2,
+		"the spectator takes no place, has no body the AI or a shot could find, and the players hear nothing of it")
+	_check(not s2.matchmaker.party_of(dev_id)["queued"], "and can't queue meanwhile")
+	_check(dev.states.size() == 2 and s2._seen.get(dev_id, 0.0) > 0.0, "they see everyone, and say which update they have")
+	s2._tell_kill_feed(id, a_id, b.multiplayer.get_unique_id())
+	await _until(func() -> bool: return not feed.is_empty())
+	_check(feed == [["Anna", "Bert"]], "they get the kill feed, with real names (%s)" % [feed])
+
+	# Everyone leaves: it's over for the spectator too.
+	var over := []
+	dev.watch_ended.connect(func() -> void: over.append(true))
+	cam._leaving = true   # (not out of the test's own scene)
+	a.leave_raid()
+	b.leave_raid()
+	await _until(func() -> bool: return not over.is_empty(), 5.0)
+	_check(over.size() == 1 and s2.watch.by_peer.is_empty() and not dev.in_raid and dev.spectating, "the raid closing ends it, and a scene still loading can't become a raid of their own")
+	dev.leave_raid()
+	_check(not dev.spectating, "back in the hideout it's forgotten")
+	view.queue_free()
+	await _frames(2)
+	Network.main = was
+	for n: Network in [a, b, dev]:
+		n.go_offline()
+	await _until(func() -> bool: return s2.matchmaker.players.is_empty(), 5.0)
+	for n: Network in servers:
+		n.multiplayer.multiplayer_peer.close()
+		n.get_parent().queue_free()
+	for n: Network in [a, b, dev, forged]:
 		n.get_parent().queue_free()
 
 

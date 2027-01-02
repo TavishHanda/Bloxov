@@ -256,15 +256,10 @@ func _can_watch(body: RemotePlayer) -> bool:
 func update_camera(delta := 0.0) -> void:
 	if camera == null or watching == null:
 		return
-	var flags: int = watching.shown[4]
-	var eye := 1.6
-	if flags & (Hitbox.FLAG_DOWNED | Hitbox.FLAG_PRONE):
-		eye = 0.5
-	elif flags & Hitbox.FLAG_CROUCH:
-		eye = 1.1
 	if first_person:
-		_look_out(eye, delta)
+		_look_out(_eye_height(), delta)
 		return
+	var eye := _eye_height()
 	_leave_eyes()
 	var head := watching.global_position + Vector3(0, eye, 0)
 	var pitch := clampf(float(watching.shown[2]), -0.6, 0.6)
@@ -275,6 +270,26 @@ func update_camera(delta := 0.0) -> void:
 	if not hit.is_empty():
 		spot = hit.position + (head - hit.position).normalized() * 0.25
 	camera.global_transform = Transform3D(Basis.looking_at(head + forward * 3.0 - spot), spot)
+
+
+func _eye_height() -> float:
+	var flags: int = watching.shown[4]
+	if flags & (Hitbox.FLAG_DOWNED | Hitbox.FLAG_PRONE):
+		return 0.5
+	return 1.1 if flags & Hitbox.FLAG_CROUCH else 1.6
+
+
+## First person on a camera of somebody else's (the dev spectator, RaidCamera), whatever view was picked here.
+func look_from(body: RemotePlayer, delta: float) -> void:
+	watching = body
+	_look_out(_eye_height(), delta)
+	_dot.visible = false
+
+
+## Out of their eyes again.
+func look_away() -> void:
+	_leave_eyes()
+	watching = null
 
 
 ## Through their eyes: the camera at their head, tipped with their lean, their body hidden and their gun held up.

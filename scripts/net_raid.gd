@@ -117,7 +117,10 @@ func _ready() -> void:
 	Network.main.put_back.connect(func(pos: Vector3) -> void:
 		player.global_position = pos
 		player.velocity = Vector3.ZERO)
-	_send_kit.call_deferred()
+	if Network.main.spectating:
+		Network.main.watch_ready.call_deferred()
+	else:
+		_send_kit.call_deferred()
 	# Containers' contents come from the server when opened (the rolls made on this machine don't count).
 	for box in RaidScope.nodes(self, &"loot_containers"):
 		(box as LootContainer).grid.clear()
@@ -135,7 +138,7 @@ func _process(delta: float) -> void:
 	if _label == null:
 		return
 	_quiet_left -= minf(delta, 0.05)   # (the first frame after loading can be seconds long)
-	if Network.main.in_online_raid():
+	if Network.main.in_online_raid() and not Network.main.spectating:
 		_send_left -= delta
 		if _send_left <= 0.0:
 			_send_left = maxf(_send_left + 1.0 / Network.SEND_RATE, 0.0)   # (0.41.28: keeps the leftover, or 60 FPS sends 15 a second, not 20)
@@ -149,6 +152,9 @@ func _process(delta: float) -> void:
 	if Network.main.enemies_msec != _last_enemies_msec:
 		_last_enemies_msec = Network.main.enemies_msec
 		sync_enemies(Network.main.enemies)
+	if Network.main.spectating:
+		_label.visible = false
+		return
 	_update_open_container()
 	var colour := Color(1, 1, 1, 0.6)
 	_message_left -= delta
@@ -206,7 +212,7 @@ func sync_remotes(states: Dictionary) -> void:
 			remote.peer_id = peer
 			remote.name = "Remote%d" % peer
 			remote.player_name = Network.main.names.get(peer, "")
-			remote.teammate = Network.main.teammates.has(peer)
+			remote.teammate = Network.main.teammates.has(peer) or Network.main.spectating   # (a spectator sees everyone's name)
 			# Their character in its skin (0.39: every PMC is one of the six), swapped in before it's ready.
 			var who := Characters.character_of_look(String(Network.main.looks.get(peer, "")), Operators.SLOTS.size())
 			PlayableModels.replace(remote, who[0], who[1])
@@ -367,7 +373,7 @@ func on_ground_item(id: String, pos: Vector3, yaw: float, data: Array) -> void:
 	if item != null and not item.is_queued_for_deletion():
 		item.update(data)
 		var hud := get_parent().get_node_or_null("HUD")
-		if hud != null:
+		if hud != null and hud.loot_ui != null:
 			hud.loot_ui.ground.redraw()
 		return
 	var stack := GridInventory.data_stack(data)

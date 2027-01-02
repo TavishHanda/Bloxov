@@ -37,7 +37,7 @@ func entries() -> Array:
 	var now := Time.get_ticks_msec() / 1000.0
 	for node in RaidScope.nodes(self, Effects.WORLD_LABELS):
 		var spot := node as Node3D
-		if spot == null or not spot.is_inside_tree() or camera.is_position_behind(spot.global_position):
+		if spot == null or not spot.is_inside_tree() or not spot.visible or camera.is_position_behind(spot.global_position):
 			continue
 		result.append({"kind": spot.get_meta("label_kind", "name"), "text": String(spot.get_meta("label_text", "")),
 			"critical": spot.get_meta("label_critical", false), "downed": spot.get_meta("label_downed", false), "age": now - float(spot.get_meta("label_born", now)),

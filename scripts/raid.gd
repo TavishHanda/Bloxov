@@ -37,6 +37,9 @@ var _save_left := 0.0
 func _ready() -> void:
 	# Online, the server runs the clock (you may join a raid that's already going).
 	time_left = Network.main.raid_time_left if Network.main.in_online_raid() else raid_time
+	if Network.main.spectating:   # (the dev spectator: we only watch, so nothing here is ours to play, count or save)
+		add_sibling.call_deferred(RaidCamera.new(self))
+		return
 	player.health.died.connect(_on_player_died)
 	Quests.raid_started(RaidMap.map_index())
 	if RaidMap.training:   # (nothing in the practice raid counts or is saved: Training)
@@ -185,7 +188,7 @@ func get_extracts() -> Array[ExtractZone]:
 func _process(delta: float) -> void:
 	# (the clock keeps running after you're out: a spectator still sees the raid's time)
 	time_left = maxf(time_left - delta, 0.0)
-	if result != "":
+	if result != "" or Network.main.spectating:
 		return
 	if _solo:
 		_save_left -= delta
