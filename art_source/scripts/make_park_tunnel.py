@@ -95,6 +95,7 @@ SIGNS = [
     ("u", 80, 146, -1, "works"), ("u", 80, 160, -1, "works"), ("u", 70, 172, 1, "exit"), ("u", 70, 172, -1, "winches"),
     ("u", 64, 165, 1, "control"), ("v", 170, 55, 1, "control"), ("u", 50, 162, -1, "control"), ("v", 152, 36, 1, "exit"),
     ("u", 42, 134, 1, "exit"), ("v", 148, 71, -1, "pumps"),
+    ("v", 168, 104, -1, "count"),
 ]
 
 
@@ -110,6 +111,8 @@ def _board(m, axis, at, mid, side, key):
                     continue
                 y = o["y1"] + 0.1
     assert y is not None, (axis, at, mid)
+    if key == "count":                           # (over the vault door's collar)
+        y += 0.5
     k = S.set_sign("works_" + key)
     w = SIGN_SIZE[k][0] + 0.4
     if axis == "u":

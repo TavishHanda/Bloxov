@@ -58,7 +58,9 @@ edit the item database, then re-run the script (don't edit this file by hand).
 | Frag Grenade (`grenade`) | Throwable | Uncommon | 1×1 | 3 | $3,000 |  | Pull, throw, take cover. Goes off 3 seconds after it leaves your hand. |
 | Bank Vault Key (`bank_vault_key`) | Key | Rare | 1×1 | 1 | $3,500 | opens BankVaultDoor | Opens the vault in the bank. |
 | Impound Key (`impound_key`) | Key | Rare | 1×1 | 1 | $3,500 | opens ImpoundDoor | Opens the impound room in Harbor Tower, off the harbourmaster's office. |
+| Count Room Key (`count_room_key`) | Key | Rare | 1×1 | 1 | $3,500 | opens CountRoomDoor | Opens the Count Room in The Works, under the park, where the day's takings were counted. |
 | Bunker Key (`bunker_key`) | Key | Epic | 1×1 | 1 | $6,000 | opens BunkerDoor | Opens the bunker under the town hall. Bon keeps one on him. |
+| Lab Armory Key (`armory_key`) | Key | Epic | 1×1 | 1 | $6,000 | opens ArmoryDoor | Opens the armory in Site Zero, past the airlock by the bow stairs. Ace and Orbit sometimes carry one. |
 | Bolts (`bolts`) | Valuable | Common | 1×1 | 10 | $120 |  | A handful of nuts and bolts. Small, but always needed. |
 | Canned Beans (`beans`) | Valuable | Common | 1×1 | 1 | $150 |  | Somebody's lunch. Traders pay for food out here. |
 | Wires (`wires`) | Valuable | Common | 1×1 | 1 | $180 |  | Copper wire stripped from a wall. Useful for fixing things. |
@@ -327,6 +329,8 @@ so a gun store's lockers are mostly guns. Places not listed roll the plain table
 | SickBay | Med Parts 25, Bandage 45, Medkit 25, Painkillers 25, Trauma Kit 6 |
 | Clinic | Med Parts 20, Bandage 40, Medkit 25, Painkillers 30, Trauma Kit 6 |
 | Impound | Hound 10, Wasp 8, Mauler 8, Lancer 3, Rifle Rounds 20, SMG Rounds 10, Shotgun Shells 10, Suppressor 3, Extended Mag 4, Cash Bundle 15, Gold Watch 8, rare valuable 10, epic valuable 6, Viper 1, Hornet 1, Brawler 1 |
+| CountRoom | Cash Bundle 25, Gold Bar 14, Gold Watch 12, Diamond Ring 8, rare valuable 8, epic valuable 10, legendary valuable 4 |
+| LabArmory | Heavy Armor 8, Combat Helmet 8, Viper 2, Hornet 2, Brawler 2, Hound 8, Frag Grenade 8, Suppressor 4, Extended Mag 4, Exion Orders 6, Trauma Kit 6, Rifle Rounds 12, Military Chip 4, epic valuable 6 |
 | Galley | Energy Drink 15, Canned Beans 30, Water Bottle 30, Ration Pack 10 |
 | EngineRoom | Bolts 15, Wires 10, Fuel Can 12 |
 | Workshop | Bolts 15, Wires 10, Powder Tin 6, Impound Key 1 |
