@@ -13163,6 +13163,28 @@ func _check_near_cover() -> void:
 	shooter._cover_hold_left = 5.0
 	await _frames(60)
 	_check(shooter._cover_phase != Scav.Cover.HOLDING, "seen where it's holding, it fights instead of sitting it out")
+	# (2027-01-02, owner: "a sliver of Orbit's head ... just standing behind the ramp and doing nothing because he thought he
+	# was behind cover") Only the top of its head over a wall: it isn't hidden, and it sees you.
+	shooter.set_physics_process(false)
+	shooter._cover_phase = Scav.Cover.NONE
+	shooter._crouched = false
+	shooter.state = Scav.State.ENGAGE
+	var eyes := player.eye_position()
+	var gap := shooter.global_position + (eyes - shooter.global_position) * 0.1
+	var low_wall := _block(Vector3(gap.x, shooter.global_position.y + 0.9, gap.z), Vector3(6.0, 1.8, 0.2))
+	await physics_frame
+	await physics_frame
+	var space := shooter.get_world_3d().direct_space_state
+	_check(not shooter._all_hidden(space, eyes, shooter.global_position) and shooter._has_line_of_sight() and shooter._eye_from.y > 1.8,
+		"the top of its head over a wall isn't hidden, and it sees you over it (%s)" % shooter._eye_from)
+	low_wall.queue_free()
+	var high_wall := _block(Vector3(gap.x, shooter.global_position.y + 1.5, gap.z), Vector3(6.0, 3.0, 0.2))
+	await physics_frame
+	await physics_frame
+	_check(shooter._all_hidden(space, eyes, shooter.global_position) and not shooter._has_line_of_sight(), "behind a higher one it's hidden, and doesn't")
+	high_wall.queue_free()
+	await physics_frame
+	shooter.set_physics_process(true)
 	shooter.queue_free()
 	await physics_frame
 
@@ -18162,6 +18184,7 @@ func _boss_brain() -> void:
 	for who: String in bosses:
 		if who != "boss_raijin":
 			bosses[who].queue_free()
+	_raijin_goes_home(raijin)
 	# In the open with a wall between you: he never just stands there.
 	var wall := _block(Vector3(0, 1.5, -31.0), Vector3(14.0, 3.0, 0.4))
 	raijin.move_speed *= 0.5
@@ -18182,6 +18205,47 @@ func _boss_brain() -> void:
 	wall.queue_free()
 	raijin.queue_free()
 	await physics_frame
+
+
+## (owner, 2027-01-02: "can we make him reset towards teh lab after he loses LOS? i dont want players baiting him up")
+func _raijin_goes_home(raijin: BossAI) -> void:
+	_check(raijin.goes_home and raijin.excursions == 0 and not ace_goes_home(), "Raijin keeps to his lab, and makes no trips out of it")
+	raijin.home_center = raijin.global_position + Vector3(0, 0, 60)   # (out of his area, his target farther out)
+	raijin.home_radius = 50.0
+	raijin.home_height = 7.0
+	raijin._last_plans.clear()
+	raijin.plan = BossAI.Plan.NONE
+	raijin._can_see = false
+	raijin._blind_time = 5.0
+	raijin._lost_sight_time = 2.0
+	raijin._decide(false, player.global_position - raijin.global_position, 20.0)
+	_check(raijin.plan == BossAI.Plan.HOME, "lost you out of his area, he goes home (%s)" % BossAI.Plan.keys()[raijin.plan])
+	raijin._fight(0.016, true, player.global_position - raijin.global_position, 20.0)
+	_check(raijin.plan == BossAI.Plan.NONE and raijin.tactic != Scav.Tactic.PURSUE, "and turns to fight if he sees you on the way")
+	raijin.home_center = raijin.global_position + Vector3(0, 0, 40)
+	_check(raijin._scores(20.0)[BossAI.Plan.PUSH] == 0.0 and raijin._scores(20.0)[BossAI.Plan.FLANK] == 0.0, "he doesn't come out of it after you unseen")
+	raijin._can_see = true
+	_check(raijin._can_chase(20.0), "in his sight, he still comes a little way out after you")
+	raijin.home_center.y -= 20.0
+	_check(not raijin._can_chase(20.0), "but not up the floors")
+	raijin._can_see = false
+	raijin.state = Scav.State.IDLE
+	raijin.hear_noise(raijin.global_position, 30.0, true)
+	_check(raijin.state == Scav.State.SEARCH, "a shot up there makes him look, not walk up")
+	raijin.home_radius = 0.0
+	raijin.home_height = 0.0
+	raijin.home_center = Vector3.ZERO
+	raijin._wary_left = 0.0
+	raijin._reposition_to = Vector3.INF
+	raijin._breaking_out = 0.0
+	raijin._set_state(Scav.State.ENGAGE)
+
+
+func ace_goes_home() -> bool:
+	var ace := (load("res://scenes/boss_ace.tscn") as PackedScene).instantiate() as BossAI
+	var goes := ace.goes_home
+	ace.free()
+	return goes
 
 
 ## Two people shooting a boss at once, one on each side: he takes them on in turn. Every hit used to turn him round to the

@@ -600,6 +600,11 @@ func _update_glint() -> void:
 ## saw it but the middle of its head was behind the wall, so it never saw you. (Exactly fair: from your eyes that same
 ## edge of it is in view.) Unaware, it's as before.
 const EDGES: Array[Vector2] = [Vector2(0.2, 1.65), Vector2(-0.2, 1.65), Vector2(0.28, 1.2), Vector2(-0.28, 1.2)]
+## And from the very corners of what you can hit (2027-01-02, owner: "my playtester could just see a sliver of Orbit's head
+## ... and he was just standing behind the ramp and doing nothing because he thought he was behind cover"): the top and
+## sides of the head, and the shoulders. Standing up only.
+const CORNERS: Array[Vector2] = [Vector2(0.0, 1.93), Vector2(0.24, 1.9), Vector2(-0.24, 1.9), Vector2(0.24, 1.42), Vector2(-0.24, 1.42),
+	Vector2(0.37, 1.15), Vector2(-0.37, 1.15)]
 ## Where on its body that line starts (from its feet).
 var _eye_from := Vector3(0, 1.65, 0)
 
@@ -613,7 +618,7 @@ func _has_line_of_sight() -> bool:
 	if state in [State.IDLE, State.DEAD] and _wary_left <= 0.0:
 		return false
 	var right := _flat(_target.global_position - global_position).normalized().cross(Vector3.UP)
-	for edge in EDGES:
+	for edge: Vector2 in EDGES if _ducked() else EDGES + CORNERS:
 		var from := right * edge.x + Vector3(0, edge.y, 0)
 		if _clear_to_target(from):
 			_eye_from = from
