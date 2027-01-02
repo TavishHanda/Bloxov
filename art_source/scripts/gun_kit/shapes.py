@@ -128,14 +128,15 @@ class Gun(Model):
         self.paint("rivet", way, z, z, y, y, part)
 
 
-def details(m):
-    """The painter for everything `m.paint` and the magazines asked for."""
+def details(m, mats=GUN):
+    """The painter for everything `m.paint` and the magazines asked for. mats: a gun skin's (skins.py), where a face keeps the gun's own
+    material's name in "was"."""
     def step(t, where, k, ramp):
         d = np.abs(t.rgb[..., None, :].astype(int) - ramp.astype(int)).sum(-1).argmin(-1)
         t.rgb = np.where(where[..., None], ramp[np.clip(d + k, 0, len(ramp) - 1)], t.rgb)
 
     def paint(t, q):
-        ramp, n, px = GUN[q["mat"]].ramp, t.n, t.ppm
+        ramp, n, px, was = mats[q["mat"]].ramp, t.n, t.ppm, q.get("was", q["mat"])
         snap = lambda v: np.floor(v * px + 1e-6)
         ax = int(np.argmax(np.abs(n)))
         if abs(n[ax]) > 0.9 and not q["edge"]:
@@ -143,7 +144,7 @@ def details(m):
             u = snap(t.pos[..., 0] if ax == 1 else t.pos[..., 2])
             v = snap(t.pos[..., 2] if ax == 1 else t.pos[..., 1])
             for kind, way, u0, u1, v0, v1, part, mat in m.painted:
-                if part != q["part"] or (mat and mat != q["mat"]) or way[-1] != "xyz"[ax] or (len(way) == 2 and way[0] != sign):
+                if part != q["part"] or (mat and mat != was) or way[-1] != "xyz"[ax] or (len(way) == 2 and way[0] != sign):
                     continue
                 a0, a1, b0, b1 = round(u0 * px), round(u1 * px), round(v0 * px), round(v1 * px)
                 if kind == "rivet":
@@ -170,10 +171,10 @@ def details(m):
                 elif kind == "grooves":                  # the same, lying down
                     step(t, inn & ((v - b0) % 2 == 0), -1, ramp)
                 else:                                    # another material's middle colour
-                    r = GUN[kind].ramp
-                    t.rgb = np.where(inn[..., None], r[int(round(GUN[kind].base))], t.rgb)
+                    other = mats[m.swap(kind, q) if "was" in q else kind]
+                    t.rgb = np.where(inn[..., None], other.ramp[int(round(other.base))], t.rgb)
         for part, mat, pts, d in m.mags:                 # two long thin ribs down a magazine's side, a line near each end
-            if part != q["part"] or mat != q["mat"] or q["edge"] or abs(n[0]) < 0.9:
+            if part != q["part"] or mat != was or q["edge"] or abs(n[0]) < 0.9:
                 continue
             z, y = t.pos[..., 2], t.pos[..., 1]
             best, off, run, total = np.full(z.shape, 1e9), np.zeros(z.shape), np.zeros(z.shape), 0.0

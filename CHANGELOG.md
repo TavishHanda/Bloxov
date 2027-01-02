@@ -24,6 +24,18 @@ finding more hidden places". The owner OK'd the list, and that the keys come wit
 - **New tips:** where the key comes from, at a locked door; that a switch opens an extract and sounds the alarm; that you can't shoot in the water.
 - **Fixed:** Below the Town Hall and Pharmacy Run could be done at the Park, whose loot there has the same tags. They count on Frontlines only.
 
+## 0.43.15 (Fresh paint)
+The owner (2027-01-02): "when we changed the gun models the skins never got updated, we need to make the skins with new gun models". Looks only,
+no net version change: everyone keeps the skins they own, and prices are the same.
+- **All 12 gun skins are on the new guns** (0.43.0): the same screws, slots, worn edges and shine as the plain Hound, Wasp and Lancer. They
+  were still painted on the old blocky shapes.
+- **Each keeps its idea, drawn finer.** Tiger stripes that taper, slime that drips, fallen leaves, moss growing down over the bark, and the Dragon has
+  a proper head with an open jaw, teeth and horns. The crest, runes, star and hazard tape are painted on rather than stuck on.
+- Each is one draw instead of up to a dozen, and the iron sights are as clear as on the plain gun.
+- New SHOP pictures of all 12.
+- Made by `art_source/scripts/gun_kit/skins.py`, from the guns themselves: after a gun changes, run it and its skins follow. `make_gun_skins.py` and its
+  textures are gone. `tools/hands_view.gd` takes `skins=ak:tiger`.
+
 ## 0.43.14 (Golden hour)
 The owner (2026-12-27): "make the graphics look a lot nicer with the most minimal changes", light on the browser, "maybe these could be like Steam
 only things", and the same gameplay for both. They picked look C, "Golden, plus Steam extras", from pictures. No net version change (looks only).

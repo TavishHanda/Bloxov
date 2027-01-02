@@ -5,8 +5,8 @@ The same model is used in first person (scripts/gun_view_models.gd) and in the h
 game uses the one in PICKED, written to assets/models/guns/<gun>.glb. Other looks go to <gun>_<look>.glb only when
 asked for on the command line (they're for the option sheets, not committed).
 
-The plain guns in the game come from gun_kit/ now (hound.py, guns.py): this draws the attachments, and the shapes the gun skins are
-made on (make_gun_skins.py).
+The guns in the game and their skins come from gun_kit/ now (hound.py, guns.py, skins.py): this draws the attachments. The guns' old
+shapes are only kept for the looks the owner chose between.
 
 Run: python3 art_source/scripts/make_gun.py            (the attachments)
      python3 art_source/scripts/make_gun.py all        (also every other look, as <gun>_<look>.glb)
@@ -1079,7 +1079,7 @@ def write_model(path, model, textures):
         images.append({"bufferView": add_view(textures[name].png), "mimeType": "image/png", "name": "gun_" + name})
         materials.append({"name": "gun_" + name, "pbrMetallicRoughness": {
             "baseColorTexture": {"index": len(images) - 1}, "metallicFactor": 0.0, "roughnessFactor": 1.0}})
-        if name.startswith("glow"):             # (gun skins, make_gun_skins.py: lit parts)
+        if name.startswith("glow"):             # (lit parts)
             materials[-1]["emissiveTexture"] = {"index": len(images) - 1}
             materials[-1]["emissiveFactor"] = [1.0, 1.0, 1.0]
         if name in SEE_THROUGH:
@@ -1137,7 +1137,7 @@ def main():
             m = Model(gun)
             build(m, look)
             name = gun if look == PICKED[gun] else f"{gun}_{look}"
-            if look == PICKED[gun]:   # the game's models come from gun_kit/ (hound.py, guns.py); the shapes here are what the skins are made on
+            if look == PICKED[gun]:   # the game's models come from gun_kit/ (hound.py, guns.py, skins.py)
                 continue
             write_model(os.path.join(OUT, name + ".glb"), m, textures)
             if every and look == PICKED[gun]:

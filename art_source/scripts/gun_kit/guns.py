@@ -1,7 +1,8 @@
 """Every gun but the Hound (hound.py): one picture a gun, painted by paintkit.py. Sizes, node names, places, sight lines, muzzles, grips and
 magazines are the ones make_gun.py's guns had, so attachments, reloads, hands and aiming need no change.
 Run: python3 art_source/scripts/gun_kit/guns.py [stinger wasp ...]   -> assets/models/guns/<name>.glb, then import, tools/gen_layered.gd
-and tools/gen_shader_warm.gd (both with a real renderer). Needs gcc once (tracer.c, the corner shadows)."""
+and tools/gen_shader_warm.gd (both with a real renderer). Needs gcc once (tracer.c, the corner shadows).
+The gun skins are made from this too: run skins.py after a change."""
 import os
 import sys
 

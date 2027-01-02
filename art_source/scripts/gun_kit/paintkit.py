@@ -89,10 +89,12 @@ class Mat:
     texel (c: see Texels). edge: steps up on worn edges. ao: how many steps a deep corner takes away. rough, metal: the finish;
     `bare`: (rough, metal) where the paint is worn to metal (steps above `base` + 1.5)."""
 
-    def __init__(self, ramp, base=None, paint=None, edge=1.0, ao=2.6, rough=0.95, metal=0.0, bare=None, up=0.4, grain=0.35):
+    def __init__(self, ramp, base=None, paint=None, edge=1.0, ao=2.6, rough=0.95, metal=0.0, bare=None, up=0.4, grain=0.35,
+                 glow=False):
         self.ramp = np.array([rgb(c) for c in ramp])
         self.base = (len(ramp) - 1) / 2 if base is None else base
         self.paint, self.edge, self.ao, self.rough, self.metal, self.bare, self.up, self.grain = paint, edge, ao, rough, metal, bare, up, grain
+        self.glow = glow                          # lights up by itself
 
 
 class Texels:
@@ -396,6 +398,7 @@ def bake(model, mats, ppm, reach, extra=(), rays=48, cull=0.02, decals=None, gro
         tone = np.full(t.iu.shape, m.base, float)
         t.rough, t.metal = np.full(t.iu.shape, m.rough), np.full(t.iu.shape, m.metal)
         t.over = None
+        t.glow = np.full(t.iu.shape, m.glow)
         if m.paint:
             got = m.paint(t)
             tone = tone + got
@@ -441,7 +444,7 @@ def bake(model, mats, ppm, reach, extra=(), rays=48, cull=0.02, decals=None, gro
         if H2 <= W * 2 and (best is None or W * H2 < best[0] * best[1]):
             best = (W, H2, spots)
     W, H, spots = best
-    img, fin = np.zeros((H, W, 3), np.uint8), np.zeros((H, W, 3), np.uint8)
+    img, fin, lit = (np.zeros((H, W, 3), np.uint8) for _ in range(3))
     fin[..., 1] = 255
     uvs = []
     for i, t in enumerate(charts):
@@ -450,7 +453,9 @@ def bake(model, mats, ppm, reach, extra=(), rays=48, cull=0.02, decals=None, gro
         img[y:y + hh, x:x + w] = t.rgb
         fin[y:y + hh, x:x + w, 1] = np.clip(t.rough * 255, 0, 255)
         fin[y:y + hh, x:x + w, 2] = np.clip(t.metal * 255, 0, 255)
+        lit[y:y + hh, x:x + w] = np.where(t.glow[..., None], t.rgb, 0)
         uvs.append((t.uv + (x, y)) / (W, H))
+    model.lit = lit if lit.any() else None
     model.stats = {"triangles": model.tris(), "sheet": "%dx%d" % (W, H), "filled": round(area / (W * H), 2)}
     return img, fin, uvs
 
@@ -486,6 +491,9 @@ def write(path, model, img, fin, uvs, material="ov_model", finish=True, parents=
     if finish:
         images.append({"bufferView": view(png(fin)), "mimeType": "image/png", "name": material + "_finish"})
         mat["pbrMetallicRoughness"].update({"metallicRoughnessTexture": {"index": 1}, "metallicFactor": 1.0})
+    if getattr(model, "lit", None) is not None:                # (the texels that light up, gun skins)
+        images.append({"bufferView": view(png(model.lit)), "mimeType": "image/png", "name": material + "_glow"})
+        mat.update({"emissiveTexture": {"index": len(images) - 1}, "emissiveFactor": [1.0, 1.0, 1.0]})
     nodes, meshes, roots = [], [], []
     for part, origin in model.parts.items():
         pos, nrm, uv, idx = [], [], [], []

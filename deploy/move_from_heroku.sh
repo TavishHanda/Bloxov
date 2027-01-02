@@ -15,6 +15,7 @@ umask 077; mkdir -p backups
 # LIVE marks a pool that has the live accounts: Heroku's old ones must never be copied over them.
 if [ "$what" != back ] && [ -e LIVE ]; then echo "$POOL_NAME is already the live one; copying Heroku's accounts over it would lose what players did since. Use: back"; exit 1; fi
 APP="${HEROKU_APP:-bloxov-server}"
+lock
 
 if [ -z "${HEROKU_DB:-}" ]; then
   [ -n "${HEROKU_API_KEY:-}" ] || { read -rsp "Heroku API key: " HEROKU_API_KEY; echo; }
@@ -24,7 +25,9 @@ if [ -z "${HEROKU_DB:-}" ]; then
   var() { python3 -c 'import json,sys; print(json.loads(sys.argv[2]).get(sys.argv[1], ""))' "$1" "$vars"; }
   HEROKU_DB=$(var DATABASE_URL)
   # The server's other settings come along (each only where the pool has none yet).
-  [ "$what" = back ] || for name in STEAM_WEB_API_KEY STEAM_APP_ID STEAM_GEMS STATS_URL BLOXOV_TEST_WALLET; do
+  # A rehearsal leaves out what acts outside: the player history and gem sales.
+  outside="STEAM_GEMS STATS_URL"; [ "$what" = go ] || outside=""
+  [ "$what" = back ] || for name in STEAM_WEB_API_KEY STEAM_APP_ID BLOXOV_TEST_WALLET $outside; do
     value=$(var "$name")
     [ -z "$value" ] || python3 - "$name" "$value" <<'PY'
 import sys
@@ -56,6 +59,7 @@ save_heroku() { pg 'pg_dump "$HEROKU_DB" -Fc --no-owner --no-acl --exclude-schem
 if [ "$what" = back ]; then
   read -rp "This stops the $POOL_NAME servers and replaces Heroku's accounts with theirs. Type yes: " yes; [ "$yes" = yes ] || exit 1
   dyno 0
+  touch STOPPED   # (or the update timer starts them again)
   dc stop $(seq -f 'game%g' 1 8) api
   save_heroku "backups/heroku-before-back-$stamp.dump"
   # All or nothing. (An older Postgres doesn't know the setting the newer one's copy starts with.)
@@ -77,6 +81,7 @@ save_heroku "backups/heroku-$stamp.dump"
 before=$(there)
 bash "$ROOT/deploy/restore.sh" "$POOL_NAME" "backups/heroku-$stamp.dump"
 after=$(here)
+[ "$what" = go ] || rm -f "backups/heroku-$stamp.dump"   # (a rehearsal leaves no open copy of the accounts behind)
 if [ "$what" = go ] && [ "$before" != "$after" ]; then
   say "the counts differ (Heroku $before, here $after). To undo: turn Heroku's server back on, nothing there has changed."; exit 1
 fi
