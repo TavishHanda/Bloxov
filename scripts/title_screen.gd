@@ -110,6 +110,8 @@ var _page: PanelContainer
 var _page_title: Label
 var _page_body: VBoxContainer
 var _play_button: Button
+## DISCORD, small in the top right corner (Community.shown says who gets it).
+var _discord: Button
 ## The Steam version's loading bar and its words (null when there's none up).
 var _loading: VBoxContainer
 var _load_bar: ProgressBar
@@ -154,6 +156,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_discord.visible = ready_to_play and not _page.visible and Community.shown()
 	if not _hideout_requested:
 		_hideout_wait -= delta
 		if _hideout_wait <= 0.0:
@@ -394,6 +397,16 @@ func _build_ui() -> void:
 	version.offset_bottom = -8
 	SafeArea.fit(version)
 	_ui.add_child(version)
+	_discord = _button("DISCORD", Community.open_discord, 22, BUTTON_FACE, _ui)
+	_discord.custom_minimum_size = Vector2(150, 48)
+	_discord.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_discord.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_discord.offset_left = -162
+	_discord.offset_right = -12
+	_discord.offset_top = 12
+	_discord.offset_bottom = 60
+	SafeArea.fit(_discord)
+	_discord.visible = false
 	# A page for options, privacy and credits, on the right.
 	_page = PanelContainer.new()
 	_page.name = "Page"
@@ -436,7 +449,7 @@ func _build_ui() -> void:
 	scroll.add_child(_page_body)
 
 
-func _button(text: String, on_press: Callable, size := 26, color := BUTTON_FACE, into: Container = null) -> Button:
+func _button(text: String, on_press: Callable, size := 26, color := BUTTON_FACE, into: Node = null) -> Button:
 	var button := Button.new()
 	button.name = text.capitalize().replace(" ", "")
 	button.text = text

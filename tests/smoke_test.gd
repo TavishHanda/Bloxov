@@ -4570,6 +4570,17 @@ func _section_hideout_world() -> void:
 		_check(world.game_menu.find_child(wanted_button, true, false) is Button, "the game menu has %s" % wanted_button)
 	world._unhandled_input(tab)
 	_check(world.game_menu.visible and not world.menu_open(), "nothing behind the game menu hears a key")
+	# (0.43.23) DISCORD is there for everyone but an under-13 (or a phone still waiting for its age answer).
+	var discord := world.game_menu.find_child("Discord", true, false) as Button
+	_check(discord != null and discord.visible == Community.shown(), "the game menu has DISCORD")
+	var age_was := AgeCheck.answer
+	for answer: int in [AgeCheck.UNDER_13, AgeCheck.ASKING, AgeCheck.UNVERIFIED]:
+		AgeCheck.answer = answer
+		_check(not Community.shown(), "no Discord for age answer %d" % answer)
+	for answer: int in [AgeCheck.UNKNOWN, AgeCheck.OLD_ENOUGH]:
+		AgeCheck.answer = answer
+		_check(Community.shown(), "Discord shows for age answer %d" % answer)
+	AgeCheck.answer = age_was
 	world.game_menu.open_options()
 	world._unhandled_input(esc_key)
 	_check(world.game_menu.visible and not world.game_menu.options_open(), "Escape in its OPTIONS goes back to it")
