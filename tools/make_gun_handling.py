@@ -1,6 +1,7 @@
 """Reloads, the shotgun's pump and shells, the sniper's bolt, bullets hitting dirt, wood and concrete, and bullets flying past (0.43): Bloxov's
 own, picked by the owner by ear (2027-01-01). Most keep the body of the sound before them (art_source/sounds/, from make_sounds.py) with real
-metal or earth on it; wood and concrete are heavier, with bits coming off; shells and fly-bys have a soft block pop.
+metal or earth on it; wood and concrete are heavier, with bits coming off; shells have a soft block pop; a
+bullet flying past is a dry crack and torn air.
 
 The beats inside each reload sound are the old ones (they are timed to the hands), and so is the loudness (A-weighted, loudest 60 ms).
 Recordings: art_source/sounds/recordings (CC0), one hit every half second, each 0.05 s in. Same files every run.
@@ -119,13 +120,26 @@ def concrete(v):
                (crumbs(r, 6, .06, .3, "stone-falling", 4, 1.6, 6000), 0, .4))
 
 
+def torn_air(r, secs, low, high, rise, fall, dull):
+    """Air torn open: real air leaking from a tire, close then gone. It gets duller as it leaves, with no note in it."""
+    n = n_of(secs)
+    t = times(n)
+    x = rec.tape("air-leak")
+    x = np.resize(x[int(r.integers(0, len(x) // 3)):], n) * .5 + r.normal(0, x.std(), n)
+    near, off = norm(band(x, low, high)), norm(band(x, low * .6, high * dull))
+    gone = np.clip(t / (secs * .6), 0, 1)
+    return norm((near * (1 - gone) + off * gone) * np.minimum(1, t / rise) ** 2 * np.exp(-np.maximum(0, t - rise) * fall))
+
+
 def snap(v):
-    """A bullet going past: a soft pop, then the air. Never shrill (owner, 0.20.9)."""
-    q = (1, 1.12)[v]
-    t = times(n_of(.2))
-    fall = norm(np.sin(2 * np.pi * np.cumsum(620 * q * np.exp(-t * 7)) / SR) * np.exp(-t * 20))
-    air = rec.cut("sword-swing", .05, .2, 1.15 * q, 180, 3200, False)
-    return mix(.24, (press(480 * q, .06, 70), 0, .7), (fall, .006, .3), (norm(air * np.exp(-times(len(air)) * 9)), .006, .6))
+    """A bullet going past: a dry crack, then torn air. Never shrill (owner, 0.20.9), and never a falling or sliding note: the one
+    before this had one and sounded "like a laser" (owner, 2027-01-01)."""
+    r = np.random.default_rng(7700 + v)
+    q = (1, 1.1, .92, 1.05)[v]
+    shot = (2.465, .065)[v % 2]      # (a rifle and an SMG in gunshots.wav: only the crack of them)
+    x = rec.cut("gunshots", shot - .004, .05, q, 500, 4800)
+    crack = norm(np.tanh(2 * norm(x * env(len(x), .0002, 130))))
+    return mix(.24, (crack, 0, .9), (torn_air(r, .2, 700 * q, 4200, .006, 24, .45), .004, .5))
 
 
 # file: (how it is made, the sounds before it, whose loudness it gets)
@@ -134,7 +148,7 @@ MADE = {"mag_out": (mag_out, ["mag_out"]), "mag_in": (mag_in, ["mag_in"]), "shel
 for _v in range(3):
     for _make in (dirt, wood, concrete):
         MADE[f"world/impact_{_make.__name__}{_v + 1}"] = (lambda m=_make, v=_v: m(v), [f"world/impact_{_make.__name__}"])
-for _v in range(2):
+for _v in range(4):
     MADE[f"snap{_v + 1}"] = (lambda v=_v: snap(v), ["snap1", "snap2"])
 
 
