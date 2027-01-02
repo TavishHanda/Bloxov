@@ -124,6 +124,9 @@ Phases so far: 0.5 guns, 0.6 scavs, 0.7 multiplayer (to 0.7.11), 0.8 HUD & inven
   **Boss fights** (0.44.0, owner 2026-12-30; not a phase): `scripts/boss_ai.gd` (`BossAI`: Bon, Raijin, Ace, Orbit; Volt has volt.gd). Out of his sight,
   after the corner hold, a boss scores PUSH, FLANK, PIN, HEAL and MOVE and does the best one; `likes_*` per scene, `backs_off_below` and `mag_times` (Raijin).
   Bosses reload. Checks: `_boss_brain` and `_boss_between_two` in smoke section `boss_styles`; difficulty: `tests/boss_duel.gd`.
+  **Cover and Raijin's home** (after 0.44.0): `_all_hidden` / `_tuck_in` (`scav_fight.gd`) keep the whole body hidden; `CORNERS` (`scav_senses.gd`) lets an AI
+  in a fight see you from any bit of it you can see, and `Player.hidden_from` allows shots from there. `goes_home` (Raijin's scene) + `Plan.HOME` (`boss_ai.gd`).
+  Reports: `tests/boss_duel.gd` (`player=pie`, "a bit of him showing"), `tests/raijin_home_report.gd`.
 - **Inside Jobs** (0.43.21, first as Rook's Leads; not a phase): one-time trader quests that show players hidden places. The entries in `Quests.LIST` with
   `map` and `spots` (the raid map's "?" ring and the name that stays). One open per map in list order (`Quests.current_lead`); an expedition keeps them
   (`Quests.leads_in`). A new key needs its line in `Tips.KEY_FROM`. Test: `_test_inside_jobs` (smoke section `hideout`).
