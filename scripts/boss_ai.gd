@@ -20,7 +20,7 @@ extends Scav
 ##   up more. Raijin turns round altogether (`backs_off_below`; owner, 2026-12-30: "Raijin should come at u at high hp and
 ##   heal at low like normal"), and once he has nothing left to patch up with he comes at you again.
 
-enum Plan { NONE, PUSH, FLANK, PIN, HEAL, MOVE }
+enum Plan { NONE, PUSH, FLANK, PIN, HEAL, MOVE, HOME }
 
 @export_group("Boss brain")
 @export var likes_push := 1.0
@@ -33,6 +33,11 @@ enum Plan { NONE, PUSH, FLANK, PIN, HEAL, MOVE }
 @export_range(0.0, 1.0) var backs_off_below := 0.0
 ## Goes quiet as he closes in on where he thinks you are (`sneak_range`); the others come at a run and you hear them.
 @export var stalks := false
+## Raijin (2027-01-02, owner: "can we make him reset towards teh lab after he loses LOS? i dont want players baiting him up to
+## the deck"): comes after you out of his area only while he sees you, and never more than OUT_UP m above it (the deck over
+## the lab) or OUT_SIDE m past its edge; farther than that he falls back, firing. Out of his sight out there he goes home
+## (Plan.HOME). He isn't a free kill on the way: he turns and fights whoever he sees, behind him too.
+@export var goes_home := false
 
 ## For the first second (HOLD_AIM) he holds his aim on the corner you went behind, as Raiders and AI PMCs do (0.43.10: peek
 ## there again and he fires at once), stepping from side to side within HOLD_STEP m of where he stood, not a statue. Then he
@@ -67,6 +72,8 @@ const CORNERED := 1.2
 const ROOTED := 4.0
 const ROOTED_ROOM := 1.2
 const SAY_GAP := 2.0
+const OUT_UP := 5.0
+const OUT_SIDE := 10.0
 ## Plans he tries at one go: looking for a spot takes the computer a while, so the rest wait for the next go.
 const TRIES := 2
 
@@ -76,6 +83,7 @@ var _watch_left := 0.0
 var _heal_wait := 0.0
 var _off_to_heal := false
 var _settling := 0.0
+var _seen_healing := 0.0
 ## Where and when you got out of his sight lately: [place, his clock].
 var _corners: Array = []
 var _saw := false
@@ -84,6 +92,12 @@ var _rooted := 0.0
 var _rooted_at := Vector3.INF
 var _breaking_out := 0.0
 var _idle := 0.0
+var _home_spot := Vector3.ZERO
+var _home_time := 0.0
+const HOME_GIVE_UP := 60.0
+## Noise from outside his area stops him to look that way at most this often (seconds): he goes on with his patrol.
+const LOOK_OUT_GAP := 25.0
+var _looked_out_at := -INF
 
 
 func _physics_process(delta: float) -> void:
@@ -113,6 +127,59 @@ func _can_chase(dist: float) -> bool:
 
 func _sneaking() -> bool:
 	return stalks and super()
+
+
+## Out of his area (`goes_home`).
+func _is_out() -> bool:
+	return goes_home and not _in_home(global_position)
+
+
+## As far out as he'll come after someone.
+func _too_far_out(at: Vector3) -> bool:
+	return goes_home and home_radius > 0.0 and (not _in_height(at, OUT_UP) or _flat(at - home_center).length() > home_radius + OUT_SIDE)
+
+
+func _strays_from_guards(goal: Vector3) -> bool:
+	if goes_home and (_too_far_out(goal) or (not _can_see and not _in_home(goal))):
+		return true
+	return super(goal)
+
+
+## Noise and calls from outside his area: he looks that way, he doesn't go.
+func _keeps_in_from(pos: Vector3) -> bool:
+	if goes_home and not _in_home(pos):
+		if not _is_responding() and _alive_time - _looked_out_at > LOOK_OUT_GAP:
+			_looked_out_at = _alive_time
+			_hold_alert(pos)
+		_wary_left = wary_time
+		return true
+	return super(pos)
+
+
+## On his way home: as quick to turn on you as when he's after you.
+func _go_home(delta: float) -> Vector3:
+	_lost_sight_time = 0.0
+	_home_time += delta
+	if not _is_out() or _home_time > HOME_GIVE_UP:
+		# Back: looks round, then goes on with his patrol.
+		_wary_left = wary_time
+		_set_state(State.SEARCH)
+		return Vector3.ZERO
+	var move := _path_velocity(_home_spot, move_speed)
+	_face(move, delta)
+	_hold_fire()
+	return move
+
+
+## You got away out of his area: he looks round, no hunting for you out there.
+func _start_hunt() -> void:
+	if goes_home and not _in_home(_last_seen):
+		return
+	super()
+
+
+func _find_home() -> Vector3:
+	return AINav.closest(self, home_center)
 
 
 ## With nobody left to send in, a commander comes himself.
@@ -165,6 +232,14 @@ func _fight(delta: float, sees: bool, to_target: Vector3, dist: float) -> Vector
 		if global_position.distance_to(_rooted_at) > ROOTED_ROOM:
 			_rooted_at = global_position
 			_rooted = 0.0
+		if goes_home and _is_out() and (tactic != Tactic.STAND or _reposition_to == Vector3.INF) and (_too_far_out(global_position) or _too_far_out(_target.global_position)) \
+				and _cover_phase == Cover.NONE and _windup_left <= 0.0:
+			# As far as he comes: back toward home, firing at you as he goes.
+			tactic = Tactic.STAND
+			_tactic_time = 0.0
+			_pausing = true
+			_reposition_to = _find_home()
+			_breaking_out = 3.0
 		_rooted += delta
 		if (_cornered > CORNERED or _rooted > ROOTED) and _cover_phase == Cover.NONE and _windup_left <= 0.0:
 			_cornered = 0.0
@@ -175,6 +250,8 @@ func _fight(delta: float, sees: bool, to_target: Vector3, dist: float) -> Vector
 		_note_hiding()
 	_saw = sees
 	_breaking_out -= delta
+	if plan == Plan.HOME and not sees and _cover_phase == Cover.NONE and tactic == Tactic.PURSUE:
+		return _go_home(delta)
 	var watching := _watch_left > 0.0 and not sees and _cover_phase == Cover.NONE
 	var lost := _lost_sight_time
 	if watching:
@@ -204,6 +281,14 @@ func _fight(delta: float, sees: bool, to_target: Vector3, dist: float) -> Vector
 
 ## Off to patch up: he backs away to the spot firing at you, and isn't turned round by every hit on the way.
 func _update_cover(delta: float, sees: bool, to_target: Vector3, dist: float) -> Vector3:
+	if _cover_phase == Cover.HEALING:
+		# Part of him shows and there's nowhere better a step away: he gets up and fights.
+		_seen_healing = _seen_healing + delta if sees and _tuck_left <= 0.0 else 0.0
+		if _seen_healing > SEEN_IN_COVER:
+			_seen_healing = 0.0
+			_cover_phase = Cover.NONE
+			_heal_wait = HEAL_RETRY
+			return Vector3.ZERO
 	if not _off_to_heal or _cover_phase not in [Cover.MOVING, Cover.HOLDING]:
 		return super(delta, sees, to_target, dist)
 	var move := _path_velocity(_cover_point, move_speed)
@@ -220,6 +305,7 @@ func _update_cover(delta: float, sees: bool, to_target: Vector3, dist: float) ->
 		if not sees:
 			_start_heal()
 			return move
+		move = _tuck_in(delta, sees)
 	if (sees and dist < HEAL_CAUGHT) or _settling > HEAL_SETTLE:
 		_cover_phase = Cover.NONE
 		_off_to_heal = false
@@ -228,6 +314,8 @@ func _update_cover(delta: float, sees: bool, to_target: Vector3, dist: float) ->
 
 
 func _should_rethink(sees: bool, dist: float) -> bool:
+	if plan == Plan.HOME and not sees and tactic == Tactic.PURSUE:
+		return false
 	if not sees and tactic == Tactic.PURSUE and plan == Plan.NONE and _holding_aim():
 		return false
 	if not sees and tactic == Tactic.PURSUE and _rush_to == Vector3.INF and _fled_left <= 0.0 and (plan != Plan.PUSH or _idle > 0.7):
@@ -266,6 +354,12 @@ func _decide(sees: bool, to_target: Vector3, dist: float) -> void:
 		_watch_left = GONE
 		tactic = Tactic.PURSUE
 		return
+	if _is_out():
+		# Out after you and lost you: home he goes. (Low, he patches up first if there's somewhere.)
+		for choice: int in [Plan.HEAL, Plan.HOME] if _backs_off() and _heal_wait <= 0.0 else [Plan.HOME]:
+			if _begin(choice, to_target):
+				plan = choice as Plan
+				return
 	var scores := _scores(dist)
 	var order := scores.keys()
 	order.sort_custom(func(a: int, b: int) -> bool: return scores[a] > scores[b])
@@ -299,7 +393,7 @@ func _scores(_dist: float) -> Dictionary:
 	var scores := {
 		Plan.PUSH: 0.0 if held_back or low else likes_push * (1.0 if backs_off_below > 0.0 else 0.45 + 0.55 * life) * (1.6 if busy else 1.0)
 			* lerpf(1.1, 0.7, clampf((off - 10.0) / 25.0, 0.0, 1.0)) * (0.8 if camp >= 2 else 1.0),
-		Plan.FLANK: 0.0 if off > track_range else likes_flank * (0.65 + 0.3 * camp),
+		Plan.FLANK: 0.0 if off > track_range or (goes_home and not _in_home(_last_seen)) else likes_flank * (0.65 + 0.3 * camp),
 		Plan.PIN: 0.0 if _lost_sight_time > HOLD_AIM + 0.6 or off > _fire_reach() * 0.8 else likes_pin * (0.75 + 0.25 * men),
 		Plan.HEAL: 0.0 if _heals_left <= 0 or _heal_wait > 0.0 or health.current > health.max_health - heal_amount or (backs_off_below > 0.0 and not low)
 			else 3.0 if low else likes_heal * minf((1.0 - life) * 2.0, 1.4) * (1.0 if off > HEAL_ROOM else 0.4) * (0.5 if busy else 1.0),
@@ -315,6 +409,11 @@ func _scores(_dist: float) -> Dictionary:
 ## Sets off on `choice`; false if there's no way to do it from here.
 func _begin(choice: int, to_target: Vector3) -> bool:
 	match choice:
+		Plan.HOME:
+			tactic = Tactic.PURSUE
+			_home_spot = _find_home()
+			_home_time = 0.0
+			return _home_spot != Vector3.ZERO
 		Plan.PUSH:
 			tactic = Tactic.PURSUE
 			_say("push")

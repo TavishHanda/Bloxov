@@ -129,7 +129,10 @@ func _answer_unseen(source: Vector3) -> void:
 	_last_seen = from
 	_lost_sight_time = 0.0
 	if _cover_phase in [Cover.HOLDING, Cover.PEEKING] and not perch_ducks:
-		if is_instance_valid(_target) and not _cover_still_hides() and hit_style != HitStyle.BOSS:
+		if hit_style == HitStyle.BOSS:
+			_drop_cover()   # (it didn't hide him: he doesn't sit there and take it)
+		elif is_instance_valid(_target) and (not _cover_still_hides() or (not _cover_low
+				and not _all_hidden(get_world_3d().direct_space_state, _target.eye_position(), global_position))):
 			_drop_cover()
 			_cover_cooldown_left = 0.0
 			_try_take_cover(cover_search_radius)
@@ -137,11 +140,13 @@ func _answer_unseen(source: Vector3) -> void:
 				tactic = Tactic.COVER
 				return
 		else:
-			_cover_low = hit_style != HitStyle.BOSS   # (down on a knee behind it, and stays a moment longer)
+			_cover_low = true   # (down on a knee behind it, and stays a moment longer)
 			_cover_hold_left = maxf(_cover_hold_left, 0.8)
 			return
 	if _cover_phase != Cover.NONE:
 		return
+	if hit_style == HitStyle.BOSS:
+		_fled_left = 0.0   # (lying low somewhere that doesn't hide him: he thinks again)
 	if _fires_blind(from):
 		return
 	if hit_style == HitStyle.BOSS:
