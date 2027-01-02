@@ -5,14 +5,31 @@ extends RefCounted
 ## A raid world made on the server mid-game has no synced navigation map for its first frames; asking it then only
 ## logs errors. Until it's ready these act like "no map" (callers then walk straight).
 
+## A raid world's own navigation map -> the one it uses instead (NavBaker.kept: the server builds each map's once).
+static var _shared := {}
+
+
+## The navigation map `node`'s raid walks on.
+static func map_of(node: Node3D) -> RID:
+	var own := node.get_world_3d().navigation_map
+	return _shared.get(own, own)
+
+
+static func share(own: RID, kept: RID) -> void:
+	_shared[own] = kept
+
+
+static func unshare(own: RID) -> void:
+	_shared.erase(own)
+
 
 static func ready(node: Node3D) -> bool:
-	return NavigationServer3D.map_get_iteration_id(node.get_world_3d().navigation_map) > 0
+	return NavigationServer3D.map_get_iteration_id(map_of(node)) > 0
 
 
 ## The closest walkable point to `point`; Vector3.ZERO without a map.
 static func closest(node: Node3D, point: Vector3) -> Vector3:
-	return NavigationServer3D.map_get_closest_point(node.get_world_3d().navigation_map, point) if ready(node) else Vector3.ZERO
+	return NavigationServer3D.map_get_closest_point(map_of(node), point) if ready(node) else Vector3.ZERO
 
 
 ## No limit on how much of the map a path search may look at: the default (4096 pieces) is less than a real map
@@ -21,7 +38,7 @@ static func path(node: Node3D, from: Vector3, to: Vector3) -> PackedVector3Array
 	if not ready(node):
 		return PackedVector3Array()
 	var query := NavigationPathQueryParameters3D.new()
-	query.map = node.get_world_3d().navigation_map
+	query.map = map_of(node)
 	query.start_position = from
 	query.target_position = to
 	query.path_search_max_polygons = 0
@@ -33,7 +50,7 @@ static func path(node: Node3D, from: Vector3, to: Vector3) -> PackedVector3Array
 
 ## A random walkable point anywhere on the map; Vector3.ZERO without a map.
 static func random_point(node: Node3D) -> Vector3:
-	return NavigationServer3D.map_get_random_point(node.get_world_3d().navigation_map, 1, false) if ready(node) else Vector3.ZERO
+	return NavigationServer3D.map_get_random_point(map_of(node), 1, false) if ready(node) else Vector3.ZERO
 
 
 ## Walking length of a path; INF for an empty or one-point path.

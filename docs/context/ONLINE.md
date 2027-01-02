@@ -157,6 +157,17 @@ Measured in a real browser build with a proxy that delays, stalls or thins the c
 Every hit shows its number: bursts that arrive after a stall count (`_spend_shot`, `_stalls`), shots are aimed at the newest update on
 screen (`client_aim_time`), and a hit on a player whose game doesn't report within `NUMBER_WAIT` shows the server's own number (`_late_numbers`).
 
+## Ping spikes that came from the server (net 90)
+Measured live 2027-01-02: clean connections (Tavish's 62 ms, 92 at worst, nothing lost), but each raid that started stopped its
+whole server for 1.2 s (0.5 s in the sandbox), mostly building the navigation map again. Keep raid starts cheap:
+- `NavBaker.kept`: one navigation map per map, built by `Network.warm_walking` when the server starts, used by all its raids. Ask for
+  paths through `AINav` only, never `get_world_3d().navigation_map`. Nothing may change it during a raid.
+- `BoxMap` builds no drawing on the server and shares its footstep lookups (`_indexed`).
+- Godot never reports a `delta` over ~0.15 s: time the server's frames by the clock (the "server frames" log line does now).
+- A ping holds up to two of the player's own frames (78 ms of connection shows 190 at 15 FPS). The server's log line "ping in a raid"
+  ends with the length of their frames: compare them before blaming the connection.
+- Measuring: pings faster than `NetGuard.RATES` allows (2 a second) are dropped unanswered and look like 2 s spikes.
+
 ## The net version (0.35.14)
 `config/net_version` in `project.godot` is a whole number, separate from `config/version`. A client sends it in `_hello`
 (as text); the server lets in the same number, tells a lower one (or an old game's "0.35.1") "update" and a higher one
