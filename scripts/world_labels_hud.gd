@@ -9,6 +9,8 @@ extends Control
 ## - the hideout's people's names ("crew", 0.41.16): the same in cream (HideoutCrew only fills them in up close).
 
 const RISE := 42.0
+## Through a scope (0.43.17): damage numbers only, no names.
+var damage_only := false
 ## Teammates' names: a brighter green than the extract flag, so it pops over grass and sky.
 const TEAMMATE := Color("8dff9f")
 const FADE_AFTER := 0.3
@@ -47,7 +49,7 @@ func _draw() -> void:
 	for entry in entries():
 		if entry["kind"] == "damage":
 			_draw_damage(entry)
-		elif entry["text"] != "":
+		elif entry["text"] != "" and not damage_only:
 			_draw_name(entry)
 
 

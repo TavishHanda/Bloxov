@@ -37,6 +37,9 @@ const VIEWS := {
 	"g_wheel_hut": [Vector3(287, 1.7, 186.0), Vector3(302, 0.8, 189), 85.0],
 	"g_station": [Vector3(99.5, 1.7, 134.5), Vector3(112, 1.0, 128), 85.0],
 	"g_station_deck": [Vector3(112, 6.2, 135), Vector3(103, 4.8, 142), 85.0],
+	"w_count_door": [Vector3(159.5, -6.3, 102.6), Vector3(168, -6.8, 104.2), 75.0],
+	"w_count": [Vector3(168.9, -6.3, 104.2), Vector3(176, -7.3, 103.6), 90.0],
+	"w_count_back": [Vector3(175.3, -6.3, 100.9), Vector3(169, -7.2, 107), 90.0],
 	# park round 2 (interiors), agent F: the hotel
 	"f_hotel_room": [Vector3(13.4, 5.7, 113.3), Vector3(6, 4.6, 109), 75.0],
 	"f_hotel_room_e": [Vector3(18.6, 9.2, 108.8), Vector3(25, 8.2, 112), 75.0],

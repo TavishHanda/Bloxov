@@ -14,6 +14,7 @@ kneel_model = ExtResource("3_kneel")
 fixed_outfit = {"Boots": "ace", "Gloves": "ace", "Hat": "ace", "Head": "ace", "Pants": "ace", "Top": "ace", "Vest": "ace"}
 body_name = "Ace"
 extra_drops = PackedStringArray("intel_exion")
+chance_drops = {"armory_key": 0.25}
 min_drops = 5
 max_drops = 7
 loot_table = "boss"

@@ -28,6 +28,7 @@ var _detail_name: Label
 var _detail_line: Label
 var _detail_desc: Label
 var _bars: GunStatBars
+var _parts_card: GunPartsCard
 var _card_width := CARD_SIZE.x
 
 
@@ -94,6 +95,8 @@ func _init(menu: Node) -> void:
 	columns.add_child(_build_stock())
 	columns.add_child(_build_sell())
 	_build_details(root)
+	_parts_card = GunPartsCard.new()
+	add_child(_parts_card)
 
 
 func _panel(width: float) -> Array:
@@ -277,7 +280,6 @@ func _fill_cards(lv: int) -> void:
 		var open: bool = entry[2] <= lv
 		var price := ItemDB.money(Traders.buy_price(id, amount)) if open else "LEVEL %d" % entry[2]
 		var card := _card(ItemIcons.get_icon(id), ItemDB.label(id, amount), ItemDB.color(id), price, open)
-		(card[0] as Control).add_child(RarityMark.node(RarityMark.of_item(id), CORNER_TOP_LEFT, 0.0))
 		var stack := ItemStack.new(id, mini(amount, ItemDB.max_stack(id)))
 		if ItemDB.kind(id) == "weapon":
 			stack.loaded = int(ItemDB.weapon_stats(stack)["mag"])
@@ -426,6 +428,8 @@ func _add_row(grid: GridInventory, stack: ItemStack, repair: bool) -> void:
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_STOP
 	row.mouse_entered.connect(_show_details.bind(stack))
+	row.mouse_entered.connect(func() -> void: _parts_card.show_for(stack, row))
+	row.mouse_exited.connect(func() -> void: _parts_card.dismiss(row))
 	_sell_rows.add_child(row)
 	var picture := TextureRect.new()
 	picture.texture = ItemIcons.get_icon(stack.id)
@@ -434,7 +438,6 @@ func _add_row(grid: GridInventory, stack: ItemStack, repair: bool) -> void:
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(picture)
-	picture.add_child(RarityMark.node(RarityMark.of_item(stack.id), CORNER_BOTTOM_LEFT, 0.0, 1.0))
 	var label := Label.new()
 	label.text = stack.title() + (" x%d" % stack.count if stack.count > 1 else "") + ("  %d%%" % roundi(stack.condition() * 100.0) if repair else "")
 	HudStyle.style_label(label, 20, ItemDB.color(stack.id))

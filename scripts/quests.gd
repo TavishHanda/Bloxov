@@ -12,7 +12,7 @@ extends RefCounted
 ## kind "extract": get out alive, optionally worth at least `min_value` more than you came in with, or at the extract `at` (its node name, or a list).
 ## kind "visit": search a container in `place` (a container's place metadata, or a list of them; "BankVault" = a locked one in
 ## the bank, "TowerTop" = one at the top of the Drop Tower).
-## `map`: only on that map (RaidMap.MAPS' index). The park has a pharmacy and bunker loot of its own, which counted (0.43.18).
+## `map`: only on that map (RaidMap.MAPS' index). The park has a pharmacy and bunker loot of its own, which counted (0.43.21).
 ## kind "streak": get out alive `count` raids in a row; dying or leaving starts it again.
 ## A kill quest's `tag` asks for a certain kind of kill: "quiet" (a suppressor on the gun), "far" (FAR_KILL m or more
 ## out) or "grenade".
@@ -80,7 +80,7 @@ const LIST := {
 		"kind": "hand_in", "item": "dog_tag", "count": 3, "reward": 5000},
 	"brotherhood_secrets": {"trader": "valuables", "level": 0, "name": "Brotherhood Secrets", "text": "Hand in Exion Orders found in raid.",
 		"kind": "hand_in", "item": "intel_exion", "count": 1, "reward": 14000},
-	# --- Rook's Leads (0.43.18, owner OK'd the list): "trader" is "rook", who isn't a trader: the crew member by the map.
+	# --- Rook's Leads (0.43.21, owner OK'd the list): "trader" is "rook", who isn't a trader: the crew member by the map.
 	# They show players the places and mechanics that are hard to know about. One per map (`map`: RaidMap.MAPS' index) is
 	# open at a time, in this order, and an expedition keeps them (you only find a place once). `spots`: what the raid map
 	# shows, [x, z, how wide (m), name]: a "?" ring while the lead is open, the name for good once it's done.
@@ -99,6 +99,8 @@ const LIST := {
 		"kind": "visit", "place": "Impound", "count": 1, "reward": 8000, "spots": [[-95.0, -27.0, 20.0, "IMPOUND ROOM"]]},
 	"under_the_ship": {"trader": "rook", "map": 1, "level": 0, "name": "Under the Ship", "text": "Go down the moon pool, the well in the ship's drill floor on Riptide. Search something in Site Zero, then extract.",
 		"kind": "visit", "place": ["LabWing", "LabCore", "LabDock"], "count": 1, "reward": 10000, "spots": [[48.0, 1.0, 16.0, "WAY DOWN TO SITE ZERO"]]},
+	"lab_armory": {"trader": "rook", "map": 1, "level": 0, "name": "Site Security", "text": "Ace and Orbit sometimes carry the Lab Armory Key. Open the armory at the front of Site Zero, search something, then extract.",
+		"kind": "visit", "place": "LabArmory", "count": 1, "reward": 10000, "spots": [[62.0, -50.0, 16.0, "LAB ARMORY"]]},
 	"staff_only": {"trader": "rook", "map": 2, "level": 0, "name": "Staff Only", "text": "Find the stairs to The Works, under the park. Search something down there at the park, then extract.",
 		"kind": "visit", "place": ["Tunnel", "ControlRoom", "Costumes"], "count": 1, "reward": 4000,
 		"spots": [[-17.0, -27.0, 14.0, "THE WORKS"], [-72.0, -48.0, 14.0, "THE WORKS"], [-2.0, -97.0, 14.0, "THE WORKS"]]},
@@ -107,7 +109,9 @@ const LIST := {
 	"washed_out": {"trader": "rook", "map": 2, "level": 0, "name": "Washed Out", "text": "Swim across the lake at the park and leave by the Flume Outflow. You can't shoot in the water.",
 		"kind": "extract", "at": "FlumeOut", "count": 1, "reward": 5000, "spots": [[162.0, 114.0, 18.0, ""]]},
 	"top_of_the_tower": {"trader": "rook", "map": 2, "level": 0, "name": "Top of the Tower", "text": "Climb the Drop Tower at the park and search something at the very top, then extract. Volt lives up there.",
-		"kind": "visit", "place": "TowerTop", "count": 1, "reward": 10000, "spots": [[0.0, -97.0, 16.0, "LOOT UP TOP"]]},
+		"kind": "visit", "place": "TowerTop", "count": 1, "reward": 10000, "items": [["count_room_key", 1]], "spots": [[0.0, -97.0, 16.0, "LOOT UP TOP"]]},
+	"the_count": {"trader": "rook", "map": 2, "level": 0, "name": "The Count", "text": "Carry the Count Room Key down to The Works, under the park. Open the round vault door, search something, then extract.",
+		"kind": "visit", "place": "CountRoom", "count": 1, "reward": 8000, "spots": [[-8.0, -77.0, 16.0, "COUNT ROOM"]]},
 }
 
 ## Daily quests (0.41.39, owner: "daily quests ... from a big pool"): three a day, one of each tier (0 easy, 1 medium,

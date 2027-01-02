@@ -118,6 +118,6 @@ Phases so far: 0.5 guns, 0.6 scavs, 0.7 multiplayer (to 0.7.11), 0.8 HUD & inven
   **Holding a corner** (0.43.10, owner's pick; not a phase): `holds_aim` (on in the AI PMC, Bloxov, Raider, trooper and boss scenes; off for scavs,
   snipers and Volt) and "Holding a corner" in `scripts/scav_fight.gd`: aims where a player went out of sight for `HOLD_AIM` s, then fires
   `HELD_REACTION` s after they come back out there. Smoke section `jiggle`.
-- **Rook's Leads** (0.43.18; not a phase): one-time quests that show players hidden places. In `Quests.LIST` with `"trader": "rook"` (not in `Traders.LIST`),
+- **Rook's Leads** (0.43.21; not a phase): one-time quests that show players hidden places. In `Quests.LIST` with `"trader": "rook"` (not in `Traders.LIST`),
   `map` and `spots` (the raid map's "?" ring and the name that stays). One open per map in list order (`Quests.current_lead`); an expedition keeps them
   (`Quests.leads_in`). A new key needs its line in `Tips.KEY_FROM`. Test: `_test_leads` (smoke section `hideout`).

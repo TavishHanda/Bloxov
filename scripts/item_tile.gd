@@ -37,7 +37,10 @@ func _init(target: ItemStack, owner_grid: GridInventory, owner_ui: LootUI, is_pr
 
 	set_tile_size(stack.size())
 	if not is_preview:
-		mouse_entered.connect(func() -> void: ui.show_info(stack))
+		mouse_entered.connect(func() -> void:
+			ui.show_info(stack)
+			ui.parts_card.show_for(stack, self))
+		mouse_exited.connect(func() -> void: ui.parts_card.dismiss(self))
 
 
 func set_tile_size(cells: Vector2i) -> void:
@@ -96,10 +99,6 @@ func _draw() -> void:
 		_draw_icon(rect.grow(-3))
 	InvLook.draw_edge(self, rect, color)
 	_draw_wear(rect.grow(-2))
-	# The rarity mark, bottom-left: above the wear bar, clear of the name (top) and the count (bottom-right).
-	var rarity := RarityMark.of_item(stack.id)
-	var lift := 10.0 if ItemDB.max_durability(stack.id) > 0 else 3.0
-	RarityMark.draw(self, Vector2(rect.position.x + 4, rect.end.y - lift - RarityMark.size(rarity).y), rarity)
 
 
 ## Wear (0.14.0): armor and keys show what's left as a bar along the bottom, green to red.

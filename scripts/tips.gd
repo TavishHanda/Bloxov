@@ -104,6 +104,8 @@ const KEY_FROM := {
 	"bunker_key": "Bon carries the Bunker Key, up in the town hall.",
 	"bank_vault_key": "Raiders and lockers sometimes hold the Bank Vault Key. Rook's first lead on this map pays one.",
 	"impound_key": "The ship's bridge and the workshops sometimes hold the Impound Key. Rook's lighthouse lead pays one.",
+	"count_room_key": "Safes in the park's offices sometimes hold the Count Room Key. Rook's Drop Tower lead pays one.",
+	"armory_key": "Ace and Orbit sometimes carry the Lab Armory Key.",
 }
 
 ## The hideout's: "at" is where it shows: "walk" (on foot) or one of the menu's screens (Hideout.current_screen, "map").

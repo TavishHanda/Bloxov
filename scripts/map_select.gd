@@ -333,7 +333,7 @@ func refresh() -> void:
 		(child as CanvasItem).queue_redraw()
 
 
-## Rook's lead on the picked map (0.43.18): what to look for, what it pays, and how many you've done there.
+## Rook's lead on the picked map (0.43.21): what to look for, what it pays, and how many you've done there.
 func _fill_lead() -> void:
 	UiKit.clear(_lead)
 	var all := Quests.leads_of(selected)

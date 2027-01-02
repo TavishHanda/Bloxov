@@ -165,7 +165,6 @@ func _build_tile(recipe: String) -> Button:
 	var count := UiKit.note("")
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_child(count)
-	tile.add_child(RarityMark.node(RarityMark.of_item(id), CORNER_TOP_LEFT, 7.0))
 	_tiles[recipe] = {"tile": tile, "count": count, "body": body}
 	return tile
 
@@ -314,7 +313,6 @@ func _fill_pick() -> void:
 	var locked := int(info["level"]) > Profile.bench_level
 	UiKit.clear(_pick_glow)
 	_pick_glow.add_child(UiKit.glow(ItemDB.color(id), 0.4))
-	_pick_glow.add_child(RarityMark.node(RarityMark.of_item(id), CORNER_TOP_LEFT, 6.0, 2.0))
 	_pick_picture.texture = ItemIcons.get_icon(id)
 	_pick_name.text = ItemDB.label(id, int(info["amount"]) * times)
 	_pick_name.add_theme_color_override("font_color", ItemDB.color(id))

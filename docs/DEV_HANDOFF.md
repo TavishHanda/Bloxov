@@ -21,6 +21,7 @@ standing rules) and you're caught up. Where this file and the code disagree, the
   in the commit message when you touch shared UI scripts. Pull before you start and before every push.
 
 ## 2. Where things stand (0.10.3, 2026-10-10)
+(Old. Since 2027-01-02 the game server is our own, `wss://play.bloxov.com`, and Heroku is off: `docs/context/ONLINE.md`.)
 - **Live:** https://tavishhanda.github.io/Bloxov/ (version at `/version.txt`) + game server on Heroku
   `wss://bloxov-server-0f9c9a343ceb.herokuapp.com` (both deploy from `main` via CI; see §5).
 - **Phases:** 0.5 guns · 0.6 scavs · 0.7 multiplayer · 0.8 HUD & inventory (designer) · 0.9 raid flow (paused at

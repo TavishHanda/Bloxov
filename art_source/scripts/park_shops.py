@@ -294,6 +294,7 @@ LATE_SIGNS = {
     "works_winches": ("WINCHES", "white", 2.0, 0.35),
     "works_control": ("CONTROL", "white", 2.0, 0.35),
     "works_pumps": ("PUMPS", "white", 1.6, 0.35),
+    "works_count": ("COUNT ROOM", "yellow", 2.4, 0.35),      # (0.43.20)
 }
 
 

@@ -659,6 +659,9 @@ func _on_died() -> void:
 		drops.append(gun_stack)
 	for id in extra_drops:
 		drops.append([id, 1])
+	for id: String in chance_drops:
+		if randf() < float(chance_drops[id]):
+			drops.append([id, 1])
 	for id in ItemDB.TABLE_CHANCES.get(loot_table, {}):
 		if randf() < ItemDB.TABLE_CHANCES[loot_table][id]:
 			drops.append([id, 1])
