@@ -105,7 +105,7 @@ Texas (now), California (from January 1, 2027), Utah, Louisiana and Brazil want 
 - **Collect only what the game needs.** No contacts, location, photos, device IDs or advertising IDs.
 - **A privacy policy is required by both stores**, as a public URL on the store listing **and** reachable inside
   the game (e.g. a "Privacy" button in the hideout/settings). It must say what is collected, why, how long it's
-  kept, who it's shared with (hosting: Heroku), and how to get it deleted. Written (0.31.3-0.31.5): in-game
+  kept, who it's shared with (hosting: OVHcloud; encrypted backups: Backblaze), and how to get it deleted. Written (0.31.3-0.31.5): in-game
   PRIVACY on the title screen, in the hideout's OPTIONS (0.41.25: web players skip the title) and https://bloxov.com/privacy (`web/privacy/index.html`, #delete for Google).
 - Fill in Apple's privacy "nutrition label" and Google's Data safety form to match exactly (answers drafted for
   0.31.5 in `docs/STORE_PRIVACY_FORMS.md`; re-check them against the game at submission). Update both (and the
