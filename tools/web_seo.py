@@ -115,7 +115,7 @@ def main(build_dir: str) -> None:
         + "<style>%s</style>\n" % (SRC / "seo" / "intro.css").read_text(encoding="utf-8").strip()
     )
     html = html[:start] + head + html[end + len("</title>"):]
-    intro = (SRC / "seo" / "intro.html").read_text(encoding="utf-8").strip()
+    intro = (SRC / "seo" / "intro.html").read_text(encoding="utf-8").strip().replace("{discord}", site_pages.discord_url())
     html = replace_once(html, '<div id="status">', '<div id="status">\n' + intro)
     html = sharp_splash(html)
     html = replace_once(html, "setStatusMode('hidden');", "window.bloxovReveal(() => setStatusMode('hidden'));")

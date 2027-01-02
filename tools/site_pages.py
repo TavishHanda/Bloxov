@@ -43,6 +43,14 @@ def fail(why: str) -> None:
     sys.exit("site_pages: " + why)
 
 
+def discord_url() -> str:
+    """The community's invite, kept in scripts/community.gd."""
+    found = re.search(r'^const DISCORD_URL := "(https://discord\.gg/\w+)"', (ROOT / "scripts" / "community.gd").read_text(encoding="utf-8"), re.M)
+    if not found:
+        fail("DISCORD_URL not found in community.gd")
+    return found[1]
+
+
 def gd_const(script: str, name: str):
     """A `const NAME := {...}` / `NAME := 1.5` from a script (its dict literals are JSON once comments are out)."""
     text = (ROOT / "scripts" / script).read_text(encoding="utf-8")
@@ -310,7 +318,7 @@ def build(out_dir, relative: bool = False) -> list:
             "title": html.escape(page["title"]), "description": html.escape(page["description"]), "url": url,
             "share": "%s/pages/%s-share.jpg" % (SITE, page["hero"]), "h1": html.escape(page["h1"]), "lead": html.escape(page["lead"], quote=False),
             "data": json.dumps(data, ensure_ascii=False).replace("</", "<\\/"), "crumbs": crumbs,
-            "nav": links(HEADER), "all_links": links(ORDER) + '<a href="/privacy/">Privacy</a>',
+            "discord": discord_url(), "nav": links(HEADER), "all_links": links(ORDER) + '<a href="/privacy/">Privacy</a>',
             "hero": wide(page["hero"], page["alt"], False, "100vw"), "body": re.sub(r"\{\{([^}]+)\}\}", token, body),
             "updated_text": "%d %s" % (date.day, date.strftime("%B %Y")),
         }

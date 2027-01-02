@@ -45,6 +45,8 @@ Texas (now), California (from January 1, 2027), Utah, Louisiana and Brazil want 
 (`tools/ios_store/Store.swift`). The answer stays in memory: never save, send or log it, and never use it for ads or statistics
 (Google's terms; Texas wants it deleted after use).
 - **Under 13: solo raids only.** No going online, so no account and nothing collected (US child privacy law, COPPA).
+- Under 13 also gets no Discord button (Discord is 13+): `scripts/community.gd` (0.43.19), which also hides it while
+  the age answer is on its way or the Play Store hasn't checked yet.
 - Not checked by the Play Store yet, where the law asks for it: offline until they've done it there.
 - No answer (no such law, "don't share", no connection): plays as always. Google's own sheet asks some players whether to share.
 - **Before release:** switch on "Declared Age Range" for the App ID (Apple), fill in the "Age signals" page (Play Console), say it on the
