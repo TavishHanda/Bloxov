@@ -13,9 +13,9 @@ extends Control
 
 const CELL := GridView.CELL
 ## The screen never changes size under you (0.40.44, owner: "it throws everything off"), so these are fixed:
-## the widest a backpack's grid draws (a medium one; bigger packs use smaller cells), the carried column, the
+## the widest a backpack's grid draws (a Raid Pack, 7 wide), the carried column, the
 ## details area (wide enough for the longest line), and the height of the other side's scroll box.
-const PACK_WIDTH := CELL * 5
+const PACK_WIDTH := CELL * 7
 const CARRIED_WIDTH := PACK_WIDTH + 20
 const INFO_SIZE := Vector2(1250, 94)
 const OTHER_HEIGHT := 480
@@ -769,12 +769,12 @@ func start_drag_from_slot(slot: String) -> void:
 	_start_preview(stack)
 
 
-func start_drag(grid: GridInventory, stack: ItemStack, grab_position: Vector2, cell := CELL) -> void:
+func start_drag(grid: GridInventory, stack: ItemStack, grab_position: Vector2) -> void:
 	_cancel_drag()
 	drag_stack = stack
 	drag_from = grid
 	drag_rotated = stack.rotated
-	_grab_cell = Vector2i(floori(grab_position.x / cell), floori(grab_position.y / cell))
+	_grab_cell = Vector2i(floori(grab_position.x / CELL), floori(grab_position.y / CELL))
 	_start_preview(stack)
 
 
@@ -1734,7 +1734,7 @@ func _build_other_column() -> void:
 		if container.worn_pack() != null:
 			# What's in the backpack it wears (0.38.9, owner): drag that backpack onto yours to swap, contents and all.
 			list.add_child(_section(container.pack.title))
-			_add_view(list, container.pack, _pack_cell(container.pack))
+			_add_view(list, container.pack)
 		list.add_child(_section("Pockets"))
 		_add_view(list, other)
 		_build_ground(list, false)
@@ -1824,7 +1824,7 @@ func _build_carried_column() -> void:
 	_add_view(_carried_box, inventory.pockets)
 	if inventory.backpack != null:
 		_carried_box.add_child(_section(inventory.backpack.title))
-		_add_view(_carried_box, inventory.backpack, _pack_cell(inventory.backpack))
+		_add_view(_carried_box, inventory.backpack)
 	else:
 		_carried_box.add_child(_section("No backpack"))
 	# Owner (0.9.0): the secure pocket goes last, under everything else.
@@ -1838,13 +1838,8 @@ func _add_slot(box: Container, slot: String, cells: Vector2i) -> void:
 	_views.append(view)
 
 
-## A big backpack's cells are smaller, so its grid is no wider than a medium one's.
-static func _pack_cell(grid: GridInventory) -> int:
-	return mini(CELL, floori(float(PACK_WIDTH) / grid.width))
-
-
-func _add_view(box: Container, grid: GridInventory, cell := CELL) -> void:
-	var view := GridView.new(grid, self, cell)
+func _add_view(box: Container, grid: GridInventory) -> void:
+	var view := GridView.new(grid, self)
 	box.add_child(view)
 	_views.append(view)
 

@@ -105,7 +105,7 @@ standing rules) and you're caught up. Where this file and the code disagree, the
    check (`send_later`, ~6 min) works well. Tell the owner when it's live.
 
 ## 5. Deploy / infrastructure
-- CI `.github/workflows/web.yml`: import → smoke test → hideout run → web export → GitHub Pages; job `heroku`
+- (Old; now in `docs/context/ONLINE.md`) CI `.github/workflows/web.yml`: import → smoke test → hideout run → web export → GitHub Pages; job `heroku`
   (deploys the server with `HEROKU_API_KEY`; `HEROKU_ON: "true"`; only when server files changed, see job `changes`;
   the Fly.io setup was deleted in 0.35.1). The server must run the **same version** as the web build (it rejects mismatched clients), so
   every push redeploys both.

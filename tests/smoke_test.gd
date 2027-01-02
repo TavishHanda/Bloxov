@@ -2653,7 +2653,7 @@ func _section_loot_ui() -> void:
 	lift.button_index = MOUSE_BUTTON_LEFT
 	var menus: Array[bool] = []
 	for held: Array in [[0.1, 0.0], [LootUI.HOLD_TIME + 0.1, 0.0], [LootUI.HOLD_TIME + 0.1, 60.0]]:
-		loot_ui.start_drag(left_bag.grid, left_bag.grid.stacks[0], Vector2.ZERO, 0)
+		loot_ui.start_drag(left_bag.grid, left_bag.grid.stacks[0], Vector2.ZERO)
 		loot_ui._input(finger)
 		loot_ui._hold_at += Vector2(held[1], 0)
 		loot_ui._update_hold(held[0])
@@ -4480,6 +4480,10 @@ func _section_hideout_world() -> void:
 		await process_frame
 		await process_frame
 		sizes[pack] = menu_ui.fit_need()
+		# Every grid draws the same size squares, whatever the backpack (owner, big packs looked squashed).
+		var grids := menu_ui._views.filter(func(v) -> bool: return v is GridView and (v as Node).is_inside_tree() and not v.is_queued_for_deletion())
+		_check(grids.any(func(v) -> bool: return v.grid == carried.backpack) and grids.all(func(v) -> bool:
+			return v.custom_minimum_size == Vector2(v.grid.width, v.grid.height) * GridView.CELL), "%s: every grid has the same size squares" % pack)
 	menu_ui.show_info(ItemStack.new("nine_file_3"))
 	await process_frame
 	sizes["long text"] = menu_ui.fit_need()
