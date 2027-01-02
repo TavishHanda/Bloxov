@@ -2119,11 +2119,11 @@ func _section_items() -> void:
 		grails += grail_box.grid.count_of("holy_grail")
 		grail_box.free()
 	_check(not grail_rolled and grails >= 3 and grails < 40 and ItemDB.value("holy_grail") > ItemDB.value("golden_toilet")
-		and ItemDB.SPECIAL_FINDS.keys().all(func(n: String) -> bool: return n.begins_with("Bank_Safe") or n.begins_with("Bunker_Safe") or n.begins_with("LabWing_"))
+		and ItemDB.SPECIAL_FINDS.keys().all(func(n: String) -> bool: return n.begins_with("Bank_Safe") or n.begins_with("Bunker_Safe") or n.begins_with("LabWing_") or ItemDB.SPECIAL_FINDS[n].has("count_room_key"))
 		and ItemDB.item("golden_toilet").get("special", false) and ItemDB.TABLE_CHANCES["safe"]["golden_toilet"] == 0.03
 		and ItemDB.TABLE_CHANCES["scav"]["backpack_small"] == 0.07
 		and ItemDB.SPECIAL_FINDS["Bank_Safe1"]["holy_grail"] == 0.03 and ItemDB.SPECIAL_FINDS["Bank_Safe2"]["golden_toilet"] == 0.03
-		and ItemDB.SPECIAL_FINDS.keys().all(func(n: String) -> bool: return n.begins_with("LabWing_") or map_text.contains('name="%s"' % n)),
+		and ItemDB.SPECIAL_FINDS.keys().all(func(n: String) -> bool: return n.begins_with("LabWing_") or ItemDB.SPECIAL_FINDS[n].has("count_room_key") or map_text.contains('name="%s"' % n)),
 		"the Holy Grail: 1%% in bank vault and bunker safes (%d in 1500); golden toilet 3%% of safes; scav backpacks 7%%" % grails)
 	tag_raider.free()
 	tag_boss.free()
@@ -4570,7 +4570,7 @@ func _section_hideout_world() -> void:
 		_check(world.game_menu.find_child(wanted_button, true, false) is Button, "the game menu has %s" % wanted_button)
 	world._unhandled_input(tab)
 	_check(world.game_menu.visible and not world.menu_open(), "nothing behind the game menu hears a key")
-	# (0.43.19) DISCORD is there for everyone but an under-13 (or a phone still waiting for its age answer).
+	# (0.43.23) DISCORD is there for everyone but an under-13 (or a phone still waiting for its age answer).
 	var discord := world.game_menu.find_child("Discord", true, false) as Button
 	_check(discord != null and discord.visible == Community.shown(), "the game menu has DISCORD")
 	var age_was := AgeCheck.answer
@@ -5002,7 +5002,7 @@ func _section_hideout_world() -> void:
 	for i in 15:
 		hcrew._process(0.1)
 	var faces: float = (-chat_model.global_basis.z).dot((walker.global_position - chat_model.global_position).normalized())
-	_check(is_same(found, chatty) and said[0] == "Rook" and said[1] in CrewTalk.LINES["roam_a"] and faces > 0.9
+	_check(is_same(found, chatty) and said[0] == "Rook" and said[1] in CrewTalk.lines("roam_a") and faces > 0.9
 		and float(chatty["wait"]) == wait_before and chat_model.position.distance_to(war_act["at"]) < 0.01,
 		"talking to %s: they say a line (%s), stand still and turn to you (%.2f)" % [said[0], said[1], faces])
 	_check(hcrew.talk(chatty)[1] != said[1], "talk again: their next line")
@@ -5036,7 +5036,7 @@ func _section_hideout_world() -> void:
 		walker.force_update_transform()
 		world._greet()
 		box_seen.append(talk_box.line.text if talk_box.visible else "")
-	_check(box_seen[0] == "" and box_seen[1] in CrewTalk.LINES["trader_guns"] and box_seen[2] == "" and box_seen[3] == box_seen[1],
+	_check(box_seen[0] == "" and box_seen[1] in CrewTalk.lines("trader_guns") and box_seen[2] == "" and box_seen[3] == box_seen[1],
 		"a trader's words show only while you look at them (%s)" % [box_seen])
 	world.station = null
 	walker.global_position += Vector3(0.0, 0.0, 12.0)
@@ -5808,6 +5808,7 @@ func _section_hideout() -> void:
 	vault_safe.free()
 	_check(Quests.raid_marks.has("place:BankVault") and Quests.gain(Quests.LIST["bank_job"], [], Quests.raid_marks, 0, "") == 1
 		and Quests.gain(Quests.LIST["pharmacy_run"], [], Quests.raid_marks, 0, "") == 0, "searching a vault safe counts for the Bank Job")
+	_test_leads()
 	_check(Quests.gain(Quests.LIST["long_haul"], [], [], 0, "Highway") == 1 and Quests.gain(Quests.LIST["long_haul"], [], [], 0, "FarmRoad") == 0
 		and Quests.gain(Quests.LIST["close_quarters"], [["raider", "shotgun", []], ["scav", "shotgun"]], [], 0, "") == 1,
 		"Long Haul only counts the Highway, Close Quarters only Raiders")
@@ -6326,7 +6327,9 @@ func _section_tips() -> void:
 	var was_touch := TouchInput.active
 	# The words: short, every key filled in, and the on-screen buttons on touch.
 	var names := {"med": "Bandage", "gun": "Stinger", "slot": "2", "ammo": "Rifle Rounds", "item": "Medium Backpack", "free_kit": "RAID WITH FREE KIT",
-		"trader": "The Big Don", "who": "VEGA", "button": "AS VEGA"}
+		"trader": "The Big Don", "who": "VEGA", "button": "AS VEGA", "where": ""}
+	for from: String in Tips.KEY_FROM.values():   # (the longest of them has to fit)
+		names["where"] = from if from.length() > String(names["where"]).length() else names["where"]
 	var wrong: Array[String] = []
 	for touch: bool in [false, true]:
 		TouchInput.active = touch
@@ -9711,6 +9714,61 @@ func _until(condition: Callable, seconds := 0.0) -> void:
 
 
 ## Daily quests (0.41.39): three a day from the pool, no repeats until it's been round, counted at an extract, paid once.
+## Rook's leads (0.43.21): one open a map, the places and extracts in them are on their map, solo and the server move them
+## the same, and an expedition keeps them.
+func _test_leads() -> void:
+	var was := [Profile.quests_done.duplicate(), Profile.quest_progress.duplicate(), Profile.money]
+	Profile.quests_done = []
+	Profile.quest_progress = {}
+	_check(Quests.open_leads() == ["case_the_bank", "own_exit", "staff_only"] and Quests.current_job("valuables") == "pocket_change",
+		"each map has its first lead open (%s)" % [Quests.open_leads()])
+	var lost := []
+	for map in RaidMap.MAPS.size():
+		var scene := FileAccess.get_file_as_string(RaidMap.MAPS[map][1])
+		for id in Quests.leads_of(map):
+			var quest: Dictionary = Quests.LIST[id]
+			var wanted: Variant = quest.get("place", quest.get("at"))
+			for what: String in (wanted if wanted is Array else [wanted]):
+				what = {"BankVault": "Bank", "TowerTop": "Bunker"}.get(what, what)
+				if not scene.contains(('metadata/place = "%s"' if quest["kind"] == "visit" else '[node name="%s" parent="Extracts"') % what):
+					lost.append([id, what])
+			if quest["spots"].is_empty():
+				lost.append(id)
+	_check(lost.is_empty(), "every lead's place or extract is on its map (%s)" % [lost])
+	# One raid that searches the bank and its vault does both leads; the park's own "bunker" loot does nothing for the bunker.
+	var marks := ["place:Bank", "place:BankVault"]
+	var server := {"quest_progress": {}, "quests_done": [], "money": 0, "trader_levels": {}}
+	OnlineProfile.raid_quests(server, [], 0, marks, "Highway", -1, 0)
+	Quests.raid_started(0)
+	Quests.raid_marks = marks.duplicate()
+	Profile.money = 0
+	Quests.raid_ended(true, 0, "Highway", 0)
+	_check(Profile.quests_done == ["case_the_bank", "bank_job"] and Profile.money == 10000 and server["quests_done"] == ["case_the_bank", "bank_job"]
+		and int(server["money"]) == 10000, "a lead opens the next one in the same raid, solo and on the server (%s, %s)" % [Profile.quests_done, server["quests_done"]])
+	_check(Quests.gain(Quests.LIST["below_the_town_hall"], [], ["place:Bunker"], 0, "", 2) == 0 and Quests.gain(Quests.LIST["below_the_town_hall"], [], ["place:Bunker"], 0, "", 0) == 1
+		and Quests.gain(Quests.LIST["own_exit"], [], [], 0, "SubBay", 1) == 1 and Quests.gain(Quests.LIST["own_exit"], [], [], 0, "Cove", 1) == 0,
+		"the bunker lead only counts on Frontlines, and your own exit only by a switched one")
+	var top := Node3D.new()
+	top.set_meta("place", "Bunker")
+	top.position.y = 42.0
+	_check(Quests.marks_of(top).has("place:TowerTop"), "loot at the top of the Drop Tower counts as the top")
+	top.free()
+	var stash := GridInventory.new("Test", 10, 10)
+	var stash_ok: Array = Quests.give_rewards(stash)
+	var key: ItemStack = stash.stacks[0] if not stash.stacks.is_empty() else null
+	_check((stash_ok[0] as Array).has("case_the_bank") and key != null and key.id == "bank_vault_key" and key.durability == ItemDB.max_durability("bank_vault_key"),
+		"the key from a lead has all its uses")
+	Profile.rewards_taken.erase("case_the_bank")
+	_check(Quests.leads_in(["bank_job", "quiet_work"]) == ["bank_job"] and CrewTalk.lines("roam_a")[0] == Quests.LIST[Quests.current_lead(maxi(RaidMap.map_index(), 0))]["text"],
+		"an expedition keeps the leads, and Rook tells you the open one")
+	for door_key: String in ItemDB.ITEMS.keys().filter(func(id: String) -> bool: return ItemDB.kind(id) == "key"):
+		_check(Tips.KEY_FROM.has(door_key), "the tip at a locked door says where the %s comes from" % door_key)
+	Profile.quests_done.assign(was[0])
+	Profile.quest_progress = was[1]
+	Profile.money = was[2]
+	Quests.raid_started()
+
+
 func _test_daily_quests() -> void:
 	Quests.daily_on = true
 	var good := true
@@ -11607,8 +11665,20 @@ func _section_riptide() -> void:
 		and impound.look == "plain", "the impound room's steel door (no vault door on Riptide) takes the Impound Key")
 	var impound_loot := RaidScope.nodes(world.raid, &"loot_containers").filter(func(c: Node) -> bool:
 		return String(c.get_meta("place", "")) == "Impound")
-	_check(impound_loot.size() == 2 and impound_loot.all(func(c: Node) -> bool: return c.has_meta("locked")),
-		"the impound room holds a crate and a safe, left alone by the AI")
+	_check(impound_loot.size() == 3 and impound_loot.all(func(c: Node) -> bool: return c.has_meta("locked")),
+		"the impound room holds a crate and two safes, left alone by the AI")
+	# 0.43.20 (owner): Site Zero's armory, behind a steel door; Ace and Orbit sometimes carry its key
+	var armory := world.raid.get_node_or_null("KeyDoors/ArmoryDoor") as KeyDoor
+	_check(armory != null and armory.key == "armory_key" and ItemDB.item("armory_key")["door"] == "ArmoryDoor" and armory.look == "plain",
+		"Site Zero's armory door takes the Lab Armory Key")
+	var armory_loot := RaidScope.nodes(world.raid, &"loot_containers").filter(func(c: Node) -> bool:
+		return String(c.get_meta("place", "")) == "LabArmory")
+	_check(armory_loot.size() == 3 and armory_loot.all(func(c: Node) -> bool: return c.has_meta("locked")),
+		"the armory holds two lockers and a weapon case, left alone by the AI")
+	for boss_scene: String in ["res://scenes/boss_ace.tscn", "res://scenes/boss_orbit.tscn"]:
+		var boss := (load(boss_scene) as PackedScene).instantiate() as Scav
+		_check(is_equal_approx(float(boss.chance_drops.get("armory_key", 0.0)), 0.25), "%s has the armory key a quarter of the time" % boss_scene)
+		boss.free()
 	var clinic_loot := RaidScope.nodes(world.raid, &"loot_containers").filter(func(c: Node) -> bool:
 		return String(c.get_meta("place", "")) == "Clinic")
 	_check(clinic_loot.size() == 2 and ItemDB.PLACE_LOOT["Clinic"].has("painkillers") and ItemDB.PLACE_LOOT["SickBay"].has("trauma_kit"),
@@ -11989,6 +12059,18 @@ func _section_park() -> void:
 	_check(short.is_empty(), "every park spawn has 3+ extracts far enough away to be open for it (%s)" % [short])
 	var untagged := map.get_node("Loot").get_children().filter(func(c: Node) -> bool: return c.get_meta("place", "") == "")
 	_check(map.get_node("Loot").get_child_count() > 100 and untagged.is_empty(), "the park's loot spots are tagged by place")
+	# 0.43.20 (owner): the Count Room in The Works, behind a vault door; its key in two office safes and on some scavs
+	var count_door := map.get_node_or_null("KeyDoors/CountRoomDoor") as KeyDoor
+	_check(count_door != null and count_door.key == "count_room_key" and ItemDB.item("count_room_key")["door"] == "CountRoomDoor"
+		and count_door.look == "vault", "the Count Room's vault door takes the Count Room Key")
+	var count_loot := map.get_node("Loot").get_children().filter(func(c: Node) -> bool: return c.get_meta("place", "") == "CountRoom")
+	_check(count_loot.size() == 3 and count_loot.all(func(c: Node) -> bool: return c.has_meta("locked")),
+		"the Count Room holds two safes and a case, left alone by the AI")
+	_check((map.get_meta("spawner", {}) as Dictionary).get("scav_keys", {}).has("count_room_key"), "the park's scavs sometimes carry its key")
+	for find: String in ItemDB.SPECIAL_FINDS:
+		if ItemDB.SPECIAL_FINDS[find].has("count_room_key"):
+			_check(map.get_node_or_null("Loot/" + find) != null
+				and not FileAccess.get_file_as_string("res://scenes/maps/riptide.tscn").contains('name="%s"' % find), "%s is one of the park's own safes" % find)
 	var needs_power := map.get_node("Extracts").get_children().filter(func(e: Node) -> bool:
 		return String(e.get("needs_power")) == "monorail")
 	var switch := map.find_child("MonorailPower", true, false)
@@ -18425,7 +18507,8 @@ func _section_sound() -> void:
 	for k in Surfaces.STEPS.size():
 		shapes_match = shapes_match and (Surfaces.STEPS_WALL[k] as Array).size() == (Surfaces.STEPS[k] as Array).size() \
 			and (Surfaces.STEPS_FLOOR[k] as Array).size() == (Surfaces.STEPS[k] as Array).size()
-	_check(shapes_match and Surfaces.RUSTLES_WALL.size() == Surfaces.RUSTLES.size(),
+	_check(shapes_match and Surfaces.RUSTLES_WALL.size() == Surfaces.RUSTLES.size()
+		and Surfaces.RUSTLES_FLOOR.size() == Surfaces.RUSTLES.size(),
 		"every surface's step has a wall and a floor version (0.36.24)")
 	walker_behind.free()
 	walker_clear.free()
@@ -18510,7 +18593,7 @@ func _section_sound() -> void:
 		var all := main.get_children().filter(func(n: Node) -> bool: return n is AudioStreamPlayer or n is AudioStreamPlayer3D)
 		return all.back().stream if not all.is_empty() else null
 	WorldSounds.impact(main, spot + Vector3(4.95, 0.1, 0.3), Vector3.RIGHT)
-	_check(newest.call() == WorldSounds.IMPACTS[Surfaces.METAL], "...and it pings off the metal one")
+	_check(newest.call() in WorldSounds.IMPACTS[Surfaces.METAL], "...and it pings off the metal one")
 	# (0.38.5: on open ground away from the test boxes, still and standing, so there's always room to lie down; it used
 	# to lie down wherever the player had drifted to and failed about every other run.)
 	var stood_at := player.global_position
@@ -19325,7 +19408,8 @@ func _section_sound_polish() -> void:
 		"the Reaper has its own shot, near and far")
 	_check(not Knife.SWING_SOUNDS.has(preload("res://audio/swing.wav")) and Knife.STAB_SOUND != Gun.HIT_SOUND,
 		"the knife has its own swing and stab")
-	_check(WorldSounds.RUNGS.size() == 3 and WorldSounds.SWIM.size() == 3, "ladder rungs and swim strokes vary")
+	_check(WorldSounds.RUNGS.size() == 3 and WorldSounds.SWIM.size() == 3 and WorldSounds.JUMP.size() == 3 and WorldSounds.LAND.size() == 3
+			and WorldSounds.VAULT.size() == 3 and WorldSounds.RUMMAGE.size() == 2, "rungs, swim strokes, jumps, landings, vaults and searches vary")
 	# Music: the title theme and the hideout bed loop; the bed ducks while the radio plays; a sting stops the loop.
 	_check(GameSettings.MIX_BUSES.has("music") and AudioServer.get_bus_index(&"Music") != -1, "there's a Music bus and slider")
 	_check((Music.TRACKS[&"title"] as AudioStreamOggVorbis).loop and (Music.TRACKS[&"hideout"] as AudioStreamOggVorbis).loop

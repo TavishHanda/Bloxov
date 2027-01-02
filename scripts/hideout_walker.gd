@@ -99,7 +99,7 @@ func _physics_process(delta: float) -> void:
 	if fall_speed > 2.0 and is_on_floor():
 		# Landing, as in a raid.
 		_step(4.0)
-		WorldSounds.own(self, WorldSounds.LAND, clampf(-16.0 + fall_speed * 1.2, -14.0, 0.0))
+		WorldSounds.own(self, WorldSounds.take(WorldSounds.LAND), clampf(-16.0 + fall_speed * 1.2, -14.0, 0.0))
 	_footsteps(delta, sprinting)
 	var eye := PRONE_EYE if is_prone else (CROUCH_EYE if is_crouching else EYE_HEIGHT)
 	camera.position.y = lerpf(camera.position.y, eye, minf(1.0, EYE_SPEED * delta))

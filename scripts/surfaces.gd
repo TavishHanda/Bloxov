@@ -1,7 +1,8 @@
 class_name Surfaces
 extends RefCounted
-## What people walk on (Sound update 0.20.0, footsteps by surface): the ground (today's steps), wood, metal,
+## What people walk on (Sound update 0.20.0, footsteps by surface): the ground, wood, metal,
 ## concrete/tile and water, plus a rustle on top in a bush. Which one: `BoxMap.surface_at`.
+## The sounds are Bloxov's own (owner picked them by ear, 2027-01-01): tools/make_steps.py, as loud as the ones before.
 
 const GROUND := BoxMap.SURFACE_GROUND
 const WOOD := BoxMap.SURFACE_WOOD
@@ -10,34 +11,46 @@ const CONCRETE := BoxMap.SURFACE_CONCRETE
 const WATER := BoxMap.SURFACE_WATER
 
 const STEPS := [
-	[preload("res://audio/step1.wav"), preload("res://audio/step2.wav"), preload("res://audio/step3.wav")],
-	[preload("res://audio/steps/wood1.wav"), preload("res://audio/steps/wood2.wav"), preload("res://audio/steps/wood3.wav")],
-	[preload("res://audio/steps/metal1.wav"), preload("res://audio/steps/metal2.wav"), preload("res://audio/steps/metal3.wav")],
-	[preload("res://audio/steps/concrete1.wav"), preload("res://audio/steps/concrete2.wav"), preload("res://audio/steps/concrete3.wav")],
-	[preload("res://audio/steps/water1.wav"), preload("res://audio/steps/water2.wav"), preload("res://audio/steps/water3.wav")],
+	[preload("res://audio/step1.wav"), preload("res://audio/step2.wav"), preload("res://audio/step3.wav"), preload("res://audio/step4.wav")],
+	[preload("res://audio/steps/wood1.wav"), preload("res://audio/steps/wood2.wav"), preload("res://audio/steps/wood3.wav"), preload("res://audio/steps/wood4.wav")],
+	[preload("res://audio/steps/metal1.wav"), preload("res://audio/steps/metal2.wav"), preload("res://audio/steps/metal3.wav"), preload("res://audio/steps/metal4.wav")],
+	[preload("res://audio/steps/concrete1.wav"), preload("res://audio/steps/concrete2.wav"), preload("res://audio/steps/concrete3.wav"), preload("res://audio/steps/concrete4.wav")],
+	[preload("res://audio/steps/water1.wav"), preload("res://audio/steps/water2.wav"), preload("res://audio/steps/water3.wav"), preload("res://audio/steps/water4.wav")],
 ]
 ## Each surface's loudness next to today's step (dB), so a metal stair rings out a little and tile clicks.
 const STEP_DB := [0.0, 0.0, 1.0, -1.0, 1.0]
-const RUSTLES := [preload("res://audio/steps/rustle1.wav"), preload("res://audio/steps/rustle2.wav")]
+const RUSTLES := [preload("res://audio/steps/rustle1.wav"), preload("res://audio/steps/rustle2.wav"), preload("res://audio/steps/rustle3.wav")]
 ## 0.36.24: the same steps heard through a wall, shut door or pane (WALL) or a floor/ceiling (FLOOR), muffled in the
 ## file by tools/make_step_variants.py (the web build skips the runtime low-pass, so before this a step behind a wall
 ## there was only 5 dB quieter). Same order as STEPS; Hearing.MUFFLED_DB still goes on top.
 const STEPS_WALL := [
-	[preload("res://audio/steps/muffled/step1_wall.wav"), preload("res://audio/steps/muffled/step2_wall.wav"), preload("res://audio/steps/muffled/step3_wall.wav")],
-	[preload("res://audio/steps/muffled/wood1_wall.wav"), preload("res://audio/steps/muffled/wood2_wall.wav"), preload("res://audio/steps/muffled/wood3_wall.wav")],
-	[preload("res://audio/steps/muffled/metal1_wall.wav"), preload("res://audio/steps/muffled/metal2_wall.wav"), preload("res://audio/steps/muffled/metal3_wall.wav")],
-	[preload("res://audio/steps/muffled/concrete1_wall.wav"), preload("res://audio/steps/muffled/concrete2_wall.wav"), preload("res://audio/steps/muffled/concrete3_wall.wav")],
-	[preload("res://audio/steps/muffled/water1_wall.wav"), preload("res://audio/steps/muffled/water2_wall.wav"), preload("res://audio/steps/muffled/water3_wall.wav")],
+	[preload("res://audio/steps/muffled/step1_wall.wav"), preload("res://audio/steps/muffled/step2_wall.wav"), preload("res://audio/steps/muffled/step3_wall.wav"),
+		preload("res://audio/steps/muffled/step4_wall.wav")],
+	[preload("res://audio/steps/muffled/wood1_wall.wav"), preload("res://audio/steps/muffled/wood2_wall.wav"), preload("res://audio/steps/muffled/wood3_wall.wav"),
+		preload("res://audio/steps/muffled/wood4_wall.wav")],
+	[preload("res://audio/steps/muffled/metal1_wall.wav"), preload("res://audio/steps/muffled/metal2_wall.wav"), preload("res://audio/steps/muffled/metal3_wall.wav"),
+		preload("res://audio/steps/muffled/metal4_wall.wav")],
+	[preload("res://audio/steps/muffled/concrete1_wall.wav"), preload("res://audio/steps/muffled/concrete2_wall.wav"), preload("res://audio/steps/muffled/concrete3_wall.wav"),
+		preload("res://audio/steps/muffled/concrete4_wall.wav")],
+	[preload("res://audio/steps/muffled/water1_wall.wav"), preload("res://audio/steps/muffled/water2_wall.wav"), preload("res://audio/steps/muffled/water3_wall.wav"),
+		preload("res://audio/steps/muffled/water4_wall.wav")],
 ]
 const STEPS_FLOOR := [
-	[preload("res://audio/steps/muffled/step1_floor.wav"), preload("res://audio/steps/muffled/step2_floor.wav"), preload("res://audio/steps/muffled/step3_floor.wav")],
-	[preload("res://audio/steps/muffled/wood1_floor.wav"), preload("res://audio/steps/muffled/wood2_floor.wav"), preload("res://audio/steps/muffled/wood3_floor.wav")],
-	[preload("res://audio/steps/muffled/metal1_floor.wav"), preload("res://audio/steps/muffled/metal2_floor.wav"), preload("res://audio/steps/muffled/metal3_floor.wav")],
-	[preload("res://audio/steps/muffled/concrete1_floor.wav"), preload("res://audio/steps/muffled/concrete2_floor.wav"), preload("res://audio/steps/muffled/concrete3_floor.wav")],
-	[preload("res://audio/steps/muffled/water1_floor.wav"), preload("res://audio/steps/muffled/water2_floor.wav"), preload("res://audio/steps/muffled/water3_floor.wav")],
+	[preload("res://audio/steps/muffled/step1_floor.wav"), preload("res://audio/steps/muffled/step2_floor.wav"), preload("res://audio/steps/muffled/step3_floor.wav"),
+		preload("res://audio/steps/muffled/step4_floor.wav")],
+	[preload("res://audio/steps/muffled/wood1_floor.wav"), preload("res://audio/steps/muffled/wood2_floor.wav"), preload("res://audio/steps/muffled/wood3_floor.wav"),
+		preload("res://audio/steps/muffled/wood4_floor.wav")],
+	[preload("res://audio/steps/muffled/metal1_floor.wav"), preload("res://audio/steps/muffled/metal2_floor.wav"), preload("res://audio/steps/muffled/metal3_floor.wav"),
+		preload("res://audio/steps/muffled/metal4_floor.wav")],
+	[preload("res://audio/steps/muffled/concrete1_floor.wav"), preload("res://audio/steps/muffled/concrete2_floor.wav"), preload("res://audio/steps/muffled/concrete3_floor.wav"),
+		preload("res://audio/steps/muffled/concrete4_floor.wav")],
+	[preload("res://audio/steps/muffled/water1_floor.wav"), preload("res://audio/steps/muffled/water2_floor.wav"), preload("res://audio/steps/muffled/water3_floor.wav"),
+		preload("res://audio/steps/muffled/water4_floor.wav")],
 ]
-const RUSTLES_WALL := [preload("res://audio/steps/muffled/rustle1_wall.wav"), preload("res://audio/steps/muffled/rustle2_wall.wav")]
-const RUSTLES_FLOOR := [preload("res://audio/steps/muffled/rustle1_floor.wav"), preload("res://audio/steps/muffled/rustle2_floor.wav")]
+const RUSTLES_WALL := [preload("res://audio/steps/muffled/rustle1_wall.wav"), preload("res://audio/steps/muffled/rustle2_wall.wav"),
+	preload("res://audio/steps/muffled/rustle3_wall.wav")]
+const RUSTLES_FLOOR := [preload("res://audio/steps/muffled/rustle1_floor.wav"), preload("res://audio/steps/muffled/rustle2_floor.wav"),
+	preload("res://audio/steps/muffled/rustle3_floor.wav")]
 
 
 ## The surface under `body`'s feet (its origin).

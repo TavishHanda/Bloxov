@@ -589,7 +589,7 @@ func _start_ladder_path(ladder: Ladder, path: PackedVector3Array, time: float, o
 
 ## A rung, one of a few (sound polish).
 func _rung_sound() -> AudioStream:
-	return WorldSounds.RUNGS[WorldSounds.rng.randi() % WorldSounds.RUNGS.size()]
+	return WorldSounds.take(WorldSounds.RUNGS)
 
 
 ## Hands onto a ladder (sound polish); out of the water, the splash of climbing out too.
@@ -672,7 +672,7 @@ func try_vault(in_air := false) -> bool:
 	velocity = Vector3.ZERO
 	_sprinting = false
 	_play_step(2.0)
-	WorldSounds.own(self, WorldSounds.VAULT, -6.0)
+	WorldSounds.own(self, WorldSounds.take(WorldSounds.VAULT), -6.0)
 	_make_noise(vault_noise)
 	# 0.18.8: going through a window takes the glass with you. (0.34.7, playtester: one line 1 m up from start to end
 	# passed under most panes (their sills are ~1 m up), so you went through the glass and it stayed whole: now

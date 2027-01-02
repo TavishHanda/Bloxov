@@ -164,7 +164,7 @@ func _strike_world() -> String:
 		if surface != BoxMap.SURFACE_GROUND:
 			break
 	if surface == BoxMap.SURFACE_WATER:
-		Effects.sound_at(world, WorldSounds.IMPACTS[surface], pos, -8.0, 0.1, 1.2, 3.0, 20.0)
+		Effects.sound_at(world, WorldSounds.impact_sound(surface), pos, -8.0, 0.1, 1.2, 3.0, 20.0)
 		Effects.water_splash(world, pos)
 		return "water"
 	var hard := surface != BoxMap.SURFACE_GROUND

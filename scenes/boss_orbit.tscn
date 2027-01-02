@@ -14,6 +14,7 @@ kneel_model = ExtResource("3_kneel")
 fixed_outfit = {"Boots": "orbit", "Gloves": "orbit", "Hat": "orbit", "Head": "orbit", "Pants": "orbit", "Top": "orbit", "Vest": "orbit"}
 body_name = "Orbit"
 extra_drops = PackedStringArray("mil_chip")
+chance_drops = {"armory_key": 0.25}
 min_drops = 5
 max_drops = 7
 loot_table = "boss"

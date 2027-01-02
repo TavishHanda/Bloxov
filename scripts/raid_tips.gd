@@ -234,6 +234,10 @@ func _its_time(id: String) -> bool:
 			return _find.get("tip", "") == id
 		"key":
 			return player.interactor.door != null and player.inventory.key_for(String(player.interactor.door.name)) == null
+		"switch":
+			return player.interactor.map_switch != null and not player.interactor.map_switch.used
+		"swim":
+			return player.is_swimming()
 		"aim":
 			return _hip >= HIP_SHOTS
 		"tired":
@@ -266,6 +270,8 @@ func _names(id: String) -> Dictionary:
 			return {"gun": ItemDB.display_name(_other_gun().id), "slot": Keybinds.name_of(_other_action())}
 		"no_rounds":
 			return {"ammo": ItemDB.display_name(str(ItemDB.item(player.gun.weapon.id)["ammo"]))}
+		"key":
+			return {"where": Tips.KEY_FROM.get(player.interactor.door.key if player.interactor.door != null else "", "Its key turns up in loot.")}
 		"armor":
 			return {"item": _worn_out().title()}
 		"better", "better_in", "get_gun", "get_gun_in":
