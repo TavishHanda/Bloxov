@@ -217,12 +217,12 @@ static func current_inside_job(map: int, done: Array = Profile.quests_done) -> S
 	return ""
 
 
-## Every map's open inside job.
+## Every map's open inside job. (No RaidMap here: net.gd loads this script, and that one pulls in the enemies'. ONLINE.md)
 static func open_inside_jobs() -> Array[String]:
 	var out: Array[String] = []
-	for map in RaidMap.MAPS.size():
-		if current_inside_job(map) != "":
-			out.append(current_inside_job(map))
+	for id: String in LIST:
+		if is_inside_job(id) and current_inside_job(int(LIST[id]["map"])) == id:
+			out.append(id)
 	return out
 
 
