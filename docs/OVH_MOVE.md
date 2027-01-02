@@ -24,7 +24,8 @@ The server keeps its own copy of these scripts: run `setup.sh` again (step 2.4) 
 2. Cloudflare DNS: an `A` record `play` with the server's address, **DNS only (grey cloud)**. An `AAAA` too if it has IPv6.
 3. GitHub: repository variable `OVH_ON` = `test`, then run "Web build" on main. It publishes `ghcr.io/tavishhanda/bloxov-server`.
    Make that package public once (GitHub > Packages > bloxov-server > Package settings).
-4. On the server, as root: `git clone --depth 1 https://github.com/TavishHanda/Bloxov /tmp/b && bash /tmp/b/deploy/setup.sh pc play.bloxov.com 4`
+4. Copy the scripts from a copy of the repo on the owner's computer (the repo may be private): `scp -r deploy root@<server>:/tmp/deploy`.
+   Then on the server, as root: `bash /tmp/deploy/setup.sh pc play.bloxov.com 4`
    (4 = game servers, one per core; 3 if the measurement in step 6 says so). `https://play.bloxov.com/health` then answers.
 5. Backups: on the owner's computer `age-keygen -o bloxov-backup-key.txt` (**keep that file safe: without it the copies can't be
    opened**). Its public key goes in `/opt/bloxov/pools/pc/.env` as `BACKUP_KEY`. Storage off the machine: `rclone config` as root,

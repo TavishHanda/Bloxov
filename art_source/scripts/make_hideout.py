@@ -52,7 +52,6 @@ HALL_HW, HALL_SPRING, HALL_CROWN = 5.0, 3.4, 6.2
 CREW_HW = 1.5
 BUNK_TOP = 1.71                                    # the top bunk's mattress: what you stand on up there
 ROOM_N, ROOM_E, ROOM_DOOR = 26.25, -1.5, (29.0, 30.2)   # your room: its north wall (z), east wall (x), doorway (z)
-YOUR_BUNK = (-3.9, 29.6, 90.0)                      # yours, in your own room (scripts/hideout_decor.gd BUNK)
 CLIMB_BUNK = (3.9, 29.6)                           # the bunk with steps up to it (0.25.15)
 SHEET = (1.62, 1.5)                                # the paper on each board that the writing goes on
 DARK_GLOWS = []                                    # bulbs that stay lit with the lights off (the fairy lights)
@@ -1234,7 +1233,7 @@ def post_layout(rock=False):
     # (0.34.11: the washroom moved 5 m south and the crew got four rooms in the space it freed; the two in the south
     # rooms are pushed against their south wall so they clear the tunnel rib at z 35.2)
     # (0.41.46: the first is the one someone sleeps in; the bunk north of yours went, its space is in your room now)
-    L.bunk_list = [(3.9, 27.0, 90.0), YOUR_BUNK, (3.9, 29.6, 90.0),
+    L.bunk_list = [(3.9, 27.0, 90.0), (3.9, 29.6, 90.0),
                    (-3.9, 34.39, 270.0), (-3.9, 36.75, 270.0), (3.9, 34.39, 90.0), (3.9, 36.75, 90.0)]
 
     def at(r, deg):                    # r: metres in from the wall
@@ -2024,8 +2023,7 @@ def bunks(ctx):
             crate(b, bx + p[0], 0.0, bz + p[2], 0.6, 0.44, 0.56, yaw=yaw, mat="olive")   # the footlocker
             block(bx + p[0], 0.0, bz + p[2], 0.6, 0.46, 0.6, yaw)
             continue
-        # A footlocker (0.41.46: yours was inside the wall its bunk's foot is against: beside the bunk instead).
-        p = r(-0.75, -0.6) if (bx, bz, yaw) == YOUR_BUNK else r(0.0, -1.35)
+        p = r(0.0, -1.35)                                              # a footlocker
         crate(b, bx + p[0], 0.0, bz + p[2], 0.5, 0.4, 0.4, yaw=yaw, mat="olive")
 
 
@@ -2163,7 +2161,7 @@ def dress_props(ctx):
     t = LAY.tunnels[-1] if SHAPE != "cave" else None
     if t is not None:
         u, along = t.local((gx, 0.0, gz))
-        side = [t.P(e, t.arch(e) - 0.04, along) for e in (t.hw - 0.06, t.hw * 0.8, t.hw * 0.4, 0.0)]
+        side = [t.P(e, t.arch(e) - 0.04, along) for e in [t.hw - 0.06] + [t.hw * k / 10 for k in range(9, -1, -1)]]
         low = t.P(t.hw - 0.06, 0.95, along)
         for p, q in zip([(gx, 0.95, gz), low] + side, [low] + side):
             pipe(b, p, q, "bk_cable", 0.03)
@@ -2199,7 +2197,15 @@ def pillars(ctx):
                 j = (i + 1) % 9
                 quad(b, [ra[i], ra[j], rb[j], rb[i]], (x, (ra[i][1] + rb[i][1]) / 2, z), "bk_rock", away=True)
         for y in (1.9, 2.15):                                          # steel bands, a lamp hook
-            b.box((x, y, z), (r * 2.05, 0.08, r * 2.05), yaw=k * 17.0, style=mb._solid("bk_iron"))
+            below = max(i for i, yy in enumerate(ys) if yy <= y)      # (round the rock: they were flat squares sticking out of it)
+            reach = [max(math.hypot(q[0] - x, q[2] - z) for q in (rings[below][i], rings[below + 1][i])) + 0.03 for i in range(9)]
+            hoop = [(x + math.cos(2 * math.pi * i / 9) * reach[i], z + math.sin(2 * math.pi * i / 9) * reach[i]) for i in range(9)]
+            for i in range(9):
+                p, q = hoop[i], hoop[(i + 1) % 9]
+                quad(b, [(p[0], y - 0.05, p[1]), (q[0], y - 0.05, q[1]), (q[0], y + 0.05, q[1]), (p[0], y + 0.05, p[1])],
+                     (x, y, z), "bk_iron", away=True)
+                for yy, e in ((y + 0.05, -1.0), (y - 0.05, 1.0)):
+                    quad(b, [(x, yy, z), (p[0], yy, p[1]), (q[0], yy, q[1])], (x, yy + e, z), "bk_iron", away=True)
         block(x, 0.0, z, r * 2.0, 3.0, r * 2.0)
 
 
@@ -2224,6 +2230,11 @@ def boards(ctx):
         pipe(b, F.P(0.0, top, 0.0), F.P(0.7, top, 0.0), "bk_iron", 0.04)
         p = F.P(0.7, top - 0.02, 0.0)
         bulb(b, p[0], p[1], p[2], strength=1.0, reach=3.2, shade="green")
+
+
+def painted(b, x, z, sx, sz):
+    """The tunnel's painted band round the foot of a partition (the rooms' walls were bare next to it)."""
+    b.box((x, BAND / 2, z), (sx + 0.024, BAND, sz + 0.024), style=mb._solid("bk_band"))
 
 
 def quarters(ctx):
@@ -2293,9 +2304,11 @@ def quarters(ctx):
     door0, door1 = ROOM_DOOR                 # the doorway in the east wall (in front of the bunk)
     b.box(((nx - WALL) / 2, wh / 2, nz), (nx + WALL, wh, 0.12), style=mb._nb("bk_old"))   # (0.34.12: into the tunnel's wall, no slit)
     block((nx - WALL) / 2, 0.0, nz, nx + WALL, wh, 0.12)
+    painted(b, (nx - WALL) / 2, nz, nx + WALL, 0.12)
     for z0, z1 in ((nz, door0), (door1, 32.4)):                       # (the doorway left out)
         b.box((nx, wh / 2, (z0 + z1) / 2), (0.12, wh, z1 - z0), style=mb._nb("bk_old"))
         block(nx, 0.0, (z0 + z1) / 2, 0.12, wh, z1 - z0)
+        painted(b, nx, (z0 + z1) / 2, 0.12, z1 - z0)
     b.box((nx, (2.2 + wh) / 2, (door0 + door1) / 2), (0.12, wh - 2.2, door1 - door0), style=mb._nb("bk_old"))
     block(nx, 2.2, (door0 + door1) / 2, 0.12, wh - 2.2, door1 - door0)          # the lintel
     pipe(b, (-WALL, wh + 0.02, nz), (nx, wh + 0.02, nz), "bk_iron", 0.04)           # capped tops
@@ -2305,9 +2318,8 @@ def quarters(ctx):
     # Fairy lights zigzagging over the bunks (they stay on when the bunks' lights go off). The second run stops on
     # your nook's wall (0.34.10) instead of crossing it, and the nook gets its own short string inside.
     n0 = len(LAMPS)
-    for a, c in (((-4.94, 2.9, 25.6), (4.94, 2.9, 28.4)), ((4.94, 2.9, 28.4), (nx, 2.82, 30.6))):
+    for a, c in (((nx, 2.84, 26.25), (4.94, 2.9, 28.4)), ((4.94, 2.9, 28.4), (nx, 2.82, 30.6))):
         string_lights(b, a, c, sag=0.35, every=0.9, strength=0.25, reach=2.2)
-    string_lights(b, (nx - 0.06, 2.62, 30.6), (-4.9, 2.62, 30.6), sag=0.18, every=0.7, strength=0.22, reach=1.9)
     DARK_GLOWS[:] = [lamp[:3] for lamp in LAMPS[n0:]]
     # The dartboard on a plywood backboard, a tape line on the floor to throw from.
     x, y, z = DARTBOARD
@@ -2331,7 +2343,7 @@ def quarters(ctx):
     for bid, z, side in (("lights", 23.0, -1), ("chow", 23.6, 1), ("clean", 31.7, 1)):
         t = LAY.tunnels[3]
         x = side * (t.hw - 0.02)
-        F = Frame((x, z), (0.0, 1.0), (-side, 0.0), 0.0)
+        F = Frame((x, z), (0.0, float(side)), (-side, 0.0), 0.0)     # (the west wall's one read backwards)
         b.poly([F.P(0.0, 1.55, -0.6), F.P(0.0, 1.55, 0.6), F.P(0.0, 1.8, 0.6), F.P(0.0, 1.8, -0.6)],
                (-side, 0.0, 0.0), "decals", ctx.d("sign_" + bid))
     crew_rooms(ctx)
@@ -2353,6 +2365,8 @@ def crew_rooms(ctx):
     def wall(x0, z0, x1, z1, y0=0.0, y1=H):
         b.box(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), (x1 - x0, y1 - y0, z1 - z0), style=mb._nb("bk_old"))
         block((x0 + x1) / 2, y0, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0)
+        if y0 == 0.0:
+            painted(b, (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0)
 
     for xa, xb in ((X0, -CX - T / 2), (CX + T / 2, X1)):                           # the north wall (your nook's south wall)
         wall(xa, N - T / 2, xb, N + T / 2)
@@ -2362,7 +2376,7 @@ def crew_rooms(ctx):
     wall(-0.6, S - T / 2, 0.6, S + T / 2, 2.2, H)                      # (its lintel)
     wall(-CX - T / 2, N - T / 2, CX + T / 2, N + T / 2, 2.2, H)                    # the corridor's entrance lintel
     for x in (-CX, CX):                                                # the corridor's walls, a doorway each room
-        wall(x - T / 2, N, x + T / 2, DOORS[0][0])
+        wall(x - T / 2, N - T / 2, x + T / 2, DOORS[0][0])
         wall(x - T / 2, DOORS[0][1], x + T / 2, DOORS[1][0])
         wall(x - T / 2, DOORS[1][1], x + T / 2, S)
         for z0, z1 in DOORS:

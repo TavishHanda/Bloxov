@@ -1,9 +1,9 @@
 90
-rpc 7098555bea88
+rpc d2f97e93c3df
 scripts/item_db.gd 13ca77eae5ad
 scripts/online_profile.gd 6a042b6c4bcc
-scripts/net_guard.gd 84f55060d44c
-scripts/net_accounts.gd 0e0cbae0fc2e
+scripts/net_guard.gd 9fc782c3fd12
+scripts/net_accounts.gd f7432d01eb8d
 scripts/matchmaker.gd fdc561b513ae
 scripts/traders.gd d423d56d3dc2
 scripts/quests.gd 61b13af84441

@@ -115,6 +115,7 @@ func status() -> Dictionary:
 		queues[str(map)] = mm.queued_count(map)
 	var out := mm.stats_data()
 	out.merge({"max_online": net.max_online, "max_raids": mm.max_raids, "queues": queues, "parties": mm.open_parties(),
+		"watch": net.watch.raids_here(),
 		"version": net.version(), "net_version": net.net_version()})
 	return out
 
@@ -211,6 +212,18 @@ func find_party(peer: int, code: String) -> bool:
 	return false
 
 
+## The dev spectator (NetWatch) picked a raid on another server: true if they're on the way there. That server looks up
+## for itself whether the account may watch.
+func send_to_watch(peer: int, to: int, raid: int) -> bool:
+	if leaving.has(peer) or not others.any(func(o: Dictionary) -> bool: return int(o["seat"]) == to and _usable(o)):
+		return false
+	var mm: Matchmaker = net.matchmaker
+	net.watch.stop(peer, false)
+	mm.leave_party(peer)
+	_send(peer, to, {"go": "watch", "raid": raid, "code": mm.players[peer]["party"], "size": 1, "index": 0})
+	return true
+
+
 ## All of them in the hideout and back from their last raid, and not only just sent here themselves.
 func _can_send(code: String) -> bool:
 	var mm: Matchmaker = net.matchmaker
@@ -218,7 +231,7 @@ func _can_send(code: String) -> bool:
 	return not party.is_empty() and not party.get("moving", false) \
 		and (draining or mm._clock - float(party.get("came", -SETTLE)) >= SETTLE) \
 		and party["members"].all(func(p: int) -> bool:
-			return int(mm.players[p]["raid"]) == 0 and not net._not_back.has(p) and not leaving.has(p) and net._peer_open(p))
+			return int(mm.players[p]["raid"]) == 0 and not net._not_back.has(p) and not leaving.has(p) and not net.watch.has(p) and net._peer_open(p))
 
 
 func _send_everyone() -> void:
@@ -328,6 +341,9 @@ func _finish_arrivals(now: float) -> void:
 			var why := mm.join_party(leader, ticket["code"])
 			if why != "":
 				net._notice.rpc_id(leader, why)
+			continue
+		if ticket["go"] == "watch":
+			net.watch.start(leader, int(ticket["raid"]))
 			continue
 		mm.take_code(leader, ticket["code"])
 		var party := mm.party_of(leader)

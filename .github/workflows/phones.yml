@@ -1,23 +1,17 @@
 name: Phone builds
 
 # The Android and iPhone apps, built and opened on an emulator / simulator, with pictures of what they showed.
-# Nothing goes to a store from here, and no real signing key is used. Runs by hand (Actions > Phone builds > Run
-# workflow), and on pull requests that change how the phone apps are built.
+# Nothing goes to a store from here, and no real signing key is used. Only by hand (Actions > Phone builds > Run
+# workflow): Mac machines cost ten times as much as Linux in a private repo. Android is about $0.15, iPhone about $1.10.
 
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - ".github/workflows/phones.yml"
-      - "tools/build_phone.sh"
-      - "tools/phone_emulator.sh"
-      - "tools/get_play_billing.sh"
-      - "tools/ios_store/**"
-      - "scripts/phone_store.gd"
-      - "scripts/phone_app.gd"
-      - "scripts/age_check.gd"
-      - "tools/android_age/**"
-      - "export_presets.cfg"
+    inputs:
+      phone:
+        description: "Which app"
+        type: choice
+        options: ["android", "iphone", "both"]
+        default: "android"
 
 permissions:
   contents: read
@@ -32,6 +26,7 @@ env:
 jobs:
   # The App Store part of the iPhone app (tools/ios_store/): Swift, so it's made on a Mac and handed to the export.
   apple-store:
+    if: inputs.phone != 'android'
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
@@ -46,6 +41,7 @@ jobs:
 
   export:
     needs: apple-store
+    if: ${{ !cancelled() && needs.apple-store.result != 'failure' }}   # (skipped for Android alone)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -73,6 +69,7 @@ jobs:
           sed -i '/^export\/android/d' "$settings"
           printf 'export/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" >> "$settings"
       - name: Android test build (signed with a key made for this run)
+        if: inputs.phone != 'iphone'
         env:
           ANDROID_KEYSTORE: /tmp/ci.keystore
           ANDROID_KEYSTORE_USER: ci
@@ -84,22 +81,27 @@ jobs:
             -keypass "$ANDROID_KEYSTORE_PASSWORD" -keyalg RSA -keysize 2048 -validity 30 -dname "CN=CI"
           tools/build_phone.sh apk
       - name: The App Store part answers scripts (with a stand-in for the store)
+        if: inputs.phone != 'android'
         run: tools/ios_store/build.sh test
       - uses: actions/download-artifact@v4
+        if: inputs.phone != 'android'
         with:
           name: apple-store
       - name: iPhone Xcode project
+        if: inputs.phone != 'android'
         run: |
           tar xzf apple-store.tgz
           tools/build_phone.sh ios
           tar czf ios.tgz -C build ios
       - uses: actions/upload-artifact@v4
+        if: inputs.phone != 'iphone'
         with:
           name: android-emulator-apk
           path: build/android/*.apk
           retention-days: 3
           compression-level: 0
       - uses: actions/upload-artifact@v4
+        if: inputs.phone != 'android'
         with:
           name: ios-project
           path: ios.tgz
@@ -108,6 +110,7 @@ jobs:
 
   # The file Google Play takes. Signed with a key made for this run, so it can't be uploaded.
   android-store:
+    if: inputs.phone != 'iphone'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -158,6 +161,7 @@ jobs:
 
   android:
     needs: export
+    if: ${{ !cancelled() && needs.export.result == 'success' && inputs.phone != 'iphone' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -171,6 +175,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+          echo "CORES=$(nproc)" >> "$GITHUB_ENV"   # (2 in a private repo, 4 in a public one)
       - name: Open the game on an Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -178,7 +183,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          cores: 4
+          cores: ${{ env.CORES }}
           ram-size: 4096M
           disk-size: 6000M
           emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none
@@ -192,6 +197,7 @@ jobs:
 
   iphone:
     needs: export
+    if: ${{ !cancelled() && needs.export.result == 'success' && inputs.phone != 'android' }}
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
@@ -210,6 +216,7 @@ jobs:
   # (Godot's simulator library is for Intel Macs only, so this one needs an Intel machine.)
   iphone-simulator:
     needs: export
+    if: ${{ !cancelled() && needs.export.result == 'success' && inputs.phone != 'android' }}
     runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
