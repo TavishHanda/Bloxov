@@ -12808,7 +12808,7 @@ def church_rose(ctx):
 
 def church_outside(ctx):
     """The outside: plinth, corner quoins, shallow buttress strips between the lancets (picture only, 0.12 m proud,
-    so nobody snags on them), the door (one oak leaf hanging open, the other blown off onto the path), the notice
+    so nobody snags on them), the door (one oak leaf blown off onto the path), the notice
     board, SHELTER painted by the door, the rose window, scorch and chips."""
     b, rng = ctx.b, random.Random("church outside")
     ext, dress = ch_look("ext"), ch_look("dress")
@@ -12835,13 +12835,8 @@ def church_outside(ctx):
             b.box((sx * (X + 0.06), 2.6, z), (0.12, 5.2, 0.55), style=lambda n, m, q: (ext, uv_world()))
             for y in (2.6, 5.2):
                 b.box((sx * (X + 0.1), y + 0.06, z), (0.2, 0.12, 0.62), style=_nb(dress))
-    # The door: pointed oak doorway, one leaf hanging open inside, the other lying on the path outside.
-    o = {"side": "S", "at": 12.0, "mid": 0.0, "w": 2.4, "lo": 0.0, "hi": 3.2}
-    for x in (-1.25, 1.25):
-        pass
-    b.box((-1.18, 1.25, 11.25), (0.1, 2.5, 1.15), yaw=8, style=_nb("wood_dark"))           # west leaf, open in
-    for y in (0.5, 1.4, 2.2):
-        b.box((-1.12, y, 11.25), (0.03, 0.08, 1.0), yaw=8, style=_nb("black"))           # strap hinges
+    # The door: pointed oak doorway, both leaves gone from it, one lying on the path outside. (The other used to hang
+    # open inside as a flat dark slab in front of the toilets door: the owner, 2027-01-01, "is it just a glitch".)
     b.box((0.3, 0.06, 13.6), (1.15, 0.1, 2.5), yaw=14, style=_nb("wood_dark"))              # east leaf, blown off
     for zz in (-0.7, 0.2, 0.9):
         b.box((0.3 + zz * math.sin(math.radians(14)), 0.12, 13.6 + zz * math.cos(math.radians(14))), (1.0, 0.03, 0.08),
@@ -13080,8 +13075,8 @@ def dress_church(ctx):
     wq((0, 0, 1), -11.84, -4.86, -4.14, 1.6, 2.6, "hymns")             # (over the chest: the passage door has the west wall)
     wq((1, 0, 0), -6.84, 0.19, -1.185, 2.2, 2.6, "plaque")               # (between the lancets)
     wq((-1, 0, 0), 6.84, -1.185, 0.19, 2.2, 2.6, "plaque")
-    wq((1, 0, 0), -1.89, 9.735, 10.765, 2.48, 2.76, "wc")                # (on the porch side of each room)
-    wq((-1, 0, 0), 1.89, 10.765, 9.735, 2.48, 2.76, "vestry")
+    wq((1, 0, 0), -1.89, 9.735, 10.765, 2.6, 2.88, "wc")                  # (porch side of each room, clear of the door frame)
+    wq((-1, 0, 0), 1.89, 10.765, 9.735, 2.6, 2.88, "vestry")
     wq((0, 0, -1), 8.49, 3.7, 2.9, 1.3, 2.1, "roster")                   # on the vestry's nave side
     # Shelter life: bedrolls down the side aisles (off the windows' feet, picture only), candles, jerry cans, crates.
     for sx in (-1, 1):
