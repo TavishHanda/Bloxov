@@ -3029,7 +3029,7 @@ func _lock_trader_width(panel: Control) -> void:
 
 
 ## The trader's quests for their next level (0.16.13), above the stock: name, what to do, progress, and a HAND IN
-## button for hand-in quests. Then their current job (0.31.15).
+## button for hand-in quests. Then their current job (0.31.15) and inside jobs.
 func _fill_quests(trader: String, lv: int, into: VBoxContainer = null) -> void:
 	if into == null:
 		into = _trader_rows
@@ -3040,6 +3040,7 @@ func _fill_quests(trader: String, lv: int, into: VBoxContainer = null) -> void:
 		HudStyle.style_label(job_header, 20, HudStyle.BRASS)   # (0.40.38: 16 is a blur in Jersey; 20 is its size)
 		into.add_child(job_header)
 		_quest_row(job, into)
+	_fill_inside_jobs(trader, into)
 	var quests := Quests.for_level(trader, lv + 1)
 	if quests.is_empty():
 		return
@@ -3065,6 +3066,27 @@ func _fill_quests(trader: String, lv: int, into: VBoxContainer = null) -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 6)
 	into.add_child(gap)
+
+
+## The trader's inside jobs (0.43.21): how many you've done and the open ones, or whose job opens their next one.
+func _fill_inside_jobs(trader: String, into: VBoxContainer) -> void:
+	var all := Quests.inside_jobs_from(trader)
+	var left := all.filter(func(id: String) -> bool: return not Profile.quests_done.has(id))
+	if left.is_empty():
+		return
+	var header := Label.new()
+	header.text = "INSIDE JOBS: %d OF %d DONE" % [all.size() - left.size(), all.size()]
+	HudStyle.style_label(header, 20, HudStyle.BRASS)
+	into.add_child(header)
+	var open := Quests.open_inside_jobs()
+	var mine := left.filter(func(id: String) -> bool: return open.has(id))
+	for id: String in mine:
+		_quest_row(id, into)
+	if mine.is_empty():
+		var map := int(Quests.LIST[left[0]]["map"])
+		var first: Dictionary = Quests.LIST[Quests.current_inside_job(map)]
+		into.add_child(UiKit.note("More to come: %s. First up there: %s, from %s." % [RaidMap.MAPS[map][0], first["name"],
+			Traders.title(first["trader"])], HudStyle.INK_DIM, true))
 
 
 ## One quest's row: name, what to do and the reward, then its progress or a HAND IN button.
@@ -3281,7 +3303,7 @@ func _fill_trader() -> void:
 	var lv := Profile.trader_level(trader)
 	_trader_title.text = Traders.title(trader).to_upper()
 	# (A trader with no quests has no tabs: just what they sell.)
-	var has_quests := Quests.current_job(trader) != "" or not Quests.for_level(trader, lv + 1).is_empty()
+	var has_quests := not Quests.open_for(trader).is_empty() or Quests.inside_jobs_from(trader).any(func(id: String) -> bool: return not Profile.quests_done.has(id)) or not Quests.for_level(trader, lv + 1).is_empty()
 	var quests_view := has_quests and _trader_view == "quests"
 	_view_row.visible = has_quests
 	if has_quests:
