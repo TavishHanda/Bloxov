@@ -1,4 +1,4 @@
-"""The safe, healing items, going down and getting up, swapping guns and aiming, empty shells, cans and bottles, curtains and lamps (0.43):
+"""The safe, healing items, going down and getting up, swapping guns and aiming, empty shells, cans and bottles, curtains and lamps, the heartbeat and the pings (0.43):
 Bloxov's own, picked by the owner by ear (2027-01-01). Most keep the body of the sound before them (art_source/sounds/, from make_sounds.py
 and make_polish_sounds.py) with real cloth, metal, tin and glass on it; the medkit is a hard case now, and the safe is all new: four slow clicks
 of the dial, the handle, the door letting go, and no creak.
@@ -125,9 +125,32 @@ def lamp_creak():
     return mix(.6, (clack(.9), 0, .5), (V.groan(along("swing-creak", 0, .42, .4, 250, 1600, .45)), .03, .8), (V.ring(r, tick(.9), 300, 12), 0, .3))
 
 
+def heartbeat():
+    """Lub-dub: the old one a little fuller, so small speakers carry it, and a hint of your jacket."""
+    return mix(.46, (V.body("heartbeat", 400), 0, .8), (V.thump(105, 26, .2), 0, .5), (V.thump(92, 26, .2), .17, .35), (cloth(1.5, .2), 0, .06))
+
+
+def blip(hz, secs, buzz):
+    """A field radio's tone, through its small speaker."""
+    n = n_of(secs)
+    edge = np.minimum(1, np.arange(n) / 200) * np.minimum(1, (n - np.arange(n)) / 700)
+    return kit.P.band(np.tanh(buzz * np.sin(2 * np.pi * hz * times(n))) * edge, 350, 3200)
+
+
+def ping():
+    """A spot: the radio's key, then two tones going up."""
+    return mix(.4, (clack(.9), 0, .5), (blip(587, .09, 2.5), .03, .6), (blip(880, .12, 2.5), .14, .6))
+
+
+def ping_enemy():
+    """An enemy: three quick low ones."""
+    return mix(.44, (clack(.7), 0, .5), *[(blip(466, .07, 4), .03 + .11 * i, .7) for i in range(3)])
+
+
 # file: (how it is made, the sounds before it, whose loudness it gets)
 MADE = {f"items/{n.__name__}": (n, [f"items/{n.__name__}"]) for n in (bandage, medkit, trauma_kit, drink, draw, aim)}
-MADE.update({f"world/{n.__name__}": (n, [f"world/{n.__name__}"]) for n in (safe, can, bottle, downed, reviving, get_up, curtain, lamp_creak)})
+MADE.update({f"world/{n.__name__}": (n, [f"world/{n.__name__}"]) for n in (safe, can, bottle, downed, reviving, get_up, curtain, lamp_creak, heartbeat)})
+MADE.update({f"ui/{n.__name__}": (n, [f"ui/{n.__name__}"]) for n in (ping, ping_enemy)})
 for _v in range(3):
     MADE[f"world/casing{_v + 1}"] = (lambda v=_v: casing(v), ["world/casing1", "world/casing2", "world/casing3"])
 

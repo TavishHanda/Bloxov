@@ -950,15 +950,23 @@ func spares_hit(amount: int, head: bool, burst: int, roll := -1.0) -> bool:
 ## wooshing noise at low stamina completely"; it was already off on Riptide via the map's `no_breath`, 0.35.26.)
 const HEARTBEAT_BELOW := 0.3      # of max health
 const HEARTBEAT_EVERY := 0.95
+## It only tells you that you're badly hurt (0.43, owner: constantly in your ears while you listen for enemies is "annoying"):
+## this many beats, each softer, then quiet until you've healed above the line and dropped below it again.
+const HEARTBEATS := 6
+const HEARTBEAT_FADE_DB := 2.5    # quieter each beat
 var _heart_wait := 0.0
+var _heart_beats := 0
 
 func _body_sounds(delta: float) -> void:
 	_heart_wait -= delta
 	if health == null or health.is_dead or extracted or get_tree().paused:
 		return
-	if health.current < health.max_health * HEARTBEAT_BELOW and _heart_wait <= 0.0:
+	if health.current >= health.max_health * HEARTBEAT_BELOW:
+		_heart_beats = 0
+	elif _heart_wait <= 0.0 and _heart_beats < HEARTBEATS:
 		_heart_wait = HEARTBEAT_EVERY
-		WorldSounds.own_soft(self, WorldSounds.HEARTBEAT, WorldSounds.HEARTBEAT_DB, 0.0)
+		WorldSounds.own_soft(self, WorldSounds.HEARTBEAT, WorldSounds.HEARTBEAT_DB - HEARTBEAT_FADE_DB * _heart_beats, 0.0)
+		_heart_beats += 1
 
 
 ## Under 40% health (0.15.18, owner): the AI get aggressive and push you. A proxy goes by its player's game.

@@ -18749,8 +18749,18 @@ func _section_sound() -> void:
 	player.health.is_dead = false
 	player.extracted = false
 	player._heart_wait = 0.0
+	player._heart_beats = 0
 	player._body_sounds(0.0)
 	_check(heard.has(WorldSounds.HEARTBEAT), "a soft heartbeat when badly hurt (0.31.14)")
+	var beats := func() -> int: return heard.count(WorldSounds.HEARTBEAT)
+	for i in 20:
+		player._body_sounds(Player.HEARTBEAT_EVERY)
+	_check(beats.call() == Player.HEARTBEATS, "the heartbeat stops after a few beats (0.43: %d)" % beats.call())
+	player.health.current = player.health.max_health
+	player._body_sounds(0.0)
+	player.health.current = 1
+	player._body_sounds(Player.HEARTBEAT_EVERY)
+	_check(beats.call() == Player.HEARTBEATS + 1, "and comes back the next time you're badly hurt (%d)" % beats.call())
 	player.health.current = was[0]
 	player.health.is_dead = was[1]
 	player.extracted = was[2]

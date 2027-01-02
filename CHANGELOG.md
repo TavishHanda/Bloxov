@@ -7,7 +7,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.43.24 (Patched up)
+## Next big update (Patched up)
 The fourth and fifth batches of giving every plain sound its own, each picked by the owner by ear (2027-01-01).
 - **Opening a safe** is all new: four slow clicks of the dial, the handle, the door letting go. No creak.
 - **Bandage, medkit, trauma kit, painkillers and energy drink** sound like the real thing: cloth torn, a hard case snapped open, a zip and tape, a can cracked.
@@ -16,6 +16,11 @@ The fourth and fifth batches of giving every plain sound its own, each picked by
 - **The background:** rain, creek, waterfall, birds, crows, far shelling and bodies falling have real recordings in them; flags are slower and softer.
 - **The hideout:** bunker air, generator, a shell landing above you, switches, the clock, the punching bag, darts, the bench and snoring too. Drips and
   pipes are deeper. The market's crowd, the cat and the rats stay (the owner's pick).
+- **New voices:** scavs, raiders, AI PMCs and Volt sound round and hollow, like a block talking; Bon is a big chest inside a helmet. Still
+  gibberish, with the same callouts at the same loudness (`tools/make_voices.py`). Raijin, Ace, Orbit and the troopers keep theirs.
+- **The pings** are a field radio's tones: two going up for a spot, three low ones for an enemy.
+- **The heartbeat stops.** When you're badly hurt it beats six times, softer each time, then goes quiet so you can hear enemies (the owner: constantly
+  in your ears is "annoying"). It comes back only after you've healed up and get badly hurt again. The beat itself is a little fuller.
 - As loud as before, on the same beats. `tools/make_small_sounds.py` and `tools/make_background.py` make them; the old ones are in `art_source/sounds/`. No net version change.
 
 ## 0.43.23 (Discord)

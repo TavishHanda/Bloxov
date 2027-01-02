@@ -15,7 +15,7 @@ import numpy as np
 
 SR = 22050
 OUT = Path(__file__).resolve().parent.parent / "audio"
-REMADE = {"items/trauma_kit.wav", "world/body_fall.wav"}   # (by make_small_sounds.py and make_background.py: written to art_source/sounds/)
+REMADE = {"items/trauma_kit.wav", "world/body_fall.wav", "ui/ping.wav", "ui/ping_enemy.wav"}   # (by make_small_sounds.py and make_background.py: written to art_source/sounds/)
 
 
 # --- Building blocks ---------------------------------------------------------------------------------------------

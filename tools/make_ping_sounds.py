@@ -1,6 +1,8 @@
 """The two ping sounds (PingHUD): a soft wood-and-glass "tok-ting" for a spot or loot, and a lower, tighter double knock
 for an enemy. Short and quiet enough to sit under gunfire. Same format and helpers as make_polish_sounds.py.
 
+Since 0.43 the game plays make_small_sounds.py's radio tones instead; these are kept in art_source/sounds/ui.
+
 Run from the repo root:  python3 tools/make_ping_sounds.py
 """
 import numpy as np

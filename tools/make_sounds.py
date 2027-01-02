@@ -25,7 +25,7 @@ REMADE |= {f"world/{n}.wav" for n in ("jump", "land", "vault", "prone", "rung", 
                                     "door_open", "door_close", "heavy_door", "rummage")}
 # And the safe, healing items, going down, gun swaps, empty shells, cans, curtains and lamps (tools/make_small_sounds.py).
 REMADE |= {f"items/{n}.wav" for n in ("bandage", "medkit", "drink", "draw", "aim")}
-REMADE |= {f"world/{n}.wav" for n in ("safe", "can", "bottle", "downed", "reviving", "get_up", "curtain", "lamp_creak", "casing1", "casing2", "casing3")}
+REMADE |= {f"world/{n}.wav" for n in ("safe", "can", "bottle", "downed", "reviving", "get_up", "curtain", "lamp_creak", "casing1", "casing2", "casing3", "heartbeat")}
 # And the background and the hideout (tools/make_background.py).
 REMADE |= {f"ambience/{n}.wav" for n in ("rain", "creek", "waterfall", "woods", "bunker_air", "rumble1", "rumble2", "rumble3")}
 REMADE |= {f"world/{n}.wav" for n in ("generator", "flag", "pipe_knock", "shell_far", "grit", "switch", "radio_on", "bag_hit", "dart", "wrench",
