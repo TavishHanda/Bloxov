@@ -234,7 +234,7 @@ func _process(delta: float) -> void:
 	if state != State.DEAD and body_pose != null:
 		body_pose.prone = _prone_amount
 	super(delta)
-	if state != State.DEAD and not _unseen:
+	if state != State.DEAD and not _unseen and not _pose_waiting:
 		model.rotation.z -= _lean_amount * Hitbox.LEAN_ANGLE   # (set afresh each frame by the line above)
 
 

@@ -22,6 +22,10 @@ uniform float deeper = 1.0;             // how dark the baked corners are (1 = a
 uniform vec4 lamps[3];                  // textures that shine: their cell (x, y in the 16 x 16) and how bright
 uniform float wet = 0.0;                // 1 = floors under the open sky are wet (WET_FROM and up)
 const float WET_FROM = 0.9;              // (just under the quay, which lies at 1 m: at exactly 1 it came out half dry, in dots)
+uniform int glossy[16];                 // painted metal and enamel: one row of cells each, a bit a cell (tools/gen_glossy.js)
+uniform vec3 sheen : source_color = vec3(0.83, 0.64, 0.52);   // what they catch of the sky at a low angle
+uniform float gloss = 1.0;              // (how much of it all: 0 = matte)
+varying flat float shiny;
 varying vec3 world;
 varying float up;
 varying flat float lit;
@@ -30,6 +34,7 @@ void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	up = (MODEL_MATRIX * vec4(NORMAL, 0.0)).y;
 	vec2 cell = floor(UV2 * 8.0 + 0.5);
+	shiny = float((glossy[int(cell.y)] >> int(cell.x)) & 1) * gloss;
 	lit = 0.0;
 	for (int i = 0; i < 3; i++) {
 		if (lamps[i].z > 0.0 && distance(cell, lamps[i].xy) < 0.5) {
@@ -48,6 +53,11 @@ void fragment() {
 	METALLIC = 0.0;
 	// (0.42.0) Baked lamp glow: warm light on top of the ambient, 1 - alpha of it (0 everywhere a model has no lamps).
 	EMISSION = texel.rgb * vec3(1.0, 0.76, 0.48) * ((1.0 - COLOR.a) * 2.0) + texel.rgb * lit;
+	if (shiny > 0.0) {
+		float outside = shiny * (1.0 - 0.7 * in_room);
+		ROUGHNESS = 1.0 - 0.52 * outside;
+		EMISSION += sheen * 0.22 * outside * COLOR.g * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
+	}
 	// (0.43.14) Wet with rain: darker, with a sheen of the sky at a low angle, most of it in the puddles.
 	if (wet > 0.0) {
 		float w = wet * step(WET_FROM, world.y) * smoothstep(0.7, 0.95, up) * (1.0 - in_room);

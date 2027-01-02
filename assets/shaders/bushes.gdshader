@@ -5,6 +5,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_lambert_wrap;
 
 uniform sampler2D leaves : source_color, filter_nearest_mipmap, repeat_disable;
+uniform vec3 through = vec3(0.50, 0.44, 0.20);   // sunlight coming through the leaves (the cheap way: no subsurface scattering in this renderer)
 uniform float sway = 0.05;
 #include "res://assets/shaders/push.gdshaderinc"
 
@@ -27,5 +28,5 @@ void fragment() {
 	// Godot flips the normal of a card seen from behind; undo it so every card keeps the bush's outward normal
 	// (from behind, the flipped normal pointed into the bush and the leaves went black: owner 2026-10-18).
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
-	BACKLIGHT = vec3(0.25);
+	BACKLIGHT = through;
 }

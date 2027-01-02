@@ -6,6 +6,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_lambert_wrap;
 
 uniform sampler2D sheet : source_color, filter_nearest_mipmap, repeat_disable;
+uniform vec3 through = vec3(0.50, 0.44, 0.20);   // sunlight coming through the leaves (the cheap way: no subsurface scattering in this renderer)
 uniform float sway = 0.08;
 #include "res://assets/shaders/push.gdshaderinc"
 
@@ -29,5 +30,5 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	// (Godot flips a card's normal seen from behind; keep the canopy's outward normal, as the bushes do)
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
-	BACKLIGHT = vec3(0.2);
+	BACKLIGHT = through;
 }
