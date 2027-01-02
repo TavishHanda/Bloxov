@@ -32,6 +32,8 @@ REMADE |= {f"world/{n}.wav" for n in ("generator", "flag", "pipe_knock", "shell_
                                     "snore", "crow1", "crow2", "drip1", "drip2", "clock_tick1", "clock_tick2")} | {"items/pills.wav"}
 # And the knife's old swing and throwing (tools/make_action_sounds.py).
 REMADE |= {"swing.wav", "throw.wav"}
+# And the mess's radio and the jukebox (tools/make_band_music.py).
+REMADE |= {"world/radio.wav", "world/jukebox.wav"}
 # Replaced by Bloxov's own (0.41.41): tools/make_bloxov_sounds.py owns these files, so this script leaves them alone.
 CUSTOM = {"empty.wav", "sell.wav", "ui/equip.wav", "ui/buy.wav", "ui/box.wav", "ui/start.wav", "ui/extracted.wav",
           "ui/died.wav", "ui/repair.wav", "world/armor_hit.wav", "world/gear_break.wav", "world/key_break.wav",
