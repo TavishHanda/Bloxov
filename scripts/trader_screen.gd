@@ -28,6 +28,7 @@ var _detail_name: Label
 var _detail_line: Label
 var _detail_desc: Label
 var _bars: GunStatBars
+var _parts_card: GunPartsCard
 var _card_width := CARD_SIZE.x
 
 
@@ -94,6 +95,8 @@ func _init(menu: Node) -> void:
 	columns.add_child(_build_stock())
 	columns.add_child(_build_sell())
 	_build_details(root)
+	_parts_card = GunPartsCard.new()
+	add_child(_parts_card)
 
 
 func _panel(width: float) -> Array:
@@ -426,6 +429,8 @@ func _add_row(grid: GridInventory, stack: ItemStack, repair: bool) -> void:
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_STOP
 	row.mouse_entered.connect(_show_details.bind(stack))
+	row.mouse_entered.connect(func() -> void: _parts_card.show_for(stack, row))
+	row.mouse_exited.connect(func() -> void: _parts_card.dismiss(row))
 	_sell_rows.add_child(row)
 	var picture := TextureRect.new()
 	picture.texture = ItemIcons.get_icon(stack.id)

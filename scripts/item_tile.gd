@@ -37,7 +37,10 @@ func _init(target: ItemStack, owner_grid: GridInventory, owner_ui: LootUI, is_pr
 
 	set_tile_size(stack.size())
 	if not is_preview:
-		mouse_entered.connect(func() -> void: ui.show_info(stack))
+		mouse_entered.connect(func() -> void:
+			ui.show_info(stack)
+			ui.parts_card.show_for(stack, self))
+		mouse_exited.connect(func() -> void: ui.parts_card.dismiss(self))
 
 
 func set_tile_size(cells: Vector2i) -> void:
