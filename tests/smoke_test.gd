@@ -21,7 +21,7 @@ const SECTIONS: Array[String] = [
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "map_holes", "through_walls", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "browser_start", "slow_browser", "tutorial", "tips", "training", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "pvp_body", "server_ring", "spectate", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "stat_bars", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
-	"sound", "sound_polish", "netlock", "mapmodels", "web_packs", "web_engine", "visit_steps", "draw_calls", "raid_prep",
+	"sound", "sound_polish", "netlock", "mapmodels", "web_packs", "web_engine", "visit_steps", "draw_calls", "raid_prep", "shared_walking",
 ]
 ## Sections that build on what an earlier one left behind. Running one also runs these (recursively).
 const NEEDS := {
@@ -6222,6 +6222,47 @@ func _section_browser_start() -> void:
 	await _frames(3)
 
 
+## The server builds each map's navigation map and footstep lookups once and every raid on it uses them: building them again
+## froze everyone's raid when another one started.
+func _section_shared_walking() -> void:
+	var was := RaidMap.scene_path
+	RaidMap.scene_path = RaidMap.MAPS[1][1]
+	var worlds: Array[RaidWorld] = []
+	for i in 3:   # (the first with a navigation map of its own, as on a player's game)
+		NavBaker.keep = i > 0
+		var world := RaidWorld.new()
+		root.add_child(world)
+		worlds.append(world)
+		var baker := world.raid.get_node("Navigation") as NavBaker
+		_check(baker.is_baked == (i == 2), "raid %d: %s" % [i + 1, "ready at once" if i == 2 else "builds its navigation map"])
+		await _until(func() -> bool: return baker.is_baked and AINav.ready(baker))
+		await physics_frame
+		await physics_frame
+	NavBaker.keep = false
+	var own := worlds[0].raid as Node3D
+	var first := worlds[1].raid as Node3D
+	var second := worlds[2].raid as Node3D
+	_check(NavBaker.kept.size() == 1 and AINav.map_of(first) == AINav.map_of(second) and AINav.map_of(own) != AINav.map_of(first),
+		"two raids on a map share one navigation map")
+	var spots: Array = own.get_node("PlayerSpawns").get_children().map(func(m: Node3D) -> Vector3: return m.global_position)
+	var same := spots.size() > 1
+	for i in spots.size() - 1:
+		same = same and AINav.closest(own, spots[i]).is_equal_approx(AINav.closest(second, spots[i]))
+		same = same and absf(AINav.path_length(AINav.path(own, spots[i], spots[i + 1])) - AINav.path_length(AINav.path(second, spots[i], spots[i + 1]))) < 0.1
+	_check(same, "the AI walks the same ways on it as on a raid's own")
+	worlds[1].free()
+	_check(AINav.ready(second) and AINav.path(second, spots[0], spots[1]).size() > 1, "one raid ending leaves it to the others")
+	worlds[0].free()
+	worlds[2].free()
+	_check(AINav._shared.is_empty(), "ended raids let go of it")
+	for map: RID in NavBaker.kept.values():
+		for region in NavigationServer3D.map_get_regions(map):
+			NavigationServer3D.free_rid(region)
+		NavigationServer3D.free_rid(map)
+	NavBaker.kept.clear()
+	RaidMap.scene_path = was
+
+
 ## A browser that can't build shaders in the background (Firefox), and a connection or a game that falls behind (Browser lag 2).
 func _section_slow_browser() -> void:
 	# The raid's shaders: not while you play, but while you stand still, or behind the loading screen.
@@ -6281,6 +6322,7 @@ func _section_slow_browser() -> void:
 	server._frozen_at = server._now() - 1.0
 	server._pong(Time.get_ticks_msec() - 3000)
 	_check(server.ping_ms == before, "nor one with a freeze on the way")
+	_check(server._ping_new, "a measured ping waits to be told to the server")
 	# A low FPS isn't a weak connection, and neither is the raid's first update, which waited while it loaded (0.43.7).
 	server.mode = Network.Mode.CLIENT
 	server.in_raid = true

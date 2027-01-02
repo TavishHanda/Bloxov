@@ -172,6 +172,8 @@ static var _shapes := {}   # faces fingerprint -> WeakRef to its ConcavePolygonS
 ## just to find the shape (a few hundred ms in a browser on Frontlines): `_layout_key` -> [faces fingerprint,
 ## shaped from, shaped to, shots to].
 static var _prepped := {}
+## Server: surface_at's lookups for each map, worked out once (`_layout_key` -> the three). A raid only reads them.
+static var _indexed := {}
 
 
 static func _shared_shape(faces: PackedVector3Array) -> ConcavePolygonShape3D:
@@ -207,7 +209,9 @@ func _ready() -> void:
 	var lot_count := 0
 	var ribbons := road_material != null and not road_sections.is_empty()
 	var box_faces := BoxMesh.new().get_faces()  # a 1 m cube, 36 vertices
-	for i in range(0, boxes.size(), STRIDE):
+	# (the server draws nothing, and this was a third of the time a new raid kept its other raids waiting)
+	var drawn := DisplayServer.get_name() != "headless"
+	for i in range(0, boxes.size() if drawn else 0, STRIDE):
 		if int(boxes[i + 9]) >= 2:
 			continue   # (not drawn: a building model draws it; its collision is in _solid_faces)
 		var xf := Transform3D(
@@ -245,9 +249,9 @@ func _ready() -> void:
 					tool.set_color(shade)
 					tool.set_normal(normal)
 					tool.add_vertex(p)
-	var ground := _terrain_arrays()
-	var faces := PackedVector3Array()
 	var ready_shape := _prepped_shape() if not editor else null
+	var ground := _terrain_arrays() if drawn or ready_shape == null else []
+	var faces := PackedVector3Array()
 	if ready_shape == null:
 		faces = _solid_faces(ground)
 	else:
@@ -255,7 +259,7 @@ func _ready() -> void:
 	if not ground.is_empty():
 		ground[Mesh.ARRAY_INDEX] = _terrain_indices(terrain_hidden)
 	collision_faces = faces
-	if DisplayServer.get_name() != "headless":
+	if drawn:
 		var mesh_node := MeshInstance3D.new()
 		mesh_node.name = "Mesh"
 		var material := StandardMaterial3D.new()
@@ -537,6 +541,14 @@ func ground_height(pos: Vector3) -> float:
 func _index_surfaces() -> void:
 	if colour_names.is_empty():
 		return
+	if DisplayServer.get_name() == "headless":
+		var key := _layout_key()
+		if _indexed.has(key):
+			_surface_cells = _indexed[key][0]
+			_surface_wide = _indexed[key][1]
+			_surface_inverse = _indexed[key][2]
+			return
+		_indexed[key] = [_surface_cells, _surface_wide, _surface_inverse]
 	for i in range(0, boxes.size(), STRIDE):
 		var colour := int(boxes[i + 8])
 		if colour >= colour_names.size() or colour_names[colour] in SURFACE_SKIP:
