@@ -7,6 +7,18 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.43.15 (Fresh paint)
+The owner (2027-01-02): "when we changed the gun models the skins never got updated, we need to make the skins with new gun models". Looks only,
+no net version change: everyone keeps the skins they own, and prices are the same.
+- **All 12 gun skins are on the new guns** (0.43.0): the same screws, slots, worn edges and shine as the plain Hound, Wasp and Lancer. They
+  were still painted on the old blocky shapes.
+- **Each keeps its idea, drawn finer.** Tiger stripes that taper, slime that drips, fallen leaves, moss growing down over the bark, and the Dragon has
+  a proper head with an open jaw, teeth and horns. The crest, runes, star and hazard tape are painted on rather than stuck on.
+- Each is one draw instead of up to a dozen, and the iron sights are as clear as on the plain gun.
+- New SHOP pictures of all 12.
+- Made by `art_source/scripts/gun_kit/skins.py`, from the guns themselves: after a gun changes, run it and its skins follow. `make_gun_skins.py` and its
+  textures are gone. `tools/hands_view.gd` takes `skins=ak:tiger`.
+
 ## 0.43.14 (Golden hour)
 The owner (2026-12-27): "make the graphics look a lot nicer with the most minimal changes", light on the browser, "maybe these could be like Steam
 only things", and the same gameplay for both. They picked look C, "Golden, plus Steam extras", from pictures. No net version change (looks only).

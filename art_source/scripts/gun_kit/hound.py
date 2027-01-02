@@ -2,7 +2,8 @@
 grip and magazine as make_gun.py's hound() had, so attachments, reloads, hands and aiming need no change.
 (The other guns: guns.py.)
 Run: python3 art_source/scripts/gun_kit/hound.py   -> assets/models/guns/hound.glb, then import, tools/gen_layered.gd and
-tools/gen_shader_warm.gd (both with a real renderer). Needs gcc once (tracer.c, the corner shadows)."""
+tools/gen_shader_warm.gd (both with a real renderer). Needs gcc once (tracer.c, the corner shadows).
+The gun skins are made from this too: run skins.py after a change."""
 import math
 import os
 import sys
@@ -145,10 +146,9 @@ def stamp(t, rows, z, y, px=1, flip=False):
     return ok & (g[np.clip(b, 0, g.shape[0] - 1), np.clip(a, 0, g.shape[1] - 1)] == 1)
 
 
-def details():
-    """Pressings, rivets, vents, stamps and marks, painted where they would be cut."""
-    blued = GUN["blued"].ramp
-
+def details(mats=GUN):
+    """Pressings, rivets, vents, stamps and marks, painted where they would be cut. mats: a gun skin's (skins.py), where a face keeps the
+    gun's own material's name in "was"."""
     def shade(t, where, col):
         t.rgb = np.where(where[..., None], col, t.rgb)
 
@@ -160,24 +160,24 @@ def details():
     def paint(t, q):
         s, z, y = side(t), t.pos[..., 2], t.pos[..., 1]
         tx = 1.0 / t.ppm
-        if q["mat"] == "blued" and q["part"] == "Body" and s and abs(q["p"][:, 2].min() + 0.176) < 0.004:
+        was, ramp = q.get("was", q["mat"]), mats[q["mat"]].ramp
+        if was == "blued" and q["part"] == "Body" and s and abs(q["p"][:, 2].min() + 0.176) < 0.004:
             # the receiver's sides: a pressed panel over the mag, rivets, a line along the top, the stamps
             def pressed(z0, z1, y0, y1):
                 inn = (z > z0) & (z < z1) & (y > y0) & (y < y1)
-                step(t, inn, -1, blued)
-                step(t, inn & (y > y1 - 1.5 * tx), -2, blued)
-                step(t, (z > z0) & (z < z1) & (y > y0 - tx) & (y < y0), 2, blued)
-                step(t, (y > y0) & (y < y1) & (z > z1) & (z < z1 + tx), 1, blued)
+                step(t, inn, -1, ramp)
+                step(t, inn & (y > y1 - 1.5 * tx), -2, ramp)
+                step(t, (z > z0) & (z < z1) & (y > y0 - tx) & (y < y0), 2, ramp)
+                step(t, (y > y0) & (y < y1) & (z > z1) & (z < z1 + tx), 1, ramp)
             pressed(-0.115, -0.045, -0.026, -0.006)
-            step(t, (y > 0.034) & (y < 0.034 + tx), -1, blued)
+            step(t, (y > 0.034) & (y < 0.034 + tx), -1, ramp)
             for rz, ry in ((-0.146, 0.018), (-0.146, -0.020), (0.150, -0.022), (0.052, -0.026)):    # rivets: one light texel, one dark under it
                 a, b = np.floor(z * t.ppm + 1e-6) - math.floor(rz * t.ppm), np.floor(y * t.ppm + 1e-6) - math.floor(ry * t.ppm)
-                step(t, (a == 0) & (b == 0), 3, blued)
-                step(t, (a == 0) & (b == -1), -2, blued)
+                step(t, (a == 0) & (b == 0), 3, ramp)
+                step(t, (a == 0) & (b == -1), -2, ramp)
             if s > 0:
                 shade(t, stamp(t, ["1"] * 2, 0.108, -0.006, 1, True), GUN["dot"].ramp[1])
-        if q["mat"] == "wood_red" and not q["edge"]:
-            ramp = GUN["wood_red"].ramp
+        if was == "wood_red" and not q["edge"]:
             top = q["p"][:, 1].mean()
             if top > 0.05 and abs(t.n[0]) > 0.4 and q["p"][:, 2].max() < -0.2:                  # vents in the upper handguard
                 for vz in (-0.355, -0.318, -0.281):
@@ -187,8 +187,7 @@ def details():
             if s and q["p"][:, 2].max() > 0.3:                                                  # the stock's sides: where the cheek has rubbed
                 rub = np.exp(-(((z - 0.30) / 0.07) ** 2 + ((y - 0.03) / 0.03) ** 2)) + smooth(t.iu, t.iv, 6, 77) * 0.35
                 step(t, rub > 0.95, 1, ramp)
-        if q["mat"] == "bakelite" and q["part"] == "Mag" and not q["edge"]:
-            ramp = GUN["bakelite"].ramp
+        if was == "bakelite" and q["part"] == "Mag" and not q["edge"]:
             cz, cy = MAG[2] - R, MAG[1]
             rr = np.hypot(z - cz, y - cy) - R
             an = np.degrees(np.arctan2(cy - y, z - cz))
@@ -199,7 +198,7 @@ def details():
                 step(t, (rr > 0.026) & (np.floor(an * 0.85) % 2 == 0) & (an > 6) & (an < 25), -1, ramp)
                 step(t, (an > 25.4) & (an < 26.1), -2, ramp)
                 step(t, (an > 3.6) & (an < 4.3), -2, ramp)
-        if q["mat"] == "blued" and q["p"][:, 2].max() < -0.5 and abs(t.n[2]) < 0.5:             # ports in the brake
+        if was == "blued" and q["p"][:, 2].max() < -0.5 and abs(t.n[2]) < 0.5:             # ports in the brake
             slot = (np.abs(z + 0.536) < 0.0035) | (np.abs(z + 0.551) < 0.0025)
             if t.n[1] > -0.2:
                 shade(t, slot & (t.ed > 0.6), rgb("08090b"))
