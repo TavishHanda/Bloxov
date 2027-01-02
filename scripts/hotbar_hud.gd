@@ -131,7 +131,7 @@ func held_slot() -> int:
 ## state: "filled", "empty" or "out" (out of stock).
 func slot_info(i: int) -> Dictionary:
 	var inventory := player.inventory
-	var info := {"icon": [], "text": "", "count": "", "stripe": Color(0, 0, 0, 0), "rarity": "", "state": "empty"}
+	var info := {"icon": [], "text": "", "count": "", "stripe": Color(0, 0, 0, 0), "state": "empty"}
 	if i < 2:
 		var weapon := inventory.equipped("primary" if i == 0 else "secondary")
 		if weapon != null:
@@ -140,7 +140,6 @@ func slot_info(i: int) -> Dictionary:
 			var loaded := player.gun.in_mag if player.gun.weapon == weapon else weapon.loaded
 			info["count"] = "%d/%d" % [loaded, inventory.count_of(ammo_id)]
 			info["stripe"] = ItemDB.color(weapon.id)
-			info["rarity"] = RarityMark.of_item(weapon.id)
 			info["state"] = "filled"
 	elif index_of(i) == Inventory.MEDS_KEY:
 		# Shows the heal that pressing 3 would use right now and how many of it you have (owner, 0.9.1): the one
@@ -157,7 +156,6 @@ func slot_info(i: int) -> Dictionary:
 			info["icon"] = HudStyle.MED if id in ["medkit", "trauma_kit"] else HudStyle.BANDAGE
 			info["count"] = "x%d" % inventory.count_of(id)
 			info["stripe"] = ItemDB.color(id)
-			info["rarity"] = RarityMark.of_item(id)
 			info["state"] = "filled"
 			info["item"] = id
 	elif index_of(i) == Inventory.KNIFE_KEY:
@@ -173,7 +171,6 @@ func slot_info(i: int) -> Dictionary:
 				info["text"] = ItemDB.short_name(id)
 			info["count"] = "x%d" % have
 			info["stripe"] = ItemDB.color(id)
-			info["rarity"] = RarityMark.of_item(id)
 			info["state"] = "filled" if have > 0 else "out"
 	return info
 
@@ -231,11 +228,6 @@ func _draw() -> void:
 		var stripe: Color = info["stripe"]
 		if stripe.a > 0.0:
 			draw_rect(Rect2(rect.position + Vector2(6, SLOT_SIZE.y - 5), Vector2(SLOT_SIZE.x - 12, 2)), Color(stripe, alpha))
-		var rarity: String = info["rarity"]
-		if rarity != "":
-			# Top-right corner (left of the meds' "A").
-			var right := 16.0 if info.get("auto", false) and state != "out" else 5.0
-			RarityMark.draw(self, rect.position + Vector2(SLOT_SIZE.x - right - RarityMark.size(rarity).x, 8 if _rise[i] > 0.0 else 5), rarity, 1.0, alpha)
 		HudStyle.draw_key(self, key, rect.position + Vector2(5, 8 if _rise[i] > 0.0 else 5), HudStyle.HAZARD if active else HudStyle.INK_DIM)
 		if info.get("auto", false) and state != "out":
 			# Meds on Auto (best fit): a small "A" in the top-right corner.
