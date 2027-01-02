@@ -82,9 +82,18 @@ func casting() -> bool:
 		and not player.extracted and not body.has_fallen()
 
 
+const RATE := 60.0   # (times a second: posing it every frame is for nothing)
+var _owed := 0.0
+
+
 func _process(delta: float) -> void:
 	if not is_instance_valid(body):
 		return
+	_owed += delta
+	if _owed < 1.0 / RATE - 0.001 and Scav.pose_rests:
+		return
+	delta = _owed
+	_owed = 0.0
 	var on := casting()
 	body.model.visible = on
 	if not on:

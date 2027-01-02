@@ -283,27 +283,31 @@ func _physics_process(delta: float) -> void:
 	_update_footsteps(delta)
 
 
-## Looks only: a body nobody is looking at is posed every POSE_REST frames (catching up on the time it missed), and one far
-## off in view every other frame. Posing every AI every frame cost more than drawing the whole map. The hitboxes never wait.
-const POSE_REST := 8
-const POSE_FAR := 50.0
-var _pose_owed := 0.0
-var _pose_waiting := false   # (this frame)
+## Looks only: how long a body's pose can stand still before it's brought up to date (seconds). Posing every AI every frame cost
+## more than drawing the whole map. In view it's still faster than anyone can see (and on a 60 FPS screen, every frame); far off
+## or out of view it's slower. The hitboxes never wait.
+const POSE_NEAR := 0.0115
+const POSE_FAR := 0.022        # past FAR_OFF m, not through a scope
+const POSE_SHADOW := 0.03      # out of view, but near enough for its shadow to be in view
+const POSE_UNSEEN := 0.12
+const FAR_OFF := 40.0
 static var pose_rests := true   # (off: to measure without it)
+var _pose_owed := 0.0
+var _pose_waiting := false      # (this frame)
 
 
-func _pose_waits() -> bool:
+func _pose_waits(delta: float) -> bool:
+	var owed := _pose_owed + delta
+	if owed >= POSE_UNSEEN or not pose_rests:
+		return false
 	var camera := get_viewport().get_camera_3d()
-	if camera == null or not pose_rests:
+	if camera == null:
 		return false
 	var middle := global_position + Vector3.UP
 	var away := camera.global_position.distance_to(middle)
-	var every := 1
 	if away > 4.0 and not _edge_in_view(camera, middle):
-		every = POSE_REST if away > 15.0 else 3   # (close by, its shadow can be in view)
-	elif away > POSE_FAR and camera.fov > 50.0:   # (not through a scope)
-		every = 2
-	return every > 1 and (Engine.get_process_frames() + get_instance_id()) % every != 0
+		return owed < (POSE_UNSEEN if away > 15.0 else POSE_SHADOW)
+	return owed < (POSE_FAR if away > FAR_OFF and camera.fov > 50.0 else POSE_NEAR)
 
 
 ## Part of it can be in view when its middle isn't.
@@ -319,7 +323,7 @@ func _process(delta: float) -> void:
 		return
 	if puppet:
 		_puppet_update(delta)
-	_pose_waiting = not _unseen and _pose_waits()
+	_pose_waiting = not _unseen and _pose_waits(delta)
 	if _pose_waiting:
 		_pose_owed += delta
 	if _unseen or _pose_waiting:
