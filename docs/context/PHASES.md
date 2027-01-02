@@ -118,6 +118,9 @@ Phases so far: 0.5 guns, 0.6 scavs, 0.7 multiplayer (to 0.7.11), 0.8 HUD & inven
   **Holding a corner** (0.43.10, owner's pick; not a phase): `holds_aim` (on in the AI PMC, Bloxov, Raider, trooper and boss scenes; off for scavs,
   snipers and Volt) and "Holding a corner" in `scripts/scav_fight.gd`: aims where a player went out of sight for `HOLD_AIM` s, then fires
   `HELD_REACTION` s after they come back out there. Smoke section `jiggle`.
-- **Rook's Leads** (0.43.21; not a phase): one-time quests that show players hidden places. In `Quests.LIST` with `"trader": "rook"` (not in `Traders.LIST`),
+  **Boss fights** (0.44.0, owner 2026-12-30; not a phase): `scripts/boss_ai.gd` (`BossAI`: Bon, Raijin, Ace, Orbit; Volt has volt.gd). Out of his sight,
+  after the corner hold, a boss scores PUSH, FLANK, PIN, HEAL and MOVE and does the best one; `likes_*` per scene, `backs_off_below` and `mag_times` (Raijin).
+  Bosses reload. Checks: `_boss_brain` and `_boss_between_two` in smoke section `boss_styles`; difficulty: `tests/boss_duel.gd`.
+- **Inside Jobs** (0.43.21, first as Rook's Leads; not a phase): one-time trader quests that show players hidden places. The entries in `Quests.LIST` with
   `map` and `spots` (the raid map's "?" ring and the name that stays). One open per map in list order (`Quests.current_lead`); an expedition keeps them
-  (`Quests.leads_in`). A new key needs its line in `Tips.KEY_FROM`. Test: `_test_leads` (smoke section `hideout`).
+  (`Quests.leads_in`). A new key needs its line in `Tips.KEY_FROM`. Test: `_test_inside_jobs` (smoke section `hideout`).

@@ -114,9 +114,9 @@ static func wiped(profile: Dictionary, fresh: Dictionary) -> Dictionary:
 		out["stats"] = TrophyList.keep(profile)   # (the record, and the best of what's wiped: trophies stay)
 	out["expeditions"] = trips_of(profile) + 1
 	out["truck"] = []
-	# Rook's leads stay done (0.43.21: you only find a place once), and what they paid stays paid.
-	out["quests_done"] = Quests.leads_in(profile.get("quests_done"))
-	out["rewards_taken"] = Quests.leads_in(profile.get("rewards_taken"))
+	# Inside jobs stay done (0.43.21: you only find a place once), and what they paid stays paid.
+	out["quests_done"] = Quests.inside_jobs_in(profile.get("quests_done"))
+	out["rewards_taken"] = Quests.inside_jobs_in(profile.get("rewards_taken"))
 	# The characters stay (unlocks, points); the one who went goes back to level 1 and the pool earns its points.
 	var state := Characters.clean(profile.get("characters"))
 	var who := str(state["selected"])

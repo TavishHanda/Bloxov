@@ -33,8 +33,8 @@ func refresh(menu: Control) -> void:
 		child.queue_free()
 	_list.add_child(_label("QUESTS", 30, HudStyle.INK, true))
 	var open := Quests.open_here()
-	# (this map's lead first: it's what you can do right now)
-	open.sort_custom(func(a: String, b: String) -> bool: return Quests.is_lead(a) and not Quests.is_lead(b))
+	# (this map's inside job first: it's what you can do right now)
+	open.sort_custom(func(a: String, b: String) -> bool: return Quests.is_inside_job(a) and not Quests.is_inside_job(b))
 	for trader: String in Traders.LIST:
 		if Profile.can_level_up(trader):
 			_list.add_child(_label("%s can level up: press LEVEL UP at the trader." % Traders.title(trader), 15, HudStyle.EXTRACT))
@@ -60,7 +60,7 @@ func refresh(menu: Control) -> void:
 		var count: Label = row.get_child(1)
 		count.custom_minimum_size.x = 0
 		count.autowrap_mode = TextServer.AUTOWRAP_OFF
-		var about := "%s: %s" % ["Today" if Quests.DAILY.has(id) else Quests.giver(id), quest["text"]]
+		var about := "%s: %s" % ["Today" if Quests.DAILY.has(id) else Traders.title(quest["trader"]), quest["text"]]
 		var pending := Quests.this_raid(id)
 		if pending > 0:
 			about += " +%d when you extract." % pending

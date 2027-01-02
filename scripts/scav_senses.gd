@@ -45,6 +45,11 @@ signal barked(kind: String)
 const NET_AIM := 16
 
 
+## On its way to a sound, it stops to look round at another quiet one at most this often (seconds).
+const LOOK_ROUND_GAP := 4.0
+var _looked_round_at := -INF
+
+
 ## Called via the "enemies" group by anything that makes noise (shots, footsteps, knife, searching).
 ## Unaware scavs walk over to investigate; scavs already fighting ignore it.
 func hear_noise(pos: Vector3, radius: float, gunshot := false) -> void:
@@ -71,9 +76,13 @@ func hear_noise(pos: Vector3, radius: float, gunshot := false) -> void:
 	# First it snaps round to look where the sound came from (0.12.30, owner: walking right past them, they never
 	# looked); then it walks over. (Not again for every footstep it's already looking toward.)
 	var to_sound := _flat(pos - global_position)
-	if state != State.INVESTIGATE or (to_sound.length() > 0.1 and _flat(-global_basis.z).normalized().dot(to_sound.normalized()) < 0.5):
+	# (Nor for one after another when the way there leads off from the sound: with someone running about on the deck above
+	# it, each step turned it to them, then back to its way, and it never got going, turning on the spot.)
+	if state != State.INVESTIGATE or ((loud or _alive_time - _looked_round_at > LOOK_ROUND_GAP) and to_sound.length() > 0.1
+			and _flat(-global_basis.z).normalized().dot(to_sound.normalized()) < 0.5):
 		_heard_at = pos
 		_look_at_sound_left = 0.85
+		_looked_round_at = _alive_time
 	if state != State.INVESTIGATE:
 		_set_state(State.INVESTIGATE)
 	else:
@@ -476,20 +485,32 @@ func _recheck_target() -> bool:
 
 ## Shot by someone other than who it's fighting (co-op): it turns on the one shooting it (0.12.31; it used to keep
 ## its eyes on the closest player while someone else shot it). Hit by an AI it may fight (0.36.10): on that one.
+## Once turned, it stays on them for TURN_ON seconds while it can see them: with two people shooting it at once, every hit
+## used to turn it round to the other one, a boss about twice a second, spinning on the spot between them.
+const TURN_ON := Vector2(2.0, 3.0)
+var _turned_on_at := -INF
+var _turned_on_for := 0.0
 func _target_shooter(source_position: Vector3) -> void:
+	if state == State.ENGAGE and _can_see and _alive_time - _turned_on_at < _turned_on_for:
+		return
 	if _hit_by != null:
 		var shooter := _hit_by as Scav
 		if shooter != null and is_instance_valid(shooter) and shooter != _target and _may_fight(shooter) and not shooter.out_of_fight():
-			_target = shooter
-			_lost_sight_time = 0.0
+			_turn_on(shooter)
 		return
 	for node in RaidScope.nodes(self, &"player"):
 		var player := node as Player
 		if player != null and player != _target and not player.out_of_fight() \
 				and player.global_position.distance_to(source_position) < 2.5:
-			_target = player
-			_lost_sight_time = 0.0
+			_turn_on(player)
 			return
+
+
+func _turn_on(who: Node3D) -> void:
+	_target = who
+	_lost_sight_time = 0.0
+	_turned_on_at = _alive_time
+	_turned_on_for = randf_range(TURN_ON.x, TURN_ON.y)
 
 
 ## Something threatened it (a shot fired, a hit, a near miss): no break in the fight right now.

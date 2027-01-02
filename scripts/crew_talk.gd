@@ -46,20 +46,6 @@ const LINES := {
 }
 
 
-## What they say, in order. Rook starts with the map's open leads (0.43.21), the map you've picked first.
-static func lines(id: String) -> Array:
-	if id != "roam_a":
-		return LINES[id]
-	var out := []
-	for k in RaidMap.MAPS.size():
-		var lead := Quests.current_lead((maxi(RaidMap.map_index(), 0) + k) % RaidMap.MAPS.size())
-		if lead != "":
-			out.append(Quests.LIST[lead]["text"])
-	if out.is_empty():
-		out.append("You've been everywhere I know about. Draw me a new map sometime.")
-	return out + LINES[id]
-
-
 ## The person's name.
 static func name_of(id: String) -> String:
 	if id.begins_with("trader_"):

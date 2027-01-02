@@ -5002,7 +5002,7 @@ func _section_hideout_world() -> void:
 	for i in 15:
 		hcrew._process(0.1)
 	var faces: float = (-chat_model.global_basis.z).dot((walker.global_position - chat_model.global_position).normalized())
-	_check(is_same(found, chatty) and said[0] == "Rook" and said[1] in CrewTalk.lines("roam_a") and faces > 0.9
+	_check(is_same(found, chatty) and said[0] == "Rook" and said[1] in CrewTalk.LINES["roam_a"] and faces > 0.9
 		and float(chatty["wait"]) == wait_before and chat_model.position.distance_to(war_act["at"]) < 0.01,
 		"talking to %s: they say a line (%s), stand still and turn to you (%.2f)" % [said[0], said[1], faces])
 	_check(hcrew.talk(chatty)[1] != said[1], "talk again: their next line")
@@ -5036,7 +5036,7 @@ func _section_hideout_world() -> void:
 		walker.force_update_transform()
 		world._greet()
 		box_seen.append(talk_box.line.text if talk_box.visible else "")
-	_check(box_seen[0] == "" and box_seen[1] in CrewTalk.lines("trader_guns") and box_seen[2] == "" and box_seen[3] == box_seen[1],
+	_check(box_seen[0] == "" and box_seen[1] in CrewTalk.LINES["trader_guns"] and box_seen[2] == "" and box_seen[3] == box_seen[1],
 		"a trader's words show only while you look at them (%s)" % [box_seen])
 	world.station = null
 	walker.global_position += Vector3(0.0, 0.0, 12.0)
@@ -5727,8 +5727,8 @@ func _section_hideout() -> void:
 	_check(hideout._trader_title.text == "MERCY" and hideout._trader_rows.get_child_count() == Traders.stock("meds").size(),
 		"the trader tabs switch the stock shown, and a trader opens on what they sell (0.40.45)")
 	hideout.show_trader_view("quests")
-	_check(hideout._trader_rows.get_child_count() == Quests.for_level("meds", 2).size() + 4,
-		"QUESTS lists the current job and the next level's quests")
+	_check(hideout._trader_rows.get_child_count() == Quests.for_level("meds", 2).size() + 6,
+		"QUESTS lists the current job, the inside jobs and the next level's quests")
 	var trader_panel := hideout._trader_title.get_parent().get_parent().get_parent() as Control
 	var widths := {}
 	for trader: String in Traders.LIST:
@@ -5808,7 +5808,7 @@ func _section_hideout() -> void:
 	vault_safe.free()
 	_check(Quests.raid_marks.has("place:BankVault") and Quests.gain(Quests.LIST["bank_job"], [], Quests.raid_marks, 0, "") == 1
 		and Quests.gain(Quests.LIST["pharmacy_run"], [], Quests.raid_marks, 0, "") == 0, "searching a vault safe counts for the Bank Job")
-	_test_leads()
+	_test_inside_jobs()
 	_check(Quests.gain(Quests.LIST["long_haul"], [], [], 0, "Highway") == 1 and Quests.gain(Quests.LIST["long_haul"], [], [], 0, "FarmRoad") == 0
 		and Quests.gain(Quests.LIST["close_quarters"], [["raider", "shotgun", []], ["scav", "shotgun"]], [], 0, "") == 1,
 		"Long Haul only counts the Highway, Close Quarters only Raiders")
@@ -9714,18 +9714,19 @@ func _until(condition: Callable, seconds := 0.0) -> void:
 
 
 ## Daily quests (0.41.39): three a day from the pool, no repeats until it's been round, counted at an extract, paid once.
-## Rook's leads (0.43.21): one open a map, the places and extracts in them are on their map, solo and the server move them
+## Inside jobs (0.43.21): one open a map, the places and extracts in them are on their map, solo and the server move them
 ## the same, and an expedition keeps them.
-func _test_leads() -> void:
+func _test_inside_jobs() -> void:
 	var was := [Profile.quests_done.duplicate(), Profile.quest_progress.duplicate(), Profile.money]
 	Profile.quests_done = []
 	Profile.quest_progress = {}
-	_check(Quests.open_leads() == ["case_the_bank", "own_exit", "staff_only"] and Quests.current_job("valuables") == "pocket_change",
-		"each map has its first lead open (%s)" % [Quests.open_leads()])
+	_check(Quests.open_inside_jobs() == ["case_the_bank", "own_exit", "staff_only"] and Quests.current_job("valuables") == "pocket_change"
+		and Quests.open_for("valuables").has("case_the_bank") and Quests.open_for("supplies").has("own_exit") and not Quests.open_for("guns").has("lab_armory"),
+		"each map has its first inside job open, at its trader (%s)" % [Quests.open_inside_jobs()])
 	var lost := []
 	for map in RaidMap.MAPS.size():
 		var scene := FileAccess.get_file_as_string(RaidMap.MAPS[map][1])
-		for id in Quests.leads_of(map):
+		for id in Quests.inside_jobs_of(map):
 			var quest: Dictionary = Quests.LIST[id]
 			var wanted: Variant = quest.get("place", quest.get("at"))
 			for what: String in (wanted if wanted is Array else [wanted]):
@@ -9734,8 +9735,8 @@ func _test_leads() -> void:
 					lost.append([id, what])
 			if quest["spots"].is_empty():
 				lost.append(id)
-	_check(lost.is_empty(), "every lead's place or extract is on its map (%s)" % [lost])
-	# One raid that searches the bank and its vault does both leads; the park's own "bunker" loot does nothing for the bunker.
+	_check(lost.is_empty(), "every inside job's place or extract is on its map (%s)" % [lost])
+	# One raid that searches the bank and its vault does both jobs; the park's own "bunker" loot does nothing for the bunker.
 	var marks := ["place:Bank", "place:BankVault"]
 	var server := {"quest_progress": {}, "quests_done": [], "money": 0, "trader_levels": {}}
 	OnlineProfile.raid_quests(server, [], 0, marks, "Highway", -1, 0)
@@ -9744,10 +9745,10 @@ func _test_leads() -> void:
 	Profile.money = 0
 	Quests.raid_ended(true, 0, "Highway", 0)
 	_check(Profile.quests_done == ["case_the_bank", "bank_job"] and Profile.money == 10000 and server["quests_done"] == ["case_the_bank", "bank_job"]
-		and int(server["money"]) == 10000, "a lead opens the next one in the same raid, solo and on the server (%s, %s)" % [Profile.quests_done, server["quests_done"]])
+		and int(server["money"]) == 10000, "an inside job opens the next one in the same raid, solo and on the server (%s, %s)" % [Profile.quests_done, server["quests_done"]])
 	_check(Quests.gain(Quests.LIST["below_the_town_hall"], [], ["place:Bunker"], 0, "", 2) == 0 and Quests.gain(Quests.LIST["below_the_town_hall"], [], ["place:Bunker"], 0, "", 0) == 1
 		and Quests.gain(Quests.LIST["own_exit"], [], [], 0, "SubBay", 1) == 1 and Quests.gain(Quests.LIST["own_exit"], [], [], 0, "Cove", 1) == 0,
-		"the bunker lead only counts on Frontlines, and your own exit only by a switched one")
+		"the bunker job only counts on Frontlines, and your own exit only by a switched one")
 	var top := Node3D.new()
 	top.set_meta("place", "Bunker")
 	top.position.y = 42.0
@@ -9757,10 +9758,10 @@ func _test_leads() -> void:
 	var stash_ok: Array = Quests.give_rewards(stash)
 	var key: ItemStack = stash.stacks[0] if not stash.stacks.is_empty() else null
 	_check((stash_ok[0] as Array).has("case_the_bank") and key != null and key.id == "bank_vault_key" and key.durability == ItemDB.max_durability("bank_vault_key"),
-		"the key from a lead has all its uses")
+		"the key from an inside job has all its uses")
 	Profile.rewards_taken.erase("case_the_bank")
-	_check(Quests.leads_in(["bank_job", "quiet_work"]) == ["bank_job"] and CrewTalk.lines("roam_a")[0] == Quests.LIST[Quests.current_lead(maxi(RaidMap.map_index(), 0))]["text"],
-		"an expedition keeps the leads, and Rook tells you the open one")
+	_check(Quests.inside_jobs_in(["bank_job", "quiet_work"]) == ["bank_job"], "an expedition keeps the inside jobs")
+	_check(Quests.LIST.values().all(func(q: Dictionary) -> bool: return Traders.LIST.has(q["trader"])), "every quest comes from a trader")
 	for door_key: String in ItemDB.ITEMS.keys().filter(func(id: String) -> bool: return ItemDB.kind(id) == "key"):
 		_check(Tips.KEY_FROM.has(door_key), "the tip at a locked door says where the %s comes from" % door_key)
 	Profile.quests_done.assign(was[0])
@@ -9922,6 +9923,10 @@ func _section_pvp() -> void:
 	if world != null:
 		for connection in world.player_hit.get_connections():
 			world.player_hit.disconnect(connection["callable"])
+		# (And out of the line of fire: one that walked in between took the Wasp's bullet, and every count after it was off.)
+		for ai: Node3D in RaidScope.nodes(world.raid, &"enemies"):
+			ai.process_mode = Node.PROCESS_MODE_DISABLED
+			ai.global_position = Vector3(0, -300, 0)
 	await _frames(5)
 	var c1_id: int = c1.multiplayer.get_unique_id()
 	var c2_id: int = c2.multiplayer.get_unique_id()
@@ -14246,7 +14251,8 @@ func _section_jiggle() -> void:
 		"AI PMCs, Raiders and bosses hold a corner; scavs, snipers and Volt don't")
 	var lod_was := Scav.lod_enabled
 	Scav.lod_enabled = false
-	for path: String in ["res://scenes/raider.tscn", PMC_AI_SCENE]:
+	for path: String in ["res://scenes/raider.tscn", PMC_AI_SCENE, BOSS_SCENE, "res://scenes/boss_raijin.tscn", "res://scenes/boss_ace.tscn",
+			"res://scenes/boss_orbit.tscn"]:
 		var before := await _jiggle_rate(path, false)
 		var after := await _jiggle_rate(path, true)
 		print("  (%s: shot at in %d and %d of 12 quick peeks)" % [path.get_file(), before, after])
@@ -16972,7 +16978,7 @@ func _section_boss() -> void:
 	# 0.40.47 (owner: "the bosses are kind of stupid"): he weaves while firing, fires at the corner you went behind, and
 	# sends his guards round your sides. Nobody else does.
 	var plain := load(RAIDER_SCENE).instantiate() as Scav
-	_check(the_boss.weave > 0.0 and the_boss.corner_fire > 0.0 and the_boss.orders_every > 0.0 and plain.weave == 0.0
+	_check(the_boss.weave > 0.0 and the_boss is BossAI and the_boss.orders_every > 0.0 and plain.weave == 0.0
 		and plain.corner_fire == 0.0 and plain.corner_flank == 0.0 and plain.orders_every == 0.0, "only bosses use the boss tactics")
 	plain.free()
 	the_boss.set_physics_process(false)
@@ -16986,10 +16992,9 @@ func _section_boss() -> void:
 		"coming at you Bon weaves from side to side, no faster than before")
 	the_boss._target = player
 	the_boss._suppress_at = player.global_position
-	the_boss._lost_sight_time = 0.1
-	the_boss._corner_done = false
-	var pins := the_boss._try_corner_fire() and the_boss._suppress_left > 0.0
-	_check(pins and not the_boss._try_corner_fire(), "you duck out of sight: he fires at that corner a moment, once")
+	var pins := (the_boss as BossAI)._begin(BossAI.Plan.PIN, Vector3(0, 0, -12))
+	_check(pins and the_boss.tactic == Scav.Tactic.SUPPRESS and the_boss._suppress_left > 0.0 and the_boss._suppress_left <= BossAI.PIN_TIME.y,
+		"you duck out of sight: he can fire at that corner a moment (%.1f s)" % the_boss._suppress_left)
 	the_boss._suppress_left = 0.0
 	the_boss.get_node("Health").take_damage(10000)
 	await _frames(2)
@@ -17961,7 +17966,8 @@ func _section_ai_reload() -> void:
 	_check(absf(reload_time - Scav.RELOAD_TIME) < 0.2 and shots[1] == 0 and shots[0] > at_reload and flagged,
 		"for about 2.5 s without a shot (every screen is told), then it fires again (%.1f s)" % reload_time)
 	scav.queue_free()
-	for path: String in [BOSS_SCENE, SNIPER_SCENE, "res://scenes/boss_raijin.tscn", "res://scenes/boss_volt.tscn"]:
+	# (Bosses too since 0.44.0: his empty gun is your turn. Volt reloads his revolver his own way.)
+	for path: String in [SNIPER_SCENE, "res://scenes/boss_volt.tscn"]:
 		var foe := (load(path) as PackedScene).instantiate() as Scav
 		_check(not foe.reloads, "%s doesn't reload" % path.get_file())
 		foe.free()
@@ -18068,7 +18074,158 @@ func _section_boss_styles() -> void:
 	him._cover_phase = Scav.Cover.HEALING
 	him._come_out()
 	_check(him._cover_phase == Scav.Cover.HEALING, "unless he's patching up")
+	him._cover_phase = Scav.Cover.NONE
+	him._corner_done = false
+	him._suppress_at = player.global_position
+	him._lost_sight_time = 0.1
+	him._start_heal()
+	him._heal_left = 0.0
+	him._tick_heal(0.1)
+	_check(not him._try_corner_fire(), "done patching up, he doesn't fire at the corner you left before it")
 	him.queue_free()
+	await physics_frame
+	await _boss_between_two()
+	await _boss_brain()
+
+
+## What a boss does once he loses sight of you (owner, 2026-12-30: "I don't like how bosses just stand still for 5
+## seconds ... they should have like a list of things they do"; boss_ai.gd).
+func _boss_brain() -> void:
+	player.teleport_to(Vector3(0, 0.1, -40))
+	var bosses := {}
+	for who: String in ["boss", "boss_raijin", "boss_ace", "boss_orbit"]:
+		var b := _spawn("res://scenes/%s.tscn" % who, Vector3(0, 0.1, -20)) as BossAI
+		b.set_physics_process(false)
+		b._target = player
+		b.state = Scav.State.ENGAGE
+		b._last_seen = player.global_position
+		b._suppress_at = player.global_position
+		b._lost_sight_time = 0.1
+		bosses[who] = b
+	# The best of many goes at the same moment (a little luck is in every score).
+	var picks := func(b: BossAI) -> Dictionary:
+		var got := {}
+		for i in 200:
+			var s := b._scores(20.0)
+			var best := 0
+			for plan: int in s:
+				if best == 0 or s[plan] > s[best]:
+					best = plan
+			got[best] = got.get(best, 0) + 1
+		return got
+	var most := func(b: BossAI) -> int:
+		var got: Dictionary = picks.call(b)
+		return got.keys().reduce(func(a: int, c: int) -> int: return a if got[a] >= got[c] else c)
+	var raijin: BossAI = bosses["boss_raijin"]
+	var ace: BossAI = bosses["boss_ace"]
+	var orbit: BossAI = bosses["boss_orbit"]
+	_check(most.call(raijin) == BossAI.Plan.PUSH and most.call(ace) == BossAI.Plan.FLANK and most.call(orbit) in [BossAI.Plan.PIN, BossAI.Plan.MOVE],
+		"you go behind something: Raijin comes after you, Ace comes round, Orbit keeps you there or moves (%s, %s, %s)" % [
+		most.call(raijin), most.call(ace), most.call(orbit)])
+	raijin._last_plans.assign([BossAI.Plan.PUSH, BossAI.Plan.PUSH])
+	_check(most.call(raijin) != BossAI.Plan.PUSH, "but not the same thing every time")
+	raijin._last_plans.clear()
+	# (owner: "Raijin should come at u at high hp and heal at low like normal")
+	var full := raijin.health.current
+	raijin.health.current = int(raijin.health.max_health * 0.7)
+	var high: Dictionary = raijin._scores(20.0)
+	var comes := raijin._can_chase(20.0)
+	raijin.health.current = int(raijin.health.max_health * 0.3)
+	_check(high[BossAI.Plan.HEAL] == 0.0 and comes and most.call(raijin) == BossAI.Plan.HEAL and not raijin._can_chase(20.0),
+		"Raijin comes at you while he's healthy, and low he stops coming and patches up")
+	var left := raijin._heals_left
+	raijin._heals_left = 0
+	_check(most.call(raijin) == BossAI.Plan.PUSH and raijin._can_chase(20.0), "with nothing left to patch up with, he comes at you again")
+	raijin._heals_left = left
+	raijin.health.current = full
+	var before: Dictionary = bosses["boss"]._scores(20.0)
+	for i in 4:
+		bosses["boss"]._note_hiding()
+	var after: Dictionary = bosses["boss"]._scores(20.0)
+	_check(after[BossAI.Plan.FLANK] > before[BossAI.Plan.FLANK] and after[BossAI.Plan.PUSH] < before[BossAI.Plan.PUSH] * 1.05,
+		"back at the same corner again and again, they rather come round it")
+	ace.health.current = int(ace.health.max_health * 0.3)
+	var hurt: Dictionary = ace._scores(20.0)
+	ace._heal_wait = 5.0
+	_check(hurt[BossAI.Plan.HEAL] > 0.0 and ace._scores(20.0)[BossAI.Plan.HEAL] == 0.0, "hurt, one may patch up, but not twice in a row")
+	var heals := ace._heals_left
+	ace._start_heal()
+	ace.health.take_damage(1, player.global_position)
+	_check(not ace.is_healing() and ace._heals_left == heals - 1, "a hit while he patches up stops it, and that one's gone")
+	raijin._mag_left = 1
+	raijin._count_bullet()
+	_check(raijin._reload_left > 0.0, "his gun runs empty and he has to reload")
+	raijin._reload_left = 0.0
+	orbit._has_followers = true
+	orbit._fight(0.016, false, player.global_position - orbit.global_position, 20.0)
+	_check(orbit.stand_off == Vector2.ZERO, "his men gone, Orbit comes himself")
+	for who: String in bosses:
+		if who != "boss_raijin":
+			bosses[who].queue_free()
+	# In the open with a wall between you: he never just stands there.
+	var wall := _block(Vector3(0, 1.5, -31.0), Vector3(14.0, 3.0, 0.4))
+	raijin.move_speed *= 0.5
+	raijin.shot_damage = 0
+	raijin.melee_damage = 0
+	raijin.set_physics_process(true)
+	raijin._set_state(Scav.State.ENGAGE)
+	var idle := 0.0
+	var longest := 0.0
+	for i in 60 * 6:
+		var at := raijin.global_position
+		await physics_frame
+		if raijin.state != Scav.State.ENGAGE:
+			break
+		idle = idle + 1.0 / 60.0 if raijin.global_position.distance_to(at) < 0.005 and not raijin.is_healing() else 0.0
+		longest = maxf(longest, idle)
+	_check(longest < 1.5, "out of your sight he's always up to something, not standing there (%.1f s at most)" % longest)
+	wall.queue_free()
+	raijin.queue_free()
+	await physics_frame
+
+
+## Two people shooting a boss at once, one on each side: he takes them on in turn. Every hit used to turn him round to the
+## other one, twice a second, spinning on the spot. Then steps on the deck above him.
+func _boss_between_two() -> void:
+	var friend := (load("res://scenes/player.tscn") as PackedScene).instantiate() as Player
+	friend.proxy = true
+	current_scene.add_child(friend)
+	player.teleport_to(Vector3(0, 0.1, -30))
+	friend.global_position = Vector3(0, 0.1, -10)
+	var raijin := _spawn("res://scenes/boss_raijin.tscn", Vector3(0, 0.1, -20)) as Scav
+	raijin.shot_damage = 0
+	raijin.melee_damage = 0
+	raijin.move_speed = 0.0
+	raijin.health.max_health = 5000
+	raijin.health.current = 5000
+	raijin._target = player
+	raijin._alert(player.global_position)
+	await _physics_frames(30)
+	raijin.health.take_damage(1, friend.global_position)
+	_check(raijin._target == friend, "shot by someone else, a boss turns on them at once")
+	var turns := 0
+	var last := raijin._target
+	for i in 60 * 6:
+		if i % 8 == 0:
+			raijin.health.take_damage(1, player.global_position if i % 16 == 0 else friend.global_position)
+		if raijin._target != last:
+			turns += 1
+			last = raijin._target
+		await physics_frame
+	_check(turns >= 1 and turns <= 3, "two people shooting a boss: he takes them on in turn, not a new one with every hit (%d turns in 6 s)" % turns)
+	friend.queue_free()
+	# Someone running about on the deck above, his way to them leading off the other way.
+	raijin._set_state(Scav.State.IDLE)
+	raijin._heard_at = Vector3.ZERO
+	raijin.hear_noise(raijin.global_position + Vector3(3, 0, 0), 12.0)
+	raijin._look_at_sound_left = 0.0
+	raijin.rotation.y = PI / 2.0
+	raijin.hear_noise(raijin.global_position + Vector3(3, 0, 1), 12.0)
+	var quiet := raijin._look_at_sound_left
+	raijin.hear_noise(raijin.global_position + Vector3(3, 0, 1), 12.0, true)
+	_check(raijin.state == Scav.State.INVESTIGATE and quiet == 0.0 and raijin._look_at_sound_left > 0.0,
+		"on his way to a sound, the next footstep doesn't stop him to look round again; a shot does")
+	raijin.queue_free()
 	await physics_frame
 
 
@@ -18749,8 +18906,18 @@ func _section_sound() -> void:
 	player.health.is_dead = false
 	player.extracted = false
 	player._heart_wait = 0.0
+	player._heart_beats = 0
 	player._body_sounds(0.0)
 	_check(heard.has(WorldSounds.HEARTBEAT), "a soft heartbeat when badly hurt (0.31.14)")
+	var beats := func() -> int: return heard.count(WorldSounds.HEARTBEAT)
+	for i in 20:
+		player._body_sounds(Player.HEARTBEAT_EVERY)
+	_check(beats.call() == Player.HEARTBEATS, "the heartbeat stops after a few beats (0.43: %d)" % beats.call())
+	player.health.current = player.health.max_health
+	player._body_sounds(0.0)
+	player.health.current = 1
+	player._body_sounds(Player.HEARTBEAT_EVERY)
+	_check(beats.call() == Player.HEARTBEATS + 1, "and comes back the next time you're badly hurt (%d)" % beats.call())
 	player.health.current = was[0]
 	player.health.is_dead = was[1]
 	player.extracted = was[2]
