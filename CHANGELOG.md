@@ -7,6 +7,74 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.44.0 (Boss Fights, Inside Jobs and our own sound)
+The first big update (the owner, 2027-01-02: finished work goes out together as one version). No net version change.
+
+### Boss fights
+- The owner (2027-01-02): "you can like merge it, but make sure like I didn't already change the behavior", then picked this update for it. No net version
+  change: the AI runs on the server.
+
+**Bosses decide what to do instead of standing there** (the owner, 2026-12-30: "I don't like how bosses just stand still for 5 seconds. Like when they break
+line of sight ... they should have like a list of things they do. If they think pushing is good, they should push. If they think healing is good, they should
+heal. If they think repositioning is good, they should", and "make like the bosses fun to fight"). Bon, Raijin, Ace and Orbit (`scripts/boss_ai.gd`); Volt keeps his own:
+- **They still hold their aim on your corner for a second** after you duck behind it (0.43.10) and fire 0.2 s after you peek there again, stepping from side to
+  side meanwhile. Only then do they pick a plan. Of 12 quick peeks, every boss answers 12, as before.
+- **Then they weigh five things** and do the best one: come after you, come round the other way, fire at your corner for about a second
+  while they keep moving, run to a spot that watches where you'd come out, or get behind something and patch up. It used to be up to 5 seconds of firing at the corner
+  on the spot, then up to three patch-ups in a row.
+- **They answer what you do:** reload or heal and they're likelier to come; go back to the same corner and they're likelier to come round it. They don't repeat
+  themselves, and they call out what they're doing.
+- **Who they are:** Raijin comes after you while he's healthy and doesn't patch up; under 45% he stops coming, backs out of
+  your sight and patches up, and with none left he comes at you again (the owner, Dec 30: "Raijin should come at u at high hp and heal at low like normal"). Ace goes round you and comes quietly. Bon comes at you but stays by his guards. Orbit keeps you
+  pinned and moves; stuck in a corner he runs for a new spot, and with his guards dead he comes himself.
+- **Your openings:** their guns run empty after a full magazine now and take 2.5 seconds to reload (they never did; Raijin gets two magazines' worth first, 60 shots), and one hit while they patch up stops it and
+  costs them that patch-up. One patch-up at a time, at least 12 seconds apart in a fight.
+- **In test fights** (same players, before and after): standing still 19% of a fight before, 5% after, nearly all of it patching up out of sight.
+  Health, damage and aim are unchanged. As hard as before: of 72 duels each, a test player won 29 against Raijin before and 28 now, Ace 47 and 44,
+  Bon 58 and 52, Orbit 48 and 48.
+- **Shot over and over, an enemy comes back up between two jolts;** it was held leaning over for as long as the hits came.
+
+**Bosses don't spin between two players any more** (the owner, 2026-12-30: "ive been hearing "weird" behavioru from raijin"):
+- **Two of you shooting the same enemy:** every hit used to turn it round to whoever fired it, Raijin about twice a second, so he spun on the spot between
+  you and shot sideways. It turns on whoever shoots it as before, then stays on them 2 to 3 seconds while it can see them. Every enemy, not only bosses.
+- **Someone moving about on the deck above it:** each footstep stopped it to look round, so it turned on the spot and never got going. It looks round at
+  a new quiet sound once every 4 seconds at most now. Shots still turn it at once.
+- **After patching up,** nobody gets up and fires at the corner you left long before.
+
+### Inside Jobs
+- The owner (2027-01-02): "i wanted all the quests to match with traders, from rook feels really random". They picked
+  the split and the name. No net version change.
+- **Rook's Leads are now Inside Jobs, from the traders.** Supreme: the bank, its vault, the bunker, the lighthouse safe,
+  the impound room and the Count Room. Big Don: the ways in and out (the switch extracts, The Works, the Monorail, the
+  Flume Outflow). Ponta: the lab armory and the top of the Drop Tower. Mercy: Site Zero.
+- They sit under each trader's QUESTS, next to their other jobs, with how many you've done. The RECORD page lists them
+  with their trader too.
+- Same jobs, order, pay and keys: what you've started or finished stays, and one is open per map.
+- Rook talks like before.
+
+### Every sound is Bloxov's own
+- The rest of the plain sounds are Bloxov's own, each picked by the owner by ear from three takes (2027-01-01). As loud as before, and heard from as far.
+- **Guns:** the Mauler and the Lancer are deep and heavy with an echo, the Wasp is a tight, blocky punch, also far away, indoors and through walls. The
+  Hound, the Stinger and the Reaper stay (the owner's pick).
+- **The grenade** has a real blast and falling stones in it. **Getting hit, the knife, throwing, getting a med out, dropping an item, swimming and
+  splashes** have real cloth, steel, wood and water. Breaking glass and the looting sounds stay (the owner's pick).
+- **Opening a safe** is all new: four slow clicks of the dial, the handle, the door letting go. No creak.
+- **Bandage, medkit, trauma kit, painkillers and energy drink** sound like the real thing: cloth torn, a hard case snapped open, a zip and tape, a can cracked.
+- **Going down, being patched up and getting back up**, **swapping guns and aiming**, **empty shells landing**, **cans and bottles**, **curtains and
+  swinging lamps** have real cloth, brass, tin and glass in them. The grenade pin stays as it was (the owner's pick).
+- **The background:** rain, creek, waterfall, birds, crows, far shelling and bodies falling have real recordings in them; flags are slower and softer.
+- **The hideout:** bunker air, generator, a shell landing above you, switches, the clock, the punching bag, darts, the bench and snoring too. Drips and
+  pipes are deeper. The market's crowd, the cat and the rats stay (the owner's pick).
+- **New voices:** scavs, raiders, AI PMCs and Volt sound round and hollow, like a block talking; Bon is a big chest inside a helmet. Still gibberish, with
+  the same callouts at the same loudness. Raijin, Ace, Orbit and the troopers keep theirs.
+- **The pings** are a field radio's tones: two going up for a spot, three low ones for an enemy.
+- **The heartbeat stops.** When you're badly hurt it beats six times, softer each time, then goes quiet so you can hear enemies (the owner: constantly in
+  your ears is "annoying"). It comes back only after you've healed up and get badly hurt again.
+- **The music** keeps its tunes, played by new bands: a campfire (guitar, harmonica, hands for drums) on the main screen and in the expedition's ending; soft
+  wooden blocks and a whistle in the hideout, on the radio and the jukebox, and when you make it out. Going into a raid and dying stay (the owner's pick).
+- Made by `tools/make_small_sounds.py`, `make_background.py`, `make_voices.py`, `make_action_sounds.py` and `make_band_music.py`; the old sounds are in `art_source/sounds/`, the
+  recordings (CC0) in `art_source/sounds/recordings/`. No net version change.
+
 ## 0.43.23 (Discord)
 The owner (2027-01-02) asked for the community Discord (https://discord.gg/Fws9PYfqBT) where players will find it.
 - A DISCORD button on the main screen (top right) and in the hideout's Escape menu.
