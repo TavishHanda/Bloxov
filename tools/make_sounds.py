@@ -23,6 +23,13 @@ REMADE |= {"mag_out.wav", "mag_in.wav", "shell_in.wav", "pump.wav", "bolt.wav", 
 # And moving about, doors and searching (tools/make_movement.py).
 REMADE |= {f"world/{n}.wav" for n in ("jump", "land", "vault", "prone", "rung", "rung2", "rung3", "ladder_grab", "ladder_off",
                                     "door_open", "door_close", "heavy_door", "rummage")}
+# And the safe, healing items, going down, gun swaps, empty shells, cans, curtains and lamps (tools/make_small_sounds.py).
+REMADE |= {f"items/{n}.wav" for n in ("bandage", "medkit", "drink", "draw", "aim")}
+REMADE |= {f"world/{n}.wav" for n in ("safe", "can", "bottle", "downed", "reviving", "get_up", "curtain", "lamp_creak", "casing1", "casing2", "casing3")}
+# And the background and the hideout (tools/make_background.py).
+REMADE |= {f"ambience/{n}.wav" for n in ("rain", "creek", "waterfall", "woods", "bunker_air", "rumble1", "rumble2", "rumble3")}
+REMADE |= {f"world/{n}.wav" for n in ("generator", "flag", "pipe_knock", "shell_far", "grit", "switch", "radio_on", "bag_hit", "dart", "wrench",
+                                    "snore", "crow1", "crow2", "drip1", "drip2", "clock_tick1", "clock_tick2")} | {"items/pills.wav"}
 # Replaced by Bloxov's own (0.41.41): tools/make_bloxov_sounds.py owns these files, so this script leaves them alone.
 CUSTOM = {"empty.wav", "sell.wav", "ui/equip.wav", "ui/buy.wav", "ui/box.wav", "ui/start.wav", "ui/extracted.wav",
           "ui/died.wav", "ui/repair.wav", "world/armor_hit.wav", "world/gear_break.wav", "world/key_break.wav",

@@ -39,3 +39,28 @@ Bloxov's sounds from. All from BigSoundBank
 | tombstone.wav | 0580 | a tombstone slid along |
 | metal-door.wav | 0616 | a metal door creaking |
 | car-door.wav | 0655 | a car door slammed |
+| seatbelt.wav | 1506 | a seat belt clicked in (this one and the rest: for `tools/make_small_sounds.py`) |
+| soda-can.wav | 0116 | a soda can opened |
+| plastic-case.wav | 0801 | a plastic suitcase, latches and lid |
+| bottle-cap.wav | 1392 | bottle caps knocking |
+| metal-bucket.wav | 0543 | a metal bucket handled |
+| bottle-table.wav | 0214 | a glass bottle put on a table |
+| bottles-clink.wav | 0487 | two bottles clinking |
+| fabric-tear.wav | 0013 | cloth ripped |
+| velcro.wav | 0629 | velcro pulled open |
+| zip.wav | 0014 | a zip |
+| air-leak.wav | 1486 | air leaking from a tire |
+| paper.wav | 0785 | paper handled |
+| swing-creak.wav | 1094 | a swing creaking |
+| rain-terrace.wav | 1019 | summer rain on a terrace (this one and the rest: for `tools/make_background.py`; the long ones are 24 kHz) |
+| stream.wav | 0823 | a small mountain stream |
+| cascade.wav | 0507 | a small waterfall |
+| forest.wav | 0100 | birds in a forest |
+| exhaust-fan.wav | 1032 | an air extractor |
+| generator-1kw.wav | 0115 | a 1 kW generator |
+| desk-switch.wav | 0036 | a desk lamp's switch |
+| clock.wav | 0007 | a clock ticking |
+| drops-pan.wav | 1382 | water drops in a metal pan |
+| arrow-target.wav | 0548 | an arrow hitting a straw target |
+| tombstone-drag.wav | 0580 | the tombstone again, from its first scrape |
+| snoring.wav | 0170 | a man snoring |
