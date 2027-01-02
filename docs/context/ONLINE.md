@@ -7,9 +7,11 @@ Accounts and the PvP stash: `docs/archive/STASH_UPDATE_PLAN.md`.
 - Multiplayer (0.7.x, `docs/MULTIPLAYER_PLAN.md`): `scripts/net.gd` is the `Net` autoload; scripts use it as
   `Network.main` (autoload names don't compile in the `-s` test). Offline by default. Server:
   `godot --headless -- --server [--port=9080]`. The `net` test section runs a server + two clients in one process.
-  Hosted on Heroku (owner's student credit; `Dockerfile` + `heroku.yml`, CI job `heroku`, needs the `HEROKU_API_KEY`
-  secret; app `bloxov-server`, one Basic dyno): wss://bloxov-server-0f9c9a343ceb.herokuapp.com.
-  CI restarts the server (kicking raiders) right away only for a `config/net_version` raise, server infra (`server/`,
+  **Live on our own server since 2027-01-02** (0.43.16): `wss://play.bloxov.com`, OVHcloud in Canada, 4 game servers, 8 raids ("Several game
+  servers" below, `docs/OVH_MOVE.md`). CI job `server_image` publishes the image; the server fetches it within ~5 minutes and lets raids
+  play out. Heroku (app `bloxov-server`) is switched off and kept as the way back: **never turn it on, and leave the repository variable
+  `OVH_ON` on `live`**, or players are split over two databases.
+  CI makes a new server version right away only for a `config/net_version` raise, server infra (`server/`,
   `Dockerfile`, `heroku.yml`, `export_presets.cfg`) or a manual "Run workflow" on the Web build (job `changes`,
   `tools/server_deploy_check.sh`); other game changes wait for the nightly run (`server_nightly.yml`: cron at :07 past 08-12 UTC; GitHub starts runs hours late, so
   `tools/nightly_guard.sh` skips a scheduled run outside 08:00-12:59 UTC or one that finds the dyno restarted in the last 6 h), which
@@ -39,7 +41,7 @@ Accounts and the PvP stash: `docs/archive/STASH_UPDATE_PLAN.md`.
   Extend the smoke test when adding gameplay.
 
 ## Several game servers (0.41.83)
-One game server uses one core and holds 4 raids, so a bigger machine runs several whole servers ("seats"). Heroku runs one with
+One game server uses one core and holds 2 to 4 raids (2 on our own server), so a bigger machine runs several whole servers ("seats"). Heroku runs one with
 no seat and none of this. On our own host (`deploy/`, how-to: `docs/OVH_MOVE.md`):
 `Caddy (TLS) -> door (server/src/door.js) -> game1..8 -> Stash API -> Postgres`, all containers of one image.
 - **A pool** is one set of those, with its own database, address and version. PC and phones are two pools (`setup.sh` twice).

@@ -23,3 +23,10 @@ Bloxov's sounds from. All from BigSoundBank
 | boots-tall-grass.wav | 1024 | boots in tall grass |
 | steps-twigs.wav | 1301 | steps on twigs |
 | belt-buckle.wav | 0575 | a leather belt |
+| door-lock.wav | 0191 | a big key turning in a lock (this one and the rest: one hit every half second, for `tools/make_gun_handling.py`) |
+| barn-bolt.wav | 1540 | a barn door's bolt |
+| dirt-shovel.wav | 1305 | digging with a shovel |
+| log-axe.wav | 0705 | an axe on a log |
+| paintball-wood.wav | 0529 | paintballs hitting wood |
+| stone-falling.wav | 1022 | stones falling on stones |
+| sword-swing.wav | 0128 | a sword cutting the air |

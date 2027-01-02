@@ -204,6 +204,5 @@ func _tile(stack: ItemStack, count: int, action: Callable, enabled: bool) -> But
 	tile.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	tile.add_theme_constant_override("icon_max_width", 40)
 	tile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tile.add_child(RarityMark.node(RarityMark.of_item(stack.id), CORNER_TOP_LEFT, 5.0))
 	tile.pressed.connect(action)
 	return tile

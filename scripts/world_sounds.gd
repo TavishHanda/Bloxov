@@ -19,10 +19,15 @@ const SAFE := preload("res://audio/world/safe.wav")
 ## Riptide's sub bay power (0.33.3): the switch, and the klaxon it sets off.
 const POWER_ON := preload("res://audio/world/power_on.wav")
 const ALARM := preload("res://audio/world/alarm.wav")
-## Bullet impacts by what they hit (BoxMap surfaces: ground, wood, metal, concrete, water).
-const IMPACTS: Array[AudioStream] = [preload("res://audio/world/impact_dirt.wav"), preload("res://audio/world/impact_wood.wav"),
-	preload("res://audio/world/impact_metal.wav"), preload("res://audio/world/impact_concrete.wav"),
-	preload("res://audio/world/impact_water.wav")]   # (sound polish: water has its own splash)
+## Bullet impacts by what they hit (BoxMap surfaces: ground, wood, metal, concrete, water), a few takes of each (0.43,
+## tools/make_gun_handling.py): `impact_sound` picks one.
+const IMPACTS: Array[Array] = [
+	[preload("res://audio/world/impact_dirt1.wav"), preload("res://audio/world/impact_dirt2.wav"), preload("res://audio/world/impact_dirt3.wav")],
+	[preload("res://audio/world/impact_wood1.wav"), preload("res://audio/world/impact_wood2.wav"), preload("res://audio/world/impact_wood3.wav")],
+	[preload("res://audio/world/impact_metal.wav")],
+	[preload("res://audio/world/impact_concrete1.wav"), preload("res://audio/world/impact_concrete2.wav"), preload("res://audio/world/impact_concrete3.wav")],
+	[preload("res://audio/world/impact_water.wav")],   # (sound polish: water has its own splash)
+]
 const IMPACT_RANGE := 40.0
 ## Someone else's bullets landing (0.22.8): this much quieter, so you hear the gun shooting at you over them.
 const OTHERS_IMPACT_DB := -8.0
@@ -156,6 +161,12 @@ static func at(node: Node, stream: AudioStream, pos: Vector3, volume_db := 0.0, 
 	Effects.sound_at(node.get_tree().current_scene, stream, pos, volume_db, 0.06, 1.0, 4.0, range)
 
 
+## One take of a hit on `surface`.
+static func impact_sound(surface: int) -> AudioStream:
+	var takes := IMPACTS[surface]
+	return takes[rng.randi() % takes.size()]
+
+
 ## A bullet hitting the map at `pos` (surface facing `normal`): a sound for what it hit (`others`: not your shot).
 static func impact(world: Node, pos: Vector3, normal: Vector3, others := false) -> void:
 	if world == null:
@@ -168,7 +179,7 @@ static func impact(world: Node, pos: Vector3, normal: Vector3, others := false) 
 		surface = (map as BoxMap).surface_hit(pos - normal * 0.05)
 		if surface != BoxMap.SURFACE_GROUND:
 			break
-	Effects.sound_at(world, IMPACTS[surface], pos, -8.0 + (OTHERS_IMPACT_DB if others else 0.0), 0.12, 1.0, 3.0, IMPACT_RANGE)
+	Effects.sound_at(world, impact_sound(surface), pos, -8.0 + (OTHERS_IMPACT_DB if others else 0.0), 0.12, 1.0, 3.0, IMPACT_RANGE)
 	if surface == BoxMap.SURFACE_WATER:
 		Effects.water_splash(world, pos)   # (sound polish: a little spray where it went in)
 

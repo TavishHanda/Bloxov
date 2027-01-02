@@ -1,0 +1,60 @@
+name: Server alarm
+
+# Turns the server alarm (alarm/README.md) on or off on Heroku. Only run by hand: nothing else deploys it, and nothing
+# in the game depends on it.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "on (deploy and start) or off (stop)"
+        type: choice
+        options: ["on", "off"]
+        default: "on"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-alarm
+
+jobs:
+  alarm:
+    runs-on: ubuntu-latest
+    env:
+      HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+      ALERT_URL: ${{ secrets.ALARM_WEBHOOK }}
+      ACTION: ${{ inputs.action }}
+      APP: bloxov-alarm
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test
+        if: env.ACTION == 'on'
+        run: node --test alarm/alarm.test.js
+      - name: Send a test message
+        if: env.ACTION == 'on'
+        run: |
+          [ -n "$ALERT_URL" ] || { echo "::error::Add the repository secret ALARM_WEBHOOK first (alarm/README.md)."; exit 1; }
+          node alarm/alarm.js --test
+      - name: Turn it on or off
+        run: |
+          KEY=$(printf '%s' "$HEROKU_API_KEY" | tr -d '[:space:]')
+          [ -n "$KEY" ] || { echo "::error::No HEROKU_API_KEY secret."; exit 1; }
+          api() { curl -fsS -H "Authorization: Bearer $KEY" -H "Accept: application/vnd.heroku+json; version=3" -H "Content-Type: application/json" "$@"; }
+          dynos() { api -X PATCH "https://api.heroku.com/apps/$APP/formation" -d "{\"updates\":[{\"type\":\"worker\",\"quantity\":$1,\"size\":\"eco\"}]}" > /dev/null; }
+          if [ "$ACTION" = off ]; then
+            dynos 0
+            echo "::notice::The alarm is off. The Eco plan is still charged until you switch it off in Heroku's billing page."
+            exit 0
+          fi
+          api "https://api.heroku.com/apps/$APP" > /dev/null 2>&1 || api -X POST https://api.heroku.com/apps -d "{\"name\":\"$APP\"}" > /dev/null
+          jq -n --arg url "$(printf '%s' "$ALERT_URL" | tr -d '[:space:]')" '{ALERT_URL: $url}' \
+            | api -X PATCH "https://api.heroku.com/apps/$APP/config-vars" -d @- > /dev/null
+          # Only alarm/ goes up, as the root of the app.
+          git push --force "https://heroku:$KEY@git.heroku.com/$APP.git" "$(git subtree split --prefix alarm)":refs/heads/main
+          dynos 1 || { echo "::error::Heroku wouldn't start it. Switch on the Eco dynos plan in Heroku's billing page, then run this again."; exit 1; }
+          echo "::notice::The alarm is on."
