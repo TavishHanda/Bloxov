@@ -80,6 +80,9 @@ Phases so far: 0.5 guns, 0.6 scavs, 0.7 multiplayer (to 0.7.11), 0.8 HUD & inven
   colour: `build_raijin`, `build_ace`, `build_orbit`, `build_exion_guard`, `build_trooper`, `build_deckhand`; parts named without
   "__" always show and never count for hitboxes). A new model on an old enemy sets `kneel_model` to the old one, so its kneeling
   hitboxes stay. Voices: `tools/make_boss_voices.py` -> `audio/voice/<voice_set>/`. Look at them with `tools/enemy_pose_sheet.gd`.
+  **Hideout curtains and your room** (2027-01-02, owner; not a phase): `cloth.gd` gives each sheet springs (two halves part for
+  anyone walking up, the crew and the pet too) and hands them to `cloth.gdshader` (32 sheets at most). Your room is
+  `hideout_living_room.py` `your_loft`, its decor's spots are `HideoutDecor.PLACES`: move them together.
   **What USE picks in the hideout** (0.41.55, owner 2026-12-25; not a phase): `HideoutWorld._pick` scores everything in reach
   with `scripts/use_aim.gd` (how far off your view it is, then distance). A new thing to use goes in its `scores`. Sitting,
   only people (`HideoutCrew.SEATED_WIDE`). The menu's slide is `_move_menu`; ask `menu_open()`, never the layer's `visible`.

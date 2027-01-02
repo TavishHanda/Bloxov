@@ -319,6 +319,12 @@ class Room:
         self.mh.prism(self.b, x, z, [(0.0, r * 0.85), (h * 0.3, r), (h * 0.7, r), (h, r * 0.8)], mat, sides=10)
         self.mh.block(x, 0.0, z, r * 1.6, h, r * 1.6)
 
+    def picture(self, x, z, yaw, out, y, w, h, name):
+        """A picture from the hideout's sheet on the wall behind something at (x, z): `out` along its front (below 0: behind)."""
+        rot, v_add = self.mb.rot, self.mb.v_add
+        pts = [v_add(rot((sx * w / 2, 0, out + 0.006), yaw, 0), (x, y + sy * h / 2, z)) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        self.b.poly(pts, rot((0, 0, 1), yaw, 0), "decals", self.ctx.d(name))
+
     def round_rug(self, x, z, r, name, y=0.014, sides=32):
         """A round rug, in rings so the lamps' light can change across it."""
         u0, v0, u1, v1 = self.ctx.decals.regions[name]
@@ -332,8 +338,8 @@ class Room:
                 pts = [(x + math.cos(q) * r * e, y, z + math.sin(q) * r * e) for q, e in ((a, r0), (a, r1), (a1, r1), (a1, r0))]
                 self.b.poly(pts if r0 else pts[:3], (0, 1, 0), "decals", uv)
 
-    def paper(self, x, y, z, k, size=0.34):
-        paper(self.mh, self.ctx.decals, self.b, x, y, z, k, size)
+    def paper(self, x, y, z, k, size=0.34, halo=4.0):
+        paper(self.mh, self.ctx.decals, self.b, x, y, z, k, size, halo)
 
     def low_table(self, x, z, r=0.8):
         self.mh.prism(self.b, x, z, [(0.0, r * 0.5), (0.34, r * 0.45)], "bk_iron", sides=8)
@@ -424,7 +430,7 @@ def _sag(a, c, t, s):
     return (a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t - s * 4 * t * (1 - t), a[2] + (c[2] - a[2]) * t)
 
 
-def paper(mh, decals, b, x, y, z, k, size=0.34):
+def paper(mh, decals, b, x, y, z, k, size=0.34, halo=4.0):
     """A paper lantern (the lantern market's, owner's pick): two crossed boxes in one colour under a black cap. It glows
     in its colour (hideout_glow.gd) but bakes no light: the room keeps its warm white."""
     name, _, rgb = PAPER[k % len(PAPER)]
@@ -435,7 +441,7 @@ def paper(mh, decals, b, x, y, z, k, size=0.34):
         b.box((x, y, z), e, yaw=yaw, style=lambda n, m, q: ("decals", lambda ps, nn: [middle] * len(ps)))
     b.group = None
     b.box((x, y + size * 0.55, z), (size * 0.4, 0.04, size * 0.4), style=mh.mb._solid("bk_cable"))
-    LANTERNS.append((x, y, z, size * 4.0) + rgb)
+    LANTERNS.append((x, y, z, size * halo) + rgb)
 
 
 def out_from_wall(mh, x, z):
@@ -554,6 +560,7 @@ def dress(mh, ctx):
     for k in range(3):
         c.rug(15.4 + k * 4.9, 0.0, 4.6, 2.0, "rug_runner")
     your_room(mh, c)
+    crew_things(mh, c)
     for x in (-13.6, -22.1, -31.3):
         c.bunting((x, 4.5, -4.2), (x, 4.5, 4.2))
     # Runners down the traders' tunnel, and rugs under the mess tables and by the TV.
@@ -566,8 +573,7 @@ def dress(mh, ctx):
 
 def your_room(mh, c):
     """Your room's front, unlike any other door down here (0.41.46): a red frame, a sign with your name on it
-    (scripts/hideout_decor.gd writes it), a lantern and a plant each side and a mat. Inside, in the half that was added:
-    a desk with a lantern on it, a stool, a bookshelf, a lamp."""
+    (scripts/hideout_decor.gd writes it), a lantern and a plant each side and a mat. Inside: your_loft()."""
     mb, b, solid = mh.mb, c.b, mh.mb._solid
     x, (d0, d1), out = mh.ROOM_E, mh.ROOM_DOOR, mh.ROOM_E + 0.06
     for z in (d0 - 0.07, d1 + 0.07):
@@ -575,30 +581,122 @@ def your_room(mh, c):
         mh.block(x, 0.0, z, 0.2, 2.26, 0.14)
     b.box((x, 2.3, (d0 + d1) / 2), (0.22, 0.14, d1 - d0 + 0.36), style=solid("cz_brick"))
     b.box((out + 0.02, 2.58, (d0 + d1) / 2), (0.04, 0.34, 1.7), style=solid("cz_brick"))              # the name's board
-    for z0, z1 in ((mh.ROOM_N - 0.06, d0 - 0.14), (d1 + 0.14, 32.34)):                                # a painted band
-        b.box((out + 0.006, 0.6, (z0 + z1) / 2), (0.012, 1.2, z1 - z0), style=solid("bk_band"))
     for k, z in enumerate((d0 - 0.45, d1 + 0.45)):
         mh.pipe(b, (out, 2.15, z), (out + 0.32, 2.15, z), "bk_iron", 0.035)
-        c.paper(out + 0.3, 1.9, z, 1, 0.3)
+        c.paper(out + 0.3, 1.9, z, 1, 0.3, halo=2.2)     # (a small glow: a bigger one came through the wall into the room)
         c.lamp(out + 0.3, 1.9, z, 0.5, 2.2)
         UNSEEN.add(mh.LAMPS[-1])
         c.plant(out + 0.3, z, pot=("cz_teal", "cz_cream")[k], h=1.0)
     c.round_rug(out + 0.75, (d0 + d1) / 2, 0.6, "rug_braided", sides=20)
-    zn = mh.ROOM_N + 0.06
-    b.box((-3.9, 0.76, zn + 0.36), (1.5, 0.05, 0.66), style=solid("hd_steel"))                        # the desk
-    for sx in (-0.68, 0.68):
-        for sz in (0.08, 0.62):
-            mh.pipe(b, (-3.9 + sx, 0.0, zn + sz), (-3.9 + sx, 0.735, zn + sz), "bk_iron", 0.05)
-    mh.block(-3.9, 0.0, zn + 0.36, 1.5, 0.8, 0.66)
-    c.paper(-4.45, 0.92, zn + 0.25, 3, 0.22)
-    b.box((-3.8, 0.79, zn + 0.42), (0.42, 0.01, 0.3), yaw=6.0, style=solid("bone"))                   # papers, a mug, books
-    b.box((-3.55, 0.795, zn + 0.38), (0.3, 0.01, 0.22), yaw=-14.0, style=solid("cz_cream"))
-    b.box((-3.3, 0.835, zn + 0.5), (0.09, 0.1, 0.09), style=solid("cz_teal"))
+    your_loft(mh, c)
+
+
+def desk(mh, c, x, z, yaw, w=1.5):
+    """A steel desk, its back to the wall: papers, a mug, books, a paper lantern."""
+    def box(at, size, mat, turn=0.0):
+        c.box(x, z, yaw, at, size, mat, turn)
+    box((0, 0.76, 0), (w, 0.05, 0.66), "hd_steel")
+    for sx in (-1, 1):
+        for sz in (-0.27, 0.27):
+            box((sx * (w / 2 - 0.07), 0.37, sz), (0.05, 0.74, 0.05), "bk_iron")
+    mh.block(x, 0.0, z, w, 0.8, 0.66, yaw)
+    r = c.mb.rot((-w / 2 + 0.22, 0, -0.12), yaw, 0)
+    c.paper(x + r[0], 0.92, z + r[2], 3, 0.22)
+    box((0.1, 0.79, 0.06), (0.42, 0.01, 0.3), "bone", 6.0)
+    box((w / 2 - 0.22, 0.835, 0.15), (0.09, 0.1, 0.09), "cz_teal")
     for k, mat in enumerate(("cz_brick", "cz_navy", "cz_mustard")):
-        b.box((-3.35, 0.805 + k * 0.045, zn + 0.18), (0.26, 0.04, 0.19), yaw=k * 9.0 - 8.0, style=solid(mat))
-    c.pouf(-3.9, zn + 1.05, "cz_brick", r=0.26, h=0.44)
-    c.shelf(-2.4, zn + 0.18, 0.0, w=1.0)
-    mh.hang((-3.3, 2.45, 27.75), 1.0, 0.7, 2.8, shaded=True)
+        box((w / 2 - 0.24, 0.805 + k * 0.045, -0.16), (0.26, 0.04, 0.19), mat, k * 9.0 - 8.0)
+
+
+def bed(mh, c, x, z, yaw, w, y=0.0):
+    """A bed with its head at its -z end (x, z: its middle), 2.05 m long: a steel frame, a mattress, a pillow. Its
+    blanket is Decor's (scripts/hideout_decor.gd)."""
+    ln = 2.05
+    c.box(x, z, yaw, (0, y + 0.29, 0), (w, 0.1, ln), "bk_iron")
+    c.box(x, z, yaw, (0, y + 0.43, 0.04), (w - 0.06, 0.18, ln - 0.14), "cz_cream")
+    c.box(x, z, yaw, (0, y + 0.57, -ln / 2 + 0.34), (0.58, 0.12, 0.36), "bone", 5.0)
+
+
+def fairy_lights(mh, c, z, sag, every):
+    """A string of them across the room at z (they stay on with the lights off)."""
+    n = len(mh.LAMPS)
+    mh.string_lights(c.b, (mh.ROOM_E - 0.06, 2.62, z), (-mh.HALL_HW + 0.06, 2.62, z), sag=sag, every=every, strength=0.22, reach=1.9)
+    mh.DARK_GLOWS.extend(lamp[:3] for lamp in mh.LAMPS[n:])
+
+
+def nightstand(mh, c, x, z):
+    c.b.box((x, 0.25, z), (0.44, 0.5, 0.44), style=c.mb._solid("cz_brick"))
+    c.b.box((x, 0.515, z), (0.48, 0.03, 0.48), style=c.mb._solid("hd_steel"))
+    mh.block(x, 0.0, z, 0.44, 0.53, 0.44)
+
+
+def your_loft(mh, c):
+    """Inside your room (owner, 2027-01-02: "the layout for the room is really weird"; the bunk stood in front of the door
+    and cut it in two; picked the loft of three). A loft: the bed up high across the end with the desk under it, steps of crates up to it, a lounge in the rest."""
+    zn, zs = mh.ROOM_N + 0.06, 32.34
+    bed(mh, c, -3.9, zs - 0.58, 90.0, 1.1, y=1.24)
+    for x in (-4.89, -2.9):
+        for z in (zs - 0.05, zs - 1.1):
+            mh.pipe(c.b, (x, 0.0, z), (x, 2.3, z), "cz_brick", 0.07)
+    for y in (2.0, 2.27):
+        mh.pipe(c.b, (-4.89, y, zs - 1.1), (-3.45, y, zs - 1.1), "cz_brick", 0.04)
+    mh.pipe(c.b, (-3.45, 1.55, zs - 1.1), (-3.45, 2.27, zs - 1.1), "cz_brick", 0.04)
+    mh.block(-3.9, 1.5, zs - 0.58, 2.05, 0.28, 1.1)
+    desk(mh, c, -3.9, zs - 0.35, 180.0, w=1.8)
+    c.pouf(-3.9, zs - 1.0, "cz_mustard", r=0.26, h=0.44)
+    for z, h in ((zs - 0.35, 1.12), (zs - 1.0, 0.56)):
+        mh.crate(c.b, -2.45, 0.0, z, 0.62, h, 0.62, mat="olive")
+        mh.block(-2.45, 0.0, z, 0.64, h + 0.02, 0.64)
+    c.rug(-3.3, 28.3, 2.5, 2.2, "rug_beni")
+    c.sofa(-3.75, zn + 0.5, 0.0, "cz_teal", ("cz_mustard", "cz_cream"), w=2.1, throw=True)
+    c.shelf(-2.1, zn + 0.18, 0.0, w=0.9)
+    nightstand(mh, c, -4.68, 29.3)
+    c.pouf(-2.4, 27.9, "cz_brick")
+    fairy_lights(mh, c, 30.95, 0.15, 0.7)
+    mh.hang((-3.2, 2.45, 28.55), 1.0, 0.9, 3.2, shaded=True)
+    c.lamp(-3.9, 1.1, zs - 0.6, 0.35, 1.6)
+    UNSEEN.add(mh.LAMPS[-1])
+
+
+def crew_things(mh, c):
+    """Something of their own in each of the crew's four rooms (each was a bunk between two bare walls): a reader, a
+    tinkerer, one who trains and one who plays the guitar."""
+    b, solid = c.b, mh.mb._solid
+    n1, n2 = 32.46, 34.96                                              # the rooms' north walls
+    c.shelf(-4.2, n1 + 0.18, 0.0, w=1.2)
+    c.plant(-3.3, n1 + 0.28, pot="cz_teal", h=0.9)
+    c.round_rug(-2.75, n1 + 0.95, 0.6, "rug_braided", sides=20)
+    x, z = -3.9, n2 + 0.33                                             # a workbench: a toolbox, a radio in bits
+    b.box((x, 0.8, z), (1.4, 0.06, 0.6), style=solid("hd_steel"))
+    for sx in (-0.64, 0.64):
+        for sz in (-0.24, 0.24):
+            b.box((x + sx, 0.385, z + sz), (0.05, 0.77, 0.05), style=solid("bk_iron"))
+    mh.block(x, 0.0, z, 1.4, 0.83, 0.6)
+    b.box((x - 0.4, 0.94, z - 0.05), (0.46, 0.22, 0.24), style=solid("cz_brick"))
+    b.box((x - 0.4, 1.085, z - 0.05), (0.3, 0.07, 0.04), style=solid("bk_iron"))
+    b.box((x + 0.15, 0.9, z - 0.08), (0.32, 0.14, 0.18), yaw=12.0, style=solid("bk_iron"))
+    for k, mat in enumerate(("cz_mustard", "steel_light", "cz_teal", "steel_light")):
+        b.box((x + 0.35 + 0.07 * k, 0.845, z + 0.12 - 0.05 * (k % 2)), (0.05, 0.03, 0.09), yaw=k * 35.0, style=solid(mat))
+    c.picture(x, z, 0.0, -0.33, 1.7, 0.72, 1.0, "tn_poster_go")
+    c.rug(-2.8, n2 + 0.75, 1.5, 1.0, "rug_bordered")
+    b.box((3.3, 0.012, n1 + 0.72), (2.2, 0.024, 1.1), style=solid("bk_cable"))             # a mat and weights
+    for k, (x, r) in enumerate(((3.9, 0.13), (4.25, 0.11), (4.55, 0.09))):
+        for s in (-1, 1):
+            b.box((x, r + 0.024, n1 + 0.3 + s * 0.14), (r * 2, r * 2, 0.1), style=solid("bk_cable"))
+        b.box((x, r + 0.024, n1 + 0.3), (0.035, 0.035, 0.2), style=solid("steel_light"))
+    c.picture(3.2, n1, 0.0, 0.0, 1.7, 0.72, 1.0, "tn_poster_aim")
+    x, z = 4.3, n2 + 0.22                                              # an amp and the guitar against it
+    b.box((x, 0.33, z), (0.62, 0.62, 0.34), style=solid("bk_iron"))
+    b.box((x, 0.28, z + 0.175), (0.52, 0.42, 0.02), style=solid("cz_rose"))
+    for k in range(4):
+        b.box((x - 0.18 + k * 0.12, 0.58, z + 0.178), (0.04, 0.04, 0.02), style=solid("bone"))
+    mh.block(x, 0.0, z, 0.62, 0.64, 0.34)
+    gx, gz = 3.62, n2 + 0.2
+    for y, w, h, mat in ((0.24, 0.38, 0.34, "cz_mustard"), (0.5, 0.29, 0.24, "cz_mustard"), (0.88, 0.06, 0.6, "bk_iron"), (1.22, 0.1, 0.14, "bk_iron")):
+        b.box((gx, y, gz - (y - 0.24) * 0.13), (w, h, 0.09 if w > 0.2 else 0.04), pitch=7.5, style=solid(mat))
+    b.box((gx, 0.42, gz + 0.03), (0.11, 0.11, 0.02), pitch=7.5, style=solid("bk_cable"))
+    c.picture(2.7, n2, 0.0, 0.0, 1.7, 0.72, 1.0, "tn_poster_rest")
+    c.round_rug(3.0, n2 + 0.75, 0.55, "rug_braided", sides=20)
 
 
 def in_concrete(mh, p):

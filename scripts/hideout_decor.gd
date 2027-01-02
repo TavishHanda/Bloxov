@@ -1,18 +1,22 @@
 class_name HideoutDecor
 extends Node3D
-## Your corner (lively hideout, owner 2026-11-09: "customizable hideout, stuff that shows personality"): the bottom
-## bunk at the west end of the quarters is yours, in its own nook behind a partition and a curtained doorway (0.34.9).
-## A poster over it, beside it a flag on the wall over a shelf with a lamp on it and a plant under it, a rug in front,
-## your blanket on the mattress: each picked from Decor's list at the corner (USE: "Decorate your corner", DecorPicker).
+## Your room (lively hideout, owner 2026-11-09: "customizable hideout, stuff that shows personality"), behind the red
+## door in the quarters: a loft with the desk under the bed since 2027-01-02. A poster and a flag on its walls, a lamp on
+## the nightstand, a plant, a rug by the desk, your blanket on the bed: each picked from Decor's list in there (USE:
+## "Decorate your corner", DecorPicker).
 ## Looks only: nothing collides, nothing's sent online, and a headless run (the server, the tests) builds none of it
 ## unless `force_reacts` is set.
 
-const BUNK := Vector3(-3.9, 0.0, 29.6)      # your bunk (make_hideout.py LAY.bunk_list[1]; foot at the wall)
+const ROOM_E := -1.57                        # and your room's east wall, its door in it
+## Where each thing goes and the way it faces (hideout_living_room.py your_loft builds the furniture round them).
+const PLACES := {"poster": [Vector3(WALL_X, 1.5, 28.4), PI * 0.5], "flag": [Vector3(ROOM_E, 1.7, 27.6), -PI * 0.5],
+	"rug": [Vector3(-3.4, 0.0, 30.45), 0.0], "lamp": [Vector3(-4.68, 0.53, 29.3), PI * 0.5],
+	"plant": [Vector3(-4.6, 0.0, 30.1), PI * 0.5], "blanket": [Vector3(-3.7, 1.76, 31.76), PI]}
 const WALL_X := -4.93                        # the quarters' west wall
 const SIGN := Vector3(-1.39, 2.58, 29.6)      # the front of the board over your door (hideout_living_room.py your_room)
 const SIGN_WIDTH := 1.56                     # metres of it a name may take up
 const REACH := 2.4                           # metres from the corner you can decorate it from
-const AIM := Vector3(-3.8, 0.9, 28.9)        # the middle of the corner (what you look at to decorate)
+const AIM := Vector3(-3.6, 0.9, 30.0)         # the middle of it (what you look at to decorate)
 
 var walker: Node3D
 var spots := {}                              # spot -> its Node3D (rebuilt by refresh)
@@ -26,11 +30,6 @@ func setup(level: Node3D, who: Node3D) -> void:
 	if not Reacts.wanted(self) or level == null:
 		return
 	_on = true
-	# The wall shelf the lamp stands on (always there: it's part of the corner).
-	var fixed := _spot_node("Shelf", Vector3(WALL_X + 0.01, 0.0, 28.0), PI * 0.5)
-	_box(fixed, Vector3(0.55, 0.03, 0.42), Vector3(0.0, 0.94, 0.21), STEEL)
-	for s: float in [-0.16, 0.16]:
-		_box(fixed, Vector3(0.03, 0.18, 0.2), Vector3(s, 0.84, 0.1), STEEL_DARK, 0.0, 0.0)
 	refresh()
 
 
@@ -97,33 +96,23 @@ static func sign_text(player: String) -> String:
 # --- The pieces: each spot's node has its front (+z) facing into the room ------------------------------------------
 
 func _build(spot: String, id: String) -> Node3D:
+	var at: Array = PLACES[spot]
+	var n := _spot_node(spot.capitalize(), at[0], at[1])
 	match spot:
 		"poster":
-			var n := _spot_node("Poster", Vector3(WALL_X, 1.08, BUNK.z), PI * 0.5)
 			_poster(n, id)
-			return n
 		"flag":
-			var n := _spot_node("Flag", Vector3(WALL_X, 1.95, 28.3), PI * 0.5)
 			_flag(n, id)
-			return n
 		"rug":
-			var n := _spot_node("Rug", Vector3(-2.5, 0.0, BUNK.z - 0.1), PI * 0.5)
 			_rug(n, id)
-			return n
 		"lamp":
-			var n := _spot_node("Lamp", Vector3(WALL_X + 0.2, 0.955, 28.0), PI * 0.5)
 			n.scale = Vector3.ONE * 1.6   # (made at real size: a bit bigger so it reads from across the room)
 			_lamp(n, id)
-			return n
 		"plant":
-			var n := _spot_node("Plant", Vector3(-4.6, 0.0, 28.78), PI * 0.5)
 			_plant(n, id)
-			return n
 		"blanket":
-			var n := _spot_node("Blanket", Vector3(BUNK.x - 0.3, 0.47, BUNK.z), PI * 0.5)
 			_blanket(n, id)
-			return n
-	return _spot_node(spot, Vector3.ZERO, 0.0)
+	return n
 
 
 func _poster(n: Node3D, id: String) -> void:
@@ -316,8 +305,8 @@ func _plant(n: Node3D, id: String) -> void:
 func _blanket(n: Node3D, id: String) -> void:
 	var colour: Color = {"olive": OLIVE, "red": RUST, "blue": NAVY, "camo": OLIVE, "leopard": GOLDISH,
 		"gold": GOLD}.get(id, OLIVE)
-	# Laid over the foot end of the bottom mattress (2 m along the node's x... the bunk runs along the room's x).
-	var cover := _spot_node("Cover", Vector3.ZERO, -PI * 0.5, n)
+	# Laid over the foot end of the mattress (2 m along the node's x, the pillow at its +x end).
+	var cover := _spot_node("Cover", Vector3.ZERO, 0.0, n)
 	_box(cover, Vector3(1.3, 0.03, 0.96), Vector3(-0.15, 0.06, 0.0), colour)
 	_box(cover, Vector3(0.08, 0.05, 0.98), Vector3(0.46, 0.065, 0.0), colour)          # (folded back at the top)
 	for s: float in [-1.0, 1.0]:
