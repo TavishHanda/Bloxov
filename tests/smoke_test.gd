@@ -18496,7 +18496,8 @@ func _section_sound() -> void:
 	for k in Surfaces.STEPS.size():
 		shapes_match = shapes_match and (Surfaces.STEPS_WALL[k] as Array).size() == (Surfaces.STEPS[k] as Array).size() \
 			and (Surfaces.STEPS_FLOOR[k] as Array).size() == (Surfaces.STEPS[k] as Array).size()
-	_check(shapes_match and Surfaces.RUSTLES_WALL.size() == Surfaces.RUSTLES.size(),
+	_check(shapes_match and Surfaces.RUSTLES_WALL.size() == Surfaces.RUSTLES.size()
+		and Surfaces.RUSTLES_FLOOR.size() == Surfaces.RUSTLES.size(),
 		"every surface's step has a wall and a floor version (0.36.24)")
 	walker_behind.free()
 	walker_clear.free()
@@ -18581,7 +18582,7 @@ func _section_sound() -> void:
 		var all := main.get_children().filter(func(n: Node) -> bool: return n is AudioStreamPlayer or n is AudioStreamPlayer3D)
 		return all.back().stream if not all.is_empty() else null
 	WorldSounds.impact(main, spot + Vector3(4.95, 0.1, 0.3), Vector3.RIGHT)
-	_check(newest.call() == WorldSounds.IMPACTS[Surfaces.METAL], "...and it pings off the metal one")
+	_check(newest.call() in WorldSounds.IMPACTS[Surfaces.METAL], "...and it pings off the metal one")
 	# (0.38.5: on open ground away from the test boxes, still and standing, so there's always room to lie down; it used
 	# to lie down wherever the player had drifted to and failed about every other run.)
 	var stood_at := player.global_position
@@ -19396,7 +19397,8 @@ func _section_sound_polish() -> void:
 		"the Reaper has its own shot, near and far")
 	_check(not Knife.SWING_SOUNDS.has(preload("res://audio/swing.wav")) and Knife.STAB_SOUND != Gun.HIT_SOUND,
 		"the knife has its own swing and stab")
-	_check(WorldSounds.RUNGS.size() == 3 and WorldSounds.SWIM.size() == 3, "ladder rungs and swim strokes vary")
+	_check(WorldSounds.RUNGS.size() == 3 and WorldSounds.SWIM.size() == 3 and WorldSounds.JUMP.size() == 3 and WorldSounds.LAND.size() == 3
+			and WorldSounds.VAULT.size() == 3 and WorldSounds.RUMMAGE.size() == 2, "rungs, swim strokes, jumps, landings, vaults and searches vary")
 	# Music: the title theme and the hideout bed loop; the bed ducks while the radio plays; a sting stops the loop.
 	_check(GameSettings.MIX_BUSES.has("music") and AudioServer.get_bus_index(&"Music") != -1, "there's a Music bus and slider")
 	_check((Music.TRACKS[&"title"] as AudioStreamOggVorbis).loop and (Music.TRACKS[&"hideout"] as AudioStreamOggVorbis).loop

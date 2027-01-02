@@ -7,6 +7,21 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
+## 0.43.22 (Boots on the ground)
+The owner (2027-01-01): some footsteps "are still like default ai sounds", "i like the style rn just want it to be my own", then "we should do them all,
+keep the feel and style that we have". They picked each of these by ear from three takes. The first three batches of giving every plain sound its own.
+- **New footsteps** on dirt, wood, metal, concrete, in water and through bushes, for you, other players and every enemy. Each keeps the low thud it
+  had; the plain noise on top is now a real boot on real ground, with a strap creaking softly. Wood has a soft block under the heel.
+- **Four takes of each instead of three** (bushes three, not two), so they repeat less.
+- **Heard as far and as loud as before**, also through walls and floors: loudness measured against the old ones and matched.
+- **Reloads, the shotgun's pump and the sniper's bolt** have real metal in them, on the same beats. Shotgun shells pop in.
+- **Bullets hitting** dirt, wood and concrete: real earth, a thick log with splinters, heavy stone with crumbs falling; three takes of each instead
+  of one. **Bullets flying past** are a soft pop, then the air. All as loud as before.
+- **Jumping, landing and going prone** are heavier: push off, heel then toe, your bag on the ground. **Climbing over things, ladders, doors, the
+  big bunker door and searching** have real cloth, hands, steel and wood in them. Three takes of a jump, landing and vault, two of a search.
+- `tools/make_steps.py`, `tools/make_step_variants.py` (muffled steps; it had stopped working since 0.40.42, fixed), `tools/make_gun_handling.py` and
+  `tools/make_movement.py` make them. The old sounds are in `art_source/sounds/`, the recordings (CC0) in `art_source/sounds/recordings/`. No net version change.
+
 ## 0.43.21 (Rook's Leads)
 A playtester (through the owner, 2027-01-02): "it's hard to know about the vault without prior knowledge ... we should make quests or add ways to promote
 finding more hidden places". The owner OK'd the list, and that the keys come with all their uses ("we shouldn't have special keys"). Net version 89.
