@@ -7,9 +7,9 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.43.17 (Key rooms)
+## 0.43.20 (Key rooms)
 A playtester (2027-01-02): "give the park a key in the works", "maybe a key in riptide near labs too?". The owner picked all three parts from a plan with
-the numbers. **Net version 87** (new items, walls and loot: the website and the server change together).
+the numbers. **Net version 88** (new items, walls and loot: the website and the server change together).
 - **The Count Room** (the park): a new room off the floor of The Works' machine hall, in Volt's troops' part, behind a round vault door. Two safes and a
   case of cash, gold, watches and rings: about $42k a visit, usually $26k to $60k. **Count Room Key**: 5 uses, sells for $3,500. 5% in the Ticket
   Office's safe, 5% in the Staff Offices' safe, 2% on the park's scavs.
@@ -18,6 +18,20 @@ the numbers. **Net version 87** (new items, walls and loot: the website and the 
   The way round the east airlock through that office is closed; the west one, through the locker room, stays.
 - **The Impound room** has a second safe: about $28k a visit (was $16k, less than some loot that needs no key).
 - Enemies can't walk into the new rooms and leave their loot alone, as with the other key rooms.
+
+## 0.43.19 (Church door)
+The owner (2027-01-01), about a dark slab just inside the church: "is it just a glitch". It was the church's front door, one leaf modelled hanging
+open inward, flat and nearly black, in front of the toilets door. It's gone (he picked "Remove it"); the other leaf still lies on the path. The
+TOILETS and VESTRY signs move up so the new door frames no longer cover the bottom of the letters. Net version 87 (the map's collision changed).
+
+## 0.43.18 (No more dots)
+The owner (2027-01-01) asked for the rarity dots from 0.43.13 to go. Items look as they did before; the rarity colours stay.
+
+## 0.43.17: Playtest fixes
+- Damage numbers (if you have them on) now show while you look through a scope. The rest of the HUD still stays hidden.
+- Point at a gun in your stash, bag, on a body or in a trader's sell list and a small card shows what is on it.
+- Bandaging: your right hand no longer goes through your left arm.
+- Stand still and your stamina comes back 1.5 times as fast.
 
 ## 0.43.16 (New home)
 Online play moves from Heroku to our own server, `play.bloxov.com` (owner, 2027-01-01: "we can do it as soon as your done your checks"). Every

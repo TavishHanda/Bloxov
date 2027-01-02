@@ -135,7 +135,6 @@ func _draw_parts() -> void:
 			draw_rect(rect.grow(-1), color.darkened(0.7))
 			draw_part_picture(self, part, rect)
 			draw_rect(rect.grow(-1), color, false, 1.0)
-			RarityMark.draw(self, rect.position + Vector2(2, 2), RarityMark.of_item(part), 0.6)
 		else:
 			draw_string(font, Vector2(rect.position.x, rect.get_center().y + 3), SLOT_NAMES.get(part_slot, ""),
 				HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 8, Color(1, 1, 1, 0.35))
@@ -193,9 +192,6 @@ func _draw() -> void:
 			var bottom := size.y - 4.0 - (PART_SIZE + 4.0 if not _part_rects().is_empty() else 0.0)
 			draw_texture_rect(icon, ItemIcons.fit(icon, Rect2(4, 4, size.x - 8, bottom - 4)), false)
 		InvLook.draw_edge(self, rect.grow(-1), color)
-		var rarity := RarityMark.of_item(stack.id)
-		var above := 4.0 + (PART_SIZE + 4.0 if not _part_rects().is_empty() else 0.0)
-		RarityMark.draw(self, Vector2(6, size.y - above - RarityMark.size(rarity).y), rarity)
 	if ui.drag_stack != null and ui.hover_view == self and ui.attach_target(self) == null:
 		draw_rect(rect, GridView.DROP_OK if ui.can_drop_on_slot(slot) else GridView.DROP_BAD)
 	if stack != null:

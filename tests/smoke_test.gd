@@ -891,6 +891,18 @@ func _section_stealth() -> void:
 	Input.action_release("move_forward")
 	await create_timer(player.stamina_regen_delay + 2.0).timeout
 	_check(player.stamina > 20.0, "stamina regenerates (%.0f)" % player.stamina)
+	# Standing still it comes back half as fast again (0.43.17).
+	player.stamina = 30.0
+	player._stamina_delay_left = 0.0
+	player._update_stamina(1.0)
+	_check(player.is_on_floor() and player.horizontal_speed() < 0.1 and is_equal_approx(player.stamina, 30.0 + player.stamina_regen * 1.5),
+		"standing still, stamina comes back 1.5x as fast (%.1f)" % player.stamina)
+	var was_velocity := player.velocity
+	player.velocity = Vector3(player.walk_speed, 0, 0)
+	player.stamina = 30.0
+	player._update_stamina(1.0)
+	_check(is_equal_approx(player.stamina, 30.0 + player.stamina_regen), "walking, it comes back at the usual rate (%.1f)" % player.stamina)
+	player.velocity = was_velocity
 	player.noise_made.disconnect(on_noise)
 
 
@@ -2683,6 +2695,18 @@ func _section_attachments() -> void:
 	var ak := ItemStack.new("ak")
 	ak.attachments = {"mag": "ext_mag", "grip": "foregrip"}
 	var stats := ItemDB.weapon_stats(ak)
+	var card := GunPartsCard.new()
+	var by := Control.new()
+	main.add_child(by)
+	main.add_child(card)
+	card.show_for(ak, by)
+	var words: Array = card.rows().map(func(r: Array) -> String: return r[2])
+	_check(card.visible and words.size() == ItemDB.attachment_slots("ak").size() and ItemDB.display_name("foregrip") in words
+		and "Barrel: empty" in words, "pointing at a gun shows what's on each of its slots (0.43.17: %s)" % [words])
+	card.dismiss(by)
+	_check(not card.visible, "...and it goes when you look away")
+	card.free()
+	by.free()
 	_check(int(stats["mag"]) == 45 and is_equal_approx(float(stats["recoil"]), 1.35 * 0.82), "extended mag + foregrip: 45 rounds, 18%% less kick")
 	# Gun tiers (0.40.63, owner): a gun's colour is its tier, and the tier is the Ponta level that sells it.
 	var sold := {}
@@ -4253,11 +4277,6 @@ func _section_hideout_world() -> void:
 	await process_frame
 	_check(shop.visible and shop.trader == "guns" and shop._name.text == "PONTA" and shop._cards.get_child_count() >= 8,
 		"walking up to a trader opens their own screen, stock as cards (%d)" % shop._cards.get_child_count())
-	# Rarity without colour (colour-blind players): every item on sale carries its mark, and every rarity has one.
-	var marked := shop._cards.find_children("RarityMark", "Control", true, false).size()
-	var ranked := ItemDB.ITEMS.values().all(func(item: Dictionary) -> bool: return item["rarity"] in RarityMark.RANKS) \
-		and WalletRules.RARITY.keys().all(func(r: String) -> bool: return r in RarityMark.RANKS)
-	_check(ranked and marked == Traders.stock("guns").size(), "every rarity has a mark, and each card for sale shows one (%d)" % marked)
 	var money_before := Profile.money
 	Profile.money = 1000000
 	var stash_count: int = Profile.stash.stacks.size()
@@ -11579,7 +11598,7 @@ func _section_riptide() -> void:
 		return String(c.get_meta("place", "")) == "Impound")
 	_check(impound_loot.size() == 3 and impound_loot.all(func(c: Node) -> bool: return c.has_meta("locked")),
 		"the impound room holds a crate and two safes, left alone by the AI")
-	# 0.43.17 (owner): Site Zero's armory, behind a steel door; Ace and Orbit sometimes carry its key
+	# 0.43.20 (owner): Site Zero's armory, behind a steel door; Ace and Orbit sometimes carry its key
 	var armory := world.raid.get_node_or_null("KeyDoors/ArmoryDoor") as KeyDoor
 	_check(armory != null and armory.key == "armory_key" and ItemDB.item("armory_key")["door"] == "ArmoryDoor" and armory.look == "plain",
 		"Site Zero's armory door takes the Lab Armory Key")
@@ -11971,7 +11990,7 @@ func _section_park() -> void:
 	_check(short.is_empty(), "every park spawn has 3+ extracts far enough away to be open for it (%s)" % [short])
 	var untagged := map.get_node("Loot").get_children().filter(func(c: Node) -> bool: return c.get_meta("place", "") == "")
 	_check(map.get_node("Loot").get_child_count() > 100 and untagged.is_empty(), "the park's loot spots are tagged by place")
-	# 0.43.17 (owner): the Count Room in The Works, behind a vault door; its key in two office safes and on some scavs
+	# 0.43.20 (owner): the Count Room in The Works, behind a vault door; its key in two office safes and on some scavs
 	var count_door := map.get_node_or_null("KeyDoors/CountRoomDoor") as KeyDoor
 	_check(count_door != null and count_door.key == "count_room_key" and ItemDB.item("count_room_key")["door"] == "CountRoomDoor"
 		and count_door.look == "vault", "the Count Room's vault door takes the Count Room Key")
@@ -15006,14 +15025,16 @@ func _section_hud() -> void:
 	for element: CanvasItem in behind:
 		element.visible = true
 	scope_hud.crosshair.visible = true
+	scope_hud.world_labels.visible = true
 	scope_hud.crosshair.reticle = "scope"
 	scope_hud._update_recording()
 	_check(behind.all(func(e: CanvasItem) -> bool: return not e.visible) and scope_hud.crosshair.visible,
 		"through a scope only the scope is left of the HUD")
+	_check(scope_hud.world_labels.visible and scope_hud.world_labels.damage_only, "...and damage numbers, without names (0.43.17)")
 	scope_hud.crosshair.reticle = ""
 	scope_hud.kill_feed.visible = false
 	scope_hud._update_recording()
-	_check(scope_hud.kill_feed.visible and scope_hud.corner_version.visible, "and it comes back after")
+	_check(scope_hud.kill_feed.visible and scope_hud.corner_version.visible and not scope_hud.world_labels.damage_only, "and it comes back after")
 	scope_hud.crosshair.reticle = was_reticle
 	# Hotbar (0.8.6): the gun in your hands pops up; empty gun slots show a faint ghost of what goes there.
 	var bar := HotbarHUD.new(player)

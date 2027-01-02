@@ -143,7 +143,7 @@ collides, or the AI's navigation. Art sizes and pipeline: `docs/ART_SPEC.md`. La
   Its AI: zone `Works` (outer rooms: scavs, Raiders) and `Works Inner` (building "Machine Hall": Volt's troops only). Both have a
   `height`, since they lie under the `Volt` zone. Their spots in `INDOOR_SPOTS` are picked by hand: re-check them if rooms move.
 - Key rooms: a `KeyDoor` under the map's `KeyDoors`, an ItemDB key whose `door` is its node name, and the room's `place` in the generator's
-  `LOCKED_PLACES` (the AI leaves that loot). The park's list is `key_doors` in `gen_park.py` (0.43.17, the Count Room: `_count_room()`), Riptide's the same in
+  `LOCKED_PLACES` (the AI leaves that loot). The park's list is `key_doors` in `gen_park.py` (0.43.20, the Count Room: `_count_room()`), Riptide's the same in
   `gen_riptide.py` (Impound, Site Zero's armory in `lab()`). A key only some bosses carry: `chance_drops` in their scene; one in a certain safe: `SPECIAL_FINDS`.
 - The hotel (0.40.93): `_hotel_floor()` lays out each upper floor (corridor cells `C`, the lobby's galleries `H`, a letter of its
   own per room), `_atrium()` the open lobby and its stair, `ceiling_lamps()` in `make_park_hotel.py` its lamps. A half wall that
