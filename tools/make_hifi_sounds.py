@@ -20,6 +20,9 @@ REPO = Path(__file__).resolve().parent.parent
 OUT = REPO / "audio"
 BEFORE = REPO / "art_source" / "sounds"   # the 22 kHz sounds from make_sounds.py these are built on
 
+# Made again since (tools/make_action_sounds.py, 0.43), on top of these: written to art_source/sounds/hifi/.
+REMADE = {"shot_wasp", "shot_mauler", "shot_lancer", "explosion", "hurt"}
+
 SR = P.SR = 48000
 band, place, norm, partials, times, n_of = P.band, P.place, P.norm, P.partials, P.times, P.n_of
 
@@ -159,7 +162,7 @@ def main():
     for name, x in made.items():
         ref = before(name + ".wav")
         y = match(x, ref)
-        save(name + ".wav", y)
+        save(("../art_source/sounds/hifi/" if name in REMADE else "") + name + ".wav", y)
         spec = lambda s: np.sum(np.abs(np.fft.rfft(s)[int(11000 * len(s) / SR):]) ** 2) / np.sum(np.abs(np.fft.rfft(s)) ** 2)
         print(f"{name:12s} {len(ref)/SR:.2f}s -> {len(y)/SR:.2f}s  loud {20*np.log10(loudness(y)/loudness(ref)):+.2f} dB"
               f"  peak {np.max(np.abs(y)):.2f}  above 11 kHz {100*spec(ref):.2f}% -> {100*spec(y):.2f}%")

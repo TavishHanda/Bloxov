@@ -13,6 +13,8 @@ the last sample leads straight into the first. Instruments are wavetable strings
 following the envelope), a felt piano, timpani, a field snare and a low boom, through a convolution hall and a
 little tape grit. Written as 32 kHz stereo Ogg Vorbis (ffmpeg with libvorbis) to stay small for the web build.
 
+Since 0.43 this makes only sting_raid and sting_death; tools/make_band_music.py plays the rest with other instruments.
+
 Run from the repo root:  python3 tools/make_music.py
 """
 import subprocess
@@ -492,9 +494,6 @@ def expedition():
 
 
 if __name__ == "__main__":
-    title()
-    hideout()
+    # (the other four are played by Bloxov's own bands since 0.43: make_band_music.py, from the tunes here)
     sting_raid()
-    sting_extract()
     sting_death()
-    expedition()

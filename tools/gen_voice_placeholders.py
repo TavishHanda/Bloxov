@@ -2,6 +2,7 @@
 game's other sounds). Each callout kind has its own shape so players learn what it means (spotted = sharp and rising,
 hurt = a pained yelp, heal = a low mumble...), and 3 takes per kind (<kind>.wav, <kind>_2.wav, <kind>_3.wav) so the
 same line doesn't repeat. Raiders and Bon play them lower (voice_pitch in their scenes).
+Since 0.43 the game plays tools/make_voices.py instead; these stay in art_source/sounds/voice (how loud each callout is).
 Run: python3 tools/gen_voice_placeholders.py"""
 import math, random, struct, wave, os
 
@@ -111,7 +112,7 @@ def make(kind, spec, take, rng, base_hz=185.0, stretch=1.0, folder=""):
     if folder:   # (Bon: rougher)
         out = crunch([s * 1.6 for s in out])
     name = kind + (".wav" if take == 1 else f"_{take}.wav")
-    path = os.path.join(os.path.dirname(__file__), "..", "audio", "voice", folder, name)
+    path = os.path.join(os.path.dirname(__file__), "..", "art_source", "sounds", "voice", folder, name)
     with wave.open(path, "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
@@ -124,10 +125,10 @@ if __name__ == "__main__":
     for kind, spec in KINDS.items():
         for take in range(1, TAKES + 1):
             make(kind, spec, take, rng)
-    print("wrote", len(KINDS) * TAKES, "gibberish barks to audio/voice/")
-    os.makedirs(os.path.join(os.path.dirname(__file__), "..", "audio", "voice", "bon"), exist_ok=True)
+    print("wrote", len(KINDS) * TAKES, "gibberish barks to art_source/sounds/voice/")
+    os.makedirs(os.path.join(os.path.dirname(__file__), "..", "art_source", "sounds", "voice", "bon"), exist_ok=True)
     bon = random.Random(72)
     for kind, spec in KINDS.items():
         for take in range(1, TAKES + 1):
             make(kind, spec, take, bon, BON_BASE, BON_STRETCH, "bon")
-    print("wrote", len(KINDS) * TAKES, "of Bon's barks to audio/voice/bon/")
+    print("wrote", len(KINDS) * TAKES, "of Bon's barks to art_source/sounds/voice/bon/")

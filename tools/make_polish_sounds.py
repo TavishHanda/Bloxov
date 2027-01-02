@@ -15,6 +15,9 @@ import numpy as np
 
 SR = 22050
 OUT = Path(__file__).resolve().parent.parent / "audio"
+REMADE = {"items/trauma_kit.wav", "world/body_fall.wav", "ui/ping.wav", "ui/ping_enemy.wav"}   # (by make_small_sounds.py and make_background.py: written to art_source/sounds/)
+REMADE |= {f"items/{n}.wav" for n in ("knife_swing1", "knife_swing2", "knife_stab", "knife_hit_soft", "knife_hit_hard", "pouch", "drop")}   # (make_action_sounds.py)
+REMADE |= {f"world/{n}.wav" for n in ("splash_big", "splash_small", "swim1", "swim2", "swim3", "water_out")}
 
 
 # --- Building blocks ---------------------------------------------------------------------------------------------
@@ -37,7 +40,7 @@ def write(name, x, peak=0.9, loop=False):
         x[-fade:] *= np.linspace(1.0, 0.0, fade)      # (no click at the end)
         lead = min(len(x), n_of(0.0015))
         x[:lead] *= np.linspace(0.0, 1.0, lead)       # (nor at the start)
-    path = OUT / name
+    path = (OUT.parent / "art_source" / "sounds" if name in REMADE else OUT) / name
     path.parent.mkdir(parents=True, exist_ok=True)
     with wave.open(str(path), "wb") as w:
         w.setnchannels(1)

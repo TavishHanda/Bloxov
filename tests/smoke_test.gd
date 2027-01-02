@@ -9923,6 +9923,10 @@ func _section_pvp() -> void:
 	if world != null:
 		for connection in world.player_hit.get_connections():
 			world.player_hit.disconnect(connection["callable"])
+		# (And out of the line of fire: one that walked in between took the Wasp's bullet, and every count after it was off.)
+		for ai: Node3D in RaidScope.nodes(world.raid, &"enemies"):
+			ai.process_mode = Node.PROCESS_MODE_DISABLED
+			ai.global_position = Vector3(0, -300, 0)
 	await _frames(5)
 	var c1_id: int = c1.multiplayer.get_unique_id()
 	var c2_id: int = c2.multiplayer.get_unique_id()
@@ -18902,8 +18906,18 @@ func _section_sound() -> void:
 	player.health.is_dead = false
 	player.extracted = false
 	player._heart_wait = 0.0
+	player._heart_beats = 0
 	player._body_sounds(0.0)
 	_check(heard.has(WorldSounds.HEARTBEAT), "a soft heartbeat when badly hurt (0.31.14)")
+	var beats := func() -> int: return heard.count(WorldSounds.HEARTBEAT)
+	for i in 20:
+		player._body_sounds(Player.HEARTBEAT_EVERY)
+	_check(beats.call() == Player.HEARTBEATS, "the heartbeat stops after a few beats (0.43: %d)" % beats.call())
+	player.health.current = player.health.max_health
+	player._body_sounds(0.0)
+	player.health.current = 1
+	player._body_sounds(Player.HEARTBEAT_EVERY)
+	_check(beats.call() == Player.HEARTBEATS + 1, "and comes back the next time you're badly hurt (%d)" % beats.call())
 	player.health.current = was[0]
 	player.health.is_dead = was[1]
 	player.extracted = was[2]
