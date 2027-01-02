@@ -4,24 +4,20 @@ name: Server nightly
 # deployed right away), start the normal Web build, which tests and then deploys web and the server. If the server is
 # up to date, restart the dyno so Heroku's daily restart happens in the quiet hours instead of mid-evening.
 # Quiet window: 08:00-12:59 UTC = 1 am to 6 am Mountain Standard Time (2-7 am in summer time).
-# GitHub starts scheduled runs hours late (the 11:00 UTC run of 2026-11-15 started at 17:33), so there are five cron
-# lines, at 7 past each hour 08-12 UTC (not on the hour, when GitHub is busiest), hoping one starts in the window.
-# tools/nightly_guard.sh decides for scheduled runs: a run that starts outside the window is skipped (never restart
-# in the daytime, it ends raids), and so is one that finds the web dyno already started in the last 6 hours (the
-# five lines would otherwise restart it five times). A manual run (Run workflow) always acts.
+# With our own server (OVH_ON = live) one look a night is enough, at any hour: updates there don't end raids.
+# Back on Heroku, put the other cron lines back (7 9, 7 10, 7 11, 7 12): GitHub starts scheduled runs hours late, so several are
+# needed for one to start in the window. tools/nightly_guard.sh then skips a run outside it, and one that finds the dyno
+# started in the last 6 hours. A manual run (Run workflow) always acts.
 # To change the window: edit the cron hours below and the 8 / 12 in tools/nightly_guard.sh together.
 on:
   schedule:
     - cron: "7 8 * * *"
-    - cron: "7 9 * * *"
-    - cron: "7 10 * * *"
-    - cron: "7 11 * * *"
-    - cron: "7 12 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
   actions: write
+  packages: read
 
 jobs:
   nightly:
@@ -39,9 +35,12 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: tools
       - name: Catch our own server up
         if: env.OVH_ON == 'live'
         run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin > /dev/null 2>&1 || true
           result=$(bash tools/server_deploy_check.sh "$(bash tools/server_image.sh deployed)" "$(git rev-parse HEAD)" schedule)
           echo "Result: $result"
           [ "$result" = none ] || gh workflow run web.yml --ref main
