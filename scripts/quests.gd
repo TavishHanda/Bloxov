@@ -111,7 +111,7 @@ const LIST := {
 	"top_of_the_tower": {"trader": "rook", "map": 2, "level": 0, "name": "Top of the Tower", "text": "Climb the Drop Tower at the park and search something at the very top, then extract. Volt lives up there.",
 		"kind": "visit", "place": "TowerTop", "count": 1, "reward": 10000, "items": [["count_room_key", 1]], "spots": [[0.0, -97.0, 16.0, "LOOT UP TOP"]]},
 	"the_count": {"trader": "rook", "map": 2, "level": 0, "name": "The Count", "text": "Carry the Count Room Key down to The Works, under the park. Open the round vault door, search something, then extract.",
-		"kind": "visit", "place": "CountRoom", "count": 1, "reward": 8000, "spots": [[-8.0, -77.0, 16.0, "COUNT ROOM"]]},
+		"kind": "visit", "place": "CountRoom", "count": 1, "reward": 8000, "spots": [[-17.0, -68.0, 18.0, "COUNT ROOM"]]},
 }
 
 ## Daily quests (0.41.39, owner: "daily quests ... from a big pool"): three a day, one of each tier (0 easy, 1 medium,
