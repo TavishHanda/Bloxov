@@ -2,7 +2,7 @@ class_name GunPartsCard
 extends Control
 ## The little card beside a gun you point at in a grid (stash, bag, pockets, a body, the ground, a trader's sell
 ## list): each of its attachment slots with the picture and name of what's on it, so you don't have to equip a gun to
-## see (0.43.16, playtest). An equipped gun needs none: its slots are already on it (EquipSlotView).
+## see (0.43.17, playtest). An equipped gun needs none: its slots are already on it (EquipSlotView).
 ## LootUI and the trader screen each own one. Looks only: the mouse goes straight through it.
 
 const WIDTH := 240.0

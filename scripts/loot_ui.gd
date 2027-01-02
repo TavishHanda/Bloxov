@@ -94,7 +94,7 @@ var _info_detail: Label
 var _info_desc: Label
 ## A gun's stat bars under its details (0.15.12).
 var _stat_bars: GunStatBars
-## The card beside a gun you point at, showing its attachments (0.43.16).
+## The card beside a gun you point at, showing its attachments (0.43.17).
 var parts_card: GunPartsCard
 ## The gun you last pointed at: what the attachments you point at next are shown on (0.43.0).
 var _last_gun: ItemStack = null

@@ -9,7 +9,7 @@ extends Control
 ## - the hideout's people's names ("crew", 0.41.16): the same in cream (HideoutCrew only fills them in up close).
 
 const RISE := 42.0
-## Through a scope (0.43.16): damage numbers only, no names.
+## Through a scope (0.43.17): damage numbers only, no names.
 var damage_only := false
 ## Teammates' names: a brighter green than the extract flag, so it pops over grass and sky.
 const TEAMMATE := Color("8dff9f")

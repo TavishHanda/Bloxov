@@ -53,7 +53,7 @@ anti-cheat catches for a short time, to keep play fair.
 
 PvP account (only if you make one): your username, your password scrambled so it can't be read back, your PvP stash,
 money, loadout, stats, traders and quests, your raid results, and when you last played. No email and no real name.
-It's kept in a database hosted by Heroku until you delete it; accounts not used for 12 months are deleted. A ban for
+It's kept in a database on a server we rent in Canada from OVHcloud until you delete it; accounts not used for 12 months are deleted. A ban for
 cheating is kept with the account. Signing in with Steam or linking Steam keeps your Steam ID (a number) so Steam can
 sign you in; we never see your Steam password or friends, and UNLINK STEAM removes it. Your wallet (tokens, gems,
 skins owned, battle pass) is kept with it, with a history of each change; that history stays after the account is
@@ -64,10 +64,11 @@ On bloxov.com only: Cloudflare Web Analytics counts visits to the page (which pa
 loaded) and how many visitors reach the hideout, start a raid, finish one and sign in. These are only totals: it uses
 no cookies and keeps nothing that identifies you. The phone and computer versions don't have it.
 
-No ads, no tracking across other sites or apps, and nothing is sold. The server is hosted by Heroku.
+No ads, no tracking across other sites or apps, and nothing is sold. The server is hosted by OVHcloud in
+Canada, and Backblaze stores its backups, which are encrypted.
 
 To delete your PvP account: ONLINE > PvP ACCOUNT > DELETE PvP ACCOUNT. It's gone after 30 days (signing in before
-then cancels it), and the host's backups may keep a copy a few days more. You can also email contact@bloxov.com, or
+then cancels it), and the backups may keep a copy up to 30 days more. You can also email contact@bloxov.com, or
 see bloxov.com/privacy. To delete your PvE progress: clear this site's data in your browser (or uninstall the game)."""
 
 const CREDITS := """BLOXOV: NO MAN'S LAND

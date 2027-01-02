@@ -9,6 +9,7 @@
 pool=pc; restart=""
 for a in "$@"; do case "$a" in --restart) restart=1;; *) pool="$a";; esac; done
 . "$(dirname "$(readlink -f "$0")")/lib.sh" "$pool"
+[ -e STOPPED ] && exit 0   # (its accounts went back to Heroku: move_from_heroku.sh back)
 exec 9> .update.lock
 flock -n 9 || { [ -n "$restart" ] && flock 9 || exit 0; }
 

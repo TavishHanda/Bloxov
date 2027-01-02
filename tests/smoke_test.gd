@@ -891,7 +891,7 @@ func _section_stealth() -> void:
 	Input.action_release("move_forward")
 	await create_timer(player.stamina_regen_delay + 2.0).timeout
 	_check(player.stamina > 20.0, "stamina regenerates (%.0f)" % player.stamina)
-	# Standing still it comes back half as fast again (0.43.16).
+	# Standing still it comes back half as fast again (0.43.17).
 	player.stamina = 30.0
 	player._stamina_delay_left = 0.0
 	player._update_stamina(1.0)
@@ -2702,7 +2702,7 @@ func _section_attachments() -> void:
 	card.show_for(ak, by)
 	var words: Array = card.rows().map(func(r: Array) -> String: return r[2])
 	_check(card.visible and words.size() == ItemDB.attachment_slots("ak").size() and ItemDB.display_name("foregrip") in words
-		and "Barrel: empty" in words, "pointing at a gun shows what's on each of its slots (0.43.16: %s)" % [words])
+		and "Barrel: empty" in words, "pointing at a gun shows what's on each of its slots (0.43.17: %s)" % [words])
 	card.dismiss(by)
 	_check(not card.visible, "...and it goes when you look away")
 	card.free()
@@ -15011,7 +15011,7 @@ func _section_hud() -> void:
 	scope_hud._update_recording()
 	_check(behind.all(func(e: CanvasItem) -> bool: return not e.visible) and scope_hud.crosshair.visible,
 		"through a scope only the scope is left of the HUD")
-	_check(scope_hud.world_labels.visible and scope_hud.world_labels.damage_only, "...and damage numbers, without names (0.43.16)")
+	_check(scope_hud.world_labels.visible and scope_hud.world_labels.damage_only, "...and damage numbers, without names (0.43.17)")
 	scope_hud.crosshair.reticle = ""
 	scope_hud.kill_feed.visible = false
 	scope_hud._update_recording()
