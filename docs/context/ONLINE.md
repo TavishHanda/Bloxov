@@ -13,7 +13,7 @@ Accounts and the PvP stash: `docs/archive/STASH_UPDATE_PLAN.md`.
   `OVH_ON` on `live`**, or players are split over two databases.
   CI makes a new server version right away only for a `config/net_version` raise, server infra (`server/`,
   `Dockerfile`, `heroku.yml`, `export_presets.cfg`) or a manual "Run workflow" on the Web build (job `plan`,
-  `tools/server_deploy_check.sh`); other game changes wait for the nightly run (`server_nightly.yml`: cron at :07 past 08-12 UTC; GitHub starts runs hours late, so
+  `tools/server_deploy_check.sh`); other game changes wait for the nightly run (`server_nightly.yml`: once a night, about 08:07 UTC; on Heroku
   `tools/nightly_guard.sh` skips a scheduled run outside 08:00-12:59 UTC or one that finds the dyno restarted in the last 6 h), which
   also restarts an up-to-date dyno. A manual run of "Server nightly" or "Web build" always acts. Docs-only pushes run nothing.
   `net.gd` is an autoload: it must not reference player/gun scripts (directly or via class names), or a fresh
