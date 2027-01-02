@@ -772,6 +772,50 @@ func _section_hit_answers() -> void:
 		"online, its copy jolts the same way")
 	copy.free()
 
+	# One out of view poses less often, but it stands and can be hit in the same place as ever, every frame.
+	var was_camera := main.get_viewport().get_camera_3d()
+	var away := Camera3D.new()
+	main.add_child(away)
+	away.global_position = scav.global_position + Vector3(0, 1, 40)
+	away.rotation.y = PI   # (its back to them)
+	away.make_current()
+	var pair: Array[Scav] = []
+	for k in 2:
+		var body := (load(SCAV_SCENE) as PackedScene).instantiate() as Scav
+		body.puppet = true
+		body.process_mode = Node.PROCESS_MODE_DISABLED
+		main.add_child(body)
+		pair.append(body)
+	var rested := [0, 0]
+	var apart := 0.0
+	var knelt := false
+	for i in 40:
+		var at := [scav.global_position + Vector3(0.05 * i, 0, 0), 0.02 * i, Scav.NET_CROUCH if i > 5 and i < 25 else 0, 0]
+		for k in 2:
+			Scav.pose_rests = k == 1
+			pair[k]._net_buffer = [[0.0, at]]
+			pair[k]._process(1.0 / 60.0)
+			rested[k] += 1 if pair[k]._pose_waiting else 0
+		knelt = knelt or not pair[0]._legs_shape.disabled
+		var boxes: Array = pair.map(func(b: Scav) -> Array: return [b.get_node("HeadShape"), b.get_node("BodyShape"), b._legs_shape])
+		for n in 3:
+			var one: CollisionShape3D = boxes[0][n]
+			var two: CollisionShape3D = boxes[1][n]
+			apart = maxf(apart, one.global_position.distance_to(two.global_position) + one.global_basis.x.distance_to(two.global_basis.x)
+				+ one.global_basis.y.distance_to(two.global_basis.y) + (one.shape as BoxShape3D).size.distance_to((two.shape as BoxShape3D).size)
+				+ float(one.disabled != two.disabled))
+		await process_frame
+	_check(rested[0] == 0 and rested[1] > 25, "an enemy behind you poses less often (%d of 40 frames skipped)" % rested[1])
+	_check(knelt and apart < 0.001, "and its hitboxes are in the same place every frame all the same, walking and kneeling (%.4f apart)" % apart)
+	away.rotation.y = 0.0
+	pair[1]._process(1.0 / 60.0)
+	_check(not pair[1]._pose_waiting, "looking at it, it poses every frame again")
+	for body in pair:
+		body.free()
+	away.free()
+	if was_camera != null:
+		was_camera.make_current()
+
 	# Out of its sight, a hit gives away the direction, never the exact spot.
 	scav.state = Scav.State.ENGAGE
 	scav._target = player
@@ -10550,6 +10594,8 @@ func _section_online_ai() -> void:
 	puppet.hear_noise(puppet.global_position, 50.0)
 	puppet.notice_near_miss(puppet.global_position)
 	_check(puppet.state == puppet_state, "puppets don't think for themselves (no reacting to noise)")
+
+	_check(scavs1.all(func(e: Scav) -> bool: return e._unseen and not e._pose_waiting), "the server's own enemies, which decide every hit, never rest their bodies")
 
 	# Scavs hurt and bash players through their proxy: passed on to the player's game; the proxy stays alive.
 	var proxy: Node = w1.proxies[c1_id]

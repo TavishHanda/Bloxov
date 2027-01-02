@@ -283,17 +283,54 @@ func _physics_process(delta: float) -> void:
 	_update_footsteps(delta)
 
 
+## Looks only: a body nobody is looking at is posed every POSE_REST frames (catching up on the time it missed), and one far
+## off in view every other frame. Posing every AI every frame cost more than drawing the whole map. The hitboxes never wait.
+const POSE_REST := 8
+const POSE_FAR := 50.0
+var _pose_owed := 0.0
+var _pose_waiting := false   # (this frame)
+static var pose_rests := true   # (off: to measure without it)
+
+
+func _pose_waits() -> bool:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or not pose_rests:
+		return false
+	var middle := global_position + Vector3.UP
+	var away := camera.global_position.distance_to(middle)
+	var every := 1
+	if away > 4.0 and not _edge_in_view(camera, middle):
+		every = POSE_REST if away > 15.0 else 3   # (close by, its shadow can be in view)
+	elif away > POSE_FAR and camera.fov > 50.0:   # (not through a scope)
+		every = 2
+	return every > 1 and (Engine.get_process_frames() + get_instance_id()) % every != 0
+
+
+## Part of it can be in view when its middle isn't.
+func _edge_in_view(camera: Camera3D, middle: Vector3) -> bool:
+	for plane in camera.get_frustum():
+		if plane.distance_to(middle) > 2.5:
+			return false
+	return true
+
+
 func _process(delta: float) -> void:
 	if state == State.DEAD:
 		return
 	if puppet:
 		_puppet_update(delta)
-	if _unseen:
+	_pose_waiting = not _unseen and _pose_waits()
+	if _pose_waiting:
+		_pose_owed += delta
+	if _unseen or _pose_waiting:
 		_flinch_left -= delta
 		_lunge_left -= delta
 		_update_crouch(delta)   # (the hitboxes: kneeling, and bent over a container)
 		_bend_head(delta, _looting_left > 0.0 and state == State.IDLE)
 		return
+	var frame := delta   # (the hitboxes went on by themselves while the pose waited)
+	delta += _pose_owed
+	_pose_owed = 0.0
 	var speed := Vector2(velocity.x, velocity.z).length()
 	_walk_time += delta * speed * 2.5
 
@@ -302,8 +339,8 @@ func _process(delta: float) -> void:
 	_update_glint()
 
 	_hit_flash_time -= delta
-	_flinch_left -= delta
-	_lunge_left -= delta
+	_flinch_left -= frame
+	_lunge_left -= frame
 	# Visible jolt when hit: the body snaps back and settles. Bash: leans back to wind up, then lunges.
 	# (The model faces -Z, so a positive X rotation tips it backward and a negative one forward.)
 	# (0.43.0: away from the shot, whichever side it came from; it always tipped backward.)
@@ -322,7 +359,7 @@ func _process(delta: float) -> void:
 	# Limping: the body dips to one side with every other step.
 	_limp = move_toward(_limp, 1.0 if is_wounded() else 0.0, delta * 3.0)
 	model.rotation.z = _limp * maxf(sin(_walk_time), 0.0) * 0.18 * minf(speed / 1.5, 1.0) - rock * _hit_side.y
-	_update_crouch(delta)
+	_update_crouch(frame)
 	body_pose.speed = speed
 	# (0.40.73: the hands do what it's doing, the legs step the way it goes, the gun is up only when it's alert)
 	var going := global_basis.inverse() * velocity
@@ -338,7 +375,7 @@ func _process(delta: float) -> void:
 	body_pose.gun_pitch = move_toward(body_pose.gun_pitch, _gun_slope if _gun_slope_left > 0.0 and _gun_up() else 0.0, delta * 6.0)
 	body_pose.crouch = _crouch_amount
 	_update_tuck(delta)
-	_bend_head(delta, searching)
+	_bend_head(frame, searching)
 	body_pose.update(delta)
 	var flashing := _hit_flash_time > 0.0
 	if flashing != _flashing:
