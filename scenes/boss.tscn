@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/scav.gd" id="1_scav"]
+[ext_resource type="Script" path="res://scripts/boss_ai.gd" id="1_scav"]
 [ext_resource type="Script" path="res://scripts/health.gd" id="2_health"]
 [ext_resource type="PackedScene" path="res://assets/models/characters/raider.glb" id="3_model"]
 [ext_resource type="Script" path="res://scripts/pixel_model.gd" id="4_pixel"]
@@ -44,7 +44,6 @@ lull_time = 1.5
 cover_cooldown = 2.0
 grenade_reaction = 0.5
 grenade_freeze = 0.0
-reloads = false
 notices_bodies = false
 heals = 3
 hurt_fraction = 0.4
@@ -79,8 +78,11 @@ net_kind = 3
 voice_pitch = 1.0
 voice_set = "bon"
 weave = 0.5
-corner_fire = 1.2
-corner_flank = 0.35
+likes_push = 1.0
+likes_flank = 0.5
+likes_pin = 0.9
+likes_heal = 0.5
+likes_move = 0.6
 orders_every = 8.0
 
 [node name="BodyShape" type="CollisionShape3D" parent="."]

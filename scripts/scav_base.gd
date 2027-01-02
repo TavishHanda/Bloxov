@@ -308,8 +308,11 @@ var shot_sound: AudioStream = GunSounds.DEFAULT_SHOT
 @export var net_kind := 0
 
 @export_group("Bullets and grenades")
-## (0.41.3, owner) Stops to reload once its gun's magazine is empty (scav_fight.gd, RELOAD_TIME). Not bosses or snipers.
+## (0.41.3, owner) Stops to reload once its gun's magazine is empty (scav_fight.gd, RELOAD_TIME). Not snipers. Bosses too since
+## 0.44.0, for an opening (boss_ai.gd); Volt his own way.
 @export var reloads := true
+## How many magazines it gets through before it has to reload (Raijin has a drum: he keeps the pressure on longer).
+@export var mag_times := 1.0
 ## (0.41.3, owner) A sniper that ducks out of sight on its perch after a hit or two shots, and comes up somewhere else.
 @export var perch_ducks := false
 ## (0.41.3, owner) How long it takes to react to a grenade landing by it (seconds), and the chance it freezes instead of

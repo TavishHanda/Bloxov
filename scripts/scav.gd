@@ -307,7 +307,8 @@ func _process(delta: float) -> void:
 	# Visible jolt when hit: the body snaps back and settles. Bash: leans back to wind up, then lunges.
 	# (The model faces -Z, so a positive X rotation tips it backward and a negative one forward.)
 	# (0.43.0: away from the shot, whichever side it came from; it always tipped backward.)
-	var rock := HIT_ROCK * maxf(_flinch_left - (flinch_time - HIT_ROCK_TIME), 0.0) / HIT_ROCK_TIME
+	_rock_left -= delta
+	var rock := HIT_ROCK * maxf(_rock_left, 0.0) / HIT_ROCK_TIME
 	var tilt := rock * _hit_side.x
 	var healing := _net_flags & NET_HEAL != 0 if puppet else is_healing()
 	var searching := _looting_left > 0.0 and state == State.IDLE
@@ -481,6 +482,9 @@ func _take_hit(source_position: Vector3) -> void:
 ## as other players' do (BodyPose.flinch), on top of the whole body rocking that way (`_process`).
 const HIT_ROCK := 0.34
 const HIT_ROCK_TIME := 0.3
+## Shot over and over (a boss), it comes back up between two rocks; it was held leaning over as long as the hits came.
+const HIT_ROCK_GAP := 0.25
+var _rock_left := 0.0
 const JOLT_GAP := 0.3
 ## Which way it was pushed, in its own frame: x back (+) or forward, y to its right (+) or left.
 var _hit_side := Vector2(1, 0)
@@ -495,6 +499,8 @@ func _note_hit_side(source_position: Vector3) -> void:
 
 
 func _show_hit() -> void:
+	if _rock_left <= -HIT_ROCK_GAP or hits_taken <= 1:
+		_rock_left = HIT_ROCK_TIME
 	_hit_flash_time = 0.08
 	if _unseen or body_pose == null or Time.get_ticks_msec() / 1000.0 - _jolted_at < JOLT_GAP:
 		return
