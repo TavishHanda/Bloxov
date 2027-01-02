@@ -30,6 +30,10 @@ extends Node3D
 ## it's [done], then you can pick PvE or PvP"): the Steam version opens on a loading screen (the name and a bar, no
 ## buttons) until the hideout and every shader are ready, then the cards and buttons come up. Once a session: coming
 ## back from the hideout skips it. The other versions are as before.
+## Then (owner, 2027-01-02: "on Steam... people don't mind waiting a bit longer... make a loading screen for the part
+## where the files need to load... that [instant] request was mostly just for the browser"): every PC build has it, with
+## or without GodotSteam, and the bar also loads every map, the raid and their trees, which are kept for the whole
+## session, so START RAID has them already. The website and phones still load those when they're needed.
 
 const HIDEOUT := "res://scenes/hideout_world.tscn"
 const BACKGROUND := preload("res://assets/textures/title_dusk.jpg")
@@ -89,10 +93,13 @@ Steam and the Steam logo are trademarks of Valve Corporation."""
 
 ## PLAY PvP was pressed: the hideout opens its sign-in ("account" or "steam"; "" = PvE).
 static var account_wish := ""
-## Tests and screenshot tools turn on the Steam version's loading screen where there's no GodotSteam.
-static var always_load := false
 ## The loading screen has been through once since the game started.
 static var _loaded_once := false
+## What it loaded, kept so it stays loaded.
+static var _held: Array[Resource] = []
+## How long a frame of the loading screen spends building a map's trees (microseconds).
+const TREE_USEC := 30000
+const TREES := preload("res://scripts/trees.gd")
 
 var _time := 0.0
 var _background: TextureRect
@@ -112,13 +119,19 @@ var _page_body: VBoxContainer
 var _play_button: Button
 ## DISCORD, small in the top right corner (Community.shown says who gets it).
 var _discord: Button
-## The Steam version's loading bar and its words (null when there's none up).
+## The PC version's loading bar and its words (null when there's none up).
 var _loading: VBoxContainer
 var _load_bar: ProgressBar
 var _load_words: Label
+## The loading screen's files, the one it's on, and how many maps' trees are built.
+var _files: PackedStringArray = []
+var _file := 0
+var _trees := 0
+## Frames to draw before the first file, so the screen is up when it starts.
+var _settle := 2
 ## The hideout, once it's loaded.
 var _hideout: PackedScene
-## Set once the buttons are up (the Steam version: once everything has loaded).
+## Set once the buttons are up (a PC build: once everything has loaded).
 var ready_to_play := false
 var _hideout_requested := false
 ## Seconds until the web build loads the hideout in one go (a moment after the screen is up, so it isn't a black pause).
@@ -142,7 +155,9 @@ func _ready() -> void:
 		add_child(StartupTimes.new())   # (0.40.11: how long each part took, and the raid's progress)
 	StartupTimes.mark_started()
 	# The hideout loads in the background, so PLAY is quick (on the web, without threads, in one go a moment from now).
-	if OS.has_feature("threads") or DisplayServer.get_name() == "headless":
+	if wait:
+		_hideout_requested = true   # (the loading screen loads it, first of its files)
+	elif OS.has_feature("threads") or DisplayServer.get_name() == "headless":
 		ResourceLoader.load_threaded_request(HIDEOUT)
 		_hideout_requested = true
 	if wait:
@@ -169,14 +184,26 @@ func _process(delta: float) -> void:
 	_drift()
 
 
-## The Steam version, the first time the screen opens.
+## A PC build, the first time the screen opens.
 static func loading_wanted() -> bool:
-	return not _loaded_once and (always_load or SteamBuild.in_build())
+	return not _loaded_once and not OS.has_feature("web") and not OS.has_feature("mobile")
+
+
+## Everything the loading screen loads: the hideout, then the raid, each map and the practice yard.
+static func loading_files() -> PackedStringArray:
+	var files: PackedStringArray = [HIDEOUT, RaidPrep.RAID_SCENE]
+	for map: Array in RaidMap.MAPS:
+		files.append(map[1])
+	files.append(RaidMap.TRAINING)
+	if ResourceLoader.exists(FarSquares.FILE):
+		files.append(FarSquares.FILE)
+	return files
 
 
 ## Only the name and a bar: nothing to press until it's all in.
 func _show_loading() -> void:
 	ready_to_play = false
+	_files = loading_files()
 	ShaderWarm.gentle = false   # (nothing to keep smooth yet: build as fast as the computer can)
 	_play_button.visible = false
 	_modes.visible = false
@@ -209,16 +236,33 @@ func _show_loading() -> void:
 	_loading.add_child(note)
 
 
+## A frame of loading: the next file, then a map's trees; the shaders build alongside (ShaderWarm). The files are
+## loaded here rather than on a background thread: closing the game halfway through a background load of a map made
+## Godot report broken files and could hang it. So the bar moves a file at a time.
 func _update_loading() -> void:
-	var hideout_in := _hideout != null or (_hideout_requested
-			and ResourceLoader.load_threaded_get_status(HIDEOUT) != ResourceLoader.THREAD_LOAD_IN_PROGRESS)
-	var done := 0.95 * ShaderWarm.progress() + (0.05 if hideout_in else 0.0)
+	if _settle > 0:
+		_settle -= 1
+	elif _file < _files.size():
+		_load_file(_files[_file])
+		_file += 1
+	elif _trees < RaidMap.MAPS.size():
+		if TREES.prebuild(RaidPrep.trees_file(RaidMap.MAPS[_trees][1]), TREE_USEC):
+			_trees += 1
+	var done := 0.6 * ShaderWarm.progress() + 0.3 * _file / _files.size() + 0.1 * _trees / RaidMap.MAPS.size()
 	_load_bar.value = done * 100.0
 	_load_words.text = "LOADING... %d%%" % int(done * 100.0)
-	if hideout_in and ShaderWarm.is_done():
-		if _hideout == null:
-			_hideout = ResourceLoader.load_threaded_get(HIDEOUT) as PackedScene
+	if _trees >= RaidMap.MAPS.size() and ShaderWarm.is_done():
 		_finish_loading()
+
+
+## One that fails is skipped: whatever needs it loads it then, as it would anyway.
+func _load_file(path: String) -> void:
+	var loaded := load(path)
+	if loaded == null:
+		return
+	_held.append(loaded)
+	if path == HIDEOUT:
+		_hideout = loaded as PackedScene
 
 
 func _finish_loading() -> void:

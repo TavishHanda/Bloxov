@@ -25,11 +25,6 @@ static var _ready := false
 static var status := "not started"
 
 
-## This is the Steam version (it carries GodotSteam), whether or not Steam is running.
-static func in_build() -> bool:
-	return Engine.has_singleton("Steam")
-
-
 ## Starts Steam once (the title screen calls it; anything that needs Steam calls it too). Never on a headless run.
 static func start() -> bool:
 	if _tried:
