@@ -85,11 +85,11 @@ standing rules) and you're caught up. Where this file and the code disagree, the
   (trusted; fine with friends; accounts + server-side stash are planned before strangers play PvP).
 
 ## 4. How to work (the loop that kept quality high)
-1. `git pull` (the designer session also pushes). Read the code you'll touch; reuse its idioms and comment style
+1. Branch from `origin/next` (the designer session also pushes). Read the code you'll touch; reuse its idioms and comment style
    (`##` doc comments explaining *why*, owner decisions tagged like "(owner, 0.9.0)").
 2. Propose gameplay changes first; build after the owner says yes.
-3. Build in small, shippable steps, one version each: bump `config/version`, add a CHANGELOG entry written for the
-   owner (player terms), update the relevant plan doc (`docs/*_PLAN.md`) and `CLAUDE.md` if a rule changed.
+3. Build in small, shippable steps. No version per step (`CLAUDE.md`, "Big updates"): add a `docs/next/` note written
+   for the owner (player terms), update the relevant plan doc (`docs/*_PLAN.md`) and `CLAUDE.md` if a rule changed.
 4. **Test before every push**, gated: `godot --headless --import` (also from a *fresh clone* when you touch
    autoloads/preloads), `godot --headless --fixed-fps 60 -s tests/smoke_test.gd > log`, then push only if
    `grep -q "SMOKE TEST: PASSED" log && ! (grep -E "SCRIPT ERROR|ERROR:" log | grep -v "still in use")`. Also run
