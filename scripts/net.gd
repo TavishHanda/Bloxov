@@ -251,6 +251,11 @@ var ping_ms := -1
 ## How long one round of the server's own work takes just now (ms): shown on F3, to tell a busy server from a long way there.
 var server_frame_ms := 0
 var _ping_left := 0.0
+## We're in the raid and moving, not loading it: what an answer takes before that says how busy our game and the server
+## are with setting it up, and the first one stood on screen (and in the server's log) as a ping of a second or more.
+var _playing := false
+## `ping_ms` hasn't been told to the server yet (an old one told again counted twice in its log).
+var _ping_new := false
 const PING_EVERY := 2.0
 ## (Browser lag 2, a playtester's ping of 10,000) Our own game standing still isn't the connection: an answer that came in while
 ## a frame took longer than this (s) says nothing about the way there, so it's asked again instead of shown.
@@ -279,7 +284,8 @@ const MARK_REACH := 330.0
 const WEAK_PING := 200
 const WEAK_LATE := 0.15
 const WEAK_SILENCE := 1.0
-## Server: when each player's state came in, and the pings they've told us in this raid (peer -> [how many, sum, worst]).
+## Server: when each player's state came in, and the pings they've told us in this raid (peer -> [how many, sum, worst,
+## sum of their frames]).
 var _state_times := {}
 var _pings := {}
 ## In a raid: every living scav/Raider as the server last sent them (RaidWorld.enemy_states), and when.
@@ -445,6 +451,7 @@ func _ready() -> void:
 			get_tree().quit(1)
 		else:
 			warm_maps.call_deferred()
+			warm_walking.call_deferred()
 
 
 func is_online() -> bool:
@@ -521,6 +528,26 @@ func warm_maps() -> void:
 		_warm.append(scene)
 		_warm.append(box_map_script.call("prebuild", scene))
 	_log("maps ready in %.1f s" % ((Time.get_ticks_msec() - started) / 1000.0))
+
+
+## Server: makes one raid world on each map and lets go of it, so the map's navigation map (NavBaker.kept) is there before
+## the first raid. (By path: this autoload mustn't name the raid's scripts, see the top.)
+func warm_walking() -> void:
+	var baker: Script = load("res://scripts/nav_baker.gd")
+	var raid_map: Script = load("res://scripts/raid_map.gd")
+	var was: String = raid_map.get("scene_path")
+	baker.set("keep", true)
+	for entry: Array in raid_map.get_script_constant_map()["MAPS"]:
+		raid_map.set("scene_path", entry[1])
+		var world := RaidWorld.new()
+		add_child(world)
+		for i in 120:
+			if baker.get("kept").has(entry[1]):
+				break
+			await get_tree().process_frame
+		world.queue_free()
+	raid_map.set("scene_path", was)
+	_log("walking maps ready: %d" % baker.get("kept").size())
 
 
 ## Server: keep PvP accounts and the online stash through `api` (the Stash API; the tests pass a FakeStash).
@@ -1940,6 +1967,7 @@ func _physics_process(_delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	var took := _now() - _frame_at if _frame_at >= 0.0 else delta   # (by the clock: `delta` is never over 0.15, however long it was)
 	if _stood_still():
 		_frozen_at = _now()
 	_frame_at = _now()
@@ -1955,16 +1983,17 @@ func _process(delta: float) -> void:
 			go_online(_address, _player_name)
 	if not _save_waiting.is_empty():
 		_send_save()
-	if in_online_raid():
+	if in_online_raid() and _playing:
 		_ping_left -= delta
 		if _ping_left <= 0.0:
 			_ping_left = PING_EVERY
-			_ping.rpc_id(1, Time.get_ticks_msec(), ping_ms)
+			_ping.rpc_id(1, Time.get_ticks_msec(), ping_ms if _ping_new else -1, roundi(_frame_usual * 1000.0))
+			_ping_new = false
 	if mode != Mode.SERVER:
 		return
 	# (0.39.1) how the server keeps up: slow frames make everyone's raid stutter at once.
-	_frame_worst = maxf(_frame_worst, delta)
-	if delta > 0.05:
+	_frame_worst = maxf(_frame_worst, took)
+	if took > 0.05:
 		_frames_slow += 1
 	for id in matchmaker.tick(delta):
 		_send_raid_start(id)
@@ -2144,6 +2173,9 @@ func _disconnect() -> void:
 	states.clear()
 	states_time = 0.0
 	ping_ms = -1
+	_playing = false
+	_ping_new = false
+	_ping_left = 0.0
 
 
 func join_party(code: String) -> void:
@@ -2192,6 +2224,7 @@ func leave_raid() -> void:
 ## Sends our state (RemotePlayer.capture) to the server (the raid calls this SEND_RATE times a second).
 func send_state(state: Array) -> void:
 	if in_online_raid():
+		_playing = true
 		_state.rpc_id(1, state, states_time)
 
 
@@ -2365,17 +2398,19 @@ func connection_weak() -> bool:
 		or (_clock.ready() and _now() - _clock.last_arrival > WEAK_SILENCE))
 
 
-## Client: asks how long the way to the server and back takes, and says what it was last time (for the server's log).
+## Client: asks how long the way to the server and back takes, and says what it was last time (-1: nothing
+## new) and how long our own frames take (ms), for the server's log: a slow game makes a high ping on a good connection.
 @rpc("any_peer", "call_remote", "reliable")
-func _ping(asked: int, last: int) -> void:
+func _ping(asked: int, last: int, frame: int) -> void:
 	var peer := _sender("ping")
 	if peer == 0:
 		return
 	if last >= 0 and _player_states.has(peer):
-		var sums: Array = _pings.get_or_add(peer, [0, 0, 0])
+		var sums: Array = _pings.get_or_add(peer, [0, 0, 0, 0])
 		sums[0] += 1
 		sums[1] += mini(last, 5000)
 		sums[2] = maxi(sums[2], mini(last, 5000))
+		sums[3] += clampi(frame, 0, 5000)
 	_pong.rpc_id(peer, asked, roundi(_frame_usual * 1000.0))
 
 
@@ -2386,12 +2421,15 @@ func _pong(asked: int, server_frame := 0) -> void:
 		_ping_left = minf(_ping_left, 0.5)   # (asked again soon)
 		return
 	ping_ms = maxi(Time.get_ticks_msec() - asked, 0)
+	_ping_new = true
 
 
 ## Server: how good the connections in a raid were, for tuning (numbers only, no names).
 func _log_ping(peer: int) -> void:
 	if _pings.has(peer):
-		_log("ping in a raid: %d ms on average, %d ms at worst" % [_pings[peer][1] / maxi(_pings[peer][0], 1), _pings[peer][2]])
+		var count := maxi(_pings[peer][0], 1)
+		_log("ping in a raid: %d ms on average, %d ms at worst (%d times); their game's frames: %d ms" % [_pings[peer][1] / count,
+			_pings[peer][2], count, _pings[peer][3] / count])
 		_pings.erase(peer)
 
 
@@ -2865,6 +2903,9 @@ func _enter_raid(seed_value: int, time_left: float, raid_names: Dictionary, raid
 	states.clear()
 	states_time = 0.0
 	ping_ms = -1
+	_playing = false
+	_ping_new = false
+	_ping_left = 0.0
 	_clock = NetClock.new()
 	enemies = []   # (the last raid's)
 	remote_parts.clear()
@@ -2948,6 +2989,9 @@ func _raid_rejoined(time_left: float, raid_names: Dictionary, team: Array[int], 
 	states.clear()
 	states_time = 0.0
 	ping_ms = -1
+	_playing = false
+	_ping_new = false
+	_ping_left = 0.0
 	_clock = NetClock.new()
 	remote_parts.clear()
 	remote_gear.clear()

@@ -15,7 +15,6 @@ func _initialize() -> void:
 	GameSettings.load_settings()
 	GameSettings.play_mode = ""
 	SessionStore.clear()
-	TitleScreen.always_load = true   # (the Steam version's loading screen first)
 	change_scene_to_file("res://scenes/title.tscn")
 	for i in 3:
 		await process_frame

@@ -21,7 +21,7 @@ const SECTIONS: Array[String] = [
 	"movement", "stealth", "jump", "reacts", "vault", "step_over", "window_vault", "bushes_bars", "fall", "stuck", "map_holes", "through_walls", "ladder", "prone", "stance", "containers", "items", "doors", "crate_model", "characters", "grid", "inventory",
 	"equipment", "loot_ui", "dropped_gun", "heal", "meds", "downed", "extract", "death", "profile", "hideout", "hideout_world", "browser_start", "slow_browser", "tutorial", "tips", "training", "settings", "backup", "stash_modes", "keybinds", "crafting", "playables", "expedition",
 	"ghost_stack", "owner_rules", "matchmaking", "net", "pvp", "online_ai", "online_bots", "bloxov", "online_loot", "anticheat", "pvp_accounts", "steam", "wallet", "pvp_hideout", "rejoin", "pvp_body", "server_ring", "spectate", "solo_rejoin", "old_bloxov", "riptide", "park", "leave_raid", "attachments", "stat_bars", "leaves", "new_guns", "ai_loadouts", "mouse", "look",
-	"sound", "sound_polish", "netlock", "mapmodels", "web_packs", "web_engine", "visit_steps", "draw_calls", "raid_prep",
+	"sound", "sound_polish", "netlock", "mapmodels", "web_packs", "web_engine", "visit_steps", "draw_calls", "raid_prep", "shared_walking",
 ]
 ## Sections that build on what an earlier one left behind. Running one also runs these (recursively).
 const NEEDS := {
@@ -44,7 +44,7 @@ const BOSS_SCENE := "res://scenes/boss.tscn"
 const RAIDER_SCENE := "res://scenes/raider.tscn"
 const PMC_AI_SCENE := "res://scenes/pmc_ai.tscn"
 
-const TIME_LIMIT := 1500.0   # game seconds for the whole test (see the watchdog in _initialize)
+const TIME_LIMIT := 2400.0   # game seconds for the whole test (see the watchdog in _initialize)
 var _failures := 0
 ## Contents of the profile save before the test ran (null = there wasn't one).
 var _profile_backup: Variant = null
@@ -3859,7 +3859,7 @@ func _section_hideout_world() -> void:
 	# The walkable hideout (0.21.0): the game starts in it; walk to a station, E opens the hideout menu there.
 	# The main screen (0.21.13): the game opens on it; PLAY goes to the walkable hideout.
 	_check(ProjectSettings.get_setting("application/run/main_scene") == "res://scenes/title.tscn", "the game opens on the main screen")
-	# (the Windows CI run carries GodotSteam: start as if the Steam loading screen has been through; it's tested below)
+	# (a PC build opens on its loading screen: start as if that has been through; it's tested below)
 	TitleScreen._loaded_once = true
 	var title: TitleScreen = (load("res://scenes/title.tscn") as PackedScene).instantiate()
 	title.position = Vector3(0, -2000, 0)
@@ -3917,31 +3917,32 @@ func _section_hideout_world() -> void:
 	_check(title.page_open() == "", "and CLOSE closes it")
 	title.queue_free()
 	await process_frame
-	# 0.42.0 (owner: on Steam, "getting ready" is a loading screen you can't do anything on): where there's no GodotSteam,
-	# the test turns it on. Nothing to press until the shaders and the hideout are in, then the cards and PLAY; once a session.
+	# 0.42.0 (owner: "getting ready" is a loading screen you can't do anything on), and every PC build since 2027-01-02,
+	# which also loads the maps there: nothing to press until it's all in, then the cards and PLAY; once a session.
 	TitleScreen._loaded_once = false
-	_check(TitleScreen.loading_wanted() == SteamBuild.in_build(), "the loading screen is for the Steam version only")
-	TitleScreen.always_load = true
-	var steam_title: TitleScreen = (load("res://scenes/title.tscn") as PackedScene).instantiate()
-	steam_title.position = Vector3(0, -2000, 0)
-	root.add_child(steam_title)
+	_check(TitleScreen.loading_wanted(), "a PC build opens on the loading screen")
+	var pc_title: TitleScreen = (load("res://scenes/title.tscn") as PackedScene).instantiate()
+	pc_title.position = Vector3(0, -2000, 0)
+	root.add_child(pc_title)
 	ShaderWarm._done = false   # (as if the shaders were still building)
 	for i in 5:
 		await process_frame
-	steam_title.play_picked()
-	_check(not steam_title.ready_to_play and steam_title._loading != null and not steam_title._play_button.visible
-		and not steam_title._modes.visible and not steam_title._row.visible and steam_title.is_inside_tree(),
-		"the Steam loading screen: only a bar, nothing to press, while it loads")
+	pc_title.play_picked()
+	_check(not pc_title.ready_to_play and pc_title._loading != null and not pc_title._play_button.visible
+		and not pc_title._modes.visible and not pc_title._row.visible and pc_title.is_inside_tree(),
+		"the loading screen: only a bar, nothing to press, while it loads")
 	ShaderWarm._done = true
-	for i in 120:
-		if steam_title.ready_to_play:
-			break
+	var waited := Time.get_ticks_msec()
+	while not pc_title.ready_to_play and Time.get_ticks_msec() - waited < 90000:
 		await process_frame
-	_check(steam_title.ready_to_play and steam_title._loading == null and steam_title._play_button.visible
-		and steam_title._modes.visible == GameSettings.pvp_stash_on() and steam_title._row.visible and ShaderWarm.gentle
+	_check(pc_title.ready_to_play and pc_title._loading == null and pc_title._play_button.visible
+		and pc_title._modes.visible == GameSettings.pvp_stash_on() and pc_title._row.visible and ShaderWarm.gentle
 		and not TitleScreen.loading_wanted(), "once it's in, PvE, PvP and PLAY come up, and it doesn't show again")
-	TitleScreen.always_load = false
-	steam_title.queue_free()
+	var kept: Array = TitleScreen._held.map(func(r: Resource) -> String: return r.resource_path)
+	_check(kept.has(TitleScreen.HIDEOUT) and kept.has(RaidPrep.RAID_SCENE) and RaidMap.MAPS.all(func(m: Array) -> bool: return kept.has(m[1])),
+		"the loading screen loaded the hideout, the raid and every map, and keeps them (%d files)" % kept.size())
+	TitleScreen._held.clear()
+	pc_title.queue_free()
 	await process_frame
 	var world: Node3D = (load("res://scenes/hideout_world.tscn") as PackedScene).instantiate()
 	world.position = Vector3(0, -1000, 0)   # (well away from the raid's test map: same physics world)
@@ -6217,6 +6218,47 @@ func _section_browser_start() -> void:
 	await _frames(3)
 
 
+## The server builds each map's navigation map and footstep lookups once and every raid on it uses them: building them again
+## froze everyone's raid when another one started.
+func _section_shared_walking() -> void:
+	var was := RaidMap.scene_path
+	RaidMap.scene_path = RaidMap.MAPS[1][1]
+	var worlds: Array[RaidWorld] = []
+	for i in 3:   # (the first with a navigation map of its own, as on a player's game)
+		NavBaker.keep = i > 0
+		var world := RaidWorld.new()
+		root.add_child(world)
+		worlds.append(world)
+		var baker := world.raid.get_node("Navigation") as NavBaker
+		_check(baker.is_baked == (i == 2), "raid %d: %s" % [i + 1, "ready at once" if i == 2 else "builds its navigation map"])
+		await _until(func() -> bool: return baker.is_baked and AINav.ready(baker))
+		await physics_frame
+		await physics_frame
+	NavBaker.keep = false
+	var own := worlds[0].raid as Node3D
+	var first := worlds[1].raid as Node3D
+	var second := worlds[2].raid as Node3D
+	_check(NavBaker.kept.size() == 1 and AINav.map_of(first) == AINav.map_of(second) and AINav.map_of(own) != AINav.map_of(first),
+		"two raids on a map share one navigation map")
+	var spots: Array = own.get_node("PlayerSpawns").get_children().map(func(m: Node3D) -> Vector3: return m.global_position)
+	var same := spots.size() > 1
+	for i in spots.size() - 1:
+		same = same and AINav.closest(own, spots[i]).is_equal_approx(AINav.closest(second, spots[i]))
+		same = same and absf(AINav.path_length(AINav.path(own, spots[i], spots[i + 1])) - AINav.path_length(AINav.path(second, spots[i], spots[i + 1]))) < 0.1
+	_check(same, "the AI walks the same ways on it as on a raid's own")
+	worlds[1].free()
+	_check(AINav.ready(second) and AINav.path(second, spots[0], spots[1]).size() > 1, "one raid ending leaves it to the others")
+	worlds[0].free()
+	worlds[2].free()
+	_check(AINav._shared.is_empty(), "ended raids let go of it")
+	for map: RID in NavBaker.kept.values():
+		for region in NavigationServer3D.map_get_regions(map):
+			NavigationServer3D.free_rid(region)
+		NavigationServer3D.free_rid(map)
+	NavBaker.kept.clear()
+	RaidMap.scene_path = was
+
+
 ## A browser that can't build shaders in the background (Firefox), and a connection or a game that falls behind (Browser lag 2).
 func _section_slow_browser() -> void:
 	# The raid's shaders: not while you play, but while you stand still, or behind the loading screen.
@@ -6276,6 +6318,7 @@ func _section_slow_browser() -> void:
 	server._frozen_at = server._now() - 1.0
 	server._pong(Time.get_ticks_msec() - 3000)
 	_check(server.ping_ms == before, "nor one with a freeze on the way")
+	_check(server._ping_new, "a measured ping waits to be told to the server")
 	# A low FPS isn't a weak connection, and neither is the raid's first update, which waited while it loaded (0.43.7).
 	server.mode = Network.Mode.CLIENT
 	server.in_raid = true
