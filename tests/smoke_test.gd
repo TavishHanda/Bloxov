@@ -4157,6 +4157,35 @@ func _section_hideout_world() -> void:
 	var on_bunk := walker.global_position - world.global_position
 	_check(walker.is_on_floor() and absf(on_bunk.y - 1.71) < 0.05 and on_bunk.x > 2.5,
 		"jump up the steps onto the top bunk (%s)" % on_bunk)
+	# Your room's loft (owner, 2027-01-02): in by the door, up the two crates, onto the bed.
+	walker.global_position = world.global_position + Vector3(-0.9, 0.05, 29.6)
+	walker.velocity = Vector3.ZERO
+	walker.rotation = Vector3(0, PI / 2, 0)   # (facing west, at your door)
+	Input.action_press("move_forward")
+	for i in 32:
+		await physics_frame
+	var in_room := walker.global_position - world.global_position
+	Input.action_release("move_forward")
+	walker.global_position = world.global_position + Vector3(-2.45, 0.05, 30.4)
+	walker.velocity = Vector3.ZERO
+	for i in 10:
+		await physics_frame
+	Input.action_press("move_forward")
+	for way: float in [PI, PI / 2]:           # (south up the crates, then west onto the bed)
+		walker.rotation = Vector3(0, way, 0)
+		for i in 90:
+			if walker.is_on_floor() and i % 10 == 0:
+				Input.action_press("jump")
+			else:
+				Input.action_release("jump")
+			await physics_frame
+	Input.action_release("move_forward")
+	Input.action_release("jump")
+	for i in 40:
+		await physics_frame
+	var on_loft := walker.global_position - world.global_position
+	_check(in_room.x < -2.0 and walker.is_on_floor() and absf(on_loft.y - 1.78) < 0.05 and on_loft.x < -3.0,
+		"walk into your room and jump up onto the loft bed (%s, %s)" % [in_room, on_loft])
 	# The hangout (0.25.17; 0.25.23: off the armory's end, down a sloping passage with stairs, 4.5 m below the hall):
 	# walk from the stash's tunnel down into the den.
 	var den: Vector3 = (world.get_node("Level/Hangout") as Node3D).global_position
@@ -15807,7 +15836,22 @@ func _section_reacts() -> void:
 	main.add_child(cloth)
 	await physics_frame
 	var sheet := cloth.get_child(0) as MeshInstance3D
-	_check(sheet != null and sheet.mesh.get_faces().size() == 8 * 5 * 6, "a curtain is one hanging sheet")
+	_check(sheet != null and sheet.mesh.get_faces().size() == 2 * 15 * 6 * 6, "a curtain is two halves in one mesh")
+	# (2027-01-02, owner: "fix the animation when moving through it") It opens as you walk up and falls shut behind you.
+	var walk: Dictionary = {"pos": ground + Vector3(-1.0, 0.0, 3.0), "vel": Vector3(3.1, 0.0, 0.0), "height": 1.8}
+	var opened := Vector2.ZERO
+	var jump := 0.0
+	for i in 40:
+		var was: Vector2 = cloth.open_of(0)
+		cloth._open([walk] as Array[Dictionary], 1.0 / 60.0)
+		jump = maxf(jump, (cloth.open_of(0) - was).abs().x)
+		walk.pos += (walk.vel as Vector3) / 60.0
+		if absf((walk.pos as Vector3).x - ground.x) < 0.03:
+			opened = cloth.open_of(0)
+	for i in 240:
+		cloth._open([] as Array[Dictionary], 1.0 / 60.0)
+	_check(opened.x > 0.6 and opened.y > 0.6 and jump < 0.15 and cloth.open_of(0) == Vector2.ZERO,
+		"it has parted by the time you're in it, without a jolt, and shuts after you (%s open, %.2f a frame)" % [opened, jump])
 	_check(Reacts.pushers(cloth)[0].w > 0.0, "and the player pushes curtains and bushes aside")
 	cloth.queue_free()
 	# Blinds (0.23.4, owner: climb through the motel's windows, the blinds swing aside): one hung across your way,
