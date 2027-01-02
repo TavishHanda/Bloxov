@@ -4,7 +4,6 @@
   "description": "Says when the Bloxov game server is down (alarm/README.md).",
   "main": "alarm.js",
   "scripts": {
-    "start": "node alarm.js",
     "test": "node --test alarm.test.js"
   },
   "engines": { "node": "22.x" }
