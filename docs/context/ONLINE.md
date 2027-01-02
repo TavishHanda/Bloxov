@@ -33,12 +33,23 @@ Accounts and the PvP stash: `docs/archive/STASH_UPDATE_PLAN.md`.
   `cache_bust.py`; `scripts/web_packs.gd` mounts them and must stay the FIRST autoload, referencing no game scripts).
   Since 0.36.30 the map model packs (`split_pck.LATE`) download in the background after the game starts; START RAID
   waits for them (`LoadingScreen.wait_for_map`). The title and hideout must not use map models (smoke `web_packs`).
-  Since 0.41.25 the web page has no PLAY: `title_screen.gd` goes straight to the hideout, and the page's loading picture
-  (`web/seo/intro.html`) stays until `LoadingScreen.page_done()`. PRIVACY / CREDITS are in the hideout's OPTIONS too.
+  Order: `LATE` is the download order (small ones first; the practice yard waits only for `Hideout.TRAINING_PACKS`). Ask
+  `WebPacks.has("pictures")` before loading something from one group. A late file must be loaded when it's used, never
+  with `preload`. Packs kept from an earlier visit are also read only once you're in the hideout.
+  Since 0.41.25 the web page has no PLAY, and its loading picture (`web/seo/intro.html`) stays until
+  `LoadingScreen.page_done()`. Since 0.45 the web starts on `scenes/web_boot.tscn` (`run/main_scene.web`), not the title.
+  **The start must not freeze the page** (a Surface takes about 4 times as long as a fast PC; over ~5 s the browser says
+  the page is unresponsive): `scripts/web_boot.gd` loads the hideout's scripts a piece a frame, `HideoutWorld._ready` makes
+  its parts a frame apart (`_breathe`), raid shaders start after you're in (`ShaderWarm.start_raid`). Scripts that
+  name each other in a circle can only load all at once: don't name `HideoutWorld`, `Tutorial` or `Hideout` in a
+  script the hideout itself uses for a small helper (key words live in `Keybinds.words` for that reason). To see the pieces: print
+  around `load()` in web_boot, export, and open it in a browser with the CPU slowed 4x.
+  PRIVACY / CREDITS are in the hideout's OPTIONS too.
   Since 0.36.34 the web export uses a slim engine CI builds from `tools/web_engine/` (cached; falls back to the normal
   one if the build fails). Turning on something it leaves out (2D physics, .ogg/.mp3, video, VR...): edit those files
   (smoke `web_engine` names what's missing).
-  0.40.41: CI also applies `tools/web_engine/async_shaders.patch` (shaders link in the background on the web; see its
+  CI also applies `tools/web_engine/pack_lookups.patch` (a missing res:// file no longer costs a JavaScript exception) and, since
+  0.40.41, `tools/web_engine/async_shaders.patch` (shaders link in the background on the web; see its
   header). A Godot upgrade may need that patch redone: if it doesn't apply, the engine build fails and CI uses the stock one.
   Extend the smoke test when adding gameplay.
 

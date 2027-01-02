@@ -82,7 +82,18 @@ static func raid_ready() -> bool:
 	return _late_left.is_empty()
 
 
-## The same, without asking the page (it's looked at every 0.25 s here): cheap enough for every frame.
+## True once the background packs of this group (tools/split_pck.py GROUPS: "pictures"...) are in (always, off the web).
+static func has(group: String) -> bool:
+	mount_arrived()
+	return not Array(_late_left).any(func(pack: String) -> bool: return group_of(pack) == group)
+
+
+## "pack-buildings2-1a2b3c.pck" -> "buildings".
+static func group_of(pack: String) -> String:
+	return pack.get_slice("-", 1).rstrip("0123456789")
+
+
+## The same as raid_ready, without asking the page (it's looked at every 0.25 s here): cheap enough for every frame.
 static func all_in() -> bool:
 	return _late_left.is_empty()
 
@@ -92,6 +103,24 @@ static func progress() -> float:
 	if _late_left.is_empty():
 		return 1.0
 	var got = JavaScriptBridge.eval("window.BLOXOV_LATE ? window.BLOXOV_LATE.loaded / Math.max(1, window.BLOXOV_LATE.total) : 0", true)
+	return clampf(float(got), 0.0, 1.0) if (got is float or got is int) else 0.0
+
+
+## The same for some of the packs only ([] = all): `groups` as in `has`.
+static func progress_of(groups: Array[String]) -> float:
+	if groups.is_empty():
+		return progress()
+	if groups.all(has):
+		return 1.0
+	var got = JavaScriptBridge.eval("""(function () {
+	var a = window.BLOXOV_LATE, want = '%s'.split(','), got = 0, all = 0;
+	(window.BLOXOV_LATE_PACKS || []).forEach(function (p) {
+		if (want.indexOf(p.split('-')[1].replace(/[0-9]+$/, '')) < 0) return;
+		got += (a && a.got[p]) || 0;
+		all += GODOT_CONFIG.fileSizes[p] || 0;
+	});
+	return got / Math.max(1, all);
+})()""" % ",".join(groups), true)
 	return clampf(float(got), 0.0, 1.0) if (got is float or got is int) else 0.0
 
 

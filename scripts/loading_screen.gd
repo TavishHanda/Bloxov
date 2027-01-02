@@ -21,6 +21,9 @@ const FADE := 0.5
 ## (0.30.8) It then stays up until the game is drawing smoothly (SETTLE_FRAMES frames in a row, none a hitch), but
 ## never longer than SETTLE_MAX seconds. A hitch is a frame over SPIKE_MS and well over the usual frame.
 const SETTLE_FRAMES := 12
+## (a slow computer's frames are long: this many seconds of smooth ones will do too, FEW_FRAMES at least)
+const SETTLE_TIME := 0.35
+const FEW_FRAMES := 3
 const SETTLE_MAX := 8.0
 const SPIKE_MS := 45.0
 ## The hideout's curtain (0.30.8): the title picture, darkened, over its first frames.
@@ -55,6 +58,9 @@ static var tip := ""
 ## the whole load took once it lifts (in a browser: its console), so a real machine's load time can be read off.
 static var started_usec := 0
 
+## The hideout is being made a piece a frame (HideoutWorld, browsers): the curtain stays down until it's whole.
+static var building := false
+
 ## Set on the raid's copy: fade out (and free its layer) once the raid has settled.
 var fades := false
 ## The background map download (the WebPacks autoload's script: its state is static).
@@ -70,6 +76,12 @@ static func make() -> LoadingScreen:
 	screen.set_anchors_preset(Control.PRESET_FULL_RECT)
 	screen.mouse_filter = Control.MOUSE_FILTER_STOP
 	return screen
+
+
+## The small copy of a map's loading picture, for menus (assets/textures/map_cards/, 960 x 540). Make it again when the
+## loading picture changes.
+static func card_of(picture: String) -> String:
+	return "res://assets/textures/map_cards/" + picture.get_file().trim_prefix("loading_")
 
 
 ## Puts the loading screen over `raid` (a raid scene being made) and fades it once the raid has settled.
@@ -97,7 +109,8 @@ static func _again() -> LoadingScreen:
 func _ready() -> void:
 	var picture := TextureRect.new()
 	var screen_info: Array = MAP_SCREENS.get(RaidMap.path(), [PICTURE, MAP_NAME])
-	picture.texture = load(screen_info[0])
+	# (a first visit on the web: the full-size pictures are still downloading, so the title's picture stands in)
+	picture.texture = load(screen_info[0] if WEB_PACKS.has("pictures") else CURTAIN_PICTURE)
 	picture.set_anchors_preset(Control.PRESET_FULL_RECT)
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -151,7 +164,7 @@ func _ready() -> void:
 		HudStyle.style_label(setup, 18, HudStyle.INK, false)
 		column.add_child(setup)
 	entering = Label.new()
-	entering.text = "ENTERING THE RAID..." if not RaidMap.training else "ENTERING THE TRAINING YARD..."
+	entering.text = _entering_words()
 	entering.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	HudStyle.style_label(entering, 30, HudStyle.BRASS)
 	column.add_child(entering)
@@ -161,26 +174,32 @@ func _ready() -> void:
 
 ## (0.36.30) The web build downloads the map models in the background (WebPacks): if START RAID comes before
 ## they're all in, this waits for the rest, showing how far along it is. Returns at once when they're in.
-func wait_for_map() -> void:
+## `groups`: only these packs (the practice yard); [] = everything a raid needs.
+func wait_for_map(groups: Array[String] = []) -> void:
 	ShaderWarm.hurry()   # (Firefox: the raid's shaders are built meanwhile)
-	if not WEB_PACKS.raid_ready():
+	var all_here := func() -> bool: return WEB_PACKS.raid_ready() if groups.is_empty() else groups.all(WEB_PACKS.has)
+	if not all_here.call():
 		WEB_PACKS.pace("fast")   # (the page stops resting between pieces)
-	while not WEB_PACKS.raid_ready():
+	while not all_here.call():
 		if entering != null:
 			entering.text = ("CONNECTION LOST, TRYING AGAIN..." if WEB_PACKS.retrying()
-					else "DOWNLOADING THE MAP... %d%%" % int(WEB_PACKS.progress() * 100.0))
+					else "DOWNLOADING THE %s... %d%%" % ["YARD" if RaidMap.training else "MAP", int(WEB_PACKS.progress_of(groups) * 100.0)])
 		await get_tree().create_timer(0.1).timeout
 	if entering != null:
-		entering.text = "ENTERING THE RAID..."
+		entering.text = _entering_words()
 	# (two frames so the plate is drawn as it was before the game stops drawing to load the raid)
 	await get_tree().process_frame
 	await get_tree().process_frame
 
 
+static func _entering_words() -> String:
+	return "ENTERING THE RAID..." if not RaidMap.training else "ENTERING THE TRAINING YARD..."
+
+
 ## (0.36.35) How far RaidPrep has got the raid ready, 0 to 1.
 func show_progress(done: float) -> void:
 	if entering != null:
-		entering.text = "LOADING THE RAID... %d%%" % int(done * 100.0)
+		entering.text = "LOADING THE %s... %d%%" % ["YARD" if RaidMap.training else "RAID", int(done * 100.0)]
 
 
 ## (Browser lag 2) The last of the raid's shaders, where they can't be built in the background (Firefox).
@@ -192,7 +211,7 @@ func show_graphics(done: float) -> void:
 ## Back to ENTERING THE RAID for the last step, drawn before the game stops drawing to make the raid.
 func entering_now() -> void:
 	if entering != null:
-		entering.text = "ENTERING THE RAID..."
+		entering.text = _entering_words()
 	await get_tree().process_frame
 	await get_tree().process_frame
 
@@ -224,6 +243,7 @@ static func settle(tree: SceneTree, at_least := 0.0, at_most := SETTLE_MAX) -> v
 	var start := Time.get_ticks_usec()
 	var last := start
 	var smooth := 0
+	var smooth_ms := 0.0
 	var recent: Array[float] = []
 	if at_most > 0.0 and ShaderWarm.one_by_one():
 		at_most = maxf(at_most, SETTLE_MAX_SLOW)
@@ -240,17 +260,20 @@ static func settle(tree: SceneTree, at_least := 0.0, at_most := SETTLE_MAX) -> v
 		recent.append(ms)
 		if recent.size() > 20:
 			recent.pop_front()
-		smooth = smooth + 1 if ms < maxf(SPIKE_MS, usual * 1.6) else 0
+		var fine := ms < maxf(SPIKE_MS, usual * 1.6)
+		smooth = smooth + 1 if fine else 0
+		smooth_ms = smooth_ms + ms if fine else 0.0
 		var waited := (now - start) / 1e6
 		# (0.40.41) with background shader builds, frames stay smooth while things wait for their shaders unseen
 		var built := ShaderWarm.pending() == 0
-		if (smooth >= SETTLE_FRAMES and waited >= at_least and built) or waited >= at_most:
+		if ((smooth >= SETTLE_FRAMES or (smooth >= FEW_FRAMES and smooth_ms >= SETTLE_TIME * 1000.0)) and waited >= at_least and built) or waited >= at_most:
 			return
 
 
 ## (0.41.25) The hideout is drawn: the web page fades out its loading picture (web/seo/intro.html). Nothing elsewhere.
 static func page_done() -> void:
 	VisitSteps.reach(VisitSteps.HIDEOUT)
+	StartupTimes.mark_hideout()
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("window.BLOXOV_IN && window.BLOXOV_IN()", true)
 
@@ -282,11 +305,20 @@ static func _lift(layer: CanvasLayer, picture: TextureRect) -> void:
 		ShaderWarm.held = false
 		page_done()
 		return
+	while building and is_instance_valid(layer) and layer.is_inside_tree():
+		await Engine.get_main_loop().process_frame
+	building = false
+	if not is_instance_valid(layer) or not layer.is_inside_tree():
+		ShaderWarm.held = false
+		page_done()
+		return
 	if OS.has_feature("web"):
 		await _look_round(layer)
 	await settle(layer.get_tree(), 0.0, CURTAIN_MAX)
 	ShaderWarm.held = false
 	page_done()
+	if OS.has_feature("web"):
+		ShaderWarm.start_raid(Engine.get_main_loop() as SceneTree)
 	WEB_PACKS.pace("gentle")   # (you're walking round now: the raid's files start downloading, gently)
 	if not is_instance_valid(layer):
 		return

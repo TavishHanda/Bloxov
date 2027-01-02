@@ -7,15 +7,11 @@ extends Node
 ## autoload). Plays on the Music bus (GameSettings mix "music"). Never on the game server.
 ## In the hideout the bed fades right down while the radio or the jukebox plays (HideoutToys), so they never clash.
 
-static var TRACKS := {
-	&"title": preload("res://audio/music/title.ogg"),
-	&"hideout": preload("res://audio/music/hideout.ogg"),
-}
-static var STINGS := {
-	&"raid": preload("res://audio/music/sting_raid.ogg"),
-	&"extract": preload("res://audio/music/sting_extract.ogg"),
-	&"death": preload("res://audio/music/sting_death.ogg"),
-}
+## Each is loaded the first time it plays, never with preload: the web has only the hideout's at first (the rest come
+## after the hideout is up, tools/split_pck.py "raidsound").
+const TRACKS := {&"title": "title", &"hideout": "hideout"}
+const STINGS := {&"raid": "sting_raid", &"extract": "sting_extract", &"death": "sting_death"}
+const FILES := "res://audio/music/%s.ogg"
 const BUS := &"Music"
 ## Each track's level (dB) under the bus: the bed sits well under the hideout's own sounds.
 const TRACK_DB := {&"title": -4.0, &"hideout": -10.0}
@@ -28,12 +24,13 @@ const SILENT_DB := -60.0
 static var _node: Music
 
 
-## The loops are set to loop here, not in the .import files (those aren't committed in this repo).
-static func _static_init() -> void:
-	for t: AudioStreamOggVorbis in TRACKS.values():
-		t.loop = true
-	for t: AudioStreamOggVorbis in STINGS.values():
-		t.loop = false
+## The music `name`. The loops are set to loop here, not in the .import files (those aren't committed in this repo).
+static func stream_of(name: StringName) -> AudioStreamOggVorbis:
+	var stream := load(FILES % (TRACKS[name] if TRACKS.has(name) else STINGS[name])) as AudioStreamOggVorbis
+	if stream != null:
+		stream.loop = TRACKS.has(name)
+	return stream
+
 
 ## What the loop is (&"" = none).
 var track := &""
@@ -60,7 +57,7 @@ static func sting(name: StringName) -> void:
 	if node == null or not STINGS.has(name):
 		return
 	node._fade_to(&"", 0.4)
-	node._sting.stream = STINGS[name]
+	node._sting.stream = stream_of(name)
 	node._sting.volume_db = STING_DB
 	if node.is_inside_tree():
 		node._sting.play()
@@ -109,7 +106,7 @@ func _init() -> void:
 
 func _start(name: StringName, fade: float) -> void:
 	track = name
-	_loop.stream = TRACKS[name]   # (looped in their .import; rendered round a circle, so the end runs into the start)
+	_loop.stream = stream_of(name)   # (looped in their .import; rendered round a circle, so the end runs into the start)
 	_level = SILENT_DB
 	_loop.volume_db = _level
 	if is_inside_tree():

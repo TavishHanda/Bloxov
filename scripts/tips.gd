@@ -12,7 +12,7 @@ const FOOTERS := 4
 const FOOTER_RAID := "Turn tips off: {pause}, then Show tips."
 const FOOTER_HOME := "Turn tips off: MENU, OPTIONS, Show tips."
 
-## id -> "text": {keys} as in Tutorial.keys, {names} given by whoever shows it; "touch": the same for the on-screen
+## id -> "text": {keys} as in Keybinds.words, {names} given by whoever shows it; "touch": the same for the on-screen
 ## buttons, where it differs; "caps": the keys drawn beside it; "times": how often it may come up (1 if left out);
 ## "gap": seconds before it may come up again; "now": it can't wait for a quiet moment, and is put over one that can.
 ## In order of importance: the first whose moment it is gets the card.
@@ -203,7 +203,7 @@ static func note_shown(id: String) -> void:
 ## The words, with the keys and `names` ({med: "Bandage"}) filled in, for the controls in use now.
 static func words(id: String, names := {}) -> String:
 	var tip := entry(id)
-	return Tutorial.keys(String(tip.get("touch", tip["text"]) if TouchInput.active else tip["text"]).format(names))
+	return Keybinds.words(String(tip.get("touch", tip["text"]) if TouchInput.active else tip["text"]).format(names))
 
 
 static func caps(id: String) -> Array:

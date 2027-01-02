@@ -13,6 +13,7 @@ const TIER_COLORS := [Color("8fd14f"), Color("f4a030"), Color("e2503c")]
 ## A quest's photo (tools/gen_quest_pictures.gd takes them), by what it asks for: who to kill (with what), what to hand in,
 ## where to go. `picture_of` looks in this order: ammo or weapon, tag, target, item, place
 ## (a quest with several places goes by the last one).
+const WEB_PACKS := preload("res://scripts/web_packs.gd")
 const PHOTOS := "res://assets/textures/quests/%s.jpg"
 const PICTURES := {
 	"pistol_ammo": "pistol", "smg_ammo": "smg", "rifle_ammo": "rifle", "shells": "shotgun", "shotgun": "shotgun", "sniper_ammo": "sniper_rifle",
@@ -355,6 +356,8 @@ static func _picture_box(quest: Dictionary, size: Vector2) -> PanelContainer:
 	box.clip_contents = true
 	box.mouse_filter = Control.MOUSE_FILTER_PASS
 	box.add_theme_stylebox_override("panel", UiKit.box(HudStyle.DEEP, Color.BLACK))
+	if not WEB_PACKS.has("pictures"):   # (a first visit on the web: the photos are in a moment)
+		return box
 	var photo := UiKit.picture(load(PHOTOS % picture_of(quest)), Vector2.ZERO)
 	photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	box.add_child(photo)

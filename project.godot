@@ -16,6 +16,7 @@ config/version="0.44.0"
 run/flush_stdout_on_print.dedicated_server=true
 config/net_version=90
 run/main_scene="res://scenes/title.tscn"
+run/main_scene.web="res://scenes/web_boot.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 boot_splash/bg_color=Color(0.0705882, 0.0784314, 0.0901961, 1)
 boot_splash/image="res://assets/textures/boot_splash.png"

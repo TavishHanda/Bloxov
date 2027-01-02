@@ -88,23 +88,24 @@ window.BLOXOV_FILES = %s;
 """
 
 # Downloads the extra packs alongside the engine and the main pack, and starts the game once all are in. Then
-# downloads the late packs (raids only; ones already in the file cache load with the others) in the background, one at a time, trying again whenever the connection drops,
+# downloads the late packs (raids only; ones already in the file cache are read from there) in the background, one at a time, trying again whenever the connection drops,
 # and copies each into the game's files: window.BLOXOV_LATE has the progress (bytes), BLOXOV_LATE_DONE the packs in.
 START_HOOK = """
 (function () {
   var packs = window.BLOXOV_PACKS || [], late = window.BLOXOV_LATE_PACKS || [];
-  var st = window.BLOXOV_LATE = {loaded: 0, total: 0, retrying: false, mode: "wait"};
+  var st = window.BLOXOV_LATE = {loaded: 0, total: 0, retrying: false, mode: "wait", got: {}};
   var done = window.BLOXOV_LATE_DONE = [];
-  var got = {};
-  // Late packs already in the file cache (an earlier visit) cost no download: they load with the others, as before.
-  function cachedLate() {
-    if (!late.length || !window.caches) return Promise.resolve([]);
-    return caches.open("bloxov-files").then(function (cache) {
-      return Promise.all(late.map(function (p) {
-        return cache.match(keyOf(p)).then(function (hit) { return hit ? p : null; });
-      }));
-    }).then(function (list) { return list.filter(function (p) { return p; }); }).catch(function () { return []; });
+  var got = st.got;
+  // A late pack already in the file cache (an earlier visit) costs no download, but it still waits its turn: reading all
+  // of them (140 MB) before the start made every later visit slower (owner, 2027-01-02: "the second time was still long").
+  function cachedLate(p) {
+    if (!window.caches || !window.BLOXOV_FILES[p]) return Promise.resolve(null);
+    return caches.open("bloxov-files").then(function (cache) { return cache.match(keyOf(p)); })
+      .then(function (hit) { return hit ? hit.arrayBuffer() : null; }).catch(function () { return null; });
   }
+  // (the next one or two are read ahead: each takes up to a second to come out of the cache)
+  var ahead = {};
+  function peek(i) { var p = late[i]; if (p && !ahead[p]) ahead[p] = cachedLate(p); }
   function count() { var n = 0; for (var k in got) n += got[k]; st.loaded = n; }
   // Kept in the file cache by hand, as a Blob once it's all in: the usual way (a copy of the download streamed into
   // the cache) is pumped by the page itself and starves while the game is busy loading, so it often never finished.
@@ -156,12 +157,22 @@ START_HOOK = """
     if (i >= late.length) return;
     if (st.mode === "wait") { setTimeout(function () { fetchLate(i, tries); }, 250); return; }
     var p = late[i];
-    download(p, tries).then(function (buffer) {
+    var kept = false;
+    for (var n = 0; n < (st.mode === "fast" ? 4 : 2); n++) peek(i + n);
+    var reading = ahead[p];
+    delete ahead[p];
+    reading.then(function (buffer) {
+      kept = !!buffer;
+      if (kept) got[p] = buffer.byteLength;
+      return buffer || download(p, tries);
+    }).then(function (buffer) {
       st.retrying = false;
-      keep(p, buffer);
+      if (!kept) keep(p, buffer);
+      count();
       engine.copyToFS(p, buffer);
       done.push(p);
-      fetchLate(i + 1, 0);
+      // (a moment between kept ones, so the game draws in between)
+      setTimeout(function () { fetchLate(i + 1, 0); }, kept && st.mode !== "fast" ? 300 : 0);
     }).catch(function (e) {
       console.warn("Bloxov: couldn't download " + p + ", trying again", e);
       got[p] = 0;
@@ -173,16 +184,12 @@ START_HOOK = """
   // (0.41.89) A browser that can't run the game (Google's crawler is one: no WebGL) never starts it, so don't fetch its
   // packs: that was 20 MB of waiting on a page that only shows a message (web/seo/cant_run.js).
   if (Engine.getMissingFeatures({threads: GODOT_THREADS_ENABLED}).length) return;
-  var ready = cachedLate().then(function (have) {
-    packs = window.BLOXOV_PACKS = packs.concat(have);
-    late = window.BLOXOV_LATE_PACKS = late.filter(function (p) { return have.indexOf(p) < 0; });
-    late.forEach(function (p) { st.total += GODOT_CONFIG.fileSizes[p] || 0; });
-    return Promise.all(packs.map(function (p) { return engine.preloadFile(p, p); }));
-  });
+  late.forEach(function (p) { st.total += GODOT_CONFIG.fileSizes[p] || 0; });
+  var ready = Promise.all(packs.map(function (p) { return engine.preloadFile(p, p); }));
   var start = engine.start;
   engine.start = function (override) {
     var me = this;
-    return ready.then(function () { return start.call(me, override); }).then(function (value) {
+    return ready.then(function () { window.BLOXOV_FILES_IN = performance.now(); return start.call(me, override); }).then(function (value) {
       fetchLate(0, 0);
       // (the game says when you're in the hideout; if it never does, start anyway after a while)
       setTimeout(function () { if (st.mode === "wait") st.mode = "gentle"; }, 20000);

@@ -149,7 +149,8 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_build_ui()
 	_drift()
-	Music.play(&"title")
+	if not OS.has_feature("web"):   # (the web goes straight into the hideout, and gets this tune later)
+		Music.play(&"title")
 	ShaderWarm.start(get_tree())   # builds the hideout's shaders, then the raid's, behind the buttons (0.29.5, 0.40.11)
 	var wait := loading_wanted()
 	if not wait:
@@ -165,10 +166,6 @@ func _ready() -> void:
 		_show_loading()
 	else:
 		_show_ready(false)
-	# (0.41.25) On the web, straight into the hideout behind the page's loading picture: this screen is never seen.
-	if OS.has_feature("web"):
-		Profile.load_profile()   # (asks which tab plays now, so the answer is in by the time you're in the hideout)
-		play.call_deferred()
 
 
 func _process(delta: float) -> void:

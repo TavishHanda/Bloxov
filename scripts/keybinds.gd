@@ -282,3 +282,17 @@ const SHORT := {"SPACE": "SPC", "ESCAPE": "ESC", "CAPSLOCK": "CAPS", "BACKSPACE"
 	"MINUS": "-", "EQUAL": "=", "BRACKETLEFT": "[", "BRACKETRIGHT": "]", "BACKSLASH": "\\", "SEMICOLON": ";",
 	"APOSTROPHE": "'", "COMMA": ",", "PERIOD": ".", "SLASH": "/", "QUOTELEFT": "`", "UP": "^", "DOWN": "DN",
 	"LEFT": "<", "RIGHT": ">"}
+
+
+## `text` with {move}, {use} and the like swapped for the keys they're on (the tutorial's and the tips' words).
+static func words(text: String) -> String:
+	return text.format({
+		"move": name_of("move_forward") + name_of("move_left") + name_of("move_back") + name_of("move_right"),
+		"sprint": name_of("sprint"), "use": name_of("interact"), "aim": name_of("aim"), "reload": name_of("reload"),
+		"tab": name_of("inventory"), "heal": name_of("heal"), "map": name_of("map"), "extracts": name_of("extracts"),
+		"jump": name_of("jump"), "crouch": name_of("crouch"), "prone": name_of("prone"), "shoot": name_of("shoot"),
+		"ping": name_of("ping"), "forward": name_of("move_forward"), "melee": name_of("melee"),
+		"meds": name_of("hotbar_3"), "nade": name_of("hotbar_4"), "drink": name_of("hotbar_5"),
+		"fire": "click" if code("shoot") == "mouse:%d" % MOUSE_BUTTON_LEFT else "press " + name_of("shoot"),
+		"aim_low": "the right mouse button" if code("aim") == "mouse:%d" % MOUSE_BUTTON_RIGHT else name_of("aim"),
+	})

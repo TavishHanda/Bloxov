@@ -14,6 +14,7 @@ Reads and writes Godot's PCK format (version 4 in Godot 4.7: header, file data f
 offset stored at byte 32; offsets relative to file_base; 16-byte alignment).
 """
 import hashlib
+import re
 import struct
 import zlib
 from pathlib import Path
@@ -26,11 +27,27 @@ GROUPS = [
     ("assets/models/buildings/", "buildings", 4),
     ("assets/models/outdoor/", "outdoor", 2),
     ("assets/models/far/", "far", 2),
-    ("audio/music/", "music", 1),   # (sound polish: ~1.3 MB that rarely changes, so the browser keeps it)
+    ("audio/music/hideout", "music", 1),   # (sound polish: ~1.3 MB that rarely changes, so the browser keeps it)
     # (0.40.22, owner: a new player waits 30-40 s: raid-only things the title and hideout never load)
     ("assets/models/props/cars/", "raid", 1),
     ("assets/textures/trees/", "raid", 1),
-    ("assets/models/loot/ground/", "raid", 1),   # (0.40.91: the items as they lie on the ground)
+    ("assets/models/loot/safe_loot_decals", "art", 1),   # (the joined-up models in layered.res use this one)
+    ("assets/models/loot/", "raid", 1),   # (the items as they lie on the ground, containers, kit bags)
+    # (Quick start, owner: "it takes 1+ minute... on the surface pro 7") More that only raids (or the PC title) use, a
+    # third of what a new player waited for. Scripts must load these when they're used, never with preload.
+    ("assets/textures/ground/", "raid", 1),
+    ("assets/textures/park_", "raid", 1),
+    ("assets/textures/riptide_atlas", "raid", 1),
+    ("assets/textures/loading_", "pictures", 1),   # (the full-size loading pictures; menus show map_cards/)
+    ("assets/textures/quests/", "pictures", 1),   # (quest photos: RecordScreen shows a plain box until they're in)
+    ("audio/music/", "raidsound", 1),
+    ("audio/ambience/bunker_", "art", 1),
+    ("audio/ambience/", "raidsound", 1),
+    ("audio/voice/bon/", "raidsound", 1),
+    ("audio/voice/raijin/", "raidsound", 1),
+    ("audio/voice/orbit/", "raidsound", 1),
+    ("audio/voice/ace/", "raidsound", 1),
+    ("audio/voice/soldier/", "raidsound", 1),
     # (0.40.80) The expedition's ending: its two sets, only seen when you leave; the film waits for them.
     ("assets/models/props/haven/", "haven", 1),
 ]
@@ -41,7 +58,7 @@ LAYERED = ("assets/models/layered.res", "assets/textures/model_layers.res", "ass
 # (0.36.30, faster first load) Packs only raids need: the page starts the game without them and downloads them in the
 # background while you're on the title and in the hideout (cache_bust.py, scripts/web_packs.gd). Nothing the title or
 # the hideout loads may come from these; tests check that (smoke test "web_packs" section).
-LATE = ("buildings", "outdoor", "far", "raid", "maps", "haven")
+LATE = ("pictures", "raid", "raidsound", "buildings", "outdoor", "far", "maps", "haven")
 # (0.40.22) The maps themselves (scenes/maps/: Frontlines alone is 1.7 MB) and the raid's navigation (assets/nav/) were
 # in the main pack, downloaded before the game could start and again after every update. Now they're a late pack too.
 # The maps are exported scenes (a .remap at the scene's path points at the exported file), so they're found that way.
@@ -164,4 +181,6 @@ def split(pck: Path, project: Path) -> list:
         write_pck(pck.parent / name, pack["header"], [f for _, _, f in entries])
         out.append((name, (pck.parent / name).stat().st_size, group in LATE))
     write_pck(pck, pack["header"], main)
+    # (the page downloads the late ones in this order)
+    out.sort(key=lambda e: LATE.index(re.match(r"pack-([a-z]+)", e[0])[1]) if e[2] else -1)
     return out

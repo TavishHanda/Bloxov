@@ -14,7 +14,7 @@ static func build(body: VBoxContainer, on_replay := Callable()) -> void:
 	var tutorial_row := _row(body, "Tutorial")
 	var replay := _small_button(tutorial_row, "ReplayTutorial", "REPLAY TUTORIAL")
 	replay.pressed.connect(func() -> void:
-		Tutorial.replay()
+		Profile.replay_tutorial()
 		replay.text = "ON NEXT PLAY"
 		replay.disabled = true
 		if on_replay.is_valid():

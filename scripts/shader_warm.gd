@@ -36,6 +36,10 @@ extends Node
 ## process that draws the game, so the picture stands still for each. So there (`one_by_one()`) the raid's are built only
 ## where that can't be felt: while you stand still, and behind the loading screen (`finish`), unless they're quick.
 
+## Quick start (owner, 2027-01-02: over a minute on a Surface): on the web this starts once you're in the hideout, with the
+## raid's list alone (`start_raid`), its materials loaded one a frame. And a computer that draws slowly has fewer builds
+## going at once: the browser builds them on the same chip and processor the game needs.
+
 const RAID_LIST := "res://assets/warm/raid_warm.tscn"
 const HIDEOUT_LIST := "res://assets/warm/hideout_warm.tscn"
 ## Built in this order: the title screen waits for the hideout's, then PLAY comes up while the raid's follow.
@@ -63,6 +67,9 @@ const GENTLE_MAX_MS := 40.0
 ## (0.40.41, background builds) Most shaders the browser builds at once, and most stand-ins started a frame.
 const MAX_PENDING := 8
 const ASYNC_PER_FRAME := 4
+## Where frames usually take longer than this (ms), this many at once instead.
+const SLOW_MS := 30.0
+const SLOW_PENDING := 2
 ## One at a time (Firefox): how long nothing may have been pressed or moved before the next one starts (s), and the time a
 ## shader takes (ms) that is quick enough to build them anyway.
 const STILL_FOR := 1.5
@@ -76,6 +83,11 @@ static var _async := -1
 ## One at a time: START RAID's loading screen is up, so they're all built now.
 static var _finishing := false
 
+## Only the raid's list: you're in the hideout already.
+var _raid_only := false
+## What the raid's list uses, still to load (one a frame), and what has been.
+var _to_load: Array[String] = []
+var _loaded: Array[Resource] = []
 var _queue: Array[GeometryInstance3D] = []
 var _shown: Array[GeometryInstance3D] = []
 var _per_frame := 1
@@ -102,6 +114,14 @@ static func start(tree: SceneTree) -> void:
 	_running = ShaderWarm.new()
 	_running.name = "ShaderWarm"
 	tree.root.add_child.call_deferred(_running)
+
+
+## The same for the raid's alone: the web build, once the hideout is up.
+static func start_raid(tree: SceneTree) -> void:
+	var was := _running
+	start(tree)
+	if _running != null and _running != was:
+		_running._raid_only = true
 
 
 ## Leaving the title for the hideout (0.40.11): the hideout's stand-ins still waiting are dropped (the hideout builds its
@@ -207,6 +227,15 @@ static func progress() -> float:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().root.window_input.connect(_on_input)
+	if _raid_only:
+		for path in ResourceLoader.get_dependencies(RAID_LIST):
+			_to_load.append(path.get_slice("::", 2) if path.contains("::") else path)
+		return
+	_add_hideout()
+	_add_raid()
+
+
+func _add_hideout() -> void:
 	# The hideout first (0.34.13): the title screen waits only for these, so PLAY comes up in a few seconds. Its
 	# light: underground, no sun (Look.hideout_environment).
 	var hideout := _view("Hideout")
@@ -214,6 +243,9 @@ func _ready() -> void:
 	(hideout.get_node("WorldEnvironment") as WorldEnvironment).environment = Look.hideout_environment()
 	_add_list(hideout, HIDEOUT_LIST)
 	_ready_total = _queue.size()
+
+
+func _add_raid() -> void:
 	# The raid: its look and its sun, with the graphics setting's shadows (main.tscn's Sun).
 	var raid := _view("Raid")
 	var sun := DirectionalLight3D.new()
@@ -278,6 +310,17 @@ func _may_build() -> bool:
 
 
 func _process(delta: float) -> void:
+	if not _started:
+		if held:
+			return
+		if not _to_load.is_empty():
+			var path: String = _to_load.pop_back()
+			if ResourceLoader.exists(path):
+				_loaded.append(load(path))
+			return
+		_add_raid()
+		_loaded.clear()   # (the list has them now)
+		return
 	_still = 0.0 if held or Input.is_anything_pressed() else _still + delta   # (held: you're only just walking in)
 	# (the last frame's time includes building the shaders drawn in it)
 	var now := Time.get_ticks_usec()
@@ -311,7 +354,9 @@ func _process(delta: float) -> void:
 		return
 	if keep:
 		# (0.40.41) Starting a build costs next to nothing here; only how many the browser builds at once is limited.
-		var room := mini(ASYNC_PER_FRAME, MAX_PENDING - pending())
+		_usual_ms = lerpf(_usual_ms, minf(frame_ms, 200.0), 0.1)
+		var quick_enough := _usual_ms <= SLOW_MS
+		var room := mini(ASYNC_PER_FRAME, (MAX_PENDING if quick_enough else SLOW_PENDING) - pending())
 		if one_by_one():
 			room = 0 if not _may_build() else 1 if pending() < (FINISH_PENDING if _finishing else 1) else 0
 		for i in mini(room, _queue.size()):

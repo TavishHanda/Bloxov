@@ -145,7 +145,7 @@ func _build_photo(i: int) -> Button:
 func _photo_of(i: int) -> TextureRect:
 	var r := TextureRect.new()
 	var screen: Array = LoadingScreen.MAP_SCREENS.get(RaidMap.MAPS[i][1], [LoadingScreen.PICTURE])
-	r.texture = load(screen[0])
+	r.texture = load(LoadingScreen.card_of(screen[0]))
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
