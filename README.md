@@ -1,20 +1,21 @@
 # Bloxov: No Man's Land
 
-**A blocky first-person extraction shooter. Loot weird stuff, get attached to it, try to make it out alive.**
+**A free, blocky first-person extraction shooter that runs in your browser. Loot weird stuff, get attached to it, try to make it out alive.**
+
+### ▶ [Play it at bloxov.com](https://bloxov.com)
 
 [![Build and deploy](https://github.com/TavishHanda/Bloxov/actions/workflows/web.yml/badge.svg)](https://github.com/TavishHanda/Bloxov/actions/workflows/web.yml)
-![Version](https://img.shields.io/badge/version-0.14.21-informational)
 ![Godot](https://img.shields.io/badge/Godot-4.7-478cbf?logo=godotengine&logoColor=white)
-![Platform](https://img.shields.io/badge/platform-web-success)
 
-### ▶ [Play it in your browser](https://tavishhanda.github.io/Bloxov/)
+Gear up in your hideout, drop into a raid with your own loadout, grab whatever you can and decide when to run for an
+exit. Make it out and you keep everything. Die and you lose it all, except what fits in your secure pocket. No
+download: it starts in the browser, and it plays best with a mouse and keyboard.
 
-Gear up in your hideout, drop into a war-torn border town with a loadout, grab whatever you can and decide when to
-run for an exit. Make it out and you keep everything. Die and you lose it all, except what fits in your secure
-pocket. Play solo, or squad up online with friends in raids shared with other players.
+[Beginner guide](https://bloxov.com/guide/) · [Maps](https://bloxov.com/maps/) · [Guns](https://bloxov.com/guns/) ·
+[Bosses](https://bloxov.com/bosses/) · [FAQ](https://bloxov.com/faq/) · [Updates](https://bloxov.com/updates/) ·
+[Discord](https://discord.gg/Fws9PYfqBT)
 
-> Bloxov is in active development. Everything here is playable today on the live build; art is still mostly
-> gray-box while the gameplay is proven out. Every change is listed in [`CHANGELOG.md`](CHANGELOG.md).
+Bloxov is still being worked on and updated often. Every change is listed in [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
@@ -22,7 +23,6 @@ pocket. Play solo, or squad up online with friends in raids shared with other pl
 - [The world](#the-world)
 - [Features](#features)
 - [Controls](#controls)
-- [Roadmap](#roadmap)
 - [Development](#development)
 - [Project layout](#project-layout)
 
@@ -35,67 +35,29 @@ Brotherhood's secret super-soldier program went wrong and laid huge regions to w
 abandoned, and the regions still worth something are picked over by contractors.
 
 You are one of them: a **REVENANT** contractor, hired by whoever pays to pull resources out of the dead zones. Your
-first stop is **Bloxov**, a border region far from ground zero, still grounded and normal, and its first map,
-**Bloxov Frontlines**. The full lore lives in [`docs/LORE.md`](docs/LORE.md).
+first stop is **Bloxov**, a border region far from ground zero. The full lore lives in [`docs/LORE.md`](docs/LORE.md).
 
 ---
 
 ## Features
 
-### The raid loop
-- **Hideout:** your stash, loadout and trader. Sell what you bring home, buy better gear, and pick what to risk.
-  Broke and unarmed? Take the free kit (pistol, ammo and a bandage).
-- **10-minute raids** with a clock. Get to an open extract before time runs out.
-- **Extract or lose it:** extract and you keep everything; die and you lose your gear, except the 2×2 secure pocket.
-  The death screen shows what you lost.
-- Progress (stash, money, loadout, settings) is saved in your browser.
+- **Three raid maps:**
 
-### Combat
-- Aim down sights, real view recoil, spread and flinch, tuned time-to-kill.
-- Pistol (semi-auto) and AK rifle (full-auto) with two ammo types, reloads that pull from your inventory, and a knife
-  (backstabs kill).
-- **Armor and helmets** cut body and head damage; headshots hurt.
-- **Frag grenades** (pull, throw, take cover), bandages and medkits with heal animations you can cancel, and energy
-  drinks for free sprinting.
-- Damage direction arrows, optional damage numbers, and hit feedback.
+  | Map | What it is | Raid | Boss |
+  |---|---|---|---|
+  | Frontlines (easiest) | A war-torn border town and the hills round it | 10 min | Bon |
+  | The Park | An amusement park watched by snipers | 12 min | Volt |
+  | Riptide (hardest) | A port, a drillship and a lab below | 15 min | Raijin, Ace and Orbit |
 
-### Movement
-- Sprint with stamina, crouch (quiet), **prone**, lean left and right.
-- **Vaulting:** vault over fences, sandbags and walls, and climb onto ledges.
-- Ladders, fall damage, and wading through the creek.
-
-### Enemies
-- **Scavs** patrol their zones, hear footsteps and shots, spot you at range, call out to each other, take cover,
-  flank, chase, push and suppress, and heal when it's quiet.
-- **Raiders:** tougher, better-armed and sharper shots.
-- **Snipers** in high spots, with a scope glint that gives them away.
-- **Bon**, the boss of Bloxov Frontlines, holds the town hall and its bunker with his guards. He wears heavy armor
-  and carries the Bunker Key, an Exion Medal and his own dog tag.
-- Everything an AI wears and carries can be looted off its body.
-
-### Items and loot
-- A grid ("Tetris") inventory with rotation, stacking, drag-to-swap, backpacks and equipment slots.
-- 49 items from bolts to the Holy Grail, across six rarities, each with a description
-  (full list: [`docs/ITEMS.md`](docs/ITEMS.md)).
-- **Loot by place:** pharmacies have meds, the police station has armor and pistols, the bank and big houses have
-  valuables, and the bunker has the best of the best.
-- **Keys and locked rooms:** the Bank Vault Key and the Bunker Key open the map's two vaults.
-- Crates, lockers, safes (loud to open), loot bags and bodies, plus dog tags from Raiders, Bon and other players.
-
-### The map: Bloxov Frontlines
-- A 350 × 350 m war-torn town on rolling hills: Main Street and the town square, the town hall and bunker, the bank,
-  a church and bell tower, the train station and depot on a railway, a farm, a junkyard, gas stations, woods cabins,
-  hunting stands and a creek.
-- Trenches, craters, wrecked cars and battle damage for cover.
-- 8 player spawns round the edges; extracts near your spawn are closed, so you have to cross the map.
-- A full-screen map (**M**) that shows the hills.
-
-### Online
-- **Party up** with a friend's code and queue into raids with **2-6 players**: co-op with your squad, PvP with
-  everyone else.
-- Server-checked shots with lag compensation, server-run AI, and shared loot (one looter per container at a time).
-- **Downed, not dead:** teammates can revive you, you extract one at a time, and you can spectate your squad after
-  you're out.
+- **Gear that's at risk:** thirteen guns, attachments, armor, helmets and backpacks that wear out, and a grid inventory
+  where you decide what to leave behind.
+- **Movement:** sprint, vault, climb, crouch, go prone and lean.
+- **Enemies** that hear you, call each other, take cover, flank and push.
+- **A hideout you walk around:** your stash, five traders, quests, a workbench and a shooting range.
+- **PvE:** solo against AI, no account needed.
+- **PvP:** online, alone or as a party of two, with up to six PMCs in a raid (AI PMCs fill the empty places). Needs a
+  free account with a username and password.
+- **Expeditions**, the long-term goal: build an armoured truck and drive out of the war.
 
 ---
 
@@ -115,7 +77,7 @@ first stop is **Bloxov**, a border region far from ground zero, still grounded a
 | R | Reload (rotates an item while dragging it) |
 | 1 / 2 | Primary / secondary weapon |
 | 3 | Meds (uses the best fit) |
-| 4 | Bindable slot (e.g. grenades) |
+| 4 / 5 | Quick slots (e.g. grenades) |
 | H | Heal |
 | V | Knife |
 | F | Search, loot, open doors |
@@ -123,33 +85,10 @@ first stop is **Bloxov**, a border region far from ground zero, still grounded a
 | M | Map |
 | Middle click | Ping what you're looking at for your teammates (twice = enemy here) |
 | O | Show open extracts |
-| Esc | Menu: volume, mouse sensitivity, damage numbers, lean mode |
+| Esc | Menu |
 | F3 | Debug overlay |
 
-Touch controls are planned for the mobile release.
-
----
-
-## Roadmap
-
-The game ships in updates. The middle version number is the update, the last number is each change in it.
-
-| Version | Update | |
-|---|---|---|
-| 0.5 | Guns | ✅ |
-| 0.6 | Scavs | ✅ |
-| 0.7 | Multiplayer | ✅ |
-| 0.8 | HUD & Inventory | ✅ |
-| 0.9 | Raid Flow (downed, revive, spectate) | ✅ |
-| 0.10 | Map & Spawn | ✅ |
-| 0.11 | Scorched Earth | ✅ |
-| 0.12 | Hot Zone (Scavs 2.0) | ✅ |
-| 0.13 | Over the Top (Movement) | ✅ |
-| **0.14** | **Spoils of War (Items)** | 🔨 now |
-| next | Guns, Sound, Economy, then art and the vertical slice | |
-
-**Release plan:** a free **open web beta** when the game feels done, then **Steam Early Access** (free, with
-crossplay and shared progress with the web), then **mobile**. Details: [`docs/ROADMAP.md`](docs/ROADMAP.md).
+These are the defaults, and OPTIONS can change them. There are touch controls too, and phone apps are planned.
 
 ---
 
@@ -178,7 +117,7 @@ restored by the test.
 
 ### Deploys
 Every push to `main` runs the tests, builds the web version and publishes it to
-[GitHub Pages](https://tavishhanda.github.io/Bloxov/), and publishes the game server's image, which our own server fetches (`docs/OVH_MOVE.md`).
+[bloxov.com](https://bloxov.com), and publishes the game server's image, which our own server fetches (`docs/OVH_MOVE.md`).
 Run a server yourself with `godot --headless -- --server [--port=9080]`.
 
 ### Versions
@@ -190,7 +129,7 @@ top-right corner. Every change is in [`CHANGELOG.md`](CHANGELOG.md).
   update `docs/ITEMS.md`.
 - **The map:** generated by `tools/gen_old_bloxov.py`. Edit the script and re-run it; never edit the scene by hand.
 - **Tuning:** most numbers (damage, fire rate, recoil, AI senses…) are `@export` vars you can change in the Inspector.
-- **Sounds:** placeholders generated by `python3 tools/make_sounds.py` until the Sound update.
+- **Sounds:** made by the `tools/make_*.py` scripts.
 
 <details>
 <summary>Coming from Unity</summary>
@@ -215,8 +154,8 @@ top-right corner. Every change is in [`CHANGELOG.md`](CHANGELOG.md).
 ## Project layout
 
 ```
-scenes/      .tscn scenes (hideout = main scene, raid, player, AI, containers, doors, ladder)
-scenes/maps/ generated maps (Bloxov Frontlines)
+scenes/      .tscn scenes (title = main scene, hideout, raid, player, AI, containers, doors, ladder)
+scenes/maps/ the raid maps
 scripts/     GDScript (player, guns, AI, inventory, profile, hideout, HUD, networking...)
 assets/      models (.glb)
 art_source/  Blender sources (ignored by Godot)
@@ -234,6 +173,7 @@ docs/        design and planning docs
 | [`ROADMAP.md`](docs/ROADMAP.md) / [`BACKLOG.md`](docs/BACKLOG.md) | What's next / parked ideas |
 | [`ITEMS.md`](docs/ITEMS.md) | Every item and loot table (generated) |
 | [`MAP_PLAN.md`](docs/MAP_PLAN.md) | Bloxov Frontlines |
+| [`RELEASE_PLAN.md`](docs/RELEASE_PLAN.md) | Where the project stands and what's next |
 | [`SCAVS_PLAN.md`](docs/SCAVS_PLAN.md) | The AI |
 | [`MULTIPLAYER_PLAN.md`](docs/MULTIPLAYER_PLAN.md) | Online play and the server |
 | [`INVENTORY_DESIGN.md`](docs/INVENTORY_DESIGN.md), [`STASH_TRADER_PLAN.md`](docs/STASH_TRADER_PLAN.md), [`GUNS_PLAN.md`](docs/GUNS_PLAN.md) | Feature plans |
