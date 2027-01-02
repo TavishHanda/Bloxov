@@ -1,0 +1,26 @@
+name: Discord setup
+
+# Sets up the Discord server (discord/README.md). Only run by hand, and only until it's done once.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: discord-setup
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test
+        run: node --test discord/setup.test.js
+      - name: Set up the server
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+        run: node discord/setup.js
