@@ -9,7 +9,8 @@ extends RefCounted
 ## Gunshots are not muffled again at runtime: the muffle lives in the WAVs so desktop and web hear the same thing.
 
 const FAR_ROLLS: Array[AudioStream] = [preload("res://audio/far_roll1.wav"), preload("res://audio/far_roll2.wav")]
-const SNAPS: Array[AudioStream] = [preload("res://audio/snap1.wav"), preload("res://audio/snap2.wav")]
+const SNAPS: Array[AudioStream] = [preload("res://audio/snap1.wav"), preload("res://audio/snap2.wav"),
+	preload("res://audio/snap3.wav"), preload("res://audio/snap4.wav")]
 ## Beyond this a burst also leaves an echo rolling off (full from DISTANT_FULL m). Until 0.43.0 every far shot of every
 ## gun had the same deep boom instead, about 10 dB over the gun itself (owner: "it sounds like explosions").
 const DISTANT_FROM := 45.0

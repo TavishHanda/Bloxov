@@ -29,5 +29,6 @@ up, it must stay higher than `main`'s.
    `CHANGELOG.md` entry from the files here, then delete them (keep this README).
 3. Check `config/net_version` is above `main`'s if anything needs it; run the whole smoke test.
 4. Commit (`v0.44.0: ...`), push `next`, open a PR from `next` to `main`, and merge it with a **merge commit** (not
-   squash), once its checks pass and no Web build is running on `main`.
+   squash), once its full check is green (Windows too) and no Web build is running on `main`. Merging with nothing else in between
+   means the same code isn't tested again.
 5. Merge `main` back into `next` and push, so the next update starts from what is live. Never delete `next`.

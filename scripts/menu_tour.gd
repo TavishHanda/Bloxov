@@ -210,7 +210,7 @@ func lit() -> Rect2:
 	for part in _shown(_tour[_at]):
 		var own := part.get_global_rect()
 		if part is GridView:   # (as wide as its column: only its squares)
-			own.size.x = minf(own.size.x, (part as GridView).grid.width * (part as GridView).cell * part.get_global_transform().get_scale().x)
+			own.size.x = minf(own.size.x, (part as GridView).grid.width * GridView.CELL * part.get_global_transform().get_scale().x)
 		rect = own if rect.size == Vector2.ZERO else rect.merge(own)
 	return rect.grow(5.0).intersection(Rect2(Vector2.ZERO, _shade.size))
 
