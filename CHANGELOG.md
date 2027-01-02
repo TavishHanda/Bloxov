@@ -7,7 +7,7 @@ updates went out as 0.7.12-0.7.15 and were renumbered afterwards (owner). 0.11 =
 (owner's name: code cleanup, then the map turned into a war zone: craters, wrecks, blown-out buildings, trenches, hills). Update names (owner asked, 2026-10-11): 0.12 Hot Zone (Scavs 2.0), 0.13 Over the Top
 (Movement), 0.14 Spoils of War (Items), 0.15 the Guns update, 0.16 the Economy update, 0.17 the World art update (built on a branch, released all at once as 0.18.0), 0.19 the Look update, 0.20 the Sound update (owner: only ADD sounds, today's stay as they are), 0.21 the Hideout update (the walkable hideout), 0.22 World Reacts (things that look solid are solid; lamps, bushes, curtains and cans react), 0.23 jointed characters (name to come from the owner), 0.24 the new-player tutorial (built on a branch while 0.23 is open), 0.25 **Checkpoint** (the security update: anti-cheat and server checks), 0.26 Keybinds (rebinding in OPTIONS), 0.27 Durability (wear and trader repairs), 0.29 the Engine update (Godot 4.7), 0.31 the Stash update (PvE and PvP stashes, accounts; `docs/STASH_UPDATE_PLAN.md`), 0.32 Crafting (the workbench, `scripts/crafting.gd`), 0.34 the Lively hideout update (0.33 is held by the Riptide map branch), 0.37 Characters (`scripts/characters.gd`). -->
 
-## 0.43.16 (Key rooms)
+## 0.43.17 (Key rooms)
 A playtester (2027-01-02): "give the park a key in the works", "maybe a key in riptide near labs too?". The owner picked all three parts from a plan with
 the numbers. **Net version 87** (new items, walls and loot: the website and the server change together).
 - **The Count Room** (the park): a new room off the floor of The Works' machine hall, in Volt's troops' part, behind a round vault door. Two safes and a
@@ -18,6 +18,13 @@ the numbers. **Net version 87** (new items, walls and loot: the website and the 
   The way round the east airlock through that office is closed; the west one, through the locker room, stays.
 - **The Impound room** has a second safe: about $28k a visit (was $16k, less than some loot that needs no key).
 - Enemies can't walk into the new rooms and leave their loot alone, as with the other key rooms.
+
+## 0.43.16 (New home)
+Online play moves from Heroku to our own server, `play.bloxov.com` (owner, 2027-01-01: "we can do it as soon as your done your checks"). Every
+account comes along: stash, money, quests, gems. **Room for 8 raids at once, 48 players, instead of 4.** No net version change.
+- `web/server.json` and the built-in address point at it. Players follow the next time they open or reload the game.
+- The privacy texts name the new hosts (OVHcloud in Canada, Backblaze for encrypted backups) and how long backups are kept.
+- Heroku stays switched off as the way back for at least a month (`docs/OVH_MOVE.md`).
 
 ## 0.43.15 (Fresh paint)
 The owner (2027-01-02): "when we changed the gun models the skins never got updated, we need to make the skins with new gun models". Looks only,

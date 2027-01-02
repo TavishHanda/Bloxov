@@ -77,7 +77,7 @@ C = {name: i for i, (name, _) in enumerate(COLOURS)}
 GROUND_COLOURS = ("paving", "path", "asphalt", "lawn")   # (art pass) flat paint in these is drawn by the ground's shader
 
 boxes = []          # (cx, cy, cz, sx, sy, sz, yaw, pitch, colour, flag) in Godot metres
-key_doors = []      # (0.43.16) locked doors (KeyDoor): (name, x, y, z, yaw, key, place, width); you walk up from its -z side
+key_doors = []      # (0.43.17) locked doors (KeyDoor): (name, x, y, z, yaw, key, place, width); you walk up from its -z side
 loot = []           # (name, kind, x, y, z, yaw, table, place, look)
 prop_boxes = []     # (park round 2) furniture that stops players only: Godot x, y, z, size x, y, z, yaw (BoxMap prop_boxes)
 ladders = []        # (x, y, z, yaw, height, place)
@@ -1706,7 +1706,7 @@ def staff_tunnel():
 
 
 def _count_room(b):
-    """The Count Room (0.43.16, owner picked it 2027-01-02: "give the park a key in the works"): where the park's takings
+    """The Count Room (0.43.17, owner picked it 2027-01-02: "give the park a key in the works"): where the park's takings
     were counted, behind a round vault door off the machine hall's floor, in Volt's troops' part. Two safes and a case."""
     x, z = G(168, 104)
     key_doors.append(("CountRoomDoor", x, b, z, 90.0, "count_room_key", "CountRoom", 2.4))

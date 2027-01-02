@@ -11579,7 +11579,7 @@ func _section_riptide() -> void:
 		return String(c.get_meta("place", "")) == "Impound")
 	_check(impound_loot.size() == 3 and impound_loot.all(func(c: Node) -> bool: return c.has_meta("locked")),
 		"the impound room holds a crate and two safes, left alone by the AI")
-	# 0.43.16 (owner): Site Zero's armory, behind a steel door; Ace and Orbit sometimes carry its key
+	# 0.43.17 (owner): Site Zero's armory, behind a steel door; Ace and Orbit sometimes carry its key
 	var armory := world.raid.get_node_or_null("KeyDoors/ArmoryDoor") as KeyDoor
 	_check(armory != null and armory.key == "armory_key" and ItemDB.item("armory_key")["door"] == "ArmoryDoor" and armory.look == "plain",
 		"Site Zero's armory door takes the Lab Armory Key")
@@ -11971,7 +11971,7 @@ func _section_park() -> void:
 	_check(short.is_empty(), "every park spawn has 3+ extracts far enough away to be open for it (%s)" % [short])
 	var untagged := map.get_node("Loot").get_children().filter(func(c: Node) -> bool: return c.get_meta("place", "") == "")
 	_check(map.get_node("Loot").get_child_count() > 100 and untagged.is_empty(), "the park's loot spots are tagged by place")
-	# 0.43.16 (owner): the Count Room in The Works, behind a vault door; its key in two office safes and on some scavs
+	# 0.43.17 (owner): the Count Room in The Works, behind a vault door; its key in two office safes and on some scavs
 	var count_door := map.get_node_or_null("KeyDoors/CountRoomDoor") as KeyDoor
 	_check(count_door != null and count_door.key == "count_room_key" and ItemDB.item("count_room_key")["door"] == "CountRoomDoor"
 		and count_door.look == "vault", "the Count Room's vault door takes the Count Room Key")

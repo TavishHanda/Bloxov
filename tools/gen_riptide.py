@@ -1300,7 +1300,7 @@ def impound_room(y, h):
     box(-93.4, y, -25.8, -92.2, y + 0.9, -25.2, "wood", kind="crates")
     add_loot("Impound", "crate", -95.9, y, -29.2, 0.0)                     # the weapon crate
     add_loot("Impound", "safe", -93.2, y, -29.3, 0.0)
-    add_loot("Impound", "safe", -93.65, y, -29.46, 180.0)                     # (0.43.16, owner: the room was worth too little)
+    add_loot("Impound", "safe", -93.65, y, -29.46, 180.0)                     # (0.43.17, owner: the room was worth too little)
 
 
 def plaza():
@@ -2726,7 +2726,7 @@ def lab():
         box(30.3, LAB2, z - 0.1, 33.5, LAB2 + 2.2, z + 0.1, "lab", kind="shower_wall")
     low(60.5, -73.5, 65.5, -72.5, 1.0, "core", kind="console")   # the security office's monitor desk, a weapons cage
     box(63.0, LAB2, -58.0, 65.7, LAB2 + 2.4, -54.0, "rust", kind="cage")
-    # (0.43.16, owner picked it 2027-01-02) the back of the security office is the ARMORY, behind a steel door the Lab Armory
+    # (0.43.17, owner picked it 2027-01-02) the back of the security office is the ARMORY, behind a steel door the Lab Armory
     # Key opens (Ace and Orbit sometimes carry it): two lockers and a weapon case. The office itself stays open.
     wall("x", -58.5, ER, l1, LAB2, H, "lab")
     key_doors.append(("ArmoryDoor", ER, LAB2, -51.0, 90.0, "armory_key", "LabArmory"))

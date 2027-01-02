@@ -187,7 +187,7 @@ const ITEMS := {
 	# (0.38.7, owner: Harbor Tower's key room) rare loot on Riptide, and now and then on its scavs
 	"impound_key": {"name": "Impound Key", "short": "Impound", "desc": "Opens the impound room in Harbor Tower, off the harbourmaster's office.",
 		"kind": "key", "door": "ImpoundDoor", "rarity": "rare", "w": 1, "h": 1, "stack": 1, "value": 3500, "durability": 5},
-	# (0.43.16, owner picked both 2027-01-02) the park's and Site Zero's key rooms
+	# (0.43.17, owner picked both 2027-01-02) the park's and Site Zero's key rooms
 	"count_room_key": {"name": "Count Room Key", "short": "Count", "desc": "Opens the Count Room in The Works, under the park, where the day's takings were counted.",
 		"kind": "key", "door": "CountRoomDoor", "rarity": "rare", "w": 1, "h": 1, "stack": 1, "value": 3500, "durability": 5},
 	"armory_key": {"name": "Lab Armory Key", "short": "Armory", "desc": "Opens the armory in Site Zero, past the airlock by the bow stairs. Ace and Orbit sometimes carry one.",
@@ -278,7 +278,7 @@ const SPECIAL_FINDS := {
 	"Bunker_Safe2": {"holy_grail": 0.01},
 	"Bunker_Safe3": {"holy_grail": 0.01},
 	"Bunker_Safe4": {"holy_grail": 0.01},
-	# The Count Room's key (0.43.16, owner): the park's Ticket Office and Staff Offices safes (and 2% of its scavs).
+	# The Count Room's key (0.43.17, owner): the park's Ticket Office and Staff Offices safes (and 2% of its scavs).
 	"Tickets_Safe1": {"count_room_key": 0.05},
 	"Offices_Safe5": {"count_room_key": 0.05},
 	# NINE's files (owner 2026-11-21: "every raid"): the director's safe, the holding block's crate, the server room's.
@@ -327,9 +327,9 @@ const PLACE_LOOT := {
 	# (0.38.7) Harbor Tower's impound room: seized guns and ammo in the crate, seized valuables in the safe
 	"Impound": {"ak": 10, "smg": 8, "shotgun": 8, "sniper": 3, "rifle_ammo": 20, "smg_ammo": 10, "shells": 10, "suppressor": 3,
 		"ext_mag": 4, "cash": 15, "gold_watch": 8, "rare": 10, "epic": 6, "viper": 1, "hornet": 1, "brawler": 1},
-	# (0.43.16, owner: about $42k a visit) the park's Count Room: cash, gold and jewellery, in two safes and a case
+	# (0.43.17, owner: about $42k a visit) the park's Count Room: cash, gold and jewellery, in two safes and a case
 	"CountRoom": {"cash": 25, "gold_bar": 14, "gold_watch": 12, "diamond_ring": 8, "rare": 8, "epic": 10, "legendary": 4},
-	# (0.43.16, owner: about $32k a visit) Site Zero's locked armory: guns, heavy armor and parts, bulky on purpose
+	# (0.43.17, owner: about $32k a visit) Site Zero's locked armory: guns, heavy armor and parts, bulky on purpose
 	"LabArmory": {"armor_heavy": 8, "helmet_good": 8, "viper": 2, "hornet": 2, "brawler": 2, "ak": 8, "grenade": 8, "suppressor": 4,
 		"ext_mag": 4, "intel_exion": 6, "trauma_kit": 6, "rifle_ammo": 12, "mil_chip": 4, "epic": 6},
 	"Galley": {"energy_drink": 15, "beans": 30, "water": 30, "ration": 10},

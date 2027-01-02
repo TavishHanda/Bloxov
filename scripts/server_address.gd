@@ -11,7 +11,7 @@ extends Node
 ## dedicated server, in headless tests or from the editor. Format of server.json: {"address": "wss://host"}. See docs/context/ONLINE.md.
 ## Like net.gd this leans on no player/gun scripts.
 
-const BUILT_IN := "wss://bloxov-server-0f9c9a343ceb.herokuapp.com"
+const BUILT_IN := "wss://play.bloxov.com"
 const CACHE_PATH := "user://server_address.json"
 ## Tried in order on desktop builds (the web build uses the page's own folder).
 const SITE_URLS: Array[String] = ["https://bloxov.com/server.json", "https://tavishhanda.github.io/Bloxov/server.json"]
