@@ -197,6 +197,7 @@ class StashApi {
     const steam = await db.query(`select 1 from credentials where account_id = $1 and kind = 'steam' and revoked_at is null`, [account.id]);
     return {
       steam_linked: steam.rowCount > 0,
+      spectator: account.spectator === true,
       account_id: account.id,
       username: account.username,
       display_name: account.display_name,
@@ -505,6 +506,13 @@ class StashApi {
   async unban({ account_id }) {
     const done = await this.pool.query('update accounts set banned_until = null where id = $1', [account_id]);
     if (!done.rowCount) throw new ApiError('no_account', 404);
+    return { ok: true };
+  }
+
+  // Who may watch raids with the dev spectator (scripts/net_watch.gd). Only the owner's tool on the server's own machine
+  // calls this: never give it a route in index.js.
+  async setSpectator({ account_id, on }) {
+    await this.pool.query('update accounts set spectator = $2 where id = $1', [account_id, on === true]);
     return { ok: true };
   }
 

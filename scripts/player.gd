@@ -111,7 +111,7 @@ func _ready() -> void:
 	# The capsule comes from player.tscn and is shared by every instance; give each player its own,
 	# so one player crouching doesn't shrink the others.
 	body_shape.shape = body_shape.shape.duplicate()
-	at_range = practice
+	at_range = practice or (Network.main.spectating and not proxy)   # (a raid we only watch: nothing of ours is in it, RaidCamera)
 	practice = false
 	if not proxy and not at_range:
 		Ambience.start(self)   # (0.20.5: wind, woods, water, the far-off war)

@@ -215,6 +215,14 @@ var _base_address := ""
 ## Client: trying to get back into our raid until this time (0 = not trying), next try at _rejoin_next.
 var _rejoin_until := 0.0
 var _rejoin_next := 0.0
+## Client, the dev spectator (NetWatch): the server lets this account watch raids (only for showing the button: it checks
+## every request itself); the raid we're in is one we only watch (RaidCamera); and the server closed it.
+signal spectate_list(raids: Array)
+signal watch_ended
+var can_spectate := false
+var spectating := false
+## Server: who watches which raid.
+var watch := NetWatch.new(self)
 ## Server: accounts and the online stash (NetAccounts), or null without a database (online play as before).
 var accounts: NetAccounts
 var teammates: Array[int] = []
@@ -550,6 +558,7 @@ static func is_valid_state(state: Array) -> bool:
 		and is_finite(state[2]) and is_finite(state[3]))
 
 
+const WATCHING := "You're watching a raid: go back to the hideout first."
 ## Reserved `_rejected` reasons the client turns into text (it knows if it's the web page or a desktop game).
 const REASON_UPDATE := "update"   # the client is older than the server
 const REASON_SERVER_UPDATING := "server_updating"   # the client is newer: the server is still being updated
@@ -599,6 +608,8 @@ func _hello(client_net: String, player_name: String, look := "") -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _join_party(code: String) -> void:
 	_server_call(func(peer: int) -> String:
+		if watch.has(peer):
+			return WATCHING
 		if ring != null and ring.find_party(peer, code):
 			return ""   # (it's on another server, and they're on the way there)
 		return matchmaker.join_party(peer, code))
@@ -615,6 +626,8 @@ func _leave_party() -> void:
 func _set_queued(on: bool) -> void:
 	_server_call(func(peer: int) -> String:
 		var problem := _party_not_back(peer) if on else ""
+		if on and watch.has(peer):
+			problem = WATCHING
 		if problem == "":
 			problem = matchmaker.set_queued(peer, on)
 		if problem == "" and on and ring != null:
@@ -638,6 +651,8 @@ func _set_map(map: int) -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _start_now() -> void:
 	_server_call(func(peer: int) -> String:
+		if watch.has(peer):
+			return WATCHING
 		# PvP is played against other players: no raids alone (owner, 2026-11-06).
 		if accounts != null and accounts.signed_in(peer):
 			return "PvP raids start from the queue, with other players."
@@ -911,7 +926,7 @@ func _shot(from: Vector3, dirs: PackedVector3Array, weapon: String, view_time: f
 	var quiet := ItemDB.has_suppressor(gun)
 	world.shot_noise(from, noise_end, noise, me[0])
 	# Everyone else in the raid hears it (0.15.28, owner: other players' shots were silent).
-	for other in _raid_peers(matchmaker.players[peer]["raid"]):
+	for other in _raid_ears(matchmaker.players[peer]["raid"]):
 		if other != peer and _peer_open(other):
 			_player_fired.rpc_id(other, peer, from, noise_end, weapon, quiet)
 	for key: Variant in targets:
@@ -954,7 +969,7 @@ func _gun_parts(weapon: String, parts: Dictionary) -> void:
 					and (data.get("fits", [weapon]) as Array).has(weapon):   # (no "fits": it fits every gun, ItemDB)
 				clean[slot] = part
 	_fitted[peer] = [weapon, clean]
-	for other in _raid_peers(matchmaker.players[peer]["raid"]):
+	for other in _raid_ears(matchmaker.players[peer]["raid"]):
 		if other != peer and _peer_open(other):
 			_player_parts.rpc_id(other, peer, weapon, clean)
 
@@ -982,7 +997,7 @@ func _gear(worn: Array) -> void:
 		if ItemDB.ITEMS.has(id) and ItemDB.kind(id) == ["armor", "helmet", "backpack"][i]:
 			clean[i] = id
 	_worn[peer] = clean
-	for other in _raid_peers(matchmaker.players[peer]["raid"]):
+	for other in _raid_ears(matchmaker.players[peer]["raid"]):
 		if other != peer and _peer_open(other):
 			_player_gear.rpc_id(other, peer, clean)
 
@@ -998,7 +1013,7 @@ func _player_gear(peer: int, worn: Array) -> void:
 ## An AI PMC (0.36.2) is named instead: `bot_killer` killed them, or the victim was the bot `bot_victim` (victim 0).
 func _tell_kill_feed(raid_id: int, killer: int, victim: int, bot_killer := "", bot_victim := "") -> void:
 	var raid: Dictionary = matchmaker.raids.get(raid_id, {})
-	for peer in _raid_peers(raid_id):
+	for peer in _raid_ears(raid_id):
 		var killer_name: String = _name_for(raid, peer, killer) if matchmaker.players.has(killer) else bot_killer
 		var victim_name: String = bot_victim if bot_victim != "" else (_name_for(raid, peer, victim) if matchmaker.players.has(victim) else "PMC")
 		_kill_feed_line.rpc_id(peer, killer_name, victim_name, peer == killer, peer == victim)
@@ -1008,7 +1023,7 @@ func _tell_kill_feed(raid_id: int, killer: int, victim: int, bot_killer := "", b
 ## anyone else (names are written by players: showing them to strangers would need reports and blocks, docs/STORE_RULES.md).
 func _name_for(raid: Dictionary, viewer: int, peer: int) -> String:
 	var teams: Dictionary = raid.get("teams", {})
-	if peer == viewer or (teams.has(peer) and teams.get(viewer) == teams[peer]):
+	if peer == viewer or watch.has(viewer) or (teams.has(peer) and teams.get(viewer) == teams[peer]):
 		return matchmaker.players[peer]["name"]
 	return String((raid.get("signs", {}) as Dictionary).get(peer, "PMC"))
 
@@ -1225,7 +1240,7 @@ func _grenade(from: Vector3, vel: Vector3) -> void:
 				world.note_player_hit(ai, peer)
 			elif victim != peer:
 				_last_attacker[victim] = [peer, _now()])
-	for other in _raid_peers(matchmaker.players[peer]["raid"]):
+	for other in _raid_ears(matchmaker.players[peer]["raid"]):
 		if other != peer:
 			_grenade_seen.rpc_id(other, from, vel)
 
@@ -1650,6 +1665,8 @@ func _send_roster(id: int, back: int, fresh := false) -> void:
 				_player_parts.rpc_id(peer, other, _fitted[other][0], _fitted[other][1])
 			if other != peer and _worn.has(other) and (peer == back or other == back):
 				_player_gear.rpc_id(peer, other, _worn[other])
+	for peer: int in watch.peers_of(id):
+		watch.roster(peer)
 
 
 ## Server: everything a game that was closed needs to carry on where it was (0.40.63), just before its raid starts.
@@ -1705,6 +1722,7 @@ func _drop(peer: int) -> void:
 	_not_back.erase(peer)
 	_reviving.erase(peer)
 	_kicked.erase(peer)
+	watch.stop(peer, false)
 	if ring != null:
 		ring.leaving.erase(peer)
 	_fix_sent.erase(peer)
@@ -1752,6 +1770,11 @@ func _raid_peers(id: int) -> Array:
 	return matchmaker.raids[id]["players"].filter(_peer_open)
 
 
+## Everyone who hears what happens in a raid: its players, and whoever watches it (NetWatch).
+func _raid_ears(id: int) -> Array:
+	return _raid_peers(id) + watch.peers_of(id)
+
+
 ## False for a player who is disconnecting (sending to them would only log errors until they're gone).
 func _peer_open(peer: int) -> bool:
 	var ws := multiplayer.multiplayer_peer as WebSocketMultiplayerPeer
@@ -1789,37 +1812,37 @@ func _send_raid_start(id: int) -> void:
 		elif _peer_open(peer):
 			_bashed.rpc_id(peer, amount, from, shove, block))
 	world.ai_grenade.connect(func(from: Vector3, vel: Vector3) -> void:
-		for peer in _raid_peers(id):
+		for peer in _raid_ears(id):
 			_grenade_seen.rpc_id(peer, from, vel))
 	world.enemy_event.connect(func(enemy: int, kind: String, pos: Vector3) -> void:
-		for peer in _raid_peers(id):
+		for peer in _raid_ears(id):
 			_enemy_event.rpc_id(peer, enemy, kind, pos))
 	world.bot_killed_by_ai.connect(func(bot: String, killer: String, by_player: int) -> void:
 		_bot_killed_by_ai(id, bot, killer, by_player))
 	world.bag_spawned.connect(func(bag: String, pos: Vector3, yaw: float, title: String, search: float) -> void:
-		for peer in _raid_peers(id):
+		for peer in _raid_ears(id):
 			_bag.rpc_id(peer, bag, pos, yaw, title, search))
 	world.ground_item.connect(func(item: String, pos: Vector3, yaw: float, data: Array, by: int) -> void:
-		for peer in _raid_peers(id):
+		for peer in _raid_ears(id):
 			if peer != by:   # (they did it: their game shows it already)
 				_ground_item.rpc_id(peer, item, pos, yaw, data))
 	world.bag_removed.connect(func(bag: String) -> void:
-		for peer in _raid_peers(id):
+		for peer in _raid_ears(id):
 			_bag_gone.rpc_id(peer, bag))
 	world.door_opened.connect(func(door: String) -> void:
-		for peer in _raid_peers(id):
+		for peer in _raid_ears(id):
 			_door_open.rpc_id(peer, door))
 	world.switch_thrown.connect(func(switch: String) -> void:
-		for peer in _raid_peers(id):
+		for peer in _raid_ears(id):
 			_switch_on.rpc_id(peer, switch))
 	world.window_broken.connect(func(pane: int) -> void:
-		for peer in _raid_peers(id):
+		for peer in _raid_ears(id):
 			_window_broke.rpc_id(peer, pane))
 	world.door_changed.connect(func(door: String, state: int) -> void:
-		for peer in _raid_peers(id):
+		for peer in _raid_ears(id):
 			_door_state.rpc_id(peer, door, state))
 	world.lid_moved.connect(func(box: String, open: bool) -> void:
-		for peer in _raid_peers(id):
+		for peer in _raid_ears(id):
 			_lid_moved.rpc_id(peer, box, open))
 	var real_names := raid["players"].map(func(peer: int) -> String: return matchmaker.players[peer]["name"]) as Array
 	# Strangers never see each other's names (_names_for): each player gets a call sign from the game's own list too.
@@ -1898,7 +1921,7 @@ func _stood_still(since := INF) -> bool:
 ## Server: whether `peer` gets this round of updates (BEHIND).
 func _update_due(peer: int, now: float) -> bool:
 	var every := 0.0
-	if not _player_states.has(peer):
+	if not _player_states.has(peer) and not watch.is_ready(peer):
 		every = LOADING_EVERY if now - float(_first_sent.get_or_add(peer, now)) > LOADING_LONG else 0.0
 	elif float(_seen.get(peer, 0.0)) > 0.0 and now - float(_seen[peer]) > BEHIND:
 		every = BEHIND_EVERY
@@ -1961,6 +1984,7 @@ func _process(delta: float) -> void:
 			for peer in _worlds[id].history.keys():
 				if not matchmaker.raids[id]["players"].has(peer):
 					_worlds[id].forget(peer)
+	watch.tick()
 	_stats_left -= delta
 	if _stats_left <= 0.0:
 		_stats_left = STATS_EVERY
@@ -2003,7 +2027,7 @@ func _process(delta: float) -> void:
 		var enemy_list := pack_enemies(_worlds[id].enemy_states() if _worlds.has(id) else [])
 		if _worlds.has(id):
 			_worlds[id].record_enemies(now)
-		for peer in matchmaker.raids[id]["players"]:
+		for peer in matchmaker.raids[id]["players"] + watch.peers_of(id):
 			if _peer_open(peer) and _update_due(peer, now):
 				_states.rpc_id(peer, shown, times, now, enemy_list)
 
@@ -2106,6 +2130,7 @@ func _disconnect() -> void:
 		return   # (on the way to another server: we stay who we are)
 	_ticket = ""
 	account_name = ""
+	can_spectate = false
 	wallet = {}
 	if _rejoin_until <= 0.0:
 		issued_kit = {}   # (kept while getting back into the raid: it's still what we went in with)
@@ -2154,8 +2179,11 @@ func start_now() -> void:
 ## Back in the hideout after a raid: tell the server (we stay online, in the same party).
 func leave_raid() -> void:
 	_rejoin_until = 0.0
-	if in_online_raid():
+	if spectating and is_client():
+		_spectate.rpc_id(1, "stop", 0, 0)
+	elif in_online_raid():
 		_leave_raid.rpc_id(1)
+	spectating = false
 	in_raid = false
 	raid_return = {}
 	states.clear()
@@ -2423,7 +2451,7 @@ func _on_server_disconnected() -> void:
 		_move_failed()
 		return
 	var was_online := mode == Mode.CLIENT
-	if in_online_raid() and signed_in() and _token != "":
+	if in_online_raid() and signed_in() and _token != "" and not spectating:
 		# PvP: the server keeps our place for RECONNECT_TIME; keep trying to get back in (a little less, to be safe).
 		_rejoin_until = _now() + RECONNECT_TIME - 10.0
 		_rejoin_next = _now() + 1.0
@@ -2617,6 +2645,7 @@ func _account_result(action: String, ok: bool, data: Dictionary) -> void:
 		account_name = data["username"]
 		VisitSteps.reach(VisitSteps.SIGNED_IN)
 		online_profile = data["profile"]
+		can_spectate = data.get("spectator") == true
 		if data.get("token") is String:
 			_token = data["token"]
 		if action == "resume" and data.get("rejoin") != true:
@@ -2628,6 +2657,7 @@ func _account_result(action: String, ok: bool, data: Dictionary) -> void:
 		account_name = data["renamed"]
 	elif action in ["sign_out", "delete", "signed_out"]:
 		account_name = ""
+		can_spectate = false
 		online_profile = {}
 		wallet = {}
 		wallet_tester = false
@@ -2817,15 +2847,21 @@ func _queue_status(waiting: int, countdown: float, ahead := -1) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _raid_start(seed_value: int, time_left: float, raid_names: Dictionary, team: Array[int], spawn: Array,
 		raid_looks := {}, map := 0) -> void:
+	spectating = false
+	raid_spawn = spawn
+	teammates = team
+	_enter_raid(seed_value, time_left, raid_names, raid_looks, map)
+
+
+## Client: the raid we're about to load, ours or one we only watch.
+func _enter_raid(seed_value: int, time_left: float, raid_names: Dictionary, raid_looks: Dictionary, map: int) -> void:
 	in_raid = true
 	raid_map = map
 	looks = raid_looks
-	raid_spawn = spawn
 	queued = false
 	raid_seed = seed_value
 	raid_time_left = time_left
 	names = raid_names
-	teammates = team
 	states.clear()
 	states_time = 0.0
 	ping_ms = -1
@@ -2836,6 +2872,68 @@ func _raid_start(seed_value: int, time_left: float, raid_names: Dictionary, team
 	_sent_gear = []
 	_sent_parts = ""
 	raid_started.emit()
+
+
+# --- The dev spectator (NetWatch: only accounts the server knows as one) ---------------------
+
+## Asks the server for the raids going on (`spectate_list`), or to watch one of them.
+func ask_raids() -> void:
+	if is_client() and can_spectate:
+		_spectate.rpc_id(1, "list", 0, 0)
+
+
+func watch_raid(seat: int, raid: int) -> void:
+	if is_client() and can_spectate and not in_raid:
+		_spectate.rpc_id(1, "watch", seat, raid)
+
+
+## The raid we watch is loaded: the server sends what has happened in it, and everything from now on.
+func watch_ready() -> void:
+	if spectating and in_online_raid():
+		_spectate.rpc_id(1, "ready", 0, 0)
+
+
+## Which update we have, as players say with their state (BEHIND).
+func send_watch_seen() -> void:
+	if spectating and in_online_raid():
+		_watch_seen.rpc_id(1, states_time)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _spectate(what: String, seat: int, raid: int) -> void:
+	var peer := _sender("spectate")
+	if peer != 0:
+		watch.handle(peer, what, seat, raid)
+
+
+@rpc("any_peer", "call_remote", "unreliable_ordered")
+func _watch_seen(seen: float) -> void:
+	var peer := _sender("state")
+	if peer != 0 and watch.has(peer) and is_finite(seen):
+		_seen[peer] = seen
+
+
+@rpc("authority", "call_remote", "reliable")
+func _spectate_list(raids: Array) -> void:
+	spectate_list.emit(raids)
+
+
+## Client: the server lets us watch this raid: load it as any other, with no one of ours in it (RaidCamera).
+@rpc("authority", "call_remote", "reliable")
+func _watch_start(seed_value: int, time_left: float, raid_names: Dictionary, raid_looks: Dictionary, map: int) -> void:
+	spectating = true
+	raid_spawn = []
+	teammates = []
+	_enter_raid(seed_value, time_left, raid_names, raid_looks, map)
+
+
+## Client: everyone has left the raid we watch. (`spectating` stays until we're in the hideout: a raid scene still loading
+## must not turn into one we play.)
+@rpc("authority", "call_remote", "reliable")
+func _watch_over() -> void:
+	in_raid = false
+	states.clear()
+	watch_ended.emit()
 
 
 ## Client: back in our raid after a dropped connection (the server kept our place): carry on where we are.

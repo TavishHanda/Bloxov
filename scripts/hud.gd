@@ -92,6 +92,12 @@ var _shown_update_gap := 0
 
 func _ready() -> void:
 	UISounds.hook_buttons(get_tree())
+	if Network.main.spectating:   # (a raid we only watch: RaidCamera has the screen)
+		visible = false
+		set_process(false)
+		set_process_input(false)
+		set_process_unhandled_input(false)
+		return
 	var version := "v%s" % ProjectSettings.get_setting("application/config/version", "?")
 	menu_version.text = version
 	corner_version.text = version

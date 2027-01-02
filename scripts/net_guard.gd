@@ -38,6 +38,7 @@ const RATES := {
 	"hideout_act": [15.0, 30.0],   # (range shots and bag punches seen by party mates, 0.39.0)
 	"account": [0.5, 4.0],
 	"save": [3.0, 10.0],
+	"spectate": [2.0, 8.0],   # (the dev spectator: the raid list, watching one)
 }
 
 ## Strike points: each fades at STRIKE_FADE a second; KICK_AT kicks.

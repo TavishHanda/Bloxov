@@ -21,3 +21,5 @@ Moved out of `CLAUDE.md` on 2026-11-13. Read before adding or changing any contr
 - **Pings** (`scripts/ping_hud.gd`, its header has the rules): the `ping` action, middle mouse / PING on touch (shown
   only with a teammate in the raid). Marks go through the server to teammates only (`Network.send_mark`). Two rules
   to keep: an enemy's mark never follows them, and a press never tells an empty bush from one with someone in it.
+- **The dev spectator** (`scripts/raid_camera.gd`) reuses the raid's actions for its camera (its header has the list) and adds
+  none of its own. No touch buttons on purpose: only the owner's account has it, for recording on a computer.

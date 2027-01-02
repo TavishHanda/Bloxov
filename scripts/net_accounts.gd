@@ -204,7 +204,8 @@ func handle(peer: int, action: String, fields: Dictionary) -> void:
 			by_account[back["account_id"]] = peer
 			back["display_name"] = _name(peer)
 			var answer := {"username": back["username"], "token": reply["token"], "profile": back["profile"],
-				"rejoin": true, "fresh": fresh, "steam_linked": reply.get("steam_linked") == true}
+				"rejoin": true, "fresh": fresh, "steam_linked": reply.get("steam_linked") == true,
+				"spectator": back.get("spectator") == true}
 			if fresh:   # (the raid it loads next is played with this profile's character)
 				_answer(peer, action, answer)
 				net.rejoin(other, peer, true)
@@ -221,7 +222,7 @@ func handle(peer: int, action: String, fields: Dictionary) -> void:
 		net.recheck_look(peer)
 		_load_wallet(peer)
 		_answer(peer, action, {"username": back["username"], "token": reply["token"], "profile": back["profile"],
-			"steam_linked": reply.get("steam_linked") == true, "gave_up": true})
+			"steam_linked": reply.get("steam_linked") == true, "spectator": back.get("spectator") == true, "gave_up": true})
 		return
 	if other != 0 and other != peer:
 		if not take_over:
@@ -237,7 +238,7 @@ func handle(peer: int, action: String, fields: Dictionary) -> void:
 	_load_wallet(peer)
 	var record: Dictionary = by_peer[peer]
 	var out := {"username": reply["username"], "token": reply["token"], "profile": record["profile"],
-		"steam_linked": reply.get("steam_linked") == true}
+		"steam_linked": reply.get("steam_linked") == true, "spectator": record["spectator"]}
 	if reply.has("recovery_code"):
 		out["recovery_code"] = reply["recovery_code"]
 	_answer(peer, action, out)
@@ -261,7 +262,8 @@ func _bind(peer: int, reply: Dictionary) -> void:
 		"revision": int(reply.get("revision", 1)), "raid": {"state": IDLE, "id": null, "snapshot": null},
 		"results": [], "busy": false, "dirty": false, "kit": {}, "final": null, "extracted": false,
 		"ending": "", "until": 0.0, "carried": null, "display_name": _name(peer), "kills": [],
-		"wallet": WalletRules.clean({}), "wallet_ready": false, "wallet_busy": false, "pass_xp_due": 0}
+		"wallet": WalletRules.clean({}), "wallet_ready": false, "wallet_busy": false, "pass_xp_due": 0,
+		"spectator": reply.get("spectator") == true}   # (may watch raids: NetWatch)
 	by_peer[peer] = record
 	by_account[record["account_id"]] = peer
 	net._log("%s signed in (peer %d)" % [record["username"], peer])

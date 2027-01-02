@@ -88,7 +88,7 @@ func _signed_in(account: Dictionary) -> Dictionary:
 	var profile: Dictionary = profiles[account["id"]]
 	return {"account_id": account["id"], "username": account["username"], "display_name": account["display_name"],
 		"token": token, "profile": profile["data"], "revision": profile["revision"], "raid": profile["raid"],
-		"steam_linked": steam_ids.values().has(account["id"])}
+		"steam_linked": steam_ids.values().has(account["id"]), "spectator": account.get("spectator", false)}
 
 
 func _login(body: Dictionary) -> Dictionary:

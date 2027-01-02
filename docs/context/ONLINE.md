@@ -121,7 +121,17 @@ shipped builds follow within one launch. Keep the old server up a few days for p
 those alone says "Connection problem..." and is NOT counted toward auto-bans (`Network.kick(..., false)`). Any other
 strike kind (item, bad_data) marks a clear cheat: "removed for cheating" message, counts (2 a day = ban). Ban messages
 carry `NetGuard.APPEAL_TEXT` (contact@bloxov.com, the same address as the privacy page).
-Admin tool: `node server/src/admin.js ban|unban|export|delete <username>`; `delete` = in-app deletion (grace period).
+Admin tool: `node server/src/admin.js ban|unban|export|delete|spectator <username>`; `delete` = in-app deletion (grace period).
+
+## The dev spectator (after 0.44.0)
+The owner films the playtesters' raids with it. `NetWatch` (server, `scripts/net_watch.gd`) and `RaidCamera` (the screen).
+- **Who may:** `accounts.spectator` in the database, set only with `admin.js spectator <username> [off]` on the server's own
+  machine. No route, no setting and no message can set it, and the server reads it again for every request. It sees through
+  walls in PvP, so never give it to a player, and never write in the repo which account has it.
+- **Not in the raid:** a watcher's `players[peer]["raid"]` stays 0, so every raid message from them is refused, and they have
+  no proxy the AI or a shot could find. They only hear: anything the server tells a whole raid goes to `_raid_ears(id)`
+  (players + watchers), never to a list of players of your own making, or the spectator misses it.
+- Their client sets `Network.spectating`; the raid scene then makes a RaidCamera instead of the HUD and the player's own things.
 
 ## Save versions (0.40.16)
 `Profile.VERSION` / `OnlineProfile.VERSION` change only with a migration step added (rule in profile.gd's header);
