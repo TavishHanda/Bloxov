@@ -20,6 +20,10 @@ const HOLD_TURN := Vector3(0.4, 0.05, -0.1)
 const ITEMS := {"grenade": "item_grenade", "energy_drink": "item_can", "painkillers": "item_pills", "bandage": "item_bandage",
 	"medkit": "item_medkit", "trauma_kit": "item_trauma_kit"}
 const THROW_TIME := 0.32
+## How far above the left forearm the right hand winds the bandage on.
+const WIND_HEIGHT := 0.165
+## ...with its elbow out to the right, so that arm comes in from the side and never lies across the left one.
+const WIND_ELBOW := Vector3(0.52, -0.26, -0.2)
 ## Fists hold tall things low down, so more of them shows above the hand.
 const RAISED := {"item_can": 0.04, "item_grenade": 0.02, "item_pills": 0.015}
 
@@ -277,16 +281,20 @@ func _bandage(t: float, low: Vector3) -> void:
 		_wrap.visible = true
 		_wrap.scale = Vector3(1, 1, length)
 		_wrap.position = Vector3(0, 0, -0.01 - length * 0.5)
-	# Round and round the wrist and forearm (three turns).
+	# The right hand winds it on in three turns, looping OVER the forearm: it stays above it the whole way, because
+	# going right round took the hand and its arm through the left arm (0.43.17, playtest).
 	var around := arm.transform * Vector3(0, 0, -0.03 - 0.12 * wraps)
 	var spin := wraps * TAU * 3.0
-	var roll_at := around + arm.basis * Vector3(sin(spin) * 0.075, cos(spin) * 0.075, 0.0)
+	var along := -arm.basis.z   # (the left forearm, wrist to elbow; `up` and `side` are square to it)
+	var up := Vector3.UP.slide(along).normalized()
+	var side := along.cross(up)
+	var roll_at := around + up * (WIND_HEIGHT + cos(spin) * 0.02) + side * sin(spin) * 0.04
 	if t < 0.15:
-		roll_at = (HOLD + low).lerp(around + arm.basis * Vector3(0, 0.075, 0), t / 0.15)
+		roll_at = (HOLD + low).lerp(around + up * (WIND_HEIGHT + 0.02), _ease(t / 0.15))
 	elif t > 0.85:
 		roll_at = roll_at.lerp(HOLD + Vector3(0.05, -0.4, 0.1), (t - 0.85) / 0.15)
-	var right := Transform3D(arm.basis * Basis.from_euler(Vector3(0.0, 0.0, -spin)) * Basis.from_euler(Vector3(1.57, 0.0, 0.0)), roll_at)
-	place(_hands, "grab_R", right, ELBOW_R)
+	var right := grip_at(roll_at, Vector3(0.25 + sin(spin) * 0.25, 0.35, -0.15 + cos(spin) * 0.15))
+	place(_hands, "grab_R", right, WIND_ELBOW + low)
 	if t < 0.88:
 		place(_hands, "item_bandage", right)
 

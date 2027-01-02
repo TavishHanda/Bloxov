@@ -94,6 +94,8 @@ var _info_detail: Label
 var _info_desc: Label
 ## A gun's stat bars under its details (0.15.12).
 var _stat_bars: GunStatBars
+## The card beside a gun you point at, showing its attachments (0.43.17).
+var parts_card: GunPartsCard
 ## The gun you last pointed at: what the attachments you point at next are shown on (0.43.0).
 var _last_gun: ItemStack = null
 ## The gun an attachment just went on or came off: what that changed stays up this long (ms), though the mouse is still
@@ -135,6 +137,9 @@ func _init(owner_player: Player, owner_inventory: Inventory = null) -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build()
+	parts_card = GunPartsCard.new()
+	parts_card.out_of_the_way = func() -> bool: return drag_stack != null or _menu.visible
+	add_child(parts_card)
 
 
 func _ready() -> void:
