@@ -1,8 +1,8 @@
 class_name GameMenu
 extends CanvasLayer
 ## The hideout's Escape menu (owner, 2026-12-26: "a typical game sends you to that screen, like options, quit the game,
-## etc.", it used to open the stash): RESUME, OPTIONS, MAIN MENU, QUIT GAME. The stash and traders stay on the inventory
-## key. A raid has its own (the HUD's pause menu). A browser has no main screen and can't close itself: RESUME and OPTIONS.
+## etc.", it used to open the stash): RESUME, OPTIONS, DISCORD, MAIN MENU, QUIT GAME. The stash and traders stay on the inventory
+## key. A raid has its own (the HUD's pause menu). A browser has no main screen and can't close itself: RESUME, OPTIONS and DISCORD.
 ## The hideout goes on behind it. HideoutWorld opens it and does what its buttons ask.
 
 signal resumed
@@ -12,6 +12,7 @@ signal quit_asked
 signal replay_asked
 
 var _main: PanelContainer
+var _discord: Button
 var _options: PanelContainer
 var _options_scroll: ScrollContainer
 
@@ -35,6 +36,7 @@ func _ready() -> void:
 	box.add_child(title)
 	_button(box, "Resume", "RESUME", resumed.emit, HudStyle.HAZARD)
 	_button(box, "Options", "OPTIONS", open_options)
+	_discord = _button(box, "Discord", "DISCORD", Community.open_discord)
 	if not OS.has_feature("web"):
 		_button(box, "MainMenu", "MAIN MENU", title_asked.emit)
 		if not OS.has_feature("mobile"):   # (phones close apps themselves)
@@ -57,6 +59,7 @@ func _ready() -> void:
 
 func open() -> void:
 	close_options()
+	_discord.visible = Community.shown()
 	visible = true
 
 
