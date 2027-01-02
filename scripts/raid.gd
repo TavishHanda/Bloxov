@@ -38,7 +38,7 @@ func _ready() -> void:
 	# Online, the server runs the clock (you may join a raid that's already going).
 	time_left = Network.main.raid_time_left if Network.main.in_online_raid() else raid_time
 	player.health.died.connect(_on_player_died)
-	Quests.raid_started()
+	Quests.raid_started(RaidMap.map_index())
 	if RaidMap.training:   # (nothing in the practice raid counts or is saved: Training)
 		_start_training()
 		return

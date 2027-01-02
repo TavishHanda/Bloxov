@@ -77,6 +77,7 @@ C = {name: i for i, (name, _) in enumerate(COLOURS)}
 GROUND_COLOURS = ("paving", "path", "asphalt", "lawn")   # (art pass) flat paint in these is drawn by the ground's shader
 
 boxes = []          # (cx, cy, cz, sx, sy, sz, yaw, pitch, colour, flag) in Godot metres
+key_doors = []      # (0.43.20) locked doors (KeyDoor): (name, x, y, z, yaw, key, place, width); you walk up from its -z side
 loot = []           # (name, kind, x, y, z, yaw, table, place, look)
 prop_boxes = []     # (park round 2) furniture that stops players only: Godot x, y, z, size x, y, z, yaw (BoxMap prop_boxes)
 ladders = []        # (x, y, z, yaw, height, place)
@@ -1685,20 +1686,47 @@ def staff_tunnel():
         ("u", 70, 172.0, 2.8, t, 2.6), ("u", 64, 165.0, 2.2, t, 2.4), ("v", 170, 55.0, 2.2, t, 2.4),
         ("u", 50, 162.0, 2.2, t, 2.4), ("v", 152, 36.0, 3.0, t, 2.6), ("u", 42, 134.0, 3.2, t, 2.6),
         ("u", 58, 134.0, 3.2, b, 2.8),
+        ("v", 168, 104.0, 2.4, b, 2.45),     # the Count Room's vault door
     ], wells=[(103.5, 111.5, 130.2, 132.8, False), (176, 184, 75, 89, True)],
         skip=[("v", 160, 156, 160)])      # (the Hub's stairs have their own wall and door)
     dig({
         "low_way": (b, 3.2, [(144, 62, 148, 80), (132, 58, 148, 62)], "works_passage"),
         "pumps": (b, 3.2, [(148, 62, 160, 77)], "works_hall"),
     }, [("v", 148, 71.0, 2.6, b, 2.5), ("v", 148, 64.0, 2.2, b, 2.5)], skip=[("u", 80, 144, 148), ("u", 58, 132, 136)])
+    dig({"count": (b, 3.2, [(168, 100, 176, 108)], "works_staff")}, [], skip=[("v", 168, 100, 108)])
     with grouped("staff_tunnel", 9001):
         # up to the exit hall
         ramp((134.0, t, 45.0), (134.0, b, 57.0), 3.7)
         box(132, b, 42, 136, t, 45.0, "concrete", kind="landing")
         _works_hall(t, b)
         _works_rooms(t, b)
+        _count_room(b)
     x, z = G(130, 30)
     extracts.append(("StaffTunnel", "STAFF TUNNEL", x, t, z))
+
+
+def _count_room(b):
+    """The Count Room (0.43.20, owner picked it 2027-01-02: "give the park a key in the works"): where the park's takings
+    were counted, behind a round vault door off the machine hall's floor, in Volt's troops' part. Two safes and a case."""
+    x, z = G(168, 104)
+    key_doors.append(("CountRoomDoor", x, b, z, 90.0, "count_room_key", "CountRoom", 2.4))
+    wloot("CountRoom", "safe", "E", 176, 103.3, "safe", y=b)
+    wloot("CountRoom", "safe", "E", 176, 104.7, "safe", y=b)
+    wloot("CountRoom", "crate", "N", 100, 173.4, "hard_case", y=b)
+    for v0, v1, y0 in ((100.15, 102.8, b), (105.2, 107.85, b), (102.8, 105.2, b + 2.45)):      # (tiles on the hall's long wall)
+        box(168.15, y0, v0, 168.2, b + 3.2, v1, "concrete", kind="wall")
+    # the counting tables (a way between them and the walls all round), what was being counted still on them
+    for v in (102.6, 105.4):
+        furn("fu_prep", 172.0, v, 2.4, 0.8, 1.0, 0.0 if v > 104 else 180.0, y=b)
+        for u in (171.3, 172.7):
+            furn("fu_register", u, v, 0.4, 0.35, 0.3, 0.0 if v > 104 else 180.0, y=b + 1.0, solid=False)
+    wfurn("fu_shelf", "S", 108, 170.0, 1.6, 0.45, 2.0, y=b)
+    wfurn("fu_shelf", "S", 108, 171.6, 1.6, 0.45, 2.0, y=b)
+    for u in (169.4, 169.9, 170.4):
+        wfurn("fu_filing", "N", 100, u, 0.5, 0.6, 1.3, y=b)
+    desk_chair("S", 108, 174.4, y=b)
+    wdeco("fu_clock", "E", 176, 104.0, b + 2.2, 0.4, 0.4)
+    wdeco("fu_notice", "S", 108, 173.9, b + 1.6, 1.0, 0.7)
 
 
 def _works_hall(t, b):
@@ -1738,7 +1766,7 @@ def _works_hall(t, b):
     # switchgear along the west wall under the catwalk, stores under the east one
     for v in (87.0, 95.6, 103.8, 114.4):
         box(126.2, b, v - 1.5, 127.1, b + 2.3, v + 1.5, "metal", kind="works_switchgear")
-    for u, v in ((167.0, 96.0), (167.0, 106.5), (160.6, 95.4), (147.6, 116.4), (133.4, 96.0)):
+    for u, v in ((167.0, 96.0), (160.8, 107.6), (160.6, 95.4), (147.6, 116.4), (133.4, 96.0)):
         box(u - 0.6, b, v - 0.6, u + 0.6, b + 1.2, v + 0.6, "metal", kind="cable_drum")
     for u, v in ((166.9, 100.4), (133.2, 104.4), (159.2, 104.6), (149.2, 97.0)):
         box(u - 0.7, b, v - 0.7, u + 0.7, b + 1.4, v + 0.7, "wood", kind="crate")
@@ -3934,7 +3962,7 @@ def spawner_meta():
     raiders = AI_RAIDER_TOTAL
     looks = ", ".join(f'"{k}": "{v}"' for k, v in AI_LOOKS.items())
     return (f'metadata/spawner = {{"zones": [{zones}], "roamers": {AI_ROAMERS}, "snipers": {AI_SNIPERS}, '
-            f'"initial_count": 0, "bosses": [{VOLT}], "looks": {{{looks}}}, "max_alive": 32, "shelter": true, '
+            f'"initial_count": 0, "scav_keys": {{"count_room_key": 0.02}}, "bosses": [{VOLT}], "looks": {{{looks}}}, "max_alive": 32, "shelter": true, '
             f'"troops": [{troops}], "indoor_chance": 0.9, "scav_budget": {scavs}, '
             f'"raider_budget": {raiders}, "scav_interval_min": 25.0, "scav_interval_max": 40.0, '
             f'"raider_times": PackedFloat32Array(200, 200, 400, 400, 540), "min_distance_from_player": 40.0}}')
@@ -4347,13 +4375,17 @@ def write_models(owner):
 EXTRACT_ROOM = {"StaffTunnel": 3.2, "Monorail": 3.3}
 
 
+LOCKED_PLACES = {"CountRoom"}   # (loot behind a key door)
+
+
 def write_scene():
     origins, built, drawn = write_models(assign_models())
     shown = sorted(built)
     xs, zs, hs, cells = terrain()
     subs, lake = lake_nodes()
     scenes = {"crate": "res://scenes/loot_crate.tscn", "locker": "res://scenes/loot_locker.tscn",
-              "safe": "res://scenes/loot_safe.tscn", "ladder": "res://scenes/ladder.tscn"}
+              "safe": "res://scenes/loot_safe.tscn", "ladder": "res://scenes/ladder.tscn",
+              "door": "res://scenes/key_door.tscn"}
     out = ["[gd_scene format=3]", "",
            '[ext_resource type="Script" path="res://scripts/box_map.gd" id="1_boxmap"]',
            '[ext_resource type="PackedScene" path="res://scenes/extract_zone.tscn" id="2_extract"]',
@@ -4420,7 +4452,13 @@ def write_scene():
         out += [f'[node name="{name}" parent="Loot" instance=ExtResource("{ids[kind]}")]',
                 f"transform = {xform(x, y, z, yaw)}", f'metadata/place = "{place}"']
         out += ([f'metadata/look = "{look}"'] if look else [])
-        out += ([f'loot_table = "{table}"'] if table != kind else []) + [""]
+        out += [f'loot_table = "{table}"'] if table != kind else []
+        out += (["metadata/locked = true"] if place in LOCKED_PLACES else []) + [""]   # (behind a key door: the AI leave it)
+    out += ['[node name="KeyDoors" type="Node3D" parent="."]', ""]
+    for name, x, y, z, yaw, key, place, width in key_doors:     # (a door leaf filling the doorway, a bit wider than it)
+        out += [f'[node name="{name}" parent="KeyDoors" instance=ExtResource("{ids["door"]}")]',
+                f"transform = {xform(x, y, z, yaw)}", f'key = "{key}"', f"size = Vector3({fmt(width + 0.2)}, 2.5, 0.12)",
+                f'metadata/place = "{place}"', ""]
     out += ['[node name="Extracts" type="Node3D" parent="."]', ""]
     for name, title, x, y, z, *power in extracts:
         out += [f'[node name="{name}" parent="Extracts" instance=ExtResource("2_extract")]',

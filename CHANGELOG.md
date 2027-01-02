@@ -22,6 +22,36 @@ keep the feel and style that we have". They picked each of these by ear from thr
 - `tools/make_steps.py`, `tools/make_step_variants.py` (muffled steps; it had stopped working since 0.40.42, fixed), `tools/make_gun_handling.py` and
   `tools/make_movement.py` make them. The old sounds are in `art_source/sounds/`, the recordings (CC0) in `art_source/sounds/recordings/`. No net version change.
 
+## 0.43.21 (Rook's Leads)
+A playtester (through the owner, 2027-01-02): "it's hard to know about the vault without prior knowledge ... we should make quests or add ways to promote
+finding more hidden places". The owner OK'd the list, and that the keys come with all their uses ("we shouldn't have special keys"). Net version 89.
+
+- **Leads:** 13 one-time quests from Rook, the crew member by the hideout's map. One per map is open at a time, from your first raid, in PvE and PvP.
+  Each one shows a place or a mechanic: Frontlines' bank, vault and bunker; Riptide's switch extracts, lighthouse safe, impound room, the way down to
+  Site Zero and its armory; the Park's Works, monorail power, swimming extract, the top of the Drop Tower and the Count Room. A lead done in a raid opens the next one in that same raid.
+- **Keys:** Case the Bank pays a Bank Vault Key, The Keeper's Safe an Impound Key, Top of the Tower a Count Room Key. The Bunker Key still only comes off Bon,
+  and the Lab Armory Key off Ace and Orbit.
+- **Moved:** Bank Job and Below the Town Hall were Supreme's 4th and 6th jobs and never mentioned a key. They're leads now, with the same pay. Done stays done.
+- **The raid map** shows a "?" ring round where the open lead is. Places you've found keep their name on it for good (VAULT, BUNKER, THE WORKS...).
+- **Where you see them:** a note on the war table, the RECORD page, the pause menu's quest list (this map's only), and Rook tells you when you talk to them.
+  A line in the raid says when you've followed one: "now get out alive".
+- An expedition keeps them: you only find a place once.
+- **The waterfall gets no lead** (owner), just a rumor from Finch.
+- **New tips:** where the key comes from, at a locked door; that a switch opens an extract and sounds the alarm; that you can't shoot in the water.
+- **Fixed:** Below the Town Hall and Pharmacy Run could be done at the Park, whose loot there has the same tags. They count on Frontlines only.
+
+## 0.43.20 (Key rooms)
+A playtester (2027-01-02): "give the park a key in the works", "maybe a key in riptide near labs too?". The owner picked all three parts from a plan with
+the numbers. **Net version 88** (new items, walls and loot: the website and the server change together).
+- **The Count Room** (the park): a new room off the floor of The Works' machine hall, in Volt's troops' part, behind a round vault door. Two safes and a
+  case of cash, gold, watches and rings: about $42k a visit, usually $26k to $60k. **Count Room Key**: 5 uses, sells for $3,500. 5% in the Ticket
+  Office's safe, 5% in the Staff Offices' safe, 2% on the park's scavs.
+- **The Armory** (Riptide): the back half of the security office at the front of Site Zero, behind a steel door. Two lockers and a weapon case of guns,
+  heavy armor, attachments and trauma kits: about $32k, usually $16k to $48k. **Lab Armory Key**: 3 uses, sells for $6,000. 25% each on Ace and Orbit.
+  The way round the east airlock through that office is closed; the west one, through the locker room, stays.
+- **The Impound room** has a second safe: about $28k a visit (was $16k, less than some loot that needs no key).
+- Enemies can't walk into the new rooms and leave their loot alone, as with the other key rooms.
+
 ## 0.43.19 (Church door)
 The owner (2027-01-01), about a dark slab just inside the church: "is it just a glitch". It was the church's front door, one leaf modelled hanging
 open inward, flat and nearly black, in front of the toilets door. It's gone (he picked "Remove it"); the other leaf still lies on the path. The

@@ -365,6 +365,8 @@ var shot_sound: AudioStream = GunSounds.DEFAULT_SHOT
 @export_range(0.0, 1.0) var weapon_drop_chance := 0.0
 ## Always on its body, on top of the rolled loot (Bon, the boss: the bunker key).
 @export var extra_drops := PackedStringArray()
+## Sometimes on its body too: {ItemDB id: chance} (0.43.20, owner: Ace and Orbit, the Lab Armory Key).
+@export var chance_drops := {}
 ## Gear it wears (ItemDB ids, "" = none; 0.14.2, owner): the armor protects its body and the helmet its head the same
 ## way they protect a player, wear down from hits the same way, and end up on its body as they are.
 @export var armor := ""

@@ -71,7 +71,9 @@ const RAID := {
 		"touch": "You have no big gun, and there's one here: {item}. Tap BAG and drag it onto you."},
 	"get_gun_in": {"times": 3, "gap": 60.0, "caps": ["interact"],
 		"text": "You have no big gun, and there's one in there: {item}. Open it again and drag it onto you."},
-	"key": {"text": "Locked doors need the right key. Keys turn up in loot, and the best rooms are behind them."},
+	"key": {"text": "Locked. {where}"},
+	"switch": {"text": "This switch opens an extract. It also sounds an alarm, and everyone near comes to look."},
+	"swim": {"text": "You can't shoot in the water. Ladders are the way back out."},
 	"aim": {"times": 3, "gap": 120.0, "caps": ["aim"],
 		"text": "Hold {aim_low} to aim. Your shots go much straighter.",
 		"touch": "Tap AIM before you shoot. Your shots go much straighter."},
@@ -95,6 +97,15 @@ const RAID := {
 		"text": "{jump} climbs low walls. {crouch} makes you quiet and harder to see.",
 		"touch": "JUMP climbs low walls. CROUCH makes you quiet and harder to see."},
 	"leave": {"text": "You can leave whenever you like. Getting out with a little beats dying with a lot."},
+}
+
+## Where a key turns up, for the tip at its door.
+const KEY_FROM := {
+	"bunker_key": "Bon carries the Bunker Key, up in the town hall.",
+	"bank_vault_key": "Raiders and lockers sometimes hold the Bank Vault Key. Rook's first lead on this map pays one.",
+	"impound_key": "The ship's bridge and the workshops sometimes hold the Impound Key. Rook's lighthouse lead pays one.",
+	"count_room_key": "Safes in the park's offices sometimes hold the Count Room Key. Rook's Drop Tower lead pays one.",
+	"armory_key": "Ace and Orbit sometimes carry the Lab Armory Key.",
 }
 
 ## The hideout's: "at" is where it shows: "walk" (on foot) or one of the menu's screens (Hideout.current_screen, "map").

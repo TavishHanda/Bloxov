@@ -30,7 +30,7 @@ const LINES := {
 		"The better the loot, the longer the walk home.", "Not every fight is yours. Pick the ones that are.",
 		"Good to see you back in one piece."],
 	"roam_b": ["Best seat in the house is by the water.", "Put something on the jukebox, would you?",
-		"It's not much, but it's ours.", "Some nights you almost forget there's a war on.", "The cat sat on me. I live here now."],
+		"Ever listened to those falls on Frontlines? Sounds hollow behind the water.", "It's not much, but it's ours.", "Some nights you almost forget there's a war on.", "The cat sat on me. I live here now."],
 	"boxer": ["Guard up. Always guard up.", "One more round. I said that an hour ago.", "The bag's undefeated. So far.",
 		"Want a go? It doesn't hit back.", "Legs win fights. Know when to use them."],
 	"trader_guns": ["Point it at the floor till you've paid.", "Back again? Good. That means you aimed.",
@@ -44,6 +44,20 @@ const LINES := {
 	"trader_ming": ["Uncle Ming is happy to see you!", "No hurry. Sit, look, enjoy.",
 		"Every box shows its odds. Uncle Ming hides nothing.", "Save some coin for dinner, eh?"],
 }
+
+
+## What they say, in order. Rook starts with the map's open leads (0.43.21), the map you've picked first.
+static func lines(id: String) -> Array:
+	if id != "roam_a":
+		return LINES[id]
+	var out := []
+	for k in RaidMap.MAPS.size():
+		var lead := Quests.current_lead((maxi(RaidMap.map_index(), 0) + k) % RaidMap.MAPS.size())
+		if lead != "":
+			out.append(Quests.LIST[lead]["text"])
+	if out.is_empty():
+		out.append("You've been everywhere I know about. Draw me a new map sometime.")
+	return out + LINES[id]
 
 
 ## The person's name.

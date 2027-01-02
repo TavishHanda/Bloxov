@@ -46,8 +46,12 @@ jobs:
           [ -n "$KEY" ] || { echo "::error::No HEROKU_API_KEY secret."; exit 1; }
           api() { curl -fsS -H "Authorization: Bearer $KEY" -H "Accept: application/vnd.heroku+json; version=3" -H "Content-Type: application/json" "$@"; }
           dynos() { api -X PATCH "https://api.heroku.com/apps/$APP/formation" -d "{\"updates\":[{\"type\":\"worker\",\"quantity\":$1,\"size\":\"eco\"}]}" > /dev/null; }
+          # A "web" copy must never run: it has no page to serve, so Heroku kills it after a minute, again and again
+          # (the first deploy made one from a "start" script in package.json). There's none to stop once that's gone.
+          no_web() { api -X PATCH "https://api.heroku.com/apps/$APP/formation/web" -d '{"quantity":0}' > /dev/null 2>&1 || true; }
           if [ "$ACTION" = off ]; then
             dynos 0
+            no_web
             echo "::notice::The alarm is off. The Eco plan is still charged until you switch it off in Heroku's billing page."
             exit 0
           fi
@@ -56,5 +60,7 @@ jobs:
             | api -X PATCH "https://api.heroku.com/apps/$APP/config-vars" -d @- > /dev/null
           # Only alarm/ goes up, as the root of the app.
           git push --force "https://heroku:$KEY@git.heroku.com/$APP.git" "$(git subtree split --prefix alarm)":refs/heads/main
+          no_web
           dynos 1 || { echo "::error::Heroku wouldn't start it. Switch on the Eco dynos plan in Heroku's billing page, then run this again."; exit 1; }
+          no_web
           echo "::notice::The alarm is on."

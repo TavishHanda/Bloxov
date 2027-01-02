@@ -214,6 +214,7 @@ func _draw() -> void:
 	HudStyle.draw_keycap(self, Rect2(frame.position + Vector2(frame.size.x - 12 - cap_w, 10), Vector2(cap_w, 18)), cap)
 	if mine.is_empty():
 		_draw_surface(rect, to_screen, scale)
+		_draw_leads(rect, world_to_screen, scale)
 	else:
 		_draw_below(mine, rect, to_screen, scale)
 	_draw_markers(rect, mine, world_to_screen)
@@ -253,6 +254,28 @@ func _draw_surface(rect: Rect2, to_screen: Callable, scale: float) -> void:
 		else:
 			var w := HudStyle.text_width(label[0], 8, HudStyle.label_font())
 			HudStyle.draw_label(self, label[0], (at - Vector2(w * 0.5, -3)).round(), HudStyle.INK)
+
+
+## Rook's leads (0.43.21): a "?" ring round where the open one is, and the names of the places you've found.
+func _draw_leads(rect: Rect2, world_to_screen: Callable, scale: float) -> void:
+	for id in Quests.leads_of(Quests.raid_map):
+		if not Profile.quests_done.has(id):
+			continue
+		for spot: Array in Quests.LIST[id]["spots"]:
+			if spot[3] != "":
+				_draw_name(spot[3], world_to_screen.call(Vector2(spot[0], spot[1])) + Vector2(0, 12), HudStyle.HAZARD, rect)
+	var lead := Quests.current_lead(Quests.raid_map)
+	if lead == "":
+		return
+	for spot: Array in Quests.LIST[lead]["spots"]:
+		var at: Vector2 = world_to_screen.call(Vector2(spot[0], spot[1]))
+		var r := maxf(float(spot[2]) * scale, 14.0)
+		draw_circle(at, r, Color(HudStyle.HAZARD, 0.16))
+		draw_arc(at, r, 0.0, TAU, 40, Color.BLACK, 4.0)
+		draw_arc(at, r, 0.0, TAU, 40, HudStyle.HAZARD, 2.0)
+		var w := HudStyle.text_width("?", 30)
+		HudStyle.draw_text(self, "?", (at + Vector2(-w * 0.5, 10)).round(), 30, HudStyle.HAZARD)
+	_draw_name("LEAD: " + String(Quests.LIST[lead]["name"]).to_upper(), Vector2(rect.get_center().x, rect.end.y - 12), HudStyle.HAZARD, rect)
 
 
 ## Underground: the floor plan of the place you're in, its rooms' names and its stairs up.
