@@ -9948,6 +9948,11 @@ func _section_pvp() -> void:
 			c.send_state([pos, 0.0, 0.0, 0.0, 0])
 			await _frames(2)
 			OS.delay_msec(40)
+		# Then until the shooter's screen shows them there: a slow or uneven machine sees others later than the steps above
+		# take (0.43.22: the first shot missed on a busy Windows runner, and every count after it was off).
+		await _until(func() -> bool: return server._player_states[c.multiplayer.get_unique_id()][0].distance_to(pos) < 0.05, 3.0)
+		var there: float = server._now()
+		await _until(func() -> bool: return c1.client_aim_time() > there, 3.0)
 	await stand.call(c2, Vector3(0, 0.1, -10))
 	await stand.call(c1, Vector3(0, 0.1, -4))
 	OS.delay_msec(60)
