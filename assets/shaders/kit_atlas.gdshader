@@ -16,13 +16,45 @@ const float ATLAS_PX = 1024.0;
 const vec2 INSIDE_SCALE = vec2((CELL_PX - 1.0) / ATLAS_PX, (CELL_PX - 1.0) / ATLAS_PX);
 const vec2 INSIDE_OFFSET = vec2(0.5 / ATLAS_PX, 0.5 / ATLAS_PX);
 
+// (0.43.14, the owner's "Golden" look) Set per material, as each map has its own sheet; the hideout's stays at these, which change nothing.
+uniform vec3 indoor = vec3(1.0);        // times the light where the bake sees no sky: lamplit rooms
+uniform float deeper = 1.0;             // how dark the baked corners are (1 = as baked)
+uniform vec4 lamps[3];                  // textures that shine: their cell (x, y in the 16 x 16) and how bright
+uniform float wet = 0.0;                // 1 = floors under the open sky are wet (WET_FROM and up)
+const float WET_FROM = 0.9;              // (just under the quay, which lies at 1 m: at exactly 1 it came out half dry, in dots)
+varying vec3 world;
+varying float up;
+varying flat float lit;
+
+void vertex() {
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	up = (MODEL_MATRIX * vec4(NORMAL, 0.0)).y;
+	vec2 cell = floor(UV2 * 8.0 + 0.5);
+	lit = 0.0;
+	for (int i = 0; i < 3; i++) {
+		if (lamps[i].z > 0.0 && distance(cell, lamps[i].xy) < 0.5) {
+			lit = lamps[i].z;
+		}
+	}
+}
+
 void fragment() {
 	vec2 inside = fract(UV) * INSIDE_SCALE + INSIDE_OFFSET;
 	// Mip level from the unwrapped UV, so there's no seam where the texture wraps round inside its cell.
 	vec4 texel = textureGrad(atlas, UV2 * GRID_TO_ATLAS + inside, dFdx(UV) * INSIDE_SCALE, dFdy(UV) * INSIDE_SCALE);
-	ALBEDO = texel.rgb * COLOR.rgb;
+	float in_room = 1.0 - smoothstep(0.47, 0.7, COLOR.g);   // (the baked sky light: 0.45 = sees none)
+	ALBEDO = texel.rgb * pow(COLOR.rgb, vec3(deeper)) * mix(vec3(1.0), indoor, in_room);
 	ROUGHNESS = 1.0;
 	METALLIC = 0.0;
 	// (0.42.0) Baked lamp glow: warm light on top of the ambient, 1 - alpha of it (0 everywhere a model has no lamps).
-	EMISSION = texel.rgb * vec3(1.0, 0.76, 0.48) * ((1.0 - COLOR.a) * 2.0);
+	EMISSION = texel.rgb * vec3(1.0, 0.76, 0.48) * ((1.0 - COLOR.a) * 2.0) + texel.rgb * lit;
+	// (0.43.14) Wet with rain: darker, with a sheen of the sky at a low angle, most of it in the puddles.
+	if (wet > 0.0) {
+		float w = wet * step(WET_FROM, world.y) * smoothstep(0.7, 0.95, up) * (1.0 - in_room);
+		float puddle = smoothstep(0.35, 0.65, 0.5 + 0.25 * sin(world.x * 0.9 + sin(world.z * 0.7) * 1.7)
+			+ 0.25 * sin(world.z * 1.1 + sin(world.x * 0.5) * 2.1));
+		ALBEDO *= 1.0 - 0.3 * w;
+		ROUGHNESS = mix(1.0, mix(0.5, 0.22, puddle), w);
+		EMISSION += vec3(0.145, 0.228, 0.305) * w * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0) * mix(0.5, 1.5, puddle);
+	}
 }

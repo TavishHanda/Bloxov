@@ -2,9 +2,11 @@
 extends EditorScenePostImport
 ## Import script for the building models (assets/models/buildings/*.glb, set in their .import files by
 ## art_source/scripts/make_building.py): their "kit_atlas" material becomes the shared atlas shader material
-## (assets/materials/kit_atlas.tres), so every building draws all its kit textures with one material.
+## (assets/materials/kit_atlas.tres), so every raid building draws all its kit textures with one material.
 
 const ATLAS_MATERIAL := "res://assets/materials/kit_atlas.tres"
+## The hideout's (0.43.14): the same sheet, without the raids' indoor light.
+const HIDEOUT_MATERIAL := "res://assets/materials/hideout_atlas.tres"
 ## The outdoor kit's earth banks and crater rims (World art 0.17, outdoor step 2) are drawn like the ground.
 const GROUND_MATERIAL := "res://assets/materials/ground.tres"
 ## What sways in the wind (0.28.0: wires, tent canvas, camo nets; make_outdoor.py): the atlas with a wind shader.
@@ -27,7 +29,7 @@ const WHOLE := ["hideout"]
 
 
 func _post_import(scene: Node) -> Object:
-	var material: Material = load(ATLAS_MATERIAL)
+	var material: Material = load(HIDEOUT_MATERIAL if get_source_file().get_file() == "hideout.glb" else ATLAS_MATERIAL)
 	var ground: Material = load(GROUND_MATERIAL) if ResourceLoader.exists(GROUND_MATERIAL) else null
 	var sway: Material = load(SWAY_MATERIAL) if ResourceLoader.exists(SWAY_MATERIAL) else null
 	var riptide: Material = load(RIPTIDE_MATERIAL) if ResourceLoader.exists(RIPTIDE_MATERIAL) else null

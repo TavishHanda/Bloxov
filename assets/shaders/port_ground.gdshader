@@ -32,4 +32,12 @@ void fragment() {
 	}
 	ALBEDO = colour;
 	ROUGHNESS = 1.0;
+	// (0.43.14) Wet with rain: like the buildings' floors, kit_atlas.gdshader; darker, with a sheen of the sky at a low angle, most of it in the puddles.
+	if (world.y > paved_from) {
+		float puddle = smoothstep(0.35, 0.65, 0.5 + 0.25 * sin(world.x * 0.9 + sin(world.z * 0.7) * 1.7)
+			+ 0.25 * sin(world.z * 1.1 + sin(world.x * 0.5) * 2.1));
+		ALBEDO *= 0.7;
+		ROUGHNESS = mix(0.5, 0.22, puddle);
+		EMISSION = vec3(0.145, 0.228, 0.305) *  pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0) * mix(0.5, 1.5, puddle);
+	}
 }

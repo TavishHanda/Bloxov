@@ -6765,6 +6765,16 @@ func _section_settings() -> void:
 	_check(sun.shadow_enabled and is_equal_approx(sun.directional_shadow_max_distance, 60.0) and
 		is_equal_approx(root.scaling_3d_scale, 1.0) and is_equal_approx(FarView.distance(), FarView.FROM),
 		"HIGH graphics: shadows to 60 m, full render scale, far meshes from %d m" % FarView.FROM)
+	# (0.43.14) The raid's glow is off on LOW; the computer version's extras (smooth edges, full models further out) are HIGH only.
+	var raid_env := (main.get_node("WorldEnvironment") as WorldEnvironment).environment
+	var high := [raid_env.glow_enabled, root.msaa_3d, root.mesh_lod_threshold]
+	GameSettings.set_graphics(GameSettings.MEDIUM)
+	var medium := [raid_env.glow_enabled, root.msaa_3d, root.mesh_lod_threshold]
+	GameSettings.set_graphics(GameSettings.LOW)
+	_check(not raid_env.glow_enabled and root.msaa_3d == Viewport.MSAA_DISABLED, "LOW graphics: no glow, no smooth edges")
+	GameSettings.set_graphics(GameSettings.HIGH)
+	_check(high == [true, Viewport.MSAA_4X, GameSettings.EXTRA_LOD_PIXELS] and medium == [true, Viewport.MSAA_DISABLED, GameSettings.LOD_PIXELS[GameSettings.MEDIUM]]
+		and raid_env.glow_enabled, "the computer version's extras come on with HIGH only, the glow with MEDIUM too")
 	var map_was := RaidMap.scene_path
 	RaidMap.scene_path = RaidMap.FRONTLINES
 	GameSettings.shadows_on(sun)
@@ -18747,6 +18757,16 @@ func _section_look() -> void:
 	var sun := main.get_node("Sun") as DirectionalLight3D
 	_check(current != null and world.environment == current.environment and is_equal_approx(sun.light_energy,
 		current.sun_energy), "the raid uses the current look (%s)" % Look.current)
+	# (0.43.14) every map's look gives its own light, uses the whole brightness, and the hideout stays out of the raids' indoor light
+	for file: String in ["sunset", "sunset_park", "storm_blue"]:
+		var look := load("res://assets/looks/%s.tres" % file) as Look
+		var sky := look.environment.sky.sky_material as ShaderMaterial
+		_check(look.glow and look.environment.ambient_light_source == Environment.AMBIENT_SOURCE_SKY and sky != null
+			and sky.shader.code.contains("sky_light(") and sky.get_shader_parameter("light_up") is Color and look.environment.tonemap_white < 2.0,
+			"%s: lit by its sky, glows, and white is white" % file)
+	_check((load("res://assets/materials/hideout_atlas.tres") as ShaderMaterial).get_shader_parameter("indoor") == null
+		and (load("res://assets/materials/kit_atlas.tres") as ShaderMaterial).get_shader_parameter("indoor") is Vector3,
+		"the hideout has its own sheet material, without the raids' indoor light")
 	var classic := load(Look.CLASSIC) as Look
 	_check(classic != null and is_equal_approx(classic.sun_energy, 1.4) and classic.environment.sky != null,
 		"the classic look is still there to put back")
