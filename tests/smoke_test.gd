@@ -9922,6 +9922,10 @@ func _section_pvp() -> void:
 	if world != null:
 		for connection in world.player_hit.get_connections():
 			world.player_hit.disconnect(connection["callable"])
+		# (And out of the line of fire: one that walked in between took the Wasp's bullet, and every count after it was off.)
+		for ai: Node3D in RaidScope.nodes(world.raid, &"enemies"):
+			ai.process_mode = Node.PROCESS_MODE_DISABLED
+			ai.global_position = Vector3(0, -300, 0)
 	await _frames(5)
 	var c1_id: int = c1.multiplayer.get_unique_id()
 	var c2_id: int = c2.multiplayer.get_unique_id()
