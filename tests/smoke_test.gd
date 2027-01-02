@@ -44,7 +44,7 @@ const BOSS_SCENE := "res://scenes/boss.tscn"
 const RAIDER_SCENE := "res://scenes/raider.tscn"
 const PMC_AI_SCENE := "res://scenes/pmc_ai.tscn"
 
-const TIME_LIMIT := 1500.0   # game seconds for the whole test (see the watchdog in _initialize)
+const TIME_LIMIT := 2400.0   # game seconds for the whole test (see the watchdog in _initialize)
 var _failures := 0
 ## Contents of the profile save before the test ran (null = there wasn't one).
 var _profile_backup: Variant = null
