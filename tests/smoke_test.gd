@@ -3858,7 +3858,7 @@ func _section_hideout_world() -> void:
 	# The walkable hideout (0.21.0): the game starts in it; walk to a station, E opens the hideout menu there.
 	# The main screen (0.21.13): the game opens on it; PLAY goes to the walkable hideout.
 	_check(ProjectSettings.get_setting("application/run/main_scene") == "res://scenes/title.tscn", "the game opens on the main screen")
-	# (the Windows CI run carries GodotSteam: start as if the Steam loading screen has been through; it's tested below)
+	# (a PC build opens on its loading screen: start as if that has been through; it's tested below)
 	TitleScreen._loaded_once = true
 	var title: TitleScreen = (load("res://scenes/title.tscn") as PackedScene).instantiate()
 	title.position = Vector3(0, -2000, 0)
@@ -3916,31 +3916,32 @@ func _section_hideout_world() -> void:
 	_check(title.page_open() == "", "and CLOSE closes it")
 	title.queue_free()
 	await process_frame
-	# 0.42.0 (owner: on Steam, "getting ready" is a loading screen you can't do anything on): where there's no GodotSteam,
-	# the test turns it on. Nothing to press until the shaders and the hideout are in, then the cards and PLAY; once a session.
+	# 0.42.0 (owner: "getting ready" is a loading screen you can't do anything on), and every PC build since 2027-01-02,
+	# which also loads the maps there: nothing to press until it's all in, then the cards and PLAY; once a session.
 	TitleScreen._loaded_once = false
-	_check(TitleScreen.loading_wanted() == SteamBuild.in_build(), "the loading screen is for the Steam version only")
-	TitleScreen.always_load = true
-	var steam_title: TitleScreen = (load("res://scenes/title.tscn") as PackedScene).instantiate()
-	steam_title.position = Vector3(0, -2000, 0)
-	root.add_child(steam_title)
+	_check(TitleScreen.loading_wanted(), "a PC build opens on the loading screen")
+	var pc_title: TitleScreen = (load("res://scenes/title.tscn") as PackedScene).instantiate()
+	pc_title.position = Vector3(0, -2000, 0)
+	root.add_child(pc_title)
 	ShaderWarm._done = false   # (as if the shaders were still building)
 	for i in 5:
 		await process_frame
-	steam_title.play_picked()
-	_check(not steam_title.ready_to_play and steam_title._loading != null and not steam_title._play_button.visible
-		and not steam_title._modes.visible and not steam_title._row.visible and steam_title.is_inside_tree(),
-		"the Steam loading screen: only a bar, nothing to press, while it loads")
+	pc_title.play_picked()
+	_check(not pc_title.ready_to_play and pc_title._loading != null and not pc_title._play_button.visible
+		and not pc_title._modes.visible and not pc_title._row.visible and pc_title.is_inside_tree(),
+		"the loading screen: only a bar, nothing to press, while it loads")
 	ShaderWarm._done = true
-	for i in 120:
-		if steam_title.ready_to_play:
-			break
+	var waited := Time.get_ticks_msec()
+	while not pc_title.ready_to_play and Time.get_ticks_msec() - waited < 90000:
 		await process_frame
-	_check(steam_title.ready_to_play and steam_title._loading == null and steam_title._play_button.visible
-		and steam_title._modes.visible == GameSettings.pvp_stash_on() and steam_title._row.visible and ShaderWarm.gentle
+	_check(pc_title.ready_to_play and pc_title._loading == null and pc_title._play_button.visible
+		and pc_title._modes.visible == GameSettings.pvp_stash_on() and pc_title._row.visible and ShaderWarm.gentle
 		and not TitleScreen.loading_wanted(), "once it's in, PvE, PvP and PLAY come up, and it doesn't show again")
-	TitleScreen.always_load = false
-	steam_title.queue_free()
+	var kept: Array = TitleScreen._held.map(func(r: Resource) -> String: return r.resource_path)
+	_check(kept.has(TitleScreen.HIDEOUT) and kept.has(RaidPrep.RAID_SCENE) and RaidMap.MAPS.all(func(m: Array) -> bool: return kept.has(m[1])),
+		"the loading screen loaded the hideout, the raid and every map, and keeps them (%d files)" % kept.size())
+	TitleScreen._held.clear()
+	pc_title.queue_free()
 	await process_frame
 	var world: Node3D = (load("res://scenes/hideout_world.tscn") as PackedScene).instantiate()
 	world.position = Vector3(0, -1000, 0)   # (well away from the raid's test map: same physics world)
