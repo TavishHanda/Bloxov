@@ -19442,19 +19442,23 @@ func _section_draw_calls() -> void:
 		if ResourceLoader.exists(path) and not hashes.has(path) and not look.begins_with("kit_bag"):
 			stale.append(path)
 	_check(stale.is_empty(), "the joined-up loot, door and gun meshes are up to date (else run tools/gen_layered.gd: %s)" % [stale])
-	var gun := HeldGun.scene("ak", "winter").instantiate()
-	var body := gun.get_node("Body") as MeshInstance3D
-	var one: Mesh = joined.get_meta(&"meshes").get(Layered.key(body))
-	_check(one != null and one.get_surface_count() == 1 and body.mesh.get_surface_count() > 1, "a held gun skin's body is one draw call")
-	var many: Array[String] = []   # (the plain guns come with one material each: nothing to join)
+	var many: Array[String] = []   # (the guns and their skins come with one material each: nothing to join)
+	var old_shape: Array[String] = []
 	for id: String in HeldGun.MODELS:
 		var plain := HeldGun.scene(id).instantiate()
-		for piece: MeshInstance3D in plain.find_children("*", "MeshInstance3D", true, false):
-			if piece.mesh.get_surface_count() != 1 or joined.get_meta(&"meshes").has(Layered.key(piece)):
-				many.append("%s %s" % [id, piece.name])
+		for skin: String in [""] + GunSkins.SKINS.get(id, []):
+			var art := HeldGun.scene(id, skin).instantiate()
+			for piece: MeshInstance3D in art.find_children("*", "MeshInstance3D", true, false):
+				if piece.mesh.get_surface_count() != 1 or joined.get_meta(&"meshes").has(Layered.key(piece)):
+					many.append("%s %s %s" % [id, skin, piece.name])
+				# (0.43.15: a skin adds parts to the Body only, so the rest is the plain gun's or the gun changed without it)
+				var own := (plain.get_node(NodePath(piece.name)) as MeshInstance3D).mesh
+				if piece.name != &"Body" and (own.get_faces().size() != piece.mesh.get_faces().size() or not own.get_aabb().is_equal_approx(piece.mesh.get_aabb())):
+					old_shape.append("%s %s %s" % [id, skin, piece.name])
+			art.free()
 		plain.free()
-	_check(many.is_empty(), "every plain gun's parts are one draw call each as they are (not: %s)" % [many])
-	gun.free()
+	_check(many.is_empty(), "every gun's and gun skin's parts are one draw call each as they are (not: %s)" % [many])
+	_check(old_shape.is_empty(), "every gun skin is on today's gun (else run art_source/scripts/gun_kit/skins.py: %s)" % [old_shape])
 
 
 ## Visitor steps (0.41.54): counted once each, names only, and the page's script is in place before Cloudflare's.
