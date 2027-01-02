@@ -90,7 +90,9 @@ store in `server/src/purchases.js`; `Purchases.credit` gives the gems once per p
 - `scripts/gun_skins.gd` has the list and rules; shop ids are `gun:<weapon>/<skin>`. The skin worn is `gun_skins` in the
   characters' state. Others hear of it in the look text, a digit per gun after the character's tag; `Net._set_look`
   takes off what the account doesn't own. `HeldGun.instance(weapon, skin)` gives the model.
-- A new one: `art_source/scripts/make_gun_skins.py`, the END of its gun's list in `GunSkins.SKINS`, `WalletRules.SHOP`,
+- The models (0.43.15) are the guns of `gun_kit/` themselves, painted differently: after changing the Hound, Wasp or Lancer there, re-run
+  `gun_kit/skins.py`, then `tools/gen_layered.gd` and `tools/gen_gun_skin_pictures.gd`, or the skins keep the old gun.
+- A new one: `art_source/scripts/gun_kit/skins.py`, the END of its gun's list in `GunSkins.SKINS`, `WalletRules.SHOP`,
   then `tools/gen_gun_skin_pictures.gd`. New guns go on the end of `GunSkins.ORDER`. All of these need a net version raise.
 - Not done: inventory pictures still show the plain gun. Next guns (owner): Stinger, then Mauler.
 

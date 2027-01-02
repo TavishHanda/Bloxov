@@ -1,29 +1,28 @@
 [gd_scene format=4]
 
-[ext_resource type="Shader" path="res://assets/own_shadow.gdshader" id="1_hkn33"]
-[ext_resource type="Shader" path="res://assets/shaders/blast_glow.gdshader" id="2_k583a"]
-[ext_resource type="Shader" path="res://assets/shaders/bushes.gdshader" id="3_y3rwg"]
-[ext_resource type="Shader" path="res://assets/shaders/crow.gdshader" id="4_k8sqk"]
-[ext_resource type="Shader" path="res://assets/shaders/flag.gdshader" id="5_r57b8"]
-[ext_resource type="Shader" path="res://assets/shaders/grass_tufts.gdshader" id="6_at06h"]
-[ext_resource type="Shader" path="res://assets/shaders/ground.gdshader" id="7_jctcf"]
-[ext_resource type="Shader" path="res://assets/shaders/kit_atlas.gdshader" id="8_870k5"]
-[ext_resource type="Shader" path="res://assets/shaders/kit_sway.gdshader" id="9_lgwji"]
-[ext_resource type="Shader" path="res://assets/shaders/lot.gdshader" id="10_lm3od"]
-[ext_resource type="Shader" path="res://assets/shaders/model_layers.gdshader" id="11_iobks"]
-[ext_resource type="Shader" path="res://assets/shaders/model_layers_two_sided.gdshader" id="12_fuwa7"]
-[ext_resource type="Shader" path="res://assets/shaders/ocean.gdshader" id="13_mrl6o"]
-[ext_resource type="Shader" path="res://assets/shaders/ocean_buoys.gdshader" id="14_qyfjc"]
-[ext_resource type="Shader" path="res://assets/shaders/road.gdshader" id="15_qp432"]
-[ext_resource type="Shader" path="res://assets/shaders/trees.gdshader" id="16_ap8ob"]
-[ext_resource type="Shader" path="res://assets/shaders/water.gdshader" id="17_5cihw"]
-[ext_resource type="Shader" path="res://assets/shaders/waterfall.gdshader" id="18_yn5vn"]
+[ext_resource type="Shader" path="res://assets/own_shadow.gdshader" id="1_iau26"]
+[ext_resource type="Shader" path="res://assets/shaders/blast_glow.gdshader" id="2_hkn33"]
+[ext_resource type="Shader" path="res://assets/shaders/bushes.gdshader" id="3_k583a"]
+[ext_resource type="Shader" path="res://assets/shaders/crow.gdshader" id="4_y3rwg"]
+[ext_resource type="Shader" path="res://assets/shaders/flag.gdshader" id="5_k8sqk"]
+[ext_resource type="Shader" path="res://assets/shaders/ground.gdshader" id="6_r57b8"]
+[ext_resource type="Shader" path="res://assets/shaders/kit_atlas.gdshader" id="7_at06h"]
+[ext_resource type="Shader" path="res://assets/shaders/kit_sway.gdshader" id="8_jctcf"]
+[ext_resource type="Shader" path="res://assets/shaders/lot.gdshader" id="9_870k5"]
+[ext_resource type="Shader" path="res://assets/shaders/model_layers.gdshader" id="10_lgwji"]
+[ext_resource type="Shader" path="res://assets/shaders/model_layers_two_sided.gdshader" id="11_lm3od"]
+[ext_resource type="Shader" path="res://assets/shaders/ocean.gdshader" id="12_iobks"]
+[ext_resource type="Shader" path="res://assets/shaders/ocean_buoys.gdshader" id="13_fuwa7"]
+[ext_resource type="Shader" path="res://assets/shaders/road.gdshader" id="14_mrl6o"]
+[ext_resource type="Shader" path="res://assets/shaders/trees.gdshader" id="15_qyfjc"]
+[ext_resource type="Shader" path="res://assets/shaders/water.gdshader" id="16_qp432"]
+[ext_resource type="Shader" path="res://assets/shaders/waterfall.gdshader" id="17_ap8ob"]
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5luv7"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5cihw"]
 shading_mode = 0
 albedo_color = Color(1, 0.85, 0.35, 1)
 
-[sub_resource type="ArrayMesh" id="ArrayMesh_76lt7"]
+[sub_resource type="ArrayMesh" id="ArrayMesh_yn5vn"]
 _surfaces = [{
 "aabb": AABB(-1, -1, 0, 2, 2, 1e-05),
 "attribute_data": PackedByteArray("/////wAAAAAAAIA/AAAAAAAAgD//////AACAPwAAgD8AAIA/AACAP/////8AAAA/AAAAAAAAAD8AAAAA"),
@@ -34,44 +33,44 @@ _surfaces = [{
 "vertex_data": PackedByteArray("AACAvwAAgL8AAAAAAACAPwAAgL8AAAAAAAAAAAAAgD8AAAAA/3//f////7//f/9/////v/9//3////+/")
 }]
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_sehbp"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5luv7"]
 shading_mode = 0
 albedo_color = Color(0.85, 0.22, 0.06, 1)
 
-[sub_resource type="MultiMesh" id="MultiMesh_cxwqa"]
+[sub_resource type="MultiMesh" id="MultiMesh_76lt7"]
 transform_format = 1
 use_colors = true
 use_custom_data = true
 instance_count = 1
-mesh = SubResource("ArrayMesh_76lt7")
+mesh = SubResource("ArrayMesh_yn5vn")
 buffer = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hebbd"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_sehbp"]
 shading_mode = 0
 albedo_color = Color(1, 0.6, 0.2, 1)
 distance_fade_mode = 2
 distance_fade_min_distance = 0.45
 distance_fade_max_distance = 0.65
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cxwqa"]
+shading_mode = 0
+albedo_color = Color(1, 0.6, 0.2, 1)
+distance_fade_mode = 2
+distance_fade_min_distance = 0.45
+distance_fade_max_distance = 0.65
+
+[sub_resource type="MultiMesh" id="MultiMesh_hebbd"]
+transform_format = 1
+use_colors = true
+use_custom_data = true
+instance_count = 1
+mesh = SubResource("ArrayMesh_yn5vn")
+buffer = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_se7y0"]
-shading_mode = 0
-albedo_color = Color(1, 0.6, 0.2, 1)
-distance_fade_mode = 2
-distance_fade_min_distance = 0.45
-distance_fade_max_distance = 0.65
-
-[sub_resource type="MultiMesh" id="MultiMesh_chwlt"]
-transform_format = 1
-use_colors = true
-use_custom_data = true
-instance_count = 1
-mesh = SubResource("ArrayMesh_76lt7")
-buffer = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_n57lu"]
 albedo_color = Color(0.15, 0.13, 0.1, 1)
 
-[sub_resource type="Image" id="Image_t3p6l"]
+[sub_resource type="Image" id="Image_chwlt"]
 data = {
 "data": PackedByteArray("/////w=="),
 "format": "RGBA8",
@@ -80,292 +79,272 @@ data = {
 "width": 1
 }
 
-[sub_resource type="ImageTexture" id="ImageTexture_x43qg"]
-image = SubResource("Image_t3p6l")
+[sub_resource type="ImageTexture" id="ImageTexture_n57lu"]
+image = SubResource("Image_chwlt")
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ac7w2"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_t3p6l"]
 resource_name = "scav_mat"
-albedo_texture = SubResource("ImageTexture_x43qg")
+albedo_texture = SubResource("ImageTexture_n57lu")
 texture_filter = 2
 texture_repeat = false
 metadata/_gltf_primary_texture_coord = 0
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_m2qbg"]
-resource_name = "gun_black"
-albedo_color = Color(1.5, 1.7, 1, 1)
-albedo_texture = SubResource("ImageTexture_x43qg")
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_x43qg"]
+resource_name = "gun_park"
+albedo_color = Color(2, 2.05, 2.1, 1)
+albedo_texture = SubResource("ImageTexture_n57lu")
 texture_filter = 2
 metadata/_gltf_primary_texture_coord = 0
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_oxvhd"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ac7w2"]
 resource_name = "decals"
-albedo_texture = SubResource("ImageTexture_x43qg")
+albedo_texture = SubResource("ImageTexture_n57lu")
 texture_filter = 2
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_sdutl"]
-resource_name = "gun_glow_green"
-albedo_texture = SubResource("ImageTexture_x43qg")
-emission_enabled = true
-emission = Color(1, 1, 1, 1)
-emission_operator = 1
-emission_texture = SubResource("ImageTexture_x43qg")
-texture_filter = 2
-metadata/_gltf_primary_texture_coord = 0
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mwqtn"]
-resource_name = "gun_stinger"
-albedo_texture = SubResource("ImageTexture_x43qg")
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_m2qbg"]
+resource_name = "gun_hound"
+albedo_texture = SubResource("ImageTexture_n57lu")
 metallic = 1.0
 metallic_specular = 0.4
-metallic_texture = SubResource("ImageTexture_x43qg")
+metallic_texture = SubResource("ImageTexture_n57lu")
 metallic_texture_channel = 2
-roughness_texture = SubResource("ImageTexture_x43qg")
+roughness_texture = SubResource("ImageTexture_n57lu")
 roughness_texture_channel = 1
 texture_filter = 2
 texture_repeat = false
 metadata/_gltf_primary_texture_coord = 0
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_s47hs"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_oxvhd"]
+resource_name = "gun_hound_wildwood"
+albedo_texture = SubResource("ImageTexture_n57lu")
+metallic = 1.0
+metallic_texture = SubResource("ImageTexture_n57lu")
+metallic_texture_channel = 2
+roughness_texture = SubResource("ImageTexture_n57lu")
+roughness_texture_channel = 1
+emission_enabled = true
+emission = Color(1, 1, 1, 1)
+emission_operator = 1
+emission_texture = SubResource("ImageTexture_n57lu")
+texture_filter = 2
+texture_repeat = false
+metadata/_gltf_primary_texture_coord = 0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_sdutl"]
 vertex_color_use_as_albedo = true
 roughness = 0.2
 
-[sub_resource type="MultiMesh" id="MultiMesh_xopsq"]
+[sub_resource type="MultiMesh" id="MultiMesh_mwqtn"]
 transform_format = 1
 use_colors = true
 instance_count = 1
-mesh = SubResource("ArrayMesh_76lt7")
+mesh = SubResource("ArrayMesh_yn5vn")
 buffer = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_kt3ws"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_s47hs"]
 resource_name = "wood"
 vertex_color_use_as_albedo = true
-albedo_texture = SubResource("ImageTexture_x43qg")
+albedo_texture = SubResource("ImageTexture_n57lu")
 texture_filter = 2
 metadata/_gltf_primary_texture_coord = 0
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_xkx01"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_xopsq"]
 vertex_color_use_as_albedo = true
-albedo_texture = SubResource("ImageTexture_x43qg")
+albedo_texture = SubResource("ImageTexture_n57lu")
 texture_filter = 2
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mke0a"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_kt3ws"]
 vertex_color_use_as_albedo = true
 vertex_color_is_srgb = true
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_6oknt"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_xkx01"]
 disable_fog = true
 albedo_color = Color(1, 0.878, 0.769, 1)
 disable_receive_shadows = true
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_juh6a"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mke0a"]
 resource_name = "Silver.002"
 cull_mode = 2
 albedo_color = Color(0.60392165, 0.62745106, 0.6509805, 1)
 texture_filter = 2
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_6se7k"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_6oknt"]
 cull_mode = 2
 albedo_color = Color(0.886, 0.863, 0.796, 1)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_kgmht"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_juh6a"]
 resource_name = "Webbing.007"
 cull_mode = 2
-albedo_texture = SubResource("ImageTexture_x43qg")
+albedo_texture = SubResource("ImageTexture_n57lu")
 texture_filter = 2
 metadata/_gltf_primary_texture_coord = 0
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_qjbnq"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_6se7k"]
 cull_mode = 2
 vertex_color_use_as_albedo = true
 
-[sub_resource type="MultiMesh" id="MultiMesh_fkycj"]
+[sub_resource type="MultiMesh" id="MultiMesh_kgmht"]
 transform_format = 1
 use_colors = true
 instance_count = 1
-mesh = SubResource("ArrayMesh_76lt7")
+mesh = SubResource("ArrayMesh_yn5vn")
 buffer = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_7ye7g"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_qjbnq"]
 resource_name = "speckle"
 cull_mode = 2
 vertex_color_use_as_albedo = true
-albedo_texture = SubResource("ImageTexture_x43qg")
+albedo_texture = SubResource("ImageTexture_n57lu")
 texture_filter = 2
 metadata/_gltf_primary_texture_coord = 0
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1h4nj"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fkycj"]
 transparency = 1
 shading_mode = 0
 albedo_color = Color(1, 0.98, 0.8, 1)
-albedo_texture = SubResource("ImageTexture_x43qg")
+albedo_texture = SubResource("ImageTexture_n57lu")
 billboard_mode = 1
 billboard_keep_scale = true
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fadqm"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_7ye7g"]
 transparency = 1
 albedo_color = Color(0, 0, 0, 0)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ue6gj"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1h4nj"]
 resource_name = "runner"
 transparency = 1
 vertex_color_use_as_albedo = true
-albedo_texture = SubResource("ImageTexture_x43qg")
+albedo_texture = SubResource("ImageTexture_n57lu")
 texture_filter = 2
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_d7frs"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fadqm"]
 transparency = 1
 cull_mode = 2
 shading_mode = 0
 albedo_color = Color(0.3, 1, 0.45, 0.12)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ew81a"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ue6gj"]
 resource_name = "glass"
 transparency = 1
 cull_mode = 2
 albedo_color = Color(1, 1, 1, 0.28)
-albedo_texture = SubResource("ImageTexture_x43qg")
+albedo_texture = SubResource("ImageTexture_n57lu")
 roughness = 0.6
 texture_filter = 0
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_lfdin"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_d7frs"]
 transparency = 1
 cull_mode = 2
 vertex_color_use_as_albedo = true
-albedo_texture = SubResource("ImageTexture_x43qg")
+albedo_texture = SubResource("ImageTexture_n57lu")
 texture_filter = 2
 billboard_mode = 3
 particles_anim_h_frames = 1
 particles_anim_v_frames = 1
 particles_anim_loop = false
 
-[sub_resource type="MultiMesh" id="MultiMesh_pmqy7"]
+[sub_resource type="MultiMesh" id="MultiMesh_ew81a"]
 transform_format = 1
 use_colors = true
 use_custom_data = true
 instance_count = 1
-mesh = SubResource("ArrayMesh_76lt7")
+mesh = SubResource("ArrayMesh_yn5vn")
 buffer = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_q20pl"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_lfdin"]
 resource_name = "decals_cut"
 transparency = 2
 alpha_scissor_threshold = 0.5
 alpha_antialiasing_mode = 0
-albedo_texture = SubResource("ImageTexture_x43qg")
+albedo_texture = SubResource("ImageTexture_n57lu")
 texture_filter = 2
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ixptx"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pmqy7"]
 resource_name = "decals_cut"
 transparency = 2
 alpha_scissor_threshold = 0.5
 alpha_antialiasing_mode = 0
 vertex_color_use_as_albedo = true
-albedo_texture = SubResource("ImageTexture_x43qg")
+albedo_texture = SubResource("ImageTexture_n57lu")
 texture_filter = 2
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_idc75"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_q20pl"]
 resource_name = "chainlink"
 transparency = 2
 alpha_scissor_threshold = 0.5
 alpha_antialiasing_mode = 0
 cull_mode = 2
-albedo_texture = SubResource("ImageTexture_x43qg")
+albedo_texture = SubResource("ImageTexture_n57lu")
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ixptx"]
+resource_name = "glass"
+transparency = 4
+cull_mode = 2
+albedo_color = Color(1, 1, 1, 0.28)
+albedo_texture = SubResource("ImageTexture_n57lu")
+texture_filter = 2
+metadata/_gltf_primary_texture_coord = 0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_idc75"]
+resource_name = "glass"
+transparency = 4
+cull_mode = 2
+albedo_color = Color(1, 1, 1, 0.28)
+albedo_texture = SubResource("ImageTexture_n57lu")
 texture_filter = 2
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_s7tce"]
-resource_name = "gun_glass"
-transparency = 4
-albedo_color = Color(1.5, 1.7, 1, 0.18)
-albedo_texture = SubResource("ImageTexture_x43qg")
-texture_filter = 2
-metadata/_gltf_primary_texture_coord = 0
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nmv61"]
-resource_name = "glass"
-transparency = 4
-cull_mode = 2
-albedo_color = Color(1, 1, 1, 0.28)
-albedo_texture = SubResource("ImageTexture_x43qg")
-texture_filter = 2
-metadata/_gltf_primary_texture_coord = 0
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_r54yy"]
-resource_name = "glass"
-transparency = 4
-cull_mode = 2
-albedo_color = Color(1, 1, 1, 0.28)
-albedo_texture = SubResource("ImageTexture_x43qg")
-texture_filter = 2
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pbcvv"]
 resource_name = "glass"
 transparency = 4
 cull_mode = 2
 vertex_color_use_as_albedo = true
 albedo_color = Color(1, 1, 1, 0.28)
-albedo_texture = SubResource("ImageTexture_x43qg")
+albedo_texture = SubResource("ImageTexture_n57lu")
 texture_filter = 2
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_ayham"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_nmv61"]
 render_priority = 0
-shader = ExtResource("1_hkn33")
+shader = ExtResource("1_iau26")
 shader_parameter/light_dir = Vector3(0, -1, 0)
 shader_parameter/slide = 0.0
 shader_parameter/feet_y = 0.0
 shader_parameter/eyes_y = 1.6
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_3fwyi"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_r54yy"]
 render_priority = 0
-shader = ExtResource("2_k583a")
+shader = ExtResource("2_hkn33")
 shader_parameter/face = 1.0
 shader_parameter/colour = Vector3(1, 0.72, 0.34)
 shader_parameter/strength = 1.0
 shader_parameter/reach = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_3nsff"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_pbcvv"]
 render_priority = 0
-shader = ExtResource("3_y3rwg")
+shader = ExtResource("3_k583a")
 shader_parameter/sway = 0.05
 shader_parameter/pushers = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_0p3ar"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ayham"]
 render_priority = 0
-shader = ExtResource("4_k8sqk")
+shader = ExtResource("4_y3rwg")
 shader_parameter/colour = Color(0.05, 0.05, 0.06, 1)
 
-[sub_resource type="MultiMesh" id="MultiMesh_ee0tk"]
+[sub_resource type="MultiMesh" id="MultiMesh_3fwyi"]
 transform_format = 1
 use_custom_data = true
 instance_count = 1
-mesh = SubResource("ArrayMesh_76lt7")
+mesh = SubResource("ArrayMesh_yn5vn")
 buffer = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_4xde8"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_3nsff"]
 render_priority = 0
-shader = ExtResource("5_r57b8")
+shader = ExtResource("5_k8sqk")
 shader_parameter/width = 1.8
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_i38a0"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_0p3ar"]
 render_priority = 0
-shader = ExtResource("6_at06h")
-shader_parameter/fade_start = 26.0
-shader_parameter/fade_end = 36.0
-shader_parameter/sway = 0.04
-shader_parameter/shade = 0.93
-shader_parameter/patch_size = 140.0
-shader_parameter/grass_cool = Vector3(1, 1, 1)
-shader_parameter/grass_warm = Vector3(1, 1, 1)
-
-[sub_resource type="MultiMesh" id="MultiMesh_ds0rs"]
-transform_format = 1
-use_custom_data = true
-instance_count = 1
-mesh = SubResource("ArrayMesh_76lt7")
-buffer = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_rt5ke"]
-render_priority = 0
-shader = ExtResource("7_jctcf")
+shader = ExtResource("6_r57b8")
 shader_parameter/map_origin = Vector2(-175, -175)
 shader_parameter/map_size = 350.0
 shader_parameter/tile = 4.0
@@ -377,21 +356,21 @@ shader_parameter/grass_mean = 1.14
 shader_parameter/tint_base = Vector3(0.47, 0.62, 0.36)
 shader_parameter/untinted = 0.93
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_bicpy"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ee0tk"]
 render_priority = 0
-shader = ExtResource("8_870k5")
+shader = ExtResource("7_at06h")
 shader_parameter/indoor = Vector3(1, 1, 1)
 shader_parameter/deeper = 1.0
 shader_parameter/lamps = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 shader_parameter/wet = 0.0
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_gmls2"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_4xde8"]
 render_priority = 0
-shader = ExtResource("9_lgwji")
+shader = ExtResource("8_jctcf")
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_pe7v2"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_i38a0"]
 render_priority = 0
-shader = ExtResource("10_lm3od")
+shader = ExtResource("9_870k5")
 shader_parameter/tile = 4.0
 shader_parameter/patch_cut = 0.74
 shader_parameter/paint = Color(0.86, 0.85, 0.8, 1)
@@ -400,17 +379,17 @@ shader_parameter/bay = 2.6
 shader_parameter/depth = 5.0
 shader_parameter/worn = 0.3
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_t1eau"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ds0rs"]
 render_priority = 0
-shader = ExtResource("11_iobks")
+shader = ExtResource("10_lgwji")
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_io5u0"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_rt5ke"]
 render_priority = 0
-shader = ExtResource("12_fuwa7")
+shader = ExtResource("11_lm3od")
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_tro7x"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_bicpy"]
 render_priority = 0
-shader = ExtResource("13_mrl6o")
+shader = ExtResource("12_iobks")
 shader_parameter/calm = Vector4(29.7, -104.3, 66.3, 110.3)
 shader_parameter/inside = Vector4(-180, -180, 180, 180)
 shader_parameter/shore_box = Vector4(-34, -184, 184, 184)
@@ -421,24 +400,24 @@ shader_parameter/foam_colour = Color(0.8, 0.87, 0.91, 1)
 shader_parameter/horizon = Color(0.3, 0.385, 0.465, 1)
 shader_parameter/haze = 0.003
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_wrlou"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_gmls2"]
 render_priority = 0
-shader = ExtResource("14_qyfjc")
+shader = ExtResource("13_fuwa7")
 shader_parameter/calm = Vector4(29.7, -104.3, 66.3, 110.3)
 shader_parameter/inside = Vector4(-180, -180, 180, 180)
 shader_parameter/horizon = Color(0.3, 0.385, 0.465, 1)
 shader_parameter/haze = 0.003
 
-[sub_resource type="MultiMesh" id="MultiMesh_3ks6l"]
+[sub_resource type="MultiMesh" id="MultiMesh_pe7v2"]
 transform_format = 1
 use_colors = true
 instance_count = 1
-mesh = SubResource("ArrayMesh_76lt7")
+mesh = SubResource("ArrayMesh_yn5vn")
 buffer = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_us5i8"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_t1eau"]
 render_priority = 0
-shader = ExtResource("15_qp432")
+shader = ExtResource("14_mrl6o")
 shader_parameter/tile = 4.0
 shader_parameter/patch_cut = 0.74
 shader_parameter/centre_colour = Color(0.85, 0.83, 0.76, 1)
@@ -452,15 +431,15 @@ shader_parameter/edge_in = 0.35
 shader_parameter/worn = 0.3
 shader_parameter/slab = 0.0
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_h84gj"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_io5u0"]
 render_priority = 0
-shader = ExtResource("16_ap8ob")
+shader = ExtResource("15_qyfjc")
 shader_parameter/sway = 0.08
 shader_parameter/pushers = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_aw50i"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_tro7x"]
 render_priority = 0
-shader = ExtResource("17_5cihw")
+shader = ExtResource("16_qp432")
 shader_parameter/pixel = 1.0
 shader_parameter/deep = Color(0.08, 0.22, 0.27, 1)
 shader_parameter/shallow = Color(0.3, 0.46, 0.4, 1)
@@ -479,9 +458,9 @@ shader_parameter/foam_band = 0.14
 shader_parameter/rocks = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 shader_parameter/rock_count = 0
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_lkrto"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_wrlou"]
 render_priority = 0
-shader = ExtResource("18_yn5vn")
+shader = ExtResource("17_ap8ob")
 shader_parameter/splash = 0.0
 shader_parameter/deep = Color(0.19, 0.32, 0.38, 1)
 shader_parameter/mid = Color(0.34, 0.49, 0.55, 1)
@@ -491,208 +470,200 @@ shader_parameter/foam = Color(0.95, 0.97, 0.97, 1)
 shader_parameter/start = 1.3
 shader_parameter/pull = 6.0
 
-[node name="RaidWarm" type="Node3D" unique_id=742950150]
+[node name="RaidWarm" type="Node3D" unique_id=774632803]
 
-[node name="W000" type="MeshInstance3D" parent="." unique_id=1669629780]
+[node name="W000" type="MeshInstance3D" parent="." unique_id=1455293926]
+material_override = SubResource("StandardMaterial3D_5cihw")
+mesh = SubResource("ArrayMesh_yn5vn")
+
+[node name="W001" type="MultiMeshInstance3D" parent="." unique_id=1255517498]
 material_override = SubResource("StandardMaterial3D_5luv7")
-mesh = SubResource("ArrayMesh_76lt7")
+multimesh = SubResource("MultiMesh_76lt7")
 
-[node name="W001" type="MultiMeshInstance3D" parent="." unique_id=993686514]
+[node name="W002" type="MeshInstance3D" parent="." unique_id=1425811]
 material_override = SubResource("StandardMaterial3D_sehbp")
-multimesh = SubResource("MultiMesh_cxwqa")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W002" type="MeshInstance3D" parent="." unique_id=492998108]
-material_override = SubResource("StandardMaterial3D_hebbd")
-mesh = SubResource("ArrayMesh_76lt7")
+[node name="W003" type="MultiMeshInstance3D" parent="." unique_id=962992660]
+material_override = SubResource("StandardMaterial3D_cxwqa")
+multimesh = SubResource("MultiMesh_hebbd")
 
-[node name="W003" type="MultiMeshInstance3D" parent="." unique_id=1054060403]
+[node name="W004" type="MeshInstance3D" parent="." unique_id=1211802652]
 material_override = SubResource("StandardMaterial3D_se7y0")
-multimesh = SubResource("MultiMesh_chwlt")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W004" type="MeshInstance3D" parent="." unique_id=588307621]
-material_override = SubResource("StandardMaterial3D_n57lu")
-mesh = SubResource("ArrayMesh_76lt7")
+[node name="W005" type="MeshInstance3D" parent="." unique_id=1940018096]
+material_override = SubResource("StandardMaterial3D_t3p6l")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W005" type="MeshInstance3D" parent="." unique_id=2146342230]
+[node name="W006" type="MeshInstance3D" parent="." unique_id=919241915]
+material_override = SubResource("StandardMaterial3D_x43qg")
+mesh = SubResource("ArrayMesh_yn5vn")
+
+[node name="W007" type="MeshInstance3D" parent="." unique_id=1296843460]
 material_override = SubResource("StandardMaterial3D_ac7w2")
-mesh = SubResource("ArrayMesh_76lt7")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W006" type="MeshInstance3D" parent="." unique_id=579376443]
+[node name="W008" type="MeshInstance3D" parent="." unique_id=538550210]
 material_override = SubResource("StandardMaterial3D_m2qbg")
-mesh = SubResource("ArrayMesh_76lt7")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W007" type="MeshInstance3D" parent="." unique_id=92251376]
+[node name="W009" type="MeshInstance3D" parent="." unique_id=1966133031]
 material_override = SubResource("StandardMaterial3D_oxvhd")
-mesh = SubResource("ArrayMesh_76lt7")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W008" type="MeshInstance3D" parent="." unique_id=494463310]
+[node name="W010" type="MultiMeshInstance3D" parent="." unique_id=1295751923]
 material_override = SubResource("StandardMaterial3D_sdutl")
-mesh = SubResource("ArrayMesh_76lt7")
+multimesh = SubResource("MultiMesh_mwqtn")
 
-[node name="W009" type="MeshInstance3D" parent="." unique_id=895570926]
-material_override = SubResource("StandardMaterial3D_mwqtn")
-mesh = SubResource("ArrayMesh_76lt7")
-
-[node name="W010" type="MultiMeshInstance3D" parent="." unique_id=267049646]
+[node name="W011" type="MeshInstance3D" parent="." unique_id=665836027]
 material_override = SubResource("StandardMaterial3D_s47hs")
-multimesh = SubResource("MultiMesh_xopsq")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W011" type="MeshInstance3D" parent="." unique_id=1327399621]
+[node name="W012" type="MeshInstance3D" parent="." unique_id=615614164]
+material_override = SubResource("StandardMaterial3D_xopsq")
+mesh = SubResource("ArrayMesh_yn5vn")
+
+[node name="W013" type="MeshInstance3D" parent="." unique_id=1802592905]
 material_override = SubResource("StandardMaterial3D_kt3ws")
-mesh = SubResource("ArrayMesh_76lt7")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W012" type="MeshInstance3D" parent="." unique_id=1544182358]
+[node name="W014" type="MeshInstance3D" parent="." unique_id=575293249]
 material_override = SubResource("StandardMaterial3D_xkx01")
-mesh = SubResource("ArrayMesh_76lt7")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W013" type="MeshInstance3D" parent="." unique_id=539129247]
+[node name="W015" type="MeshInstance3D" parent="." unique_id=71355964]
 material_override = SubResource("StandardMaterial3D_mke0a")
-mesh = SubResource("ArrayMesh_76lt7")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W014" type="MeshInstance3D" parent="." unique_id=4908166]
+[node name="W016" type="MeshInstance3D" parent="." unique_id=1574056630]
 material_override = SubResource("StandardMaterial3D_6oknt")
-mesh = SubResource("ArrayMesh_76lt7")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W015" type="MeshInstance3D" parent="." unique_id=1789584791]
+[node name="W017" type="MeshInstance3D" parent="." unique_id=914701597]
 material_override = SubResource("StandardMaterial3D_juh6a")
-mesh = SubResource("ArrayMesh_76lt7")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W016" type="MeshInstance3D" parent="." unique_id=1510012292]
+[node name="W018" type="MultiMeshInstance3D" parent="." unique_id=1645444475]
 material_override = SubResource("StandardMaterial3D_6se7k")
-mesh = SubResource("ArrayMesh_76lt7")
+multimesh = SubResource("MultiMesh_kgmht")
 
-[node name="W017" type="MeshInstance3D" parent="." unique_id=635387541]
-material_override = SubResource("StandardMaterial3D_kgmht")
-mesh = SubResource("ArrayMesh_76lt7")
-
-[node name="W018" type="MultiMeshInstance3D" parent="." unique_id=605679402]
+[node name="W019" type="MeshInstance3D" parent="." unique_id=1312099809]
 material_override = SubResource("StandardMaterial3D_qjbnq")
-multimesh = SubResource("MultiMesh_fkycj")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W019" type="MeshInstance3D" parent="." unique_id=1176282627]
+[node name="W020" type="MeshInstance3D" parent="." unique_id=1086170980]
+material_override = SubResource("StandardMaterial3D_fkycj")
+mesh = SubResource("ArrayMesh_yn5vn")
+
+[node name="W021" type="MeshInstance3D" parent="." unique_id=1656582111]
 material_override = SubResource("StandardMaterial3D_7ye7g")
-mesh = SubResource("ArrayMesh_76lt7")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W020" type="MeshInstance3D" parent="." unique_id=121727121]
+[node name="W022" type="MeshInstance3D" parent="." unique_id=886455395]
 material_override = SubResource("StandardMaterial3D_1h4nj")
-mesh = SubResource("ArrayMesh_76lt7")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W021" type="MeshInstance3D" parent="." unique_id=1995329228]
+[node name="W023" type="MeshInstance3D" parent="." unique_id=248691002]
 material_override = SubResource("StandardMaterial3D_fadqm")
-mesh = SubResource("ArrayMesh_76lt7")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W022" type="MeshInstance3D" parent="." unique_id=1858546923]
+[node name="W024" type="MeshInstance3D" parent="." unique_id=1911791881]
 material_override = SubResource("StandardMaterial3D_ue6gj")
-mesh = SubResource("ArrayMesh_76lt7")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W023" type="MeshInstance3D" parent="." unique_id=1964829232]
+[node name="W025" type="MultiMeshInstance3D" parent="." unique_id=2012751308]
 material_override = SubResource("StandardMaterial3D_d7frs")
-mesh = SubResource("ArrayMesh_76lt7")
+multimesh = SubResource("MultiMesh_ew81a")
 
-[node name="W024" type="MeshInstance3D" parent="." unique_id=147315626]
-material_override = SubResource("StandardMaterial3D_ew81a")
-mesh = SubResource("ArrayMesh_76lt7")
-
-[node name="W025" type="MultiMeshInstance3D" parent="." unique_id=25529686]
+[node name="W026" type="MeshInstance3D" parent="." unique_id=296955336]
 material_override = SubResource("StandardMaterial3D_lfdin")
-multimesh = SubResource("MultiMesh_pmqy7")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W026" type="MeshInstance3D" parent="." unique_id=1548607956]
+[node name="W027" type="MeshInstance3D" parent="." unique_id=306919438]
+material_override = SubResource("StandardMaterial3D_pmqy7")
+mesh = SubResource("ArrayMesh_yn5vn")
+
+[node name="W028" type="MeshInstance3D" parent="." unique_id=1259160514]
 material_override = SubResource("StandardMaterial3D_q20pl")
-mesh = SubResource("ArrayMesh_76lt7")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W027" type="MeshInstance3D" parent="." unique_id=1117080696]
+[node name="W029" type="MeshInstance3D" parent="." unique_id=1900519521]
 material_override = SubResource("StandardMaterial3D_ixptx")
-mesh = SubResource("ArrayMesh_76lt7")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W028" type="MeshInstance3D" parent="." unique_id=458792095]
+[node name="W030" type="MeshInstance3D" parent="." unique_id=187983943]
 material_override = SubResource("StandardMaterial3D_idc75")
-mesh = SubResource("ArrayMesh_76lt7")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W029" type="MeshInstance3D" parent="." unique_id=1377022626]
+[node name="W031" type="MeshInstance3D" parent="." unique_id=1918864842]
 material_override = SubResource("StandardMaterial3D_s7tce")
-mesh = SubResource("ArrayMesh_76lt7")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W030" type="MeshInstance3D" parent="." unique_id=1800280453]
-material_override = SubResource("StandardMaterial3D_nmv61")
-mesh = SubResource("ArrayMesh_76lt7")
+[node name="W032" type="MeshInstance3D" parent="." unique_id=1806623519]
+material_override = SubResource("ShaderMaterial_nmv61")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W031" type="MeshInstance3D" parent="." unique_id=1006899377]
-material_override = SubResource("StandardMaterial3D_r54yy")
-mesh = SubResource("ArrayMesh_76lt7")
+[node name="W033" type="MeshInstance3D" parent="." unique_id=57899408]
+material_override = SubResource("ShaderMaterial_r54yy")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W032" type="MeshInstance3D" parent="." unique_id=669968422]
-material_override = SubResource("StandardMaterial3D_pbcvv")
-mesh = SubResource("ArrayMesh_76lt7")
+[node name="W034" type="MeshInstance3D" parent="." unique_id=1273076459]
+material_override = SubResource("ShaderMaterial_pbcvv")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W033" type="MeshInstance3D" parent="." unique_id=1180993706]
+[node name="W035" type="MultiMeshInstance3D" parent="." unique_id=1169618534]
 material_override = SubResource("ShaderMaterial_ayham")
-mesh = SubResource("ArrayMesh_76lt7")
+multimesh = SubResource("MultiMesh_3fwyi")
 
-[node name="W034" type="MeshInstance3D" parent="." unique_id=2007841827]
-material_override = SubResource("ShaderMaterial_3fwyi")
-mesh = SubResource("ArrayMesh_76lt7")
-
-[node name="W035" type="MeshInstance3D" parent="." unique_id=1715782991]
+[node name="W036" type="MeshInstance3D" parent="." unique_id=316958128]
 material_override = SubResource("ShaderMaterial_3nsff")
-mesh = SubResource("ArrayMesh_76lt7")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W036" type="MultiMeshInstance3D" parent="." unique_id=1545836216]
+[node name="W037" type="MeshInstance3D" parent="." unique_id=2099096088]
 material_override = SubResource("ShaderMaterial_0p3ar")
-multimesh = SubResource("MultiMesh_ee0tk")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W037" type="MeshInstance3D" parent="." unique_id=318447734]
+[node name="W038" type="MeshInstance3D" parent="." unique_id=1632914372]
+material_override = SubResource("ShaderMaterial_ee0tk")
+mesh = SubResource("ArrayMesh_yn5vn")
+
+[node name="W039" type="MeshInstance3D" parent="." unique_id=1481685233]
 material_override = SubResource("ShaderMaterial_4xde8")
-mesh = SubResource("ArrayMesh_76lt7")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W038" type="MultiMeshInstance3D" parent="." unique_id=1145656178]
+[node name="W040" type="MeshInstance3D" parent="." unique_id=1869098966]
 material_override = SubResource("ShaderMaterial_i38a0")
-multimesh = SubResource("MultiMesh_ds0rs")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W039" type="MeshInstance3D" parent="." unique_id=1562328885]
+[node name="W041" type="MeshInstance3D" parent="." unique_id=1600081871]
+material_override = SubResource("ShaderMaterial_ds0rs")
+mesh = SubResource("ArrayMesh_yn5vn")
+
+[node name="W042" type="MeshInstance3D" parent="." unique_id=421725422]
 material_override = SubResource("ShaderMaterial_rt5ke")
-mesh = SubResource("ArrayMesh_76lt7")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W040" type="MeshInstance3D" parent="." unique_id=267247327]
+[node name="W043" type="MeshInstance3D" parent="." unique_id=1488899976]
 material_override = SubResource("ShaderMaterial_bicpy")
-mesh = SubResource("ArrayMesh_76lt7")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W041" type="MeshInstance3D" parent="." unique_id=714341463]
+[node name="W044" type="MultiMeshInstance3D" parent="." unique_id=16608266]
 material_override = SubResource("ShaderMaterial_gmls2")
-mesh = SubResource("ArrayMesh_76lt7")
+multimesh = SubResource("MultiMesh_pe7v2")
 
-[node name="W042" type="MeshInstance3D" parent="." unique_id=1631194312]
-material_override = SubResource("ShaderMaterial_pe7v2")
-mesh = SubResource("ArrayMesh_76lt7")
-
-[node name="W043" type="MeshInstance3D" parent="." unique_id=582335379]
+[node name="W045" type="MeshInstance3D" parent="." unique_id=86576211]
 material_override = SubResource("ShaderMaterial_t1eau")
-mesh = SubResource("ArrayMesh_76lt7")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W044" type="MeshInstance3D" parent="." unique_id=1669005062]
+[node name="W046" type="MeshInstance3D" parent="." unique_id=430148158]
 material_override = SubResource("ShaderMaterial_io5u0")
-mesh = SubResource("ArrayMesh_76lt7")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W045" type="MeshInstance3D" parent="." unique_id=66611532]
+[node name="W047" type="MeshInstance3D" parent="." unique_id=1268833089]
 material_override = SubResource("ShaderMaterial_tro7x")
-mesh = SubResource("ArrayMesh_76lt7")
+mesh = SubResource("ArrayMesh_yn5vn")
 
-[node name="W046" type="MultiMeshInstance3D" parent="." unique_id=1059218902]
+[node name="W048" type="MeshInstance3D" parent="." unique_id=522876017]
 material_override = SubResource("ShaderMaterial_wrlou")
-multimesh = SubResource("MultiMesh_3ks6l")
-
-[node name="W047" type="MeshInstance3D" parent="." unique_id=1157963583]
-material_override = SubResource("ShaderMaterial_us5i8")
-mesh = SubResource("ArrayMesh_76lt7")
-
-[node name="W048" type="MeshInstance3D" parent="." unique_id=884808392]
-material_override = SubResource("ShaderMaterial_h84gj")
-mesh = SubResource("ArrayMesh_76lt7")
-
-[node name="W049" type="MeshInstance3D" parent="." unique_id=123670918]
-material_override = SubResource("ShaderMaterial_aw50i")
-mesh = SubResource("ArrayMesh_76lt7")
-
-[node name="W050" type="MeshInstance3D" parent="." unique_id=327411502]
-material_override = SubResource("ShaderMaterial_lkrto")
-mesh = SubResource("ArrayMesh_76lt7")
+mesh = SubResource("ArrayMesh_yn5vn")

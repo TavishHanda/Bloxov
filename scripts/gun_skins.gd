@@ -6,7 +6,7 @@ extends RefCounted
 ## Which one you wear is in the characters' state ("gun_skins": weapon -> skin, Profile.characters), and others hear of
 ## it in the look text, after the character's tag: a digit per gun of ORDER (0 = plain), checked by the server.
 ## Pure data and rules: the server uses it too, so no player, gun or hideout scripts here. The models are
-## assets/models/guns/skins/<gun>_<skin>.glb (art_source/scripts/make_gun_skins.py), shown by HeldGun.instance.
+## assets/models/guns/skins/<gun>_<skin>.glb (art_source/scripts/gun_kit/skins.py), shown by HeldGun.instance.
 
 ## Weapon -> its skins. New ones go on the END of a list, new guns on the end of ORDER (the look text sends indexes).
 const SKINS := {"ak": ["winter", "tiger", "commander", "wildwood"], "smg": ["dust", "toxic", "hazmat", "starfall"],

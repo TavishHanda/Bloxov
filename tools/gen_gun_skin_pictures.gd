@@ -41,7 +41,7 @@ func _run() -> void:
 				box = own if box.size == Vector3.ZERO else box.merge(own)
 			var middle := box.get_center()
 			# From its left and a little above, the muzzle to the left.
-			camera.look_at_from_position(middle + Vector3(-1.0, 0.32, -0.42).normalized() * maxf(box.size.z * 1.3, box.size.y * 3.6), middle)
+			camera.look_at_from_position(middle + Vector3(-1.0, 0.32, -0.42).normalized() * maxf(box.size.z * 1.45, box.size.y * 3.6), middle)
 			for i in 6:
 				await process_frame
 			root.get_texture().get_image().save_png("%s%s_%s.png" % [OUT, weapon, skin])
