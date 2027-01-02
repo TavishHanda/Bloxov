@@ -952,6 +952,7 @@ func _find_cover(radius := -1.0, farther := 0.0) -> Vector3:
 	var space := get_world_3d().direct_space_state
 	var best := Vector3.INF
 	var best_walk := INF
+	var best_whole := false
 	_found_low = false
 	# First the far side of things right around it (a tree trunk, a tent, a car, a wall corner, a hillside): the
 	# circle samples below easily miss something as thin as a trunk (0.12.10, owner: one didn't hide behind the
@@ -971,7 +972,11 @@ func _find_cover(radius := -1.0, farther := 0.0) -> Vector3:
 		if hides == 0 or _spot_taken(spot) or _flat(spot - _target.global_position).length() < my_dist + farther:
 			continue  # the target could see it there, or a friend is already hiding there
 		var extra := (3.0 if hides == 1 else 0.0) + _crowded(spot)
-		# (Low cover, where it has to crouch, counts as a few meters farther: it prefers a spot it can stand at.)
+		# (Low cover, where it has to crouch, counts as a few meters farther: it prefers a spot it can stand at. So does one
+		# that leaves an edge of it showing.)
+		var whole := hides == 1 or _all_hidden(space, eyes, spot)
+		if not whole:
+			extra += EDGE_SHOWS
 		if _flat(spot - global_position).length() + extra >= best_walk:
 			continue   # (can't beat the best so far even in a straight line: no path worked out, 0.40.28)
 		var way := AINav.path(self, global_position, spot)
@@ -982,7 +987,8 @@ func _find_cover(radius := -1.0, farther := 0.0) -> Vector3:
 			best = spot
 			best_walk = walk + extra
 			_found_low = hides == 1
-	if best != Vector3.INF:
+			best_whole = whole
+	if best != Vector3.INF and best_whole:
 		return best
 	for ring: float in [3.0, 5.0, radius]:
 		for i in 12:
@@ -996,6 +1002,11 @@ func _find_cover(radius := -1.0, farther := 0.0) -> Vector3:
 			var extra := _crowded(spot)
 			if _flat(spot - global_position).length() + extra >= best_walk:
 				continue
+			var whole := _all_hidden(space, eyes, spot)
+			if not whole:
+				extra += EDGE_SHOWS
+			if _flat(spot - global_position).length() + extra >= best_walk:
+				continue
 			var way := AINav.path(self, global_position, spot)
 			var walk := AINav.path_length(way)
 			if not _gets_to(way, spot):
@@ -1003,7 +1014,9 @@ func _find_cover(radius := -1.0, farther := 0.0) -> Vector3:
 			if walk <= ring * 1.6 and walk + extra < best_walk:
 				best = spot
 				best_walk = walk + extra
-		if best != Vector3.INF:
+				_found_low = false
+				best_whole = whole
+		if best != Vector3.INF and best_whole:
 			break
 	return best
 
@@ -1072,6 +1085,60 @@ func _hides_at(space: PhysicsDirectSpaceState3D, eyes: Vector3, spot: Vector3) -
 			and not space.intersect_ray(PhysicsRayQueryParameters3D.create(eyes, spot + Vector3(0, 0.5, 0), 1)).is_empty()):
 		return 1
 	return 0
+
+
+## Whether nothing of it shows at `spot` to someone at `eyes`, standing up (2027-01-02, owner: "they're not fully hidden and
+## they're just sitting behind cover"): the corners of its head and body, a little wider than they are, for the last
+## step it doesn't take. Cover that leaves an edge showing counts as EDGE_SHOWS m farther off: better than none.
+const EDGE_SHOWS := 4.0
+const OUTLINE: Array[Vector2] = [Vector2(0.0, 1.97), Vector2(0.32, 1.95), Vector2(-0.32, 1.95), Vector2(0.32, 1.4), Vector2(-0.32, 1.4),
+	Vector2(0.45, 1.25), Vector2(-0.45, 1.25), Vector2(0.45, 0.5), Vector2(-0.45, 0.5), Vector2(0.0, 0.8)]
+func _all_hidden(space: PhysicsDirectSpaceState3D, eyes: Vector3, spot: Vector3) -> bool:
+	var side := _flat(spot - eyes).normalized().cross(Vector3.UP)
+	for at in OUTLINE:
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(eyes, spot + side * at.x + Vector3(0, at.y, 0), 1)).is_empty():
+			return false
+	return true
+
+
+## In cover (or patching up) and part of it still shows, its legs too: a step or two farther in, where nothing does.
+const TUCK_GAP := 0.5
+const TUCK_TIME := 1.2
+var _tuck_to := Vector3.INF
+var _tuck_left := 0.0
+var _tuck_wait := 0.0
+func _tuck_in(delta: float, sees: bool) -> Vector3:
+	_tuck_wait -= delta
+	_tuck_left -= delta
+	if _tuck_wait <= 0.0 and _tuck_left <= 0.0 and not holds_position and not _cover_low and is_instance_valid(_target):
+		_tuck_wait = TUCK_GAP
+		_tuck_to = (_tuck_spot() if sees or not _all_hidden(get_world_3d().direct_space_state, _target.eye_position(), global_position)
+			else Vector3.INF)
+		_tuck_left = TUCK_TIME if _tuck_to != Vector3.INF else 0.0
+	if _tuck_left <= 0.0 or _tuck_to == Vector3.INF:
+		return Vector3.ZERO
+	var step := _flat(_tuck_to - global_position)
+	if step.length() < 0.1:
+		_tuck_left = 0.0
+		return Vector3.ZERO
+	return step.normalized() * minf(move_speed * 0.8, step.length() * 8.0)
+
+
+## The nearest spot a step or two away where nothing of it shows, INF if there's none.
+func _tuck_spot() -> Vector3:
+	var space := get_world_3d().direct_space_state
+	var eyes: Vector3 = _target.eye_position()
+	var away := _flat(global_position - _target.global_position).normalized()
+	for reach: float in [0.5, 1.0, 1.6]:
+		for turn: float in [90.0, -90.0, 45.0, -45.0, 0.0, 135.0, -135.0]:
+			var dir := away.rotated(Vector3.UP, deg_to_rad(turn))
+			var spot := _stop_spot(global_position + dir * reach)
+			if spot == Vector3.ZERO or _flat(spot - global_position).length() < 0.2 or _flat(spot - global_position - dir * reach).length() > 0.4 \
+					or absf(spot.y - global_position.y) > 0.6 or not _all_hidden(space, eyes, spot):
+				continue
+			if space.intersect_ray(PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.6, 0), spot + Vector3(0, 0.6, 0), 1, [get_rid()])).is_empty():
+				return spot
+	return Vector3.INF
 
 
 ## True if it's not getting anywhere (e.g. the last bit of the path is blocked by another scav).
@@ -1159,7 +1226,7 @@ func _update_cover(delta: float, sees: bool, to_target: Vector3, dist: float) ->
 			return Vector3.ZERO
 		_face(to_target if sees else _flat(_last_seen - global_position), delta)
 		_tick_heal(delta)
-		return Vector3.ZERO
+		return _tuck_in(delta, sees)
 	_cover_hold_left -= delta
 	if _cover_phase == Cover.PEEKING:
 		return _update_peek(delta, sees, to_target, dist)
@@ -1170,7 +1237,10 @@ func _update_cover(delta: float, sees: bool, to_target: Vector3, dist: float) ->
 		return Vector3.ZERO
 	# You've moved and can see it there: it fights instead of sitting out the hold in plain view (0.41.34).
 	_seen_holding = _seen_holding + delta if sees and dist <= shoot_range and _reload_left <= 0.0 else 0.0
-	if _seen_holding > SEEN_IN_COVER and not _cover_still_hides():
+	var tuck := _tuck_in(delta, sees)
+	if tuck != Vector3.ZERO:
+		_seen_holding = 0.0   # (a step farther in first)
+	if _seen_holding > SEEN_IN_COVER and (not _cover_low or not _cover_still_hides()):
 		_drop_cover()
 		return Vector3.ZERO
 	if shelter and dist > SHELTER_RANGE and (_hit_since_decide or (sees and not _cover_low)) and _in_the_open():
@@ -1194,7 +1264,7 @@ func _update_cover(delta: float, sees: bool, to_target: Vector3, dist: float) ->
 			_peek_blind = 0.0
 		else:
 			_cover_phase = Cover.NONE   # done peeking (or you're reloading): back to the open fight / chase
-	return Vector3.ZERO
+	return tuck
 
 
 ## Peeking out of cover: step to where it could see you, shoot while it can, then duck back into cover.

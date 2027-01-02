@@ -118,6 +118,7 @@ var _queue_button: Button
 var _queue_info: Label
 var _was_queued := false
 var _start_now_button: Button
+var _spectate_button: Button
 var _online_status: Label
 var _reload_button: Button   # web only: shown when the server says an update is out (0.35.14)
 var _save_queued := false
@@ -1148,7 +1149,7 @@ func start_raid() -> void:
 		Profile.loadout = SoloRaid.returning["loadout"]   # (0.40.63: back in with what we had on us)
 	UISounds.play(self, UISounds.START, -8.0)
 	Music.stop()   # (the raid starts with its sting; no music in raids)
-	if online and Network.main.signed_in():
+	if online and Network.main.signed_in() and not Network.main.spectating:
 		SessionStore.note_raid(true)
 	_show_loading()
 	LoadingScreen.started_usec = Time.get_ticks_usec()
@@ -1194,6 +1195,10 @@ func _raid_still_on(online: bool) -> bool:
 	_loading.queue_free()
 	_loading = null
 	Music.play(&"hideout")
+	if Network.main.spectating:
+		Network.main.spectating = false
+		_message("That raid is over.")
+		return false
 	if not Network.main.is_client():
 		_on_connection_lost()
 	else:   # (back online, but the raid ended meanwhile)
@@ -2740,6 +2745,7 @@ func _refresh_online() -> void:
 	_queue_button.visible = net.is_leader
 	# PvP (owner, 2026-11-06): no raids alone, queue into other players.
 	_start_now_button.visible = net.is_leader and not net.signed_in()
+	_spectate_button.visible = net.can_spectate
 	_queue_button.text = "CANCEL QUEUE" if net.queued else "QUEUE"
 	if not net.is_leader:
 		_queue_info.text = "Your party leader starts the queue." + (" Queued..." if net.queued else "")
@@ -2867,6 +2873,14 @@ func _build_online_panel() -> void:
 	_start_now_button.tooltip_text = "An online raid with only you (and your party). For testing."
 	_start_now_button.pressed.connect(func() -> void: check_gear(Network.main.start_now))
 	_online_box.add_child(_start_now_button)
+	_spectate_button = Button.new()   # (only for accounts the server lets watch raids: NetWatch)
+	_spectate_button.name = "SpectateButton"
+	_spectate_button.text = "SPECTATE A RAID"
+	LootUI.style_button(_spectate_button)
+	var raids := SpectatePanel.new()
+	add_child(raids)
+	_spectate_button.pressed.connect(raids.open)
+	_online_box.add_child(_spectate_button)
 	var offline_button := Button.new()
 	offline_button.text = "GO OFFLINE"
 	LootUI.style_button(offline_button)

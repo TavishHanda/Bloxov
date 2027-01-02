@@ -36,7 +36,7 @@ Plan: `docs/ROADMAP.md`. Parked ideas: `docs/BACKLOG.md`. The code map is each s
     `CHANGELOG.md` entry, then merge `main` into `next` right away.
   - **Docs, tests, CI and tools** that change nothing players get: straight to `main`, no version.
   - **Releasing** only when the owner says: `docs/next/README.md`. Never merge `next` into `main` on your own.
-  - A push to `next` runs the tests and deploys nothing. Never deploy from `next`.
+  - A push to `next` runs the quick check and deploys nothing. Never deploy from `next`.
   - Commit messages on `next` have no version prefix; versioned ones on `main` start with it (`v0.2.4: ...`).
     No git tags (GitHub blocks creating them from the sandbox/CI, and the owner doesn't want to do it by hand).
     Version history = CHANGELOG.md + version-prefixed commit messages. Don't ask the owner to tag.
@@ -64,8 +64,12 @@ Plan: `docs/ROADMAP.md`. Parked ideas: `docs/BACKLOG.md`. The code map is each s
   (~1 s; must print `SMOKE TEST: PASSED` with no `SCRIPT ERROR`). Don't push untested code to find out from CI.
   One part only: add `-- section=knife,heal` (pulls in what it depends on). Only push if the tests passed
   (chain the push after the test with `&&`, never after a command that ignores failures).
-  CI (`.github/workflows/web.yml`) runs the same test, then exports; only `main` deploys. Extend the smoke test when adding
-  gameplay.
+  Extend the smoke test when adding gameplay.
+- **GitHub's builds cost money once the repo is private** (owner, 2027-01-02; $18 a month), `.github/workflows/web.yml`: a PR to
+  `next` runs **nothing**, so your local run is the only test before the merge. The merge into `next` gets the quick check
+  (Linux, ~$0.03): look at it afterwards and fix a red one right away. A PR to `main` gets the full check (Windows, server pack,
+  website export, ~$0.13); don't push to it in small steps. Anything risky on Windows: Run workflow on your branch.
+  Phone builds (up to $1.25) only when the phone app changed, and only the half you need.
 - **Commits:** author as `TavishHanda <tavishhanda@hotmail.com>` (the owner's GitHub email).
   The owner asked not to have Claude listed as a contributor: no `Co-Authored-By: Claude` trailer in commit messages.
 

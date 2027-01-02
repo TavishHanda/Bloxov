@@ -292,5 +292,16 @@ test('stash api', { skip: !URL && 'TEST_DATABASE_URL not set' }, async (t) => {
     await fails(api.beat({ server: 'x', seat: 0 }), 'bad_server');
   });
 
+  await t.test('only an account marked by the owner may spectate', async () => {
+    const first = await api.login({ username: 'tavish', password: 'correct horse' });
+    assert.equal(first.spectator, false);
+    await api.setSpectator({ account_id: first.account_id, on: true });
+    const second = await api.login({ username: 'tavish', password: 'correct horse' }); // (ends the first session)
+    assert.equal(second.spectator, true);
+    assert.equal((await api.resume({ token: second.token })).spectator, true);
+    await api.setSpectator({ account_id: first.account_id, on: false });
+    assert.equal((await api.resume({ token: second.token })).spectator, false);
+  });
+
   await pool.end();
 });

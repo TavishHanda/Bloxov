@@ -111,7 +111,7 @@ func _ready() -> void:
 	# The capsule comes from player.tscn and is shared by every instance; give each player its own,
 	# so one player crouching doesn't shrink the others.
 	body_shape.shape = body_shape.shape.duplicate()
-	at_range = practice
+	at_range = practice or (Network.main.spectating and not proxy)   # (a raid we only watch: nothing of ours is in it, RaidCamera)
 	practice = false
 	if not proxy and not at_range:
 		Ambience.start(self)   # (0.20.5: wind, woods, water, the far-off war)
@@ -920,6 +920,12 @@ func hidden_from(from: Vector3) -> bool:
 			var query := PhysicsRayQueryParameters3D.create(eye, part, 1 | Door.LAYER | BoxMap.LEAVES_LAYER, [get_rid()])
 			if space.intersect_ray(query).is_empty():
 				return false
+	# (Half behind a corner it shoots from the side of it that sees you: scav_fight.gd, _fire_at_target.)
+	var right := (global_position - from).cross(Vector3.UP).normalized()
+	for edge: Vector2 in Scav.EDGES + Scav.CORNERS:
+		var query := PhysicsRayQueryParameters3D.create(from + right * edge.x + Vector3(0, edge.y, 0), eye_position(), 1 | Door.LAYER | BoxMap.LEAVES_LAYER, [get_rid()])
+		if space.intersect_ray(query).is_empty():
+			return false
 	return true
 
 
