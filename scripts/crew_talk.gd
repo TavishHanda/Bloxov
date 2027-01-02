@@ -46,7 +46,7 @@ const LINES := {
 }
 
 
-## What they say, in order. Rook starts with the map's open leads (0.43.16), the map you've picked first.
+## What they say, in order. Rook starts with the map's open leads (0.43.18), the map you've picked first.
 static func lines(id: String) -> Array:
 	if id != "roam_a":
 		return LINES[id]

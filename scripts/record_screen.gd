@@ -233,7 +233,7 @@ func _add_trader(trader: String) -> void:
 	_jobs.add_child(gap)
 
 
-## Rook's leads (0.43.16): one a map, and how many of each map's you've done.
+## Rook's leads (0.43.18): one a map, and how many of each map's you've done.
 func _add_leads() -> void:
 	var head := _row(_jobs, 10)
 	head.add_child(UiKit.heading("ROOK'S LEADS", 30))

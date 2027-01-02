@@ -12,7 +12,7 @@ extends RefCounted
 ## kind "extract": get out alive, optionally worth at least `min_value` more than you came in with, or at the extract `at` (its node name, or a list).
 ## kind "visit": search a container in `place` (a container's place metadata, or a list of them; "BankVault" = a locked one in
 ## the bank, "TowerTop" = one at the top of the Drop Tower).
-## `map`: only on that map (RaidMap.MAPS' index). The park has a pharmacy and bunker loot of its own, which counted (0.43.16).
+## `map`: only on that map (RaidMap.MAPS' index). The park has a pharmacy and bunker loot of its own, which counted (0.43.18).
 ## kind "streak": get out alive `count` raids in a row; dying or leaving starts it again.
 ## A kill quest's `tag` asks for a certain kind of kill: "quiet" (a suppressor on the gun), "far" (FAR_KILL m or more
 ## out) or "grenade".
@@ -80,7 +80,7 @@ const LIST := {
 		"kind": "hand_in", "item": "dog_tag", "count": 3, "reward": 5000},
 	"brotherhood_secrets": {"trader": "valuables", "level": 0, "name": "Brotherhood Secrets", "text": "Hand in Exion Orders found in raid.",
 		"kind": "hand_in", "item": "intel_exion", "count": 1, "reward": 14000},
-	# --- Rook's Leads (0.43.16, owner OK'd the list): "trader" is "rook", who isn't a trader: the crew member by the map.
+	# --- Rook's Leads (0.43.18, owner OK'd the list): "trader" is "rook", who isn't a trader: the crew member by the map.
 	# They show players the places and mechanics that are hard to know about. One per map (`map`: RaidMap.MAPS' index) is
 	# open at a time, in this order, and an expedition keeps them (you only find a place once). `spots`: what the raid map
 	# shows, [x, z, how wide (m), name]: a "?" ring while the lead is open, the name for good once it's done.

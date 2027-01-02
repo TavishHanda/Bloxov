@@ -256,7 +256,7 @@ func _draw_surface(rect: Rect2, to_screen: Callable, scale: float) -> void:
 			HudStyle.draw_label(self, label[0], (at - Vector2(w * 0.5, -3)).round(), HudStyle.INK)
 
 
-## Rook's leads (0.43.16): a "?" ring round where the open one is, and the names of the places you've found.
+## Rook's leads (0.43.18): a "?" ring round where the open one is, and the names of the places you've found.
 func _draw_leads(rect: Rect2, world_to_screen: Callable, scale: float) -> void:
 	for id in Quests.leads_of(Quests.raid_map):
 		if not Profile.quests_done.has(id):

@@ -13,13 +13,13 @@ Links both stores ask for:
 
 | Data | Where | Why | Linked to the player? | Kept |
 |---|---|---|---|---|
-| PvP username | Stash database (Heroku Postgres) | the account | yes | until deleted (30-day grace), or 12 months unused |
+| PvP username | Stash database (our server at OVHcloud, Canada; encrypted backups at Backblaze) | the account | yes | until deleted (30-day grace), or 12 months unused |
 | Name shown to others (display name) | game server, database | other players see it | yes | same |
 | PvP stash, money, loadout, stats, traders, quests, raid results | database | gameplay | yes | same |
 | Password | database, hashed (scrypt), never readable | signing in | yes | same |
 | Recovery code, remember-me session | database, hashed | account recovery / staying signed in | yes | sessions 30 days |
 | Ban dates and reason | database | anti-cheat | yes | with the account |
-| IP address, name, anti-cheat catches | game server log | security, anti-cheat | yes (with the name) | short: Heroku keeps ~1,500 log lines, server restarts daily |
+| IP address, name, anti-cheat catches | game server log | security, anti-cheat | yes (with the name) | short: the newest 100 MB of log per server, started over with each update and nightly restart |
 | PvE (solo) progress, settings | the device only | gameplay | not collected | on the device |
 
 Not collected: email, real name, phone, location, contacts, photos, device ids, ad ids, purchases (none yet),
@@ -41,7 +41,7 @@ phone builds).
 
 ## Google Play: Data safety
 
-- Does the app collect or share user data? **Yes, collects** (no sharing: Heroku/Cloudflare are service providers,
+- Does the app collect or share user data? **Yes, collects** (no sharing: OVHcloud/Backblaze/Cloudflare are service providers,
   which Google doesn't count as sharing).
 - Is all data encrypted in transit? **Yes** (wss:// and https://).
 - Can users ask for their data to be deleted? **Yes**: in the app, and at https://bloxov.com/privacy#delete.

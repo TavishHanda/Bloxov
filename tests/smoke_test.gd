@@ -9684,7 +9684,7 @@ func _until(condition: Callable, seconds := 0.0) -> void:
 
 
 ## Daily quests (0.41.39): three a day from the pool, no repeats until it's been round, counted at an extract, paid once.
-## Rook's leads (0.43.16): one open a map, the places and extracts in them are on their map, solo and the server move them
+## Rook's leads (0.43.18): one open a map, the places and extracts in them are on their map, solo and the server move them
 ## the same, and an expedition keeps them.
 func _test_leads() -> void:
 	var was := [Profile.quests_done.duplicate(), Profile.quest_progress.duplicate(), Profile.money]
