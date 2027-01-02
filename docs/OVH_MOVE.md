@@ -35,9 +35,10 @@ The server keeps its own copy of these scripts: run `setup.sh` again (step 2.4) 
 
 ## 3. The switch-over (owner's yes first; early morning, about 15 minutes offline)
 1. Check that nobody is in a raid. Turning Heroku off ends raids.
+   **Set `OVH_ON` to `live` first:** with `test`, the next push to main turns Heroku's server on again beside ours.
 2. `/opt/bloxov/deploy/move_from_heroku.sh go pc`: turns Heroku's server off, copies the accounts and checks the counts.
 3. Sign in on `play.bloxov.com` from the editor and look at a stash.
-4. `web/server.json` to `{"address": "wss://play.bloxov.com"}`, `OVH_ON` to `live`, push. Web and Steam players follow on their
+4. `web/server.json` to `{"address": "wss://play.bloxov.com"}`, push. Web and Steam players follow on their
    next start. (`ServerAddress.BUILT_IN` can follow in a later version.)
 5. Leave the Heroku app and its database alone for at least a month.
 

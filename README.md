@@ -178,7 +178,7 @@ restored by the test.
 
 ### Deploys
 Every push to `main` runs the tests, builds the web version and publishes it to
-[GitHub Pages](https://tavishhanda.github.io/Bloxov/), and deploys the game server to Heroku.
+[GitHub Pages](https://tavishhanda.github.io/Bloxov/), and publishes the game server's image, which our own server fetches (`docs/OVH_MOVE.md`).
 Run a server yourself with `godot --headless -- --server [--port=9080]`.
 
 ### Versions
