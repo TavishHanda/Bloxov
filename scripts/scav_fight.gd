@@ -888,6 +888,7 @@ func _start_heal() -> void:
 	_cover_phase = Cover.HEALING
 	_suppress_left = 0.0   # (0.40.28: pinning-down time left over doesn't come back after the heal)
 	_may_suppress = false
+	_corner_done = true   # (nor does a boss get up from it and fire at the corner you left long ago)
 	_heal_left = heal_time
 	_hold_fire()
 	_bark("heal")
@@ -1353,7 +1354,7 @@ func _count_bullet() -> void:
 	if not reloads:
 		return
 	if _mag_left < 0:
-		_mag_left = int(ItemDB.ITEMS.get(carried_gun, {}).get("mag", 30))
+		_mag_left = int(ItemDB.ITEMS.get(carried_gun, {}).get("mag", 30) * mag_times)
 	_mag_left -= 1
 	if _mag_left <= 0:
 		_start_reload()
