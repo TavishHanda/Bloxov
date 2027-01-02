@@ -282,7 +282,7 @@ func _bandage(t: float, low: Vector3) -> void:
 		_wrap.scale = Vector3(1, 1, length)
 		_wrap.position = Vector3(0, 0, -0.01 - length * 0.5)
 	# The right hand winds it on in three turns, looping OVER the forearm: it stays above it the whole way, because
-	# going right round took the hand and its arm through the left arm (0.43.15, playtest).
+	# going right round took the hand and its arm through the left arm (0.43.16, playtest).
 	var around := arm.transform * Vector3(0, 0, -0.03 - 0.12 * wraps)
 	var spin := wraps * TAU * 3.0
 	var along := -arm.basis.z   # (the left forearm, wrist to elbow; `up` and `side` are square to it)

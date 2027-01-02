@@ -85,6 +85,8 @@ extends CharacterBody3D
 @export var stamina_regen := 16.0
 ## Seconds after sprinting/jumping before stamina starts coming back.
 @export var stamina_regen_delay := 1.0
+## ...and this many times as fast while you stand still (0.43.16, owner, playtest: it came back slowly).
+@export var still_regen := 1.5
 ## Run out completely and you can't sprint again until stamina is back to this.
 @export var exhausted_recover_at := 25.0
 

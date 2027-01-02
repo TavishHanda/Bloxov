@@ -482,7 +482,7 @@ func _update_recording() -> void:
 	var clean := hud_hidden or free_cam.active
 	var hide := hud_hidden
 	# (0.41.24, owner) Looking through a scope, only the scope (and where you're being shot from, and touch buttons).
-	# (0.43.15, playtest) ...and your damage numbers, if they're on: long shots are where you want them.
+	# (0.43.16, playtest) ...and your damage numbers, if they're on: long shots are where you want them.
 	var scoped := crosshair.reticle == "scope"
 	# Hidden: nothing of ours on screen but the first-person view (the menus and inventory still open when asked for).
 	for element: CanvasItem in [health_hud, ammo_hud, hotbar, crosshair, prompt_hud, extract_hud, world_labels, pings,

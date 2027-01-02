@@ -828,7 +828,8 @@ func _update_stamina(delta: float) -> void:
 		return
 	_stamina_delay_left -= delta
 	if _stamina_delay_left <= 0.0:
-		stamina = minf(stamina + stamina_regen * delta, max_stamina)
+		var still := still_regen if is_on_floor() and horizontal_speed() < 0.1 else 1.0
+		stamina = minf(stamina + stamina_regen * still * delta, max_stamina)
 	if is_exhausted and stamina >= exhausted_recover_at:
 		is_exhausted = false
 
